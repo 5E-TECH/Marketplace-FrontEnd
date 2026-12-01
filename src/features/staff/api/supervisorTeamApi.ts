@@ -5,7 +5,7 @@ import { asRecord, readItems, readText } from '../../../shared/api/responseField
 import type { AuditEntry } from '../model/staffTypes';
 import type { MemberInput, SupervisorTeam, TeamMember } from '../model/teamTypes';
 import { parseSoftphone } from './operatorsApi';
-import { parseUserAccount } from './staffApi';
+import { parseUserAccount, unlessMissing } from './staffApi';
 
 /**
  * Nazoratchi jamoasi (FE-15 «Jamoa»; 15-qaror — asosiy variant). Backendda nazoratchi uchun jamoa endpointlari yo'q —
@@ -28,8 +28,10 @@ function parseMember(value: unknown): TeamMember {
   };
 }
 
+/** Backendda hali yo'q (404) — xato emas: jamoa yo'q holati («Sizga hali jamoa biriktirilmagan»). */
 export async function getSupervisorTeam(signal?: AbortSignal): Promise<SupervisorTeam> {
-  const { data } = await httpClient.get<unknown>('/supervisor/team', { signal });
+  const data = await unlessMissing(async () => (await httpClient.get<unknown>('/supervisor/team', { signal })).data);
+  if (data === null) return { team: null, members: [] };
   const value = asRecord(unwrapApiData(data));
   const team = value.team ? asRecord(value.team) : null;
   return {

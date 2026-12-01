@@ -1,7 +1,9 @@
 import axios from 'axios';
+import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
 import { db } from '../../../mocks/db';
 import { findMockUserById, mockTokenFor, mockUserByRole } from '../../../mocks/fixtures/users';
+import { server } from '../../../mocks/node';
 import { httpClient } from '../../../shared/api/httpClient';
 import { memberState } from '../model/teamTypes';
 import { blockUser } from './staffApi';
@@ -83,5 +85,11 @@ describe('nazoratchi jamoasi', () => {
     expect(temur && memberState(temur)).toBe('BLOCKED');
     await requestMemberUnblock({ id: 'U-1062', reason: 'Tekshiruv tugadi' });
     expect(findMockUserById('U-1062')?.staff?.request).toMatchObject({ kind: 'UNBLOCK' });
+  });
+
+  it('backendda hali yo‘q (404) — xato emas, jamoa yo‘q holati', async () => {
+    as('SUPERVISOR');
+    server.use(http.get('*/api/v1/supervisor/team', () => HttpResponse.json({ statusCode: 404, message: 'Cannot GET /api/v1/supervisor/team' }, { status: 404 })));
+    await expect(getSupervisorTeam()).resolves.toEqual({ team: null, members: [] });
   });
 });

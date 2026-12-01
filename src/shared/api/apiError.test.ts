@@ -1,6 +1,6 @@
 import { AxiosError, AxiosHeaders } from 'axios';
 import { describe, expect, it } from 'vitest';
-import { getApiErrorCode, getApiErrorMessage, getApiRequestId, getRetryAfterSeconds, isTimeoutError } from './apiError';
+import { getApiErrorCode, getApiErrorMessage, getApiRequestId, getRetryAfterSeconds, isSessionEnded, isTimeoutError } from './apiError';
 
 function httpError(status: number, data: unknown, headers: Record<string, string> = {}) {
   const config = { headers: new AxiosHeaders() };
@@ -20,6 +20,17 @@ describe('apiError', () => {
 
   it('server matni koddan ustun', () => {
     expect(getApiErrorMessage(httpError(400, { message: 'Manzil to‘liq emas', errorCode: 'ADDRESS_NOT_CONFIRMED' }))).toBe('Manzil to‘liq emas');
+  });
+
+  it('backendda yo‘q yo‘l (NestJS «Cannot POST …») — inglizcha texnik matn o‘rniga tushunarli xabar', () => {
+    expect(getApiErrorMessage(httpError(404, { statusCode: 404, message: 'Cannot POST /api/v1/admin/teams', error: 'Not Found' }))).toBe('Bu amal serverda hali yoqilmagan. Keyinroq qayta urinib ko‘ring.');
+    expect(getApiErrorMessage(httpError(404, { message: 'Lid topilmadi' }))).toBe('Lid topilmadi');
+  });
+
+  it('sessiya tugadi (401) — amalning alohida xato xabari kerak emas', () => {
+    expect(isSessionEnded(httpError(401, { message: 'Sessiya bekor qilingan' }))).toBe(true);
+    expect(isSessionEnded(httpError(403, { message: 'Ruxsat yo‘q' }))).toBe(false);
+    expect(isSessionEnded(new Error('tarmoq'))).toBe(false);
   });
 
   it('«Xato raqami» — requestId; xavfli qiymat qabul qilinmaydi', () => {

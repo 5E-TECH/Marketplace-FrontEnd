@@ -23,7 +23,7 @@ import { isNoAnswer } from '../../features/operator/lib/leadRules';
 import { useNow } from '../../shared/lib/useNow';
 import type { LeadCard, LeadResultAccepted, LeadResultInput, LeadStatus, OperatorAttemptItem } from '../../features/operator/model/operatorTypes';
 import { useCurrentUserQuery } from '../../features/auth/api/useCurrentUserQuery';
-import { getApiErrorCode, getApiErrorFields, getApiErrorMessage, getApiRequestId } from '../../shared/api/apiError';
+import { getApiErrorCode, getApiErrorFields, getApiErrorMessage, getApiRequestId, isSessionEnded } from '../../shared/api/apiError';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { tashkentDate, tashkentDateTime } from '../../shared/lib/tashkentTime';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
@@ -156,7 +156,11 @@ export default function OperatorHomePage() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [activeCard, done, t]);
 
-  const goOnline = () => stateMutation.mutate('ONLINE', { onError: (error) => void message.error(`${t('operator.stateFailed')}: ${getApiErrorMessage(error)}`) });
+  const goOnline = () => stateMutation.mutate('ONLINE', {
+    onError: (error) => {
+      if (!isSessionEnded(error)) void message.error(`${t('operator.stateFailed')}: ${getApiErrorMessage(error)}`);
+    },
+  });
 
   const leastLeft = bookings[0];
   let blockedReason: string | null = null;
