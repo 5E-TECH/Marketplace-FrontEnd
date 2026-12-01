@@ -52,6 +52,9 @@ test('TC1 + mezon: «Keyingi lid» → karta 1 soniyada; F2 ham ishlaydi', async
   await expect(nextButton(page)).toBeDisabled();
   await expect(page.getByTestId('next-reason')).toHaveText('Oflaynsiz — lid berilmaydi');
   await expect(page.getByRole('heading', { name: 'Ish kunini boshlang' })).toBeVisible();
+  // «Bugun»: backend foizni tayyor beradi (approveRate 41 → «41%», 4100% emas).
+  const today = page.locator('dl').filter({ hasText: 'Tasdiq foizi' }).first();
+  await expect(today.locator('div', { hasText: 'Tasdiq foizi' }).locator('dd')).toHaveText('41%');
   await goOnline(page);
   await expect(page.getByText(/Navbatda: \d+ ta lid/)).toBeVisible();
 

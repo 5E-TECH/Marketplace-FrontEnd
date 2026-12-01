@@ -11,6 +11,7 @@ import { DialogCancel, DialogPrimary, Dialog } from '../../../shared/ui/Dialog/D
 import { useCallbackReminders } from './useCallbackReminders';
 import styles from './OperatorStatusBar.module.css';
 import { StatusBadge } from '../../../shared/ui/StatusBadge/StatusBadge';
+import { leadNumber } from '../../../shared/lib/leadNumber';
 
 const STATES: ReadonlyArray<{ value: OperatorState; label: 'operator.online' | 'operator.break' | 'operator.offline' }> = [
   { value: 'ONLINE', label: 'operator.online' },
@@ -98,7 +99,7 @@ export function OperatorStateSwitch() {
           <ul className={styles.confirmList}>
             {bookings.map((lead) => (
               <li key={lead.id}>
-                <span><b>{lead.customerName} · {lead.id}</b><small>{lead.productName}</small></span>
+                <span><b>{lead.customerName} · {leadNumber(lead.id)}</b><small>{lead.productName}</small></span>
                 <StatusBadge family="lead" code={lead.status} titlePrefix={t('opw.statusTitle')} />
               </li>
             ))}

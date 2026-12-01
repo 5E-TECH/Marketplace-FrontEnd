@@ -7,6 +7,7 @@ import { formatMoney } from '../../shared/ui/MoneyText/formatMoney';
 import { StatusBadge } from '../../shared/ui/StatusBadge/StatusBadge';
 import type { OrderDone } from './ActiveLead';
 import styles from './OrderForm.module.css';
+import { leadNumber } from '../../shared/lib/leadNumber';
 
 /**
  * «Buyurtma yaratildi» (operator-buyurtma-formasi 20-kadr): «Natija va buyurtma» paneli o'rnida — buyurtma, tovar,
@@ -31,7 +32,7 @@ export function OrderDoneCard({ done }: { done: OrderDone }) {
       </div>
       <dl className={styles.doneList}>
         <dt>{t('opo.doneOrder')}</dt>
-        <dd><span className={styles.doneOrder}><strong>{card.id}</strong><StatusBadge family="lead" code={result.status} /></span></dd>
+        <dd><span className={styles.doneOrder}><strong>{leadNumber(card.id)}</strong><StatusBadge family="lead" code={result.status} /></span></dd>
         <dt>{t('opo.doneGoods')}</dt>
         <dd>{t('opo.doneGoodsValue', { name: card.product.name, qty: quantity })}</dd>
         {price ? (

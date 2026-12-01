@@ -36,6 +36,7 @@ import { confirmBlocked, RESULT_TILES, type DialogChoice, type ResultChoice } fr
 import styles from './OperatorWorkspace.module.css';
 import { DotLabel } from '../../shared/ui/Badge/Badge';
 import { StatusBadge } from '../../shared/ui/StatusBadge/StatusBadge';
+import { leadNumber } from '../../shared/lib/leadNumber';
 
 /** Ochiq lid sahifadan chiqib qaytganda ham ochiq turadi — natijasiz yopilmaydi. */
 const ACTIVE_KEY = 'elchi.operator.activeLead';
@@ -134,7 +135,7 @@ export default function OperatorHomePage() {
     expired.current = activeId;
     storeActive(null);
     void queryClient.invalidateQueries({ queryKey: operatorKeys.leads });
-    const label = goneLead ? `${goneLead.id} · ${goneLead.customerName}. ` : '';
+    const label = goneLead ? `${leadNumber(goneLead.id)} · ${goneLead.customerName}. ` : '';
     notification.warning({ title: t(bookedLeftRaw !== null && bookedLeftRaw <= 0 ? 'opw.bookingEnded' : 'opw.cardGone'), description: `${label}${t('opw.bookingEndedText')}`, placement: 'bottomRight', duration: 6 });
   }, [activeId, bookedLeftRaw, gone, goneLead, notification, queryClient, t]);
 
@@ -142,7 +143,7 @@ export default function OperatorHomePage() {
   useEffect(() => {
     if (!activeCard || bookedLeftRaw === null || bookedLeftRaw > 60_000 || warned.current === activeCard.id) return;
     warned.current = activeCard.id;
-    notification.warning({ title: t('opw.bookingMinuteLeft'), description: t('opw.bookingMinuteLeftText', { lead: `${activeCard.id} · ${activeCard.customerName}` }), placement: 'bottomRight', duration: 6 });
+    notification.warning({ title: t('opw.bookingMinuteLeft'), description: t('opw.bookingMinuteLeftText', { lead: `${leadNumber(activeCard.id)} · ${activeCard.customerName}` }), placement: 'bottomRight', duration: 6 });
   }, [activeCard, bookedLeftRaw, notification, t]);
 
   // Sahifani yopish ogohlantirishi (operator-karkas 5): natijasiz ochiq lid bor bo'lsa brauzer so'raydi.
@@ -200,7 +201,7 @@ export default function OperatorHomePage() {
   };
 
   const savedToast = (result: LeadResultAccepted, outcome: LeadResultInput['outcome']) => {
-    const lead = activeCard ? `${activeCard.id} · ${activeCard.customerName}` : result.leadId;
+    const lead = activeCard ? `${leadNumber(activeCard.id)} · ${activeCard.customerName}` : leadNumber(result.leadId);
     let title = t('opw.saved');
     let description: string;
     if (result.status === 'NO_CONTACT') {
@@ -265,7 +266,7 @@ export default function OperatorHomePage() {
         const fee = price ? (price.deliveryFee === 0 ? t('opo.free') : formatMoney(price.deliveryFee)) : null;
         notification.success({
           title: t('opo.doneTitle'),
-          description: t('opo.toastText', { lead: saved.id, name: saved.customerName, sum: price ? `${formatMoney(price.subtotal)} + ${fee} so‘m` : '—' }),
+          description: t('opo.toastText', { lead: leadNumber(saved.id), name: saved.customerName, sum: price ? `${formatMoney(price.subtotal)} + ${fee} so‘m` : '—' }),
           placement: 'bottomRight',
           duration: 6,
         });
@@ -344,7 +345,7 @@ export default function OperatorHomePage() {
             <Headset aria-hidden />
             <div>
               <p>{t('opo.phoneActiveTitle')}</p>
-              <p>{t('opo.phoneActiveText', { lead: `${live.customerName} · ${live.id}`, until: clock(live.bookedUntil ?? '') })}</p>
+              <p>{t('opo.phoneActiveText', { lead: `${live.customerName} · ${leadNumber(live.id)}`, until: clock(live.bookedUntil ?? '') })}</p>
             </div>
           </div>
         ) : null}
@@ -433,7 +434,7 @@ export default function OperatorHomePage() {
       </StateBlock>
     );
   } else if (bookings.length >= max && leastLeft) {
-    const label = `${leastLeft.id} · ${leastLeft.customerName}`;
+    const label = `${leadNumber(leastLeft.id)} · ${leastLeft.customerName}`;
     stateBlock = (
       <StateBlock
         icon={<Timer />}

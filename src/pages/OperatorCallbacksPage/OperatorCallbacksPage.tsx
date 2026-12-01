@@ -14,6 +14,7 @@ import { addDays, tashkentDate } from '../../shared/lib/tashkentTime';
 import { LoadError } from '../../shared/ui/LoadError/LoadError';
 import styles from './OperatorCallbacksPage.module.css';
 import { Badge } from '../../shared/ui/Badge/Badge';
+import { leadNumber } from '../../shared/lib/leadNumber';
 
 type Scheduled = OperatorLead & { callbackAt: string };
 const MINUTE = 60_000;
@@ -130,7 +131,7 @@ export default function OperatorCallbacksPage() {
                       return (
                         <tr key={lead.id} data-next={lead.id === next?.id || undefined}>
                           <td><span className={styles.pill}>{clock(lead.callbackAt)}</span></td>
-                          <td><span className={styles.stack}><span className={styles.strong}>{lead.customerName}</span><span>{lead.id}</span></span></td>
+                          <td><span className={styles.stack}><span className={styles.strong}>{lead.customerName}</span><span>{leadNumber(lead.id)}</span></span></td>
                           <td>{lead.productName}</td>
                           <td>
                             <span className={styles.stack}>
@@ -176,7 +177,7 @@ function NextCall({ lead, now, onGo }: { lead: Scheduled; now: number; onGo: () 
           </Badge>
         </div>
         <div className={styles.nextInfo}>
-          <p>{lead.customerName} <span>· {lead.id}</span></p>
+          <p>{lead.customerName} <span>· {leadNumber(lead.id)}</span></p>
           <dl className={styles.facts}>
             <dt>{t('opw.product')}</dt><dd>{lead.productName}</dd>
             {lead.lastOutcome ? (
