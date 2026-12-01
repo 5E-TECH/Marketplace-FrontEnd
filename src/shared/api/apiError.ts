@@ -79,6 +79,8 @@ function readServerMessage(data: unknown): string | null {
   }
 
   const trimmed = candidate.trim();
+  // NestJS: yo'l backendda yo'q («Cannot POST /api/v1/…») — taklif endpointi hali qo'shilmagan. Inglizcha texnik matn emas.
+  if (/^Cannot (GET|POST|PUT|PATCH|DELETE) \//.test(trimmed)) return MISSING_ROUTE_MESSAGE;
   return trimmed && trimmed.length <= MAX_MESSAGE_LENGTH ? trimmed : null;
 }
 
@@ -147,6 +149,8 @@ const CODE_MESSAGES: Record<ApiErrorCode, string> = {
   WRONG_ITEM: 'Boshqa tovar skanerlandi — bu posilkada yo‘q.',
 };
 
+const MISSING_ROUTE_MESSAGE = 'Bu amal serverda hali yoqilmagan. Keyinroq qayta urinib ko‘ring.';
+
 const CONNECTION_ERROR_MESSAGE =
   'Server bilan bog‘lanib bo‘lmadi. Qayta urinib ko‘ring.';
 
@@ -155,6 +159,14 @@ const TIMEOUT_MESSAGE = 'Tizim javob bermadi. Internet aloqasini tekshirib, qayt
 /** So'rov `timeout` dan oshdi (axios `ECONNABORTED` / `ETIMEDOUT`). */
 export function isTimeoutError(error: unknown): boolean {
   return axios.isAxiosError(error) && (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT');
+}
+
+/**
+ * Sessiya tugadi (401): tokenni yangilab bo'lmadi — «Sessiya tugadi» yoki «Hisobingiz bloklandi» oynasi buni o'zi
+ * ko'rsatadi, shuning uchun amalning alohida xato xabari chiqarilmaydi (FE-15, real backend: rol yoki blok).
+ */
+export function isSessionEnded(error: unknown): boolean {
+  return axios.isAxiosError(error) && error.response?.status === 401;
 }
 
 /**

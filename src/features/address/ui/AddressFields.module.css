@@ -8,6 +8,8 @@
 /* Operator formasi (384 ustun) — viloyat va tuman doim yonma-yon (operator-buyurtma-formasi). */
 .address[data-dense] .cascade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 24px; }
+/* Sarlavha faqat ekran o'quvchiga: guruh nomi saqlanadi, joy olmaydi. */
+.head[data-hidden] { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .title {
   margin: 0;
