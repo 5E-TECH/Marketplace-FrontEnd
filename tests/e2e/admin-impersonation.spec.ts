@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ACCESS_TOKEN_KEY, authenticatedUser, mockDashboard, mockLogout, mockProducts, mockSellerShop, seedAccessToken } from './support/auth';
+import { ACCESS_TOKEN_KEY, authenticatedUser, mockLogout, seedAccessToken } from './support/auth';
 import { logoutViaUserMenu } from './support/shell';
 
 /**
@@ -27,9 +27,6 @@ async function mockAdminApi(page: Page): Promise<ApiLog> {
   // Mock qilinmagan so'rov dev proxy orqali haqiqiy backendga chiqmasin.
   await page.route('**/api/v1/**', (route) => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ message: 'mock yo‘q' }) }));
   await mockLogout(page);
-  await mockProducts(page);
-  await mockDashboard(page);
-  await mockSellerShop(page);
   await page.route('**/api/v1/auth/logout', (route) => { log.logout += 1; return route.fulfill({ status: 200, contentType: 'application/json', body: '{"data":null}' }); });
   await page.route('**/api/v1/auth/refresh', (route) => { log.refresh += 1; return route.fulfill({ status: 401, contentType: 'application/json', body: '{"message":"refresh yo‘q"}' }); });
   await page.route('**/api/v1/auth/me', (route) => {
