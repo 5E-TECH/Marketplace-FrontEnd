@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { authenticatedUser, mockDashboard, mockLogout, mockProducts, mockSellerShop, seedAccessToken } from './support/auth';
+import { authenticatedUser, mockLogout, seedAccessToken } from './support/auth';
 
 /**
  * QA ro'yxati (C6.5): admin foydalanuvchi rolini o'zgartiradi va nomidan kiradi —
@@ -72,9 +72,6 @@ for (const width of [1440, 390]) {
     test('TC2: SUPERADMIN foydalanuvchi nomidan kira oladi va ogohlantirish chizig‘i ko‘rinadi', async ({ page }) => {
       await mockAdmin(page, 'SUPERADMIN');
       await mockUser(page, userRecord('42', 'Ali Valiyev', 'SELLER'));
-      await mockProducts(page);
-      await mockDashboard(page);
-      await mockSellerShop(page);
       let impersonateCalls = 0;
       await page.route('**/api/v1/admin/users/42/impersonate', (route) => {
         impersonateCalls += 1;

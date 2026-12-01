@@ -1,33 +1,14 @@
 {
   "$comment": "Backend sxemasida HALI YO'Q, lekin frontend mock (src/mocks) bilan ishlatayotgan endpointlar. Har biri qaysi backend kartasida qo'shilishini yozadi. contract:check ularni xato emas, ogohlantirish deb ko'rsatadi; backend qo'shgach — shu ro'yxatdan o'chiring (skript eslatadi). Taklif qilingan shakl: docs/api-taklif/fe-04-sotuvchi.md, docs/api-taklif/fe-05-sotuvchi-offer.md, docs/api-taklif/fe-08-operator.md, docs/api-taklif/fe-12-admin-moderatsiya.md, docs/api-taklif/fe-16-ombor.md, docs/api-taklif/fe-17-ombor-yigish.md, docs/api-taklif/fe-13-admin-narx.md, docs/api-taklif/fe-09-operator-buyurtma.md (faqat maydonlar), docs/api-taklif/fe-26-admin-lidlar-buyurtmalar.md",
   "endpoints": [
-    {"operation": "GET /api/v1/legal/documents/{}/pdf", "card": "BE-06 / EQ-10", "note": "Oferta va rozilik PDF (superadmin yuklaydi)"},
-    {"operation": "GET /api/v1/affiliate/offers/{}/creatives/archive", "card": "BE-11 / BE-08", "note": "«Hammasini yuklab olish»: offer kreativlari bitta ZIP da (docs/api-taklif/fe-05-sotuvchi-offer.md)"},
-    {"operation": "GET /api/v1/admin/leads/filter-options", "card": "BE-42 taklif", "note": "Lidlar filtri variantlari (mahsulot, operator, sotuvchi) — admin va nazoratchiga; kelmasa: operatorlar queue-summary dan, mahsulot va sotuvchi faqat adminga (docs/api-taklif/fe-26-admin-lidlar-buyurtmalar.md)"},
-    {"operation": "POST /api/v1/admin/leads/export", "card": "BE-42 taklif", "note": "Lidlar CSV eksporti (faqat admin): filtrlar, ustunlar, telefon LAST4/FULL; fon ishi + bildirishnoma, audit jurnaliga (docs/api-taklif/fe-26-admin-lidlar-buyurtmalar.md)"},
-    {"operation": "POST /api/v1/admin/orders/export", "card": "BE-18 taklif", "note": "Buyurtmalar CSV eksporti (faqat admin): ro'yxat filtrlari, ustunlar, telefon LAST4/FULL; audit jurnaliga (docs/api-taklif/fe-26-admin-lidlar-buyurtmalar.md)"},
-    {"operation": "POST /api/v1/admin/orders/{}/label/reprints", "card": "BE-18 taklif", "note": "Yorliqni qayta chop etish sababi — audit jurnaliga (kim, qachon, sabab); PDF — mavjud GET /admin/orders/{id}/label (docs/api-taklif/fe-26-admin-lidlar-buyurtmalar.md)"},
-    {"operation": "POST /api/v1/admin/leads/{}/release", "card": "BE-42 taklif", "note": "Bronni bo'shatish — lid navbatga qaytadi (admin-lid-karta) (docs/api-taklif/fe-26-admin-lidlar-buyurtmalar.md)"},
-    {"operation": "GET /api/v1/operator/orders", "card": "BE-18 taklif", "note": "«Mening buyurtmalarim»: operator o'zi tasdiqlagan buyurtmalar (operator-buyurtmalarim) (docs/api-taklif/fe-26-admin-lidlar-buyurtmalar.md)"},
-    {"operation": "GET /api/v1/operator/orders/{}", "card": "BE-18 taklif", "note": "Operator o'z buyurtmasi kartasi (docs/api-taklif/fe-26-admin-lidlar-buyurtmalar.md)"},
-    {"operation": "POST /api/v1/admin/orders/{}/dispute", "card": "BE-18 taklif", "note": "Nizoli deb belgilash — yozuvlar saqlanadi (admin-buyurtma-karta) (docs/api-taklif/fe-26-admin-lidlar-buyurtmalar.md)"},
-    {"operation": "POST /api/v1/admin/orders/{}/dispute/close", "card": "BE-18 taklif", "note": "Nizoni yopish — qo'ng'iroq yozuvi oddiy muddatga qaytadi (docs/api-taklif/fe-26-admin-lidlar-buyurtmalar.md)"},
-    {"operation": "POST /api/v1/admin/orders/{}/elchi/refresh", "card": "BE-18 taklif", "note": "«Yo'lda» posilka holatini Elchi'dan so'rash — webhook kelmagan bo'lsa (docs/api-taklif/fe-26-admin-lidlar-buyurtmalar.md)"},
-    {"operation": "POST /api/v1/admin/orders/{}/returns/photos", "card": "BE-18 taklif", "note": "Qaytarish so'roviga mijoz rasmlari, multipart files[] (docs/api-taklif/fe-26-admin-lidlar-buyurtmalar.md)"},
-    {"operation": "POST /api/v1/admin/orders/{}/elchi/resend", "card": "BE-18 taklif", "note": "Elchi'ga qayta yuborish — posilka yaratilmagan bo'lsa (docs/api-taklif/fe-26-admin-lidlar-buyurtmalar.md)"},
     {"operation": "PATCH /api/v1/admin/orders/{}/address", "card": "BE-18 taklif", "note": "Topshirilgunga qadar buyurtma manzilini o'zgartirish (sabab bilan) (docs/api-taklif/fe-26-admin-lidlar-buyurtmalar.md)"},
-    {"operation": "POST /api/v1/admin/orders/{}/sms/resend", "card": "BE-18 taklif", "note": "Mijozga oxirgi SMS ni qayta yuborish (docs/api-taklif/fe-26-admin-lidlar-buyurtmalar.md)"},
     {"operation": "GET /api/v1/supervisor/order-requests", "card": "BE-18 taklif (47-qaror)", "note": "Mijoz so'rovlari: «Buyurtmam qayerda» dan bekor qilish va manzil o'zgartirish (docs/api-taklif/fe-26-admin-lidlar-buyurtmalar.md)"},
     {"operation": "POST /api/v1/supervisor/order-requests/{}/close", "card": "BE-18 taklif (47-qaror)", "note": "Mijoz so'rovini yopish (docs/api-taklif/fe-26-admin-lidlar-buyurtmalar.md)"},
-    {"operation": "GET /api/v1/admin/wholesalers/attention", "card": "BE-07 taklif", "note": "«Diqqat talab qiladi» — fe-25 §4"},
     {"operation": "POST /api/v1/admin/wholesalers/{}/contract", "card": "BE-07 taklif", "note": "Shartnoma skani + raqami va sanasi — fe-25 §3"},
     {"operation": "POST /api/v1/admin/wholesalers/{}/acts/{}/send", "card": "BE-33 taklif", "note": "Akt-sverkani optovikka yuborish — fe-25 §5"},
-    {"operation": "GET /api/v1/admin/wholesalers/{}/acts", "card": "BE-33 taklif", "note": "Optovikka yuboriladigan aktlar (brak, qabul farqi, akt-sverka) — fe-25 §5"},
     {"operation": "POST /api/v1/admin/wholesalers/{}/bank-change/{}/review", "card": "BE-07 taklif", "note": "Kabinetdan so‘ralgan bank rekviziti o‘zgarishini tasdiqlash — fe-25 §8"},
-    {"operation": "POST /api/v1/admin/products/media", "card": "BE-07 taklif", "note": "Yangi mahsulot rasm/videosini saqlashdan oldin yuklash (multipart `file`) → {url, type, fileName} — fe-25 §9"},
     {"operation": "POST /api/v1/admin/products/{}/submit", "card": "BE-07 taklif", "note": "Qoralama yoki tuzatilgan rad etilgan mahsulotni moderatsiyaga yuborish (PENDING_REVIEW) — fe-25 §9"},
     {"operation": "POST /api/v1/admin/products/{}/certificate", "card": "BE-07 taklif", "note": "Sertifikat — yopiq fayl (multipart `file` + `note`), admin moderatsiyada ko‘radi — fe-25 §10"},
-    {"operation": "DELETE /api/v1/admin/products/{}/certificate", "card": "BE-07 taklif", "note": "Sertifikatni olib tashlash — fe-25 §10"},
-    {"operation": "POST /api/v1/admin/products/{}/archive", "card": "BE-07 taklif", "note": "Arxivlash (ARCHIVED): sotuvdagi yoki qoldig‘i bor mahsulot — 409 — fe-25 §10"}
+    {"operation": "DELETE /api/v1/admin/products/{}/certificate", "card": "BE-07 taklif", "note": "Sertifikatni olib tashlash — fe-25 §10"}
   ]
 }
