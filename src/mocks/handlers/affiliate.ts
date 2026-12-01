@@ -3,6 +3,7 @@ import type { components } from '../../generated/api-types';
 import { affiliateStatsRow, db } from '../db';
 import { addDays, API, fail, ok, pageOf, seeded, tashkentDate } from '../utils';
 import type { OfferSort } from '../../features/affiliate/model/offerTypes';
+import type { OrderStatus } from '../../features/orders/model/orderTypes';
 import { sellerOffers } from '../catalog';
 import { EMPTY_ZIP, offerDetail, offerListItem, type MockOffer } from '../fixtures/offers';
 import { isNewMockAccount } from '../fixtures/users';
@@ -68,6 +69,25 @@ function totals(rows: Schemas['AffiliateStatsRowDto'][]): Schemas['AffiliateStat
 type LeadStatus = Schemas['AffiliateLeadRowDto']['status'];
 const OPEN_STATUSES: readonly LeadStatus[] = ['CALLBACK', 'CALLBACK', 'NEW', 'MERGED', 'BOOKED', 'REJECTED', 'NO_CONTACT'];
 
+/**
+ * Tasdiqlangan lid buyurtmasi (backend `LeadOrderStatus`, 13 holat): bugungisi omborda, kechagisi Elchi'da,
+ * eskisi yetkazilgan, pul o'tkazilgan yoki qaytgan — kun yoshiga qarab urug'li tanlov.
+ */
+const ORDER_BY_AGE: ReadonlyArray<readonly OrderStatus[]> = [
+  ['CONFIRMED', 'PICKING', 'PACKED'],
+  ['HANDED_TO_ELCHI', 'IN_TRANSIT', 'PACKED'],
+  ['IN_TRANSIT', 'DELIVERED', 'REFUSED', 'CANCELLED'],
+  ['DELIVERED', 'REMITTED', 'RETURN_REQUESTED', 'RETURNING'],
+  ['REMITTED', 'SETTLED', 'SETTLED', 'RETURNED_GRADED'],
+];
+
+/** Haq holati buyurtmaga mos: yetkazilguncha kutiladi, yetkazilgach ushlab turiladi, Elchi pulni o'tkazgach mavjud; rad etilgani yozilmaydi. */
+const COMMISSION_BY_ORDER: Record<OrderStatus, Schemas['AffiliateLeadRowDto']['commissionState']> = {
+  CONFIRMED: 'PENDING', PICKING: 'PENDING', PACKED: 'PENDING', HANDED_TO_ELCHI: 'PENDING', IN_TRANSIT: 'PENDING',
+  DELIVERED: 'HOLD', RETURN_REQUESTED: 'HOLD', REMITTED: 'AVAILABLE', SETTLED: 'AVAILABLE',
+  RETURNED_GRADED: 'REVERSED', REFUSED: 'NONE', RETURNING: 'NONE', CANCELLED: 'NONE',
+};
+
 /** Kun qatoridagi lidlar: tasdiqlangan va yaroqsiz soni statistikadagidek, qolgani — urug'li tasodif. */
 function leadsOfDay(day: Schemas['AffiliateStatsRowDto'], today: string): Schemas['AffiliateLeadRowDto'][] {
   const perStream = splitByStream(day, Math.max(db.streams.length, 1));
@@ -77,6 +97,7 @@ function leadsOfDay(day: Schemas['AffiliateStatsRowDto'], today: string): Schema
   // Bugungi lidlar hozirgacha bo'lgan soatlarga, o'tgan kunlarniki — kun bo'ylab.
   const dayStart = Date.parse(`${day.key}T00:00:00+05:00`);
   const span = day.key === today ? Math.max(60_000, now - dayStart - 60_000) : 24 * 3_600_000 - 60_000;
+  const age = Math.max(0, Math.round((Date.parse(`${today}T00:00:00+05:00`) - dayStart) / 86_400_000));
   return codes.map((streamCode, index) => {
     const leadStatus: LeadStatus = index < day.confirmed
       ? 'CONFIRMED'
@@ -84,6 +105,9 @@ function leadsOfDay(day: Schemas['AffiliateStatsRowDto'], today: string): Schema
         ? 'INVALID'
         : OPEN_STATUSES[seeded(`${day.key}:${index}:s`, 0, OPEN_STATUSES.length - 1)];
     const confirmed = leadStatus === 'CONFIRMED';
+    const choices = ORDER_BY_AGE[Math.min(age, ORDER_BY_AGE.length - 1)];
+    const orderStatus = confirmed ? choices[seeded(`${day.key}:${index}:o`, 0, choices.length - 1)] : null;
+    const commissionState = orderStatus ? COMMISSION_BY_ORDER[orderStatus] : leadStatus === 'MERGED' ? 'NONE' : null;
     return {
       id: `L-${day.key.replaceAll('-', '').slice(2)}${String(index + 1).padStart(2, '0')}`,
       createdAt: new Date(dayStart + Math.round((span * (index + 1)) / (codes.length + 1))).toISOString(),
@@ -91,9 +115,9 @@ function leadsOfDay(day: Schemas['AffiliateStatsRowDto'], today: string): Schema
       sub1: SUB1_SPLIT[index % SUB1_SPLIT.length][0] || null, sub2: null, sub3: null, sub4: null, sub5: null,
       phoneLast4: String(seeded(`${day.key}:${index}:p`, 1000, 9999)),
       status: leadStatus,
-      orderStatus: confirmed ? 'IN_TRANSIT' : null,
-      commission: confirmed ? 65_000 : null,
-      commissionState: confirmed ? 'PENDING' : leadStatus === 'MERGED' ? 'NONE' : null,
+      orderStatus,
+      commission: orderStatus && commissionState !== 'NONE' ? 65_000 : null,
+      commissionState,
     };
   });
 }

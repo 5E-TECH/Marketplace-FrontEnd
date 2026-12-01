@@ -210,6 +210,10 @@ test('TC2: lidlar CSV da mijoz faqat ****4567; to‘liq raqam sahifada ham, fayl
   for (const row of rows.slice(1)) {
     expect(row.split(';')[4]).toMatch(/^\*{4}\d{4}$/);
   }
+  // «Buyurtma» — backenddagi 13 holat o'zbekcha nomi bilan; REMITTED, SETTLED kabi inglizcha kod faylga tushmaydi.
+  const orders = rows.slice(1).map((row) => row.split(';')[6]).filter(Boolean);
+  expect(orders.length).toBeGreaterThan(0);
+  expect(orders.filter((name) => /^[A-Z_]+$/.test(name))).toEqual([]);
   // To'liq raqam (998…, 9 xonali) hech qayerda yo'q.
   expect(file.text).not.toMatch(/\d{9}/);
   // Sahifada ham: telefon ko'rinishi (90 123 45 67, 998901234567) yo'q — pul summalari 3 xonali guruhlarda.

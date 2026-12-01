@@ -1,5 +1,6 @@
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { buildCsv, csvFileName, formatCsvDate, type CsvColumn } from '../../../shared/lib/csv';
+import { leadNumber } from '../../../shared/lib/leadNumber';
 import { tashkentClock, tashkentDate } from '../../../shared/lib/tashkentTime';
 import type { AffiliateLead } from '../api/affiliateApi';
 
@@ -31,10 +32,13 @@ export function formatCsvDateTime(iso: string): string {
   return `${formatCsvDate(tashkentDate(date))} ${tashkentClock(date)}`;
 }
 
+/**
+ * «Buyurtma» — backend `LeadOrderStatus` (13 holat) ilovadagi umumiy nomi bilan (`status.order.*`: admin va operator
+ * ekranlaridagidek). Noma'lum holat (backend yangi qiymat qo'shsa) — asl qiymati, bo'sh katak emas.
+ */
 const orderLabel = (status: string | null, t: Translate) => {
   if (!status) return '';
-  // Noma'lum holat (backend yangi qiymat qo'shsa) — asl qiymati, bo'sh katak emas.
-  return t(`sellerStats.order.${status}` as TranslationKey) || status;
+  return t(`status.order.${status}` as TranslationKey) || status;
 };
 
 export function buildLeadsCsv(
@@ -46,7 +50,8 @@ export function buildLeadsCsv(
   const has = (column: LeadCsvColumn) => selected.includes(column);
   const columns: CsvColumn<AffiliateLead>[] = [];
   if (has('came')) columns.push({ header: t('sellerStats.csv.came'), value: (lead) => formatCsvDateTime(lead.createdAt) });
-  if (has('lead')) columns.push({ header: t('sellerStats.csv.lead'), value: (lead) => lead.id });
+  // Backend `id` — raqam («6»); faylda dizayndagidek «L-6».
+  if (has('lead')) columns.push({ header: t('sellerStats.csv.lead'), value: (lead) => leadNumber(lead.id) });
   if (has('page')) columns.push({ header: t('sellerStats.csv.page'), value: (lead) => lead.streamCode });
   if (has('sub1')) columns.push({ header: 'sub1', value: (lead) => lead.sub1 });
   if (has('sub25')) {
