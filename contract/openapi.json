@@ -47,6 +47,8 @@
     },
     "/api/v1/auth/register": {
       "post": {
+        "deprecated": true,
+        "description": "Sotuvchi: `POST /auth/otp/send` (REGISTER) → `POST /auth/otp/verify` → `POST /auth/register/affiliate`. Optovik: `POST /auth/register/wholesaler`. Yo‘l frontend shartnoma tekshiruvi uchun qoldirilgan.",
         "operationId": "AuthController_register",
         "parameters": [],
         "requestBody": {
@@ -60,18 +62,8 @@
           }
         },
         "responses": {
-          "201": {
-            "description": "Foydalanuvchi yaratildi, access va refresh token qaytarildi",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthSuccessResponseDto"
-                }
-              }
-            }
-          },
           "400": {
-            "description": "Request body validatsiyadan o‘tmadi",
+            "description": "Request body validatsiyadan o‘tmadi (410 dan oldin tekshiriladi)",
             "content": {
               "application/json": {
                 "schema": {
@@ -80,8 +72,8 @@
               }
             }
           },
-          "409": {
-            "description": "Telefon raqami allaqachon ro‘yxatdan o‘tgan",
+          "410": {
+            "description": "BUSINESS_RULE_VIOLATION — parol bilan ochiq ro‘yxat yopilgan (identity `auth.register`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -91,7 +83,7 @@
             }
           }
         },
-        "summary": "Yangi foydalanuvchini ro‘yxatdan o‘tkazish",
+        "summary": "Eski ochiq ro‘yxat (parol bilan) — yopilgan, doim 410 (BE-06)",
         "tags": [
           "auth"
         ]
@@ -2318,6 +2310,7 @@
             "name": "dateFrom",
             "required": false,
             "in": "query",
+            "description": "Toshkent kuni",
             "schema": {
               "example": "2026-08-01",
               "type": "string"
@@ -2327,9 +2320,95 @@
             "name": "dateTo",
             "required": false,
             "in": "query",
+            "description": "Toshkent kuni, shu kun ham kiradi",
             "schema": {
               "example": "2026-08-31",
               "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Buyurtma yoki lid raqami, mijoz ismi, Elchi treki. Telefon bo‘yicha qidiruv yo‘q (134-savol)",
+            "schema": {
+              "maxLength": 100,
+              "example": "L-1276",
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "501",
+              "type": "string"
+            }
+          },
+          {
+            "name": "affiliateId",
+            "required": false,
+            "in": "query",
+            "description": "Sotuvchi ID si",
+            "schema": {
+              "example": "77",
+              "type": "string"
+            }
+          },
+          {
+            "name": "regionSoato",
+            "required": false,
+            "in": "query",
+            "description": "Viloyat SOATO kodi",
+            "schema": {
+              "example": "1726",
+              "type": "string"
+            }
+          },
+          {
+            "name": "whereDeliver",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ADDRESS",
+                "CENTER"
+              ]
+            }
+          },
+          {
+            "name": "confirmedById",
+            "required": false,
+            "in": "query",
+            "description": "Tasdiqlagan operator",
+            "schema": {
+              "example": "41",
+              "type": "string"
+            }
+          },
+          {
+            "name": "withCounts",
+            "required": false,
+            "in": "query",
+            "description": "Javobda `counts` — holat bo‘yicha sonlar (holat filtrisiz)",
+            "schema": {
+              "example": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Berilmasa — yaratilgan vaqti bo‘yicha, yangisi tepada",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "statusAt",
+                "-statusAt"
+              ]
             }
           },
           {
@@ -2374,13 +2453,34 @@
                         "source": "LANDING",
                         "leadId": "7001",
                         "affiliateId": "77",
-                        "phoneMasked": "+998 90 *** ** 67"
+                        "phoneMasked": "****4567",
+                        "regionName": "Toshkent shahri",
+                        "districtName": "Yunusobod tumani",
+                        "whereDeliver": "ADDRESS",
+                        "productId": "501",
+                        "productName": "Simsiz quloqchinlar",
+                        "quantity": 1,
+                        "linesCount": 1,
+                        "streamCode": "k7m2qa",
+                        "affiliateName": "Jasur T.",
+                        "statusAt": "2026-12-01T09:14:00.000Z",
+                        "statusDetail": "ertangi to‘lqin",
+                        "trackNumber": "880113",
+                        "elchiState": "CREATED",
+                        "confirmedBy": {
+                          "name": "Dilnoza R.",
+                          "at": "2026-12-01T09:14:00.000Z"
+                        }
                       }
                     ],
                     "total": 1,
                     "page": 1,
                     "limit": 20,
-                    "totalPages": 1
+                    "totalPages": 1,
+                    "counts": {
+                      "ALL": 1,
+                      "CONFIRMED": 1
+                    }
                   }
                 }
               }
@@ -2418,6 +2518,87 @@
         ]
       }
     },
+    "/api/v1/admin/orders/export": {
+      "post": {
+        "description": "Auditga yoziladi: kim, filtr, ustunlar, qatorlar soni. Fayl `file` havolasidan yuklab olinadi (shu admin, vaqtli). Telefon — oxirgi 4 raqam; `FULL` — 403 (ega qarori kutilmoqda).",
+        "operationId": "AdminOrdersController_export",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderExportRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportAcceptedDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "To‘liq raqam eksporti yopiq"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "CSV eksport so‘rovi (faqat admin)",
+        "tags": [
+          "admin-orders"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/exports/{id}": {
+      "get": {
+        "operationId": "AdminOrdersController_exportFile",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "description": "Havola buzilgan, muddati o‘tgan yoki boshqa adminniki"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Eksport fayli (CSV, UTF-8 BOM, «;»)",
+        "tags": [
+          "admin-orders"
+        ]
+      }
+    },
     "/api/v1/admin/orders/{id}": {
       "get": {
         "operationId": "AdminOrdersController_get",
@@ -2433,7 +2614,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Buyurtma, posilkalar (`sellerOrders`) va tovarlar; lid buyurtmasida `lead` (narx nusxasi, holat jurnali), eski buyurtmada `lead: null`",
+            "description": "Buyurtma, posilkalar (`sellerOrders`) va tovarlar; lid buyurtmasida `lead` (narx nusxasi, holat jurnali), eski buyurtmada `lead: null`. `pricing` (FE-26) — narx nusxasi buyurtma paytidagi qiymatlardan, faqat ADMIN/SUPERADMIN (nazoratchiga null): `recommendedPrice` — alohida rejim tavsiyasi (`priceSnapshot.recommendedPrice` — shu rejimdagisi), `hiddenDelivery` — Elchi tarifining ko‘rinmagan qismi, `priceAdd` — narxga qo‘shimcha (= `priceSnapshot.hiddenDelivery`), `visibleCenter`/`visibleAddress` — tanlangan turi va tanlanmagani (buyurtma paytidagi nusxa, `lead.deliveryShownOther`; migratsiya 1799280000000 dan oldingi buyurtmada — null), `split` — buyurtma jami, `approvedAt` — buyurtmadan oldingi shu narxdagi narx qarori [taklif].",
             "content": {
               "application/json": {
                 "schema": {
@@ -2495,6 +2676,7 @@
                       "whereDeliver": "ADDRESS",
                       "deliveryMode": "SEPARATE",
                       "deliveryShown": 30000,
+                      "deliveryShownOther": 25000,
                       "deliveryCost": 30000,
                       "deliveryEmbedded": 0,
                       "weightGrams": 300,
@@ -2509,10 +2691,104 @@
                           "actorType": "SYSTEM",
                           "actorId": null,
                           "actorRole": null,
+                          "actorName": "Tizim",
                           "reason": null,
                           "createdAt": "2026-12-01T09:14:00.000Z"
                         }
                       ]
+                    },
+                    "phoneMasked": "****4567",
+                    "statusAt": "2026-12-01T09:14:00.000Z",
+                    "statusDetail": "ertangi to‘lqin",
+                    "shipDate": "2026-12-02",
+                    "customer": {
+                      "regionName": "Toshkent shahri",
+                      "districtName": "Yunusobod tumani",
+                      "addressLine": "Yunusobod tumani, 4-mavze, 12-uy",
+                      "addressConfirmedBy": {
+                        "name": "Dilnoza R.",
+                        "at": "2026-12-01T09:12:30.000Z"
+                      },
+                      "consentAt": "2026-12-01T09:02:00.000Z",
+                      "original": {
+                        "regionName": "Toshkent shahri",
+                        "districtName": "Yunusobod tumani",
+                        "addressLine": "4-mavze",
+                        "whereDeliver": "ADDRESS"
+                      },
+                      "addressEditedBy": {
+                        "name": "Dilnoza R.",
+                        "at": "2026-12-01T09:12:00.000Z"
+                      }
+                    },
+                    "stream": {
+                      "code": "k7m2qa",
+                      "affiliateName": "Jasur T.",
+                      "affiliateId": "77",
+                      "sub1": "fb-reels-1",
+                      "leadCreatedAt": "2026-12-01T09:02:00.000Z"
+                    },
+                    "confirmedByActor": {
+                      "name": "Dilnoza R.",
+                      "at": "2026-12-01T09:14:00.000Z"
+                    },
+                    "parcel": {
+                      "track": "880113",
+                      "state": "CREATED",
+                      "error": null,
+                      "act": null,
+                      "label": {
+                        "printedAt": "2026-12-01T10:40:00.000Z",
+                        "by": "Nodira K.",
+                        "count": 1
+                      },
+                      "lastWebhookAt": null
+                    },
+                    "elchiEvents": [],
+                    "picking": {
+                      "by": null,
+                      "wave": "2026-12-02",
+                      "from": null,
+                      "to": null,
+                      "scanned": 0,
+                      "total": 1,
+                      "barcode": "SQ-501",
+                      "cell": null,
+                      "reservedAt": "2026-12-01T09:14:00.000Z",
+                      "releasedAt": null
+                    },
+                    "cancel": null,
+                    "returnRequest": null,
+                    "sms": [
+                      {
+                        "template": "order_confirmed",
+                        "title": "Buyurtma tasdiqlandi",
+                        "at": "2026-12-01T09:14:20.000Z",
+                        "detail": null,
+                        "state": "SENT"
+                      }
+                    ],
+                    "dispute": null,
+                    "postbacks": [],
+                    "pricing": {
+                      "salePrice": 262000,
+                      "approvedPrice": 251000,
+                      "markup": 11000,
+                      "recommendedPrice": 251000,
+                      "recommendedModePrice": 251000,
+                      "approvedAt": "2026-11-28T10:00:00.000Z",
+                      "deliveryMode": "SEPARATE",
+                      "hiddenDelivery": 0,
+                      "priceAdd": 0,
+                      "visibleCenter": 25000,
+                      "visibleAddress": 30000,
+                      "elchiTariff": 30000,
+                      "split": {
+                        "wholesaler": 150000,
+                        "affiliate": 40000,
+                        "callCenter": 10000,
+                        "platformService": 51000
+                      }
                     }
                   }
                 }
@@ -2539,6 +2815,300 @@
           }
         ],
         "summary": "Buyurtma to‘liq (sub-order + item + shipment + to‘lov)",
+        "tags": [
+          "admin-orders"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/{id}/sms/resend": {
+      "post": {
+        "description": "O‘sha matn va raqam; buyurtma holati o‘zgarmaydi. SMS navbatga qo‘yiladi (`PENDING`), natija — buyurtma kartasidagi `sms` jurnalida. Audit: kim, qaysi shablon.",
+        "operationId": "AdminOrdersController_resendSms",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderSmsResendRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderSmsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Buyurtma topilmadi yoki bu SMS hali yuborilmagan"
+          },
+          "409": {
+            "description": "INVALID_STATE — SMS hali navbatda, buyurtma bekor qilingan yoki SMS xizmati sozlanmagan"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mijozga avtomatik SMS ni qo‘lda qayta yuborish (FE-26)",
+        "tags": [
+          "admin-orders"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/{id}/label/reprints": {
+      "post": {
+        "description": "PDF — `GET admin/orders/{id}/label`. Audit: kim, qachon, sabab.",
+        "operationId": "AdminOrdersController_reprint",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelReprintDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Buyurtma topilmadi"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Yorliqni qayta chop etish sababi",
+        "tags": [
+          "admin-orders"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/{id}/dispute": {
+      "post": {
+        "description": "TEL-6: nizoli buyurtmaning qo‘ng‘iroq yozuvi 1 yil saqlanadi (`keepUntil`). Provayderdagi muddat — EQ-02 dan keyin.",
+        "operationId": "AdminOrdersController_dispute",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDisputeDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Buyurtma topilmadi"
+          },
+          "409": {
+            "description": "INVALID_STATE — nizo allaqachon ochiq"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Buyurtmani «Nizoli» deb belgilash",
+        "tags": [
+          "admin-orders"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/{id}/dispute/close": {
+      "post": {
+        "operationId": "AdminOrdersController_closeDispute",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderCommentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDisputeClosedDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Buyurtma topilmadi"
+          },
+          "409": {
+            "description": "INVALID_STATE — ochiq nizo yo‘q"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Nizoni yopish",
+        "tags": [
+          "admin-orders"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/{id}/elchi/resend": {
+      "post": {
+        "description": "Faqat posilka so‘rovi rad etilgan (`FAILED`) va topshirilmagan buyurtma. Vaqtinchalik xatolarda qayta urinish avtomatik (BE-20).",
+        "operationId": "AdminOrdersController_resend",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ElchiResendDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Buyurtma topilmadi"
+          },
+          "409": {
+            "description": "INVALID_STATE — posilka rad etilmagan yoki topshirilgan"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Posilkani Elchi’ga qayta yuborish",
+        "tags": [
+          "admin-orders"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/{id}/elchi/refresh": {
+      "post": {
+        "description": "Posilka Elchi’da bo‘lsa (webhook kelmagan). Holat faqat oldinga; pul holatlari qo‘llanmaydi (webhook va kunlik tekshiruv).",
+        "operationId": "AdminOrdersController_refreshElchi",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ElchiRefreshDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Buyurtma topilmadi"
+          },
+          "409": {
+            "description": "INVALID_STATE — posilka hozir Elchi’da emas"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Elchi’dan posilka holatini so‘rash",
         "tags": [
           "admin-orders"
         ]
@@ -3782,6 +4352,59 @@
         ]
       }
     },
+    "/api/v1/admin/products/media": {
+      "post": {
+        "description": "JPEG, PNG, WEBP, 10 MB gacha. Qaytgan `url` mahsulotning `images` maydoniga yuboriladi. Video — mahsulot saqlangach kreativlar orqali (BE-08).",
+        "operationId": "AdminProductsController_media",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductMediaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "FILE_REQUIRED — fayl yo‘q; FILE_TYPE_INVALID — tur mos emas"
+          },
+          "413": {
+            "description": "FILE_TOO_LARGE — 10 MB dan katta"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Yangi mahsulot rasmini saqlashdan oldin yuklash (FE-25)",
+        "tags": [
+          "admin-products"
+        ]
+      }
+    },
     "/api/v1/admin/products": {
       "post": {
         "description": "BE-07: og‘irlik, o‘lchamlar va bazaviy narx majburiy; optovik shartnomasisiz — 409. Holat PENDING_REVIEW: tasdiqlanmaguncha sotuvga chiqmaydi.",
@@ -3861,9 +4484,43 @@
             "name": "search",
             "required": false,
             "in": "query",
+            "description": "Nomi yoki slug bo‘yicha (BE-25, FE-12)",
             "schema": {
               "example": "telefon",
               "type": "string"
+            }
+          },
+          {
+            "name": "categoryId",
+            "required": false,
+            "in": "query",
+            "description": "Aynan shu kategoriya (ichki kategoriyalarsiz) — BE-25 (FE-12)",
+            "schema": {
+              "example": "3",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cpaEnabled",
+            "required": false,
+            "in": "query",
+            "description": "Kanal (BE-25, FE-12): true — sotuvchilar va sayt (CPA), false — faqat sayt",
+            "schema": {
+              "example": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "attention",
+            "required": false,
+            "in": "query",
+            "description": "BE-25 (FE-12): OUT_OF_STOCK — sotuvdagi CPA mahsulot, bo‘sh qoldiq 0 (moderatsiya `outOfStock`); EXPIRY_SOON — sotuvdan chiqqan partiyasi omborda turgan mahsulot (`expirySoon`). Ombor javob bermasa — 503.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "OUT_OF_STOCK",
+                "EXPIRY_SOON"
+              ]
             }
           },
           {
@@ -3889,84 +4546,17 @@
         ],
         "responses": {
           "200": {
-            "description": "{ items, total, page, limit, totalPages }; optovik rekvizitlari (STIR, bank, shartnoma) berilmaydi",
+            "description": "Optovik rekvizitlari (STIR, bank, shartnoma) berilmaydi. BE-25 (FE-12): qatorda `stock` (HQ), `listPrice`, `hasVideo`, `results` (hamma sotuvchilar, oxirgi 365 kun [taklif]; 5 daqiqa kesh); javob bermagan qism `unavailable` da [taklif]. Omborchiga qo‘shimchalarsiz.",
             "content": {
               "application/json": {
                 "schema": {
-                  "example": {
-                    "items": [
-                      {
-                        "id": "501",
-                        "shopId": "12",
-                        "shop": {
-                          "id": "12",
-                          "ownerUserId": "5003",
-                          "name": "Optovik MCHJ",
-                          "slug": "optovik-mchj",
-                          "description": null,
-                          "logoUrl": null,
-                          "bannerUrl": null,
-                          "status": "ACTIVE",
-                          "phone": "+998712000000",
-                          "regionId": null,
-                          "districtId": null,
-                          "address": null,
-                          "rating": 0,
-                          "ordersCount": 0,
-                          "isFeatured": false,
-                          "elchiMarketId": null,
-                          "createdAt": "2026-11-20T08:00:00.000Z",
-                          "updatedAt": "2026-11-20T08:00:00.000Z",
-                          "isDeleted": false
-                        },
-                        "ownerUserId": "5003",
-                        "categoryId": "3",
-                        "name": "Simsiz quloqchinlar",
-                        "slug": "simsiz-quloqchinlar",
-                        "description": "Kundalik foydalanish uchun simsiz quloqchinlar",
-                        "price": 262000,
-                        "oldPrice": null,
-                        "imageUrl": null,
-                        "images": [],
-                        "attributes": {
-                          "Aloqa": "Bluetooth"
-                        },
-                        "hasVariants": false,
-                        "status": "ACTIVE",
-                        "moderationNote": null,
-                        "basePrice": 150000,
-                        "affiliateFee": 40000,
-                        "weightGrams": 300,
-                        "lengthMm": 150,
-                        "widthMm": 100,
-                        "heightMm": 50,
-                        "cpaEnabled": true,
-                        "approvedPrice": 251000,
-                        "priceStatus": "APPROVED",
-                        "marketTotal": null,
-                        "marketSource": null,
-                        "marketCheckedAt": null,
-                        "isBad": false,
-                        "isBlocked": false,
-                        "blockReason": null,
-                        "mxikCode": null,
-                        "packageCode": null,
-                        "rating": 0,
-                        "expiryTracked": false,
-                        "badByCategory": false,
-                        "createdAt": "2026-11-20T08:10:00.000Z",
-                        "updatedAt": "2026-11-21T10:00:00.000Z",
-                        "isDeleted": false
-                      }
-                    ],
-                    "total": 1,
-                    "page": 1,
-                    "limit": 20,
-                    "totalPages": 1
-                  }
+                  "$ref": "#/components/schemas/AdminProductsPageDto"
                 }
               }
             }
+          },
+          "503": {
+            "description": "`attention` filtri: ombor javob bermadi"
           }
         },
         "security": [
@@ -4259,6 +4849,105 @@
         ]
       }
     },
+    "/api/v1/admin/products/{id}/archive": {
+      "post": {
+        "description": "Karta, narx qarorlari va audit saqlanadi; ro‘yxatda «Arxiv» (`status=ARCHIVED`), offer sotuvdan tushadi. Arxivdan chiqarish yo‘q [taklif]. 409: allaqachon arxivda; sotuvdagi (to‘xtatilmagan) mahsulot; omborda yoki bandda dona bor; ochiq buyurtma bor (omborda yoki Elchi’da yakunlanmagan) [taklif]. 503: ombor yoki buyurtma ma’lumoti olinmadi — arxivlanmaydi.",
+        "operationId": "AdminProductsController_archive",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Mahsulot topilmadi"
+          },
+          "409": {
+            "description": "Arxivlab bo‘lmaydi: «Mahsulot allaqachon arxivda», «Sotuvdagi mahsulot arxivlanmaydi — avval to‘xtating», «Omborda yoki buyurtmalarda N dona bor …», «Ochiq buyurtmasi bor (N ta) …»"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mahsulotni arxivlash (FE-25)",
+        "tags": [
+          "admin-products"
+        ]
+      }
+    },
+    "/api/v1/admin/products/{id}/upsell-pair": {
+      "put": {
+        "description": "Bitta juftlik offer bo‘yicha (admin-offer) [taklif]; `productId: null` — olib tashlash. Narx — juftlik mahsulotining tasdiqlangan narxi, sotuvchi haqi platformada [taklif, EQ-14]. Arxivdagi, rad etilgan yoki CPA o‘chirilgan mahsulot juftlik bo‘lmaydi (409); o‘zi bilan — 400.",
+        "operationId": "AdminProductsController_setUpsellPair",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetUpsellPairDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Mahsulotni o‘ziga juftlik qilib bo‘lmaydi"
+          },
+          "404": {
+            "description": "Mahsulot yoki juftlik topilmadi"
+          },
+          "409": {
+            "description": "Juftlik mahsuloti sotuvchilarga ochiq emas"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Upsell juftligi: operator qo‘ng‘iroqda taklif qiladigan mahsulot (BE-45)",
+        "tags": [
+          "admin-products"
+        ]
+      }
+    },
     "/api/v1/admin/products/{id}/creatives/upload": {
       "post": {
         "description": "Fayl `multipart/form-data` bilan `url` ga yuboriladi: avval `fields` (o‘zgartirmasdan), oxirida `file`. Hajm va turni MinIO ham tekshiradi. Sozlamada yo‘q tur yoki katta hajm — 400.",
@@ -4426,6 +5115,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteCreativeDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "O‘chirilgan kreativ ID si",
@@ -4438,6 +5137,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Sabab majburiy (500 belgigacha)"
           },
           "404": {
             "description": "Kreativ topilmadi"
@@ -4544,6 +5246,187 @@
           }
         ],
         "summary": "Optoviklar ro‘yxati (nom yoki STIR bo‘yicha qidiruv)",
+        "tags": [
+          "admin-wholesalers"
+        ]
+      }
+    },
+    "/api/v1/admin/wholesalers/attention": {
+      "get": {
+        "description": "Hamma optoviklar bo‘yicha: qabulda farq chiqqan postavka (`SHIPMENT_DEFECT`), sotuvdagi mahsulot qoldig‘i 0 (`OUT_OF_STOCK`, eng yaqin kelayotgan postavka bilan), optovikka qaytarilmagan brak (`DEFECT_NOT_RETURNED`; qaytarish operatsiyasi hali yo‘q — faqat o‘sadi), «Tayyor» akt-sverka — optovik qabul qilmagan va e’tirozi yo‘q (`SETTLEMENT_READY`). Tartib: shu to‘rt tur ketma-ket.",
+        "operationId": "AdminWholesalersController_attention",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/WholesalerAttentionShipmentDefectDto"
+                      },
+                      {
+                        "$ref": "#/components/schemas/WholesalerAttentionOutOfStockDto"
+                      },
+                      {
+                        "$ref": "#/components/schemas/WholesalerAttentionDefectNotReturnedDto"
+                      },
+                      {
+                        "$ref": "#/components/schemas/WholesalerAttentionSettlementReadyDto"
+                      }
+                    ],
+                    "discriminator": {
+                      "propertyName": "kind",
+                      "mapping": {
+                        "SHIPMENT_DEFECT": "#/components/schemas/WholesalerAttentionShipmentDefectDto",
+                        "OUT_OF_STOCK": "#/components/schemas/WholesalerAttentionOutOfStockDto",
+                        "DEFECT_NOT_RETURNED": "#/components/schemas/WholesalerAttentionDefectNotReturnedDto",
+                        "SETTLEMENT_READY": "#/components/schemas/WholesalerAttentionSettlementReadyDto"
+                      }
+                    }
+                  },
+                  "example": [
+                    {
+                      "kind": "SHIPMENT_DEFECT",
+                      "id": "defect-14",
+                      "wholesalerId": "7",
+                      "wholesalerName": "«Toshkent Savdo» MChJ",
+                      "shipmentId": "14",
+                      "shipmentCode": "PS-000014",
+                      "productName": "Bolalar termos shishasi",
+                      "declared": 100,
+                      "received": 100,
+                      "defect": 2
+                    },
+                    {
+                      "kind": "OUT_OF_STOCK",
+                      "id": "stock-42",
+                      "wholesalerId": "7",
+                      "wholesalerName": "«Toshkent Savdo» MChJ",
+                      "productId": "42",
+                      "productName": "Elektr choynak",
+                      "onHand": 3,
+                      "reserved": 3,
+                      "blocked": 0,
+                      "incomingCode": "PS-000015",
+                      "incomingQty": 40
+                    },
+                    {
+                      "kind": "DEFECT_NOT_RETURNED",
+                      "id": "returns-7",
+                      "wholesalerId": "7",
+                      "wholesalerName": "«Toshkent Savdo» MChJ",
+                      "quantity": 3,
+                      "fromReceiving": 2,
+                      "receivingCodes": [
+                        "PS-000014"
+                      ],
+                      "fromReturns": 1,
+                      "returnCodes": [
+                        "L-1031"
+                      ]
+                    },
+                    {
+                      "kind": "SETTLEMENT_READY",
+                      "id": "act-12",
+                      "wholesalerId": "7",
+                      "wholesalerName": "«Toshkent Savdo» MChJ",
+                      "settlementId": "12",
+                      "code": "AS-000012",
+                      "periodFrom": "2027-01-04",
+                      "periodTo": "2027-01-10",
+                      "amount": 280000
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "«Diqqat talab qiladi» (FE-25) [taklif]",
+        "tags": [
+          "admin-wholesalers"
+        ]
+      }
+    },
+    "/api/v1/admin/wholesalers/{id}/acts": {
+      "get": {
+        "description": "Yangisi tepada. Brak akti raqami `BA-<buyurtma>` [taklif]; `sentAt` hozir doim null — aktni optovikka yuborish ega qarorini kutadi.",
+        "operationId": "AdminWholesalersController_acts",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/WholesalerActItemDto"
+              },
+              "example": [
+                {
+                  "id": "BA-001031",
+                  "kind": "DEFECT",
+                  "code": "BA-001031",
+                  "title": "Elektr choynak · 1 dona · L-1031",
+                  "at": "2027-01-14T05:30:00.000Z",
+                  "sentAt": null
+                },
+                {
+                  "id": "AS-000012",
+                  "kind": "SETTLEMENT",
+                  "code": "AS-000012",
+                  "title": "04.01–10.01.2027 · o‘tkaziladi 280 000 so‘m",
+                  "at": "2027-01-11T04:00:00.000Z",
+                  "sentAt": null
+                },
+                {
+                  "id": "PS-000014",
+                  "kind": "RECEIVING",
+                  "code": "PS-000014",
+                  "title": "Bolalar termos shishasi · farq: 2 brak",
+                  "at": "2026-12-29T05:00:00.000Z",
+                  "sentAt": null
+                }
+              ]
+            },
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WholesalerActItemDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Optovik topilmadi"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Optovik aktlari (FE-25): brak akti, qabul (farq) akti, akt-sverka",
         "tags": [
           "admin-wholesalers"
         ]
@@ -4809,7 +5692,7 @@
         },
         "responses": {
           "201": {
-            "description": "`decision` — saqlangan qaror; qolgan maydonlar — narx hisobi (`evaluation` yuborilgan narx bo‘yicha, `approvedPrice` va `priceStatus` qarordan oldingi holat)",
+            "description": "`decision` — saqlangan qaror; qolgan maydonlar — qarordan KEYINGI narx hisobi (`GET …/pricing` javobi bilan bir xil): `approvedPrice`, `priceStatus`, `approvalCurrent`, `maxSalePrice` — shu qaror bo‘yicha",
             "content": {
               "application/json": {
                 "schema": {
@@ -4827,7 +5710,7 @@
                       "createdAt": "2026-11-20T09:15:00.000Z"
                     },
                     "productId": "42",
-                    "approvalCurrent": false,
+                    "approvalCurrent": true,
                     "params": {
                       "kSale70": 29688,
                       "kSale100": 15232,
@@ -4913,11 +5796,11 @@
                         "platformResult100": 24769
                       }
                     ],
-                    "approvedPrice": null,
-                    "priceStatus": null,
+                    "approvedPrice": 262000,
+                    "priceStatus": "GREEN",
                     "marketTotal": null,
                     "market": null,
-                    "maxSalePrice": null
+                    "maxSalePrice": 287000
                   }
                 }
               }
@@ -8103,6 +8986,54 @@
         ]
       }
     },
+    "/api/v1/admin/returns/{id}/photos/{photoId}/link": {
+      "post": {
+        "description": "Auditga yoziladi: kim, qaysi so‘rov, qaysi rasm.",
+        "operationId": "AdminReturnsController_photoLink",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "photoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedLinkDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "So‘rov yoki rasm topilmadi"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mijoz rasmiga imzolangan havola (10 daqiqa)",
+        "tags": [
+          "admin-returns"
+        ]
+      }
+    },
     "/api/v1/admin/returns/{id}/approve": {
       "post": {
         "description": "SUBMITTED/IN_REVIEW/REJECTED → APPROVED",
@@ -8278,7 +9209,7 @@
     },
     "/api/v1/admin/orders/{id}/returns": {
       "post": {
-        "description": "Faqat «Yetkazildi» buyurtma, EQ-10 dagi qaytarish muddati ichida (`RETURN_WINDOW_DAYS`), sabab majburiy (`OTHER` da izoh ham). Buyurtma RETURN_REQUESTED; tarixda kiritgan xodim.",
+        "description": "Yetkazilgan buyurtma — «Yetkazildi» yoki «Pul o‘tkazildi» (`DELIVERED`, `REMITTED`), EQ-10 dagi qaytarish muddati ichida (`RETURN_WINDOW_DAYS`), sabab majburiy (`OTHER` da izoh ham). Buyurtma RETURN_REQUESTED; tarixda kiritgan xodim. Rad etilsa — avvalgi holat (Elchi pulni o‘tkazgan bo‘lsa `REMITTED`).",
         "operationId": "AdminOrderReturnsController_create",
         "parameters": [
           {
@@ -8312,7 +9243,7 @@
             }
           },
           "400": {
-            "description": "Sababsiz, muddat o‘tgan, buyurtma «Yetkazildi» emas yoki tovar noto‘g‘ri"
+            "description": "Sababsiz, muddat o‘tgan, buyurtma yetkazilmagan yoki tovar noto‘g‘ri"
           },
           "409": {
             "description": "Bu buyurtmada ochiq so‘rov bor"
@@ -8324,6 +9255,78 @@
           }
         ],
         "summary": "Qaytarish so‘rovini mijoz nomidan kiritish",
+        "tags": [
+          "admin-returns"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/{id}/returns/photos": {
+      "post": {
+        "description": "Qaror berilmagan so‘rovga, jami 3 tagacha, har biri 5 MB gacha (JPG, PNG, WEBP). Yopiq saqlanadi; ochish — `POST admin/returns/{id}/photos/{photoId}/link`.",
+        "operationId": "AdminOrderReturnsController_photos",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "files"
+                ],
+                "properties": {
+                  "files": {
+                    "type": "array",
+                    "maxItems": 3,
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnPhotosResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "FILE_REQUIRED — rasm yo‘q; FILE_TYPE_INVALID — rasm emas; bitta so‘rovda 3 tadan ko‘p fayl"
+          },
+          "404": {
+            "description": "Buyurtma topilmadi"
+          },
+          "409": {
+            "description": "INVALID_STATE — ochiq so‘rov yo‘q yoki avvalgilari bilan 3 tadan oshadi"
+          },
+          "413": {
+            "description": "FILE_TOO_LARGE — 5 MB dan katta"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Qaytarish so‘roviga mijoz rasmlari (FE-26)",
         "tags": [
           "admin-returns"
         ]
@@ -9316,6 +10319,50 @@
         ]
       }
     },
+    "/api/v1/affiliate/offers/{productId}/creatives/archive": {
+      "get": {
+        "description": "Offer kartasidagi kreativlar (`GET /affiliate/offers/:productId` `creatives`) tartib bilan, siqmasdan: `01-video.mp4`, `02-rasm.jpg` [taklif]. Fayl nomi `<slug>-kreativlar.zip` [taklif]. Offer yopiq yoki kreativi yo‘q — 404. Hajm katta bo‘lishi mumkin (video 100 MB gacha, 20 tagacha) — frontend kutish vaqtini shunga qarab qo‘ysin.",
+        "operationId": "AffiliateOfferCreativesController_download",
+        "parameters": [
+          {
+            "name": "productId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ZIP arxiv (`Content-Disposition: attachment`)",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Offer topilmadi yoki kreativi yo‘q"
+          },
+          "503": {
+            "description": "Kreativ fayllari o‘qilmadi"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Offer kreativlari bitta ZIP da",
+        "tags": [
+          "affiliate"
+        ]
+      }
+    },
     "/api/v1/affiliate/balance": {
       "get": {
         "description": "blockReason bo‘sh bo‘lmasa so‘rov tugmasi yopiq: maqom yo‘q, bugun so‘rov bor yoki summa minimaldan kam (BE-23).",
@@ -9417,8 +10464,10 @@
               "enum": [
                 "REQUESTED",
                 "APPROVED",
+                "PAYING",
                 "PAID",
-                "REJECTED"
+                "REJECTED",
+                "FAILED"
               ]
             }
           }
@@ -9480,8 +10529,10 @@
               "enum": [
                 "REQUESTED",
                 "APPROVED",
+                "PAYING",
                 "PAID",
-                "REJECTED"
+                "REJECTED",
+                "FAILED"
               ]
             }
           },
@@ -9656,6 +10707,59 @@
         ]
       }
     },
+    "/api/v1/admin/finance/withdrawals/{id}/payout-result": {
+      "post": {
+        "description": "Provayder javobi kelmagan (`PAYING`) so‘rov: moliya provayder kabinetida tekshirib `PAID` (pul tushgan — jurnal yoziladi) yoki `FAILED` (tushmagan — pul «Mavjud» da qoladi) kiritadi. Izoh majburiy, auditga yoziladi.",
+        "operationId": "AdminWithdrawalsController_payoutResult",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayoutResultDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithdrawalDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "So‘rov topilmadi"
+          },
+          "409": {
+            "description": "INVALID_STATE: so‘rov kartaga yuborilmagan (`PAYING` emas)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Kartaga yuborilgan so‘rov natijasini qo‘lda kiritish (BE-32)",
+        "tags": [
+          "admin-finance"
+        ]
+      }
+    },
     "/api/v1/admin/finance/affiliates/{id}/self-employed": {
       "put": {
         "description": "Belgisiz sotuvchining so‘rovi rad etiladi (T01:471). Sotuvchi ariza yuborgan bo‘lsa — `admin/finance/self-employed` da tasdiqlanadi (bu yerda 409 ALREADY_PENDING).",
@@ -9700,6 +10804,94 @@
         "summary": "O‘zini o‘zi band qilganlik belgisi — arizasiz, qo‘lda",
         "tags": [
           "admin-finance"
+        ]
+      }
+    },
+    "/api/v1/affiliate/payout-card": {
+      "get": {
+        "description": "`enabled: false` — kartaga avtomatik to‘lov hali yoqilmagan: pulni moliya qo‘lda o‘tkazadi, «Kartani ulash» ko‘rsatilmaydi.",
+        "operationId": "AffiliatePayoutCardController_card",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoutCardInfoDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Pul o‘tkaziladigan karta (niqob)",
+        "tags": [
+          "affiliate"
+        ]
+      },
+      "delete": {
+        "description": "Keyingi to‘lovlar moliya tomonidan qo‘lda; allaqachon kartaga yuborilgan so‘rovga ta’sir qilmaydi.",
+        "operationId": "AffiliatePayoutCardController_remove",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoutCardInfoDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Kartani o‘chirish",
+        "tags": [
+          "affiliate"
+        ]
+      }
+    },
+    "/api/v1/affiliate/payout-card/session": {
+      "post": {
+        "description": "Sotuvchi shu havolaga o‘tib kartani provayder sahifasida kiritadi; karta ulangach provayder `PAYOUT_RETURN_URL` ga qaytaradi. Havola 15 daqiqa amal qiladi. Yangi karta eskisining o‘rnini oladi.",
+        "operationId": "AffiliatePayoutCardController_session",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoutCardSessionDto"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "PAYOUT_FAILED: provayder sahifani bermadi"
+          },
+          "503": {
+            "description": "PAYOUT_NOT_CONFIGURED: kartaga to‘lov yoqilmagan"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Kartani ulash: provayder sahifasi havolasi",
+        "tags": [
+          "affiliate"
         ]
       }
     },
@@ -10366,6 +11558,42 @@
         ]
       }
     },
+    "/api/v1/legal/documents/{type}/pdf": {
+      "get": {
+        "operationId": "LegalDocumentsController_pdf",
+        "parameters": [
+          {
+            "name": "type",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "affiliate-offer",
+                "personal-data-consent",
+                "wholesaler-contract"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Hujjat matni hali e’lon qilinmagan",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Hujjatning joriy versiyasi PDF da (e’lon qilingan matn)",
+        "tags": [
+          "legal"
+        ]
+      }
+    },
     "/api/v1/admin/legal/documents/{type}": {
       "put": {
         "operationId": "LegalDocumentsController_publish",
@@ -10814,7 +12042,7 @@
     },
     "/api/v1/admin/finance/settlements/bank-file": {
       "get": {
-        "description": "Davrning tayyor aktlari muzlatiladi: qaytgan tovar chiqadi, oldingi qaytarishlar qarzi ushlanadi, summa saqlanadi; qayta yuklab olish o‘sha faylni beradi. Format bank tanlangach aniqlanadi; hozir 11 ustunli CSV, rekvizitlar BE-07 dan keyin (BE-33 TC3).",
+        "description": "Davrning tayyor aktlari muzlatiladi: qaytgan tovar chiqadi, oldingi qaytarishlar qarzi ushlanadi, summa saqlanadi; qayta yuklab olishda summa o‘zgarmaydi (rekvizitlar va sana — joriy). Format bank tanlangach aniqlanadi (BE-33 TC3); hozir 16 ustunli CSV — to‘lov topshiriqnomasining majburiy rekvizitlari. To‘lovchi yoki optovik rekviziti yetishmasa — 409, qaysi biri ekani xabarda.",
         "operationId": "AdminSettlementsController_bankFile",
         "parameters": [
           {
@@ -10920,7 +12148,7 @@
         ]
       },
       "put": {
-        "description": "Berilgan maydonlar tarixga yoziladi (kim, qachon); berilmagani o‘zgarmaydi. Bank fayli to‘lovchi hisob raqami, MFO va to‘lov maqsadi kodisiz chiqmaydi (409).",
+        "description": "Berilgan maydonlar tarixga yoziladi (kim, qachon); berilmagani o‘zgarmaydi. Bank fayli to‘lovchining nomi, STIR i, hisob raqami, bank nomi, MFO si va to‘lov maqsadi kodisiz chiqmaydi (409).",
         "operationId": "AdminSettlementsController_updateSettings",
         "parameters": [],
         "requestBody": {
@@ -12160,6 +13388,62 @@
         ]
       }
     },
+    "/api/v1/wholesaler/products/media": {
+      "post": {
+        "description": "JPEG, PNG, WEBP, 10 MB gacha. Qaytgan `url` taklifning `images` maydoniga yuboriladi.",
+        "operationId": "WholesalerProductsController_media",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductMediaDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "FILE_REQUIRED — fayl yo‘q; FILE_TYPE_INVALID — tur mos emas"
+          },
+          "403": {
+            "description": "Optovik yozuvi yoki komissiya shartnomasi yo‘q, rad etilgan yoki to‘xtatilgan"
+          },
+          "413": {
+            "description": "FILE_TOO_LARGE — 10 MB dan katta"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mahsulot rasmini taklifdan oldin yuklash (FE-23, OPT-2)",
+        "tags": [
+          "wholesaler"
+        ]
+      }
+    },
     "/api/v1/wholesaler/products": {
       "post": {
         "operationId": "WholesalerProductsController_create",
@@ -13391,6 +14675,196 @@
         ]
       }
     },
+    "/api/v1/operator/leads/{id}/upsell": {
+      "get": {
+        "description": "OPR-4: operator tasdiqlash qo‘ng‘irog‘ida mijozga qo‘shimcha tovar taklif qiladi. Juftlik — admin belgilagan mahsulot (admin-offer); `pair: null` — «Bu mahsulotga qo‘shimcha taklif yo‘q». `window` — 12-qoida (yoqilgan bo‘lsa).",
+        "operationId": "OperatorLeadsController_upsell",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadUpsellDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lid topilmadi yoki bu operatorda emas"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Qo‘shimcha taklif: juftlik, vaqt oynasi va qo‘shilgan tovarlar (BE-45)",
+        "tags": [
+          "operator"
+        ]
+      }
+    },
+    "/api/v1/operator/leads/{id}/items": {
+      "post": {
+        "description": "Faqat bronlagan operator. Narx yuborilmaydi — tovarning tasdiqlangan narxi (BE-09) olinadi; `price` maydoni bilan yuborilsa 400. Tasdiqlanganda bitta buyurtma, bitta posilka, qo‘shimcha qator belgilangan (BE-34 tartibi). Javob — yangilangan karta (`items`, `price` — butun posilka).",
+        "operationId": "OperatorLeadsController_addItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddLeadItemDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadCardDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Qoldiq yetarli emas; narx tasdiqlanmagan; tovar sotuvchilarga yopiq; 12-qoida oynasidan tashqarida; qatorlar ko‘p"
+          },
+          "404": {
+            "description": "Lid topilmadi yoki bu operatorda emas; mahsulot topilmadi"
+          },
+          "409": {
+            "description": "Bu tovar lidda allaqachon bor"
+          },
+          "503": {
+            "description": "Katalog yoki ombor javob bermadi — qo‘shilmadi"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lidga qo‘shimcha tovar qo‘shish (upsell, BE-45)",
+        "tags": [
+          "operator"
+        ]
+      }
+    },
+    "/api/v1/operator/leads/{id}/items/{itemId}": {
+      "delete": {
+        "description": "Faqat operator qo‘shgan (upsell) qator; lidning o‘z tovari va saytdan kelgan qatorlar olib tashlanmaydi.",
+        "operationId": "OperatorLeadsController_removeItem",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadCardDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bu qator qo‘shimcha tovar emas"
+          },
+          "404": {
+            "description": "Lid yoki qator topilmadi"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Qo‘shimcha tovarni olib tashlash (BE-45)",
+        "tags": [
+          "operator"
+        ]
+      }
+    },
+    "/api/v1/operator/leads/{id}/upsell/decline": {
+      "post": {
+        "description": "Lid tarixiga qayd (dizayn operator-upsell 6-kadr) [taklif]. Upsell foizi (OPR-7) unga bog‘liq emas.",
+        "operationId": "OperatorLeadsController_declineUpsell",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadUpsellDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lid topilmadi yoki bu operatorda emas"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "«Mijoz olmadi» — qo‘shimcha taklif rad etildi (BE-45)",
+        "tags": [
+          "operator"
+        ]
+      }
+    },
     "/api/v1/operator/state": {
       "get": {
         "description": "Sahifa yangilanganda ekran «Oflayn» dan boshlanmasin; `since` — holat boshlangan vaqt (BE-25, FE-08).",
@@ -14126,6 +15600,417 @@
         ]
       }
     },
+    "/api/v1/webhooks/payout": {
+      "post": {
+        "description": "`card.bound` — sotuvchi kartani provayder sahifasida uladi (token va niqob); `payout.status` — to‘lov natijasi. 503 bo‘lsa provayder qayta yuboradi; takror `eventId` xavfsiz.",
+        "operationId": "PayoutWebhookController_receive",
+        "parameters": [
+          {
+            "name": "X-Payout-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayoutWebhookDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "received": true
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Imzo yo‘q yoki noto‘g‘ri"
+          }
+        },
+        "summary": "Kartaga to‘lov provayderi hodisalari (BE-32)",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
+    "/api/v1/operator/orders": {
+      "get": {
+        "description": "Telefon niqoblangan; qidiruv — buyurtma raqami yoki ism. `facets.products` — «Mahsulot» filtri. Sotuvchi va sahifa ko‘rinmaydi.",
+        "operationId": "OperatorOrdersController_list",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": false,
+            "in": "query",
+            "description": "Toshkent kuni",
+            "schema": {
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": false,
+            "in": "query",
+            "description": "Toshkent kuni, shu kun ham kiradi",
+            "schema": {
+              "example": "2026-08-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Buyurtma yoki lid raqami, mijoz ismi, Elchi treki. Telefon bo‘yicha qidiruv yo‘q (134-savol)",
+            "schema": {
+              "maxLength": 100,
+              "example": "L-1276",
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "501",
+              "type": "string"
+            }
+          },
+          {
+            "name": "whereDeliver",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ADDRESS",
+                "CENTER"
+              ]
+            }
+          },
+          {
+            "name": "withCounts",
+            "required": false,
+            "in": "query",
+            "description": "Javobda `counts` — holat bo‘yicha sonlar (holat filtrisiz)",
+            "schema": {
+              "example": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Berilmasa — yaratilgan vaqti bo‘yicha, yangisi tepada",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "statusAt",
+                "-statusAt"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CONFIRMED",
+                "PICKING",
+                "PACKED",
+                "HANDED_TO_ELCHI",
+                "IN_TRANSIT",
+                "DELIVERED",
+                "REMITTED",
+                "RETURN_REQUESTED",
+                "SETTLED",
+                "REFUSED",
+                "RETURNING",
+                "RETURNED_GRADED",
+                "CANCELLED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ items, total, page, limit, totalPages, counts?, facets }",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "items": [
+                      {
+                        "id": "1042",
+                        "buyerName": "Aziza",
+                        "status": "CONFIRMED",
+                        "paymentMethod": "COD",
+                        "totalAmount": 292000,
+                        "deliveryFee": 30000,
+                        "sellersCount": 1,
+                        "shipmentsCount": 1,
+                        "createdAt": "2026-12-01T09:14:00.000Z",
+                        "source": "LANDING",
+                        "leadId": "7001",
+                        "affiliateId": null,
+                        "phoneMasked": "****4567",
+                        "regionName": "Toshkent shahri",
+                        "districtName": "Yunusobod tumani",
+                        "whereDeliver": "ADDRESS",
+                        "productId": "501",
+                        "productName": "Simsiz quloqchinlar",
+                        "quantity": 1,
+                        "linesCount": 1,
+                        "streamCode": null,
+                        "affiliateName": null,
+                        "statusAt": "2026-12-01T09:14:00.000Z",
+                        "statusDetail": "ertangi to‘lqin",
+                        "trackNumber": "880113",
+                        "elchiState": "CREATED",
+                        "confirmedBy": {
+                          "name": "Dilnoza R.",
+                          "at": "2026-12-01T09:14:00.000Z"
+                        }
+                      }
+                    ],
+                    "total": 1,
+                    "page": 1,
+                    "limit": 20,
+                    "totalPages": 1,
+                    "counts": {
+                      "ALL": 1,
+                      "CONFIRMED": 1
+                    },
+                    "facets": {
+                      "products": [
+                        {
+                          "id": "501",
+                          "name": "Simsiz quloqchinlar"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mening buyurtmalarim: operator o‘zi tasdiqlagan buyurtmalar",
+        "tags": [
+          "operator"
+        ]
+      }
+    },
+    "/api/v1/operator/orders/{id}": {
+      "get": {
+        "operationId": "OperatorOrdersController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Admin kartasi bilan bir xil shakl; to‘liq telefon, narx tarkibi, sotuvchi va sahifa yo‘q",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "id": "1042",
+                    "buyerName": "Aziza",
+                    "customerId": null,
+                    "status": "CONFIRMED",
+                    "paymentMethod": "COD",
+                    "totalAmount": 292000,
+                    "deliveryFee": 30000,
+                    "deliveryAddress": "Yunusobod tumani, 4-mavze, 12-uy",
+                    "createdAt": "2026-12-01T09:14:00.000Z",
+                    "updatedAt": "2026-12-01T09:20:00.000Z",
+                    "sellerOrders": [
+                      {
+                        "id": "2051",
+                        "shopId": null,
+                        "subtotal": 262000,
+                        "deliveryFee": 30000,
+                        "codAmount": 292000,
+                        "status": "PENDING",
+                        "elchiShipmentId": "880113",
+                        "trackingUrl": null,
+                        "hasQrToken": true,
+                        "items": [
+                          {
+                            "productId": "501",
+                            "productName": "Simsiz quloqchinlar",
+                            "variantId": "9001",
+                            "quantity": 1,
+                            "unitPrice": 262000,
+                            "lineTotal": 262000,
+                            "priceSnapshot": null
+                          }
+                        ]
+                      }
+                    ],
+                    "lead": {
+                      "source": "LANDING",
+                      "leadId": "7001",
+                      "streamId": null,
+                      "affiliateId": null,
+                      "wholesalerId": null,
+                      "customerPhone": null,
+                      "regionSoato": "1726",
+                      "districtSoato": "1726266",
+                      "whereDeliver": "ADDRESS",
+                      "deliveryMode": "SEPARATE",
+                      "deliveryShown": 30000,
+                      "deliveryShownOther": 25000,
+                      "deliveryCost": null,
+                      "deliveryEmbedded": null,
+                      "weightGrams": 300,
+                      "codAmount": 292000,
+                      "confirmedBy": "41",
+                      "addressConfirmedBy": "41",
+                      "statusHistory": [
+                        {
+                          "fromStatus": null,
+                          "toStatus": "CONFIRMED",
+                          "accepted": true,
+                          "actorType": "SYSTEM",
+                          "actorId": null,
+                          "actorRole": null,
+                          "actorName": "Tizim",
+                          "reason": null,
+                          "createdAt": "2026-12-01T09:14:00.000Z"
+                        }
+                      ]
+                    },
+                    "phoneMasked": "****4567",
+                    "statusAt": "2026-12-01T09:14:00.000Z",
+                    "statusDetail": "ertangi to‘lqin",
+                    "shipDate": "2026-12-02",
+                    "customer": {
+                      "regionName": "Toshkent shahri",
+                      "districtName": "Yunusobod tumani",
+                      "addressLine": "Yunusobod tumani, 4-mavze, 12-uy",
+                      "addressConfirmedBy": {
+                        "name": "Dilnoza R.",
+                        "at": "2026-12-01T09:12:30.000Z"
+                      },
+                      "consentAt": "2026-12-01T09:02:00.000Z",
+                      "original": {
+                        "regionName": "Toshkent shahri",
+                        "districtName": "Yunusobod tumani",
+                        "addressLine": "4-mavze",
+                        "whereDeliver": "ADDRESS"
+                      },
+                      "addressEditedBy": {
+                        "name": "Dilnoza R.",
+                        "at": "2026-12-01T09:12:00.000Z"
+                      }
+                    },
+                    "stream": null,
+                    "confirmedByActor": {
+                      "name": "Dilnoza R.",
+                      "at": "2026-12-01T09:14:00.000Z"
+                    },
+                    "parcel": {
+                      "track": "880113",
+                      "state": "CREATED",
+                      "error": null,
+                      "act": null,
+                      "label": {
+                        "printedAt": "2026-12-01T10:40:00.000Z",
+                        "by": "Nodira K.",
+                        "count": 1
+                      },
+                      "lastWebhookAt": null
+                    },
+                    "elchiEvents": [],
+                    "picking": {
+                      "by": null,
+                      "wave": "2026-12-02",
+                      "from": null,
+                      "to": null,
+                      "scanned": 0,
+                      "total": 1,
+                      "barcode": "SQ-501",
+                      "cell": null,
+                      "reservedAt": "2026-12-01T09:14:00.000Z",
+                      "releasedAt": null
+                    },
+                    "cancel": null,
+                    "returnRequest": null,
+                    "dispute": null,
+                    "postbacks": [],
+                    "pricing": null
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Buyurtma topilmadi yoki boshqa operatorniki"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "O‘zi tasdiqlagan buyurtma kartasi",
+        "tags": [
+          "operator"
+        ]
+      }
+    },
     "/api/v1/operator/orders/{id}/cancel": {
       "post": {
         "operationId": "OperatorOrdersController_cancel",
@@ -14804,28 +16689,47 @@
     },
     "/api/v1/admin/leads": {
       "get": {
-        "description": "Telefon niqoblangan (BE-42).",
+        "description": "Telefon niqoblangan (BE-42), telefon bo‘yicha qidiruv yo‘q. `counts` — yorliqdagi sonlar (filtrlar bo‘yicha). `tab=REVIEW` va `review` faqat adminga.",
         "operationId": "AdminLeadsController_list",
         "parameters": [
           {
-            "name": "page",
+            "name": "tab",
             "required": false,
             "in": "query",
             "schema": {
-              "minimum": 1,
-              "default": 1,
-              "type": "number"
+              "type": "string",
+              "enum": [
+                "ALL",
+                "ACTIVE",
+                "CONFIRMED",
+                "REJECTED",
+                "CLOSED",
+                "REVIEW"
+              ]
             }
           },
           {
-            "name": "limit",
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Lid raqami («L-1284» yoki 1284), mijoz ismi yoki sahifa kodi. Telefon bo‘yicha qidiruv yo‘q (134-savol)",
+            "schema": {
+              "maxLength": 100,
+              "example": "L-1284",
+              "type": "string"
+            }
+          },
+          {
+            "name": "source",
             "required": false,
             "in": "query",
             "schema": {
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20,
-              "type": "number"
+              "type": "string",
+              "enum": [
+                "LANDING",
+                "SITE",
+                "API"
+              ]
             }
           },
           {
@@ -14878,6 +16782,7 @@
             "name": "from",
             "required": false,
             "in": "query",
+            "description": "Toshkent kuni",
             "schema": {
               "example": "2026-12-01",
               "type": "string"
@@ -14887,9 +16792,48 @@
             "name": "to",
             "required": false,
             "in": "query",
+            "description": "Toshkent kuni, shu kun ham kiradi",
             "schema": {
               "example": "2026-12-31",
               "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "-createdAt",
+              "type": "string",
+              "enum": [
+                "createdAt",
+                "-createdAt",
+                "price",
+                "-price",
+                "attempts",
+                "-attempts"
+              ]
             }
           }
         ],
@@ -14903,6 +16847,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Nazoratchi `tab=REVIEW` so‘radi"
           }
         },
         "security": [
@@ -14910,7 +16857,153 @@
             "bearer": []
           }
         ],
-        "summary": "Lidlar ro‘yxati: holat, sotuvchi, mahsulot, operator, sana",
+        "summary": "Lidlar ro‘yxati: yorliq, holat, sotuvchi, mahsulot, operator, manba, sana, qidiruv",
+        "tags": [
+          "admin-leads"
+        ]
+      }
+    },
+    "/api/v1/admin/leads/filter-options": {
+      "get": {
+        "operationId": "AdminLeadsController_filterOptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadFilterOptionsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Filtr variantlari: lidlardagi mahsulot, operator va sotuvchilar",
+        "tags": [
+          "admin-leads"
+        ]
+      }
+    },
+    "/api/v1/admin/leads/export": {
+      "post": {
+        "description": "Auditga yoziladi: kim, filtr, ustunlar, qatorlar soni. Fayl `file` havolasidan yuklab olinadi (shu admin, vaqtli). Telefon — oxirgi 4 raqam; `FULL` — 403 (ega qarori kutilmoqda).",
+        "operationId": "AdminLeadsController_export",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadExportRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportAcceptedDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "To‘liq raqam eksporti yopiq"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "CSV eksport so‘rovi (faqat admin)",
+        "tags": [
+          "admin-leads"
+        ]
+      }
+    },
+    "/api/v1/admin/leads/review": {
+      "post": {
+        "description": "LID-5. Har ariza alohida: `items[].result`. Navbatga — 3 kunlik aloqa oynasi qarordan boshlanadi. Sabab lid tarixida va firibgarlik markazining choralar tarixida.",
+        "operationId": "AdminLeadsController_review",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeadReviewDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadReviewedDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Tekshiruvdagi arizalar: navbatga qo‘yish yoki spam (faqat admin)",
+        "tags": [
+          "admin-leads"
+        ]
+      }
+    },
+    "/api/v1/admin/leads/exports/{id}": {
+      "get": {
+        "operationId": "AdminLeadsController_exportFile",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "description": "Havola buzilgan, muddati o‘tgan yoki boshqa adminniki"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Eksport fayli (CSV, UTF-8 BOM, «;»)",
         "tags": [
           "admin-leads"
         ]
@@ -14918,6 +17011,7 @@
     },
     "/api/v1/admin/leads/{id}": {
       "get": {
+        "description": "Operator kartasi + admin bloklari. IP, qurilma va sub faqat adminga. Qo‘ng‘iroq yozuvi: `attempts[].call` va `POST /calls/{id}/recording-link` (BE-15).",
         "operationId": "AdminLeadsController_getCard",
         "parameters": [
           {
@@ -14935,7 +17029,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LeadCardDto"
+                  "$ref": "#/components/schemas/AdminLeadCardDto"
                 }
               }
             }
@@ -15003,6 +17097,59 @@
           }
         ],
         "summary": "«Rad etildi» lidni qayta ochish (faqat admin, sabab majburiy)",
+        "tags": [
+          "admin-leads"
+        ]
+      }
+    },
+    "/api/v1/admin/leads/{id}/release": {
+      "post": {
+        "description": "Bron muddati tugagandagi kabi (5-qoida): mijoz aytgan qo‘ng‘iroq egasida qoladi, boshqasi navbatga. Tarixga kim va sabab.",
+        "operationId": "AdminLeadsController_release",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseLeadDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadReleasedDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lid topilmadi"
+          },
+          "409": {
+            "description": "LEAD_NOT_BOOKED — bronda emas; LEAD_CALL_ACTIVE — operator hozir gaplashmoqda"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Bronni bo‘shatish: lid navbatga qaytadi (faqat admin, sabab)",
         "tags": [
           "admin-leads"
         ]
@@ -15569,40 +17716,6 @@
       }
     },
     "schemas": {
-      "RegisterDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "example": "Akmal"
-          },
-          "phone": {
-            "type": "string",
-            "example": "+998901112233"
-          },
-          "password": {
-            "type": "string",
-            "example": "Secret123",
-            "minLength": 8
-          },
-          "email": {
-            "type": "string",
-            "example": "akmal@example.com"
-          },
-          "role": {
-            "type": "string",
-            "enum": [
-              "AFFILIATE"
-            ],
-            "default": "AFFILIATE"
-          }
-        },
-        "required": [
-          "name",
-          "phone",
-          "password"
-        ]
-      },
       "AuthUserDto": {
         "type": "object",
         "properties": {
@@ -15674,46 +17787,38 @@
           "updatedAt"
         ]
       },
-      "AuthTokensDto": {
+      "RegisterDto": {
         "type": "object",
         "properties": {
-          "user": {
-            "$ref": "#/components/schemas/AuthUserDto"
-          },
-          "accessToken": {
+          "name": {
             "type": "string",
-            "description": "Himoyalangan endpointlar uchun Bearer access token. `AUTH_TOKENS_IN_BODY=false` bo‘lsa qaytmaydi — faqat HttpOnly cookie’da",
-            "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+            "example": "Akmal"
           },
-          "refreshToken": {
+          "phone": {
             "type": "string",
-            "description": "Sessiyani yangilash yoki logout qilish uchun refresh token. `AUTH_TOKENS_IN_BODY=false` bo‘lsa qaytmaydi — faqat HttpOnly cookie’da",
-            "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+            "example": "+998901112233"
+          },
+          "password": {
+            "type": "string",
+            "example": "Secret123",
+            "minLength": 8
+          },
+          "email": {
+            "type": "string",
+            "example": "akmal@example.com"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "AFFILIATE"
+            ],
+            "default": "AFFILIATE"
           }
         },
         "required": [
-          "user"
-        ]
-      },
-      "AuthSuccessResponseDto": {
-        "type": "object",
-        "properties": {
-          "statusCode": {
-            "type": "number",
-            "example": 201
-          },
-          "message": {
-            "type": "string",
-            "example": "OK"
-          },
-          "data": {
-            "$ref": "#/components/schemas/AuthTokensDto"
-          }
-        },
-        "required": [
-          "statusCode",
-          "message",
-          "data"
+          "name",
+          "phone",
+          "password"
         ]
       },
       "ApiErrorDetailDto": {
@@ -17362,6 +19467,388 @@
           "user"
         ]
       },
+      "OrderExportFilterDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PENDING_PAYMENT",
+              "PAID",
+              "CONFIRMED",
+              "PARTIALLY_FULFILLED",
+              "FULFILLED",
+              "CANCELLED",
+              "REFUNDED",
+              "PICKING",
+              "PACKED",
+              "HANDED_TO_ELCHI",
+              "IN_TRANSIT",
+              "DELIVERED",
+              "REMITTED",
+              "RETURN_REQUESTED",
+              "SETTLED",
+              "REFUSED",
+              "RETURNING",
+              "RETURNED_GRADED"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "LANDING",
+              "SITE",
+              "API"
+            ],
+            "description": "BE-18: liddan buyurtma manbasi (sotuvchi sahifasi, asosiy sayt, API)"
+          },
+          "paymentMethod": {
+            "type": "string",
+            "enum": [
+              "online",
+              "cod"
+            ]
+          },
+          "shopId": {
+            "type": "string",
+            "example": "15"
+          },
+          "dateFrom": {
+            "type": "string",
+            "example": "2026-08-01",
+            "description": "Toshkent kuni"
+          },
+          "dateTo": {
+            "type": "string",
+            "example": "2026-08-31",
+            "description": "Toshkent kuni, shu kun ham kiradi"
+          },
+          "search": {
+            "type": "string",
+            "example": "L-1276",
+            "maxLength": 100,
+            "description": "Buyurtma yoki lid raqami, mijoz ismi, Elchi treki. Telefon bo‘yicha qidiruv yo‘q (134-savol)"
+          },
+          "productId": {
+            "type": "string",
+            "example": "501"
+          },
+          "affiliateId": {
+            "type": "string",
+            "example": "77",
+            "description": "Sotuvchi ID si"
+          },
+          "regionSoato": {
+            "type": "string",
+            "example": "1726",
+            "description": "Viloyat SOATO kodi"
+          },
+          "whereDeliver": {
+            "type": "string",
+            "enum": [
+              "ADDRESS",
+              "CENTER"
+            ]
+          },
+          "confirmedById": {
+            "type": "string",
+            "example": "41",
+            "description": "Tasdiqlagan operator"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "statusAt",
+              "-statusAt"
+            ],
+            "description": "Berilmasa — yaratilgan vaqti bo‘yicha, yangisi tepada"
+          },
+          "from": {
+            "type": "string",
+            "example": "2026-12-01"
+          },
+          "to": {
+            "type": "string",
+            "example": "2026-12-31"
+          }
+        }
+      },
+      "OrderExportRequestDto": {
+        "type": "object",
+        "properties": {
+          "filters": {
+            "$ref": "#/components/schemas/OrderExportFilterDto"
+          },
+          "columns": {
+            "type": "array",
+            "example": [
+              "order",
+              "customer"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "order",
+                "customer",
+                "phone",
+                "stream",
+                "source",
+                "amount",
+                "status",
+                "track",
+                "priceSnapshot",
+                "subs"
+              ]
+            }
+          },
+          "phone": {
+            "type": "string",
+            "enum": [
+              "LAST4",
+              "FULL"
+            ],
+            "default": "LAST4"
+          }
+        },
+        "required": [
+          "filters",
+          "columns"
+        ]
+      },
+      "ExportAcceptedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "eyJ2Ijox…"
+          },
+          "rows": {
+            "type": "number",
+            "example": 128,
+            "description": "Filtrga tushgan qatorlar"
+          },
+          "file": {
+            "type": "string",
+            "example": "/api/v1/admin/leads/exports/eyJ2Ijox…",
+            "description": "CSV fayl (UTF-8 BOM, «;»), `expiresAt` gacha"
+          },
+          "expiresAt": {
+            "type": "string",
+            "example": "2027-01-14T10:38:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "rows",
+          "file",
+          "expiresAt"
+        ]
+      },
+      "OrderSmsResendRequestDto": {
+        "type": "object",
+        "properties": {
+          "template": {
+            "type": "string",
+            "example": "order_confirmed",
+            "description": "Qaysi SMS: shablon kodi (`order_confirmed | order_in_transit | order_delivered`) yoki jurnaldagi `title`"
+          }
+        },
+        "required": [
+          "template"
+        ]
+      },
+      "OrderSmsDto": {
+        "type": "object",
+        "properties": {
+          "template": {
+            "type": "string",
+            "enum": [
+              "order_confirmed",
+              "order_in_transit",
+              "order_delivered"
+            ],
+            "example": "order_confirmed"
+          },
+          "title": {
+            "type": "string",
+            "example": "Buyurtma tasdiqlandi",
+            "description": "Qo‘lda qayta yuborilganida — «… — qayta yuborildi»"
+          },
+          "at": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-01T09:14:20.000Z",
+            "description": "Yuborilgan vaqt; hali yuborilmagan bo‘lsa yaratilgan vaqt"
+          },
+          "detail": {
+            "type": "string",
+            "nullable": true,
+            "example": null,
+            "description": "Izoh: navbatda qayta urinilmoqda yoki yuborilmadi"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "SENT",
+              "PENDING",
+              "FAILED"
+            ],
+            "example": "SENT"
+          }
+        },
+        "required": [
+          "template",
+          "title",
+          "at",
+          "detail",
+          "state"
+        ]
+      },
+      "OrderReasonDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Yorliq yirtilgan",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "LabelReprintDto": {
+        "type": "object",
+        "properties": {
+          "printedAt": {
+            "type": "string",
+            "example": "2027-01-14T09:40:00.000Z"
+          },
+          "by": {
+            "type": "string",
+            "example": "Nodira K."
+          },
+          "count": {
+            "type": "number",
+            "example": 2,
+            "description": "Necha marta qayta chop etilgan"
+          }
+        },
+        "required": [
+          "printedAt",
+          "by",
+          "count"
+        ]
+      },
+      "OrderDisputeDto": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "example": "2027-01-14T09:40:00.000Z"
+          },
+          "by": {
+            "type": "string",
+            "example": "Nodira K."
+          },
+          "reason": {
+            "type": "string",
+            "example": "Mijoz tovar kelmadi deydi"
+          },
+          "keepUntil": {
+            "type": "string",
+            "example": "2028-01-14T09:40:00.000Z",
+            "description": "Qo‘ng‘iroq yozuvi shu sanagacha saqlanadi (TEL-6: 1 yil)"
+          }
+        },
+        "required": [
+          "at",
+          "by",
+          "reason",
+          "keepUntil"
+        ]
+      },
+      "OrderCommentDto": {
+        "type": "object",
+        "properties": {
+          "comment": {
+            "type": "string",
+            "example": "Mijoz bilan kelishildi",
+            "maxLength": 500
+          }
+        }
+      },
+      "OrderDisputeClosedDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "example": "1042"
+          },
+          "closedAt": {
+            "type": "string",
+            "example": "2027-01-20T09:40:00.000Z"
+          }
+        },
+        "required": [
+          "orderId",
+          "closedAt"
+        ]
+      },
+      "ElchiResendDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "example": "1042"
+          },
+          "elchiState": {
+            "type": "string",
+            "example": "PENDING",
+            "description": "Posilka so‘rovi holati"
+          }
+        },
+        "required": [
+          "orderId",
+          "elchiState"
+        ]
+      },
+      "ElchiRefreshDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "example": "1042"
+          },
+          "elchiStatus": {
+            "type": "string",
+            "example": "on_the_road",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "example": "IN_TRANSIT"
+          },
+          "applied": {
+            "type": "boolean",
+            "example": true
+          },
+          "detail": {
+            "type": "string",
+            "example": null,
+            "nullable": true,
+            "description": "Holat nega o‘zgarmadi"
+          }
+        },
+        "required": [
+          "orderId",
+          "elchiStatus",
+          "status",
+          "applied",
+          "detail"
+        ]
+      },
       "ShippingLabelsBatchDto": {
         "type": "object",
         "properties": {
@@ -18118,6 +20605,42 @@
           }
         }
       },
+      "ProductMediaDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "example": "http://localhost:9000/marketplace-media/products/1722250000000-uuid.jpg",
+            "description": "Mahsulotning `images` / `imageUrl` maydoniga shu URL yuboriladi"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "IMAGE"
+            ],
+            "example": "IMAGE"
+          },
+          "fileName": {
+            "type": "string",
+            "example": "quloqchin-1.jpg"
+          },
+          "contentType": {
+            "type": "string",
+            "example": "image/jpeg"
+          },
+          "size": {
+            "type": "number",
+            "example": 245678
+          }
+        },
+        "required": [
+          "url",
+          "type",
+          "fileName",
+          "contentType",
+          "size"
+        ]
+      },
       "AdminCreateProductDto": {
         "type": "object",
         "properties": {
@@ -18335,6 +20858,12 @@
             "type": "number",
             "example": 65000,
             "nullable": true
+          },
+          "upsellProductId": {
+            "type": "string",
+            "example": "512",
+            "nullable": true,
+            "description": "BE-45: upsell juftligi — operator qo‘ng‘iroqda taklif qiladigan mahsulot (admin-offer); bo‘sh — yo‘q"
           },
           "weightGrams": {
             "type": "number",
@@ -18590,6 +21119,480 @@
           "reason"
         ]
       },
+      "AdminProductShopDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "12"
+          },
+          "name": {
+            "type": "string",
+            "example": "«Toshkent Savdo» MChJ"
+          },
+          "status": {
+            "type": "string",
+            "example": "ACTIVE"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status"
+        ]
+      },
+      "AdminProductStockDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "number",
+            "example": 40,
+            "description": "Sotsa bo‘ladigan: omborda − band − muddati sabab to‘silgan"
+          },
+          "onHand": {
+            "type": "number",
+            "example": 46,
+            "description": "Omborda (bandi bilan)"
+          },
+          "reserved": {
+            "type": "number",
+            "example": 6
+          },
+          "incoming": {
+            "type": "number",
+            "example": 60,
+            "description": "E’lon qilingan va yo‘ldagi postavkalarda"
+          }
+        },
+        "required": [
+          "available",
+          "onHand",
+          "reserved",
+          "incoming"
+        ]
+      },
+      "AdminProductResultsDto": {
+        "type": "object",
+        "properties": {
+          "leads": {
+            "type": "number",
+            "example": 412
+          },
+          "clicks": {
+            "type": "number",
+            "example": 6100
+          },
+          "validLeads": {
+            "type": "number",
+            "example": 390
+          },
+          "confirmed": {
+            "type": "number",
+            "example": 248
+          },
+          "delivered": {
+            "type": "number",
+            "example": 190
+          },
+          "refused": {
+            "type": "number",
+            "example": 31
+          },
+          "epc": {
+            "type": "number",
+            "example": 2050,
+            "nullable": true,
+            "description": "Sotuvchilar daromadi / klik, so‘m"
+          },
+          "approveRate": {
+            "type": "number",
+            "example": 64,
+            "nullable": true,
+            "description": "%, butun"
+          },
+          "saleRate": {
+            "type": "number",
+            "example": 86,
+            "nullable": true,
+            "description": "%, butun"
+          },
+          "revenue": {
+            "type": "number",
+            "example": 12350000,
+            "description": "Sotuvchilar daromadi (ledger), so‘m"
+          }
+        },
+        "required": [
+          "leads",
+          "clicks",
+          "validLeads",
+          "confirmed",
+          "delivered",
+          "refused",
+          "epc",
+          "approveRate",
+          "saleRate",
+          "revenue"
+        ]
+      },
+      "AdminProductListPriceDto": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "type": "number",
+            "example": 262000,
+            "description": "Tasdiqlangan narx, bo‘lmasa tavsiya"
+          },
+          "recommended": {
+            "type": "boolean",
+            "example": false,
+            "description": "true — narx hali tasdiqlanmagan, tavsiya ko‘rsatilmoqda"
+          },
+          "delivery": {
+            "type": "number",
+            "example": 30000,
+            "description": "Mijozga ko‘rinadigan yetkazish (markazgacha), so‘m"
+          },
+          "deliveryMode": {
+            "type": "string",
+            "enum": [
+              "SEPARATE",
+              "PARTIAL",
+              "FREE"
+            ],
+            "example": "PARTIAL"
+          }
+        },
+        "required": [
+          "customer",
+          "recommended",
+          "delivery",
+          "deliveryMode"
+        ]
+      },
+      "AdminProductListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "12"
+          },
+          "shopId": {
+            "type": "string",
+            "example": "5"
+          },
+          "ownerUserId": {
+            "type": "string",
+            "example": "42",
+            "nullable": true
+          },
+          "categoryId": {
+            "type": "string",
+            "example": "1",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "example": "iPhone 16 Pro"
+          },
+          "slug": {
+            "type": "string",
+            "example": "iphone-16-pro"
+          },
+          "description": {
+            "type": "string",
+            "example": "Titanium, 256 GB",
+            "nullable": true
+          },
+          "price": {
+            "type": "number",
+            "example": 14999000
+          },
+          "oldPrice": {
+            "type": "number",
+            "example": 15999000,
+            "nullable": true
+          },
+          "imageUrl": {
+            "type": "string",
+            "example": null,
+            "nullable": true
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": true,
+            "example": {
+              "brand": "Apple"
+            }
+          },
+          "hasVariants": {
+            "type": "boolean",
+            "example": false
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PENDING_REVIEW",
+              "ACTIVE",
+              "REJECTED",
+              "ARCHIVED",
+              "OUT_OF_STOCK"
+            ]
+          },
+          "moderationNote": {
+            "type": "string",
+            "example": null,
+            "nullable": true
+          },
+          "basePrice": {
+            "type": "number",
+            "example": 140000,
+            "nullable": true
+          },
+          "affiliateFee": {
+            "type": "number",
+            "example": 65000,
+            "nullable": true
+          },
+          "upsellProductId": {
+            "type": "string",
+            "example": "512",
+            "nullable": true,
+            "description": "BE-45: upsell juftligi — operator qo‘ng‘iroqda taklif qiladigan mahsulot (admin-offer); bo‘sh — yo‘q"
+          },
+          "weightGrams": {
+            "type": "number",
+            "example": 450,
+            "nullable": true
+          },
+          "lengthMm": {
+            "type": "number",
+            "example": 200,
+            "nullable": true
+          },
+          "widthMm": {
+            "type": "number",
+            "example": 120,
+            "nullable": true
+          },
+          "heightMm": {
+            "type": "number",
+            "example": 80,
+            "nullable": true
+          },
+          "approvedPrice": {
+            "type": "number",
+            "example": 262000,
+            "nullable": true,
+            "description": "BE-09: tasdiqlangan narx"
+          },
+          "priceStatus": {
+            "type": "string",
+            "example": "GREEN",
+            "nullable": true,
+            "description": "BE-09: oxirgi narx qarori holati"
+          },
+          "marketTotal": {
+            "type": "number",
+            "example": null,
+            "nullable": true,
+            "description": "BE-09: raqobatchida mijoz jami (NRX-5)"
+          },
+          "cpaEnabled": {
+            "type": "boolean",
+            "example": true
+          },
+          "isBad": {
+            "type": "boolean",
+            "example": false
+          },
+          "expiryTracked": {
+            "type": "boolean",
+            "example": false,
+            "description": "BE-25: postavkada muddat kuzatiladi (OMB-3) — BAD mahsulot yoki toifa belgisi. Faqat admin ro‘yxati va kartasida"
+          },
+          "badByCategory": {
+            "type": "boolean",
+            "example": false,
+            "description": "BE-25 (TZ 8): toifasi BAD — o‘z `isBad` belgisi bo‘lmasa ham sahifada «Dori vositasi emas». Faqat admin ro‘yxati va kartasida"
+          },
+          "isBlocked": {
+            "type": "boolean",
+            "example": false
+          },
+          "blockReason": {
+            "type": "string",
+            "example": null,
+            "nullable": true,
+            "description": "BE-27: yashirish sababi"
+          },
+          "mxikCode": {
+            "type": "string",
+            "example": "03304001001000000",
+            "nullable": true,
+            "description": "BE-41: MXIK (IKPU) kodi — fiskal chek qatori"
+          },
+          "packageCode": {
+            "type": "string",
+            "example": "1500012",
+            "nullable": true,
+            "description": "BE-41: qadoq kodi — fiskal chek qatori"
+          },
+          "rating": {
+            "type": "number",
+            "example": 4.75
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string",
+            "example": "2026-08-14T10:00:00.000Z"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "example": "2026-08-14T10:00:00.000Z"
+          },
+          "shop": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminProductShopDto"
+              }
+            ]
+          },
+          "stock": {
+            "nullable": true,
+            "description": "null — postavka yo‘q (ombor qatori ham, kelayotgani ham yo‘q) yoki ombor javob bermadi (`unavailable`); postavkasi bo‘lmagan sotuvdagi CPA mahsulotda — nollar («Qoldiq tugagan»)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminProductStockDto"
+              }
+            ]
+          },
+          "results": {
+            "nullable": true,
+            "description": "null — statistika yo‘q (yoki lid servisi javob bermadi — `unavailable`)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminProductResultsDto"
+              }
+            ]
+          },
+          "listPrice": {
+            "nullable": true,
+            "description": "null — bazaviy narx yoki og‘irlik kiritilmagan",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminProductListPriceDto"
+              }
+            ]
+          },
+          "hasVideo": {
+            "type": "boolean",
+            "example": true,
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "shopId",
+          "ownerUserId",
+          "categoryId",
+          "name",
+          "slug",
+          "description",
+          "price",
+          "oldPrice",
+          "imageUrl",
+          "images",
+          "attributes",
+          "hasVariants",
+          "status",
+          "moderationNote",
+          "basePrice",
+          "affiliateFee",
+          "weightGrams",
+          "lengthMm",
+          "widthMm",
+          "heightMm",
+          "approvedPrice",
+          "priceStatus",
+          "marketTotal",
+          "cpaEnabled",
+          "isBad",
+          "isBlocked",
+          "blockReason",
+          "mxikCode",
+          "packageCode",
+          "rating",
+          "createdAt",
+          "updatedAt",
+          "shop",
+          "stock",
+          "results",
+          "listPrice",
+          "hasVideo"
+        ]
+      },
+      "AdminProductsPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminProductListItemDto"
+            }
+          },
+          "total": {
+            "type": "number",
+            "example": 1
+          },
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "limit": {
+            "type": "number",
+            "example": 20
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 1
+          },
+          "unavailable": {
+            "type": "array",
+            "example": [],
+            "description": "Javob bermagan qismlar [taklif]: bo‘sh qiymat «olinmadi»ni bildiradi, «yo‘q»ni emas",
+            "items": {
+              "type": "string",
+              "enum": [
+                "stock",
+                "listPrice",
+                "results"
+              ]
+            }
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "limit",
+          "totalPages",
+          "unavailable"
+        ]
+      },
       "HideProductDto": {
         "type": "object",
         "properties": {
@@ -18601,6 +21604,17 @@
         "required": [
           "reason"
         ]
+      },
+      "SetUpsellPairDto": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "example": "512",
+            "nullable": true,
+            "description": "Taklif qilinadigan mahsulot; null — juftlik olib tashlanadi"
+          }
+        }
       },
       "CreativeUploadRequestDto": {
         "type": "object",
@@ -18733,6 +21747,19 @@
           "size",
           "position",
           "createdAt"
+        ]
+      },
+      "DeleteCreativeDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Video eskirgan, yangisi yuklanadi",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "CreateWholesalerDto": {
@@ -18958,6 +21985,322 @@
           "page",
           "limit",
           "totalPages"
+        ]
+      },
+      "WholesalerAttentionShipmentDefectDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "defect-14",
+            "description": "Ro‘yxatdagi kalit"
+          },
+          "wholesalerId": {
+            "type": "string",
+            "example": "7"
+          },
+          "wholesalerName": {
+            "type": "string",
+            "example": "«Toshkent Savdo» MChJ"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "SHIPMENT_DEFECT"
+            ],
+            "example": "SHIPMENT_DEFECT"
+          },
+          "shipmentId": {
+            "type": "string",
+            "example": "14"
+          },
+          "shipmentCode": {
+            "type": "string",
+            "example": "PS-000014",
+            "description": "Postavka va akt raqami"
+          },
+          "productName": {
+            "type": "string",
+            "example": "Bolalar termos shishasi",
+            "description": "Postavkadagi birinchi mahsulot"
+          },
+          "declared": {
+            "type": "number",
+            "example": 100,
+            "description": "E’lon qilingan, dona"
+          },
+          "received": {
+            "type": "number",
+            "example": 100,
+            "description": "Sanalgan (brak bilan), dona"
+          },
+          "defect": {
+            "type": "number",
+            "example": 2,
+            "description": "Brak, dona"
+          }
+        },
+        "required": [
+          "id",
+          "wholesalerId",
+          "wholesalerName",
+          "kind",
+          "shipmentId",
+          "shipmentCode",
+          "productName",
+          "declared",
+          "received",
+          "defect"
+        ]
+      },
+      "WholesalerAttentionOutOfStockDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "defect-14",
+            "description": "Ro‘yxatdagi kalit"
+          },
+          "wholesalerId": {
+            "type": "string",
+            "example": "7"
+          },
+          "wholesalerName": {
+            "type": "string",
+            "example": "«Toshkent Savdo» MChJ"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "OUT_OF_STOCK"
+            ],
+            "example": "OUT_OF_STOCK"
+          },
+          "productId": {
+            "type": "string",
+            "example": "42"
+          },
+          "productName": {
+            "type": "string",
+            "example": "Elektr choynak"
+          },
+          "onHand": {
+            "type": "number",
+            "example": 3,
+            "description": "Omborda (bandi bilan), dona"
+          },
+          "reserved": {
+            "type": "number",
+            "example": 3,
+            "description": "Bandda, dona"
+          },
+          "blocked": {
+            "type": "number",
+            "example": 0,
+            "description": "Muddati sabab sotuvdan chiqqan partiyalarda (OMB-3), dona — omborda bor, lekin sotilmaydi"
+          },
+          "incomingCode": {
+            "type": "string",
+            "example": "PS-000015",
+            "nullable": true,
+            "description": "Shu mahsulot bilan kelayotgan eng yaqin postavka"
+          },
+          "incomingQty": {
+            "type": "number",
+            "example": 40,
+            "description": "O‘sha postavkada shu mahsulotdan e’lon qilingan dona; postavka yo‘q — 0"
+          }
+        },
+        "required": [
+          "id",
+          "wholesalerId",
+          "wholesalerName",
+          "kind",
+          "productId",
+          "productName",
+          "onHand",
+          "reserved",
+          "blocked",
+          "incomingCode",
+          "incomingQty"
+        ]
+      },
+      "WholesalerAttentionDefectNotReturnedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "defect-14",
+            "description": "Ro‘yxatdagi kalit"
+          },
+          "wholesalerId": {
+            "type": "string",
+            "example": "7"
+          },
+          "wholesalerName": {
+            "type": "string",
+            "example": "«Toshkent Savdo» MChJ"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "DEFECT_NOT_RETURNED"
+            ],
+            "example": "DEFECT_NOT_RETURNED"
+          },
+          "quantity": {
+            "type": "number",
+            "example": 3,
+            "description": "Optovikka qaytarilmagan brak, dona. Optovikka qaytarish operatsiyasi hali yo‘q — faqat o‘sadi (ega savoli)"
+          },
+          "fromReceiving": {
+            "type": "number",
+            "example": 2,
+            "description": "Qabuldagi brak, dona"
+          },
+          "receivingCodes": {
+            "example": [
+              "PS-000014"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fromReturns": {
+            "type": "number",
+            "example": 1,
+            "description": "Qaytgan tovarni saralashdagi brak, dona"
+          },
+          "returnCodes": {
+            "example": [
+              "L-1031"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "wholesalerId",
+          "wholesalerName",
+          "kind",
+          "quantity",
+          "fromReceiving",
+          "receivingCodes",
+          "fromReturns",
+          "returnCodes"
+        ]
+      },
+      "WholesalerAttentionSettlementReadyDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "defect-14",
+            "description": "Ro‘yxatdagi kalit"
+          },
+          "wholesalerId": {
+            "type": "string",
+            "example": "7"
+          },
+          "wholesalerName": {
+            "type": "string",
+            "example": "«Toshkent Savdo» MChJ"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "SETTLEMENT_READY"
+            ],
+            "example": "SETTLEMENT_READY"
+          },
+          "settlementId": {
+            "type": "string",
+            "example": "12"
+          },
+          "code": {
+            "type": "string",
+            "example": "AS-000012"
+          },
+          "periodFrom": {
+            "type": "string",
+            "example": "2027-01-04",
+            "description": "Davr boshi"
+          },
+          "periodTo": {
+            "type": "string",
+            "example": "2027-01-10",
+            "description": "Davr oxiri"
+          },
+          "amount": {
+            "type": "number",
+            "example": 280000,
+            "description": "O‘tkaziladigan summa, so‘m (qarz ushlanganidan keyin)"
+          }
+        },
+        "required": [
+          "id",
+          "wholesalerId",
+          "wholesalerName",
+          "kind",
+          "settlementId",
+          "code",
+          "periodFrom",
+          "periodTo",
+          "amount"
+        ]
+      },
+      "WholesalerActItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "PS-000014",
+            "description": "Akt kaliti (= `code`)"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "DEFECT",
+              "RECEIVING",
+              "SETTLEMENT"
+            ],
+            "example": "RECEIVING"
+          },
+          "code": {
+            "type": "string",
+            "example": "PS-000014",
+            "description": "Brak akti — `BA-<buyurtma>` [taklif]; qabul akti — postavka raqami; akt-sverka — `AS-…`"
+          },
+          "title": {
+            "type": "string",
+            "example": "Bolalar termos shishasi · farq: 2 brak"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string",
+            "example": "2026-12-29T05:00:00.000Z",
+            "nullable": true,
+            "description": "Akt sanasi: saralash, qabul yoki akt-sverka tuzilgan vaqt"
+          },
+          "sentAt": {
+            "format": "date-time",
+            "type": "string",
+            "example": null,
+            "nullable": true,
+            "description": "Optovikka yuborilgan vaqt — hozir doim null: aktni yuborish (kanal va yo‘l) ega qarorini kutadi (savollar-M1 104)"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "code",
+          "title",
+          "at",
+          "sentAt"
         ]
       },
       "UpdateWholesalerDto": {
@@ -20378,7 +23721,8 @@
           "receivedQty": {
             "type": "number",
             "nullable": true,
-            "example": 98
+            "example": 100,
+            "description": "Kelgan (brak bilan birga); aktdagi «Qabul» = receivedQty − defectiveQty"
           },
           "defectiveQty": {
             "type": "number",
@@ -20577,8 +23921,8 @@
           },
           "receivedQty": {
             "type": "number",
-            "example": 98,
-            "description": "Kelgan (brak bilan birga)"
+            "example": 100,
+            "description": "Kelgan (brak bilan birga); qabul — yaroqlisi: receivedQty − defectiveQty"
           },
           "defectiveQty": {
             "type": "number",
@@ -20660,7 +24004,7 @@
           },
           "quantity": {
             "type": "number",
-            "example": 96
+            "example": 98
           },
           "blocked": {
             "type": "boolean",
@@ -21287,6 +24631,33 @@
           "createdAt"
         ]
       },
+      "ReturnPhotoDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "9"
+          },
+          "contentType": {
+            "type": "string",
+            "example": "image/jpeg"
+          },
+          "size": {
+            "type": "number",
+            "example": 245678
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-01T09:14:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "contentType",
+          "size",
+          "createdAt"
+        ]
+      },
       "ReturnRequestDetailsDto": {
         "type": "object",
         "properties": {
@@ -21401,6 +24772,13 @@
             "items": {
               "$ref": "#/components/schemas/ReturnRequestHistoryDto"
             }
+          },
+          "photos": {
+            "description": "Mijoz rasmlari; ochish — `POST admin/returns/{id}/photos/{photoId}/link`",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReturnPhotoDto"
+            }
           }
         },
         "required": [
@@ -21423,7 +24801,24 @@
           "createdAt",
           "updatedAt",
           "items",
-          "history"
+          "history",
+          "photos"
+        ]
+      },
+      "SignedLinkDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "example": "/api/v1/signed-files/eyJ….c2ln"
+          },
+          "expiresAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expiresAt"
         ]
       },
       "ReturnApproveDto": {
@@ -21472,7 +24867,12 @@
           "orderItemId": {
             "type": "string",
             "example": "31",
-            "description": "sales_order_item ID — `GET /orders` javobidagi `items[].id`"
+            "description": "Buyurtma qatori ID si (`sellerOrders[].items[].id`). Berilmasa — `productId`"
+          },
+          "productId": {
+            "type": "string",
+            "example": "501",
+            "description": "Mahsulot ID si — buyurtmada shu mahsulot bitta qatorda bo‘lsa yetarli (FE-26)"
           },
           "quantity": {
             "type": "number",
@@ -21481,7 +24881,6 @@
           }
         },
         "required": [
-          "orderItemId",
           "quantity"
         ]
       },
@@ -21517,6 +24916,32 @@
         "required": [
           "items",
           "reason"
+        ]
+      },
+      "ReturnPhotosResultDto": {
+        "type": "object",
+        "properties": {
+          "returnId": {
+            "type": "string",
+            "example": "3",
+            "description": "Qaytarish so‘rovi ID si"
+          },
+          "count": {
+            "type": "number",
+            "example": 2,
+            "description": "So‘rovdagi jami rasm"
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReturnPhotoDto"
+            }
+          }
+        },
+        "required": [
+          "returnId",
+          "count",
+          "photos"
         ]
       },
       "VariantReportRowDto": {
@@ -23399,8 +26824,10 @@
             "enum": [
               "REQUESTED",
               "APPROVED",
+              "PAYING",
               "PAID",
-              "REJECTED"
+              "REJECTED",
+              "FAILED"
             ],
             "example": "REQUESTED"
           },
@@ -23435,6 +26862,52 @@
             "type": "string",
             "example": null,
             "nullable": true
+          },
+          "payoutMode": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "CARD"
+            ],
+            "nullable": true,
+            "example": null,
+            "description": "BE-32: `CARD` — kartaga provayder orqali yuborilgan; `MANUAL` — moliya qo‘lda «To‘landi»; null — hali to‘lanmagan"
+          },
+          "cardMask": {
+            "type": "string",
+            "example": null,
+            "nullable": true,
+            "description": "Yuborilgan karta niqobi (`8600 **** **** 1234`)"
+          },
+          "payoutSentAt": {
+            "format": "date-time",
+            "type": "string",
+            "example": null,
+            "nullable": true,
+            "description": "Kartaga yuborilgan vaqt"
+          },
+          "failReason": {
+            "type": "string",
+            "example": null,
+            "nullable": true,
+            "description": "`FAILED` sababi (provayder javobi yoki moliya izohi)"
+          },
+          "failedAt": {
+            "format": "date-time",
+            "type": "string",
+            "example": null,
+            "nullable": true
+          },
+          "autoPayout": {
+            "type": "boolean",
+            "example": false,
+            "description": "BE-32: tasdiqlangan so‘rov kartaga avtomatik yuboriladi (provayder yoqilgan, sotuvchida karta bor) — qo‘lda «To‘landi» yo‘q"
+          },
+          "payoutConflict": {
+            "type": "string",
+            "example": null,
+            "nullable": true,
+            "description": "BE-32: provayder natijasi holatga zid kelgan (moliya tekshiradi) — nima bo‘lgani; faqat moliya ro‘yxatida"
           }
         },
         "required": [
@@ -23449,7 +26922,14 @@
           "rejectReason",
           "createdAt",
           "paidAt",
-          "paidBy"
+          "paidBy",
+          "payoutMode",
+          "cardMask",
+          "payoutSentAt",
+          "failReason",
+          "failedAt",
+          "autoPayout",
+          "payoutConflict"
         ]
       },
       "WithdrawalPageDto": {
@@ -23498,6 +26978,27 @@
           "reason"
         ]
       },
+      "PayoutResultDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "PAID",
+              "FAILED"
+            ],
+            "description": "`PAID` — pul kartaga tushgan (jurnal yoziladi); `FAILED` — tushmagan (pul «Mavjud» da qoladi)"
+          },
+          "note": {
+            "type": "string",
+            "example": "Provayder kabinetida: to‘lov o‘tgan, 21.12 10:42"
+          }
+        },
+        "required": [
+          "result",
+          "note"
+        ]
+      },
       "SetSelfEmployedDto": {
         "type": "object",
         "properties": {
@@ -23537,6 +27038,83 @@
           "selfEmployed",
           "updatedBy",
           "updatedAt"
+        ]
+      },
+      "PayoutCardDto": {
+        "type": "object",
+        "properties": {
+          "mask": {
+            "type": "string",
+            "example": "8600 **** **** 1234"
+          },
+          "system": {
+            "type": "string",
+            "enum": [
+              "UZCARD",
+              "HUMO"
+            ],
+            "nullable": true,
+            "example": "UZCARD"
+          },
+          "holderName": {
+            "type": "string",
+            "example": "AZIZA KARIMOVA",
+            "nullable": true,
+            "description": "Karta egasi (provayder bersa)"
+          },
+          "boundAt": {
+            "format": "date-time",
+            "type": "string",
+            "example": "2026-12-21T08:00:00.000Z"
+          }
+        },
+        "required": [
+          "mask",
+          "system",
+          "holderName",
+          "boundAt"
+        ]
+      },
+      "PayoutCardInfoDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "example": false,
+            "description": "Kartaga avtomatik to‘lov yoqilganmi (provayder sozlangan). false — moliya pulni qo‘lda o‘tkazadi"
+          },
+          "card": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayoutCardDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "card"
+        ]
+      },
+      "PayoutCardSessionDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "example": "https://pay.example.uz/bind/7c1e",
+            "description": "Provayder sahifasi: sotuvchi kartani shu yerda kiritadi"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "example": "2026-12-21T08:15:00.000Z"
+          }
+        },
+        "required": [
+          "url",
+          "expiresAt"
         ]
       },
       "AffiliateAgreementDto": {
@@ -24378,21 +27956,22 @@
               "ACTIVE": 4,
               "REJECTED": 1,
               "BLOCKED": 0,
-              "DRAFT": 1
+              "DRAFT": 1,
+              "ARCHIVED": 0
             },
-            "description": "Holat bo‘yicha (o‘chirilmaganlar); BLOCKED — yashirilgan, ACTIVE — sotuvda va yashirilmagan"
+            "description": "Holat bo‘yicha (o‘chirilmaganlar); ARCHIVED — arxivdagi (bloklangan bo‘lsa ham), BLOCKED — yashirilgan, ACTIVE — sotuvda va yashirilmagan. «Hammasi» ro‘yxati = ALL − ARCHIVED (FE-25)"
           },
           "outOfStock": {
             "type": "number",
             "example": 1,
             "nullable": true,
-            "description": "Sotuvdagi CPA mahsulotlari, qoldig‘i 0; null — ombor javob bermadi"
+            "description": "Sotuvdagi CPA mahsulotlari, qoldig‘i 0 — `attention=OUT_OF_STOCK` filtri qatorlari bilan bir xil; null — ombor javob bermadi"
           },
           "expirySoon": {
             "type": "number",
             "example": 0,
             "nullable": true,
-            "description": "Sotuvdan chiqqan, omborda turgan partiyalar (muddat − 60 kun o‘tgan, BE-17 OMB-3) [taklif]; null — ombor javob bermadi"
+            "description": "Sotuvdan chiqqan partiyasi omborda turgan mahsulotlar soni (muddat − 60 kun o‘tgan, BE-17 OMB-3) [taklif] — `attention=EXPIRY_SOON` filtri qatorlari bilan bir xil (BE-25, FE-12); null — ombor javob bermadi"
           }
         },
         "required": [
@@ -24726,6 +28305,12 @@
             "nullable": true,
             "example": "00450"
           },
+          "payerBankName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Ipoteka bank",
+            "description": "To‘lovchi bankining nomi (bank faylida)"
+          },
           "paymentPurposeCode": {
             "type": "string",
             "nullable": true,
@@ -24739,6 +28324,7 @@
           "payerTin",
           "payerAccount",
           "payerMfo",
+          "payerBankName",
           "paymentPurposeCode"
         ]
       },
@@ -24768,6 +28354,11 @@
             "type": "string",
             "example": "00450",
             "description": "MFO, 5 raqam"
+          },
+          "payerBankName": {
+            "type": "string",
+            "example": "Ipoteka bank",
+            "description": "To‘lovchi bankining nomi"
           },
           "paymentPurposeCode": {
             "type": "string",
@@ -25905,22 +29496,6 @@
           "money"
         ]
       },
-      "SignedLinkDto": {
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": "string",
-            "example": "/api/v1/signed-files/eyJ….c2ln"
-          },
-          "expiresAt": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "url",
-          "expiresAt"
-        ]
-      },
       "PrivateUploadPolicyDto": {
         "type": "object",
         "properties": {
@@ -26480,6 +30055,11 @@
       "LeadCardItemDto": {
         "type": "object",
         "properties": {
+          "itemId": {
+            "type": "string",
+            "example": "9001",
+            "description": "BE-45: qator ID si (qo‘shimcha tovarni olib tashlash uchun)"
+          },
           "productId": {
             "type": "string",
             "example": "501"
@@ -26500,14 +30080,21 @@
           "lineTotal": {
             "type": "number",
             "example": 251000
+          },
+          "upsell": {
+            "type": "boolean",
+            "example": false,
+            "description": "BE-45: operator qo‘shgan qo‘shimcha tovar (upsell); narx — tasdiqlangan narx"
           }
         },
         "required": [
+          "itemId",
           "productId",
           "name",
           "quantity",
           "unitPrice",
-          "lineTotal"
+          "lineTotal",
+          "upsell"
         ]
       },
       "LeadAddressDto": {
@@ -26953,7 +30540,7 @@
           },
           "phoneMasked": {
             "type": "string",
-            "example": "+998 90 *** ** 67",
+            "example": "****4567",
             "description": "Operatorga to‘liq raqam ko‘rsatilishi EQ-02 qaroriga bog‘liq"
           },
           "product": {
@@ -26965,7 +30552,7 @@
             "description": "Miqdor (OPR-4)"
           },
           "items": {
-            "description": "BE-34: saytdan buyurtma tovarlari (bitta tovarli lidda bo‘sh). Ko‘p tovarda `price` — butun posilka jami",
+            "description": "BE-34: saytdan buyurtma tovarlari; BE-45: operator qo‘shgan qo‘shimcha tovar bilan (bitta tovarli lidda bo‘sh). Ko‘p tovarda `price` — butun posilka jami",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/LeadCardItemDto"
@@ -27530,6 +31117,187 @@
           "whereDeliver"
         ]
       },
+      "LeadUpsellOfferDto": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "example": "512"
+          },
+          "name": {
+            "type": "string",
+            "example": "Oshxona tarozisi"
+          },
+          "price": {
+            "type": "number",
+            "example": 85000,
+            "nullable": true,
+            "description": "Tasdiqlangan narx (BE-09), bir dona; bo‘sh — tasdiqlanmagan"
+          },
+          "stock": {
+            "type": "number",
+            "example": 45,
+            "nullable": true,
+            "description": "Band qilinmagan qoldiq; bo‘sh — ombor javob bermadi"
+          },
+          "weightGrams": {
+            "type": "number",
+            "example": 350,
+            "nullable": true
+          },
+          "image": {
+            "type": "string",
+            "example": "https://…/taroz.jpg",
+            "nullable": true
+          },
+          "unavailableReason": {
+            "type": "string",
+            "enum": [
+              "IN_LEAD",
+              "OUT_OF_STOCK",
+              "NO_PRICE",
+              "UNAVAILABLE"
+            ],
+            "nullable": true,
+            "example": null,
+            "description": "Taklif qilib bo‘lmasa sababi: IN_LEAD — lidda bor; OUT_OF_STOCK — qoldiq 0; NO_PRICE — narx tasdiqlanmagan; UNAVAILABLE — sotuvdan olingan yoki sotuvchilarga yopiq"
+          }
+        },
+        "required": [
+          "productId",
+          "name",
+          "price",
+          "stock",
+          "weightGrams",
+          "image",
+          "unavailableReason"
+        ]
+      },
+      "LeadUpsellWindowDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "example": "09:00"
+          },
+          "to": {
+            "type": "string",
+            "example": "18:00"
+          },
+          "open": {
+            "type": "boolean",
+            "example": true,
+            "description": "Hozir oyna ichidami (Toshkent vaqti)"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "open"
+        ]
+      },
+      "LeadUpsellLineDto": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "example": "9001"
+          },
+          "productId": {
+            "type": "string",
+            "example": "512"
+          },
+          "name": {
+            "type": "string",
+            "example": "Oshxona tarozisi"
+          },
+          "quantity": {
+            "type": "number",
+            "example": 1
+          },
+          "unitPrice": {
+            "type": "number",
+            "example": 85000
+          },
+          "lineTotal": {
+            "type": "number",
+            "example": 85000
+          }
+        },
+        "required": [
+          "itemId",
+          "productId",
+          "name",
+          "quantity",
+          "unitPrice",
+          "lineTotal"
+        ]
+      },
+      "LeadUpsellDto": {
+        "type": "object",
+        "properties": {
+          "pair": {
+            "nullable": true,
+            "description": "Admin belgilagan juftlik (admin-offer); bo‘sh — «Bu mahsulotga qo‘shimcha taklif yo‘q»",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeadUpsellOfferDto"
+              }
+            ]
+          },
+          "window": {
+            "nullable": true,
+            "description": "12-qoida oynasi (`UPSELL_WINDOW`); bo‘sh — qoida yoqilmagan (TZ 5-bo‘lim: «Taklif — tasdiqlash kerak»)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeadUpsellWindowDto"
+              }
+            ]
+          },
+          "lines": {
+            "description": "Qo‘shilgan qatorlar",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeadUpsellLineDto"
+            }
+          },
+          "declinedAt": {
+            "type": "string",
+            "example": null,
+            "nullable": true,
+            "description": "Oxirgi «Mijoz olmadi» vaqti (shu bron ichida qayd etilgan bo‘lsa)"
+          }
+        },
+        "required": [
+          "pair",
+          "window",
+          "lines",
+          "declinedAt"
+        ]
+      },
+      "AddLeadItemDto": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "example": "512",
+            "description": "Qo‘shiladigan mahsulot ID si"
+          },
+          "quantity": {
+            "type": "number",
+            "example": 1,
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Soni. 1000 — checkout qator chegarasi (`lead-order.service.ts` tekshiruvi)"
+          }
+        },
+        "required": [
+          "productId",
+          "quantity"
+        ]
+      },
       "OperatorStateDto": {
         "type": "object",
         "properties": {
@@ -27588,6 +31356,38 @@
           "state"
         ]
       },
+      "OperatorActivityDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CONNECTING",
+              "RINGING",
+              "IN_CALL",
+              "WRAP_UP",
+              "IDLE"
+            ],
+            "example": "IN_CALL"
+          },
+          "leadId": {
+            "type": "string",
+            "example": "1246",
+            "nullable": true
+          },
+          "since": {
+            "type": "string",
+            "example": "2027-01-14T09:35:48.000Z",
+            "nullable": true,
+            "description": "Shu bosqich qachondan beri"
+          }
+        },
+        "required": [
+          "kind",
+          "leadId",
+          "since"
+        ]
+      },
       "OperatorQueueOperatorDto": {
         "type": "object",
         "properties": {
@@ -27611,13 +31411,36 @@
           "activeBookings": {
             "type": "number",
             "example": 2
+          },
+          "maxBookings": {
+            "type": "number",
+            "example": 5,
+            "description": "Bron chegarasi (6-qoida)"
+          },
+          "scheduledCalls": {
+            "type": "number",
+            "example": 1,
+            "description": "Mijoz aytgan vaqtdagi qo‘ng‘iroqlar (operatorda qoladi, bron chegarasiga kirmaydi)"
+          },
+          "activity": {
+            "nullable": true,
+            "description": "Telefoniya ulanmagan bo‘lsa — null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OperatorActivityDto"
+              }
+            ]
           }
         },
         "required": [
           "operatorId",
           "name",
           "state",
-          "activeBookings"
+          "activeBookings",
+          "maxBookings",
+          "scheduledCalls",
+          "activity"
         ]
       },
       "OperatorQueueSummaryDto": {
@@ -27677,6 +31500,12 @@
             "example": 4,
             "nullable": true,
             "description": "Birinchi qo‘ng‘iroqqacha median, daqiqa"
+          },
+          "upsellRate": {
+            "type": "number",
+            "example": 15,
+            "nullable": true,
+            "description": "BE-45 (OPR-7): upsell foizi — shu davrda tasdiqlaganlaridan qo‘shimcha tovarlilari / tasdiqlaganlari (TZ 9: «Qo‘shimcha tovarli buyurtmalar / barcha buyurtmalar»); maxraj 0 bo‘lsa bo‘sh"
           }
         },
         "required": [
@@ -27684,7 +31513,8 @@
           "confirmed",
           "approveRate",
           "saleRate",
-          "firstCallMedianMinutes"
+          "firstCallMedianMinutes",
+          "upsellRate"
         ]
       },
       "LeadCallDto": {
@@ -27997,6 +31827,67 @@
           "at"
         ]
       },
+      "PayoutWebhookDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "card.bound",
+              "payout.status"
+            ]
+          },
+          "eventId": {
+            "type": "string",
+            "example": "evt-8f1c",
+            "description": "Hodisa ID si (takrorsiz)"
+          },
+          "sessionRef": {
+            "type": "string",
+            "description": "`card.bound`: sessiya ID si"
+          },
+          "cardToken": {
+            "type": "string",
+            "description": "`card.bound`: provayder karta tokeni"
+          },
+          "mask": {
+            "type": "string",
+            "example": "8600 **** **** 1234"
+          },
+          "system": {
+            "type": "string",
+            "enum": [
+              "UZCARD",
+              "HUMO"
+            ]
+          },
+          "holderName": {
+            "type": "string",
+            "example": "AZIZA KARIMOVA"
+          },
+          "payoutRef": {
+            "type": "string",
+            "example": "wd-12-9f2c4a1b",
+            "description": "`payout.status`"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SUCCESS",
+              "PENDING",
+              "FAILED"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "example": "Karta bloklangan"
+          }
+        },
+        "required": [
+          "type",
+          "eventId"
+        ]
+      },
       "WarehouseScanDto": {
         "type": "object",
         "properties": {
@@ -28166,7 +32057,7 @@
           },
           "phoneMasked": {
             "type": "string",
-            "example": "+998 90 *** ** 67"
+            "example": "****4567"
           },
           "productName": {
             "type": "string",
@@ -28186,6 +32077,92 @@
             "type": "string",
             "example": null,
             "nullable": true
+          },
+          "productId": {
+            "type": "string",
+            "example": "501"
+          },
+          "regionName": {
+            "type": "string",
+            "example": "Toshkent shahri",
+            "nullable": true,
+            "description": "Viloyat; manzilsiz API lidi yoki geo javob bermadi — null"
+          },
+          "streamCode": {
+            "type": "string",
+            "example": "k7m2qa",
+            "nullable": true
+          },
+          "salePrice": {
+            "type": "number",
+            "example": 262000,
+            "description": "Sahifadagi narx, so‘m"
+          },
+          "attemptsCount": {
+            "type": "number",
+            "example": 2
+          },
+          "operatorId": {
+            "type": "string",
+            "example": "41",
+            "nullable": true
+          },
+          "rejectReason": {
+            "type": "string",
+            "enum": [
+              "TOO_EXPENSIVE",
+              "NOT_NEEDED",
+              "BOUGHT_ELSEWHERE",
+              "OTHER"
+            ],
+            "example": null,
+            "nullable": true
+          },
+          "closedNote": {
+            "type": "string",
+            "example": "Qimmat",
+            "nullable": true,
+            "description": "Yopilgan lid sababi: rad sababi, «→ L-1163 · asosiy lid», «6 urinish · 13.01, 10:01»"
+          },
+          "rejectedAt": {
+            "type": "string",
+            "example": "2027-01-14T08:02:00.000Z",
+            "nullable": true,
+            "description": "Faqat «Rad etildi» holatida"
+          },
+          "callbackAt": {
+            "type": "string",
+            "example": "2027-01-14T10:20:00.000Z",
+            "nullable": true,
+            "description": "Mijoz aytgan qayta qo‘ng‘iroq vaqti"
+          },
+          "queuePosition": {
+            "type": "number",
+            "example": 8,
+            "nullable": true,
+            "description": "Umumiy navbatdagi o‘rni (7-qoida); navbatda emas — null"
+          },
+          "statusAt": {
+            "type": "string",
+            "example": "2027-01-14T09:38:00.000Z",
+            "description": "Holat oxirgi o‘zgargan vaqt (o‘zgarmagan — kelgan vaqti)"
+          },
+          "inReview": {
+            "type": "boolean",
+            "example": false,
+            "description": "Tekshiruvda — navbatga tushmagan (BE-12)"
+          },
+          "ip": {
+            "type": "string",
+            "example": null,
+            "nullable": true,
+            "description": "IP: faqat admin va faqat tekshiruvdagi arizada"
+          },
+          "device": {
+            "type": "string",
+            "example": null,
+            "nullable": true,
+            "description": "Qurilma: faqat admin va faqat tekshiruvdagi arizada"
           }
         },
         "required": [
@@ -28198,7 +32175,92 @@
           "productName",
           "affiliateName",
           "operatorName",
-          "orderId"
+          "orderId",
+          "productId",
+          "regionName",
+          "streamCode",
+          "salePrice",
+          "attemptsCount",
+          "operatorId",
+          "rejectReason",
+          "closedNote",
+          "rejectedAt",
+          "callbackAt",
+          "queuePosition",
+          "statusAt",
+          "inReview",
+          "ip",
+          "device"
+        ]
+      },
+      "AdminLeadCountsDto": {
+        "type": "object",
+        "properties": {
+          "ALL": {
+            "type": "number",
+            "example": 128
+          },
+          "ACTIVE": {
+            "type": "number",
+            "example": 42
+          },
+          "CONFIRMED": {
+            "type": "number",
+            "example": 51
+          },
+          "REJECTED": {
+            "type": "number",
+            "example": 19
+          },
+          "CLOSED": {
+            "type": "number",
+            "example": 9
+          },
+          "REVIEW": {
+            "type": "number",
+            "example": 7,
+            "description": "Faqat admin"
+          }
+        },
+        "required": [
+          "ALL",
+          "ACTIVE",
+          "CONFIRMED",
+          "REJECTED",
+          "CLOSED"
+        ]
+      },
+      "AdminLeadReviewBannerDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "example": 7,
+            "description": "Shu sahifadagi arizalar"
+          },
+          "streamCode": {
+            "type": "string",
+            "example": "k7m2qa"
+          },
+          "affiliateName": {
+            "type": "string",
+            "example": "Jasur T."
+          },
+          "from": {
+            "type": "string",
+            "example": "2027-01-14T09:20:00.000Z"
+          },
+          "to": {
+            "type": "string",
+            "example": "2027-01-14T09:29:00.000Z"
+          }
+        },
+        "required": [
+          "count",
+          "streamCode",
+          "affiliateName",
+          "from",
+          "to"
         ]
       },
       "AdminLeadsPageDto": {
@@ -28209,6 +32271,19 @@
             "items": {
               "$ref": "#/components/schemas/AdminLeadListItemDto"
             }
+          },
+          "counts": {
+            "$ref": "#/components/schemas/AdminLeadCountsDto"
+          },
+          "review": {
+            "nullable": true,
+            "description": "Faqat admin; tekshiruvda sahifadan kelgan ariza yo‘q — null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminLeadReviewBannerDto"
+              }
+            ]
           },
           "total": {
             "type": "number",
@@ -28229,10 +32304,916 @@
         },
         "required": [
           "items",
+          "counts",
+          "review",
           "total",
           "page",
           "limit",
           "totalPages"
+        ]
+      },
+      "LeadFilterOptionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "501"
+          },
+          "name": {
+            "type": "string",
+            "example": "Simsiz quloqchinlar"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "LeadFilterOptionsDto": {
+        "type": "object",
+        "properties": {
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeadFilterOptionDto"
+            }
+          },
+          "operators": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeadFilterOptionDto"
+            }
+          },
+          "affiliates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeadFilterOptionDto"
+            }
+          }
+        },
+        "required": [
+          "products",
+          "operators",
+          "affiliates"
+        ]
+      },
+      "LeadExportFilterDto": {
+        "type": "object",
+        "properties": {
+          "tab": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "ACTIVE",
+              "CONFIRMED",
+              "REJECTED",
+              "CLOSED",
+              "REVIEW"
+            ]
+          },
+          "search": {
+            "type": "string",
+            "example": "L-1284",
+            "maxLength": 100,
+            "description": "Lid raqami («L-1284» yoki 1284), mijoz ismi yoki sahifa kodi. Telefon bo‘yicha qidiruv yo‘q (134-savol)"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "LANDING",
+              "SITE",
+              "API"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "BOOKED",
+              "CALLBACK",
+              "CONFIRMED",
+              "REJECTED",
+              "INVALID",
+              "MERGED",
+              "NO_CONTACT"
+            ]
+          },
+          "affiliateId": {
+            "type": "string",
+            "example": "77",
+            "description": "Sotuvchi ID si"
+          },
+          "productId": {
+            "type": "string",
+            "example": "501"
+          },
+          "operatorId": {
+            "type": "string",
+            "example": "41"
+          },
+          "from": {
+            "type": "string",
+            "example": "2026-12-01",
+            "description": "Toshkent kuni"
+          },
+          "to": {
+            "type": "string",
+            "example": "2026-12-31",
+            "description": "Toshkent kuni, shu kun ham kiradi"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "createdAt",
+              "-createdAt",
+              "price",
+              "-price",
+              "attempts",
+              "-attempts"
+            ],
+            "description": "Qabul qilinadi, lekin qo‘llanmaydi: fayl yangi liddan eskisiga"
+          }
+        }
+      },
+      "LeadExportRequestDto": {
+        "type": "object",
+        "properties": {
+          "filters": {
+            "description": "Ro‘yxat filtrlari (sahifalashsiz)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeadExportFilterDto"
+              }
+            ]
+          },
+          "columns": {
+            "type": "array",
+            "example": [
+              "lead",
+              "customer"
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "lead",
+                "customer",
+                "phone",
+                "stream",
+                "price",
+                "operator",
+                "attempts",
+                "status",
+                "createdAt",
+                "subs"
+              ]
+            }
+          },
+          "phone": {
+            "type": "string",
+            "enum": [
+              "LAST4",
+              "FULL"
+            ],
+            "default": "LAST4"
+          }
+        },
+        "required": [
+          "filters",
+          "columns"
+        ]
+      },
+      "LeadReviewDecisionDto": {
+        "type": "object",
+        "properties": {
+          "leadIds": {
+            "example": [
+              "1301",
+              "1302"
+            ],
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "QUEUE",
+              "SPAM"
+            ],
+            "example": "QUEUE"
+          },
+          "reason": {
+            "type": "string",
+            "example": "Boshqa qurilma, haqiqiy mijoz",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "leadIds",
+          "decision",
+          "reason"
+        ]
+      },
+      "LeadReviewItemDto": {
+        "type": "object",
+        "properties": {
+          "leadId": {
+            "type": "string",
+            "example": "1301"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "DONE",
+              "NOT_FOUND",
+              "NOT_IN_REVIEW",
+              "ACTIVE_LEAD_EXISTS",
+              "HAS_CLEAN_APPLICATION"
+            ],
+            "example": "DONE"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "BOOKED",
+              "CALLBACK",
+              "CONFIRMED",
+              "REJECTED",
+              "INVALID",
+              "MERGED",
+              "NO_CONTACT"
+            ],
+            "example": "NEW",
+            "nullable": true,
+            "description": "Hozirgi holati; topilmasa — null"
+          }
+        },
+        "required": [
+          "leadId",
+          "result",
+          "status"
+        ]
+      },
+      "LeadReviewedDto": {
+        "type": "object",
+        "properties": {
+          "done": {
+            "type": "number",
+            "example": 2,
+            "description": "Qaror qo‘llanganlar soni"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeadReviewItemDto"
+            }
+          }
+        },
+        "required": [
+          "done",
+          "items"
+        ]
+      },
+      "AdminLeadOperatorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "41"
+          },
+          "name": {
+            "type": "string",
+            "example": "Dilnoza R."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ONLINE",
+              "BREAK",
+              "OFFLINE"
+            ],
+            "example": "ONLINE"
+          },
+          "since": {
+            "type": "string",
+            "example": "2027-01-14T08:15:00.000Z",
+            "nullable": true
+          },
+          "inCall": {
+            "type": "boolean",
+            "example": true
+          },
+          "callStartedAt": {
+            "type": "string",
+            "example": "2027-01-14T09:36:30.000Z",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "state",
+          "since",
+          "inCall",
+          "callStartedAt"
+        ]
+      },
+      "AdminLeadActorDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Shohruh M."
+          },
+          "at": {
+            "type": "string",
+            "example": "2027-01-14T08:02:00.000Z"
+          }
+        },
+        "required": [
+          "name",
+          "at"
+        ]
+      },
+      "AdminLeadDeliveryOptionsDto": {
+        "type": "object",
+        "properties": {
+          "CENTER": {
+            "type": "number",
+            "example": 30000
+          },
+          "ADDRESS": {
+            "type": "number",
+            "example": 45000
+          }
+        },
+        "required": [
+          "CENTER",
+          "ADDRESS"
+        ]
+      },
+      "AdminLeadProductInfoDto": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "example": "Elektronika",
+            "nullable": true
+          },
+          "weightGrams": {
+            "type": "number",
+            "example": 300,
+            "nullable": true
+          },
+          "deliveryMode": {
+            "type": "string",
+            "example": "PARTIAL",
+            "nullable": true
+          },
+          "options": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminLeadDeliveryOptionsDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "category",
+          "weightGrams",
+          "deliveryMode",
+          "options"
+        ]
+      },
+      "AdminLeadStreamDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "k7m2qa"
+          },
+          "productName": {
+            "type": "string",
+            "example": "Simsiz quloqchinlar"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2027-01-07T05:10:00.000Z"
+          },
+          "affiliateName": {
+            "type": "string",
+            "example": "Jasur T."
+          },
+          "affiliateId": {
+            "type": "string",
+            "example": "77"
+          },
+          "sub1": {
+            "type": "string",
+            "example": "fb-reels-1",
+            "nullable": true
+          },
+          "subs": {
+            "type": "string",
+            "example": "sub2=kampaniya · sub3=kreativ-4",
+            "nullable": true,
+            "description": "sub2–sub5, to‘ldirilganlari"
+          },
+          "utmSource": {
+            "type": "string",
+            "example": "facebook",
+            "nullable": true
+          },
+          "fbclid": {
+            "type": "boolean",
+            "example": true,
+            "description": "fbclid kelganmi"
+          },
+          "ip": {
+            "type": "string",
+            "example": "198.51.100.23",
+            "nullable": true,
+            "description": "Faqat admin"
+          },
+          "device": {
+            "type": "string",
+            "example": "Android · Chrome",
+            "nullable": true,
+            "description": "Faqat admin; user agent dan"
+          }
+        },
+        "required": [
+          "code",
+          "productName",
+          "createdAt",
+          "affiliateName",
+          "affiliateId",
+          "sub1",
+          "subs",
+          "utmSource",
+          "fbclid",
+          "ip",
+          "device"
+        ]
+      },
+      "AdminLeadPostbackDto": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "example": "2027-01-14T09:38:30.000Z"
+          },
+          "event": {
+            "type": "string",
+            "example": "confirmed"
+          },
+          "attempt": {
+            "type": "number",
+            "example": 1
+          },
+          "code": {
+            "type": "number",
+            "example": 200,
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "SENT",
+              "FAILED"
+            ],
+            "example": "SENT"
+          }
+        },
+        "required": [
+          "at",
+          "event",
+          "attempt",
+          "code",
+          "state"
+        ]
+      },
+      "AdminLeadMergedIntoDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "1163"
+          },
+          "productName": {
+            "type": "string",
+            "example": "Simsiz quloqchinlar"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "BOOKED",
+              "CALLBACK",
+              "CONFIRMED",
+              "REJECTED",
+              "INVALID",
+              "MERGED",
+              "NO_CONTACT"
+            ],
+            "example": "BOOKED"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2027-01-12T06:40:00.000Z"
+          },
+          "streamCode": {
+            "type": "string",
+            "example": "p4x9zt",
+            "nullable": true
+          },
+          "affiliateName": {
+            "type": "string",
+            "example": "Madina Q.",
+            "nullable": true
+          },
+          "operatorName": {
+            "type": "string",
+            "example": "Dilnoza R.",
+            "nullable": true
+          },
+          "attemptsCount": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "id",
+          "productName",
+          "status",
+          "createdAt",
+          "streamCode",
+          "affiliateName",
+          "operatorName",
+          "attemptsCount"
+        ]
+      },
+      "AdminLeadReopenedDto": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "example": "2027-01-14T09:39:00.000Z"
+          },
+          "by": {
+            "type": "string",
+            "example": "Nodira K."
+          },
+          "reason": {
+            "type": "string",
+            "example": "Mijoz qayta qo‘ng‘iroq qildi"
+          }
+        },
+        "required": [
+          "at",
+          "by",
+          "reason"
+        ]
+      },
+      "AdminLeadOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "9001"
+          },
+          "status": {
+            "type": "string",
+            "example": "CONFIRMED"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2027-01-14T09:38:20.000Z"
+          },
+          "totalAmount": {
+            "type": "number",
+            "example": 292000
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "createdAt",
+          "totalAmount"
+        ]
+      },
+      "AdminLeadCardDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "7001"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "BOOKED",
+              "CALLBACK",
+              "CONFIRMED",
+              "REJECTED",
+              "INVALID",
+              "MERGED",
+              "NO_CONTACT"
+            ],
+            "example": "BOOKED"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "LANDING",
+              "SITE",
+              "API"
+            ],
+            "example": "LANDING"
+          },
+          "customerName": {
+            "type": "string",
+            "example": "Aziza"
+          },
+          "phoneMasked": {
+            "type": "string",
+            "example": "****4567",
+            "description": "Operatorga to‘liq raqam ko‘rsatilishi EQ-02 qaroriga bog‘liq"
+          },
+          "product": {
+            "$ref": "#/components/schemas/LeadProductRefDto"
+          },
+          "quantity": {
+            "type": "number",
+            "example": 1,
+            "description": "Miqdor (OPR-4)"
+          },
+          "items": {
+            "description": "BE-34: saytdan buyurtma tovarlari; BE-45: operator qo‘shgan qo‘shimcha tovar bilan (bitta tovarli lidda bo‘sh). Ko‘p tovarda `price` — butun posilka jami",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeadCardItemDto"
+            }
+          },
+          "confirmMode": {
+            "type": "string",
+            "enum": [
+              "CALL",
+              "SMS"
+            ],
+            "example": "CALL",
+            "description": "BE-34: tasdiqlash usuli — SMS bo‘lsa mijozga havola ketgan, muddati o‘tgach operatorga"
+          },
+          "address": {
+            "nullable": true,
+            "description": "Sotuvchi sahifasi va sayt lidida doim bor. Bo‘sh faqat API lidida bo‘lishi mumkin (BE-43, EQ-04)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeadAddressDto"
+              }
+            ]
+          },
+          "price": {
+            "nullable": true,
+            "description": "Joriy miqdor va yetkazish turi bo‘yicha server hisobi (FE-09). Bo‘sh — yetkazish turi hali yo‘q (faqat manzilsiz API lidi): avval PATCH leads/:id/address yoki POST leads/:id/quote",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeadPriceDto"
+              }
+            ]
+          },
+          "rejectReason": {
+            "type": "string",
+            "enum": [
+              "TOO_EXPENSIVE",
+              "NOT_NEEDED",
+              "BOUGHT_ELSEWHERE",
+              "OTHER"
+            ],
+            "example": null,
+            "nullable": true,
+            "description": "Shu lid rad etilgan bo‘lsa sababi"
+          },
+          "callScript": {
+            "type": "string",
+            "example": null,
+            "nullable": true,
+            "description": "Offerdagi suhbat skripti (OPR-2, BE-11)"
+          },
+          "stockShortage": {
+            "type": "boolean",
+            "example": false,
+            "description": "Buyurtma yaratilmadi: qoldiq yo‘q (order.create-failed)"
+          },
+          "blacklistRejections": {
+            "type": "number",
+            "example": null,
+            "nullable": true,
+            "description": "Qora ro‘yxat (TZ 7: bir raqam 2 marta rad etgan): necha marta rad etgani; bo‘sh — ro‘yxatda emas. Chora EQ-04 javobidan keyin (BE-35)"
+          },
+          "attemptsCount": {
+            "type": "number",
+            "example": 0
+          },
+          "bookedUntil": {
+            "type": "string",
+            "example": null,
+            "nullable": true
+          },
+          "nextAttemptAt": {
+            "type": "string",
+            "example": null,
+            "nullable": true
+          },
+          "orderId": {
+            "type": "string",
+            "example": null,
+            "nullable": true
+          },
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeadAttemptDto"
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeadHistoryEntryDto"
+            }
+          },
+          "previousLeads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeadPreviousDto"
+            }
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string",
+            "example": "2027-01-14T09:32:00.000Z"
+          },
+          "operator": {
+            "nullable": true,
+            "description": "Lid kimda; operatorda bo‘lmasa — null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminLeadOperatorDto"
+              }
+            ]
+          },
+          "bookedAt": {
+            "type": "string",
+            "example": "2027-01-14T09:36:00.000Z",
+            "nullable": true,
+            "description": "Bron boshlangan vaqt (faqat «Bronda»)"
+          },
+          "queuePosition": {
+            "type": "number",
+            "example": null,
+            "nullable": true
+          },
+          "closesAt": {
+            "type": "string",
+            "example": "2027-01-17T09:32:00.000Z",
+            "nullable": true,
+            "description": "Avtomatik yopilish vaqti (2-qoida: 3 kun). Mijoz aytgan qo‘ng‘iroq va hali qo‘ng‘iroq qilinmagan lid o‘zi yopilmaydi — null"
+          },
+          "rejectedAt": {
+            "type": "string",
+            "example": null,
+            "nullable": true
+          },
+          "consentAt": {
+            "type": "string",
+            "example": "2027-01-14T09:32:00.000Z",
+            "nullable": true,
+            "description": "Mijoz rozilik bergan vaqt"
+          },
+          "closedBy": {
+            "nullable": true,
+            "description": "Rad etgan yoki yopgan; tizim yopgan bo‘lsa ism «Tizim»",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminLeadActorDto"
+              }
+            ]
+          },
+          "sameNumberLeads": {
+            "type": "number",
+            "example": 2,
+            "description": "Shu raqamdan boshqa lidlar (dublikatlar bilan)"
+          },
+          "affiliateName": {
+            "type": "string",
+            "example": "Jasur T.",
+            "nullable": true
+          },
+          "productInfo": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminLeadProductInfoDto"
+              }
+            ]
+          },
+          "stream": {
+            "nullable": true,
+            "description": "Sahifadan kelgan lidda; sayt va API lidida — null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminLeadStreamDto"
+              }
+            ]
+          },
+          "postbacks": {
+            "description": "Sotuvchi trekeriga xabarlar; sozlanmagan — bo‘sh",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminLeadPostbackDto"
+            }
+          },
+          "mergedInto": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminLeadMergedIntoDto"
+              }
+            ]
+          },
+          "reopened": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminLeadReopenedDto"
+              }
+            ]
+          },
+          "order": {
+            "nullable": true,
+            "description": "Buyurtmasi bor lidda; checkout javob bermasa — null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminLeadOrderDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "source",
+          "customerName",
+          "phoneMasked",
+          "product",
+          "quantity",
+          "items",
+          "confirmMode",
+          "address",
+          "price",
+          "rejectReason",
+          "callScript",
+          "stockShortage",
+          "blacklistRejections",
+          "attemptsCount",
+          "bookedUntil",
+          "nextAttemptAt",
+          "orderId",
+          "attempts",
+          "history",
+          "previousLeads",
+          "createdAt",
+          "operator",
+          "bookedAt",
+          "queuePosition",
+          "closesAt",
+          "rejectedAt",
+          "consentAt",
+          "closedBy",
+          "sameNumberLeads",
+          "affiliateName",
+          "productInfo",
+          "stream",
+          "postbacks",
+          "mergedInto",
+          "reopened",
+          "order"
         ]
       },
       "ReopenLeadDto": {
@@ -28254,6 +33235,46 @@
           "leadId": {
             "type": "string",
             "example": "1092"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "BOOKED",
+              "CALLBACK",
+              "CONFIRMED",
+              "REJECTED",
+              "INVALID",
+              "MERGED",
+              "NO_CONTACT"
+            ],
+            "example": "NEW"
+          }
+        },
+        "required": [
+          "leadId",
+          "status"
+        ]
+      },
+      "ReleaseLeadDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Operatorning kompyuteri o‘chib qoldi",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "LeadReleasedDto": {
+        "type": "object",
+        "properties": {
+          "leadId": {
+            "type": "string",
+            "example": "1284"
           },
           "status": {
             "type": "string",
@@ -28620,6 +33641,8 @@
               "BLOCK_AFFILIATE",
               "REVOKE_BONUS",
               "REVIEW_HOLD",
+              "REVIEW_QUEUE",
+              "REVIEW_SPAM",
               "BLACKLIST",
               "DISMISS"
             ],
@@ -28724,6 +33747,8 @@
               "BLOCK_AFFILIATE",
               "REVOKE_BONUS",
               "REVIEW_HOLD",
+              "REVIEW_QUEUE",
+              "REVIEW_SPAM",
               "BLACKLIST",
               "DISMISS"
             ]
@@ -28750,7 +33775,7 @@
           "target": {
             "type": "string",
             "example": "9",
-            "description": "Telefon — niqoblangan (+998 90 *** ** 67)"
+            "description": "Telefon — niqoblangan (****4567)"
           },
           "affiliateId": {
             "type": "string",
@@ -28866,6 +33891,8 @@
               "BLOCK_AFFILIATE",
               "REVOKE_BONUS",
               "REVIEW_HOLD",
+              "REVIEW_QUEUE",
+              "REVIEW_SPAM",
               "BLACKLIST",
               "DISMISS"
             ],

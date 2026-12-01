@@ -331,6 +331,8 @@ export function mockQueueOperator(item: (typeof MOCK_OPERATORS)[number]) {
     maxBookings: db.operator.maxBookings,
     scheduledCalls: (mineNow ? mine().filter((lead) => lead.status === 'CALLBACK').length : item.scheduled) + load.scheduled,
     activity: item.activity ? { kind: item.activity.kind, leadId: item.activity.leadId, since: new Date(Date.now() - item.activity.seconds * 1000).toISOString() } : null,
+    // Taklif (fe-15 §13): holat qachondan — «13:15 dan», «tanaffus 22 daq».
+    since: mineNow ? current().stateSince : item.since === undefined ? null : new Date(Date.now() - item.since * 60_000).toISOString(),
   };
 }
 export const mockOwnedByMe = (id: string) => current().owned.has(id);
@@ -742,7 +744,8 @@ export const operatorHandlers = [
   http.get(`${API}/operator/stats`, ({ request, cookies }) => {
     const { denied } = guard(request, cookies);
     if (denied) return denied;
-    const stats: Schemas['OperatorStatsDto'] = { attempts: 38, confirmed: 9, approveRate: 0.41, saleRate: 0.72, firstCallMedianMinutes: 4 };
+    // BE-45: `upsellRate` — foiz (0–100), qo'shimcha tovarli tasdiqlar / tasdiqlar; backend misoli 15.
+    const stats: Schemas['OperatorStatsDto'] = { attempts: 38, confirmed: 9, approveRate: 0.41, saleRate: 0.72, firstCallMedianMinutes: 4, upsellRate: 15 };
     return ok(stats);
   }),
 ];

@@ -1,7 +1,7 @@
 import { App } from 'antd';
 import { Coffee, Power } from 'lucide-react';
 import { useState } from 'react';
-import { getApiErrorMessage } from '../../../shared/api/apiError';
+import { getApiErrorMessage, isSessionEnded } from '../../../shared/api/apiError';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { tashkentClock } from '../../../shared/lib/tashkentTime';
 import type { OperatorState } from '../api/operatorApi';
@@ -42,7 +42,9 @@ export function OperatorStateSwitch() {
           notification.info({ title: t('opw.breakStarted', { time: tashkentClock() }), description: t('opw.breakStartedText'), placement: 'bottomRight', duration: 6 });
         }
       },
-      onError: (error) => void message.error(`${t('operator.stateFailed')}: ${getApiErrorMessage(error)}`),
+      onError: (error) => {
+        if (!isSessionEnded(error)) void message.error(`${t('operator.stateFailed')}: ${getApiErrorMessage(error)}`);
+      },
     });
   };
 
