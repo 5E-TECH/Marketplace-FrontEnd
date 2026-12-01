@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ACCESS_TOKEN_KEY, authenticatedUser, mockDashboard, mockLogout, mockProducts, mockSellerShop, seedAccessToken, openStaffLogin } from './support/auth';
+import { ACCESS_TOKEN_KEY, authenticatedUser, mockLogout, seedAccessToken, openStaffLogin } from './support/auth';
 import { logoutViaUserMenu } from './support/shell';
 
 /**
@@ -15,9 +15,6 @@ async function mockCabinet(page: Page) {
   // Mock qilinmagan so'rov dev proxy orqali haqiqiy backendga chiqmasin.
   await page.route('**/api/v1/**', (route) => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ message: 'mock yo‘q' }) }));
   await mockLogout(page);
-  await mockProducts(page);
-  await mockDashboard(page);
-  await mockSellerShop(page);
 }
 
 test('token tanada kelmasa sessiya cookie bilan ochiladi va token saqlanmaydi', async ({ page }) => {
