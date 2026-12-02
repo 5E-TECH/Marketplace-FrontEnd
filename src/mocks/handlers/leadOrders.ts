@@ -464,7 +464,16 @@ export const leadOrdersHandlers = [
     const url = new URL(request.url);
     for (const [key, value] of Object.entries(body.filters ?? {})) if (value) url.searchParams.set(key, value);
     const rows = filterLeads(url, true).filter((row) => !row.inReview).length;
-    return ok({ id: `EXP-${Date.now().toString(36)}`, rows, state: 'PREPARING' }, 202);
+    // Backend (PR 160) kabi: 202 + `file` — vaqtli havola, shu admin yuklab oladi.
+    const token = `EXP-${Date.now().toString(36)}`;
+    return ok({ id: token, rows, file: `/api/v1/admin/leads/exports/${token}`, expiresAt: new Date(Date.now() + 10 * MINUTE).toISOString() }, 202);
+  }),
+
+  http.get(`${API}/admin/:kind/exports/:token`, ({ request, cookies, params }) => {
+    const { denied } = guard(request, cookies, ADMIN);
+    if (denied) return denied;
+    const kind = params.kind === 'orders' ? 'buyurtmalar' : 'lidlar';
+    return new HttpResponse('\uFEFFLid;Holat\r\nL-1;Yangi\r\n', { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${kind}_eksport.csv"` } });
   }),
 
   // Taklif: buyurtmalar CSV eksporti (faqat admin) — fon ishi, bildirishnoma keladi.
@@ -476,7 +485,8 @@ export const leadOrdersHandlers = [
     const url = new URL(request.url);
     for (const [key, value] of Object.entries(body.filters ?? {})) if (value) url.searchParams.set(key, value);
     const { items } = filterOrders(url, null);
-    return ok({ id: `EXP-${Date.now().toString(36)}`, rows: items.length, state: 'PREPARING' }, 202);
+    const token = `EXP-${Date.now().toString(36)}`;
+    return ok({ id: token, rows: items.length, file: `/api/v1/admin/orders/exports/${token}`, expiresAt: new Date(Date.now() + 10 * MINUTE).toISOString() }, 202);
   }),
 
   // Posilka yorlig'i (PDF) — qayta chop etish.
@@ -649,7 +659,9 @@ export const leadOrdersHandlers = [
     const { denied } = guard(request, cookies, ADMIN);
     if (denied) return denied;
     const body = (await request.json().catch(() => ({}))) as { template?: string };
-    return body.template ? ok(null) : fieldError('template', 'Qaysi SMS — tanlang');
+    // Backend kabi: shablon kodi (`order_confirmed`…), sarlavha emas.
+    if (!body.template) return fieldError('template', 'Qaysi SMS — tanlang');
+    return /^[a-z_]+$/.test(body.template) ? ok(null) : fieldError('template', 'Noma’lum shablon');
   }),
 
   // Taklif (47-qaror): mijoz so'rovlari — «Buyurtmam qayerda» sahifasidan.

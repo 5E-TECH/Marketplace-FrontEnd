@@ -100,6 +100,10 @@ test('TC3 va TC2: sababsiz tugma yopiq; sabab bilan bekor qilinadi — «Bekor q
   await expect(submit).toBeDisabled();
   await dialog.getByLabel(/Izoh/).fill('   ');
   await expect(submit).toBeDisabled();
+  // Backend izohni kamida 3 belgi bilan qabul qiladi (BE-18) — qisqasi so'rovsiz to'xtatiladi.
+  await dialog.getByLabel(/Izoh/).fill('ab');
+  await expect(submit).toBeDisabled();
+  await expect(dialog).toContainText('Izoh kamida 3 belgi bo‘lsin');
   await dialog.getByLabel(/Izoh/).fill('Mijoz qayta qo‘ng‘iroqda buyurtmadan voz kechdi');
   await submit.click();
   await expect(toast(page)).toContainText('L-1266 bekor qilindi');
@@ -130,7 +134,7 @@ test('tafsilot paneli: holat zanjiri, akt, telefon «Ko‘rsatish», sarlavha ha
   await expect(panel).toHaveCount(0);
 });
 
-test('CSV eksport: joriy filtrlar, standart ustunlar, oxirgi 4 raqam, fon ishi', async ({ page }) => {
+test('CSV eksport: joriy filtrlar, standart ustunlar, oxirgi 4 raqam; fayl yuklab olinadi', async ({ page }) => {
   await openOrders(page, '?status=CONFIRMED');
   await page.getByRole('button', { name: 'CSV eksport' }).click();
   const dialog = page.getByTestId('orders-csv-dialog');
@@ -139,8 +143,10 @@ test('CSV eksport: joriy filtrlar, standart ustunlar, oxirgi 4 raqam, fon ishi',
   await expect(dialog.getByRole('checkbox', { name: 'Holat va vaqti' })).toBeChecked();
   await expect(dialog.getByRole('checkbox', { name: 'Narx nusxasi (4 qator)' })).not.toBeChecked();
   await expect(dialog.getByRole('radio', { name: /oxirgi 4 raqam/ })).toBeChecked();
+  const download = page.waitForEvent('download');
   await dialog.getByRole('button', { name: 'CSV yuklab olish' }).click();
-  await expect(toast(page)).toContainText('Eksport tayyorlanmoqda');
+  expect((await download).suggestedFilename()).toBe('buyurtmalar_eksport.csv');
+  await expect(toast(page)).toContainText('CSV yuklab olindi');
   await expect(toast(page)).toContainText('5 ta qator');
   await expect(dialog).toHaveCount(0);
 });

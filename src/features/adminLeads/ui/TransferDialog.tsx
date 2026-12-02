@@ -13,6 +13,7 @@ import { useTransferLeadsMutation, useTransferOperatorsQuery } from '../api/admi
 import { isScheduledCall } from '../lib/leadRows';
 import type { AdminLeadListItem, OperatorActivity, TransferOperator } from '../model/adminLeadTypes';
 import styles from './LeadDialogs.module.css';
+import { leadNumber } from '../../../shared/lib/leadNumber';
 
 type TransferLead = Pick<AdminLeadListItem, 'id' | 'customerName' | 'productName' | 'streamCode' | 'status' | 'operatorId' | 'operatorName' | 'callbackAt' | 'createdAt' | 'queuePosition'> & {
   /** Lid kartasidan: bron tugash vaqti va operator suhbati («bron 08:18 qoldi · suhbat 01:12»). */
@@ -76,7 +77,7 @@ export function TransferDialog({ leads, onClose, onDone, cards = false }: Transf
     if (!value) return t('al.act.IDLE');
     const seconds = value.since ? Math.max(0, Math.floor((now - Date.parse(value.since)) / 1000)) : 0;
     const label = t(`al.act.${value.kind}`, { time: clock(seconds) });
-    return value.leadId ? `${label} · ${value.leadId}` : label;
+    return value.leadId ? `${label} · ${leadNumber(value.leadId)}` : label;
   };
 
   const leadState = (lead: TransferLead) => {
@@ -130,7 +131,7 @@ export function TransferDialog({ leads, onClose, onDone, cards = false }: Transf
   return (
     <Dialog
       open
-      title={single ? t(cards ? 'al.tr.titleCard' : 'al.tr.titleOne', { id: leads[0].id }) : t('al.tr.titleMany', { count: leads.length })}
+      title={single ? t(cards ? 'al.tr.titleCard' : 'al.tr.titleOne', { id: leadNumber(leads[0].id) }) : t('al.tr.titleMany', { count: leads.length })}
       description={description}
       icon={<ArrowRightLeft />}
       width={many ? 520 : 480}
@@ -151,7 +152,7 @@ export function TransferDialog({ leads, onClose, onDone, cards = false }: Transf
         <ul>
           {leads.map((lead) => (
             <li key={lead.id}>
-              <span className={styles.leadName}><span className={styles.leadId}>{lead.id}</span><span>{lead.customerName}</span></span>
+              <span className={styles.leadName}><span className={styles.leadId}>{leadNumber(lead.id)}</span><span>{lead.customerName}</span></span>
               <span className={styles.leadState}>{leadState(lead)}</span>
             </li>
           ))}

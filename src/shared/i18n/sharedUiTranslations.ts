@@ -100,6 +100,8 @@ const uz = {
   'csv.saving': 'Tayyorlanmoqda…',
   'csv.done': 'Eksport tayyorlanmoqda',
   'csv.doneText': '{count} ta qator. Tayyor bo‘lganda bildirishnoma keladi.',
+  'csv.saved': 'CSV yuklab olindi',
+  'csv.savedText': '{count} ta qator — {name}',
   'csv.error': 'Eksportni boshlab bo‘lmadi',
 } as const;
 
@@ -203,6 +205,8 @@ const ru: Record<SharedUiTranslationKey, string> = {
   'csv.saving': 'Готовим…',
   'csv.done': 'Экспорт готовится',
   'csv.doneText': 'Строк: {count}. Когда будет готово, придёт уведомление.',
+  'csv.saved': 'CSV скачан',
+  'csv.savedText': 'Строк: {count} — {name}',
   'csv.error': 'Не удалось начать экспорт',
 };
 
@@ -304,6 +308,8 @@ const en: Record<SharedUiTranslationKey, string> = {
   'csv.saving': 'Preparing…',
   'csv.done': 'Export is being prepared',
   'csv.doneText': '{count} rows. You will get a notification when it is ready.',
+  'csv.saved': 'CSV downloaded',
+  'csv.savedText': '{count} rows — {name}',
   'csv.error': 'Could not start the export',
 };
 

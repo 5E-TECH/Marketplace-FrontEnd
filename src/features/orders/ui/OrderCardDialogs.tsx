@@ -27,7 +27,7 @@ interface CardDialogProps {
   onClose: () => void;
 }
 
-const numberOf = (order: OrderDetail) => order.lead?.leadId ?? order.id;
+const numberOf = (order: OrderDetail) => orderNumber({ id: order.id, leadId: order.lead?.leadId ?? null });
 const productOf = (order: OrderDetail) => order.sellerOrders[0]?.items[0]?.productName ?? order.product?.name ?? '—';
 
 /** Toast — telefonda yuqorida, desktopda o'ng pastda (komponentlar-E R10). */
@@ -423,13 +423,15 @@ export function SmsDialog({ order, onClose }: CardDialogProps) {
   const toast = useToast();
   const save = useResendSmsMutation();
   const groupId = useId();
-  const sent = (order.sms ?? []).filter((item) => item.state === 'SENT');
-  const [picked, setPicked] = useState(sent.at(-1)?.title ?? '');
+  // Yuborilgan va yuborilmagan (FAILED) SMS — ikkalasi ham qayta yuboriladi; qiymat — shablon kodi (backend shuni kutadi).
+  const options = (order.sms ?? []).filter((item) => item.state === 'SENT' || item.state === 'FAILED').map((item) => ({ ...item, value: item.template ?? item.title }));
+  const [picked, setPicked] = useState(([...options].reverse().find((item) => item.state === 'FAILED') ?? options.at(-1))?.value ?? '');
+  const pickedTitle = options.find((item) => item.value === picked)?.title ?? picked;
   const number = numberOf(order);
 
   const submit = () => save.mutate({ id: order.id, template: picked }, {
     onSuccess: () => {
-      toast.success(t('ordc.sm.done'), t('ordc.sm.doneText', { id: number, title: picked }));
+      toast.success(t('ordc.sm.done'), t('ordc.sm.doneText', { id: number, title: pickedTitle }));
       onClose();
     },
     onError: (error) => toast.error(t('ordc.sm.error'), error),
@@ -460,10 +462,10 @@ export function SmsDialog({ order, onClose }: CardDialogProps) {
         </div>
         <fieldset className={styles.radios} aria-describedby={groupId}>
           <legend>{t('ordc.sm.which')}</legend>
-          {sent.map((item) => (
-            <label key={item.title} className={styles.radio}>
-              <input type="radio" name="sms" value={item.title} checked={picked === item.title} onChange={() => setPicked(item.title)} />
-              <span><span>{item.title}</span><span>{[item.at ? t('ordc.sm.sentAt', { when: dayTime(item.at, t, undefined, true) }) : null, item.detail].filter(Boolean).join(' · ')}</span></span>
+          {options.map((item) => (
+            <label key={`${item.value}-${item.at ?? ''}`} className={styles.radio}>
+              <input type="radio" name="sms" value={item.value} checked={picked === item.value} onChange={() => setPicked(item.value)} />
+              <span><span>{item.title}</span><span>{[item.at ? t(item.state === 'FAILED' ? 'ordc.sm.failedAt' : 'ordc.sm.sentAt', { when: dayTime(item.at, t, undefined, true) }) : null, item.detail].filter(Boolean).join(' · ')}</span></span>
             </label>
           ))}
           {['DELIVERED', 'REMITTED', 'SETTLED'].includes(order.status) ? (

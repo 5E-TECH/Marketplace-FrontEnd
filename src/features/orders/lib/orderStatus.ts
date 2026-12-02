@@ -21,6 +21,9 @@ export const OPERATOR_ORDER_GROUPS: typeof ORDER_GROUPS = [
 ];
 
 /** BUY-3 (BE-18): Elchi'ga topshirilgunga qadar — tasdiqlangan, yig'ilayotgan, qadoqlangan. */
+/** Qaytarish so'rovi va nizo ochiladigan holatlar — backend `LEAD_RETURNABLE`: yetkazilgan va Elchi pulini o'tkazgan. */
+export const RETURNABLE: readonly OrderStatus[] = ['DELIVERED', 'REMITTED'];
+
 export const CANCELABLE: readonly OrderStatus[] = ['CONFIRMED', 'PICKING', 'PACKED'];
 export const isCancelable = (status: OrderStatus) => CANCELABLE.includes(status);
 

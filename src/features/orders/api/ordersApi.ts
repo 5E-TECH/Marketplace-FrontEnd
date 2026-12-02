@@ -107,7 +107,7 @@ export async function closeCustomerRequest({ id, comment }: { id: string; commen
 }
 
 /** Taklif: CSV eksport (faqat admin) — fon ishi, tayyor bo'lganda bildirishnoma; har eksport audit jurnaliga. */
-export async function exportOrders(input: { filters: Record<string, string>; columns: readonly OrderExportColumn[]; phone: 'LAST4' | 'FULL' }): Promise<{ id: string; rows: number }> {
+export async function exportOrders(input: { filters: Record<string, string>; columns: readonly OrderExportColumn[]; phone: 'LAST4' | 'FULL' }): Promise<{ id: string; rows: number; file?: string | null }> {
   const { data } = await httpClient.post<unknown>('/admin/orders/export', input, { timeout: REQUEST_TIMEOUT.action });
-  return readDto<{ id: string; rows: number }>(data, ['id', 'rows']);
+  return readDto<{ id: string; rows: number; file?: string | null }>(data, ['id', 'rows']);
 }

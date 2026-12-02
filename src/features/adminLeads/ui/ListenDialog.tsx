@@ -7,8 +7,10 @@ import { tashkentClock, tashkentDay } from '../../../shared/lib/tashkentTime';
 import { AudioPlayer } from '../../../shared/ui/AudioPlayer/AudioPlayer';
 import { Dialog, DialogCancel, DialogPrimary } from '../../../shared/ui/Dialog/Dialog';
 import type { LeadStatus } from '../../operator/model/operatorTypes';
+import { useCallRecordingQuery } from '../api/adminLeadsQueries';
 import type { AdminLeadAttempt } from '../model/adminLeadTypes';
 import styles from './LeadDialogs.module.css';
+import { leadNumber } from '../../../shared/lib/leadNumber';
 
 interface ListenDialogProps {
   lead: { id: string; customerName: string; productName: string; status: LeadStatus };
@@ -34,18 +36,21 @@ export function ListenDialog({ lead, attempt, number, canDownload, onClose }: Li
   const phone = useMediaQuery('(max-width: 767.98px)');
   const [confirm, setConfirm] = useState(false);
   const kept = tashkentDay(keptUntil(attempt));
-  const label = t('alk.dl.recordingValue', { id: lead.id, n: number, duration: mmss(attempt.durationSeconds) });
+  const label = t('alk.dl.recordingValue', { id: leadNumber(lead.id), n: number, duration: mmss(attempt.durationSeconds) });
+  // Backend: yozuv `callId` bo'yicha imzolangan havoladan; mock/taklif — tayyor `recordingUrl`.
+  const linked = useCallRecordingQuery(attempt.recordingUrl ? null : attempt.callId);
+  const src = attempt.recordingUrl ?? linked.data ?? null;
 
   const download = () => {
-    if (!attempt.recordingUrl) return;
+    if (!src) return;
     const link = document.createElement('a');
-    link.href = attempt.recordingUrl;
-    link.download = `${lead.id}-${number}.wav`;
+    link.href = src;
+    link.download = `${leadNumber(lead.id)}-${number}.wav`;
     link.rel = 'noopener';
     document.body.append(link);
     link.click();
     link.remove();
-    notification.success({ title: t('alk.dl.done'), description: t('alk.dl.doneText', { id: lead.id, n: number }), placement: phone ? 'top' : 'bottomRight', duration: 4 });
+    notification.success({ title: t('alk.dl.done'), description: t('alk.dl.doneText', { id: leadNumber(lead.id), n: number }), placement: phone ? 'top' : 'bottomRight', duration: 4 });
     setConfirm(false);
   };
 
@@ -81,7 +86,7 @@ export function ListenDialog({ lead, attempt, number, canDownload, onClose }: Li
     <Dialog
       open
       title={t('alk.li.title')}
-      description={t('alk.li.desc', { id: lead.id, product: lead.productName, status: t(`status.lead.${lead.status}`) })}
+      description={t('alk.li.desc', { id: leadNumber(lead.id), product: lead.productName, status: t(`status.lead.${lead.status}`) })}
       icon={<Headphones />}
       width={560}
       onClose={onClose}
@@ -90,9 +95,9 @@ export function ListenDialog({ lead, attempt, number, canDownload, onClose }: Li
     >
       <div className={styles.body}>
         <AudioPlayer
-          src={attempt.recordingUrl ?? null}
-          unavailable={attempt.recordingUrl ? undefined : 'missing'}
-          title={t('alk.li.player', { id: lead.id, name: lead.customerName })}
+          src={src}
+          unavailable={src || linked.isPending ? undefined : 'missing'}
+          title={t('alk.li.player', { id: leadNumber(lead.id), name: lead.customerName })}
           subtitle={t('alk.li.playerSub', { operator: attempt.operatorName, time: tashkentClock(Date.parse(attempt.at)), n: number, duration: mmss(attempt.durationSeconds) })}
           keptUntil={t('alk.li.kept', { date: kept })}
         />
@@ -103,7 +108,7 @@ export function ListenDialog({ lead, attempt, number, canDownload, onClose }: Li
         </dl>
         <div className={styles.downloadRow}>
           <p className={styles.hint}><Lock aria-hidden />{t('alk.li.downloadAdmin')}</p>
-          {canDownload && attempt.recordingUrl ? (
+          {canDownload && src ? (
             <button type="button" className={styles.secondaryButton} onClick={() => setConfirm(true)}>
               <Download aria-hidden />
               {t('alk.li.download')}

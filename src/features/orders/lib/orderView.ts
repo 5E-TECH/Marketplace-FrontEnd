@@ -2,11 +2,16 @@ import type { TranslationKey } from '../../../shared/i18n/translations';
 import { shortTime } from '../../../shared/lib/dayTime';
 import type { OrderDetail, OrderListItem, OrderStatus } from '../model/orderTypes';
 import { AT_ELCHI, isCancelable, ORDER_PATH } from './orderStatus';
+import { leadNumber } from '../../../shared/lib/leadNumber';
 
 type T = (key: TranslationKey, params?: Record<string, string | number>) => string;
 
 /** Buyurtma lid raqami bilan ko'rinadi («L-1276»); lid bo'lmasa — buyurtma raqami. */
-export const orderNumber = (order: Pick<OrderListItem, 'id' | 'leadId'>) => order.leadId ?? order.id;
+/**
+ * Buyurtma raqami: backend SMS, yorliq va aktda `L-<buyurtma ID>` (ombor ro'yxati `orderNumber: "L-4"`) — admin ham shuni
+ * ko'rsatadi, aks holda yorliqdagi raqam bilan solishtirib bo'lmaydi. Mock ID lari («O-1183») — lid raqami bilan.
+ */
+export const orderNumber = (order: Pick<OrderListItem, 'id' | 'leadId'>) => (/^\d+$/.test(order.id) ? leadNumber(order.id) : order.leadId ?? order.id);
 
 /** Davom etayotgan holat — vaqt «dan» bilan («14:36 dan · Otabek N.», «13.01, 17:05 dan»). */
 const ONGOING: readonly OrderStatus[] = ['PICKING', 'IN_TRANSIT'];

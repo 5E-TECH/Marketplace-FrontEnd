@@ -199,15 +199,22 @@ export interface OrderDetail {
   product?: { id: string; name: string; category: string | null; wholesalerName: string | null; weightGrams: number | null } | null;
   stream?: { code: string; affiliateName: string; affiliateId: string | null; sub1: string | null; leadCreatedAt: string | null } | null;
   confirmedByActor?: OrderActor | null;
+  /** BE (PR 169) `pricing` — buyurtma paytidagi muhrlangan nusxa; nazoratchi va operatorga `null`. */
   pricing?: {
     salePrice: number;
+    /** Tasdiqlangan narx (narx qarori); `markup` — sotuvchi ustamasi (0 — ustamasiz). */
+    approvedPrice?: number | null;
+    markup?: number | null;
+    /** Alohida rejim tavsiyasi; `recommendedModePrice` — shu rejimdagisi. */
     recommendedPrice: number;
+    recommendedModePrice?: number | null;
     approvedAt: string | null;
     deliveryMode: DeliveryMode;
     hiddenDelivery: number;
     priceAdd: number;
-    visibleCenter: number;
-    visibleAddress: number;
+    /** Tanlangan tur va tanlanmagani; eski buyurtmalarda tanlanmagani — null. */
+    visibleCenter: number | null;
+    visibleAddress: number | null;
     elchiTariff: number;
     split: { wholesaler: number; affiliate: number; callCenter: number; platformService: number };
   } | null;
@@ -228,7 +235,8 @@ export interface OrderDetail {
     attempts?: Array<{ at: string | null; state: 'FAILED' | 'QUEUED' | 'DONE' }> | null;
   } | null;
   elchiEvents?: Array<{ at: string | null; title: string; detail: string | null; state: JournalState }>;
-  sms?: Array<{ at: string | null; title: string; detail: string | null; state: JournalState }>;
+  /** `template` — shablon kodi (`order_confirmed`…): qayta yuborish shu bilan (BE `OrderSmsResendRequestDto`). */
+  sms?: Array<{ at: string | null; title: string; detail: string | null; state: JournalState; template?: string | null }>;
   picking?: { by: string | null; wave: string | null; from: string | null; to: string | null; scanned: number; total: number; barcode: string | null; cell: string | null; reservedAt: string | null; releasedAt: string | null } | null;
   postbacks?: Array<{ at: string; event: string; attempt: number; code: number | null; state: JournalState }>;
   cancel?: { by: string; at: string; reason: string; byRole: string | null } | null;

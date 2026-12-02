@@ -1,8 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { useLiveQuery } from '../../../shared/api/liveQuery';
 import { operatorKeys } from '../../operator/api/operatorQueries';
 import type { AdminLeadQuery } from '../model/adminLeadTypes';
-import { getAdminLead, getAdminLeads, getLeadFilterOptions, getTransferOperators, releaseBooking, reopenLead, transferLead } from './adminLeadsApi';
+import { getAdminLead, getAdminLeads, getCallRecordingUrl, getLeadFilterOptions, getTransferOperators, releaseBooking, reopenLead, transferLead } from './adminLeadsApi';
 
 export const adminLeadKeys = {
   all: ['admin-leads'] as const,
@@ -31,6 +32,17 @@ export function useLeadFilterOptionsQuery(admin: boolean) {
 }
 
 /** O'tkazish oynasi ochiq turganda operatorlar holati tez yangilanadi (suhbatda, bronlar). */
+/**
+ * Qo'ng'iroq yozuvi (BE-15) — oyna ochilganda bir marta; havola 20 daqiqa amal qiladi, blob URL oyna yopilganda bo'shatiladi.
+ * `callId` bo'lmasa (mock yoki yozuvsiz urinish) so'rov ketmaydi.
+ */
+export function useCallRecordingQuery(callId: string | null | undefined) {
+  const query = useQuery({ queryKey: ['call-recording', callId], queryFn: ({ signal }) => getCallRecordingUrl(String(callId), signal), enabled: Boolean(callId), staleTime: 15 * 60_000, gcTime: 0, retry: false });
+  const url = query.data;
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  return query;
+}
+
 export function useTransferOperatorsQuery(enabled: boolean) {
   return useQuery({ queryKey: adminLeadKeys.operators, queryFn: ({ signal }) => getTransferOperators(signal), enabled, refetchInterval: enabled ? 10_000 : false });
 }

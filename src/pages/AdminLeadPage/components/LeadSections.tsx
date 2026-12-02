@@ -15,6 +15,7 @@ import { missingRecording, mmss, outcomeBadge, relativeDay, shortTime } from '..
 import { Facts, Hint, Section, type Fact } from '../../../shared/ui/RecordCard/RecordCard';
 import record from '../../../shared/ui/RecordCard/RecordCard.module.css';
 import own from '../AdminLeadPage.module.css';
+import { leadNumber } from '../../../shared/lib/leadNumber';
 
 const styles = { ...record, ...own };
 
@@ -132,7 +133,7 @@ export function AttemptsSection({ lead, phone, now, onListen }: { lead: AdminLea
   return (
     <Section id="lead-attempts" title={t('alk.u.title', { count: log.filter((attempt) => attempt.outcome !== 'IN_CALL').length || log.length })} description={t('alk.u.desc')} phone={phone}>
       {!log.length ? <p className={styles.empty}>{t('alk.u.empty')}</p> : phone ? (
-        <ul className={styles.attemptCards} aria-label={t('alk.u.caption', { id: lead.id })}>
+        <ul className={styles.attemptCards} aria-label={t('alk.u.caption', { id: leadNumber(lead.id) })}>
           {log.map((attempt, index) => (
             <li key={index}>
               <span className={styles.attemptTop}>
@@ -151,7 +152,7 @@ export function AttemptsSection({ lead, phone, now, onListen }: { lead: AdminLea
       ) : (
         <div className={styles.tableScroll}>
           <table className={styles.table}>
-            <caption className={styles.visuallyHidden}>{t('alk.u.caption', { id: lead.id })}</caption>
+            <caption className={styles.visuallyHidden}>{t('alk.u.caption', { id: leadNumber(lead.id) })}</caption>
             <thead>
               <tr>
                 <th>{t('alk.u.col.no')}</th>
@@ -393,7 +394,7 @@ export function DuplicateNote({ lead, now, leadHref }: { lead: AdminLeadCard; no
         </div>
       </div>
       <div className={styles.dupCards}>
-        <DupCard label={t('alk.d.this')} id={lead.id} name={lead.customerName} status={lead.status} rows={[
+        <DupCard label={t('alk.d.this')} id={leadNumber(lead.id)} name={lead.customerName} status={lead.status} rows={[
           [t('alk.m.arrived'), relativeDay(lead.createdAt, t, now)],
           [t('alk.d.page'), <>{lead.affiliateName ?? '—'} <span className={styles.code}>{lead.stream?.code ?? '—'}</span></>],
           [t('alk.d.result'), duplicateAttempt ? `«${t('opw.outcome.DUPLICATE')}» · ${duplicateAttempt.operatorName}` : '—'],
@@ -437,7 +438,7 @@ export function OrderSection({ lead, phone, now, orderHref }: { lead: AdminLeadC
   if (lead.order) {
     const link = <Link to={orderHref(lead.order.id)} className={styles.link}>{t('alk.o.open')}<ChevronRight aria-hidden /></Link>;
     return (
-      <Section title={t('alk.o.title', { id: lead.order.id })} link={link} phone={phone}>
+      <Section title={t('alk.o.title', { id: leadNumber(lead.order.id) })} link={link} phone={phone}>
         <Facts width={170} rows={[
           { label: t('alk.o.status'), value: <StatusBadge family="order" code={lead.order.status} /> },
           { label: t('alk.o.created'), value: relativeDay(lead.order.createdAt, t, now) },

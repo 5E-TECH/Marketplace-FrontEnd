@@ -9,6 +9,7 @@ import { useReopenLeadMutation } from '../api/adminLeadsQueries';
 import { leadDayTime, withinDays } from '../lib/leadRows';
 import type { AdminLeadListItem } from '../model/adminLeadTypes';
 import styles from './LeadDialogs.module.css';
+import { leadNumber } from '../../../shared/lib/leadNumber';
 
 type ReopenLead = Pick<AdminLeadListItem, 'id' | 'customerName' | 'productName' | 'streamCode' | 'affiliateName' | 'rejectedAt' | 'operatorName' | 'closedNote'>;
 
@@ -46,7 +47,7 @@ export function ReopenDialog({ lead, onClose, onOpenLead }: ReopenDialogProps) {
         const key = `reopen-${lead.id}`;
         notification.success({
           key,
-          title: t('al.ro.done', { id: lead.id }),
+          title: t('al.ro.done', { id: leadNumber(lead.id) }),
           description: t('al.ro.doneText'),
           placement: phone ? 'top' : 'bottomRight',
           duration: 6,
@@ -63,7 +64,7 @@ export function ReopenDialog({ lead, onClose, onOpenLead }: ReopenDialogProps) {
   return (
     <Dialog
       open
-      title={t('al.ro.title', { id: lead.id })}
+      title={t('al.ro.title', { id: leadNumber(lead.id) })}
       description={t('al.ro.desc', { product: lead.productName, stream: lead.streamCode ?? '—', affiliate: lead.affiliateName ?? '—' })}
       icon={<RotateCcw />}
       locked={reopen.isPending}
@@ -80,7 +81,7 @@ export function ReopenDialog({ lead, onClose, onOpenLead }: ReopenDialogProps) {
     >
       <div className={styles.body}>
         <dl className={styles.facts}>
-          <div><dt>{t('al.ro.lead')}</dt><dd>{lead.id} · {lead.customerName}</dd></div>
+          <div><dt>{t('al.ro.lead')}</dt><dd>{leadNumber(lead.id)} · {lead.customerName}</dd></div>
           {rejectedAt ? <div><dt>{t('al.ro.rejected')}</dt><dd>{lead.operatorName ? `${rejectedAt} · ${lead.operatorName}` : rejectedAt}</dd></div> : null}
           {lead.closedNote ? <div><dt>{t('al.ro.reason')}</dt><dd>{lead.closedNote}</dd></div> : null}
         </dl>

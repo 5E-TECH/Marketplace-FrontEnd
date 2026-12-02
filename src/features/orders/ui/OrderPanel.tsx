@@ -12,6 +12,7 @@ import { orderChain, orderNumber, placeLine } from '../lib/orderView';
 import type { CustomerRequestRow, OrderListItem, OrderRole } from '../model/orderTypes';
 import { OrderRowMenu, type OrderAction } from './OrderRowMenu';
 import styles from './OrderPanel.module.css';
+import { leadNumber } from '../../../shared/lib/leadNumber';
 
 interface OrderPanelProps {
   order: OrderListItem;
@@ -174,12 +175,12 @@ export function OrderPanel({ order, role, href, actions, onAction, onClose, canR
         {operator ? <span className={styles.divider} /> : null}
         {operator ? (
           <dl className={styles.facts}>
-            <div><dt>{t('ord.panel.lead')}</dt><dd>{t('ord.panel.leadYours', { id: number })}</dd></div>
+            <div><dt>{t('ord.panel.lead')}</dt><dd>{t('ord.panel.leadYours', { id: leadNumber(order.leadId) || number })}</dd></div>
             <div><dt>{t('ord.panel.source')}</dt><dd>{order.source ? t(`al.source.${order.source}` as 'al.source.LANDING').toLowerCase() : '—'}</dd></div>
           </dl>
         ) : supervisor ? (
           <dl className={styles.facts}>
-            <div><dt>{t('ord.panel.lead')}</dt><dd>{leadHref ? <Link to={leadHref}>{number}</Link> : number}</dd></div>
+            <div><dt>{t('ord.panel.lead')}</dt><dd>{leadHref ? <Link to={leadHref}>{leadNumber(order.leadId) || number}</Link> : leadNumber(order.leadId) || number}</dd></div>
             <div><dt>{t('ord.panel.confirmedBy')}</dt><dd>{order.confirmedBy ? `${order.confirmedBy.name} · ${dayTime(order.confirmedBy.at, t, undefined, true)}` : '—'}</dd></div>
             <div><dt>{t('ord.panel.call')}</dt><dd>{leadHref ? <Link to={`${leadHref}?listen=1`} className={styles.inlineLink}><Play aria-hidden />{t('ord.panel.listen')}</Link> : '—'}</dd></div>
             <div><dt>{t('ord.panel.page')}</dt><dd>{[order.streamCode, order.affiliateName].filter(Boolean).join(' · ') || '—'}</dd></div>

@@ -8,6 +8,7 @@ import { useMediaQuery } from '../../lib/useMediaQuery';
 import { CheckBox, RadioDot } from '../CheckBox/CheckBox';
 import { Dialog, DialogCancel, DialogPrimary } from '../Dialog/Dialog';
 import styles from './CsvExportDialog.module.css';
+import { apiPath, downloadFile } from '../../api/download';
 
 export type CsvPhoneMode = 'LAST4' | 'FULL';
 
@@ -26,7 +27,8 @@ interface CsvExportDialogProps<C extends string> {
   phoneExample: string;
   fileName: string;
   /** Eksportni boshlaydi (fon ishi); javobda qator soni. */
-  onExport: (input: { columns: C[]; phone: CsvPhoneMode }) => Promise<{ rows: number }>;
+  /** Backend 202: `file` — tayyor CSV havolasi (darhol yuklab olinadi); bo'lmasa fon ishi, bildirishnoma bilan. */
+  onExport: (input: { columns: C[]; phone: CsvPhoneMode }) => Promise<{ rows: number; file?: string | null }>;
   onClose: () => void;
   testId?: string;
 }
@@ -57,8 +59,13 @@ export function CsvExportDialog<C extends string>({ title, summary, countLabel, 
     if (empty || pending) return;
     setPending(true);
     try {
-      const { rows } = await onExport({ columns: columns.map((column) => column.key).filter((key) => picked.has(key)), phone: phoneMode });
-      notification.info({ title: t('csv.done'), description: t('csv.doneText', { count: rows }), placement: phone ? 'top' : 'bottomRight', duration: 6 });
+      const { rows, file } = await onExport({ columns: columns.map((column) => column.key).filter((key) => picked.has(key)), phone: phoneMode });
+      if (file) {
+        await downloadFile(apiPath(file), fileName);
+        notification.success({ title: t('csv.saved'), description: t('csv.savedText', { count: rows, name: fileName }), placement: phone ? 'top' : 'bottomRight', duration: 5 });
+      } else {
+        notification.info({ title: t('csv.done'), description: t('csv.doneText', { count: rows }), placement: phone ? 'top' : 'bottomRight', duration: 6 });
+      }
       onClose();
     } catch (error) {
       notification.error({ title: t('csv.error'), description: getApiErrorMessage(error), placement: phone ? 'top' : 'bottomRight' });

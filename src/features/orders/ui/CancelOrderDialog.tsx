@@ -27,6 +27,7 @@ interface CancelOrderDialogProps {
 }
 
 const REASON_MAX = 500;
+const REASON_MIN = 3;
 
 /**
  * «{Buyurtma} ni bekor qilish» (admin-buyurtmalar, xavfli tasdiq; BUY-3): Elchi'ga topshirilgunga qadar, izoh
@@ -48,14 +49,17 @@ export function CancelOrderDialog({ order, role, request = null, onClose, onDone
   const [conflict, setConflict] = useState(false);
   const current = useOrderQuery(role, order.id, conflict).data;
   const trimmed = comment.trim();
-  const invalid = touched && !trimmed;
+  // Backend izohni kamida 3 belgi bilan qabul qiladi (BE-18 `lead-order-status.service`), qisqasi — 400.
+  const short = trimmed.length > 0 && trimmed.length < REASON_MIN;
+  // Qisqa izoh — tugma yopiq, sababi darhol ko'rinadi.
+  const invalid = (touched && !trimmed) || short;
   const number = orderNumber(order);
   const quantity = order.quantity ?? 1;
   const line = statusLine(order, t, now);
 
   const submit = () => {
     setTouched(true);
-    if (!trimmed || cancel.isPending) return;
+    if (!trimmed || short || cancel.isPending) return;
     cancel.mutate({ role, id: order.id, reason: trimmed }, {
       onSuccess: () => {
         notification.success({ title: t('ord.cancel.done', { id: number }), description: t(request ? 'ord.cancel.doneRequest' : 'ord.cancel.doneText', { count: quantity }), placement: phone ? 'top' : 'bottomRight', duration: 5 });
@@ -121,7 +125,7 @@ export function CancelOrderDialog({ order, role, request = null, onClose, onDone
       footer={(
         <>
           <DialogCancel onClick={onClose} disabled={cancel.isPending}>{t('ord.cancel.back')}</DialogCancel>
-          <DialogPrimary onClick={submit} saving={cancel.isPending} savingLabel={t('ord.cancel.saving')} shortcut={false} danger icon={<Ban />} disabled={!trimmed}>
+          <DialogPrimary onClick={submit} saving={cancel.isPending} savingLabel={t('ord.cancel.saving')} shortcut={false} danger icon={<Ban />} disabled={!trimmed || short}>
             {t('ord.cancel.submit')}
           </DialogPrimary>
         </>
@@ -184,7 +188,7 @@ export function CancelOrderDialog({ order, role, request = null, onClose, onDone
             onChange={(event) => setComment(event.target.value)}
             onBlur={() => setTouched(true)}
           />
-          {invalid ? <p id={errorId} className={styles.error}><CircleAlert aria-hidden />{t('ord.cancel.commentError')}</p> : null}
+          {invalid ? <p id={errorId} className={styles.error}><CircleAlert aria-hidden />{t(short ? 'ord.cancel.commentShort' : 'ord.cancel.commentError', { min: REASON_MIN })}</p> : null}
         </div>
         <div className={styles.box}>
           <p className={styles.boxTitle}>{t('ord.cancel.after')}</p>
