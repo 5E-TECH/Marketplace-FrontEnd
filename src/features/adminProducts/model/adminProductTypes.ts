@@ -50,6 +50,11 @@ export interface AdminProductListExtras {
   /** «Narx — mijoz ko'radi»: tasdiqlangan narx yoki (`recommended`) tavsiya; `ProductDto.price` — eski storefront narxi. */
   listPrice?: { customer: number; recommended: boolean; delivery: number; deliveryMode: DeliveryMode } | null;
   hasVideo?: boolean;
+  /**
+   * Shu qiymatni bergan servis javob bermadi (backend PR 169: sahifadagi `unavailable`) — qiymat null, lekin «postavka yo'q» /
+   * «statistika yo'q» emas, «olinmadi». API qatlami sahifa ro'yxatini har qatorga ko'chiradi.
+   */
+  unavailable?: readonly ProductListField[];
   /** Taklif (fe-25 §6): Elchi'da yo'lda, yetkazilgan (sotilgan) va qaytgan dona — optovik kartasidagi jadval. */
   sales?: { inTransit: number; sold: number; returned: number } | null;
 }
@@ -77,6 +82,9 @@ export interface ProductStockSummary {
 }
 
 export type AdminProductListItem = AdminProduct & AdminProductListExtras;
+
+/** Ro'yxat qatoridagi tashqi servis maydonlari: ombor, narx hisobi, statistika. */
+export type ProductListField = 'stock' | 'listPrice' | 'results';
 
 export interface AdminProductsPage {
   items: AdminProductListItem[];

@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { AdminProductListItem } from '../../../features/adminProducts/model/adminProductTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { formatMoney } from '../../../shared/ui/MoneyText/formatMoney';
-import { productHref, statusMeta } from '../model/productRows';
+import { notLoaded, productHref, statusMeta } from '../model/productRows';
 import { PriceCell, ProductIdentity, ProductThumb, ReasonLine, ResultCell, StatusBadges, StatusCell, StockCell } from './ProductCells';
 import styles from '../AdminProductsPage.module.css';
 
@@ -137,9 +137,11 @@ function ProductCard({ product, categoryName }: { product: AdminProductListItem;
   const { t } = useTranslation();
   const stock = product.stock;
   // Sotuvdagi mahsulot — qoldiq va lidlar; qolganlari — holat vaqti va postavka.
+  const noStock = notLoaded(product, 'stock') ? t('products.stockNotLoaded') : t('products.noSupply');
+  const noStats = notLoaded(product, 'results') ? t('products.statsNotLoaded') : t('products.noStats').toLocaleLowerCase();
   const meta = product.status === 'ACTIVE'
-    ? [stock ? `${t('products.col.stock')} ${formatMoney(stock.available)}` : t('products.noSupply'), product.results ? `${formatMoney(product.results.leads)} lid` : t('products.noStats').toLocaleLowerCase()].join(' · ')
-    : [statusMeta(product, (date) => t('products.since', { date })), stock ? null : t('products.noSupply')].filter(Boolean).join(' · ');
+    ? [stock ? `${t('products.col.stock')} ${formatMoney(stock.available)}` : noStock, product.results ? `${formatMoney(product.results.leads)} lid` : noStats].join(' · ')
+    : [statusMeta(product, (date) => t('products.since', { date })), stock ? null : noStock].filter(Boolean).join(' · ');
   return (
     <Link to={productHref(product)} className={styles.card} aria-label={product.name}>
       <ProductThumb product={product} />

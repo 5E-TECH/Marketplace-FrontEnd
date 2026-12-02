@@ -5,23 +5,7 @@ import { withOptionalBody } from '../../../shared/api/optionalParams';
 import { readDto, readDtoList } from '../../../shared/api/readDto';
 import { REQUEST_TIMEOUT } from '../../../shared/api/requestOptions';
 import { asRecord, readItems, readText } from '../../../shared/api/responseFields';
-import type {
-  AdminProduct,
-  AdminProductListItem,
-  AdminProductsPage,
-  Creative,
-  CreativeType,
-  CreativeUploadPolicy,
-  DeliveryMode,
-  MarketCheckResult,
-  ModerationSummary,
-  OfferContent,
-  PriceDecision,
-  PriceQueueItem,
-  ProductAuditEntry,
-  ProductListTab,
-  ProductPricing,
-} from '../model/adminProductTypes';
+import type { AdminProduct, AdminProductListItem, AdminProductsPage, Creative, CreativeType, CreativeUploadPolicy, DeliveryMode, MarketCheckResult, ModerationSummary, OfferContent, PriceDecision, PriceQueueItem, ProductAuditEntry, ProductListField, ProductListTab, ProductPricing } from '../model/adminProductTypes';
 import type { ProductBody } from '../model/productForm';
 
 /**
@@ -86,7 +70,10 @@ export async function getAdminProducts(params: AdminProductsParams, signal?: Abo
   };
   const { data } = await httpClient.get<unknown>('/admin/products', { params: query, signal });
   const page = readDto<AdminProductsPage>(data, ['items', 'total']);
-  return { ...page, items: page.items.map((item) => readProduct(item)) };
+  // Servis javob bermasa backend qiymatni null qilib, nomini `unavailable` ga yozadi — har qatorga «olinmadi» uchun.
+  const raw: unknown = (page as unknown as { unavailable?: unknown }).unavailable;
+  const unavailable = Array.isArray(raw) ? raw.filter((field): field is ProductListField => field === 'stock' || field === 'listPrice' || field === 'results') : [];
+  return { ...page, items: page.items.map((item) => ({ ...readProduct(item), ...(unavailable.length ? { unavailable } : {}) })) };
 }
 
 const ALL_PAGE = 100;
@@ -356,8 +343,12 @@ export async function confirmCreative({ productId, objectKey }: { productId: str
 }
 
 /** Sabab — taklif (fe-12 §5): `DELETE` tanasida, audit uchun; hozirgi backend tanani e'tiborsiz qoldiradi. */
+/**
+ * Kreativni o'chirish (sabab majburiy — audit `meta.reason`). Backend faylni ham o'chiradi va file-service javobini
+ * 10 s gacha kutadi — so'rov boshqa amallar kabi 15 s kutiladi (aks holda o'chirilgan kreativ «javob bermadi» bo'lib ko'rinadi).
+ */
 export async function deleteCreative({ productId, creativeId, reason }: { productId: string; creativeId: string; reason: string }): Promise<void> {
-  await httpClient.delete(`/admin/products/${encodeURIComponent(productId)}/creatives/${encodeURIComponent(creativeId)}`, { data: { reason } });
+  await httpClient.delete(`/admin/products/${encodeURIComponent(productId)}/creatives/${encodeURIComponent(creativeId)}`, { data: { reason }, timeout: REQUEST_TIMEOUT.action });
 }
 
 /** Taklif (3-bo'lim): mavjud audit ro'yxati `entityType` + `entityId` bilan; eng yangisi tepada. */

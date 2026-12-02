@@ -1,9 +1,12 @@
-import type { AdminProductListItem, ProductListTab } from '../../../features/adminProducts/model/adminProductTypes';
+import type { AdminProductListItem, ProductListField, ProductListTab } from '../../../features/adminProducts/model/adminProductTypes';
 import { formatStamp } from '../../../features/adminProducts/lib/productFormat';
 import { shortPersonName } from '../../../shared/lib/personName';
 import { tashkentDay } from '../../../shared/lib/tashkentTime';
 
 export const productHref = (product: Pick<AdminProductListItem, 'id'>) => `/admin/products/${encodeURIComponent(product.id)}`;
+
+/** Maydonni bergan servis javob bermadi (`unavailable`) — qiymat yo'qligi «postavka yo'q» emas, «olinmadi». */
+export const notLoaded = (product: AdminProductListItem, field: ProductListField) => product.unavailable?.includes(field) ?? false;
 
 export const PRODUCT_TABS: readonly ProductListTab[] = ['ALL', 'PENDING_REVIEW', 'ACTIVE', 'REJECTED', 'BLOCKED', 'DRAFT', 'ARCHIVED'];
 export type Attention = 'OUT_OF_STOCK' | 'EXPIRY_SOON';
@@ -20,9 +23,12 @@ export function sortProducts(items: readonly AdminProductListItem[]): AdminProdu
 /** «Hammasi» — arxivsiz (backend holatsiz so'rovda arxivni ham qaytaradi); «Arxiv» — `status=ARCHIVED`. */
 export const visibleInTab = (tab: ProductListTab) => (product: AdminProductListItem) => tab !== 'ALL' || product.status !== 'ARCHIVED';
 
-/** Faol, lekin qoldiq 0 — «Qoldiq tugagan» belgisi va «Qoldiq 0» diqqat filtri. */
+/**
+ * Sotuvdagi CPA mahsuloti (offer qoidasi), qoldig'i 0 — «Qoldiq tugagan» belgisi va banneri. Backend «Qoldiq 0» filtri va
+ * moderatsiya hisoblagichi ham faqat CPA ni sanaydi (88-savol, PR 169): faqat saytdagi mahsulotda qoldiq 0 — belgi yo'q.
+ */
 export const isOutOfStock = (product: AdminProductListItem) =>
-  product.status === 'ACTIVE' && !product.isBlocked && product.stock !== undefined && product.stock !== null && product.stock.available <= 0;
+  product.status === 'ACTIVE' && !product.isBlocked && product.cpaEnabled && product.stock !== undefined && product.stock !== null && product.stock.available <= 0;
 
 /**
  * Holat belgisi ostidagi vaqt: faol — «06.01.2027 dan»; ko'rib chiqilmoqda, qoralama, qoldiq 0 — «13.01.2027, 17:20 dan»;

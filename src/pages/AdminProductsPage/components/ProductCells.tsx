@@ -7,7 +7,7 @@ import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { formatMoney } from '../../../shared/ui/MoneyText/formatMoney';
 import { SafeImage } from '../../../shared/ui/SafeImage/SafeImage';
 import { StatusBadge } from '../../../shared/ui/StatusBadge/StatusBadge';
-import { isOutOfStock, productHref, reasonMeta, statusMeta } from '../model/productRows';
+import { isOutOfStock, notLoaded, productHref, reasonMeta, statusMeta } from '../model/productRows';
 import styles from '../AdminProductsPage.module.css';
 
 export function ProductThumb({ product }: { product: AdminProductListItem }) {
@@ -54,6 +54,7 @@ export function StatusCell({ product }: { product: AdminProductListItem }) {
 export function PriceCell({ product }: { product: AdminProductListItem }) {
   const { t } = useTranslation();
   const price = product.listPrice;
+  if (!price && notLoaded(product, 'listPrice')) return <NotLoaded />;
   if (!price) return <span className={styles.muted}>—</span>;
   const delivery = price.deliveryMode === 'FREE' ? t('products.deliveryFree') : t('products.delivery', {
     amount: formatMoney(price.delivery),
@@ -77,6 +78,7 @@ export function PriceCell({ product }: { product: AdminProductListItem }) {
 export function StockCell({ product }: { product: AdminProductListItem }) {
   const { t } = useTranslation();
   const stock = product.stock;
+  if (!stock && notLoaded(product, 'stock')) return <NotLoaded />;
   if (!stock) {
     return (
       <span className={styles.stack}>
@@ -95,6 +97,17 @@ export function StockCell({ product }: { product: AdminProductListItem }) {
   );
 }
 
+/** Servis javob bermadi — «—» va «olinmadi» (maslahatda: sahifani yangilang). «Postavka yo'q» deb adashtirmaydi. */
+function NotLoaded() {
+  const { t } = useTranslation();
+  return (
+    <span className={styles.stack} title={t('products.notLoadedHint')}>
+      <span className={styles.dash}>—</span>
+      <span className={styles.sub}>{t('products.notLoaded')}</span>
+    </span>
+  );
+}
+
 /** «Natija»: lid va EPC, tasdiq va sotilish — faqat sotuvdagi mahsulotda. */
 export function ResultCell({ product }: { product: AdminProductListItem }) {
   const { t } = useTranslation();
@@ -107,6 +120,7 @@ export function ResultCell({ product }: { product: AdminProductListItem }) {
     );
   }
   const results = product.results;
+  if (!results && notLoaded(product, 'results')) return <NotLoaded />;
   if (!results) return <span className={styles.plain}>{t('products.noStats')}</span>;
   return (
     <span className={styles.stack}>
