@@ -32,7 +32,8 @@ function badgeCode(row: Row): StatusCode<'product'> {
 const STATUS_ORDER: Record<string, number> = { ACTIVE: 0, OUT_OF_STOCK: 1, PENDING_REVIEW: 2, REJECTED: 3, DRAFT: 4, BLOCKED: 5, ARCHIVED: 6 };
 
 function priceLine(product: AdminProductListItem, category: string | null, t: T): string {
-  const price = product.listPrice ? t(product.listPrice.recommended ? 'whk.prod.recommended' : 'whk.prod.customer', { amount: formatMoney(product.listPrice.customer) }) : null;
+  // «mijozga 159 000 so'm» bitta bo'lak: nom ustuni qatorga o'tganda «so'm» alohida qolmasin.
+  const price = product.listPrice ? t(product.listPrice.recommended ? 'whk.prod.recommended' : 'whk.prod.customer', { amount: formatMoney(product.listPrice.customer) }).replace(/ /g, '\u00a0') : null;
   return [category, price].filter(Boolean).join(' · ');
 }
 
@@ -54,6 +55,7 @@ export function WholesalerProducts({ wholesalerId, phone, limit }: { wholesalerI
     .sort((a, b) => (STATUS_ORDER[badgeCode(a)] ?? 9) - (STATUS_ORDER[badgeCode(b)] ?? 9));
   const shown = limit ? rows.slice(0, limit) : rows;
   const sum = (pick: (row: Row) => number) => rows.reduce((total, row) => total + (row.onSale ? pick(row) : 0), 0);
+  const hasSales = rows.some((row) => row.onSale && row.product.sales);
   const category = (product: AdminProductListItem) => (product.categoryId ? categories.get(product.categoryId) ?? null : null);
   const statusSub = (row: Row) => (row.onSale ? null : tashkentDateTime(row.product.statusChangedAt ?? row.product.updatedAt) + (row.product.status === 'REJECTED' ? '' : t('whk.prod.since')));
 
@@ -70,7 +72,7 @@ export function WholesalerProducts({ wholesalerId, phone, limit }: { wholesalerI
               <span className={styles.rowSub}>
                 {row.onSale
                   ? t('whk.prod.phoneStock', { available: row.stock?.available ?? 0, onHand: row.stock?.onHand ?? 0, sold: row.product.sales?.sold ?? 0 })
-                  : `${t('whk.prod.base', { amount: formatMoney(row.product.basePrice ?? 0) })} · ${t('whk.prod.notOnSale')}`}
+                  : `${t('whk.prod.base', { amount: row.product.basePrice === null || row.product.basePrice === undefined ? '—' : formatMoney(row.product.basePrice) })} · ${t('whk.prod.notOnSale')}`}
               </span>
             </Link>
           </li>
@@ -101,7 +103,7 @@ export function WholesalerProducts({ wholesalerId, phone, limit }: { wholesalerI
         <tbody>
           {shown.map((row) => (
             <tr key={row.product.id}>
-              <td>
+              <td data-wrap>
                 <span className={styles.stack}>
                   <Link to={`/admin/products/${encodeURIComponent(row.product.id)}`} className={styles.name}>{row.product.name}</Link>
                   <span className={styles.sub}>{priceLine(row.product, category(row.product), t)}</span>
@@ -113,7 +115,8 @@ export function WholesalerProducts({ wholesalerId, phone, limit }: { wholesalerI
                   {statusSub(row) ? <span className={styles.sub}>{statusSub(row)}</span> : null}
                 </span>
               </td>
-              <td data-end>{t('whs.money', { amount: formatMoney(row.product.basePrice ?? 0) })}</td>
+              {/* Bazaviy narx kiritilmagan (BE null) — «0 so'm» emas, «—». */}
+              <td data-end>{row.product.basePrice === null || row.product.basePrice === undefined ? '—' : t('whs.money', { amount: formatMoney(row.product.basePrice) })}</td>
               {row.onSale ? (
                 <>
                   <td data-end>{num(row.stock?.onHand ?? 0)}</td>
@@ -136,9 +139,10 @@ export function WholesalerProducts({ wholesalerId, phone, limit }: { wholesalerI
             <td data-end>{num(sum((row) => row.stock?.onHand ?? 0))}</td>
             <td data-end data-wide>{num(sum((row) => row.stock?.reserved ?? 0))}</td>
             <td data-end>{num(sum((row) => row.stock?.available ?? 0))}</td>
-            <td data-end data-wide>{num(sum((row) => row.product.sales?.inTransit ?? 0))}</td>
-            <td data-end>{num(sum((row) => row.product.sales?.sold ?? 0))}</td>
-            <td data-end data-wide>{num(sum((row) => row.product.sales?.returned ?? 0))}</td>
+            {/* Taklif `sales` (§6) kelmasa qatorlarda «—» — jami ham «—», «0» emas. */}
+            <td data-end data-wide>{hasSales ? num(sum((row) => row.product.sales?.inTransit ?? 0)) : '—'}</td>
+            <td data-end>{hasSales ? num(sum((row) => row.product.sales?.sold ?? 0)) : '—'}</td>
+            <td data-end data-wide>{hasSales ? num(sum((row) => row.product.sales?.returned ?? 0)) : '—'}</td>
             <td data-end data-wide>{num(sum((row) => row.stock?.defect ?? 0))}</td>
           </tr>
         </tfoot>

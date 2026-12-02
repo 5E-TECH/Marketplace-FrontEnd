@@ -1,4 +1,5 @@
 import axios from 'axios';
+import type { components } from '../../../generated/api-types';
 import { unwrapApiData } from '../../../shared/api/apiResponse';
 import { httpClient } from '../../../shared/api/httpClient';
 import { withOptionalBody } from '../../../shared/api/optionalParams';
@@ -6,6 +7,8 @@ import { readDto, readDtoList } from '../../../shared/api/readDto';
 import { REQUEST_TIMEOUT } from '../../../shared/api/requestOptions';
 import { wholesalerBody } from '../lib/wholesalerRules';
 import type { Wholesaler, WholesalerAct, WholesalerAttention, WholesalerAuditEntry, WholesalerDocument, WholesalerInput, WholesalerSettlement } from '../model/wholesalerTypes';
+
+type Schemas = components['schemas'];
 
 interface WholesalerPage {
   items: Wholesaler[];
@@ -69,9 +72,13 @@ export async function reviewWholesaler({ id, decision, note }: { id: string; dec
   return readDto<Wholesaler>(data, REQUIRED);
 }
 
-/** M2 (BE-30): admin kiritgan optovikka kabinet — shu raqamga foydalanuvchi, SMS kod bilan kiradi. */
-export async function inviteWholesalerOwner({ id, phone, fullName }: { id: string; phone: string; fullName: string }): Promise<Wholesaler> {
-  const { data } = await httpClient.post<unknown>(`/admin/wholesalers/${encodeURIComponent(id)}/owner`, { phone, fullName }, { timeout: REQUEST_TIMEOUT.action });
+/**
+ * M2 (BE-30): admin kiritgan optovikka kabinet — shu raqamga foydalanuvchi, SMS kod bilan kiradi. Tana — kontraktdagi
+ * `LinkWholesalerOwnerDto {phone, name}` (backend boshqa maydonni 400 bilan rad etadi).
+ */
+export async function inviteWholesalerOwner({ id, phone, name }: { id: string } & Schemas['LinkWholesalerOwnerDto']): Promise<Wholesaler> {
+  const body: Schemas['LinkWholesalerOwnerDto'] = { phone, name };
+  const { data } = await httpClient.post<unknown>(`/admin/wholesalers/${encodeURIComponent(id)}/owner`, body, { timeout: REQUEST_TIMEOUT.action });
   return readDto<Wholesaler>(data, REQUIRED);
 }
 

@@ -190,6 +190,22 @@ test('TC3: shartnomasiz optovik — xato, kartaga havola, yuborish yopiq, qorala
   await expect(page.getByRole('combobox', { name: 'Optovik' })).toBeFocused();
 });
 
+test('backend qoralamani bilmasa (400 «property draft should not exist») — ogohlantirish, maydonlarda soxta xato yo‘q', async ({ page }) => {
+  const unknown = ['slug', 'subtitle', 'expiryTracked', 'draft'];
+  await page.route('**/api/v1/admin/products', (route) => (route.request().method() === 'POST'
+    ? route.fulfill({ status: 400, json: { statusCode: 400, errorCode: 'VALIDATION_ERROR', message: unknown.map((name) => `property ${name} should not exist`), details: unknown.map((name) => ({ field: name, error: `property ${name} should not exist` })) } })
+    : route.fallback()));
+  await signIn(page);
+  await page.goto('/admin/products/new?wholesaler=7');
+  await fillRequired(page, 'Simsiz quloqchinlar Mini');
+  await field(page, 'Og‘irlik').fill('0.3');
+  await status(page).getByRole('button', { name: 'Qoralamani saqlash' }).click();
+  await expect(toast(page)).toContainText('Server qoralamani hali qabul qilmaydi');
+  await expect(page).toHaveURL(/\/admin\/products\/new/);
+  await expect(page.getByTestId('product-form-errors')).toHaveCount(0);
+  await expect(field(page, 'Slug')).not.toHaveAttribute('aria-invalid', 'true');
+});
+
 test('slug takror (BE-07 TC4) — 409, band qilgan mahsulot nomi bilan; qoralama va «Moderatsiyaga yuborish» oynasi', async ({ page }) => {
   await signIn(page);
   await page.goto('/admin/products/new?wholesaler=7');

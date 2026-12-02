@@ -127,8 +127,8 @@ export interface WholesalerFilters {
 }
 
 /**
- * Yangi optovik / rekvizitlarni tahrirlash. Shartnoma raqami va sanasi — ixtiyoriy (dizayn: «Shartnomasiz optovik
- * saqlanadi»); backend hozir majburiy qiladi — taklif §2.
+ * Yangi optovik / rekvizitlarni tahrirlash. Yangi optovikda shartnoma raqami va sanasi majburiy (BE-07 create — 400;
+ * dizayndagi «Shartnomasiz optovik saqlanadi» backendda yo'q, taklif §2); tahrirda — juft bo'lib.
  */
 export interface WholesalerInput {
   legalType: WholesalerLegalType;
@@ -147,7 +147,7 @@ export interface WholesalerInput {
 /** Taklif §4: «Diqqat talab qiladi» — sabab turi va raqamlar; matnni UI tarjimadan yig'adi. */
 export type WholesalerAttention =
   | { kind: 'SHIPMENT_DEFECT'; id: string; wholesalerId: string; wholesalerName: string; shipmentId: string; shipmentCode: string; productName: string; declared: number; received: number; defect: number }
-  | { kind: 'OUT_OF_STOCK'; id: string; wholesalerId: string; wholesalerName: string; productId: string; productName: string; onHand: number; reserved: number; incomingCode: string | null; incomingQty: number }
+  | { kind: 'OUT_OF_STOCK'; id: string; wholesalerId: string; wholesalerName: string; productId: string; productName: string; onHand: number; reserved: number; blocked: number; incomingCode: string | null; incomingQty: number }
   | { kind: 'DEFECT_NOT_RETURNED'; id: string; wholesalerId: string; wholesalerName: string; quantity: number; fromReceiving: number; receivingCodes: string[]; fromReturns: number; returnCodes: string[] }
   | { kind: 'SETTLEMENT_READY'; id: string; wholesalerId: string; wholesalerName: string; settlementId: string; code: string; periodFrom: string; periodTo: string; amount: number };
 

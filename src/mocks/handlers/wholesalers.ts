@@ -109,9 +109,9 @@ function validate(body: Record<string, unknown>, partial: boolean): Problem[] {
   check('bankAccount', /^\d{20}$/.test(text(body.bankAccount)), 'Hisob raqami 20 raqamdan iborat bo‘lishi kerak');
   check('bankMfo', /^\d{5}$/.test(text(body.bankMfo)), 'MFO 5 raqamdan iborat bo‘lishi kerak');
   if ('phone' in body) check('phone', /^\+998\d{9}$/.test(text(body.phone)), "phone +998XXXXXXXXX formatida bo'lishi kerak");
-  // Taklif §2: shartnoma ixtiyoriy, lekin raqami va sanasi birga.
-  if ('contractDate' in body) check('contractDate', /^\d{4}-\d{2}-\d{2}$/.test(text(body.contractDate)), 'contractDate YYYY-MM-DD bo‘lishi kerak');
-  if ('contractNumber' in body) check('contractNumber', text(body.contractNumber).length > 0, 'contractNumber bo‘sh bo‘lmasligi kerak');
+  // BE-07: yaratishda shartnoma raqami va sanasi majburiy (taklif §2 — ixtiyoriy qilish — qabul qilinmagan); PATCH da — berilsa.
+  check('contractDate', /^\d{4}-\d{2}-\d{2}$/.test(text(body.contractDate)), 'contractDate YYYY-MM-DD bo‘lishi kerak');
+  check('contractNumber', text(body.contractNumber).length > 0, 'contractNumber bo‘sh bo‘lmasligi kerak');
   return problems;
 }
 
@@ -136,7 +136,7 @@ function attention(): WholesalerAttention[] {
     warehouseStockRows(wholesaler.id).filter((row) => row.available === 0).forEach((row) => {
       const incoming = db.inbound.shipments.find((item) => item.status === 'IN_TRANSIT' && item.items.some((entry) => entry.productId === row.productId));
       items.push({ ...base, kind: 'OUT_OF_STOCK', id: `stock-${row.productId}`, productId: row.productId, productName: row.productName, onHand: row.onHand,
-        reserved: row.reserved, incomingCode: incoming?.number ?? null, incomingQty: incoming?.items.reduce((sum, entry) => sum + entry.declaredQty, 0) ?? 0 });
+        reserved: row.reserved, blocked: row.blocked, incomingCode: incoming?.number ?? null, incomingQty: incoming?.items.reduce((sum, entry) => sum + entry.declaredQty, 0) ?? 0 });
     });
     const defects = db.inbound.skus.filter((item) => item.wholesalerId === wholesaler.id).reduce((sum, item) => sum + item.defect, 0);
     if (defects > 0) {
@@ -268,7 +268,10 @@ export const wholesalerHandlers = [
     if (item.ownerUserId) return fail(409, 'CONFLICT', 'Optovikning kabinet egasi allaqachon bor');
     const body = (await request.json()) as Record<string, unknown>;
     if (!/^\+998\d{9}$/.test(text(body.phone))) return invalid([{ field: 'phone', message: "phone +998XXXXXXXXX formatida bo'lishi kerak" }]);
-    if (!text(body.fullName)) return invalid([{ field: 'fullName', message: 'fullName bo‘sh bo‘lmasligi kerak' }]);
+    // Backend kabi (`forbidNonWhitelisted`): `LinkWholesalerOwnerDto` dan tashqari maydon — 400.
+    const extra = Object.keys(body).filter((key) => key !== 'phone' && key !== 'name');
+    if (extra.length) return invalid(extra.map((field) => ({ field, message: `property ${field} should not exist` })));
+    if (!text(body.name)) return invalid([{ field: 'name', message: 'name bo‘sh bo‘lmasligi kerak' }]);
     item.ownerUserId = `U-${9000 + Number(item.id)}`;
     item.cabinet = { phone: text(body.phone), invitedAt: new Date().toISOString(), openedAt: null, lastActiveAt: null };
     log(item, user.name, 'wholesaler.owner.link', { phone: text(body.phone) });

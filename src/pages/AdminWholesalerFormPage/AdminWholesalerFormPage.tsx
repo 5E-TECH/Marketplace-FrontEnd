@@ -90,6 +90,11 @@ function WholesalerForm({ wholesaler }: { wholesaler: Wholesaler | null }) {
   const validate = (): Errors => {
     const found: Errors = {};
     for (const [field, kind] of Object.entries(validateWholesaler(input)) as [WholesalerField, 'required' | 'format'][]) found[field] = fieldError(field, kind);
+    // BE-07: yangi optovik shartnoma raqami va sanasisiz yaratilmaydi (400) — so'rovdan oldin maydonda ko'rsatiladi.
+    if (!wholesaler) {
+      if (!input.contractNumber.trim()) found.contractNumber ??= t('whf.required');
+      if (!input.contractDate) found.contractDate ??= t('whf.required');
+    }
     // Imzolangan shartnomaning raqami va sanasi o'chirilmaydi — faqat yangisiga almashtiriladi (BE-07).
     if (wholesaler && hasContract(wholesaler)) {
       if (!input.contractNumber.trim()) found.contractNumber = t('whf.contractKeep');
@@ -155,6 +160,7 @@ function WholesalerForm({ wholesaler }: { wholesaler: Wholesaler | null }) {
     update.mutate({ id: wholesaler.id, changes }, { onSuccess: uploadThen, onError: onServerError });
   };
 
+  const contractRequired = !wholesaler || hasContract(wholesaler);
   const duplicateName = duplicate?.name ?? (serverDuplicate === tin ? null : undefined);
   const tinError = errors.tin ?? (duplicateName !== undefined ? t('whf.tinDuplicate', { name: duplicateName ?? t('whf.another') }) : null);
 
@@ -247,10 +253,10 @@ function WholesalerForm({ wholesaler }: { wholesaler: Wholesaler | null }) {
           <ContractFile file={file} onChange={(next) => { setFile(next); setErrors((previous) => ({ ...previous, file: undefined })); }} phone={phone} label={t('whd.contract.fileLabel')} />
           {errors.file ? <p className={styles.error}><CircleX aria-hidden /><span>{errors.file}</span></p> : null}
           <div className={styles.pair}>
-            {field('contractNumber', ids.number, t('whd.contract.number'), { placeholder: 'K-2027/014' })}
+            {field('contractNumber', ids.number, t('whd.contract.number'), { required: contractRequired, placeholder: 'K-2027/014' })}
             <div className={styles.field}>
-              <label className={styles.label} htmlFor={ids.date}>{t('whd.contract.date')}</label>
-              <DateInput id={ids.date} value={input.contractDate || null} onChange={(value) => set('contractDate', value ?? '')} aria-invalid={errors.contractDate ? true : undefined} />
+              <label className={styles.label} htmlFor={ids.date}>{t('whd.contract.date')}{contractRequired ? <span aria-hidden> *</span> : null}</label>
+              <DateInput id={ids.date} value={input.contractDate || null} onChange={(value) => set('contractDate', value ?? '')} aria-invalid={errors.contractDate ? true : undefined} status={errors.contractDate ? 'error' : undefined} />
               {errors.contractDate ? <p className={styles.error}><CircleX aria-hidden /><span>{errors.contractDate}</span></p> : null}
             </div>
           </div>

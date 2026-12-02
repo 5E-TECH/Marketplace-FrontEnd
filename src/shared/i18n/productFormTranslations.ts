@@ -116,6 +116,8 @@ const uz = {
   'apf.footer.saving': 'Saqlanmoqda…',
   'apf.saved': 'Saqlandi: {name}',
   'apf.saveError': 'Saqlanmadi',
+  'apf.draftUnsupported': 'Qoralama saqlanmadi',
+  'apf.draftUnsupportedText': 'Server qoralamani hali qabul qilmaydi. Mahsulotni «Moderatsiyaga yuborish» bilan saqlang.',
 
   'apf.wholesaler.title': 'Optovik',
   'apf.wholesaler.text': 'Pilot davrida mahsulotni optovik nomidan admin kiritadi; optovik kabineti ochilgach, u o‘zi taklif qiladi',
@@ -402,6 +404,8 @@ const ru: Record<Key, string> = {
   'apf.footer.saving': 'Сохраняем…',
   'apf.saved': 'Сохранено: {name}',
   'apf.saveError': 'Не сохранено',
+  'apf.draftUnsupported': 'Черновик не сохранён',
+  'apf.draftUnsupportedText': 'Сервер пока не принимает черновики. Сохраните товар кнопкой «Отправить на модерацию».',
 
   'apf.wholesaler.title': 'Оптовик',
   'apf.wholesaler.text': 'В пилоте товар от имени оптовика вносит админ; после открытия кабинета оптовик предлагает сам',
@@ -686,6 +690,8 @@ const en: Record<Key, string> = {
   'apf.footer.saving': 'Saving…',
   'apf.saved': 'Saved: {name}',
   'apf.saveError': 'Not saved',
+  'apf.draftUnsupported': 'Draft not saved',
+  'apf.draftUnsupportedText': 'The server doesn’t accept drafts yet. Save the product with «Send to moderation».',
 
   'apf.wholesaler.title': 'Wholesaler',
   'apf.wholesaler.text': 'During the pilot the admin enters products on behalf of the wholesaler; once the cabinet opens, the wholesaler proposes them',

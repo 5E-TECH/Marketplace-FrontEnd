@@ -28,7 +28,12 @@ function view(item: WholesalerAttention, t: T): { title: string; text: string; l
         to: adminShipmentPath(item.shipmentId),
       };
     case 'OUT_OF_STOCK': {
-      const base = item.onHand > 0 ? t('whs.att.stockReserved', { count: item.onHand }) : t('whs.att.stockEmpty');
+      // BE `blocked` — muddati sabab sotuvdan chiqqan partiyalar (OMB-3): omborda bor, lekin band emas.
+      const blocked = item.blocked ?? 0;
+      const base = item.onHand <= 0 ? t('whs.att.stockEmpty')
+        : blocked <= 0 ? t('whs.att.stockReserved', { count: item.onHand })
+          : item.reserved > 0 ? t('whs.att.stockMixed', { count: item.onHand, reserved: item.reserved, blocked })
+            : t('whs.att.stockBlocked', { count: item.onHand });
       const incoming = item.incomingCode ? ` ${t('whs.att.stockIncoming', { code: item.incomingCode, count: item.incomingQty })}` : '';
       return { title: t('whs.att.stockTitle', { product: item.productName }), text: base + incoming, link: t('whs.att.stockLink'), to: '/admin/inventory' };
     }

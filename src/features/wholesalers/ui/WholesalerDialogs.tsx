@@ -1,4 +1,5 @@
 import { App } from 'antd';
+import axios from 'axios';
 import { ChevronDown, ChevronRight, CirclePause, CirclePlay, ClipboardCheck, FileText, FileUp, Landmark, Lock, Send, TriangleAlert } from 'lucide-react';
 import { useId, useState } from 'react';
 import { getApiErrorMessage } from '../../../shared/api/apiError';
@@ -33,8 +34,14 @@ function useToast() {
   return {
     success: (title: string, description?: string) => notification.success({ title, description, placement, duration: 5 }),
     info: (title: string, description?: string) => notification.info({ title, description, placement, duration: 5 }),
+    warning: (title: string, description?: string) => notification.warning({ title, description, placement, duration: 8 }),
     error: (title: string, error: unknown) => notification.error({ title, description: getApiErrorMessage(error), placement }),
   };
+}
+
+/** Taklif yo'li backendda hali yo'q: 404 (Nest «Cannot POST»), 405, 501. */
+function isMissingRoute(error: unknown): boolean {
+  return axios.isAxiosError(error) && [404, 405, 501].includes(error.response?.status ?? 0);
 }
 
 interface DialogProps {
@@ -43,13 +50,16 @@ interface DialogProps {
 }
 
 /**
- * «Shartnoma nusxasini yuklash» (holatlar §5): skan + raqami va imzolangan sanasi (OPT-1; kartada raqam va sana
- * majburiy), versiya — EQ-10 kutilmoqda. Saqlangach mahsulot va postavka qo'shish ochiladi (taklif §3).
+ * «Shartnoma nusxasini yuklash» (holatlar §5): raqami va imzolangan sanasi (OPT-1; majburiy) + skan, versiya — EQ-10
+ * kutilmoqda. Raqam va sana BE-07 `PATCH /admin/wholesalers/{id}` bilan saqlanadi — shu bilan mahsulot va postavka
+ * qo'shish ochiladi. Skan ixtiyoriy: tanlansa taklif §3 `POST …/contract` ga yuklanadi; yo'l hali bo'lmasa raqam va
+ * sana saqlangan holda ogohlantiriladi.
  */
 export function ContractDialog({ wholesaler, initialFile = null, onClose }: DialogProps & { initialFile?: File | null }) {
   const { t } = useTranslation();
   const toast = useToast();
   const phone = useMediaQuery('(max-width: 767.98px)');
+  const update = useUpdateWholesalerMutation();
   const upload = useUploadContractMutation();
   const numberId = useId();
   const dateId = useId();
@@ -58,18 +68,41 @@ export function ContractDialog({ wholesaler, initialFile = null, onClose }: Dial
   const [number, setNumber] = useState(wholesaler.contractNumber ?? '');
   const [date, setDate] = useState<string | null>(wholesaler.contractDate ?? null);
   const [touched, setTouched] = useState(false);
-  const fileError: ContractFileError | null = file ? checkContractFile(file) : touched ? 'required' : null;
+  const saving = update.isPending || upload.isPending;
+  const fileError: ContractFileError | null = file ? checkContractFile(file) : null;
   const numberMissing = touched && !number.trim();
   const dateMissing = touched && !date;
 
-  const submit = () => {
-    setTouched(true);
-    if (!file || checkContractFile(file) || !number.trim() || !date || upload.isPending) return;
-    upload.mutate({ id: wholesaler.id, file, contractNumber: number, contractDate: date }, {
-      onSuccess: () => {
-        toast.success(t('whd.contract.toast'), t('whd.contract.toastText', { name: wholesaler.name }));
+  const done = () => {
+    toast.success(t('whd.contract.toast'), t('whd.contract.toastText', { name: wholesaler.name }));
+    onClose();
+  };
+
+  const uploadScan = (scan: File, contractDate: string) => {
+    upload.mutate({ id: wholesaler.id, file: scan, contractNumber: number, contractDate }, {
+      onSuccess: done,
+      onError: (error) => {
+        if (!isMissingRoute(error)) {
+          toast.error(t('whd.contract.fileError'), error);
+          return;
+        }
+        toast.warning(t('whd.contract.toast'), t('whd.contract.fileMissing', { name: wholesaler.name }));
         onClose();
       },
+    });
+  };
+
+  const submit = () => {
+    setTouched(true);
+    if (!number.trim() || !date || (file && checkContractFile(file)) || saving) return;
+    const changed = number.trim() !== (wholesaler.contractNumber ?? '') || date !== wholesaler.contractDate;
+    if (!changed) {
+      if (file) uploadScan(file, date);
+      else onClose();
+      return;
+    }
+    update.mutate({ id: wholesaler.id, changes: { contractNumber: number.trim(), contractDate: date } }, {
+      onSuccess: () => (file ? uploadScan(file, date) : done()),
       onError: (error) => toast.error(t('whd.contract.error'), error),
     });
   };
@@ -81,13 +114,13 @@ export function ContractDialog({ wholesaler, initialFile = null, onClose }: Dial
       description={t('whd.contract.sub', { name: wholesaler.name })}
       icon={<FileUp />}
       width={480}
-      locked={upload.isPending}
+      locked={saving}
       onClose={onClose}
       testId="contract-dialog"
       footer={(
         <>
-          <DialogCancel onClick={onClose} disabled={upload.isPending}>{t('whd.cancel')}</DialogCancel>
-          <DialogPrimary onClick={submit} saving={upload.isPending} savingLabel={t('whd.saving')} shortcut={false}>{t('whd.contract.save')}</DialogPrimary>
+          <DialogCancel onClick={onClose} disabled={saving}>{t('whd.cancel')}</DialogCancel>
+          <DialogPrimary onClick={submit} saving={saving} savingLabel={t('whd.saving')} shortcut={false}>{t('whd.contract.save')}</DialogPrimary>
         </>
       )}
     >
@@ -103,7 +136,7 @@ export function ContractDialog({ wholesaler, initialFile = null, onClose }: Dial
           </div>
           <div className={styles.field}>
             <label className={styles.label} htmlFor={dateId}>{t('whd.contract.date')} <span aria-hidden>*</span></label>
-            <DateInput id={dateId} value={date} onChange={setDate} aria-invalid={dateMissing || undefined} />
+            <DateInput id={dateId} value={date} onChange={setDate} aria-invalid={dateMissing || undefined} status={dateMissing ? 'error' : undefined} />
             {dateMissing ? <p className={styles.error}>{t('whd.required')}</p> : null}
           </div>
         </div>
@@ -131,7 +164,7 @@ export function InviteOwnerDialog({ wholesaler, onClose }: DialogProps) {
   const phoneNumber = displayPhone(wholesaler.phone);
   const submit = () => {
     if (!wholesaler.phone || invite.isPending) return;
-    invite.mutate({ id: wholesaler.id, phone: wholesaler.phone, fullName: wholesaler.directorName?.trim() || wholesaler.name }, {
+    invite.mutate({ id: wholesaler.id, phone: wholesaler.phone, name: wholesaler.directorName?.trim() || wholesaler.name }, {
       onSuccess: () => {
         toast.success(t('whd.invite.toast'), t('whd.invite.toastText', { phone: phoneNumber }));
         onClose();

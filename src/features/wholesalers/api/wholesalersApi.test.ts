@@ -48,11 +48,20 @@ describe('FE-25 optoviklar + MSW', () => {
     expect(hasContract(reopened)).toBe(true);
   });
 
-  it('TC3: shartnomasiz optovik saqlanadi, lekin mahsulot qo‘shish yopiq; skan yuklangach ochiladi', async () => {
+  it('BE-07: shartnoma raqami va sanasisiz optovik yaratilmaydi — 400, xato shartnoma maydonlarida', async () => {
     as('ADMIN');
-    const created = await createWholesaler(input());
-    expect(productBlock(created)).toBe('CONTRACT');
-    const signed = await uploadWholesalerContract({ id: created.id, file: new File(['%PDF'], 'shartnoma.pdf', { type: 'application/pdf' }), contractNumber: 'K-2027/031', contractDate: '2027-01-12' });
+    const missing = await rejected(createWholesaler(input()));
+    expect((missing as { response?: { status?: number } }).response?.status).toBe(400);
+    expect(getApiErrorFields(missing)).toEqual(expect.arrayContaining(['contractNumber', 'contractDate']));
+  });
+
+  it('TC3: shartnomasiz (eski) optovik — mahsulot qo‘shish yopiq; raqam/sana PATCH bilan ochiladi; skan alohida', async () => {
+    as('ADMIN');
+    const legacy = await getWholesaler('9');
+    expect(productBlock(legacy)).toBe('CONTRACT');
+    const patched = await updateWholesaler({ id: '9', changes: { contractNumber: 'K-2027/031', contractDate: '2027-01-12' } });
+    expect(productBlock(patched)).toBeNull();
+    const signed = await uploadWholesalerContract({ id: '9', file: new File(['%PDF'], 'shartnoma.pdf', { type: 'application/pdf' }), contractNumber: 'K-2027/031', contractDate: '2027-01-12' });
     expect(productBlock(signed)).toBeNull();
     // Fayl nomi jsdom → node yo'lida «blob» bo'ladi; brauzerdagi nomni e2e tekshiradi.
     expect(signed.contractFile).toMatchObject({ uploadedBy: expect.any(String) as string });
@@ -60,9 +69,9 @@ describe('FE-25 optoviklar + MSW', () => {
 
   it('STIR takror — 409; noto‘g‘ri format — maydon ostida', async () => {
     as('ADMIN');
-    const duplicate = await rejected(createWholesaler(input({ tin: '307418562' })));
+    const duplicate = await rejected(createWholesaler(input({ tin: '307418562', contractNumber: 'K-2027/033', contractDate: '2027-01-12' })));
     expect((duplicate as { response?: { status?: number } }).response?.status).toBe(409);
-    const invalid = await rejected(createWholesaler(input({ bankAccount: '123' })));
+    const invalid = await rejected(createWholesaler(input({ bankAccount: '123', contractNumber: 'K-2027/034', contractDate: '2027-01-12' })));
     expect(getApiErrorFields(invalid)).toContain('bankAccount');
   });
 

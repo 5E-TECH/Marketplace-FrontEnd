@@ -172,7 +172,8 @@ function StateBanner({ wholesaler, onAction }: { wholesaler: Wholesaler; onActio
       <div className={styles.banner} data-tone="neutral" role="note" data-testid="suspended-banner">
         <CirclePause aria-hidden />
         <div>
-          <p className={styles.bannerTitle}>{t('whk.banner.suspended', { when: wholesaler.statusChangedAt ? tashkentDateTime(wholesaler.statusChangedAt) : '—', by })}</p>
+          {/* `statusChangedAt/By` — taklif; backend bermasa sana o'rnida «—» emas, faqat holat. */}
+          <p className={styles.bannerTitle}>{wholesaler.statusChangedAt ? t('whk.banner.suspended', { when: tashkentDateTime(wholesaler.statusChangedAt), by }) : t('whk.banner.suspendedNoDate', { by })}</p>
           <p>{wholesaler.suspendReason ? t('whk.banner.suspendedReason', { reason: wholesaler.suspendReason }) : ''}{t('whk.banner.suspendedText')}</p>
         </div>
       </div>
