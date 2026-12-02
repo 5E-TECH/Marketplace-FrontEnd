@@ -1,6 +1,6 @@
 import { AxiosError, AxiosHeaders } from 'axios';
 import { describe, expect, it } from 'vitest';
-import { getApiErrorCode, getApiErrorMessage, getApiRequestId, getRetryAfterSeconds, isSessionEnded, isTimeoutError } from './apiError';
+import { getApiErrorCode, getApiErrorMessage, getApiRequestId, getRetryAfterSeconds, isClientRejection, isSessionEnded, isTimeoutError } from './apiError';
 
 function httpError(status: number, data: unknown, headers: Record<string, string> = {}) {
   const config = { headers: new AxiosHeaders() };
@@ -25,6 +25,13 @@ describe('apiError', () => {
   it('backendda yo‘q yo‘l (NestJS «Cannot POST …») — inglizcha texnik matn o‘rniga tushunarli xabar', () => {
     expect(getApiErrorMessage(httpError(404, { statusCode: 404, message: 'Cannot POST /api/v1/admin/teams', error: 'Not Found' }))).toBe('Bu amal serverda hali yoqilmagan. Keyinroq qayta urinib ko‘ring.');
     expect(getApiErrorMessage(httpError(404, { message: 'Lid topilmadi' }))).toBe('Lid topilmadi');
+  });
+
+  it('server rad etdi (4xx) — qayta urinish emas, sabab; 401, 408, 429 va 5xx — yo‘q', () => {
+    expect(isClientRejection(httpError(400, { message: 'Narx hisoblash uchun bazaviy narx va og‘irlik kerak (BE-07)' }))).toBe(true);
+    expect(isClientRejection(httpError(404, {}))).toBe(true);
+    for (const status of [401, 408, 429, 500, 503]) expect(isClientRejection(httpError(status, {})), String(status)).toBe(false);
+    expect(isClientRejection(new Error('tarmoq'))).toBe(false);
   });
 
   it('sessiya tugadi (401) — amalning alohida xato xabari kerak emas', () => {

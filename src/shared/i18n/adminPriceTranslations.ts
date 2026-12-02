@@ -32,6 +32,9 @@ const uz = {
   'anarx.review.APPROVED': 'Tasdiqlandi',
   'anarx.review.REJECTED': 'Rad etildi',
   'anarx.loadError': 'Narx hisobi yuklanmadi',
+  'anarx.blocked.title': 'Narxni hisoblab bo‘lmaydi',
+  'anarx.blocked.hint': 'Mahsulot kartasida bazaviy narx, og‘irlik va o‘lchamlarni to‘ldiring — narx shundan keyin shu yerda hisoblanadi.',
+  'anarx.blocked.open': 'Mahsulot kartasini ochish',
 
   'anarx.calc.title': 'Hisob',
   'anarx.calc.sub': '— tizim tavsiya narxni hisoblaydi',
@@ -308,6 +311,9 @@ const ru: Record<AdminPriceTranslationKey, string> = {
   'anarx.review.APPROVED': 'Утверждено',
   'anarx.review.REJECTED': 'Отклонено',
   'anarx.loadError': 'Расчёт цены не загрузился',
+  'anarx.blocked.title': 'Цену нельзя рассчитать',
+  'anarx.blocked.hint': 'Заполните в карточке товара базовую цену, вес и размеры — после этого цена рассчитается здесь.',
+  'anarx.blocked.open': 'Открыть карточку товара',
 
   'anarx.calc.title': 'Расчёт',
   'anarx.calc.sub': '— система считает рекомендованную цену',
@@ -582,6 +588,9 @@ const en: Record<AdminPriceTranslationKey, string> = {
   'anarx.review.APPROVED': 'Approved',
   'anarx.review.REJECTED': 'Rejected',
   'anarx.loadError': 'The price calculation did not load',
+  'anarx.blocked.title': 'The price cannot be calculated',
+  'anarx.blocked.hint': 'Fill in the base price, weight and dimensions on the product card — the price will then be calculated here.',
+  'anarx.blocked.open': 'Open the product card',
 
   'anarx.calc.title': 'Calculation',
   'anarx.calc.sub': '— the system computes the recommended price',
