@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { translations } from '../../../shared/i18n/translations';
 import type { TranslationKey } from '../../../shared/i18n/translations';
+import type { components } from '../../../generated/api-types';
+import { ORDER_STATUSES } from '../../orders/model/orderTypes';
 import type { AffiliateLead } from '../api/affiliateApi';
 import { buildLeadsCsv, DEFAULT_LEAD_CSV_COLUMNS, LEAD_CSV_COLUMNS, maskPhone } from './leadsCsv';
 
@@ -41,10 +43,35 @@ describe('buildLeadsCsv (hujjat-statistika-csv, 2-fayl; FE-06 TC2)', () => {
     expect(maskPhone(null)).toBe('');
   });
 
+  it('haqiqiy backend: lid `id` raqam («6») — faylda «L-6»', () => {
+    const { csv } = buildLeadsCsv([lead({ id: '6', orderStatus: 'REMITTED', status: 'CONFIRMED', commission: 30000, commissionState: 'AVAILABLE' })], ['lead', 'order', 'commission'], period, t);
+    expect(lines(csv)[1]).toBe('L-6;Pul o‘tkazildi;30000;Mavjud');
+  });
+
   it('tanlangan ustunlargina; sub2–sub5 to‘rt ustun, «Haq» — ikki ustun; noma’lum buyurtma holati o‘zicha', () => {
     const { csv } = buildLeadsCsv([lead({ sub2: 'b', orderStatus: 'SOMETHING_NEW', commission: 1000, commissionState: 'AVAILABLE' })], ['lead', 'sub25', 'order', 'commission'], period, t);
     const out = lines(csv);
     expect(out[0]).toBe('Lid;sub2;sub3;sub4;sub5;Buyurtma;Haq;Haq holati');
     expect(out[1]).toBe('L-1272;b;;;;SOMETHING_NEW;1000;Mavjud');
+  });
+
+  it('«Buyurtma» — backenddagi 13 holatning hammasi nom bilan (PICKING, REMITTED, SETTLED ham); inglizcha kod faylga tushmaydi', () => {
+    // Backend `LeadOrderStatus` (order-events.dto.ts:49-63) — shartnomada `ElchiCheckItemDto.orderStatus` enum'i; ORDER_STATUSES bilan ikki tomonlama teng.
+    type BackendStatus = NonNullable<components['schemas']['ElchiCheckItemDto']['orderStatus']>;
+    const covered: [Exclude<BackendStatus, (typeof ORDER_STATUSES)[number]>] extends [never] ? true : false = true;
+    const backend: readonly BackendStatus[] = ORDER_STATUSES;
+    expect(covered && backend).toHaveLength(13);
+    const rows = ORDER_STATUSES.map((orderStatus, index) => lead({ id: `L-${1300 + index}`, status: 'CONFIRMED', orderStatus }));
+    for (const language of ['uz', 'ru', 'en'] as const) {
+      const tr = (key: TranslationKey) => translations[language][key];
+      const names = lines(buildLeadsCsv(rows, ['lead', 'order'], period, tr).csv).slice(1).map((row) => row.split(';')[1]);
+      expect(names).toHaveLength(13);
+      expect(names.filter((name) => !name || /^[A-Z_]+$/.test(name))).toEqual([]);
+    }
+    const uz = Object.fromEntries(lines(buildLeadsCsv(rows, ['lead', 'order'], period, t).csv).slice(1).map((row) => row.split(';') as [string, string]));
+    expect(uz['L-1301']).toBe('Yig‘ilmoqda');
+    expect(uz['L-1306']).toBe('Pul o‘tkazildi');
+    expect(uz['L-1307']).toBe('Yopildi');
+    expect(uz['L-1305']).toBe('Yetkazildi');
   });
 });
