@@ -7,6 +7,7 @@ import { useTranslation } from '../../shared/i18n/useTranslation';
 import { LoadError } from '../../shared/ui/LoadError/LoadError';
 import styles from './OperatorWorkspace.module.css';
 import { Badge } from '../../shared/ui/Badge/Badge';
+import { leadNumber } from '../../shared/lib/leadNumber';
 
 /**
  * «Mahsulot ma'lumoti» (operator-mahsulot): o'ngdagi panel, modal emas — lid kartasi va natijalar
@@ -29,7 +30,7 @@ export function ProductDrawer({ card, open, onClose }: { card: LeadCard; open: b
     >
       <div className={styles.drawerHead}>
         <div>
-          <small>{t('opw.productTitle', { id: card.id, name: card.customerName })}</small>
+          <small>{t('opw.productTitle', { id: leadNumber(card.id), name: card.customerName })}</small>
           <h2>{info?.name ?? card.product.name}</h2>
           {info?.category ? <p>{info.category}</p> : null}
         </div>

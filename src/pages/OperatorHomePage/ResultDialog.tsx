@@ -11,6 +11,7 @@ import { addDays } from '../../shared/lib/tashkentTime';
 import type { DialogChoice } from './resultChoices';
 import styles from './ResultDialog.module.css';
 import { StatusBadge } from '../../shared/ui/StatusBadge/StatusBadge';
+import { leadNumber } from '../../shared/lib/leadNumber';
 
 type DateChoice = 'today' | 'tomorrow' | 'other';
 
@@ -133,7 +134,7 @@ function DialogBody({ card, choice, saving, error, onSubmit, onClose }: ResultDi
     <div onKeyDown={onKeyDown} className={styles.body}>
       <div className={styles.lead}>
         <span className={styles.leadName}>
-          <span>{card.customerName} · <span>{card.id}</span></span>
+          <span>{card.customerName} · <span>{leadNumber(card.id)}</span></span>
           <span>{card.product.name} · {t('opw.requestAt')} {clock(card.createdAt)}</span>
         </span>
         <span className={styles.flow}>
@@ -251,7 +252,7 @@ function DialogBody({ card, choice, saving, error, onSubmit, onClose }: ResultDi
               <div className={styles.candidate} data-testid="duplicate-candidate">
                 <Check size={18} aria-hidden />
                 <div>
-                  <strong>{t('opw.duplicateLead', { id: candidate.id, date: dayLabel(candidate.createdAt) })}</strong>
+                  <strong>{t('opw.duplicateLead', { id: leadNumber(candidate.id), date: dayLabel(candidate.createdAt) })}</strong>
                   <span>{candidate.productName}</span>
                 </div>
                 <StatusBadge family="lead" code={candidate.status} titlePrefix={t('opw.statusTitle')} />
@@ -259,7 +260,7 @@ function DialogBody({ card, choice, saving, error, onSubmit, onClose }: ResultDi
             </div>
             <div className={styles.summary}>
               <p>{t('opw.invalidAfter')}</p>
-              <p className={styles.summaryBig}>{card.id} → {candidate.id}</p>
+              <p className={styles.summaryBig}>{leadNumber(card.id)} → {leadNumber(candidate.id)}</p>
               <p className={styles.summaryText}>{t('opw.duplicateNote')}</p>
             </div>
           </>

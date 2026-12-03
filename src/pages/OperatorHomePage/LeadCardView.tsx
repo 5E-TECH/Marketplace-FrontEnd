@@ -10,6 +10,7 @@ import { useTranslation } from '../../shared/i18n/useTranslation';
 import styles from './OperatorWorkspace.module.css';
 import { Badge } from '../../shared/ui/Badge/Badge';
 import { StatusBadge } from '../../shared/ui/StatusBadge/StatusBadge';
+import { leadNumber } from '../../shared/lib/leadNumber';
 
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -82,7 +83,7 @@ export function LeadCardView({ card, onProductInfo, onHelp }: LeadCardViewProps)
           </Dropdown>
         </div>
         <div className={styles.cardMeta}>
-          <span className={styles.leadId}>{t('opw.leadNumber', { id: card.id })}</span>
+          <span className={styles.leadId}>{t('opw.leadNumber', { id: leadNumber(card.id) })}</span>
           <StatusBadge family="lead" code={card.status} titlePrefix={t('opw.statusTitle')} />
           {left !== null ? (
             <Badge tone={left <= 60_000 ? 'warning' : 'neutral'} icon={Timer} testId="booking-left" title={t('opw.bookingUntil', { time: clock(card.bookedUntil ?? '') })}>
@@ -243,7 +244,7 @@ export function LeadCardView({ card, onProductInfo, onHelp }: LeadCardViewProps)
               <span className={styles.historyBody}>
                 <span>{clock(entry.at)}</span>
                 <span>
-                  {historyLabel(entry, card.id, t)}
+                  {historyLabel(entry, leadNumber(card.id), t)}
                   {entry.note && !entry.changes && entry.fromStatus !== entry.toStatus ? <span className={styles.muted}> · {entry.note}</span> : null}
                 </span>
                 <StatusBadge family="lead" code={entry.toStatus} titlePrefix={t('opw.statusTitle')} />

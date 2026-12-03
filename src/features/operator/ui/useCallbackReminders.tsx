@@ -5,6 +5,7 @@ import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { tashkentClock } from '../../../shared/lib/tashkentTime';
 import type { OperatorLead } from '../api/operatorApi';
 import { CALLBACK_GRACE_MINUTES, REMINDER_MINUTES } from '../lib/leadRules';
+import { leadNumber } from '../../../shared/lib/leadNumber';
 
 const MINUTE = 60_000;
 const STORAGE_KEY = 'elchi.operator.reminded';
@@ -48,7 +49,7 @@ export function useCallbackReminders(leads: OperatorLead[] | undefined, now: num
       if (reminded.has(key) || now < at - REMINDER_MINUTES * MINUTE || now > at + CALLBACK_GRACE_MINUTES * MINUTE) continue;
       remember(key);
       const title = t('opc.reminderTitle', { time: tashkentClock(at), name: lead.customerName });
-      const description = t('opc.reminderText', { lead: lead.id, product: lead.productName });
+      const description = t('opc.reminderText', { lead: leadNumber(lead.id), product: lead.productName });
       notification.info({
         key,
         title,

@@ -19,6 +19,7 @@ import { ResultDialog } from './ResultDialog';
 import { ResultPanel, type NoAnswerDraft } from './ResultPanel';
 import { confirmBlocked, type DialogChoice, type ResultChoice } from './resultChoices';
 import styles from './OperatorWorkspace.module.css';
+import { leadNumber } from '../../shared/lib/leadNumber';
 
 /** «Buyurtmani tasdiqlash» so'rovi: manzil formadagidek, miqdor va izoh; summa — ko'rsatilgan server summasi. */
 export interface ConfirmOrderRequest {
@@ -196,7 +197,7 @@ export function ActiveLead({ card, queue, selected, dialog, productOpen, saving,
           <div className={styles.doneStatus} role="status" data-testid="order-done-status">
             <CircleCheck aria-hidden />
             <div>
-              <p>{t('opo.doneStatusTitle', { lead: done.card.id })}</p>
+              <p>{t('opo.doneStatusTitle', { lead: leadNumber(done.card.id) })}</p>
               <p>{t('opo.doneStatusText')}</p>
             </div>
           </div>

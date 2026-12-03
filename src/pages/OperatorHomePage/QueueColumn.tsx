@@ -8,6 +8,7 @@ import { useTranslation } from '../../shared/i18n/useTranslation';
 import { tashkentDate } from '../../shared/lib/tashkentTime';
 import styles from './OperatorWorkspace.module.css';
 import { Badge } from '../../shared/ui/Badge/Badge';
+import { leadNumber } from '../../shared/lib/leadNumber';
 
 interface QueueColumnProps {
   bookings: OperatorLead[];
@@ -84,7 +85,7 @@ export function QueueColumn({ bookings, callbacks, max, activeId, queue, stats, 
               return (
                 <li key={lead.id}>
                   <button type="button" className={styles.booking} aria-current={active || undefined} onClick={() => onOpen(lead.id)}>
-                    <span className={styles.bookingHead}><span>{lead.customerName}</span><span>{lead.id}</span></span>
+                    <span className={styles.bookingHead}><span>{lead.customerName}</span><span>{leadNumber(lead.id)}</span></span>
                     <span className={styles.bookingProduct}>{lead.productName}</span>
                     <span className={styles.bookingFoot}>
                       <Badge tone={urgent ? 'warning' : 'plain'} icon={Timer}>{t('opw.bookedLeft', { time: mmss(left) })}</Badge>
@@ -152,7 +153,8 @@ export function TodayStatsList({ stats }: { stats: OperatorStats | undefined }) 
     <dl className={styles.todayList}>
       <div><dt>{t('opw.attempts')}</dt><dd>{stats?.attempts ?? '—'}</dd></div>
       <div><dt>{t('opw.confirmed')}</dt><dd>{stats?.confirmed ?? '—'}</dd></div>
-      <div><dt>{t('opw.approveRate')}</dt><dd>{stats?.approveRate == null ? '—' : `${Math.round(stats.approveRate * 100)}%`}</dd></div>
+      {/* Backend foizni tayyor beradi (0–100, `/operator/stats`) — qayta ×100 qilinmaydi. */}
+      <div><dt>{t('opw.approveRate')}</dt><dd>{stats?.approveRate == null ? '—' : `${Math.round(stats.approveRate)}%`}</dd></div>
       <div><dt>{t('opw.firstCall')}</dt><dd>{stats?.firstCallMedianMinutes == null ? '—' : t('opw.minutes', { count: stats.firstCallMedianMinutes })}</dd></div>
       <div><dt>{t('opw.bonus')}</dt><dd>{t('opw.bonusEmpty')}</dd></div>
     </dl>
