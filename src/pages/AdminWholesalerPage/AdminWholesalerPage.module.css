@@ -152,6 +152,8 @@
 .table th:last-child { border-radius: 0 12px 12px 0; }
 .table td { height: 52px; padding: 0 14px; box-sizing: border-box; border-bottom: 1px solid var(--color-border); font-size: 14px; line-height: 21px; text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .table [data-end] { text-align: right; }
+/* Real nomlar uzun: jadval 1440 da sig'masa — faqat nom ustuni qatorga o'tadi (ro'yxat jadvalidagi qaror). */
+.table td[data-wrap] { min-width: 200px; white-space: normal; }
 .table tfoot td { border-bottom: 0; font-weight: 700; }
 .table tbody tr:last-child td { border-bottom: 1px solid var(--color-border); }
 .table:not(:has(tfoot)) tbody tr:last-child td { border-bottom: 0; }

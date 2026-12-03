@@ -210,7 +210,7 @@ export default function AdminProductsPage() {
               <div>
                 <p className={styles.bannerTitle}>{t('products.stockBannerTitle', { name: outOfStock.name })}</p>
                 <p>
-                  {t('products.stockBannerText', { onHand: outOfStock.stock.onHand })}
+                  {stockBannerText(outOfStock.stock, t)}
                   {outOfStock.stock.incoming ? ` ${t('products.stockBannerIncoming', { count: outOfStock.stock.incoming })}` : ''}
                 </p>
                 <Link to="/admin/inventory" className={styles.bannerLink}>{t('products.stockBannerLink')}<ChevronRight aria-hidden /></Link>
@@ -296,4 +296,16 @@ function SheetSelect({ label, value, options, onChange }: { label: string; value
       </span>
     </div>
   );
+}
+
+/**
+ * BE-27 `AdminProductStockDto` da `blocked` yo'q: muddati sabab sotuvdan chiqqan dona = omborda − bandda − mavjud
+ * (OMB-3). Hammasi bandda bo'lsa — «u ham bandda», aks holda muddat sababi aytiladi.
+ */
+function stockBannerText(stock: { onHand: number; reserved: number; available: number }, t: (key: TranslationKey, params?: Record<string, string | number>) => string): string {
+  const blocked = Math.max(0, stock.onHand - stock.reserved - stock.available);
+  if (blocked <= 0) return t('products.stockBannerText', { onHand: stock.onHand });
+  return stock.reserved > 0
+    ? t('products.stockBannerMixed', { onHand: stock.onHand, reserved: stock.reserved, blocked })
+    : t('products.stockBannerBlocked', { onHand: stock.onHand });
 }

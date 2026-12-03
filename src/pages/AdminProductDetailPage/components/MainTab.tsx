@@ -212,6 +212,8 @@ export function MainTab({ product, stock, stockUpdatedAt, phone, onStop, onResum
                   rows={[
                     { label: t('card.onHand'), value: formatMoney(stock.onHand) },
                     { label: t('card.reserved'), value: formatMoney(stock.reserved) },
+                    // BE-27 `AdminProductStockDto` da `blocked` yo'q: omborda − bandda − mavjud = muddati sabab sotuvdan chiqqan (OMB-3).
+                    ...(stock.onHand - stock.reserved - stock.available > 0 ? [{ label: t('card.blocked'), value: formatMoney(stock.onHand - stock.reserved - stock.available) }] : []),
                     ...(sku?.barcode ? [{ label: t('apf.stock.barcode'), value: sku.barcode }] : []),
                     ...(sku?.cell ? [{ label: t('apf.stock.cell'), value: sku.cell }] : []),
                   ]}

@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { useCallback, useState } from 'react';
-import { getApiErrorFields } from '../../../../shared/api/apiError';
+import { getApiErrorFields, getApiUnknownFields } from '../../../../shared/api/apiError';
 import { FIELD_ORDER, isDirty, productErrorsFromApi, productSlug, validateProductForm, type ProductErrors, type ProductFormValues } from '../../model/productForm';
 
 /** Birinchi xato maydonga fokus (ekrandagi tartibda) — xato maydon ostida yozilgan. */
@@ -53,7 +53,9 @@ export function useProductForm(initial: ProductFormValues, { autoSlug }: { autoS
   /** Server xatosi maydonga tushsa — o'sha maydon ostida; aks holda `false` (umumiy xabar). */
   const applyServerError = (error: unknown): boolean => {
     const status = axios.isAxiosError(error) ? error.response?.status ?? null : null;
-    const found = productErrorsFromApi(status, getApiErrorFields(error));
+    // «property X should not exist» — backend maydonni tanimaydi (taklif), qiymat xatosi emas: maydonga yozilmaydi.
+    const unknown = getApiUnknownFields(error);
+    const found = productErrorsFromApi(status, getApiErrorFields(error).filter((field) => !unknown.includes(field)));
     if (!Object.keys(found).length) return false;
     const data: unknown = axios.isAxiosError(error) ? error.response?.data : null;
     const conflict = typeof data === 'object' && data !== null && 'conflictWith' in data ? (data.conflictWith as { name?: unknown } | null) : null;

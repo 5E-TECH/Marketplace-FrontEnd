@@ -13,7 +13,7 @@ import formStyles from '../../features/adminProducts/ui/form/ProductForm.module.
 import { ConditionList, SideCard } from '../../features/adminProducts/ui/SideCard';
 import { useWholesalersQuery } from '../../features/wholesalers/api/wholesalersQueries';
 import { productBlock } from '../../features/wholesalers/lib/wholesalerRules';
-import { getApiErrorMessage } from '../../shared/api/apiError';
+import { getApiErrorMessage, getApiUnknownFields } from '../../shared/api/apiError';
 import type { TranslationKey } from '../../shared/i18n/translations';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { shortPersonName } from '../../shared/lib/personName';
@@ -66,6 +66,11 @@ export default function AdminProductNewPage() {
         void navigate(`/admin/products/${encodeURIComponent(saved.id)}`, { replace: true });
       },
       onError: (error) => {
+        // Taklif §9 `draft`: backend qoralamani bilmasa (400 «property draft should not exist») — mahsulot yaratilmaydi.
+        if (draft && getApiUnknownFields(error).includes('draft')) {
+          notification.warning({ title: t('apf.draftUnsupported'), description: t('apf.draftUnsupportedText'), placement: phone ? 'top' : 'bottomRight', duration: 8 });
+          return;
+        }
         if (!form.applyServerError(error)) notification.error({ title: t('apf.saveError'), description: getApiErrorMessage(error), placement: phone ? 'top' : 'bottomRight' });
       },
     });

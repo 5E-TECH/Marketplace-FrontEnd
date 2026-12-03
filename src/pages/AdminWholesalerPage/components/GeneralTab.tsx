@@ -334,12 +334,23 @@ export function Money({ wholesaler, phone, tabLink = true }: { wholesaler: Whole
 function SuspendedTiles({ wholesaler }: { wholesaler: Wholesaler }) {
   const { t } = useTranslation();
   const stats = wholesaler.stats;
+  // Taklif `stats` kelmasa (backend hali bermaydi) — «0» emas, «—»: nol va noma'lum farq qiladi.
+  if (!stats) {
+    return (
+      <div className={styles.suspendedTiles}>
+        <Tile label={t('whk.goods.onHand')} value="—" unit={t('whs.kpi.stockUnit')} sub="" />
+        <Tile label={t('whk.goods.transit')} value="—" unit={t('whs.kpi.stockUnit')} sub="" />
+        <Tile label={t('whk.susp.products')} value="—" unit={t('whs.kpi.wholesalersUnit')} sub={t('whk.susp.notOnSale')} />
+        <Tile label={t('whs.kpi.payable')} value="—" unit={t('whs.kpi.payableUnit')} sub="" />
+      </div>
+    );
+  }
   return (
     <div className={styles.suspendedTiles}>
-      <Tile label={t('whk.goods.onHand')} value={formatMoney(stats?.stock.onHand ?? 0)} unit={t('whs.kpi.stockUnit')} sub={stats?.stock.onHand ? t('whs.kpi.stockSub', { available: stats.stock.available, reserved: stats.stock.reserved }) : t('whk.susp.returned')} />
-      <Tile label={t('whk.goods.transit')} value={formatMoney(stats?.goods?.inTransit ?? 0)} unit={t('whs.kpi.stockUnit')} sub={stats?.goods?.inTransit ? t('whk.goods.transitSub') : t('whk.susp.noOrders')} />
-      <Tile label={t('whk.susp.products')} value={String(stats?.products.total ?? 0)} unit={t('whs.kpi.wholesalersUnit')} sub={t('whk.susp.notOnSale')} />
-      <Tile label={t('whs.kpi.payable')} value={formatMoney(stats?.payable.amount ?? 0)} unit={t('whs.kpi.payableUnit')} sub={stats?.payable.amount ? t('whs.kpi.payableSub', { amount: formatMoney(stats.payable.held) }) : t('whs.payable.closed')} />
+      <Tile label={t('whk.goods.onHand')} value={formatMoney(stats.stock.onHand)} unit={t('whs.kpi.stockUnit')} sub={stats.stock.onHand ? t('whs.kpi.stockSub', { available: stats.stock.available, reserved: stats.stock.reserved }) : t('whk.susp.returned')} />
+      <Tile label={t('whk.goods.transit')} value={formatMoney(stats.goods?.inTransit ?? 0)} unit={t('whs.kpi.stockUnit')} sub={stats.goods?.inTransit ? t('whk.goods.transitSub') : t('whk.susp.noOrders')} />
+      <Tile label={t('whk.susp.products')} value={String(stats.products.total)} unit={t('whs.kpi.wholesalersUnit')} sub={t('whk.susp.notOnSale')} />
+      <Tile label={t('whs.kpi.payable')} value={formatMoney(stats.payable.amount)} unit={t('whs.kpi.payableUnit')} sub={stats.payable.amount ? t('whs.kpi.payableSub', { amount: formatMoney(stats.payable.held) }) : t('whs.payable.closed')} />
     </div>
   );
 }

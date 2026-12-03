@@ -19,7 +19,7 @@ Dizayn: Panel 2 — `admin-optoviklar`, `admin-optovik-karta`, `admin-mahsulotla
 | Kiritish | `POST /admin/wholesalers` | foydalanuvchisiz, holat darhol `ACTIVE`; STIR 9, hisob 20, MFO 5 raqam; STIR takror — 409 |
 | Tahrirlash | `PATCH /admin/wholesalers/{id}` | berilgan maydonlar; `status` faqat `ACTIVE` ↔ `SUSPENDED` |
 | Ariza (M2) | `POST /admin/wholesalers/{id}/review {decision, note?}` | faqat `PENDING`; rad etishda sabab |
-| Kabinet (M2) | `POST /admin/wholesalers/{id}/owner {phone, fullName}` | egasi bor bo'lsa — 409 |
+| Kabinet (M2) | `POST /admin/wholesalers/{id}/owner {phone, name}` | egasi bor bo'lsa — 409 |
 | Hujjatlar | `GET /admin/wholesalers/{id}/documents`, `POST …/documents/{documentId}/link` | KYC, sertifikatlar; 10 daqiqalik havola |
 | Elektron shartnoma | `POST /admin/wholesalers/{id}/contract/link` | kabinetda imzolangan PDF |
 | Postavkalar, qoldiq | `GET /admin/inventory/shipments?wholesalerId`, `GET /admin/inventory/stock?shopId` | karta yorliqlari |
@@ -29,7 +29,12 @@ Dizayn: Panel 2 — `admin-optoviklar`, `admin-optovik-karta`, `admin-mahsulotla
 Dizayn (`admin-optovik-karta.holatlar` «Yangi optovik»): «Shartnomasiz optovik saqlanadi, lekin unga mahsulot va
 postavka qo'shib bo'lmaydi»; kartaning TC3 i shunday optovikni talab qiladi. Backend `CreateWholesalerDto` da
 `contractNumber` va `contractDate` **majburiy**. Taklif: ikkalasi ixtiyoriy (lekin birga) — mahsulot qo'shish
-cheklovi (`hasContract`, 409) o'zgarmaydi. Hozir backend 400 qaytarsa, xato shartnoma maydonlari ostida chiqadi.
+cheklovi (`hasContract`, 409) o'zgarmaydi.
+
+**Hozir (2026-12-02, real backend dev 0fc5ccb bilan):** frontend backendga moslandi — yangi optovikda raqam va sana
+majburiy (`*`), so'rov ketmasdan maydonda «Majburiy maydon»; forma izohi: «Shartnoma raqami va sanasisiz optovik
+saqlanmaydi». Shartnomasiz optovik (TC3) faqat eski yozuvlarda bo'ladi. Karta «Shartnomani yuklash» oynasi raqam va
+sanani mavjud `PATCH /admin/wholesalers/{id}` bilan saqlaydi (mahsulot va postavka qo'shish ochiladi); skan — §3.
 
 | Maydon | Nima uchun | Backend rad etsa |
 |---|---|---|
@@ -41,7 +46,8 @@ Pilotda shartnoma — imzolangan qog'oz nusxaning skani (dizayn: «Shartnoma yuk
 fayl yuklash yo'q (optovik o'zi `POST /wholesaler/documents` bilan yuklaydi).
 
 `POST /admin/wholesalers/{id}/contract` (multipart): `file` (PDF/JPEG/PNG, 10 MB gacha, ixtiyoriy), `contractNumber`,
-`contractDate` → `WholesalerDto`. Fayl yopiq joyga (BE-30 hujjatlari kabi), javobda:
+`contractDate` → `WholesalerDto`. Yo'l hali bo'lmasa (404): raqam va sana PATCH bilan saqlangan, oyna
+«Skan nusxasini server hali qabul qilmaydi — keyin yuklang» ogohlantirishi bilan yopiladi. Fayl yopiq joyga (BE-30 hujjatlari kabi), javobda:
 
 | Javob maydoni | Nima uchun |
 |---|---|

@@ -67,7 +67,7 @@ test('TC3: shartnomasiz optovik — «Mahsulot qo‘shish» yopiq (sababi bilan)
   await head(page).getByRole('button', { name: 'Shartnomani yuklash' }).click();
   const dialog = page.getByTestId('contract-dialog');
   await dialog.getByRole('button', { name: 'Shartnomani saqlash' }).click();
-  await expect(dialog).toContainText('Shartnoma nusxasini tanlang');
+  await expect(dialog.getByText('Majburiy maydon')).toHaveCount(2);
   await dialog.locator('input[type="file"]').setInputFiles({ name: 'barakat-shartnoma.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
   await expect(dialog).toContainText('barakat-shartnoma.pdf');
   await dialog.getByLabel(/Shartnoma raqami/).fill('K-2027/031');
@@ -78,6 +78,24 @@ test('TC3: shartnomasiz optovik — «Mahsulot qo‘shish» yopiq (sababi bilan)
   await expect(head(page)).toContainText('Shartnoma imzolangan');
   await expect(head(page).getByRole('button', { name: /Mahsulot qo‘shish/ })).toBeEnabled();
   await expect(page.getByRole('region', { name: 'Komissiya shartnomasi' })).toContainText('barakat-shartnoma.pdf');
+});
+
+test('shartnoma oynasi: raqam va sana PATCH bilan saqlanadi; skan yo‘li serverda yo‘q bo‘lsa — ogohlantirish', async ({ page }) => {
+  await page.route('**/api/v1/admin/wholesalers/9/contract', (route) => route.fulfill({ status: 404, json: { statusCode: 404, message: 'Cannot POST /api/v1/admin/wholesalers/9/contract' } }));
+  await openCard(page, '9');
+  const patched = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith('/api/v1/admin/wholesalers/9'));
+  await head(page).getByRole('button', { name: 'Shartnomani yuklash' }).click();
+  const dialog = page.getByTestId('contract-dialog');
+  await dialog.locator('input[type="file"]').setInputFiles({ name: 'barakat-shartnoma.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+  await dialog.getByLabel(/Shartnoma raqami/).fill('K-2027/032');
+  await dialog.getByLabel(/Imzolangan sana/).fill('15.01.2027');
+  await dialog.getByLabel(/Imzolangan sana/).press('Enter');
+  await dialog.getByRole('button', { name: 'Shartnomani saqlash' }).click();
+  expect((await patched).postDataJSON()).toEqual({ contractNumber: 'K-2027/032', contractDate: '2027-01-15' });
+  await expect(toast(page)).toContainText('Skan nusxasini server hali qabul qilmaydi');
+  await expect(dialog).toHaveCount(0);
+  await expect(head(page)).toContainText('Shartnoma imzolangan');
+  await expect(head(page).getByRole('button', { name: /Mahsulot qo‘shish/ })).toBeEnabled();
 });
 
 test('TC4: yangi optovik — STIR takror xatosi; saqlangach karta qayta ochilsa STIR va bank rekvizitlari saqlangan', async ({ page }) => {
@@ -103,11 +121,21 @@ test('TC4: yangi optovik — STIR takror xatosi; saqlangach karta qayta ochilsa 
   await expect(form).toContainText('MFO 5 ta raqamdan iborat');
   await form.getByLabel(/^STIR/).fill('305123456');
   await form.getByLabel(/^MFO/).fill('01158');
+  // BE-07: shartnoma raqami va sanasisiz optovik yaratilmaydi — so'rov ketmasdan maydonlarda xato.
+  let posted = false;
+  page.on('request', (request) => { if (request.method() === 'POST' && request.url().endsWith('/api/v1/admin/wholesalers')) posted = true; });
+  await form.getByRole('button', { name: 'Optovikni saqlash' }).click();
+  await expect(form.getByText('Majburiy maydon')).toHaveCount(2);
+  expect(posted).toBe(false);
+  await expect(form).toContainText('Shartnoma raqami va sanasisiz optovik saqlanmaydi');
+  await form.getByLabel(/Shartnoma raqami/).fill('K-2027/041');
+  await form.getByLabel(/Imzolangan sana/).fill('21.11.2026');
+  await form.getByLabel(/Imzolangan sana/).press('Enter');
   await form.getByRole('button', { name: 'Optovikni saqlash' }).click();
 
   await expect(page).toHaveURL(/\/admin\/wholesalers\/10$/);
   await expect(toast(page)).toContainText('Gadget Trade MChJ qo‘shildi');
-  await expect(head(page)).toContainText('Shartnoma yo‘q');
+  await expect(head(page)).toContainText('Shartnoma imzolangan');
   await page.reload();
   const requisites = page.getByRole('region', { name: 'Rekvizitlar' });
   await expect(requisites).toContainText('305123456');

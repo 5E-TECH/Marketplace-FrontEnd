@@ -64,6 +64,21 @@ test('ro‘yxat: 4 ko‘rsatkich ombor bilan bir xil, qatorlar, «Diqqat talab q
   await expect(page.getByRole('link', { name: 'Optovik qo‘shish' })).toHaveAttribute('href', '/admin/wholesalers/new');
 });
 
+test('«Diqqat»: muddati sabab sotuvdan chiqqan qoldiq (BE `blocked`) «bandda» deb yozilmaydi', async ({ page }) => {
+  const item = (id: string, productName: string, onHand: number, reserved: number, blocked: number) => ({
+    kind: 'OUT_OF_STOCK', id, wholesalerId: '7', wholesalerName: 'Namuna Savdo MChJ', productId: id, productName, onHand, reserved, blocked, incomingCode: null, incomingQty: 0,
+  });
+  await page.route('**/api/v1/admin/wholesalers/attention', (route) => route.fulfill({ json: { statusCode: 200, data: [
+    item('1', 'Asal', 6, 0, 6), item('2', 'Choynak', 5, 2, 3), item('3', 'Termos', 4, 4, 0),
+  ] } }));
+  await openList(page);
+  const attention = page.getByTestId('wholesaler-attention');
+  await expect(attention).toContainText('Omborda 6 dona, lekin muddati sabab sotuvdan chiqarilgan');
+  await expect(attention).toContainText('Omborda 5 dona: 2 tasi bandda, 3 tasi muddati sabab sotuvdan chiqarilgan');
+  await expect(attention).toContainText('Omborda 4 dona, u ham bandda');
+  await expect(attention.getByText(/u ham bandda/)).toHaveCount(1);
+});
+
 test('TC3 (ro‘yxat): shartnomasiz optovik — «Yo‘q · mahsulot yopiq», menyuda mahsulot va postavka yopiq', async ({ page }) => {
   await openList(page);
   const barakat = rows(page).filter({ hasText: 'Barakat Uy Jihozlari MChJ' });
