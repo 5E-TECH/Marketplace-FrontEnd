@@ -15,6 +15,7 @@ import { mmss, outcomeBadge, relativeDay } from '../model/leadView';
 import rowMenu from '../../../shared/ui/RowMenu/RowMenu.module.css';
 import record from '../../../shared/ui/RecordCard/RecordCard.module.css';
 import own from '../AdminLeadPage.module.css';
+import { leadNumber } from '../../../shared/lib/leadNumber';
 
 const styles = { ...record, ...own };
 
@@ -91,7 +92,7 @@ export function LeadNow({ lead, admin, phone, now, orderHref, leadHref, onAction
       title = t('alk.now.CONFIRMED');
       metrics = [
         { label: t('alk.m.confirmedBy'), value: confirmer ? `${confirmer.operatorName} · ${tashkentClock(Date.parse(confirmer.at))}` : operator ?? '—' },
-        { label: t('alk.m.order'), value: lead.order ? <span className={styles.metricOrder}><Link to={orderHref(lead.order.id)}>{lead.order.id}</Link><StatusBadge family="order" code={lead.order.status} /></span> : '—' },
+        { label: t('alk.m.order'), value: lead.order ? <span className={styles.metricOrder}><Link to={orderHref(lead.order.id)}>{leadNumber(lead.order.id)}</Link><StatusBadge family="order" code={lead.order.status} /></span> : '—' },
         { label: t('alk.m.address'), value: lead.address ? `${lead.address.districtName} · ${t(`opw.whereDeliver.${lead.address.whereDeliver}`)}` : '—' },
         { label: t('alk.m.total'), value: lead.order ? t('al.sum', { amount: formatMoney(lead.order.totalAmount) }) : lead.price ? t('al.sum', { amount: formatMoney(lead.price.totalAmount) }) : '—' },
       ];
@@ -183,7 +184,7 @@ export function LeadNow({ lead, admin, phone, now, orderHref, leadHref, onAction
     },
     {
       label: t('alk.step.order'),
-      sub: lead.order ? lead.order.id : open ? t('alk.step.orderWill') : t('alk.step.orderNone'),
+      sub: lead.order ? leadNumber(lead.order.id) : open ? t('alk.step.orderWill') : t('alk.step.orderNone'),
       state: lead.order ? 'done' : 'todo',
     },
   ];
@@ -229,7 +230,7 @@ export function LeadNow({ lead, admin, phone, now, orderHref, leadHref, onAction
           <div className={styles.nowPhoneTop}>
             {status}
             {menuItems.length ? (
-              <button type="button" className={styles.iconButtonOutline} aria-label={t('al.rowActions', { id: lead.id })} onClick={() => onAction('sheet')}>
+              <button type="button" className={styles.iconButtonOutline} aria-label={t('al.rowActions', { id: leadNumber(lead.id) })} onClick={() => onAction('sheet')}>
                 <Ellipsis aria-hidden />
               </button>
             ) : null}

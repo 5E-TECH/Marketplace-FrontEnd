@@ -1,4 +1,6 @@
 import type { OrderDetail } from '../../../features/orders/model/orderTypes';
+import { leadNumber } from '../../../shared/lib/leadNumber';
+import { orderNumber } from '../../../features/orders/lib/orderView';
 
 /**
  * «Yo'lda» posilkadan Elchi webhooki shuncha vaqt kelmasa — ogohlantirish (admin-buyurtma-karta «Webhook kelmagan»).
@@ -10,4 +12,7 @@ export const isStale = (order: Pick<OrderDetail, 'status' | 'parcel' | 'updatedA
   order.status === 'IN_TRANSIT' && now - Date.parse(order.parcel?.lastWebhookAt ?? order.updatedAt) > STALE_WEBHOOK_MS;
 
 /** «L-1183» — buyurtma lid raqami bilan ko'rinadi. */
-export const orderLeadLabel = (order: Pick<OrderDetail, 'id' | 'lead'>) => order.lead?.leadId ?? order.id;
+/** Buyurtmaning o'z raqami (`L-<buyurtma ID>`) — sarlavha, oynalar. */
+export const orderCardNumber = (order: Pick<OrderDetail, 'id' | 'lead'>) => orderNumber({ id: order.id, leadId: order.lead?.leadId ?? null });
+/** Shu buyurtmaning lidi («L-42») — «Lid va manba», sarlavha osti havolasi. */
+export const orderLeadLabel = (order: Pick<OrderDetail, 'id' | 'lead'>) => leadNumber(order.lead?.leadId) || '—';

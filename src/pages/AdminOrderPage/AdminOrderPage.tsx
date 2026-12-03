@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useCurrentUserQuery } from '../../features/auth/api/useCurrentUserQuery';
 import { useCloseDisputeMutation, useOrderQuery, useRefreshFromElchiMutation } from '../../features/orders/api/ordersQueries';
-import { AT_ELCHI, isCancelable } from '../../features/orders/lib/orderStatus';
+import { AT_ELCHI, isCancelable, RETURNABLE } from '../../features/orders/lib/orderStatus';
 import { cancelBlock, orderListItem } from '../../features/orders/lib/orderView';
 import type { OrderRole } from '../../features/orders/model/orderTypes';
 import { CancelOrderDialog } from '../../features/orders/ui/CancelOrderDialog';
@@ -22,8 +22,9 @@ import { usePageTitle } from '../../shared/ui/PageHeader/pageTitle';
 import record from '../../shared/ui/RecordCard/RecordCard.module.css';
 import { OrderNow, type OrderCardAction } from './components/OrderNow';
 import { CustomerSection, DisputeSection, ElchiSection, HistorySection, MoneySection, ParcelSection, PickingSection, PriceSection, ReceiptSection, SmsSection, SourceSection } from './components/OrderSections';
-import { isStale, orderLeadLabel } from './model/orderCard';
+import { isStale, orderCardNumber } from './model/orderCard';
 import own from './AdminOrderPage.module.css';
+import { leadNumber } from '../../shared/lib/leadNumber';
 
 const styles = { ...record, ...own };
 
@@ -51,10 +52,10 @@ export default function AdminOrderPage() {
   const refresh = useRefreshFromElchiMutation();
   const closeDispute = useCloseDisputeMutation();
   const [dialog, setDialog] = useState<DialogKind | null>(null);
-  usePageTitle(t('ordc.pageTitle', { id: order ? orderLeadLabel(order) : orderId }));
+  usePageTitle(t('ordc.pageTitle', { id: order ? orderCardNumber(order) : leadNumber(orderId) }));
 
-  // Ro'yxatdagi «Qaytarish so'rovini qayd etish» (`?return=1`) — faqat «Yetkazildi» buyurtmada; yopilganda parametr ketadi.
-  const requested: DialogKind | null = params.get('return') && order?.status === 'DELIVERED' && admin ? 'return' : null;
+  // Ro'yxatdagi «Qaytarish so'rovini qayd etish» (`?return=1`) — «Yetkazildi» va «Pul o'tkazildi» buyurtmada (backend `LEAD_RETURNABLE`); yopilganda parametr ketadi.
+  const requested: DialogKind | null = params.get('return') && order && RETURNABLE.includes(order.status) && admin ? 'return' : null;
   const active = dialog ?? requested;
   const closeDialog = () => {
     setDialog(null);
@@ -78,14 +79,14 @@ export default function AdminOrderPage() {
     return notFound ? (
       <section className={styles.notFound} data-testid="order-not-found">
         <span aria-hidden><SearchX /></span>
-        <h2>{t('ordc.notFound', { id: orderId })}</h2>
+        <h2>{t('ordc.notFound', { id: leadNumber(orderId) })}</h2>
         <p>{t('ordc.notFoundText')}</p>
         <Link to={base} className={styles.secondary}>{t('ordc.back')}</Link>
       </section>
     ) : <LoadError variant="page" error={query.error} onRetry={() => void query.refetch()} lastSuccessAt={query.dataUpdatedAt} />;
   }
 
-  const number = orderLeadLabel(order);
+  const number = orderCardNumber(order);
   const leadHref = order.lead?.leadId ? `${admin ? '/admin/leads' : '/supervisor/leads'}/${encodeURIComponent(order.lead.leadId)}` : null;
   const item = orderListItem(order);
   const failed = order.status === 'HANDED_TO_ELCHI' && Boolean(order.parcel?.attempts?.length);
@@ -119,7 +120,7 @@ export default function AdminOrderPage() {
   // Telefon: pastki paneldagi asosiy amal (dizayn — «Qaytarish so'rovini qayd etish»).
   const barAction: ReactNode = !admin && !isCancelable(order.status) ? null
     : failed ? <button type="button" className={styles.barButton} onClick={() => setDialog('resend')}><Send aria-hidden />{t('ordc.a.resend')}</button>
-      : order.status === 'DELIVERED' ? <button type="button" className={styles.barButton} onClick={() => setDialog('return')}><Undo2 aria-hidden />{t('ordc.a.return')}</button>
+      : RETURNABLE.includes(order.status) ? <button type="button" className={styles.barButton} onClick={() => setDialog('return')}><Undo2 aria-hidden />{t('ordc.a.return')}</button>
         : isCancelable(order.status) ? (
           <>
             <button type="button" className={`${styles.barButton} ${styles.danger}`} onClick={() => setDialog('cancel')}><Ban aria-hidden />{t('ordc.a.cancel')}</button>
@@ -169,7 +170,7 @@ export default function AdminOrderPage() {
           <ul className={styles.sheetMenu} role="menu">
             {leadHref ? <li role="none"><Link role="menuitem" to={leadHref} className={styles.sheetLink}><Inbox aria-hidden />{t('ord.menu.lead')}</Link></li> : null}
             {trackUrl ? <li role="none"><a role="menuitem" href={trackUrl} target="_blank" rel="noreferrer" className={styles.sheetLink}><ExternalLink aria-hidden />{t('ordc.a.elchi')}</a></li> : null}
-            {admin && order.status === 'DELIVERED' && !order.dispute ? sheetItem('dispute', <Flag aria-hidden />, t('ordc.a.dispute'), () => setDialog('dispute')) : null}
+            {admin && RETURNABLE.includes(order.status) && !order.dispute ? sheetItem('dispute', <Flag aria-hidden />, t('ordc.a.dispute'), () => setDialog('dispute')) : null}
             {admin ? sheetItem('sms', <MessageSquare aria-hidden />, t('ordc.a.sms'), () => setDialog('sms')) : null}
             {canLabel ? sheetItem('label', <Printer aria-hidden />, t('ord.menu.label'), () => setDialog('label')) : null}
             {sheetItem('address', <MapPin aria-hidden />, t('ordc.a.address'), () => setDialog('address'), isCancelable(order.status) ? null : t('ordc.a.addressLate'))}

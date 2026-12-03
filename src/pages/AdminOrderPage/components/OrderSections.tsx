@@ -14,7 +14,7 @@ import { Facts, Hint, Section, type Fact } from '../../../shared/ui/RecordCard/R
 import { TONE_ICON } from '../../../shared/ui/StatusBadge/statusConfig';
 import record from '../../../shared/ui/RecordCard/RecordCard.module.css';
 import own from '../AdminOrderPage.module.css';
-import { orderLeadLabel } from '../model/orderCard';
+import { orderCardNumber, orderLeadLabel } from '../model/orderCard';
 
 const styles = { ...record, ...own };
 
@@ -78,6 +78,26 @@ export function CustomerSection({ order, admin, phone }: { order: OrderDetail; a
   );
 }
 
+/** «sahifa mn2TGd · ustamasiz» / «· ustama +15 000» — `markup` bo'lmasa (nazoratchi) faqat sahifa. */
+function saleNote(markup: number | null | undefined, stream: string, t: T): string {
+  if (markup === null || markup === undefined) return t('ordc.p.saleNoteStream', { stream });
+  return markup > 0 ? t('ordc.p.saleNoteMarkup', { stream, markup: formatMoney(markup) }) : t('ordc.p.saleNote', { stream });
+}
+
+/** «qisman rejimda 262 000 — 01.12.2026 tasdiqlangan»: tasdiqlangan narx; «qisman» — faqat qisman rejimda. */
+function approvedNote(pricing: NonNullable<OrderDetail['pricing']>, t: T): string | null {
+  if (!pricing.approvedAt) return null;
+  const price = formatMoney(pricing.approvedPrice ?? pricing.salePrice);
+  const date = tashkentDay(pricing.approvedAt);
+  return t(pricing.deliveryMode === 'PARTIAL' ? 'ordc.p.approved' : 'ordc.p.approvedPlain', { price, date });
+}
+
+/** Tanlanmagan tur narxi eski buyurtmalarda yo'q (null) — «… bo'lsa» qismi ko'rsatilmaydi («0» emas). */
+function visibleNote(where: 'ADDRESS' | 'CENTER', other: number | null, t: T): string {
+  if (other === null) return t(`opw.whereDeliver.${where}`);
+  return t(where === 'ADDRESS' ? 'ordc.p.visibleAddress' : 'ordc.p.visibleCenter', { other: formatMoney(other) });
+}
+
 // ── Narx nusxasi ────────────────────────────────────────────────────────────
 
 /** Buyurtma yaratilgan paytdagi narx, rejim, Elchi tarifi va to'rt qator taqsimoti — keyingi sozlama ta'sir qilmaydi. */
@@ -88,18 +108,23 @@ export function PriceSection({ order, phone }: { order: OrderDetail; phone: bool
   const product = order.product ?? null;
   const where = order.lead?.whereDeliver ?? 'CENTER';
   const weight = product?.weightGrams ?? order.lead?.weightGrams ?? null;
+  const parcelWeight = order.lead?.weightGrams ?? null;
   const rows: Fact[] = [
     { label: t('ordc.p.goods'), value: `${item?.productName ?? product?.name ?? '—'} × ${item?.quantity ?? 1}`, notes: [[product?.category, product?.wholesalerName, weight ? t('ordc.kg', { kg: formatKg(weight) }) : null].filter(Boolean).join(' · ') || null] },
-    { label: t('ordc.p.sale'), value: money(t, pricing?.salePrice ?? item?.unitPrice ?? 0), notes: [t('ordc.p.saleNote', { stream: order.stream?.code ?? '—' })] },
+    { label: t('ordc.p.sale'), value: money(t, pricing?.salePrice ?? item?.unitPrice ?? 0), notes: [saleNote(pricing?.markup, order.stream?.code ?? '—', t)] },
     ...(pricing ? [
-      { label: t('ordc.p.recommended'), value: money(t, pricing.recommendedPrice), notes: [pricing.approvedAt ? t('ordc.p.approved', { price: formatMoney(pricing.salePrice), date: tashkentDay(pricing.approvedAt) }) : null] },
+      { label: t('ordc.p.recommended'), value: money(t, pricing.recommendedPrice), notes: [approvedNote(pricing, t)] },
       { label: t('ordc.p.mode'), value: t(`ordc.mode.${pricing.deliveryMode}`), notes: [pricing.deliveryMode === 'PARTIAL' ? t('ordc.p.modeNote', { hidden: formatMoney(pricing.hiddenDelivery), add: formatMoney(pricing.priceAdd) }) : null] },
-      { label: t('ordc.p.visible'), value: money(t, order.deliveryFee), notes: [t(where === 'ADDRESS' ? 'ordc.p.visibleAddress' : 'ordc.p.visibleCenter', { other: formatMoney(where === 'ADDRESS' ? pricing.visibleCenter : pricing.visibleAddress) })] },
-      { label: t('ordc.p.tariff'), value: money(t, pricing.elchiTariff), notes: [t('ordc.p.tariffNote', { where: t(`opw.whereDeliver.${where}`) })] },
+      { label: t('ordc.p.visible'), value: money(t, order.deliveryFee), notes: [visibleNote(where, where === 'ADDRESS' ? pricing.visibleCenter : pricing.visibleAddress, t)] },
+      // Tarif og'irlikka bog'liq — buyurtmadagi posilka og'irligi (qattiq «3 kg gacha» emas).
+      { label: t('ordc.p.tariff'), value: money(t, pricing.elchiTariff), notes: [[t(`opw.whereDeliver.${where}`), parcelWeight ? t('ordc.kg', { kg: formatKg(parcelWeight) }) : null].filter(Boolean).join(' · ')] },
     ] : []),
     { label: t('ordc.p.total'), value: <span className={styles.total}>{money(t, order.totalAmount)}</span> },
   ];
   const split = pricing?.split ?? null;
+  // Saytdan buyurtmada sotuvchi yo'q — uning haqi platformaga yoziladi (93-savol).
+  const site = order.lead?.source === 'SITE';
+  const splitRows = split ? ([['ordc.p.wholesaler', split.wholesaler], [site ? 'ordc.p.affiliateSite' : 'ordc.p.affiliate', split.affiliate], ['ordc.p.callCenter', split.callCenter], ['ordc.p.platform', split.platformService]] as const) : [];
   const base = split ? split.wholesaler + split.affiliate + split.callCenter + split.platformService : 0;
   const share = (value: number) => `${((value / (base || 1)) * 100).toFixed(1)}%`;
   return (
@@ -109,7 +134,7 @@ export function PriceSection({ order, phone }: { order: OrderDetail; phone: bool
         <div className={styles.splitBox}>
           <p>{t('ordc.p.splitPhone', { base: formatMoney(base) })}</p>
           <dl>
-            {([['ordc.p.wholesaler', split.wholesaler], ['ordc.p.affiliate', split.affiliate], ['ordc.p.callCenter', split.callCenter], ['ordc.p.platform', split.platformService]] as const).map(([key, value]) => (
+            {splitRows.map(([key, value]) => (
               <div key={key}><dt>{t(key)}</dt><dd><strong>{formatMoney(value)}</strong><span>{share(value)}</span></dd></div>
             ))}
             <div data-total><dt>{t('ordc.p.goodsPrice')}</dt><dd><strong>{formatMoney(base)}</strong><span>100%</span></dd></div>
@@ -121,7 +146,7 @@ export function PriceSection({ order, phone }: { order: OrderDetail; phone: bool
             <caption className={styles.visuallyHidden}>{t('ordc.p.splitCaption')}</caption>
             <thead><tr><th scope="col">{t('ordc.p.splitBase', { base: formatMoney(base) })}</th><th scope="col" className={styles.num}>{t('ordc.p.splitSum')}</th><th scope="col" className={styles.num}>{t('ordc.p.splitShare')}</th></tr></thead>
             <tbody>
-              {([['ordc.p.wholesaler', split.wholesaler], ['ordc.p.affiliate', split.affiliate], ['ordc.p.callCenter', split.callCenter], ['ordc.p.platform', split.platformService]] as const).map(([key, value]) => (
+              {splitRows.map(([key, value]) => (
                 <tr key={key}><td>{t(key)}</td><td className={styles.num}>{formatMoney(value)}</td><td className={styles.num}>{share(value)}</td></tr>
               ))}
               <tr><td><strong>{t('ordc.p.goodsPrice')}</strong></td><td className={styles.num}><strong>{formatMoney(base)}</strong></td><td className={styles.num}><strong>100%</strong></td></tr>
@@ -143,7 +168,7 @@ export function MoneySection({ order, phone, now }: { order: OrderDetail; phone:
   const { t } = useTranslation();
   const entries = order.money?.entries ?? [];
   const state = order.money?.state ?? null;
-  const number = orderLeadLabel(order);
+  const number = orderCardNumber(order);
   const goods = (order.sellerOrders[0]?.items[0]?.unitPrice ?? 0) * (order.sellerOrders[0]?.items[0]?.quantity ?? 1);
   const partial = order.pricing?.deliveryMode === 'PARTIAL';
   return (

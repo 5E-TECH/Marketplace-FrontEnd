@@ -22,6 +22,7 @@ import { LeadNow, type LeadAction } from './components/LeadNow';
 import { AttemptsSection, CustomerSection, DuplicateNote, DuplicateSection, HistorySection, OrderSection, ProductSection, SourceSection } from './components/LeadSections';
 import record from '../../shared/ui/RecordCard/RecordCard.module.css';
 import own from './AdminLeadPage.module.css';
+import { leadNumber } from '../../shared/lib/leadNumber';
 
 const styles = { ...record, ...own };
 
@@ -47,7 +48,7 @@ export default function AdminLeadPage() {
   const query = useAdminLeadQuery(leadId);
   const lead = query.data;
   const [dialog, setDialog] = useState<DialogState>(null);
-  usePageTitle(leadId);
+  usePageTitle(leadNumber(leadId));
 
   const leadHref = (id: string) => `${base}/${encodeURIComponent(id)}`;
   const orderHref = (id: string) => `${admin ? '/admin/orders' : '/supervisor/orders'}/${encodeURIComponent(id)}`;
@@ -90,7 +91,7 @@ export default function AdminLeadPage() {
     return notFound ? (
       <section className={styles.notFound} data-testid="lead-not-found">
         <span aria-hidden><SearchX /></span>
-        <h2>{t('alk.notFound', { id: leadId })}</h2>
+        <h2>{t('alk.notFound', { id: leadNumber(leadId) })}</h2>
         <p>{t('alk.notFoundText')}</p>
         <Link to={base} className={styles.secondary}>{t('alk.back')}</Link>
       </section>
@@ -135,7 +136,7 @@ export default function AdminLeadPage() {
         <ListenDialog lead={{ id: lead.id, customerName: lead.customerName, productName: lead.product.name, status: lead.status }} attempt={listen} number={active.index + 1} canDownload={admin} onClose={closeDialog} />
       ) : null}
       {active?.kind === 'sheet' ? (
-        <Dialog open title={t('alk.a.sheetTitle', { id: lead.id })} description={[lead.customerName, t(`status.lead.${lead.status}`), lead.operator?.name].filter(Boolean).join(' · ')} icon={<Ellipsis />} onClose={closeDialog}>
+        <Dialog open title={t('alk.a.sheetTitle', { id: leadNumber(lead.id) })} description={[lead.customerName, t(`status.lead.${lead.status}`), lead.operator?.name].filter(Boolean).join(' · ')} icon={<Ellipsis />} onClose={closeDialog}>
           <ul className={styles.sheetMenu} role="menu">
             {admin && lead.status === 'BOOKED' ? (
               <li role="none"><button type="button" role="menuitem" onClick={() => setDialog({ kind: 'release' })}><LockOpen aria-hidden />{t('alk.a.release')}</button></li>

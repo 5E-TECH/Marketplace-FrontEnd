@@ -2,7 +2,7 @@ import { Dropdown, Tooltip } from 'antd';
 import { Ban, Check, CircleX, Ellipsis, EllipsisVertical, ExternalLink, Flag, Inbox, MapPin, MessageSquare, Printer, RefreshCw, Send, Tag, TriangleAlert, Undo2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { AT_ELCHI, isCancelable } from '../../../features/orders/lib/orderStatus';
+import { AT_ELCHI, isCancelable, RETURNABLE } from '../../../features/orders/lib/orderStatus';
 import { cancelBlock, orderChain, orderNumber } from '../../../features/orders/lib/orderView';
 import type { OrderDetail, OrderStatus } from '../../../features/orders/model/orderTypes';
 import { rich } from '../../../shared/i18n/richText';
@@ -64,7 +64,7 @@ export function OrderNow({ order, admin, phone, now, leadHref, onAction }: Order
   const buttons: ReactNode[] = [];
   if (failed) buttons.push(button('resend', <Send aria-hidden />, t('ordc.a.resend'), () => onAction('resend')));
   else if (stale) buttons.push(button('refresh', <RefreshCw aria-hidden />, t('ordc.a.refresh'), () => onAction('refresh')), elchiLink('elchi'));
-  else if (order.status === 'DELIVERED') {
+  else if (RETURNABLE.includes(order.status)) {
     buttons.push(button('return', <Undo2 aria-hidden />, t('ordc.a.return'), () => onAction('return')));
     if (!order.dispute) buttons.push(button('dispute', <Flag aria-hidden />, t('ordc.a.dispute'), () => onAction('dispute')));
   } else if (order.status === 'RETURN_REQUESTED') {

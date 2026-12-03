@@ -1,5 +1,7 @@
 import axios from 'axios';
+import type { components } from '../../../generated/api-types';
 import { unwrapApiData } from '../../../shared/api/apiResponse';
+import { apiPath, fetchFile } from '../../../shared/api/download';
 import { httpClient } from '../../../shared/api/httpClient';
 import { withOptionalParams } from '../../../shared/api/optionalParams';
 import { readDto, readDtoList } from '../../../shared/api/readDto';
@@ -8,6 +10,7 @@ import { getAdminProducts } from '../../adminProducts/api/adminProductsApi';
 import { getQueueSummary } from '../../operator/api/operatorApi';
 import {
   LEAD_TAB_STATUSES,
+  type AdminLeadAttempt,
   type AdminLeadCard,
   type AdminLeadQuery,
   type AdminLeadsPage,
@@ -16,6 +19,8 @@ import {
   type OperatorActivity,
   type TransferOperator,
 } from '../model/adminLeadTypes';
+
+type Schemas = components['schemas'];
 
 /** Taklif parametrlari (backendda hali yo'q): tab, qidiruv, manba, saralash. */
 const OPTIONAL = ['tab', 'search', 'source', 'sort'] as const;
@@ -41,7 +46,31 @@ export async function getAdminLeads(query: AdminLeadQuery, signal?: AbortSignal)
 
 export async function getAdminLead(id: string, signal?: AbortSignal): Promise<AdminLeadCard> {
   const { data } = await httpClient.get<unknown>(`/admin/leads/${encodeURIComponent(id)}`, { signal });
-  return readDto<AdminLeadCard>(data, ['id', 'status', 'customerName', 'history']);
+  const card = readDto<AdminLeadCard>(data, ['id', 'status', 'customerName', 'history']);
+  // Backend (BE-42): urinishlar `attempts[]` da, qo'ng'iroq — `attempts[].call`; `attemptLog` (taklif) kelmasa shundan.
+  return card.attemptLog || !Array.isArray(card.attempts) ? card : { ...card, attemptLog: attemptLogFrom(card.attempts) };
+}
+
+type BackendAttempt = Schemas['LeadAttemptDto'];
+
+/** `LeadAttemptDto[]` → kartadagi urinishlar: davomiylik va yozuv holati qo'ng'iroqdan; yozuv havolasi — so'rov bilan. */
+export function attemptLogFrom(attempts: readonly BackendAttempt[]): AdminLeadAttempt[] {
+  return attempts.map((attempt) => {
+    const call = attempt.call ?? null;
+    const recording = !call ? null : call.recording === 'READY' ? 'READY' : call.recording === 'LIVE' || call.recording === 'PENDING' ? 'AFTER_CALL' : 'NONE';
+    return { at: attempt.at, operatorName: attempt.operatorName, channel: null, outcome: attempt.outcome, comment: attempt.comment, durationSeconds: call?.durationSeconds ?? null, recording, callId: call?.id ?? null };
+  });
+}
+
+/**
+ * Qo'ng'iroq yozuvi (BE-15): `POST /calls/{id}/recording-link` → imzolangan havola (`/api/v1/call-recordings/…`, 20 daqiqa).
+ * Fayl API orqali blob bo'lib olinadi — production da API boshqa domenda, nisbiy havola sayt domeniga ketardi.
+ */
+export async function getCallRecordingUrl(callId: string, signal?: AbortSignal): Promise<string> {
+  const { data } = await httpClient.post<unknown>(`/calls/${encodeURIComponent(callId)}/recording-link`, {}, { signal, timeout: REQUEST_TIMEOUT.action });
+  const { url } = readDto<{ url: string }>(data, ['url']);
+  const { blob } = await fetchFile(apiPath(url), 'yozuv', { signal });
+  return URL.createObjectURL(blob);
 }
 
 /**
@@ -127,7 +156,7 @@ export async function getTransferOperators(signal?: AbortSignal): Promise<Transf
 
 
 /** Taklif: CSV eksport (faqat admin) — fon ishi, tayyor bo'lganda bildirishnoma keladi; har eksport audit jurnaliga. */
-export async function exportLeads(input: { filters: Record<string, string>; columns: readonly LeadExportColumn[]; phone: 'LAST4' | 'FULL' }): Promise<{ id: string; rows: number }> {
+export async function exportLeads(input: { filters: Record<string, string>; columns: readonly LeadExportColumn[]; phone: 'LAST4' | 'FULL' }): Promise<{ id: string; rows: number; file?: string | null }> {
   const { data } = await httpClient.post<unknown>('/admin/leads/export', input, { timeout: REQUEST_TIMEOUT.action });
-  return readDto<{ id: string; rows: number }>(data, ['id', 'rows']);
+  return readDto<{ id: string; rows: number; file?: string | null }>(data, ['id', 'rows']);
 }

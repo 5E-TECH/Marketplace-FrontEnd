@@ -70,6 +70,25 @@ test('qaytarish so‘rovi (`?return=1`): sababsiz — maydon xatosi; qayd etilga
   await expect(now(page)).toContainText('«Mijoz rangini yoqtirmadi, tovar ochilmagan»');
 });
 
+test('«Pul o‘tkazildi» ham qaytariladi (backend `LEAD_RETURNABLE`): `?return=1` oynasi ochiladi', async ({ page }) => {
+  await openCard(page, 'O-1140', '?return=1');
+  const dialog = page.getByTestId('order-return-dialog');
+  await expect(dialog).toContainText('L-1140 bo‘yicha qaytarish so‘rovi');
+  await page.keyboard.press('Escape');
+  await expect(now(page).getByRole('button', { name: 'Qaytarish so‘rovini qayd etish' })).toBeVisible();
+});
+
+test('SMS qayta yuborish: so‘rovga shablon kodi ketadi (sarlavha emas)', async ({ page }) => {
+  await openCard(page, 'O-1183');
+  await page.getByRole('button', { name: 'Qayta yuborish' }).first().click();
+  const dialog = page.getByTestId('order-sms-dialog');
+  await expect(dialog.getByRole('radio', { name: /Posilka yo‘lga chiqdi/ })).toBeChecked();
+  const sent = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/sms/resend'));
+  await dialog.getByRole('button', { name: 'Yuborish' }).click();
+  expect((await sent).postDataJSON()).toEqual({ template: 'order_in_transit' });
+  await expect(toast(page)).toContainText('«Posilka yo‘lga chiqdi»');
+});
+
 test('nizoli: belgilash — yozuv 1 yil saqlanadi; nizoni yopish', async ({ page }) => {
   await openCard(page, 'O-1183');
   await now(page).getByRole('button', { name: 'Nizoli deb belgilash' }).click();

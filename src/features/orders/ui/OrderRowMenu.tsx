@@ -6,6 +6,7 @@ import { cancelBlock, orderNumber } from '../lib/orderView';
 import type { OrderListItem } from '../model/orderTypes';
 import rowMenu from '../../../shared/ui/RowMenu/RowMenu.module.css';
 import styles from './OrderList.module.css';
+import { RETURNABLE } from '../lib/orderStatus';
 
 export type OrderAction = 'open' | 'lead' | 'listen' | 'return' | 'label' | 'cancel';
 
@@ -35,7 +36,7 @@ export function OrderRowMenu({ order, actions, onAction, compact = false }: Orde
     ...(has('open') ? [{ key: 'open', icon: <Eye aria-hidden />, label: t('ord.menu.open') }] : []),
     ...(has('lead') && order.leadId ? [{ key: 'lead', icon: <Inbox aria-hidden />, label: t('ord.menu.lead') }] : []),
     ...(has('listen') && order.leadId ? [{ key: 'listen', icon: <Headphones aria-hidden />, label: t('ord.menu.listen') }] : []),
-    ...(has('return') && order.status === 'DELIVERED' ? [{ key: 'return', icon: <Undo2 aria-hidden />, label: t('ord.menu.return') }] : []),
+    ...(has('return') && RETURNABLE.includes(order.status) ? [{ key: 'return', icon: <Undo2 aria-hidden />, label: t('ord.menu.return') }] : []),
     ...(has('label') && !NO_LABEL.has(order.status) ? [{ key: 'label', icon: <Printer aria-hidden />, label: t('ord.menu.label') }] : []),
     ...(has('cancel') ? [
       { type: 'divider' as const },

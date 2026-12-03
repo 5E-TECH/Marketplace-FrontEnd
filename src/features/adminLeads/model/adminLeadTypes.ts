@@ -88,6 +88,8 @@ export interface AdminLeadAttempt {
   /** Yozuv: bor (`READY` + `recordingUrl`), suhbatdan keyin (`AFTER_CALL`), yo'q (`NONE`). */
   recording: 'READY' | 'AFTER_CALL' | 'NONE' | null;
   recordingUrl?: string | null;
+  /** Backend (BE-15): qo'ng'iroq ID si — yozuv `POST /calls/{id}/recording-link` bilan ochiladi. */
+  callId?: string | null;
   // ── taklif (tinglash oynasi) ──
   /** Kim tugatdi: «Tugatdi — operator». */
   endedBy?: 'OPERATOR' | 'CUSTOMER' | null;

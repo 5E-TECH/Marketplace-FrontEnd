@@ -9,6 +9,7 @@ import { Dialog, DialogCancel, DialogPrimary } from '../../../shared/ui/Dialog/D
 import { useReleaseBookingMutation } from '../api/adminLeadsQueries';
 import type { AdminLeadCard } from '../model/adminLeadTypes';
 import styles from './LeadDialogs.module.css';
+import { leadNumber } from '../../../shared/lib/leadNumber';
 
 interface ReleaseDialogProps {
   lead: Pick<AdminLeadCard, 'id' | 'customerName' | 'bookedUntil' | 'operator'>;
@@ -43,7 +44,7 @@ export function ReleaseDialog({ lead, onClose }: ReleaseDialogProps) {
     if (!trimmed || release.isPending) return;
     release.mutate({ id: lead.id, reason: trimmed }, {
       onSuccess: () => {
-        notification.success({ title: t('alk.rl.done', { id: lead.id }), description: t('alk.rl.doneText'), placement: phone ? 'top' : 'bottomRight', duration: 5 });
+        notification.success({ title: t('alk.rl.done', { id: leadNumber(lead.id) }), description: t('alk.rl.doneText'), placement: phone ? 'top' : 'bottomRight', duration: 5 });
         onClose();
       },
       onError: (error) => notification.error({ title: t('alk.rl.error'), description: getApiErrorMessage(error), placement: phone ? 'top' : 'bottomRight' }),
@@ -73,7 +74,7 @@ export function ReleaseDialog({ lead, onClose }: ReleaseDialogProps) {
         <div className={styles.leads}>
           <ul>
             <li>
-              <span className={styles.leadName}><span className={styles.leadId}>{lead.id}</span><span>{lead.customerName}</span></span>
+              <span className={styles.leadName}><span className={styles.leadId}>{leadNumber(lead.id)}</span><span>{lead.customerName}</span></span>
               <span className={styles.leadState}>{t('alk.rl.row', { operator, left: left(lead.bookedUntil, now) })}</span>
             </li>
           </ul>

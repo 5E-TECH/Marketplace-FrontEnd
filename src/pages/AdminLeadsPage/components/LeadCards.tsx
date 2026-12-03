@@ -9,6 +9,7 @@ import { formatMoney } from '../../../shared/ui/MoneyText/formatMoney';
 import { StatusBadge } from '../../../shared/ui/StatusBadge/StatusBadge';
 import { statusKey } from '../../../shared/ui/StatusBadge/statusConfig';
 import styles from '../AdminLeadsPage.module.css';
+import { leadNumber } from '../../../shared/lib/leadNumber';
 
 interface LeadCardsProps {
   rows: readonly AdminLeadListItem[];
@@ -40,7 +41,7 @@ export function LeadCards({ rows, base, now, caption, selecting, selected, onSel
               {selecting ? (
                 <label className={styles.cardSelect}>
                   <span className={styles.checkHit}>
-                    <CheckBox aria-label={t('al.selectRow', { id: lead.id })} checked={selected.has(lead.id)} onChange={(event) => onSelect([lead.id], event.target.checked)} />
+                    <CheckBox aria-label={t('al.selectRow', { id: leadNumber(lead.id) })} checked={selected.has(lead.id)} onChange={(event) => onSelect([lead.id], event.target.checked)} />
                   </span>
                   {body}
                 </label>
@@ -48,7 +49,7 @@ export function LeadCards({ rows, base, now, caption, selecting, selected, onSel
                 <Link
                   className={styles.cardLink}
                   to={`${base}/${encodeURIComponent(lead.id)}`}
-                  aria-label={t('al.cardOpen', { id: lead.id, name: lead.customerName, status: t(statusKey('lead', lead.status)) })}
+                  aria-label={t('al.cardOpen', { id: leadNumber(lead.id), name: lead.customerName, status: t(statusKey('lead', lead.status)) })}
                 >
                   {body}
                 </Link>
@@ -73,7 +74,7 @@ function CardBody({ lead, now }: { lead: AdminLeadListItem; now: number }) {
   return (
     <span className={styles.cardBody}>
       <span className={styles.cardTop}>
-        <span className={styles.cardId}>{lead.id}</span>
+        <span className={styles.cardId}>{leadNumber(lead.id)}</span>
         <StatusBadge family="lead" code={lead.status} />
       </span>
       <span className={styles.cardName}>

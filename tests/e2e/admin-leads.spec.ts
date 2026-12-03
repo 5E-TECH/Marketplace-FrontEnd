@@ -145,15 +145,17 @@ test('qator menyusi: yopilgan lidni o‘tkazib bo‘lmaydi; «Rad etildi» — s
   await expect(page.getByRole('tab', { name: /^Rad etildi/ })).toContainText('0');
 });
 
-test('CSV eksport (faqat admin): ustunlar, telefon ko‘rinishi, fon ishi', async ({ page }) => {
+test('CSV eksport (faqat admin): ustunlar, telefon ko‘rinishi; 202 `file` havolasidan yuklab olinadi', async ({ page }) => {
   await openLeads(page, '?tab=CONFIRMED');
   await page.getByRole('button', { name: 'CSV eksport' }).click();
   const dialog = page.getByTestId('csv-dialog');
   await expect(dialog).toContainText('Joriy filtrlar: hamma vaqt · hamma holat');
   await expect(dialog.getByRole('checkbox', { name: 'sub1–sub5 va utm' })).not.toBeChecked();
   await expect(dialog.getByRole('radio', { name: /oxirgi 4 raqam/ })).toBeChecked();
+  const download = page.waitForEvent('download');
   await dialog.getByRole('button', { name: 'CSV yuklab olish' }).click();
-  await expect(toast(page)).toContainText('Eksport tayyorlanmoqda');
+  expect((await download).suggestedFilename()).toBe('lidlar_eksport.csv');
+  await expect(toast(page)).toContainText('CSV yuklab olindi');
   await expect(dialog).toHaveCount(0);
 });
 

@@ -11,6 +11,7 @@ import { formatMoney } from '../../../shared/ui/MoneyText/formatMoney';
 import { StatusBadge } from '../../../shared/ui/StatusBadge/StatusBadge';
 import rowMenu from '../../../shared/ui/RowMenu/RowMenu.module.css';
 import styles from '../AdminLeadsPage.module.css';
+import { leadNumber } from '../../../shared/lib/leadNumber';
 
 export type LeadRowAction = 'transfer' | 'reopen';
 
@@ -108,10 +109,10 @@ export function LeadsTable({ rows, base, admin, now, caption, phoneColumn, sort,
               <tr key={lead.id} data-testid="lead-row" data-fresh={fresh || undefined} data-selected={selected.has(lead.id) || undefined}>
                 <td className={styles.check}>
                   <label className={styles.checkHit}>
-                    <CheckBox aria-label={t('al.selectRow', { id: lead.id })} checked={selected.has(lead.id)} onChange={(event) => onSelect([lead.id], event.target.checked)} />
+                    <CheckBox aria-label={t('al.selectRow', { id: leadNumber(lead.id) })} checked={selected.has(lead.id)} onChange={(event) => onSelect([lead.id], event.target.checked)} />
                   </label>
                 </td>
-                <td className={styles.tabular}><Link className={styles.leadLink} to={`${base}/${encodeURIComponent(lead.id)}`}>{lead.id}</Link></td>
+                <td className={styles.tabular}><Link className={styles.leadLink} to={`${base}/${encodeURIComponent(lead.id)}`}>{leadNumber(lead.id)}</Link></td>
                 <td>
                   <span className={styles.person}>
                     <span>{lead.customerName}</span>
@@ -147,7 +148,7 @@ export function LeadsTable({ rows, base, admin, now, caption, phoneColumn, sort,
 function RowMenu({ lead, base, admin, onAction }: { lead: AdminLeadListItem; base: string; admin: boolean; onAction: (action: LeadRowAction, lead: AdminLeadListItem) => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const label = t('al.rowActions', { id: lead.id });
+  const label = t('al.rowActions', { id: leadNumber(lead.id) });
   const block = transferBlock(lead);
   const noCalls = !lead.attemptsCount;
   // «Rad etildi» — 3 kun ichida faqat admin qayta ochadi (TZ 5-bo'lim 10-qoida).

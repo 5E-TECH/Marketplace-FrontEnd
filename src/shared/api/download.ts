@@ -109,3 +109,11 @@ export async function downloadFile(
   saveBlob(blob, fileName);
   return { fileName, size: blob.size };
 }
+
+/**
+ * Backend 202 javobidagi tayyor fayl havolasi (`file: "/api/v1/admin/leads/exports/<token>"`, vaqtli, shu admin uchun):
+ * `/api/v1` qismi olib tashlanib API mijozi orqali — production da API boshqa domenda.
+ */
+export function apiPath(url: string): string {
+  return url.replace(/^(https?:\/\/[^/]+)?\/api\/v1(?=\/)/, '');
+}

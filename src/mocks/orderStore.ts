@@ -413,7 +413,7 @@ export function orderDetail(order: MockOrder, role: string): OrderDetail {
       codAmount: total(order),
       elchiShipmentId: order.track ? order.track.slice(2, 8) : null,
       trackingUrl: order.track ? `https://elchi.uz/track/${order.track}` : null,
-      items: [{ productId: order.product.id, productName: order.product.name, quantity: order.quantity, unitPrice: order.unitPrice, lineTotal: order.unitPrice * order.quantity, priceSnapshot: { weightGrams: order.product.weightGrams, basePrice: 140_000, recommendedPrice: 251_000, approvedPrice: 262_000, markup: 0, affiliateFee: 65_000, callCenterFee: 12_000, hiddenDelivery: 10_000, platformService: 34_000 } }],
+      items: [{ productId: order.product.id, productName: order.product.name, quantity: order.quantity, unitPrice: order.unitPrice, lineTotal: order.unitPrice * order.quantity, priceSnapshot: { weightGrams: order.product.weightGrams, basePrice: 140_000, recommendedPrice: 262_000, approvedPrice: 262_000, markup: 0, affiliateFee: 65_000, callCenterFee: 12_000, hiddenDelivery: 11_000, platformService: 34_000 } }],
     }],
     lead: {
       source: 'LANDING',
@@ -428,7 +428,8 @@ export function orderDetail(order: MockOrder, role: string): OrderDetail {
       deliveryMode: order.deliveryMode,
       deliveryShown: order.deliveryFee,
       deliveryCost: order.whereDeliver === 'ADDRESS' ? 60_000 : 40_000,
-      deliveryEmbedded: 10_000,
+      // Backend ma'nosi (PR 169): narxga qo'shilgan qism (= `pricing.priceAdd`), `priceSnapshot.recommendedPrice` — shu rejimdagi.
+      deliveryEmbedded: 11_000,
       weightGrams: order.product.weightGrams * order.quantity,
       codAmount: total(order),
       confirmedBy: order.confirmedBy.id,
@@ -450,7 +451,10 @@ export function orderDetail(order: MockOrder, role: string): OrderDetail {
     confirmedByActor: { name: order.confirmedBy.name, at: order.confirmedBy.at },
     pricing: {
       salePrice: order.unitPrice,
+      approvedPrice: order.unitPrice,
+      markup: 0,
       recommendedPrice: 251_000,
+      recommendedModePrice: 262_000,
       approvedAt: ago(10_000),
       deliveryMode: order.deliveryMode,
       hiddenDelivery: 10_000,
@@ -479,9 +483,9 @@ export function orderDetail(order: MockOrder, role: string): OrderDetail {
       ...(order.status === 'DELIVERED' ? [journal(null, 'Pul o‘tkazmasi', 'bugungi o‘tkazma kelmagan', 'PENDING')] : []),
     ] : [],
     sms: [
-      journal(order.createdAt, 'Buyurtma tasdiqlandi', `jami ${money(total(order))} · ${place.districtName} ${order.whereDeliver === 'ADDRESS' ? 'eshikkacha' : 'markazigacha'}`, 'SENT'),
-      ...(transitAt ? [journal(transitAt, 'Posilka yo‘lga chiqdi', `trek ${order.track ?? ''}`, 'SENT')] : []),
-      ...(order.status === 'CANCELLED' ? [journal(order.cancel?.at ?? null, 'Buyurtma bekor qilindi', null, 'SENT')] : []),
+      { ...journal(order.createdAt, 'Buyurtma tasdiqlandi', `jami ${money(total(order))} · ${place.districtName} ${order.whereDeliver === 'ADDRESS' ? 'eshikkacha' : 'markazigacha'}`, 'SENT'), template: 'order_confirmed' },
+      ...(transitAt ? [{ ...journal(transitAt, 'Posilka yo‘lga chiqdi', `trek ${order.track ?? ''}`, 'SENT'), template: 'order_in_transit' }] : []),
+      ...(order.status === 'CANCELLED' ? [{ ...journal(order.cancel?.at ?? null, 'Buyurtma bekor qilindi', null, 'SENT'), template: 'order_cancelled' }] : []),
     ],
     picking: ORDER_PATH.indexOf(order.status) >= 1 || AT_ELCHI.includes(order.status) ? {
       by: order.picker, wave: 'to‘lqin', from: order.history[1]?.createdAt ?? null, to: packedAt, scanned: pastPicking ? 1 : 0, total: order.quantity,
