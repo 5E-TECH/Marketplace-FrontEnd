@@ -252,8 +252,9 @@ export interface PriceQueueItem {
   productId: string;
   name: string;
   shopName: string | null;
-  basePrice: number;
-  recommended: number;
+  /** Bazaviy narx, og'irlik yoki sozlama yo'q — backend tavsiyani hisoblamaydi (null); navbatda «—». */
+  basePrice: number | null;
+  recommended: number | null;
   deliveryMode: DeliveryMode;
   /** Narx navbatiga tushgan vaqt (yuborilgan yoki asos o'zgargan). */
   queuedAt: string;

@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { getResponse } from 'msw';
+import { handlers } from '../../src/mocks/handlers';
 import { db } from '../../src/mocks/db';
 import { openStaffLogin } from './support/auth';
 import { installMockApi } from './support/mockApi';
@@ -185,9 +187,31 @@ test('mahsulot kartasi «Narx» yorlig‘i: kalkulyator, tasdiqdan keyin «Narxn
   await expect(page.getByTestId('price-tab').getByTestId('price-calculation')).toBeVisible();
   await approve(page).click();
   await expect(page.getByTestId('price-outcome')).toContainText('Narx tasdiqlandi: 262 000 so‘m');
+  // Qayta ochilganda ham — joriy tasdiqlangan narx (forma emas), kim/qachon audit dan; o'sha narx qayta tasdiqlanmaydi.
+  await page.reload();
+  await expect(page.getByTestId('price-outcome')).toContainText('Narx tasdiqlandi: 262 000 so‘m');
+  await expect(page.getByTestId('price-outcome')).toContainText(/Nodira K\., \d{2}\.\d{2}\.\d{4}/);
+  await expect(approve(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Narxni o‘zgartirish' }).click();
   await expect(decision(page)).toBeVisible();
   await expect(priceInput(page)).toHaveValue(money('262 000'));
+});
+
+test('bazaviy narxi yo‘q: navbatda «—», hisob rad etilsa (400) — sabab va karta havolasi, «tizim javob bermadi» emas', async ({ page }) => {
+  await page.route('**/api/v1/admin/moderation/prices*', async (route) => {
+    const mocked = await getResponse(handlers, new Request(route.request().url(), { headers: await route.request().allHeaders() }));
+    const body = (await mocked?.json()) as { data: { items: Array<Record<string, unknown>> } };
+    body.data.items = body.data.items.map((item, index) => (index === 0 ? { ...item, basePrice: null, recommended: null } : item));
+    await route.fulfill({ json: body });
+  });
+  await page.route('**/api/v1/admin/products/511/pricing*', (route) => route.fulfill({ status: 400, json: { statusCode: 400, message: 'Narx hisoblash uchun bazaviy narx va og‘irlik kerak (BE-07)', errorCode: 'VALIDATION_ERROR' } }));
+  await openPrices(page);
+  await expect(page.getByTestId('price-queue').getByRole('link').first()).toContainText('— → —');
+  const blocked = page.getByTestId('price-blocked');
+  await expect(blocked).toContainText('Narxni hisoblab bo‘lmaydi');
+  await expect(blocked).toContainText('Narx hisoblash uchun bazaviy narx va og‘irlik kerak (BE-07)');
+  await expect(blocked.getByRole('link', { name: 'Mahsulot kartasini ochish' })).toHaveAttribute('href', '/admin/products/511');
+  await expect(page.getByTestId('load-error')).toHaveCount(0);
 });
 
 test('telefon: navbat ro‘yxati → mahsulot sahifasi, amallar pastki panelda, «orqaga» — narx navbatiga', async ({ page }) => {

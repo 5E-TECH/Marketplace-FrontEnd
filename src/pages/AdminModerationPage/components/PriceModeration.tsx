@@ -15,6 +15,9 @@ import { RefreshStatus } from './ModerationQueue';
 import styles from '../AdminModerationPage.module.css';
 import own from './PriceModeration.module.css';
 
+/** Navbat: bazaviy narx yoki tavsiya null (hisoblanmagan) — «0» emas, «—». */
+const moneyOrDash = (value: number | null) => (value === null ? '—' : formatMoney(value));
+
 const POLL_MS = 60_000;
 
 interface PriceModerationProps {
@@ -73,7 +76,7 @@ export function PriceModeration({ phone, routeId, tabs, bannedLink }: PriceModer
   const status = <RefreshStatus updatedAt={queue.dataUpdatedAt} onRefresh={refresh} refreshing={queue.isFetching} />;
   const priceLine = (item: PriceQueueItem) => (
     <span className={own.priceLine}>
-      <span>{formatMoney(item.basePrice)}</span> → <strong>{formatMoney(item.recommended)}</strong>
+      <span>{moneyOrDash(item.basePrice)}</span> → <strong>{moneyOrDash(item.recommended)}</strong>
     </span>
   );
 
@@ -148,7 +151,7 @@ export function PriceModeration({ phone, routeId, tabs, bannedLink }: PriceModer
                           <span>
                             <span>{item.name}</span>
                             <span>{item.shopName ?? '—'}</span>
-                            <span className={own.phonePrice}>{formatMoney(item.basePrice)} → <strong>{t('anarx.sum', { amount: formatMoney(item.recommended) })}</strong></span>
+                            <span className={own.phonePrice}>{moneyOrDash(item.basePrice)} → <strong>{item.recommended === null ? '—' : t('anarx.sum', { amount: formatMoney(item.recommended) })}</strong></span>
                           </span>
                           <ChevronRight aria-hidden />
                         </Link>

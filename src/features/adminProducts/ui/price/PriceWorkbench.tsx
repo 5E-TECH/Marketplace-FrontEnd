@@ -1,8 +1,9 @@
 import { App, Button } from 'antd';
 import { Ban, CircleCheck, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../../../app/store/hooks';
-import { getApiErrorMessage } from '../../../../shared/api/apiError';
+import { getApiErrorMessage, isClientRejection } from '../../../../shared/api/apiError';
 import type { TranslationKey } from '../../../../shared/i18n/translations';
 import { useTranslation } from '../../../../shared/i18n/useTranslation';
 import { shortPersonName } from '../../../../shared/lib/personName';
@@ -16,6 +17,7 @@ import {
   useDecidePriceMutation,
   useDeliveryModeMutation,
   useMarketCheckMutation,
+  useProductAuditQuery,
   useProductPricingQuery,
   useRejectProductMutation,
 } from '../../api/adminProductsQueries';
@@ -75,6 +77,9 @@ export function PriceWorkbench({ product, phone, next = null, onDecisionStart, o
   const [reasonTouched, setReasonTouched] = useState(false);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [outcome, setOutcome] = useState<PriceOutcome | null>(initialOutcome);
+  /** Mahsulot kartasi: joriy tasdiqlangan narx ustida «Narxni o'zgartirish» bosildi — forma ochiq. */
+  const [changing, setChanging] = useState(false);
+  const audit = useProductAuditQuery(allowChange ? product.id : undefined);
 
   const base = useProductPricingQuery(product.id, feeDraft === null ? {} : { affiliateFee: feeDraft });
   const pricing = base.data;
@@ -179,6 +184,23 @@ export function PriceWorkbench({ product, phone, next = null, onDecisionStart, o
   });
 
   if (base.isError && !pricing) {
+    // Server hisoblashni rad etdi (masalan, «Narx hisoblash uchun bazaviy narx va og‘irlik kerak»): «tizim javob bermadi» va
+    // avtomatik qayta urinish emas — sababi va keyingi qadam (mahsulot kartasida to'ldirish).
+    if (isClientRejection(base.error)) {
+      return (
+        <div className={styles.loading}>
+          <section className={styles.doneBox} data-tone="orange" role="alert" data-testid="price-blocked">
+            <TriangleAlert aria-hidden />
+            <div>
+              <p className={styles.doneTitle}>{t('anarx.blocked.title')}</p>
+              <p>{getApiErrorMessage(base.error)}</p>
+              <p className={styles.note}>{t('anarx.blocked.hint')}</p>
+              {allowChange ? null : <Link to={`/admin/products/${encodeURIComponent(product.id)}`}>{t('anarx.blocked.open')}</Link>}
+            </div>
+          </section>
+        </div>
+      );
+    }
     return <div className={styles.loading}><LoadError error={base.error} onRetry={() => void base.refetch()} title={t('anarx.loadError')} /></div>;
   }
   if (!pricing) {
@@ -191,9 +213,28 @@ export function PriceWorkbench({ product, phone, next = null, onDecisionStart, o
     );
   }
 
-  const audit = <div className={styles.audit}><ProductAudit productId={product.id} phone={phone} /></div>;
+  const auditBlock = <div className={styles.audit}><ProductAudit productId={product.id} phone={phone} /></div>;
 
-  if (outcome) {
+  // Kartada narx allaqachon tasdiqlangan va amalda (`approvalCurrent`) — sahifa qayta ochilganda ham tasdiqlash formasi emas,
+  // natija va «Narxni o'zgartirish» (aks holda o'sha narx qayta tasdiqlanib, ortiqcha qaror yoziladi). Kim/qachon — oxirgi
+  // `price.decision` audit yozuvidan.
+  const lastDecision = [...(audit.data ?? [])].reverse().find((entry) => entry.action === 'price.decision');
+  const current: PriceOutcome | null = allowChange && !changing && pricing.approvalCurrent && pricing.approvedPrice !== null && pricing.priceStatus
+    ? {
+      kind: 'approved',
+      price: pricing.approvedPrice,
+      status: pricing.priceStatus,
+      mode: pricing.params.deliveryMode,
+      total: pricing.approvedPrice + pricing.calculation.delivery.visibleCenter,
+      reason: typeof lastDecision?.meta.reason === 'string' && lastDecision.meta.reason.trim() ? lastDecision.meta.reason : null,
+      by: lastDecision?.actorName ? shortPersonName(lastDecision.actorName) : '',
+      at: lastDecision?.at ?? '',
+    }
+    : null;
+  const shown = outcome ?? current;
+
+  if (shown) {
+    const outcome = shown;
     const approved = outcome.kind === 'approved';
     const tone = approved ? (outcome.status === 'ORANGE' ? 'orange' : undefined) : 'danger';
     return (
@@ -207,7 +248,7 @@ export function PriceWorkbench({ product, phone, next = null, onDecisionStart, o
                   <p className={styles.doneTitle}>{t('anarx.done.approved', { price: formatMoney(outcome.price) })} <StatusBadge family="price" code={outcome.status} /></p>
                   <p>{t('anarx.done.modeLine', { mode: t(`anarx.mode.${outcome.mode}` as TranslationKey), total: formatMoney(outcome.total) })}</p>
                   {outcome.reason ? <p>{t('anarx.done.reason', { reason: outcome.reason })}</p> : null}
-                  <p className={styles.note}>{t(outcome.status === 'ORANGE' ? 'anarx.done.byOrange' : 'anarx.done.by', { name: outcome.by, at: formatStamp(outcome.at) })}</p>
+                  {outcome.at ? <p className={styles.note}>{t(outcome.status === 'ORANGE' ? 'anarx.done.byOrange' : 'anarx.done.by', { name: outcome.by || '—', at: formatStamp(outcome.at) })}</p> : null}
                 </>
               ) : (
                 <>
@@ -220,11 +261,11 @@ export function PriceWorkbench({ product, phone, next = null, onDecisionStart, o
           {next || (allowChange && approved) ? (
             <div className={styles.doneActions}>
               {next ? <button type="button" className={styles.primary} onClick={next.open}>{t('anarx.done.next', { name: next.name })}</button> : null}
-              {allowChange && approved ? <button type="button" className={styles.secondaryButton} onClick={() => { cancel(); setOutcome(null); }}>{t('anarx.done.change')}</button> : null}
+              {allowChange && approved ? <button type="button" className={styles.secondaryButton} onClick={() => { cancel(); setOutcome(null); setChanging(true); }}>{t('anarx.done.change')}</button> : null}
             </div>
           ) : null}
         </section>
-        {audit}
+        {auditBlock}
       </div>
     );
   }
@@ -266,7 +307,7 @@ export function PriceWorkbench({ product, phone, next = null, onDecisionStart, o
           onCancel={cancel}
         />
       </div>
-      {audit}
+      {auditBlock}
 
       {phone ? (
         <PageActionBar>

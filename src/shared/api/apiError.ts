@@ -162,6 +162,16 @@ export function isTimeoutError(error: unknown): boolean {
 }
 
 /**
+ * Server so'rovni rad etdi (4xx: validatsiya, ruxsat, topilmadi) — qayta urinish yordam bermaydi, serverning sababi
+ * ko'rsatiladi. 401 (sessiya), 408 (kutish) va 429 (cheklov) — bu yerga kirmaydi.
+ */
+export function isClientRejection(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) return false;
+  const status = error.response?.status;
+  return status !== undefined && status >= 400 && status < 500 && status !== 401 && status !== 408 && status !== 429;
+}
+
+/**
  * Sessiya tugadi (401): tokenni yangilab bo'lmadi — «Sessiya tugadi» yoki «Hisobingiz bloklandi» oynasi buni o'zi
  * ko'rsatadi, shuning uchun amalning alohida xato xabari chiqarilmaydi (FE-15, real backend: rol yoki blok).
  */
