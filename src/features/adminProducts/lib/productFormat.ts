@@ -50,7 +50,10 @@ export function auditChange(entry: ProductAuditEntry, t: Translate): string {
     case 'creative.create':
     case 'creative.delete': {
       const type = meta.type === 'VIDEO' || meta.type === 'IMAGE' ? t(`audit.creative.${meta.type}`) : '—';
-      return t(entry.action === 'creative.create' ? 'audit.creative.create' : 'audit.creative.delete', { type });
+      if (entry.action === 'creative.create') return t('audit.creative.create', { type });
+      // O'chirish sababi majburiy (backend PR 169: `meta.reason`) — audit jadvalida ko'rinadi.
+      const reason = text(meta.reason).trim();
+      return reason ? t('audit.creative.deleteReason', { type, reason }) : t('audit.creative.delete', { type });
     }
     case 'offer.content': return t('audit.offer.content');
     default: return entry.action;

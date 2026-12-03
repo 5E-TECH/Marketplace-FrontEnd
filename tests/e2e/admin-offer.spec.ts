@@ -143,6 +143,9 @@ test('yagona videoni o‘chirish — ogohlantirish, offer yopiladi; «Kreativlar
   await dialog.getByRole('button', { name: 'O‘chirish' }).click();
   await expect(page.getByText('Kreativ o‘chirildi')).toBeVisible();
   expect(db.productAudit.find((entry) => entry.entityId === '505' && entry.action === 'creative.delete')?.meta).toMatchObject({ reason: 'Video eskirgan' });
+  // Audit yorlig'ida o'chirish sababi (backend `meta.reason`).
+  await page.getByRole('tab', { name: 'Audit' }).click();
+  await expect(page.getByText('Kreativ o‘chirildi: video · sabab: «Video eskirgan»')).toBeVisible();
   await page.getByRole('tab', { name: 'Offer' }).click();
   await expect(status(page)).toContainText('Ochilmaydi');
 });

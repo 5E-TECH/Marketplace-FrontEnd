@@ -200,6 +200,7 @@ export function useDeleteCreativeMutation() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: deleteCreative,
-    onSuccess: (_, { productId }) => client.invalidateQueries({ queryKey: adminProductKeys.product(productId) }),
+    // Xato bo'lsa ham (masalan, kutish tugadi) server o'chirgan bo'lishi mumkin — ro'yxat serverdan qayta olinadi.
+    onSettled: (_, __, { productId }) => client.invalidateQueries({ queryKey: adminProductKeys.product(productId) }),
   });
 }

@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { getResponse } from 'msw';
+import { handlers } from '../../src/mocks/handlers';
 import { db } from '../../src/mocks/db';
 import { openStaffLogin } from './support/auth';
 import { installMockApi } from './support/mockApi';
@@ -59,6 +61,21 @@ test('filtrlar: yorliq, qidiruv, kanal va «Qoldiq 0» URL da saqlanadi', async 
   await page.getByRole('button', { name: /Qoldiq 0/ }).click();
   await page.getByLabel('Kanal').selectOption('site');
   await expect(page.getByTestId('products-empty')).toBeVisible();
+});
+
+test('servis javob bermadi (`unavailable`): «postavka yo‘q» emas — «olinmadi»', async ({ page }) => {
+  // Mock javobi (MSW handlerlari) olinib, ombor javob bermagandek o'zgartiriladi: `stock: null` + `unavailable: ['stock']`.
+  await page.route('**/api/v1/admin/products?*', async (route) => {
+    const mocked = await getResponse(handlers, new Request(route.request().url(), { headers: await route.request().allHeaders() }));
+    const body = (await mocked?.json()) as { data: { items: Array<Record<string, unknown>> } & Record<string, unknown> };
+    body.data.unavailable = ['stock'];
+    body.data.items = body.data.items.map((item) => ({ ...item, stock: null }));
+    await route.fulfill({ json: body });
+  });
+  await openProducts(page);
+  await expect(row(page, 'Simsiz quloqchinlar')).toContainText('olinmadi');
+  await expect(row(page, 'Simsiz quloqchinlar')).not.toContainText('postavka yo‘q');
+  await expect(row(page, 'Simsiz quloqchinlar').getByTitle('Servis javob bermadi — sahifani birozdan keyin yangilang')).toBeVisible();
 });
 
 test('qator menyusi: sotuvchi sifatida ko‘rish — karta va nega katalogda ko‘rinmasligi', async ({ page }) => {
