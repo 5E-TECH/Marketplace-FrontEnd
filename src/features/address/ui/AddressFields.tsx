@@ -26,16 +26,18 @@ interface AddressFieldsProps {
   children?: ReactNode;
   /** Zich forma (operator buyurtma formasi): maydon matni 15/22. */
   dense?: boolean;
+  /** Sarlavha faqat ekran o'quvchiga (admin «Manzilni tuzatish» oynasi — oyna sarlavhasi bor, dizaynda «Manzil» yo'q). */
+  titleHidden?: boolean;
 }
 
 /**
  * Manzil vidjeti (DZ-12, komponentlar-E §20): viloyat → tuman kaskadi `/regions/tree` dan (kalit SOATO),
  * ko'cha/uy (majburiy) va xonadon/mo'ljal (ixtiyoriy). Viloyat almashsa tuman tozalanadi; tuman viloyat
- * tanlanmaguncha yopiq. Operator formasi (FE-09) va admin buyurtma kartasi (FE-26) — shu bitta vidjet.
+ * tanlanmaguncha yopiq. Operator formasi (FE-09) va admin buyurtma kartasidagi «Manzilni tuzatish» (FE-26) — shu bitta vidjet.
  */
 const REQUIRED_TEXT = { region: 'address.regionRequired', district: 'address.districtRequired', street: 'address.streetRequired' } as const;
 
-export function AddressFields({ value, onChange, original, editedBefore = false, withStreet = true, showRequired = false, errors: serverErrors, children, dense = false }: AddressFieldsProps) {
+export function AddressFields({ value, onChange, original, editedBefore = false, withStreet = true, showRequired = false, errors: serverErrors, children, dense = false, titleHidden = false }: AddressFieldsProps) {
   const { t } = useTranslation();
   const missing = showRequired ? missingAddressFields(value, withStreet) : [];
   const errors: Partial<Record<AddressField, string>> = {
@@ -89,7 +91,7 @@ export function AddressFields({ value, onChange, original, editedBefore = false,
 
   return (
     <div className={styles.address} role="group" aria-labelledby={ids.title} data-dense={dense || undefined}>
-      <div className={styles.head}>
+      <div className={styles.head} data-hidden={titleHidden || undefined}>
         <h3 id={ids.title} className={styles.title}>{t('address.title')}</h3>
         {original ? (
           <span className={styles.chip} data-tone={edited ? 'warning' : undefined} data-testid="address-provenance">

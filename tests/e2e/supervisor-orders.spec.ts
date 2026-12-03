@@ -72,7 +72,8 @@ test('so‘rov bo‘yicha manzilni o‘zgartirish: tuman va izoh oldindan to‘l
   await openOrders(page);
   await requests(page).nth(1).getByRole('button', { name: 'Manzilni o‘zgartirish' }).click();
   const dialog = page.getByTestId('order-address-dialog');
-  await expect(dialog.getByLabel('Tuman yoki shahar')).toHaveValue('1733230');
+  await expect(dialog.getByLabel('Viloyat')).toHaveValue('1733');
+  await expect(dialog.getByLabel('Tuman / shahar')).toHaveValue('1733230');
   await expect(dialog.getByLabel(/Izoh/)).toHaveValue(/Mijoz so‘rovi bo‘yicha \(saytdan, \d\d:\d\d\)/);
   await expect(dialog).toContainText('hali chop etilmagan — yangi manzil bilan chiqadi');
   await dialog.getByRole('button', { name: 'Saqlash' }).click();

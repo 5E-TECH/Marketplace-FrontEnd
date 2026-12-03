@@ -1,8 +1,10 @@
 import { App } from 'antd';
-import { ChevronDown, CircleAlert, CircleCheck, Flag, ImagePlus, Info, Lock, MapPin, MessageSquare, RefreshCw, Send, Undo2, X } from 'lucide-react';
+import { ChevronDown, CircleAlert, CircleCheck, Flag, ImagePlus, Info, Lock, MessageSquare, Pencil, RefreshCw, Send, Undo2, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { useAdminLeadQuery } from '../../adminLeads/api/adminLeadsQueries';
 import { useRegionTree } from '../../address/api/regionsQueries';
+import { EMPTY_ADDRESS, type AddressValue } from '../../address/lib/addressValue';
+import { AddressFields } from '../../address/ui/AddressFields';
 import { getApiErrorMessage } from '../../../shared/api/apiError';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { dayTime, shortTime } from '../../../shared/lib/dayTime';
@@ -80,8 +82,9 @@ function PendingSelect({ label, value, hint }: { label: string; value: string; h
   );
 }
 
-const Facts = ({ rows }: { rows: ReadonlyArray<[string, ReactNode, ReactNode?]> }) => (
-  <dl className={styles.facts}>
+/** Faktlar: chiziqli jadval; `split` — telefon oynasida nom chapda, qiymat o'ngda, chiziqsiz (admin-buyurtma-karta.holatlar). */
+const Facts = ({ rows, split = false }: { rows: ReadonlyArray<[string, ReactNode, ReactNode?]>; split?: boolean }) => (
+  <dl className={styles.facts} data-split={split || undefined}>
     {rows.map(([label, value, note]) => <div key={label}><dt>{label}</dt><dd>{value}{note ? <span className={styles.note}>{note}</span> : null}</dd></div>)}
   </dl>
 );
@@ -306,20 +309,23 @@ export function ResendDialog({ order, onClose }: CardDialogProps) {
 // ── Manzilni tuzatish ───────────────────────────────────────────────────────
 
 /**
- * Manzil Elchi'ga topshirilgunga qadar tuzatiladi (taklif `PATCH /admin/orders/{id}/address`): viloyat, tuman,
- * yetkazish turi, izoh majburiy. Yetkazish narxi o'zgaradi; narx qatorlari muhrlangan.
+ * Manzil Elchi'ga topshirilgunga qadar tuzatiladi (taklif `PATCH /admin/orders/{id}/address`): viloyat → tuman —
+ * umumiy manzil vidjeti (DZ-12, ko'cha/uy va «Mijoz yozgan» belgisisiz), yetkazish turi, izoh majburiy.
+ * Yetkazish narxi o'zgaradi; narx qatorlari muhrlangan. Dizayn: admin-buyurtma-karta.holatlar «Manzilni tuzatish».
  */
 export function AddressDialog({ order, request = null, onClose, onDone }: CardDialogProps & { request?: CustomerRequestRow | null; onDone?: () => void }) {
   const { t } = useTranslation();
   const toast = useToast();
   const save = useChangeAddressMutation();
   const regions = useRegionTree().data ?? [];
-  const regionId = useId();
-  const districtId = useId();
-  const districtErrorId = useId();
+  const whereId = useId();
+  const phone = useMediaQuery('(max-width: 767.98px)');
   // Mijoz so'rovi bo'yicha — so'ralgan tuman va yetkazish turi oldindan tanlangan, izoh — so'rov manbai bilan.
-  const [regionSoato, setRegion] = useState(request?.regionSoato ?? order.lead?.regionSoato ?? '');
-  const [districtSoato, setDistrict] = useState(request?.districtSoato ?? order.lead?.districtSoato ?? '');
+  const [address, setAddress] = useState<AddressValue>(() => ({
+    ...EMPTY_ADDRESS,
+    regionSoato: request?.regionSoato ?? order.lead?.regionSoato ?? null,
+    districtSoato: request?.districtSoato ?? order.lead?.districtSoato ?? null,
+  }));
   const [where, setWhere] = useState(request?.whereDeliver ?? order.lead?.whereDeliver ?? 'CENTER');
   const [text, setText] = useState(request ? t('ordc.ad.fromRequest', { time: shortTime(request.createdAt) }) : '');
   const [tried, setTried] = useState(false);
@@ -327,18 +333,18 @@ export function AddressDialog({ order, request = null, onClose, onDone }: CardDi
   const pricing = order.pricing ?? null;
   const fee = (value: 'CENTER' | 'ADDRESS') => (value === 'ADDRESS' ? pricing?.visibleAddress : pricing?.visibleCenter) ?? order.deliveryFee;
   const tariff = (value: 'CENTER' | 'ADDRESS') => (value === 'ADDRESS' ? 60_000 : 40_000);
-  const districts = regions.find((region) => region.satoCode === regionSoato)?.districts ?? [];
   const goods = order.totalAmount - order.deliveryFee;
   const currentWhere = order.lead?.whereDeliver ?? 'CENTER';
   const trimmed = text.trim();
+  const { regionSoato, districtSoato } = address;
   const changed = !districtSoato || districtSoato !== order.lead?.districtSoato || where !== currentWhere;
 
   const submit = () => {
     setTried(true);
-    if (!trimmed || !districtSoato) return;
+    if (!trimmed || !regionSoato || !districtSoato) return;
     save.mutate({ id: order.id, regionSoato, districtSoato, addressLine: order.customer?.addressLine ?? '', whereDeliver: where, reason: trimmed }, {
       onSuccess: () => {
-        const district = districts.find((item) => item.satoCode === districtSoato)?.name ?? '';
+        const district = regions.find((item) => item.satoCode === regionSoato)?.districts.find((item) => item.satoCode === districtSoato)?.name ?? '';
         if (request) toast.success(t('ordc.ad.doneRequestTitle', { id: number }), t('ordc.ad.doneRequest', { place: district, where: t(`opw.whereDeliver.${where}`), total: formatMoney(goods + fee(where)) }));
         else toast.success(t('ordc.ad.done'), t('ordc.ad.doneText', { id: number }));
         onDone?.();
@@ -353,7 +359,7 @@ export function AddressDialog({ order, request = null, onClose, onDone }: CardDi
       open
       title={t('ordc.ad.title', { id: number })}
       description={[order.buyerName, t(`status.order.${order.status}`), order.statusDetail].filter(Boolean).join(' · ')}
-      icon={<MapPin />}
+      icon={<Pencil />}
       locked={save.isPending}
       onClose={onClose}
       testId="order-address-dialog"
@@ -365,46 +371,35 @@ export function AddressDialog({ order, request = null, onClose, onDone }: CardDi
       )}
     >
       <div className={styles.body}>
-        <p className={styles.hint}>
-          <Info aria-hidden />
-          {request
-            ? t('ordc.ad.hintRequest', { when: dayTime(request.createdAt, t, undefined, true), wanted: `${request.districtName ?? '—'}, ${request.whereDeliver ? t(`opw.whereDeliver.${request.whereDeliver}`) : '—'}`, place: [order.customer?.regionName, order.customer?.districtName].filter(Boolean).join(', '), where: t(`opw.whereDeliver.${currentWhere}`) })
-            : t('ordc.ad.hint', { place: [order.customer?.regionName, order.customer?.districtName].filter(Boolean).join(', '), where: t(`opw.whereDeliver.${currentWhere}`) })}
-        </p>
-        <div className={styles.row}>
-          <div>
-            <div className={styles.labelRow}><label htmlFor={regionId}>{t('ordc.ad.region')}</label></div>
-            <span className={styles.select} data-active>
-              <select id={regionId} value={regionSoato} onChange={(event) => { setRegion(event.target.value); setDistrict(''); }}>
-                {regions.map((region) => <option key={region.satoCode} value={region.satoCode}>{region.name}</option>)}
-              </select>
-              <ChevronDown aria-hidden />
-            </span>
-          </div>
-          <div>
-            <div className={styles.labelRow}><label htmlFor={districtId}>{t('ordc.ad.district')}</label></div>
-            <span className={styles.select} data-active>
-              <select id={districtId} value={districtSoato} aria-invalid={tried && !districtSoato ? true : undefined} aria-describedby={tried && !districtSoato ? districtErrorId : undefined} onChange={(event) => setDistrict(event.target.value)}>
-                <option value="" disabled>{t('ordc.ad.pick')}</option>
-                {districts.map((district) => <option key={district.satoCode} value={district.satoCode}>{district.name}</option>)}
-              </select>
-              <ChevronDown aria-hidden />
-            </span>
-            {tried && !districtSoato ? <p id={districtErrorId} className={styles.error}><CircleAlert aria-hidden />{t('ordc.ad.districtError')}</p> : null}
-          </div>
+        <div className={styles.box}>
+          <p className={styles.boxText}>
+            {request
+              ? t('ordc.ad.hintRequest', { when: dayTime(request.createdAt, t, undefined, true), wanted: `${request.districtName ?? '—'}, ${request.whereDeliver ? t(`opw.whereDeliver.${request.whereDeliver}`) : '—'}`, place: [order.customer?.regionName, order.customer?.districtName].filter(Boolean).join(', '), where: t(`opw.whereDeliver.${currentWhere}`) })
+              : t('ordc.ad.hint', { place: [order.customer?.regionName, order.customer?.districtName].filter(Boolean).join(', '), where: t(`opw.whereDeliver.${currentWhere}`) })}
+          </p>
         </div>
-        <div className={styles.choices} role="radiogroup" aria-label={t('ordc.c.where')}>
-          {(['CENTER', 'ADDRESS'] as const).map((value) => (
-            <button key={value} type="button" role="radio" aria-checked={where === value} className={styles.choice} onClick={() => setWhere(value)}>
-              {t('ordc.ad.option', { where: t(`ord.where.${value}`), fee: formatMoney(fee(value)) })}
-            </button>
-          ))}
-        </div>
+        <AddressFields value={address} onChange={setAddress} withStreet={false} showRequired={tried} titleHidden />
+        <fieldset className={styles.where} data-layout={phone ? 'cards' : 'segments'} aria-labelledby={whereId}>
+          <legend id={whereId}>{t('ordc.c.where')}</legend>
+          <div>
+            {(['CENTER', 'ADDRESS'] as const).map((value) => (
+              <label key={value}>
+                <input type="radio" name={`${whereId}-where`} value={value} checked={where === value} onChange={() => setWhere(value)} />
+                {phone ? (
+                  <span>
+                    <span>{t(`ord.where.${value}`)}</span>
+                    <span>{[t('ord.sum', { amount: formatMoney(fee(value)) }), value === 'CENTER' ? t('ful.label.centerNote') : null].filter(Boolean).join(' · ')}</span>
+                  </span>
+                ) : <span>{t('ordc.ad.option', { where: t(`ord.where.${value}`), fee: formatMoney(fee(value)) })}</span>}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <TextField label={t('ord.cancel.comment')} value={text} onChange={setText} error={tried && !trimmed ? t('ordc.ad.reasonError') : null} placeholder={t('ordc.ad.placeholder')} />
         <div className={styles.box}>
           <p className={styles.boxTitle}>{t('ordc.ad.after')}</p>
-          <Facts rows={[
-            [t('ordc.p.total'), where === currentWhere ? t('ord.sum', { amount: formatMoney(order.totalAmount) }) : t('ordc.ad.change', { from: formatMoney(order.totalAmount), to: formatMoney(goods + fee(where)) })],
+          <Facts split={phone} rows={[
+            [t('ordc.p.total'), where === currentWhere ? t('ord.sum', { amount: formatMoney(order.totalAmount) }) : <span key="total"><s className={styles.was}>{formatMoney(order.totalAmount)}</s> → {t('ord.sum', { amount: formatMoney(goods + fee(where)) })}</span>],
             [t('ordc.p.tariff'), where === currentWhere ? formatMoney(tariff(currentWhere)) : t('ordc.ad.change', { from: formatMoney(tariff(currentWhere)), to: formatMoney(tariff(where)) })],
             [t('ordc.ad.lines'), t('ordc.ad.linesValue')],
             ...(request ? [[t('ordc.e.label'), t(order.parcel?.label ? 'ordc.ad.labelReprint' : 'ordc.ad.labelNew')] as [string, string]] : []),
