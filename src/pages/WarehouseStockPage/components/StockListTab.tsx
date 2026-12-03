@@ -1,7 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { ArrowRight, ChevronRight, Search, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAwaitingShipments } from '../../../features/inbound/api/inboundQueries';
 import { isSellableExpiry } from '../../../features/inbound/lib/expiry';
 import { shipmentTitle } from '../../../features/inbound/lib/shipmentLabels';
@@ -31,7 +31,9 @@ export function StockListTab({ query, lots, phone }: StockListTabProps) {
   const awaiting = useAwaitingShipments().items;
   const started = useMemo(() => startedDrafts(), []);
   const rows = useMemo(() => query.data ?? [], [query.data]);
-  const [search, setSearch] = useState('');
+  // «Bugun» umumiy skanidan kelganda (`?q=` — SKU, shtrix-kod yoki yacheyka) qidiruv shu kod bilan ochiladi.
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState(() => params.get('q') ?? '');
   const [wholesaler, setWholesaler] = useState('');
   const [expiry, setExpiry] = useState('');
   const [chip, setChip] = useState<Chip | null>(null);
@@ -42,7 +44,7 @@ export function StockListTab({ query, lots, phone }: StockListTabProps) {
   const chipTest: Record<Chip, (row: WarehouseStockRow) => boolean> = { zero: (row) => row.available === 0, soon, reserved: (row) => row.reserved > 0 };
   const words = search.trim().toLowerCase();
   const visible = rows.filter((row) =>
-    (!words || [row.name, row.cell ?? '', row.barcode ?? ''].some((value) => value.toLowerCase().includes(words))) &&
+    (!words || [row.name, row.cell ?? '', row.barcode ?? '', row.sku ?? ''].some((value) => value.toLowerCase().includes(words))) &&
     (!wholesaler || row.wholesalerName === wholesaler) &&
     (!expiry || (expiry === 'tracked') === tracked(row)) &&
     (!chip || chipTest[chip](row)));
@@ -95,7 +97,7 @@ export function StockListTab({ query, lots, phone }: StockListTabProps) {
             <TriangleAlert aria-hidden />
             <div>
               <p className={styles.bannerTitle}>{t('inb.stock.zeroTitle', { product: zero.name })}</p>
-              <p>{t('inb.stock.zeroText', { onHand: zero.onHand })}{zeroIncoming ? ` ${t('inb.stock.zeroIncoming', { number: zeroIncoming.number, count: zeroIncoming.declared })}` : ''}</p>
+              <p>{zeroText(zero, t)}{zeroIncoming ? ` ${t('inb.stock.zeroIncoming', { number: zeroIncoming.number, count: zeroIncoming.declared })}` : ''}</p>
             </div>
           </div>
           {zeroIncoming ? <Link className={styles.bannerLink} to="/warehouse">{t('inb.stock.zeroLink', { number: zeroIncoming.number })}<ArrowRight aria-hidden /></Link> : null}
@@ -239,3 +241,15 @@ export function StockListTab({ query, lots, phone }: StockListTabProps) {
     </>
   );
 }
+
+/**
+ * «Mavjud 0» sababi: hammasi bandda yoki muddati sabab sotuvdan chiqarilgan (`blocked`, OMB-3) — «u ham bandda» faqat
+ * birinchisida to'g'ri.
+ */
+function zeroText(row: { onHand: number; reserved: number; blocked: number }, t: ReturnType<typeof useTranslation>['t']): string {
+  if (row.blocked <= 0) return t('inb.stock.zeroText', { onHand: row.onHand });
+  return row.reserved > 0
+    ? t('inb.stock.zeroMixed', { onHand: row.onHand, reserved: row.reserved, blocked: row.blocked })
+    : t('inb.stock.zeroBlocked', { onHand: row.onHand });
+}
+

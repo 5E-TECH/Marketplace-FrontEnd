@@ -1,7 +1,7 @@
 import { CalendarClock, CircleMinus, TriangleAlert } from 'lucide-react';
 import { useId } from 'react';
 import { daysLeft, isSellableExpiry } from '../../../features/inbound/lib/expiry';
-import { shipmentTally } from '../../../features/inbound/lib/scanRules';
+import { scanCodeOf, shipmentTally } from '../../../features/inbound/lib/scanRules';
 import { shipmentTitle, wholesalerLabel } from '../../../features/inbound/lib/shipmentLabels';
 import type { InboundShipment, ShipmentItem } from '../../../features/inbound/model/inboundTypes';
 import type { DraftLot } from '../../../features/inbound/model/receivingDraft';
@@ -53,7 +53,7 @@ interface ReceivingCardProps {
 /** Qabul kartasi (ombor-qabul): mahsulot · optovik, e'lon / qabul / brak (ortiq yoki kam), sanoq chizig'i, partiya. */
 export function ReceivingCard({ shipment, counts, items, phone, today, blocked, onLot }: ReceivingCardProps) {
   const { t } = useTranslation();
-  const tally = shipmentTally(counts);
+  const tally = shipmentTally(counts, items.map((view) => view.counts));
   const cells = [
     { key: 'declared', label: t('inb.recv.declared'), note: t('inb.recv.declaredNote'), value: String(counts.declared), swatch: null },
     { key: 'accepted', label: t('inb.recv.accepted'), note: t('inb.recv.acceptedNote'), value: String(counts.accepted), swatch: 'accepted' },
@@ -62,7 +62,9 @@ export function ReceivingCard({ shipment, counts, items, phone, today, blocked, 
     ...(tally.shortage && tally.counted > 0 ? [{ key: 'shortage', label: t('inb.recv.shortage'), note: t('inb.recv.shortageNote'), value: String(tally.shortage), swatch: null, tone: 'warning' }] : []),
   ];
   const total = Math.max(counts.declared, tally.counted);
-  const right = tally.surplus
+  const right = tally.surplus && tally.shortage
+    ? <span data-tone="warning">{t('inb.recv.surplusCount', { count: tally.surplus })} · {t('inb.recv.shortageCount', { count: tally.shortage })}</span>
+    : tally.surplus
     ? <span data-tone="warning">{t('inb.recv.surplusCount', { count: tally.surplus })}</span>
     : tally.shortage
       ? <span data-tone="warning">{t('inb.recv.shortageCount', { count: tally.shortage })}</span>
@@ -159,7 +161,7 @@ export function ReceivingCard({ shipment, counts, items, phone, today, blocked, 
                   <td>
                     <span className={styles.stack}>
                       <span>{view.item.productName}</span>
-                      <span>{[view.item.barcode, view.cell].filter(Boolean).join(' · ') || '—'}</span>
+                      <span>{[scanCodeOf(view.item), view.cell].filter(Boolean).join(' · ') || '—'}</span>
                     </span>
                   </td>
                   <td className={styles.num}>{view.counts.declared}</td>
@@ -202,8 +204,8 @@ interface ActCardProps {
 export function ActCard({ shipment, counts, items, phone, receiver, today, note, onNoteChange, onFinish, offline }: ActCardProps) {
   const { t } = useTranslation();
   const id = useId();
-  const tally = shipmentTally(counts);
-  const exact = tally.diff === 0 && counts.defect === 0 && tally.surplus === 0;
+  const tally = shipmentTally(counts, items.map((view) => view.counts));
+  const exact = tally.diff === 0 && counts.defect === 0 && tally.surplus === 0 && tally.shortage === 0;
   const diffClass = (value: number) => (value < 0 ? styles.diffNegative : value > 0 ? styles.diffPositive : undefined);
   const row = (view: ItemView) => {
     const line = shipmentTally(view.counts);
@@ -222,7 +224,7 @@ export function ActCard({ shipment, counts, items, phone, receiver, today, note,
         <div key={view.item.id} className={styles.actPhone}>
           <div className={styles.stack}>
             <span>{view.item.productName}</span>
-            <span>{[view.item.barcode, shipment.number].filter(Boolean).join(' · ')}</span>
+            <span>{[scanCodeOf(view.item), shipment.number].filter(Boolean).join(' · ')}</span>
           </div>
           <div className={styles.actGrid}>
             <div><span>{t('inb.recv.col.declared')}</span><strong>{view.counts.declared}</strong></div>
@@ -249,7 +251,7 @@ export function ActCard({ shipment, counts, items, phone, receiver, today, note,
             <tbody>
               {items.map((view) => (
                 <tr key={view.item.id}>
-                  <td><span className={styles.stack}><span>{view.item.productName}</span><span>{view.item.barcode ?? '—'}</span></span></td>
+                  <td><span className={styles.stack}><span>{view.item.productName}</span><span>{scanCodeOf(view.item)}</span></span></td>
                   <td className={styles.num}>{view.counts.declared}</td>
                   <td className={styles.num}>{view.counts.accepted}</td>
                   <td className={styles.num}>{view.counts.defect}</td>

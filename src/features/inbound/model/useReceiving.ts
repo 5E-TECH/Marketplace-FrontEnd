@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createIdempotencyKey } from '../../../shared/api/requestOptions';
-import { isDuplicateRead, type ScanRead } from '../lib/scanRules';
+import { isDuplicateRead, matchesScanCode, type ScanRead } from '../lib/scanRules';
 import type { InboundShipment, ReceivePayload, ScanMode, ShipmentItem } from './inboundTypes';
 import { emptyDraft, loadDraft, saveDraft, type DraftLot, type JournalEntry, type JournalKind, type ReceivingDraft } from './receivingDraft';
 
@@ -70,9 +70,9 @@ export function useReceiving(shipment: InboundShipment, { others, onLotRequired 
     }
     lastRead.current = read;
     setDuplicateNotice(null);
-    const item = shipment.items.find((row) => row.barcode === code);
+    const item = shipment.items.find((row) => matchesScanCode(row, code));
     if (!item) {
-      const other = others.flatMap((row) => row.items.map((line) => ({ shipment: row, line }))).find(({ line }) => line.barcode === code);
+      const other = others.flatMap((row) => row.items.map((line) => ({ shipment: row, line }))).find(({ line }) => matchesScanCode(line, code));
       const next: ScanProblem = { code, kind: other ? 'FOREIGN' : 'UNKNOWN', productName: other?.line.productName ?? null, otherShipment: other?.shipment.number ?? null };
       setProblem(next);
       update((current) => log(current, entry(next.kind, code, { productName: next.productName, otherShipment: next.otherShipment })));

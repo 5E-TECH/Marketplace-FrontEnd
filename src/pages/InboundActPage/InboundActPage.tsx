@@ -84,7 +84,7 @@ export default function InboundActPage() {
   }
 
   const counts = { declared: shipment.declared, accepted: shipment.accepted, defect: shipment.defect };
-  const tally = shipmentTally(counts);
+  const tally = shipmentTally(counts, shipment.items.map((item) => ({ declared: item.declared, accepted: item.accepted, defect: item.defect })));
   const exact = shipment.status === 'RECEIVED';
   const wholesaler = wholesalers.data?.find((item) => item.id === shipment.wholesaler.id);
   const receivedAt = shipment.receivedAt;
@@ -100,13 +100,17 @@ export default function InboundActPage() {
       tally.shortage ? t('inb.act.partShort', { count: tally.shortage }) : null,
       tally.surplus ? t('inb.act.partSurplus', { count: tally.surplus }) : null,
     ].filter(Boolean).join(', ');
-  const countNote = tally.shortage ? t('inb.act.short', { count: tally.shortage }) : tally.surplus ? t('inb.act.surplus', { count: tally.surplus }) : t('inb.act.noShort');
+  // PDF bilan bir xil: «kam kelgan 2, ortiq 2».
+  const countNote = tally.shortage || tally.surplus
+    ? [tally.shortage ? t('inb.act.short', { count: tally.shortage }) : null, tally.surplus ? t('inb.act.surplus', { count: tally.surplus }) : null].filter(Boolean).join(', ')
+    : t('inb.act.noShort');
   const words = language === 'uz'
     ? `${[
       `${capitalize(uzNumberWords(counts.declared))} dona e’lon qilingan`,
       `${uzNumberWords(counts.accepted)} dona qabul qilingan`,
       counts.defect ? `${uzNumberWords(counts.defect)} dona brak` : null,
       tally.shortage ? `${uzNumberWords(tally.shortage)} dona kam kelgan` : null,
+      tally.surplus ? `${uzNumberWords(tally.surplus)} dona ortiq` : null,
     ].filter(Boolean).join(', ')}.`
     : null;
 
@@ -194,7 +198,7 @@ export default function InboundActPage() {
                       <td>{index + 1}</td>
                       <td>
                         <span className={styles.strong}>{item.productName}</span>
-                        <span className={styles.subline}>{t('inb.act.skuLine', { barcode: item.barcode ?? '—', cell: item.cell ?? '—' })}</span>
+                        <span className={styles.subline}>{item.barcode ? t('inb.act.skuLine', { barcode: item.barcode, cell: item.cell ?? '—' }) : t('inb.act.skuLineSku', { sku: item.sku, cell: item.cell ?? '—' })}</span>
                       </td>
                       <td>
                         <span className={styles.medium}>{item.batch ?? shipment.number}</span>

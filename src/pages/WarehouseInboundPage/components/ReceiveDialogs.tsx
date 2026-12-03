@@ -1,6 +1,6 @@
 import { CircleCheck, FileCheck, RotateCcw, Search, TriangleAlert } from 'lucide-react';
 import { useId, useState } from 'react';
-import { isValidCell, shipmentTally } from '../../../features/inbound/lib/scanRules';
+import { isValidCell, scanCodeOf, shipmentTally } from '../../../features/inbound/lib/scanRules';
 import { shipmentTitle, wholesalerLabel } from '../../../features/inbound/lib/shipmentLabels';
 import type { InboundShipment, ScanMode } from '../../../features/inbound/model/inboundTypes';
 import type { JournalEntry } from '../../../features/inbound/model/receivingDraft';
@@ -86,7 +86,7 @@ export function FinishDialog({ open, shipment, counts, items, available, sellabl
   const { t } = useTranslation();
   const id = useId();
   const [touched, setTouched] = useState(false);
-  const tally = shipmentTally(counts);
+  const tally = shipmentTally(counts, items.map((view) => view.counts));
   const short = tally.shortage > 0;
   const exact = !short && tally.diff === 0 && counts.defect === 0 && tally.surplus === 0;
   const status = exact ? 'RECEIVED' : 'DISCREPANCY';
@@ -135,7 +135,10 @@ export function FinishDialog({ open, shipment, counts, items, available, sellabl
       {short ? (
         <div className={styles.notice} data-tone="warning">
           <TriangleAlert aria-hidden />
-          <p><strong>{t('inb.finish.shortTitle', { count: tally.shortage, counted: tally.counted, declared: counts.declared })}</strong>{t('inb.finish.shortText', { count: tally.shortage, diff: signed(tally.diff) })}</p>
+          {/* Bir qator ortiq, boshqasi kam (PDF: «2 kam kelgan, 2 ortiq») — jami teng bo'lsa ham farq bor. */}
+          {tally.surplus
+            ? <p><strong>{t('inb.finish.mixedTitle', { short: tally.shortage, surplus: tally.surplus })}</strong>{t('inb.finish.mixedText', { short: tally.shortage, surplus: tally.surplus })}</p>
+            : <p><strong>{t('inb.finish.shortTitle', { count: tally.shortage, counted: tally.counted, declared: counts.declared })}</strong>{t('inb.finish.shortText', { count: tally.shortage, diff: signed(tally.diff) })}</p>}
         </div>
       ) : exact ? (
         <div className={styles.notice} data-tone="success">
@@ -235,7 +238,7 @@ export function FindByNameDialog({ open, shipment, mode, onClose, onCount }: Fin
           value={itemId}
           placeholder={t('inb.find.placeholder')}
           searchable
-          options={shipment.items.map((item) => ({ value: item.id, label: item.productName, description: item.barcode ?? undefined }))}
+          options={shipment.items.map((item) => ({ value: item.id, label: item.productName, description: scanCodeOf(item) }))}
           onChange={setItemId}
         />
       </div>

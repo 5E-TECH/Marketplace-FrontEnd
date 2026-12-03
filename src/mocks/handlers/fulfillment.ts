@@ -2,6 +2,7 @@ import { http } from 'msw';
 import { db } from '../db';
 import type { MockTask } from '../fixtures/fulfillment';
 import { samplePdf } from '../samplePdf';
+import { orderStore } from '../orderStore';
 import { API, fail, ok, tashkentDate } from '../utils';
 import { currentMockUser } from './auth';
 
@@ -160,6 +161,19 @@ export const fulfillmentHandlers = [
     if (denied) return denied;
     const act = actView(String(params.id));
     return act ? ok(act) : fail(404, 'NOT_FOUND', 'Akt topilmadi');
+  }),
+
+  /** BE-17 `GET /warehouse/returns`: «Qaytmoqda» (RETURNING) buyurtmalar — saralanadi. Backend `orderId` — raqam. */
+  http.get(`${API}/warehouse/returns`, ({ request, cookies }) => {
+    const { denied } = guard(request, cookies);
+    if (denied) return denied;
+    const items = [...orderStore().orders.values()]
+      .filter((order) => order.status === 'RETURNING')
+      .map((order) => ({
+        orderId: order.leadId.replace(/^L-/, ''), status: order.status, parcelId: null, shipmentId: order.track, trackingUrl: null, updatedAt: order.statusAt,
+        items: [{ variantId: order.product.id, productName: order.product.name, sku: 'QL-01', barcode: null, quantity: order.quantity }],
+      }));
+    return ok(items);
   }),
 
   http.get(`${API}/warehouse/handover-acts/:id/pdf`, ({ request, cookies, params }) => {

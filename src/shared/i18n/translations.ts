@@ -30,6 +30,7 @@ import { statusTranslations } from './statusTranslations';
 import { sharedUiTranslations } from './sharedUiTranslations';
 import { fulfillmentTranslations } from './fulfillmentTranslations';
 import { inboundTranslations } from './inboundTranslations';
+import { warehouseTodayTranslations } from './warehouseTodayTranslations';
 
 export const translations = {
   uz: {
@@ -86,6 +87,7 @@ export const translations = {
     ...statusTranslations.uz,
     ...sharedUiTranslations.uz,
     ...inboundTranslations.uz,
+    ...warehouseTodayTranslations.uz,
     ...fulfillmentTranslations.uz,
   },
   ru: {
@@ -142,6 +144,7 @@ export const translations = {
     ...statusTranslations.ru,
     ...sharedUiTranslations.ru,
     ...inboundTranslations.ru,
+    ...warehouseTodayTranslations.ru,
     ...fulfillmentTranslations.ru,
   },
   en: {
@@ -198,6 +201,7 @@ export const translations = {
     ...statusTranslations.en,
     ...sharedUiTranslations.en,
     ...inboundTranslations.en,
+    ...warehouseTodayTranslations.en,
     ...fulfillmentTranslations.en,
   },
 } as const satisfies Record<Language, Record<string, string>>;

@@ -1,7 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useLiveQuery } from '../../../shared/api/liveQuery';
-import { tashkentDate } from '../../../shared/lib/tashkentTime';
+import { addDays, tashkentDate } from '../../../shared/lib/tashkentTime';
+import { usePickListQuery } from '../../fulfillment/api/fulfillmentQueries';
+import { fillStockGaps } from '../lib/stockGaps';
 import { SHIPMENT_STATUSES, type InboundShipment, type ShipmentListParams, type ShipmentStatus } from '../model/inboundTypes';
 import {
   declareShipment,
@@ -138,6 +140,27 @@ export function useLotsQuery() {
 
 export function useWarehouseStockQuery() {
   return useLiveQuery({ queryKey: warehouseStockKey, queryFn: ({ signal }) => getWarehouseStock({}, signal) });
+}
+
+/**
+ * Qoldiq, backend bermagan maydonlari (`absent`) real ro'yxatlardan to'ldirilgan: bugungi/ertangi band — FE-17
+ * `pick-list`, brak — qabul qilingan postavkalar. Qo'shimcha so'rovlar faqat maydon yo'q bo'lsa yuboriladi.
+ */
+export function useWarehouseStockView(today = tashkentDate()) {
+  const stock = useWarehouseStockQuery();
+  const absent = new Set((stock.data ?? []).flatMap((row) => row.absent ?? []));
+  const tomorrow = addDays(today, 1);
+  const wave = usePickListQuery(today, absent.has('wave'));
+  const next = usePickListQuery(tomorrow, absent.has('wave'));
+  const received = useShipmentsQuery({ page: 1, limit: LIST_LIMIT, status: 'RECEIVED' }, absent.has('defect'));
+  const discrepancy = useShipmentsQuery({ page: 1, limit: LIST_LIMIT, status: 'DISCREPANCY' }, absent.has('defect'));
+  const data = useMemo(
+    () => stock.data && fillStockGaps(stock.data, {
+      today: wave.data, tomorrow: next.data, tomorrowDate: tomorrow, received: [...(received.data?.items ?? []), ...(discrepancy.data?.items ?? [])],
+    }),
+    [stock.data, wave.data, next.data, tomorrow, received.data, discrepancy.data],
+  );
+  return { ...stock, data } as typeof stock;
 }
 
 export function useWriteOffLotMutation() {

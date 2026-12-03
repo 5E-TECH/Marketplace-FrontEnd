@@ -9,6 +9,7 @@ import { DateInput } from '../../../shared/ui/DateInput/DateInput';
 import { isoToDots } from '../../../shared/ui/DateInput/dateInput';
 import { Dialog, DialogCancel, DialogPrimary } from '../../../shared/ui/Dialog/Dialog';
 import styles from './LotDialog.module.css';
+import { scanCodeOf } from '../../../features/inbound/lib/scanRules';
 
 export interface LotRequest {
   item: ShipmentItem;
@@ -68,7 +69,7 @@ export function LotDialog({ shipment, request, current, today, onClose, onSaved 
     >
       <dl className={styles.facts}>
         <div><dt>{t('inb.lot.product')}</dt><dd>{item?.productName ?? '—'}</dd></div>
-        <div><dt>{t('inb.lot.barcode')}</dt><dd>{item?.barcode ?? '—'}</dd></div>
+        <div><dt>{t('inb.lot.barcode')}</dt><dd>{item ? scanCodeOf(item) : '—'}</dd></div>
         <div><dt>{t('inb.lot.shipment')}</dt><dd>{shipment.number} · {wholesalerLabel(t, shipment)}</dd></div>
       </dl>
       <div className={styles.field}>

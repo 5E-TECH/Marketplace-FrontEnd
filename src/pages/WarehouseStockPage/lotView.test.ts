@@ -15,7 +15,7 @@ describe('partiya holati (OMB-3)', () => {
 
   it('raqam — partiya yoki ID; sotuvdan chiqqan partiya yonidagi sotuvdagi partiyani ko‘rsatadi', () => {
     const views = lotViews([lot('2', '2027-03-01', true), lot('3', '2027-06-01', false, 'P-0120-1')], [
-      { variantId: '51101', productId: '511', name: 'Vitamin', wholesalerId: '8', wholesalerName: 'Namuna Farm', barcode: null, cell: 'C-03-2', onHand: 20, reserved: 0, available: 10, blocked: 10, defect: 0, reservedToday: 0, reservedTomorrow: 0 },
+      { variantId: '51101', productId: '511', name: 'Vitamin', wholesalerId: '8', wholesalerName: 'Namuna Farm', sku: null, barcode: null, cell: 'C-03-2', onHand: 20, reserved: 0, available: 10, blocked: 10, defect: 0, reservedToday: 0, reservedTomorrow: 0 },
     ], '2027-01-14');
     expect(views.map((view) => [view.number, view.cell, view.wholesalerName, view.sharesCellWith])).toEqual([
       ['#2', 'C-03-2', 'Namuna Farm', 'P-0120-1'],
