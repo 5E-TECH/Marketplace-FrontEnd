@@ -31,10 +31,31 @@ export interface ShipmentTally {
   surplus: number;
 }
 
-export function shipmentTally({ declared, accepted, defect }: Pick<InboundShipment, 'declared' | 'accepted' | 'defect'>): ShipmentTally {
-  const counted = accepted + defect;
-  return { counted, diff: accepted - declared, shortage: Math.max(0, declared - counted), surplus: Math.max(0, counted - declared) };
+type Counts = Pick<InboundShipment, 'declared' | 'accepted' | 'defect'>;
+
+/**
+ * Postavka sanog'i. Kam va ortiq — har qator bo'yicha (backend akt PDF i kabi): A 10→12, B 10→8 — «2 kam, 2 ortiq»,
+ * jamidan hisoblansa ikkalasi bir-birini yopib yuborardi. `lines` berilmasa — bitta qator (jami).
+ */
+export function shipmentTally(total: Counts, lines: readonly Counts[] = [total]): ShipmentTally {
+  const counted = total.accepted + total.defect;
+  const shortage = lines.reduce((sum, line) => sum + Math.max(0, line.declared - (line.accepted + line.defect)), 0);
+  const surplus = lines.reduce((sum, line) => sum + Math.max(0, line.accepted + line.defect - line.declared), 0);
+  return { counted, diff: total.accepted - total.declared, shortage, surplus };
 }
 
 /** BE-17 yacheyka manzili: harf, raqam va «-», 32 belgigacha («B-02-1»). */
 export const isValidCell = (value: string) => /^[A-Za-z0-9][A-Za-z0-9-]{0,31}$/.test(value.trim());
+
+type CodedLine = { barcode: string | null; sku: string };
+
+/**
+ * Skan kodi postavka qatoriga mos: tovar shtrix-kodi yoki ichki SKU yorlig'i. Backendda shtrix-kodni ro'yxatdan
+ * o'tkazadigan API hali yo'q (BE-07: yangi variant `barcode: null`) — omborchi SKU yorlig'ini skanerlaydi.
+ */
+export const matchesScanCode = (line: CodedLine, code: string) =>
+  (line.barcode !== null && line.barcode === code) || line.sku.toUpperCase() === code.toUpperCase();
+
+/** Ekrandagi kod: shtrix-kod, bo'lmasa SKU — omborchi aynan shuni skanerlaydi. */
+export const scanCodeOf = (line: CodedLine) => line.barcode ?? line.sku;
+

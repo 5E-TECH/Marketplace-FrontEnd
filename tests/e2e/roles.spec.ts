@@ -27,7 +27,7 @@ const roleCases = [
   { role: 'WHOLESALER', home: '/wholesaler', title: 'Bosh sahifa', menu: [] },
   { role: 'OPERATOR_LEAD', home: '/operator', title: 'Ish joyi', menu: ['Ish joyi', 'Rejalashtirilgan qo‘ng‘iroqlar', 'Mening qo‘ng‘iroqlarim', 'Mening buyurtmalarim', 'Statistikam'] },
   { role: 'SUPERVISOR', home: '/supervisor', title: 'Navbat', menu: ['Navbat', 'Lidlar', 'Buyurtmalar', 'Operatorlar', 'Qo‘ng‘iroq yozuvlari'] },
-  { role: 'WAREHOUSE', home: '/warehouse', title: 'Postavka qabuli', menu: ['Postavka qabuli', 'SKU va yacheykalar', 'Qoldiq', 'Yig‘ish va qadoq', 'Elchi’ga topshirish', 'Qaytganlarni saralash', 'Optovikka topshirish'] },
+  { role: 'WAREHOUSE', home: '/warehouse', title: 'Postavka qabuli', menu: ['Bugun', 'Postavka qabuli', 'SKU va yacheykalar', 'Qoldiq', 'Yig‘ish va qadoq', 'Elchi’ga topshirish', 'Qaytganlarni saralash', 'Optovikka topshirish'] },
   { role: 'FINANCE', home: '/finance', title: 'Elchi sverkasi', menu: ['Elchi sverkasi', 'Hisoblar', 'Pul yechish so‘rovlari', 'Cheklar'] },
   { role: 'ADMIN', home: '/admin/moderation', title: 'Moderatsiya', menu: ADMIN_MENU },
   { role: 'SUPERADMIN', home: '/admin/moderation', title: 'Moderatsiya', menu: ADMIN_MENU },
@@ -43,8 +43,8 @@ for (const { role, home, title, menu } of roleCases) {
     await expect(page).toHaveURL(new RegExp(`${home.replaceAll('/', '\\/')}$`));
     await expect(pageTitle(page)).toHaveText(title);
     await expect(mainNav(page).getByRole('link')).toHaveText([...menu]);
-    const [first] = menu;
-    if (first) await expect(mainNav(page).locator('[aria-current="page"]')).toHaveText(first);
+    // Faol band — uy sahifa (omborchida «Bugun» birinchi, uy sahifa esa «Postavka qabuli»).
+    if (menu.length) await expect(mainNav(page).locator('[aria-current="page"]')).toHaveText(title);
     // Admin guruh sarlavhalari faqat admin menyusida.
     await expect(mainNav(page).locator('p')).toHaveCount(role === 'ADMIN' || role === 'SUPERADMIN' ? 5 : 0);
   });

@@ -27,6 +27,7 @@ import { ScanCard } from './components/ScanCard';
 import { QueueCard, ScanJournal } from './components/SideCards';
 import { UndeclaredDialog, type UndeclaredPreset } from './components/UndeclaredDialog';
 import styles from './WarehouseInboundPage.module.css';
+import { matchesScanCode } from '../../features/inbound/lib/scanRules';
 
 const PHONE = '(max-width: 767.98px)';
 
@@ -83,7 +84,7 @@ export default function WarehouseInboundPage() {
   /** Ro'yxat ko'rinishida skan: bitta mos postavka — qabul o'zi ochiladi; bir nechta — ro'yxatda belgilanadi. */
   const onListScan = (code: string) => {
     setListProblem(null);
-    const matches = awaiting.filter((item) => item.items.some((line) => line.barcode === code));
+    const matches = awaiting.filter((item) => item.items.some((line) => matchesScanCode(line, code)));
     if (matches.length === 1) return open(matches[0], code);
     setListNote(null);
     if (matches.length > 1) {

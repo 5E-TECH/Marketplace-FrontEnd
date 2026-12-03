@@ -209,6 +209,7 @@ export async function getWarehouseStock(params: { shopId?: string } = {}, signal
       name: readText(record, 'productName') || readText(record, 'variantName') || readText(record, 'sku'),
       wholesalerId: textOrNull(record, 'shopId'),
       wholesalerName: textOrNull(record, 'shopName'),
+      sku: textOrNull(record, 'sku'),
       barcode: textOrNull(record, 'barcode'),
       cell: textOrNull(record, 'cell'),
       onHand: readNumber(record, ['onHand']),
@@ -218,6 +219,10 @@ export async function getWarehouseStock(params: { shopId?: string } = {}, signal
       defect: readNumber(record, ['defect']),
       reservedToday: readNumber(record, ['reservedToday']),
       reservedTomorrow: readNumber(record, ['reservedTomorrow']),
+      absent: [
+        ...(typeof record.defect === 'number' ? [] : ['defect' as const]),
+        ...(typeof record.reservedToday === 'number' && typeof record.reservedTomorrow === 'number' ? [] : ['wave' as const]),
+      ],
     };
   });
 }

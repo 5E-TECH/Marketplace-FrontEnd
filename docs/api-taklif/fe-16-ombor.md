@@ -67,5 +67,35 @@ Frontend bularsiz ham ishlaydi (maydon kelmasa — zaxira matn yoki ko‘rsatilm
    100 ta ichida qiladi.
 4. **Qatorda `expiryTracked`** (BAD, kosmetika, oziq-ovqat — kategoriyadan): muddat birinchi skanda so‘ralishi uchun.
    Kelmasa — partiya va muddat ixtiyoriy («Partiya va muddat» tugmasi).
-5. **Qoldiq qatorida:** `shopName`, `barcode`, brak soni, bugungi/ertangi band (FE-17) — «Qoldiq → Ro‘yxat» ustunlari.
+5. **Qoldiq qatorida:** brak soni (`defect`) va bugungi/ertangi band (`reservedToday`, `reservedTomorrow`) — «Qoldiq» va
+   «Bugun» KPI lari. `shopName`, `barcode` dev da bor. Maydon kelmasa frontend o‘zi hisoblaydi (`fillStockGaps`): band —
+   bugungi va ertangi `GET /warehouse/pick-list` dan SKU bo‘yicha; brak — qabul qilingan postavkalardagi
+   `defectiveQty` (optovik kabinetidagi «brak» kabi). Qaytgan tovardan chiqqan brak (`grade` DEFECT) va optovikka
+   topshirilgani bu songa kirmaydi — backend maydoni kerak.
 6. **Partiyada:** optovik va xabar yuborilgan vaqt (`notifiedAt`) — «Muddat» bo‘limidagi «Xabarlar».
+7. **Shtrix-kodni ro‘yxatdan o‘tkazish:** variantga `barcode` yozadigan API yo‘q (dev da ko‘p variantda `barcode: null`).
+   Omborchi tovarni SKU yorlig‘i (`PRODUCT-12-DEFAULT`) bilan skanerlaydi — qabul, «Topish», «Bugun» skani SKU ni
+   katta-kichik harfsiz qabul qiladi.
+
+## 5. «Bugun» (ombor-bugun) — ma’lumot manbalari va yetishmayotganlar
+
+- To‘lqin: `GET /warehouse/pick-list?date=bugun` (kechikkanlar bilan) + bugungi topshirish aktlari
+  (`GET /warehouse/handover-acts`): topshirilgan posilka ro‘yxatdan chiqadi, shuning uchun bugungi aktdagi (ro‘yxatda
+  yo‘q) posilkalar «Qadoqlandi»ga qo‘shiladi. Ertangi to‘lqin — `?date=ertaga` dagi faqat ertangi kun.
+- Kutilayotgan postavkalar — `DECLARED` + `IN_TRANSIT`; bugun kutilgani yo‘q bo‘lsa — eng yaqin kun ro‘yxati.
+- Saralanmagan qaytganlar — `GET /warehouse/returns` (RETURNING). `updatedAt` — holat o‘zgargan vaqt, Elchi olib kelgan
+  vaqt emas («Qaytmoqda · 16:37 dan»).
+- Umumiy skan: kutilayotgan postavka SKU/shtrix-kodi → «Postavka qabuli» (bitta bo‘lsa shu postavka), bugungi posilka
+  QR / trek / L-raqam → «Elchi’ga topshirish», qaytgan posilka → «Qaytganlar», SKU / yacheyka → «Qoldiq» (`?q=`).
+
+Yetishmayotgan (dizayndagi joy kulrang `[...]`):
+
+1. **Elchi olib ketish vaqti** (EQ-06) — «Elchi olib ketishi», kechikish sababi. Hozir kechikish = oldingi kundan qolgan
+   vazifa (`overdue`).
+2. **Bugun qaytganlar jami va saralangani** («3 / 6», «Bugun 6 ta posilka qaytdi…») va **kun oxiri** soati — «Kun oxiri
+   o‘tdi» ogohlantirishi. Hozir faqat saralanmaganlar soni.
+3. **Optovikka topshirish** (FE-18): akt (`OT-0001`), holat «Imzo kutilmoqda», vakil, olib ketish muddati. Hozir karta
+   SKU bo‘yicha brakni ko‘rsatadi, havola — keyingi bosqich sahifasi.
+4. **Kelmagan postavka xabari** — «Kimga xabar boradi: [TZ’da yo‘q]».
+5. Karkasda «Bugun» bandi bosqichi «?» edi — sahifa FE-16 dizayni bo‘yicha qurildi va omborchi menyusida birinchi band
+   (uy sahifa — «Postavka qabuli»); rol jadvalida Ombor «8 band · M1 da 8».

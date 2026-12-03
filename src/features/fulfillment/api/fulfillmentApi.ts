@@ -2,7 +2,7 @@ import { unwrapApiData } from '../../../shared/api/apiResponse';
 import { fetchFile, type FetchedFile } from '../../../shared/api/download';
 import { httpClient } from '../../../shared/api/httpClient';
 import { asRecord, readItems, readNumber, readText, type UnknownRecord } from '../../../shared/api/responseFields';
-import type { DeliveryMode, HandoverAct, ParcelElchiState, PickLine, PickList, PickTask, ScanResult, TaskStatus } from '../model/fulfillmentTypes';
+import type { DeliveryMode, HandoverAct, ParcelElchiState, PickLine, PickList, PickTask, ScanResult, TaskStatus, WarehouseReturn } from '../model/fulfillmentTypes';
 
 /**
  * Ombor: yig'ish, qadoq, yorliq va Elchi'ga topshirish (FE-17) — BE-19 `warehouse/*` (ADMIN, WAREHOUSE, SUPERADMIN).
@@ -154,5 +154,30 @@ export async function getHandoverActs(signal?: AbortSignal): Promise<HandoverAct
 /** Topshirish akti PDF (imzo uchun). */
 export function fetchActPdf(id: string, fallbackName: string): Promise<FetchedFile> {
   return fetchFile(`/warehouse/handover-acts/${encodeURIComponent(id)}/pdf`, fallbackName);
+}
+
+/** BE-17: omborga qaytayotgan posilkalar (eng eskisi birinchi, 200 tagacha) — «Bugun» va «Qaytganlarni saralash». */
+export async function getWarehouseReturns(signal?: AbortSignal): Promise<WarehouseReturn[]> {
+  const { data } = await httpClient.get<unknown>('/warehouse/returns', { signal });
+  const list = unwrapApiData(data);
+  const items = Array.isArray(list) ? list : readItems(list, 'items');
+  if (!items) throw new Error('Qaytganlar ro‘yxati noto‘g‘ri formatda');
+  return items.map((value) => {
+    const record = asRecord(value);
+    const nullable = (key: string) => (typeof record[key] === 'string' || typeof record[key] === 'number' ? String(record[key]) : null);
+    return {
+      orderId: readText(record, 'orderId'),
+      status: readText(record, 'status'),
+      parcelId: nullable('parcelId'),
+      shipmentId: nullable('shipmentId'),
+      trackingUrl: nullable('trackingUrl'),
+      updatedAt: readText(record, 'updatedAt'),
+      items: (readItems(record, 'items') ?? []).map((item) => {
+        const line = asRecord(item);
+        const text = (key: string) => { const value = line[key]; return typeof value === 'string' ? value : null; };
+        return { variantId: readText(line, 'variantId'), productName: readText(line, 'productName'), sku: text('sku'), barcode: text('barcode'), quantity: readNumber(line, ['quantity']) };
+      }),
+    };
+  });
 }
 

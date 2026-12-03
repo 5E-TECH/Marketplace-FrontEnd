@@ -46,7 +46,7 @@ export const MENU_PLAN: Record<UserRole, readonly MenuPlanItem[]> = {
     m1('nav.orders'), m1('nav.operators'), m1('nav.callRecordings'), later('staff.menuItem.redList', ClockAlert),
   ],
   WAREHOUSE: [
-    later('staff.menuItem.today', House, 'TBD'), m1('nav.inbound'), m1('nav.skuCells'), m1('nav.stock'), m1('nav.pickPack'),
+    m1('nav.today'), m1('nav.inbound'), m1('nav.skuCells'), m1('nav.stock'), m1('nav.pickPack'),
     m1('nav.handover'), m1('nav.returnsSorting'), m1('nav.toWholesaler'),
   ],
   FINANCE: [

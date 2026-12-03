@@ -172,6 +172,8 @@ export interface WarehouseStockRow {
   /** Optovik (`shopId`) va nomi — taklif (`shopName`). */
   wholesalerId: string | null;
   wholesalerName: string | null;
+  /** SKU (`PRODUCT-12-DEFAULT`) — shtrix-kod ro'yxatdan o'tmagan tovar SKU yorlig'i bilan skanerlanadi. */
+  sku: string | null;
   barcode: string | null;
   cell: string | null;
   onHand: number;
@@ -183,4 +185,11 @@ export interface WarehouseStockRow {
   defect: number;
   reservedToday: number;
   reservedTomorrow: number;
+  /**
+   * Backend bermagan taklif maydonlari (0 bilan o'qilgan): `defect` — brak, `wave` — bugungi/ertangi band.
+   * `useWarehouseStockView` ularni real ro'yxatlardan to'ldiradi (`fillStockGaps`).
+   */
+  absent?: readonly StockGap[];
 }
+
+export type StockGap = 'defect' | 'wave';

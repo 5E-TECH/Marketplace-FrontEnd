@@ -92,3 +92,16 @@ export interface HandoverAct {
   createdAt: string;
   items: HandoverActItem[];
 }
+
+/** BE-17 `GET /warehouse/returns`: omborga qaytayotgan («Qaytmoqda») lid buyurtmasi — saralanadi (ombor-qaytganlar). */
+export interface WarehouseReturn {
+  orderId: string;
+  status: string;
+  parcelId: string | null;
+  shipmentId: string | null;
+  trackingUrl: string | null;
+  /** Holat o'zgargan vaqt — Elchi posilkani olib kelgan payt. */
+  updatedAt: string;
+  items: Array<{ variantId: string; productName: string; sku: string | null; barcode: string | null; quantity: number }>;
+}
+

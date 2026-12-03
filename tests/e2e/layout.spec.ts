@@ -95,7 +95,7 @@ test('omborchi 768–1279 px: 96 px relsi, qisqa yorliqlar, menyu tugmasi yo‘q
   await expect(page.getByTestId('app-layout')).toHaveAttribute('data-layout', 'rail');
   const rail = mainNav(page);
   expect((await rail.boundingBox())?.width).toBe(96);
-  await expect(rail.getByRole('link')).toHaveText(['Qabul', 'SKU', 'Qoldiq', 'Yig‘ish', 'Topshirish', 'Qaytganlar', 'Optovikka']);
+  await expect(rail.getByRole('link')).toHaveText(['Bugun', 'Qabul', 'SKU', 'Qoldiq', 'Yig‘ish', 'Topshirish', 'Qaytganlar', 'Optovikka']);
   await expect(rail.getByRole('link', { name: 'Postavka qabuli' })).toBeVisible();
   await expect(rail.locator('[aria-current="page"]')).toHaveAttribute('aria-label', 'Qoldiq');
   await expect(page.getByRole('button', { name: 'Menyu', exact: true })).toHaveCount(0);

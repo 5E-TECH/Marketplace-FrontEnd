@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLiveQuery } from '../../../shared/api/liveQuery';
-import { createHandoverAct, getHandoverAct, getHandoverActs, getPickList, packTask, scanTask } from './fulfillmentApi';
+import { createHandoverAct, getHandoverAct, getHandoverActs, getPickList, getWarehouseReturns, packTask, scanTask } from './fulfillmentApi';
 
 /** Kalitlar bitta joyda: skan, qadoq va akt — ro'yxat va qoldiq birga yangilanadi. */
 export const fulfillmentKeys = {
@@ -8,11 +8,12 @@ export const fulfillmentKeys = {
   pickList: (date: string) => ['fulfillment', 'pick-list', date] as const,
   acts: ['fulfillment', 'acts'] as const,
   act: (id: string) => ['fulfillment', 'acts', id] as const,
+  returns: ['fulfillment', 'returns'] as const,
 };
 
 /** Kunlik ro'yxat jonli: operator tasdiqlagan buyurtma 30 soniyada omborchiga chiqadi. */
-export function usePickListQuery(date: string) {
-  return useLiveQuery({ queryKey: fulfillmentKeys.pickList(date), queryFn: ({ signal }) => getPickList(date, signal), placeholderData: keepPreviousData });
+export function usePickListQuery(date: string, enabled = true) {
+  return useLiveQuery({ queryKey: fulfillmentKeys.pickList(date), queryFn: ({ signal }) => getPickList(date, signal), placeholderData: keepPreviousData, enabled });
 }
 
 function useFulfillmentRefresh() {
@@ -47,3 +48,9 @@ export function useHandoverActQuery(id: string | null) {
 export function useHandoverActsQuery() {
   return useQuery({ queryKey: fulfillmentKeys.acts, queryFn: ({ signal }) => getHandoverActs(signal), retry: false });
 }
+
+/** Omborga qaytayotgan posilkalar — jonli (Elchi olib kelganda ro'yxatga tushadi). */
+export function useWarehouseReturnsQuery() {
+  return useLiveQuery({ queryKey: fulfillmentKeys.returns, queryFn: ({ signal }) => getWarehouseReturns(signal) });
+}
+

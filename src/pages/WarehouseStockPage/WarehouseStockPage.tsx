@@ -1,6 +1,6 @@
 import { RefreshCw } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
-import { useLotsQuery, useWarehouseStockQuery } from '../../features/inbound/api/inboundQueries';
+import { useLotsQuery, useWarehouseStockView } from '../../features/inbound/api/inboundQueries';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
 import { tashkentClock, tashkentDate } from '../../shared/lib/tashkentTime';
@@ -19,7 +19,7 @@ export default function WarehouseStockPage() {
   const phone = useMediaQuery('(max-width: 767.98px)');
   const [params, setParams] = useSearchParams();
   const tab: Tab = params.get('tab') === 'expiry' ? 'expiry' : 'list';
-  const stock = useWarehouseStockQuery();
+  const stock = useWarehouseStockView();
   const lots = useLotsQuery();
   const active = tab === 'list' ? stock : lots;
   const today = tashkentDate();
