@@ -14,17 +14,22 @@ interface LegalDocumentModalProps {
   onClose: () => void;
   /** «Qabul qilaman» / «Roziman» — tegishli belgi qo'yiladi. Berilmasa (Profil) — faqat «Yopish». */
   onAccept?: (type: LegalDocument['type']) => void;
+  /** «PDF yuklab olish» (optovik komissiya shartnomasi, FE-23) — «Qabul qilaman» o'rnida. */
+  onDownload?: () => void;
+  downloading?: boolean;
 }
 
 /**
  * Oferta to'liq matni (720 px, chapda mundarija) va rozilik matni (480 px) — sotuvchi-royxat §4.
  * Telefonda mundarija «Bo‘lim» tanloviga aylanadi. Matnni yurist tayyorlaydi (EQ-10).
  */
-export function LegalDocumentModal({ document, onClose, onAccept }: LegalDocumentModalProps) {
+export function LegalDocumentModal({ document, onClose, onAccept, onDownload, downloading = false }: LegalDocumentModalProps) {
   const { t } = useTranslation();
   const phone = useMediaQuery('(max-width: 767.98px)');
   const bodyRef = useRef<HTMLDivElement>(null);
-  const isOffer = document?.type === 'affiliate-offer';
+  // Optovik komissiya shartnomasi (optovik-royxat §5, optovik-imzo §2) — oferta ko'rinishida: mundarija va bo'limlar.
+  const isContract = document?.type === 'wholesaler-contract';
+  const isOffer = document?.type === 'affiliate-offer' || isContract;
 
   const scrollTo = (id: string) => {
     bodyRef.current?.querySelector<HTMLElement>(`[data-section="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -41,9 +46,11 @@ export function LegalDocumentModal({ document, onClose, onAccept }: LegalDocumen
       title={
         document ? (
           <span className={styles.modalTitle}>
-            <span>{isOffer ? t('register.offerDoc') : t('register.consentTitle')}</span>
+            <span>{isContract ? t('wc.contract.name') : isOffer ? t('register.offerDoc') : t('register.consentTitle')}</span>
             <span className={styles.modalMeta}>
-              {isOffer
+              {isContract
+                ? t('wc.contract.version', { version: document.version })
+                : isOffer
                 ? t('register.offerMeta', {
                     version: document.version,
                     date: document.effectiveAt ? tashkentDateTime(document.effectiveAt).slice(0, 10) : t('register.datePending'),
@@ -56,8 +63,13 @@ export function LegalDocumentModal({ document, onClose, onAccept }: LegalDocumen
       onCancel={onClose}
       footer={
         document ? (
-          <div className={onAccept ? styles.modalActions : styles.modalActionsSingle}>
+          <div className={onAccept || onDownload ? styles.modalActions : styles.modalActionsSingle}>
             <Button className={formStyles.secondary} onClick={onClose}>{t('register.close')}</Button>
+            {onDownload && !onAccept ? (
+              <Button className={formStyles.secondary} type="primary" loading={downloading} onClick={onDownload}>
+                {t('wc.contract.pdf')}
+              </Button>
+            ) : null}
             {onAccept ? (
               <Button className={formStyles.secondary} type="primary" onClick={() => onAccept(document.type)}>
                 {isOffer ? t('register.accept') : t('register.agree')}
@@ -92,7 +104,7 @@ export function LegalDocumentModal({ document, onClose, onAccept }: LegalDocumen
           <div ref={bodyRef} className={styles.documentBody} role="document" aria-label={t('register.offerText')} tabIndex={0}>
             {document.summary.length ? (
               <section className={styles.documentSummary}>
-                <h3>{t('register.summaryShort')}</h3>
+                <h3>{isContract ? t('wc.contract.summary') : t('register.summaryShort')}</h3>
                 <ul>
                   {document.summary.map((item) => (
                     <li key={item.term}><strong>{item.term}</strong> {item.text}</li>

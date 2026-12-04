@@ -6,7 +6,8 @@ import { PublicOnlyRoute } from '../../features/auth/ui/PublicOnlyRoute/PublicOn
 import { SeoManager } from '../../shared/seo/SeoManager';
 import { useAppSelector } from '../store/hooks';
 import { selectAuthUser } from '../../features/auth/model/authSlice';
-import { appRoutes, documentRoutes } from './routeManifest';
+import { WholesalerGate } from '../../features/wholesalerCabinet/ui/CabinetGate';
+import { appRoutes, cabinetGateRoutes, documentRoutes } from './routeManifest';
 import { getRoleHome } from './routeAccess';
 import { RequireRole } from './RequireRole';
 
@@ -15,12 +16,13 @@ const LoginPage = lazy(() => import('../../pages/LoginPage/LoginPage'));
 const RegisterPage = lazy(() => import('../../pages/RegisterPage/RegisterPage'));
 const NotFoundPage = lazy(() => import('../../pages/NotFoundPage/NotFoundPage'));
 const AccountBlockedPage = lazy(() => import('../../pages/AccountBlockedPage/AccountBlockedPage'));
+const WholesalerSignUpPage = lazy(() => import('../../pages/WholesalerRegisterPage/WholesalerSignUpPage'));
 const SharedUiTestPage = import.meta.env.DEV
   ? lazy(() => import('../../pages/__test__/SharedUiTestPage'))
   : null;
 
 // Har sahifa uchun bitta lazy komponent: preload (`prefetchRoute`) bilan bir xil import.
-const pages = new Map([...appRoutes, ...documentRoutes].map((route) => [route.path, lazy(route.load)]));
+const pages = new Map([...appRoutes, ...documentRoutes, ...cabinetGateRoutes].map((route) => [route.path, lazy(route.load)]));
 
 /** `/` — rolning o'z bosh sahifasi. */
 function RoleHomeRedirect() {
@@ -41,16 +43,19 @@ export function AppRouter() {
             <Route path="login" element={<LoginPage />} />
             <Route path="register" element={<RegisterPage />} />
           </Route>
+          {/* Optovik arizasi (FE-23, optovik-royxat): SMS → rekvizitlar → shartnoma; sessiya ochilgach shu sahifada hujjatlar qadami. */}
+          <Route path="register/wholesaler" element={<WholesalerSignUpPage />} />
           {/* Hisob yopilgan (FE-15): sessiya yo'q, karkassiz — `ACCOUNT_BLOCKED_PATH`. */}
           <Route path="account-blocked" element={<AccountBlockedPage />} />
 
           {/* Kirmagan foydalanuvchi har qanday manzildan login'ga; kirgani — panel ichida 404. */}
           <Route element={<ProtectedRoute />}>
-            {documentRoutes.map((route) => {
+            {[...documentRoutes, ...cabinetGateRoutes].map((route) => {
               const Page = pages.get(route.path);
               return Page ? <Route key={route.path} path={route.path} element={<RequireRole route={route}><Page /></RequireRole>} /> : null;
             })}
-            <Route element={<AppShell />}>
+            {/* Optovik: kabinet yopiq bo'lsa (ro'yxat, imzo, tekshiruv) karkassiz sahifaga (FE-23); boshqa rollarga ta'sirsiz. */}
+            <Route element={<WholesalerGate><AppShell /></WholesalerGate>}>
               <Route index element={<RoleHomeRedirect />} />
               {appRoutes.map((route) => {
                 const Page = pages.get(route.path);

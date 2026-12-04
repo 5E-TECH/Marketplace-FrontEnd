@@ -49,8 +49,9 @@ test('sakkiz rol: faqat ko‘rish, sonlar va ismlar, menyu bandlari, noma’lum 
   await expect(roleRow(page, 'SUPERVISOR')).toContainText('8 bandM1 da 5');
   await expect(roleRow(page, 'OPERATOR_LEAD')).toContainText('1312 faol · 1 bloklangan');
   await expect(roleRow(page, 'AFFILIATE')).toContainText('41o‘zi ro‘yxatdan o‘tadi');
-  await expect(roleRow(page, 'WHOLESALER')).toContainText('Kabinet — 2-bosqich');
-  await expect(roleRow(page, 'WHOLESALER')).toContainText('8 band2-bosqich');
+  // FE-23: optovik kabineti ochildi — sotuvchidek SMS kod bilan kiradi, 8 bandning hammasi menyuda.
+  await expect(roleRow(page, 'WHOLESALER')).toContainText('Telefon va SMS kod');
+  await expect(roleRow(page, 'WHOLESALER')).toContainText('8 bandM1 da 8');
 
   const unknown = page.getByTestId('role-unknown-row');
   await expect(unknown).toContainText('Noma’lum rol');

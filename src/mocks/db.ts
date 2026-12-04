@@ -97,6 +97,19 @@ function notifications(): MockNotification[] {
 export const MOCK_PRODUCTS = PRODUCTS;
 
 /** Kreativ yuklash (BE-08): policy berilgan, fayl omborga tushganda `uploaded`. */
+export interface MockCabinetDocument {
+  id: string;
+  wholesalerId: string;
+  kind: 'KYC' | 'CERTIFICATE';
+  productId: string | null;
+  fileName: string;
+  contentType: 'application/pdf' | 'image/jpeg' | 'image/png';
+  size: number;
+  createdAt: string;
+  /** Taklif (FE-23 §2): admin hujjatni ko'rgan vaqt — kartada «Admin ko'rgan». */
+  reviewedAt?: string | null;
+}
+
 export interface MockUpload {
   productId: string;
   type: CreativeType;
@@ -134,6 +147,12 @@ function createMockDb() {
     // Xodimlar (FE-15): operatorlar jamoasi (taklif) va foydalanuvchi audit jurnali (BE-27).
     teams: mockTeams(),
     userAudit: mockStaffAudit(),
+    // Optovik kabineti (FE-23): yopiq hujjatlar — policy berilgan va tasdiqlangan fayllar.
+    cabinetUploads: new Map<string, { contentType: string; size: number }>(),
+    cabinetDocuments: [{
+      id: '8001', wholesalerId: '7', kind: 'CERTIFICATE', productId: '501', fileName: 'Muvofiqlik sertifikati.pdf', contentType: 'application/pdf',
+      size: 312_000, createdAt: new Date(Date.now() - 52 * 86_400_000).toISOString(), reviewedAt: new Date(Date.now() - 51 * 86_400_000).toISOString(),
+    }] as MockCabinetDocument[],
   };
 }
 

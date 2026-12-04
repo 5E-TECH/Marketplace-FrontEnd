@@ -46,6 +46,8 @@ export interface MockInboundWholesaler {
   contractFile: { id: string; fileName: string; uploadedAt: string; uploadedBy: string | null } | null;
   /** Taklif (fe-25 §1): kabinet — taklif yuborilgan, ochilgan, oxirgi faollik. */
   cabinet: { phone: string; invitedAt: string; openedAt: string | null; lastActiveAt: string | null } | null;
+  /** FE-23 taklif §2: admin arizadan hujjat so'radi (PENDING + izoh) — kabinetning «Tekshiruvda» sahifasida. */
+  documentRequest?: { note: string; at: string } | null;
 }
 
 /** CPA mahsulotining yagona SKU si va ombordagi holati. */

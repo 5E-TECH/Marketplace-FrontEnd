@@ -102,13 +102,21 @@ export function findMockUser(phoneOrDigits: string): MockAccount | null {
 
 export const findMockUserById = (id: string): MockAccount | null => [...accounts.values()].find((account) => account.id === id) ?? null;
 
+/** Kirish raqami almashdi (FE-23 profil): hisob endi yangi raqam bilan topiladi, eskisi bilan — yo'q. */
+export function moveMockAccountPhone(account: MockAccount, phone: string): void {
+  accounts.delete(digitsOf(account.phone));
+  account.phone = phone;
+  accounts.set(digitsOf(phone), account);
+}
+
 /** Hamma hisob (o'chirilganlar ham) — admin ro'yxati filtrlaydi. */
 export const allMockAccounts = (): MockAccount[] => [...accounts.values()];
 
-export function registerMockAffiliate(phoneOrDigits: string): MockAccount {
+/** SMS bilan ro'yxatdan o'tgan sotuvchi yoki optovik (FE-23: `POST /auth/register/wholesaler` — kompaniya nomi bilan). */
+export function registerMockAffiliate(phoneOrDigits: string, role: 'AFFILIATE' | 'WHOLESALER' = 'AFFILIATE', name = ''): MockAccount {
   const digits = digitsOf(phoneOrDigits);
   const account: MockAccount = {
-    ...base, id: `U-${(3000 + registered.size + 1).toString()}`, role: 'AFFILIATE', name: '', phone: `+998${digits}`, authVersion: 0, sessionEpoch: 0,
+    ...base, id: `U-${(3000 + registered.size + 1).toString()}`, role, name, phone: `+998${digits}`, authVersion: 0, sessionEpoch: 0,
   };
   registered.add(digits);
   accounts.set(digits, account);

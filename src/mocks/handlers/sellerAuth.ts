@@ -5,6 +5,8 @@ import { samplePdf } from '../samplePdf';
 import { API, fail, ok } from '../utils';
 import { accountLockResponse, sessionCookie } from './auth';
 import { recordMockRegistration } from './sellerProfile';
+import { saveSelfWholesaler, validateRequisites, WHOLESALER_CONTRACT_VERSION } from './wholesalerCabinet';
+import { db } from '../db';
 
 /**
  * Sotuvchi SMS kodi (FE-04; backend BE-06 hali yo'q — taklif: docs/api-taklif/fe-04-sotuvchi.md).
@@ -112,8 +114,39 @@ export const sellerAuthHandlers = [
     return ok({ accessToken: mockTokenFor(account) }, 201, { 'Set-Cookie': sessionCookie(account) });
   }),
 
+  /**
+   * Optovik ro'yxati (BE-30, OPT-1): SMS token, joriy shartnoma va rozilik → WHOLESALER foydalanuvchisi va sessiya; optovik
+   * yozuvi (PENDING) shu so'rovda ochiladi. Yozuv ochilmasa (STIR band) — sessiya baribir, `profileCompleted: false`.
+   */
+  http.post(`${API}/auth/register/wholesaler`, async ({ request }) => {
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    // `directorName` — taklif fe-23 §1 (real backend hozir 400 «should not exist» beradi, front usiz qayta yuboradi).
+    const allowed = ['name', 'legalType', 'tin', 'directorName', 'bankName', 'bankAccount', 'bankMfo', 'address', 'description', 'registrationToken', 'contractVersion', 'consentVersion'];
+    const extra = Object.keys(body).filter((key) => !allowed.includes(key));
+    const problems = [...validateRequisites(body), ...extra.map((field) => ({ field, message: `property ${field} should not exist` }))];
+    if (problems.length) return fail(400, 'VALIDATION_ERROR', problems[0].message, undefined, { details: problems });
+    const digits = typeof body.registrationToken === 'string' ? registrationTokens.get(body.registrationToken) : undefined;
+    if (!digits) return fail(410, 'REGISTRATION_EXPIRED', 'Ro‘yxat muddati o‘tdi — SMS kodni qaytadan oling');
+    if (body.contractVersion !== WHOLESALER_CONTRACT_VERSION || body.consentVersion !== '1.0') {
+      return fail(400, 'OFFER_NOT_ACCEPTED', 'Komissiya shartnomasi va rozilikning joriy versiyasini qabul qiling');
+    }
+    if (findMockUser(digits)) return fail(409, 'PHONE_ALREADY_REGISTERED', 'Bu raqam bilan hisob bor');
+    registrationTokens.delete(body.registrationToken as string);
+    const account = registerMockAffiliate(digits, 'WHOLESALER', String(body.name).trim());
+    const tinTaken = db.inbound.wholesalers.some((item) => item.tin === String(body.tin).trim() && item.status !== 'REJECTED');
+    if (!tinTaken) saveSelfWholesaler(account, body);
+    return HttpResponse.json(
+      { accessToken: mockTokenFor(account), profileCompleted: !tinTaken, profileError: tinTaken ? 'Bu STIR bilan optovik allaqachon bor' : null },
+      { status: 201, headers: { 'Set-Cookie': sessionCookie(account) } },
+    );
+  }),
+
   http.get(`${API}/legal/documents/:type/pdf`, ({ params }) => {
     const offer = params.type === 'affiliate-offer';
+    if (params.type === 'wholesaler-contract') {
+      const pdf = samplePdf(['Komissiya shartnomasi (optovik) - 1.0-versiya', '[matn - EQ-10, yurist tayyorlaydi]']);
+      return new HttpResponse(pdf.buffer as ArrayBuffer, { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="komissiya-shartnomasi-1.0.pdf"' } });
+    }
     if (!offer && params.type !== 'personal-data-consent') return fail(404, 'NOT_FOUND', 'Hujjat topilmadi');
     const name = offer ? 'sotuvchi-ofertasi-1.0.pdf' : 'rozilik-1.0.pdf';
     const pdf = samplePdf([offer ? 'Sotuvchi ofertasi - 1.0-versiya' : 'Shaxsiy malumotlarni qayta ishlashga rozilik - 1.0', '[matn - EQ-10, yurist tayyorlaydi]']);
@@ -136,6 +169,25 @@ export const sellerAuthHandlers = [
           'Atamalar va taraflar', 'Sotuvchi sahifasi va lid', 'Haq va uni hisoblash', 'Ushlab turish va pul yechish', 'Soliq maqomi',
           'Reklama qoidalari', 'Mijoz ma’lumoti', 'Choralar va bloklash', 'O‘zgartirish va yangi versiya',
         ].map((title, index) => ({ id: `s${index + 1}`, title: `${index + 1}. ${title}`, body: '[oferta matni — EQ-10, yurist tayyorlaydi]' })),
+      });
+    }
+    // BE-30: optovik komissiya shartnomasi (seed 1.0). Matni bo'lmasa (`sections` bo'sh) backend ro'yxatni yopadi — 409.
+    if (params.type === 'wholesaler-contract') {
+      return ok({
+        type: 'wholesaler-contract',
+        version: WHOLESALER_CONTRACT_VERSION,
+        effectiveAt: '2027-01-01T00:00:00.000Z',
+        summary: [
+          { term: 'Tovar', text: 'omborimizda turadi, lekin sizniki: platforma tovarga egalik qilmaydi.' },
+          { term: 'Haq', text: 'optovikdan alohida haq olinmaydi; har sotilgan dona uchun bazaviy narxingizni olasiz.' },
+          { term: 'To‘lov', text: 'har hafta, akt-sverka bilan — sotilgan va qaytarish muddati o‘tgan tovar uchun.' },
+          { term: 'Mijoz olmasa', text: 'sizga hech narsa yozilmaydi va sizdan pul olinmaydi; braki akt bilan qaytariladi.' },
+          { term: 'Chek', text: 'fiskal chekda sizning STIR va komissioner belgisi turadi.' },
+        ],
+        sections: [
+          'Atamalar va taraflar', 'Tovarni topshirish va saqlash', 'Sotish va narx', 'Hisob-kitob va akt-sverka', 'Qaytarish va brak',
+          'Fiskal chek', 'Javobgarlik', 'O‘zgartirish va yangi versiya',
+        ].map((title, index) => ({ id: `w${index + 1}`, title: `${index + 1}. ${title}`, body: '[shartnoma matni — EQ-10, yurist tayyorlaydi]' })),
       });
     }
     if (params.type === 'personal-data-consent') {

@@ -1,6 +1,6 @@
 import { Popover } from 'antd';
 import { Check, ChevronDown, ChevronUp, Lock, Search } from 'lucide-react';
-import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from '../../i18n/useTranslation';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { SheetModal } from '../SheetModal/SheetModal';
@@ -13,6 +13,14 @@ export interface SelectOption {
   description?: string;
   /** Tanlab bo'lmaydi — qulf belgisi va sababi (`description`) bilan ko'rinadi. */
   disabled?: boolean;
+  /** Nom yonidagi kulrang belgi: «· 1-qatorda» (optovik-postavka-yangi). */
+  tag?: string;
+  /** Uchinchi qator — o'chiq band sababi: «Tasdiqlanmaguncha postavka qilib bo‘lmaydi». */
+  reason?: string;
+  /** Band oldidan ajratuvchi chiziq (masalan, tasdiqlanganlar va o'chiqlar orasida). */
+  separatorBefore?: boolean;
+  /** Qidiruvga qo'shimcha matn (shtrix-kod va h.k.). */
+  searchText?: string;
 }
 
 interface SearchSelectProps {
@@ -36,6 +44,8 @@ interface SearchSelectProps {
   listLabel?: string;
   emptyText?: (query: string) => string;
   sheetHint?: string;
+  /** O'chiq band qulfi o'ngda (optovik-postavka-yangi); sukut — chapda (admin-postavka). */
+  lockAtEnd?: boolean;
 }
 
 /** Qidiruvda harf va tutuq belgisi farqi hisobga olinmaydi: «qo'qon» = «Qo‘qon». */
@@ -79,7 +89,7 @@ export function SearchSelect(props: SearchSelectProps) {
 }
 
 function Combobox({
-  id, options, onChange, placeholder, loading = false, invalid = false, required = false, describedBy, label, sheetHint, selected, locked, ...texts
+  id, options, onChange, placeholder, loading = false, invalid = false, required = false, describedBy, label, sheetHint, lockAtEnd = false, selected, locked, ...texts
 }: SearchSelectProps & { selected: SelectOption | undefined; locked: boolean }) {
   const { t } = useTranslation();
   const searchLabel = texts.searchLabel ?? t('select.search');
@@ -97,7 +107,10 @@ function Combobox({
   const [active, setActive] = useState(0);
   const [width, setWidth] = useState<number>();
   const words = normalize(query).split(/\s+/).filter(Boolean);
-  const found = options.filter((option) => words.every((word) => normalize(option.label).includes(word)));
+  const found = options.filter((option) => {
+    const haystack = normalize(option.searchText ? `${option.label} ${option.searchText}` : option.label);
+    return words.every((word) => haystack.includes(word));
+  });
 
   /** `refocus` — tanlanganda yoki Esc da fokus maydonga qaytadi (tashqariga bosilganda emas). */
   const show = (next: boolean, refocus = false) => {
@@ -150,27 +163,32 @@ function Combobox({
         <ul id={listId} role="listbox" aria-label={texts.listLabel ?? label} className={styles.list}>
           {found.map((option, index) => {
             const current = option.value === selected?.value;
+            const lock = option.disabled ? <Lock className={lockAtEnd ? styles.lockEnd : styles.lock} aria-hidden /> : null;
             return (
-              <li
-                key={option.value}
-                id={optionId(index)}
-                role="option"
-                aria-selected={current}
-                aria-disabled={option.disabled || undefined}
-                data-active={index === active || undefined}
-                data-described={option.description ? true : undefined}
-                onMouseEnter={() => setActive(index)}
-                onClick={() => choose(option)}
-              >
-                {option.disabled ? <Lock className={styles.lock} aria-hidden /> : null}
-                {option.description ? (
-                  <span className={styles.option}>
-                    <span>{option.label}</span>
-                    <span className={styles.description}>{option.description}</span>
-                  </span>
-                ) : <span>{option.label}</span>}
-                {current ? <Check aria-hidden /> : null}
-              </li>
+              <Fragment key={option.value}>
+                {option.separatorBefore && index > 0 ? <li role="presentation" aria-hidden className={styles.separator} /> : null}
+                <li
+                  id={optionId(index)}
+                  role="option"
+                  aria-selected={current}
+                  aria-disabled={option.disabled || undefined}
+                  data-active={index === active || undefined}
+                  data-described={option.description || option.reason ? true : undefined}
+                  onMouseEnter={() => setActive(index)}
+                  onClick={() => choose(option)}
+                >
+                  {lockAtEnd ? null : lock}
+                  {option.description || option.reason ? (
+                    <span className={styles.option}>
+                      <span>{option.label}{option.tag ? <span className={styles.tag}> {option.tag}</span> : null}</span>
+                      {option.description ? <span className={styles.description}>{option.description}</span> : null}
+                      {option.reason ? <span className={styles.description}>{option.reason}</span> : null}
+                    </span>
+                  ) : <span>{option.label}{option.tag ? <span className={styles.tag}> {option.tag}</span> : null}</span>}
+                  {current ? <Check aria-hidden /> : null}
+                  {lockAtEnd ? lock : null}
+                </li>
+              </Fragment>
             );
           })}
         </ul>

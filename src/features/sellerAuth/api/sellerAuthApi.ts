@@ -25,7 +25,8 @@ export interface OtpSent {
 }
 
 export interface LegalDocument {
-  type: 'affiliate-offer' | 'personal-data-consent';
+  /** `wholesaler-contract` — optovik komissiya shartnomasi (FE-23); `effectiveAt` null — kuchga kirmagan. */
+  type: 'affiliate-offer' | 'personal-data-consent' | 'wholesaler-contract';
   version: string;
   effectiveAt: string | null;
   /** «Asosiy shartlar»: atama va izoh («Haq» — «faqat mijoz to‘lagan buyurtma uchun…»). */
@@ -59,7 +60,8 @@ export async function registerAffiliate(input: { registrationToken: string; offe
 export async function downloadLegalDocumentPdf(type: LegalDocument['type'], version: string): Promise<void> {
   try {
     const response = await httpClient.get<Blob>(`/legal/documents/${encodeURIComponent(type)}/pdf`, { responseType: 'blob', timeout: 60_000 });
-    const fallback = `${type === 'affiliate-offer' ? 'sotuvchi-ofertasi' : 'rozilik'}-${version}.pdf`;
+    const base = type === 'affiliate-offer' ? 'sotuvchi-ofertasi' : type === 'wholesaler-contract' ? 'komissiya-shartnomasi' : 'rozilik';
+    const fallback = `${base}-${version}.pdf`;
     saveBlob(response.data, fileNameFromDisposition(response.headers['content-disposition'], fallback));
   } catch (error) {
     throw await withReadableErrorBody(error);

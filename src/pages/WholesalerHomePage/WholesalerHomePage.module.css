@@ -1,0 +1,123 @@
+/* optovik-bosh: «Tovar holati» + «Pul» qatori, «Birinchi qadamlar», yuklanish va xato holatlari. */
+.row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 20px; min-width: 0; }
+.left { display: flex; flex: 3 1 600px; flex-direction: column; gap: 20px; min-width: 0; }
+.right { display: flex; flex: 2 1 360px; flex-direction: column; min-width: 0; }
+.right > section { flex: 1 1 auto; }
+
+/* ── «Tovar holati» ───────────────────────────────────────────────────── */
+.stats { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.stat { display: flex; flex: 1 1 150px; flex-direction: column; gap: 2px; min-width: 0; padding: 12px 0; }
+.stat[data-accent] { padding: 12px 14px; border-radius: 12px; background: var(--color-sunken); }
+.arrow { flex: 0 0 16px; padding-top: 40px; color: var(--color-text-faint); }
+.arrow > svg { display: block; width: 16px; height: 16px; }
+.statLabel { color: var(--color-text-secondary); font-size: 13px; font-weight: 600; line-height: 18px; }
+.statValue { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.statValue > strong { font-size: 28px; font-weight: 700; line-height: 36px; letter-spacing: -0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.unit { color: var(--color-text-secondary); font-size: 14px; font-weight: 600; line-height: 20px; }
+.statSub { color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.secondary { display: flex; flex-wrap: wrap; gap: 12px 20px; margin: 0; padding: 14px 0 0; border-top: 1px solid var(--color-border); list-style: none; }
+.secondary > li { display: flex; flex: 1 1 180px; flex-direction: column; gap: 2px; min-width: 0; }
+.secondaryHead { display: flex; align-items: baseline; gap: 8px; }
+.secondaryHead > span:first-child { color: var(--color-text-secondary); font-size: 13px; font-weight: 600; line-height: 18px; }
+.secondaryHead > strong { font-size: 18px; font-weight: 700; line-height: 26px; font-variant-numeric: tabular-nums; }
+.secondaryHead > span:last-child { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+/* ── «Pul» ────────────────────────────────────────────────────────────── */
+.money { gap: 14px; }
+.amount { display: flex; flex-direction: column; gap: 2px; }
+.amountValue { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.amountValue > strong { font-size: 30px; font-weight: 700; line-height: 38px; letter-spacing: -0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bar { display: flex; gap: 2px; height: 10px; }
+.bar > span { display: block; flex: 1 1 0; border-radius: 4px; background: var(--color-border); }
+.bar > span[data-part='payable'] { background: var(--color-nav); }
+.bar > span[data-part='held'] { background: var(--color-text-faint); }
+.bar > span:first-child:not(:last-child) { border-radius: 4px 0 0 4px; }
+.bar > span:last-child:not(:first-child) { border-radius: 0 4px 4px 0; }
+.held { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+.held > i { display: block; flex: none; width: 10px; height: 10px; margin-top: 4px; border-radius: 3px; background: var(--color-text-faint); }
+.held strong { color: var(--color-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.facts { display: flex; flex-direction: column; gap: 8px; margin: 0; padding-top: 14px; border-top: 1px solid var(--color-border); }
+.facts > div { display: flex; justify-content: space-between; gap: 16px; }
+.facts dt { color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.facts dd { margin: 0; font-size: 14px; font-weight: 600; line-height: 21px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ── Yuklanish (komponentlar-E §14): skelet suyaklari `border` rangida ──────── */
+.spinnerLabel { display: inline-flex; align-items: center; gap: 8px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.spinner { display: block; flex: none; width: 14px; height: 14px; box-sizing: border-box; border: 2px solid var(--color-border-strong); border-top-color: var(--color-nav); border-radius: 999px; animation: home-spin 0.9s linear infinite; }
+.bone { display: block; flex: none; max-width: 100%; margin: 4px 0; border-radius: 5px; background: var(--color-border); animation: home-pulse 1.2s ease-in-out infinite; }
+.bone[data-size='value'] { width: 56px; height: 28px; border-radius: 8px; }
+.bone[data-size='small'] { width: 32px; height: 20px; margin: 0; border-radius: 6px; }
+.bone[data-size='money'] { width: 180px; height: 34px; border-radius: 8px; }
+.bone[data-size='line'] { width: 140px; height: 10px; }
+.bone[data-size='row'] { width: 100%; height: 14px; }
+@keyframes home-spin { to { transform: rotate(360deg); } }
+@keyframes home-pulse { 50% { opacity: 0.55; } }
+
+/* ── Xato (panel bitta so'rov) ────────────────────────────────────────── */
+.failRow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-row-hover); }
+.failIcon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 999px; background: var(--color-danger-soft); color: var(--color-danger); }
+.failIcon > svg { width: 20px; height: 20px; }
+.failText { display: flex; flex: 1 1 220px; flex-direction: column; min-width: 0; }
+.failText > span:first-child { font-size: 14px; font-weight: 600; line-height: 20px; }
+.failText > span:last-child { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.failTitle { margin: 0; font-size: 16px; font-weight: 700; line-height: 24px; }
+
+/* ── «Birinchi qadamlar» (optovik-bosh holatlar 1) ────────────────────── */
+.steps { gap: 20px; padding: 24px 24px 6px; }
+.stepsHead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; }
+.stepsTitle { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 640px; }
+.stepsTitle h2 { margin: 0; font-size: 20px; font-weight: 700; line-height: 28px; letter-spacing: -0.01em; }
+.stepsTitle p { margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.progress { display: flex; flex-direction: column; gap: 6px; }
+.progress > span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.progress strong { color: var(--color-text); font-size: 20px; font-weight: 700; line-height: 28px; font-variant-numeric: tabular-nums; }
+.progressBar { display: flex; gap: 4px; width: 200px; max-width: 100%; }
+.progressBar > span { display: block; flex: 1 1 0; height: 8px; border-radius: 4px; background: var(--color-border); }
+.progressBar > span[data-done] { background: var(--color-nav); }
+.stepColumns { display: flex; flex-wrap: wrap; gap: 8px 40px; }
+.stepList { flex: 1 1 380px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.step { display: flex; gap: 14px; min-width: 0; }
+.stepRail { display: flex; flex: none; flex-direction: column; align-items: center; width: 32px; }
+.stepDot { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; box-sizing: border-box; border: 2px solid var(--color-border-strong); border-radius: 999px; background: var(--color-surface); color: var(--color-text-secondary); font-size: 13px; font-weight: 700; line-height: 18px; }
+.stepDot > svg { width: 16px; height: 16px; }
+.step[data-state='done'] .stepDot { border: 0; background: var(--color-nav); color: var(--color-white); }
+.step[data-state='current'] .stepDot { border-color: var(--color-nav); color: var(--color-nav); }
+.stepLine { flex: 1 1 auto; width: 2px; min-height: 16px; margin: 6px 0 0; border-radius: 2px; background: var(--color-border); }
+.step[data-state='done'] .stepLine { background: var(--color-nav); }
+.stepBody { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; padding: 4px 0 22px; }
+.step[data-state='current'] .stepBody { margin: -6px 0 18px; padding: 12px 14px 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-row-hover); }
+.stepTitle { color: var(--color-text-secondary); font-size: 15px; font-weight: 600; line-height: 22px; }
+.step[data-state='done'] .stepTitle { color: var(--color-text); }
+.step[data-state='current'] .stepTitle { color: var(--color-text); font-weight: 700; }
+.stepText { color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+.stepMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.stepAction { margin-top: 10px; }
+
+/* Bo'sh postavka bloki (holatlar 1) */
+.emptyShip { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 16px; border-radius: 12px; background: var(--color-sunken); text-align: center; }
+.emptyShip strong { font-size: 15px; font-weight: 700; line-height: 22px; }
+.emptyShip p { max-width: 460px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+.emptyShip > span { color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
+.emptyShip > a, .emptyShip > button { margin-top: 8px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner, .bone { animation: none; }
+}
+
+@container content (max-width: 575px) {
+  .row, .left { gap: 16px; }
+  .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .stat { padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 12px; }
+  .stat[data-accent] { grid-column: 1 / -1; border-color: var(--color-sunken); }
+  .statValue > strong { font-size: 24px; line-height: 32px; }
+  .arrow { display: none; }
+  .steps { padding: 16px 16px 2px; }
+  .stepColumns { gap: 0; }
+}
+
+/* «Oxirgi postavkalar» */
+.shipProduct { font-weight: 600; }
+.shipItem { gap: 6px; }
+.shipNumber { font-size: 15px; font-weight: 700; line-height: 22px; font-variant-numeric: tabular-nums; }
+.shipLine { display: flex; justify-content: space-between; gap: 8px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.shipLine > span:last-child { flex: none; }

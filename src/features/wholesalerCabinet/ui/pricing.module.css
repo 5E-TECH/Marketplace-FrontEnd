@@ -1,0 +1,23 @@
+/* «Tizim hisobi» va taqsimot (optovik-taklif, optovik-mahsulot-karta «Narx va taqsimot»). */
+.calcList { display: flex; flex-direction: column; margin: 0; }
+.calcList > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 10px 0; }
+.calcList > div + div { border-top: 1px solid var(--color-border); }
+.calcList dt { color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.calcList dd { margin: 0; font-size: 14px; font-weight: 600; line-height: 21px; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.calcList dd > span { display: block; color: var(--color-text-secondary); font-size: 12px; font-weight: 400; line-height: 16px; }
+.split { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.splitTitle { margin: 0; color: var(--color-text-secondary); font-size: 13px; font-weight: 600; line-height: 18px; }
+.splitBar { display: flex; gap: 2px; height: 12px; border-radius: 4px; overflow: hidden; }
+.splitBar > span { flex-shrink: 1; flex-basis: 0; min-width: 3px; }
+.splitBar > span[data-part='hiddenDelivery'], .swatch[data-part='hiddenDelivery'] { box-shadow: inset 0 0 0 1px var(--color-border-strong); }
+.splitList { margin: 0; padding: 0; list-style: none; }
+.splitList > li { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; }
+.swatch { display: block; flex: none; width: 10px; height: 10px; margin-top: 5px; border-radius: 3px; }
+.splitLabel { flex: 1 1 auto; min-width: 0; font-size: 14px; line-height: 20px; }
+.splitLabel > span { display: block; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.splitValue { font-size: 14px; font-weight: 600; line-height: 20px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.splitValue[data-strong] { font-weight: 700; }
+
+@container content (max-width: 575px) {
+  .splitList[data-compact] .splitLabel > span { display: none; }
+}

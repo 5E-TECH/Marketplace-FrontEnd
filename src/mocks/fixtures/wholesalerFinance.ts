@@ -47,3 +47,33 @@ export function mockWholesalerActs(id: string): WholesalerAct[] {
     { id: 'AS-0001', kind: 'SETTLEMENT', code: 'AS-0001', title: '04.01–10.01.2027 · o‘tkaziladi 0 so‘m', at: '2027-01-11T04:00:00.000Z', sentAt: null },
   ];
 }
+
+const minutesAgoIso = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
+/**
+ * Taklif §7 (optovik-mahsulot-karta «Sotuv»): davr statistikasi — 501 dizayndagi «Simsiz quloqchinlar» (08.01–14.01:
+ * 102 · 63 · 27 · 70%, jarayonda 8 + 3, bekor 1, yozildi 62 × 140 000, L-0912 qaytarildi; pilotdan 141 dona).
+ */
+export const MOCK_SALES_STATS: Record<string, { orders: number; delivered: number; refused: number; warehouse: number; transit: number; cancelled: number; reversed: string[]; lifetime: number }> = {
+  '501': { orders: 102, delivered: 63, refused: 27, warehouse: 8, transit: 3, cancelled: 1, reversed: ['L-0912'], lifetime: 141 },
+  '503': { orders: 6, delivered: 0, refused: 1, warehouse: 2, transit: 3, cancelled: 0, reversed: [], lifetime: 0 },
+  '504': { orders: 31, delivered: 20, refused: 9, warehouse: 1, transit: 1, cancelled: 0, reversed: [], lifetime: 46 },
+};
+
+/** Taklif §7 (karta «Qaytganlar»): hozirgi holat — eng yangisi tepada. */
+export function mockProductReturns(productId: string): { items: { state: 'RESTOCKED' | 'SORTING' | 'AT_COURIER' | 'REFUNDED'; orders: string[]; at: string; quantity: number; amount: number | null }[]; defective: number } {
+  if (productId === '501') {
+    return {
+      defective: 0,
+      items: [
+        { state: 'RESTOCKED', orders: ['L-1029'], at: minutesAgoIso(4 * 60 + 16), quantity: 1, amount: null },
+        { state: 'SORTING', orders: ['L-1044', 'L-1056'], at: minutesAgoIso(17), quantity: 2, amount: null },
+        { state: 'AT_COURIER', orders: ['L-1101', 'L-1078'], at: minutesAgoIso(26 * 60), quantity: 2, amount: null },
+        { state: 'REFUNDED', orders: ['L-0912'], at: minutesAgoIso(2 * 60 + 55), quantity: 1, amount: 140_000 },
+      ],
+    };
+  }
+  if (productId === '503') return { defective: 1, items: [{ state: 'SORTING', orders: ['L-1036'], at: minutesAgoIso(50), quantity: 1, amount: null }] };
+  if (productId === '504') return { defective: 2, items: [{ state: 'RESTOCKED', orders: ['L-1047'], at: minutesAgoIso(4 * 60 + 11), quantity: 1, amount: null }] };
+  return { defective: 0, items: [] };
+}

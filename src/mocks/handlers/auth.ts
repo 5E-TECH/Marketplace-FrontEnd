@@ -27,6 +27,23 @@ export function sessionCookie(user: Pick<MockAccount, 'phone'>): string {
 }
 const clearedCookie = `${SESSION_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
 
+/** `GET /auth/sessions`: shu brauzer sessiyasi (backend ID si — UUID). */
+const CURRENT_SESSION_ID = '9b1f0c2e-6d4a-4c8e-9f3b-2a7d5e1c4b60';
+/**
+ * Optovik kabineti (FE-23, optovik-profil «Faol sessiyalar»): ikkinchi qurilma — «Safari · iPhone», yopsa bo'ladi.
+ * Yopilganlari hisob obyektida — `resetMockDb()` hisoblarni qayta yaratganda o'zi tozalanadi.
+ */
+const closedDevices = new WeakMap<MockAccount, Set<string>>();
+function otherDevices(account: MockAccount) {
+  if (account.role !== 'WHOLESALER') return [];
+  const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+  return [{
+    id: '4c2a7e91-0b3d-4f6a-8e15-7d9c3b2a1f04',
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+    ipAddress: '84.54.70.12', createdAt: ago(72), lastUsedAt: ago(14), current: false,
+  }];
+}
+
 /** Cookie egasi va sessiyasi hali amaldami (bekor qilinmagan, hisob o'chirilmagan). */
 function sessionFromCookie(value: string | undefined): { account: MockAccount; revoked: boolean } | null {
   const match = /^(\d{9})(?:\.(\d+))?$/.exec(value ?? '');
@@ -250,7 +267,23 @@ export const authHandlers = [
   }),
 
   http.get(`${API}/auth/sessions`, ({ request, cookies }) => {
-    if (!currentMockUser(request, cookies)) return fail(401, 'UNAUTHENTICATED', 'Sessiya tugagan');
-    return ok([{ id: 's-1', userAgent: request.headers.get('user-agent') ?? 'Brauzer', ipAddress: '127.0.0.1', createdAt: new Date().toISOString(), current: true }]);
+    const user = currentMockUser(request, cookies);
+    if (!user) return fail(401, 'UNAUTHENTICATED', 'Sessiya tugagan');
+    const closed = closedDevices.get(user);
+    return ok([
+      { id: CURRENT_SESSION_ID, userAgent: request.headers.get('user-agent') ?? 'Brauzer', ipAddress: '127.0.0.1', createdAt: new Date().toISOString(), current: true },
+      ...otherDevices(user).filter((item) => !closed?.has(item.id)),
+    ]);
+  }),
+
+  // Backend (`auth.sessions.revoke`): ID — UUID; topilmasa yoki allaqachon bekor qilingan — 400.
+  http.delete(`${API}/auth/sessions/:id`, ({ request, cookies, params }) => {
+    const user = currentMockUser(request, cookies);
+    if (!user) return fail(401, 'UNAUTHENTICATED', 'Sessiya tugagan');
+    const id = String(params.id);
+    const closed = closedDevices.get(user) ?? new Set<string>();
+    if (!otherDevices(user).some((item) => item.id === id) || closed.has(id)) return fail(400, 'BAD_REQUEST', 'Sessiya topilmadi yoki allaqachon bekor qilingan');
+    closedDevices.set(user, closed.add(id));
+    return ok({ id, revoked: true });
   }),
 ];

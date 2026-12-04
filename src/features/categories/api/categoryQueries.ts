@@ -18,6 +18,16 @@ export function useAdminCategoryNames(): ReadonlyMap<string, string> {
     return names;
   }, [data]);
 }
+/** Ochiq kategoriyalar ID → nomi (optovik kabineti: «Elektronika · mijozga 262 000 so‘m»). */
+export function usePublicCategoryNames(): ReadonlyMap<string, string> {
+  const { data } = usePublicCategoriesQuery();
+  return useMemo(() => {
+    const names = new Map<string, string>();
+    const collect = (items: Category[]) => items.forEach((item) => { names.set(item.id, item.name); collect(item.children); });
+    collect(data ?? []);
+    return names;
+  }, [data]);
+}
 export const useCreateCategoryMutation = () => useCategoryMutation(createCategory);
 export const useUpdateCategoryMutation = () => useCategoryMutation(updateCategory);
 export const useDeleteCategoryMutation = () => useCategoryMutation(deleteCategory);

@@ -400,7 +400,7 @@ export const adminHandlers = [
       mxikCode: typeof body.mxikCode === 'string' ? body.mxikCode : null, packageCode: typeof body.packageCode === 'string' ? body.packageCode : null,
       status: draft ? 'DRAFT' : 'PENDING_REVIEW', categoryId: typeof body.categoryId === 'string' ? body.categoryId : null,
       createdAt: now, updatedAt: now, shop: { id: shop.id, name: shop.name, hasContract: true }, subtitle: typeof body.subtitle === 'string' ? body.subtitle : null,
-      submittedAt: draft ? null : now, statusChangedAt: now, blockReason: null, statusChangedBy: actor, createdByName: actor, expiryTracked: body.expiryTracked === true, certificate: null,
+      submittedAt: draft ? null : now, statusChangedAt: now, blockReason: null, statusChangedBy: actor, createdByName: actor, createdByRole: 'ADMIN', expiryTracked: body.expiryTracked === true, certificate: null,
       deliveryMode: 'PARTIAL', deliveryModeSource: 'GLOBAL', fixedMaxSalePrice: null, marketSource: null, marketCheckedAt: null, priceQueuedAt: draft ? null : now,
       stock: null, results: null, hasVideo: Array.isArray(body.videos) && body.videos.length > 0,
     };

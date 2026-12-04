@@ -30,7 +30,8 @@ export const ROLE_CATALOG: readonly RoleInfo[] = [
   { role: 'WAREHOUSE', label: ROLE_LABEL_KEYS.WAREHOUSE, who: 'staff.who.warehouse', job: 'staff.job.warehouse', login: 'password', staff: true },
   { role: 'OPERATOR_LEAD', label: ROLE_LABEL_KEYS.OPERATOR_LEAD, who: 'staff.who.operator', job: 'staff.job.operator', login: 'password', staff: true },
   { role: 'AFFILIATE', label: ROLE_LABEL_KEYS.AFFILIATE, who: 'staff.who.affiliate', job: 'staff.job.affiliate', login: 'sms', staff: false },
-  { role: 'WHOLESALER', label: ROLE_LABEL_KEYS.WHOLESALER, who: 'staff.who.wholesaler', job: 'staff.job.wholesaler', login: 'cabinetLater', staff: false },
+  // FE-23: optovik kabineti ochildi — kirish sotuvchidek SMS kod bilan (BE-06, BE-30).
+  { role: 'WHOLESALER', label: ROLE_LABEL_KEYS.WHOLESALER, who: 'staff.who.wholesaler', job: 'staff.job.wholesaler', login: 'sms', staff: false },
 ];
 
 const BY_ROLE = new Map(ROLE_CATALOG.map((info) => [info.role, info]));
