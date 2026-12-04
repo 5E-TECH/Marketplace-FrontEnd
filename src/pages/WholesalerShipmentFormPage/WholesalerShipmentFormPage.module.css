@@ -1,0 +1,153 @@
+/*
+ * optovik-postavka-yangi: chapda «Ariza» formasi (mahsulot qatorlari, kelish sanasi, izoh, eslatmalar, tugmalar),
+ * o'ngda «Ariza yo'li» va «Tasdiqlangan mahsulotlar». Planshet — o'ng ustun forma ostida ikki karta yonma-yon;
+ * telefon — bir ustun, qatorda mahsulot tepada, miqdor va o'chirish pastda, yuborish tugmasi to'liq kenglikda.
+ */
+.layout { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; min-width: 0; }
+.main { display: flex; flex: 1 1 600px; flex-direction: column; min-width: 0; }
+.aside { display: flex; flex: 1 1 320px; flex-direction: column; gap: 20px; max-width: 400px; min-width: 0; }
+
+.form, .card { display: flex; flex-direction: column; gap: 16px; min-width: 0; margin: 0; padding: 20px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
+.head > h2 { margin: 0; font-size: 16px; font-weight: 700; line-height: 24px; white-space: nowrap; }
+.head > span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tbd { color: var(--color-text-secondary); }
+
+/* Xato bloki (holatlar 1, 6) */
+.alert { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; box-sizing: border-box; border-radius: 12px; background: var(--color-danger-soft); outline: none; }
+.alert:focus-visible { box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.alert > svg { display: block; flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--color-danger); }
+.alert > div { min-width: 0; }
+.alert p { margin: 0; font-size: 14px; line-height: 21px; }
+.alert p:first-child { color: var(--color-danger); font-weight: 700; line-height: 20px; }
+.alert p + p { margin-top: 2px; }
+
+/* Mahsulot qatorlari */
+.rows { display: flex; flex-direction: column; gap: 14px; min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-row-hover); }
+.rows:disabled { opacity: 1; }
+.divider { height: 1px; background: var(--color-border); }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 150px 44px; gap: 12px; align-items: start; min-width: 0; }
+.rowQty { display: contents; }
+.remove { flex: none; padding-top: 24px; }
+.removeButton { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0; padding: 0; box-sizing: border-box; border: 0; border-radius: 12px; background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.removeButton > svg { display: block; width: 18px; height: 18px; }
+.removeButton:hover:not(:disabled) { background: var(--color-sunken); color: var(--color-danger); }
+.removeButton:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.removeButton:disabled { cursor: not-allowed; opacity: 0.45; }
+.expiryBlock { display: flex; flex-direction: column; gap: 12px; margin-top: -2px; min-width: 0; }
+.expiryGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.rowsFoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.addButton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; margin: 0; padding: 0 6px; box-sizing: border-box; border: 0; border-radius: 10px; background: transparent; color: var(--color-action); font-family: inherit; font-size: 13px; font-weight: 600; line-height: 18px; white-space: nowrap; cursor: pointer; }
+.addButton > svg { display: block; flex: none; width: 16px; height: 16px; }
+.addButton:hover:not(:disabled) { background: var(--color-action-soft); }
+.addButton:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.addButton:disabled { color: var(--color-text-faint); cursor: not-allowed; }
+.total { color: var(--color-text-secondary); font-size: 13px; font-weight: 600; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+/* Maydonlar */
+.field { min-width: 0; }
+.labelRow { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 6px; }
+.labelRow > label { font-size: 13px; font-weight: 600; line-height: 18px; white-space: nowrap; }
+.labelRow > label > span { color: var(--color-danger); }
+.labelRow > span { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.picker { --field-font-size: 14px; --field-line-height: 21px; }
+.control { display: flex; align-items: center; height: 44px; box-sizing: border-box; border: 1px solid var(--color-field-border); border-radius: 12px; background: var(--color-surface); }
+.control:focus-within { border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.control[data-invalid] { border-color: var(--color-danger); }
+.control > input { flex: 1 1 auto; min-width: 0; height: 100%; margin: 0; padding: 0 14px; border: 0; outline: 0; background: transparent; color: var(--color-text); font-family: inherit; font-size: 14px; line-height: 21px; font-variant-numeric: tabular-nums; }
+.control > input::placeholder { color: var(--color-text-faint); }
+.control > input:disabled { cursor: not-allowed; }
+.unit { flex: none; padding: 0 14px 0 0; color: var(--color-text-secondary); font-size: 14px; font-weight: 600; line-height: 20px; }
+.date { width: 100%; }
+.hint { margin: 6px 0 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.error { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0; color: var(--color-danger); font-size: 12px; font-weight: 600; line-height: 16px; }
+.error > svg { display: block; flex: none; width: 14px; height: 14px; margin-top: 1px; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+
+/* Muddat ogohlantirishi (holatlar 3) */
+.warning { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--color-warning-soft); }
+.warning > svg { display: block; flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--color-warning); }
+.warning p { margin: 0; color: var(--color-text); font-size: 13px; line-height: 18px; }
+.warning p:first-child { color: var(--color-warning); font-size: 14px; font-weight: 700; line-height: 20px; }
+.warning p + p { margin-top: 2px; }
+
+/* Eslatmalar qutisi */
+.notes { min-width: 0; padding: 14px 16px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); }
+.notes > p { display: flex; gap: 8px; margin: 0; font-size: 13px; line-height: 18px; }
+.notes > p + p { margin-top: 8px; }
+.notes > p > svg { display: block; flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--color-text-secondary); }
+.notes strong { font-weight: 600; }
+
+/* Tugmalar */
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding-top: 16px; border-top: 1px solid var(--color-border); }
+.actions > span { flex: 1 1 260px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.ghost { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; margin: 0; padding: 0 18px; box-sizing: border-box; border: 0; border-radius: 12px; background: transparent; color: var(--color-text-secondary); font-family: inherit; font-size: 14px; font-weight: 600; line-height: 20px; white-space: nowrap; text-decoration: none; cursor: pointer; }
+.ghost:hover { background: var(--color-sunken); color: var(--color-text); }
+.ghost:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.ghost[aria-disabled='true'] { opacity: 0.6; pointer-events: none; }
+.spinner { display: block; flex: none; width: 16px; height: 16px; box-sizing: border-box; border: 2px solid var(--color-border-strong); border-top-color: var(--color-nav); border-radius: 999px; animation: ship-form-spin 0.9s linear infinite; }
+.sending { opacity: 0.7; }
+@keyframes ship-form-spin { to { transform: rotate(360deg); } }
+
+/* Tasdiq oynasi: uzun mahsulot nomi qisqaradi, miqdor o'ngda qoladi. */
+.factName { flex: 0 1 auto !important; min-width: 0; overflow-wrap: anywhere; }
+
+/* «Ariza yo'li» */
+.steps { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.steps > li { position: relative; display: flex; gap: 12px; min-width: 0; padding-bottom: 16px; }
+.steps > li:last-child { padding-bottom: 0; }
+.stepLine { position: absolute; top: 32px; bottom: 2px; left: 13px; width: 2px; border-radius: 2px; background: var(--color-border); }
+.stepNumber { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; box-sizing: border-box; border: 2px solid var(--color-border-strong); border-radius: 999px; background: var(--color-surface); color: var(--color-text-secondary); font-size: 13px; font-weight: 700; line-height: 18px; font-variant-numeric: tabular-nums; }
+.stepText { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-top: 4px; }
+.stepText > span:first-child { font-size: 14px; font-weight: 600; line-height: 20px; }
+.stepText > span:last-child { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+/* «Tasdiqlangan mahsulotlar» */
+.approved { margin: -8px 0 0; padding: 0; list-style: none; }
+.approved > li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--color-border); }
+.approved > li:last-child { border-bottom: 0; }
+.approved > li > span { display: flex; flex-direction: column; min-width: 0; }
+.approved > li > span:last-child { flex: none; align-items: flex-end; }
+.approvedName { font-size: 14px; font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
+.approvedQty { font-size: 14px; font-weight: 600; line-height: 20px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.approvedSub { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.cardNote { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+/* Yuklanish va bo'sh holat */
+.loading { display: flex; align-items: center; gap: 10px; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 24px; box-sizing: border-box; text-align: center; }
+.emptyIcon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); }
+.emptyIcon > svg { width: 24px; height: 24px; }
+.empty h3 { margin: 4px 0 0; font-size: 16px; font-weight: 700; line-height: 24px; }
+.empty > p { max-width: 520px; margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.emptyActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 8px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: none; }
+}
+
+@container content (max-width: 999px) {
+  .aside { flex: 1 1 100%; flex-direction: row; align-items: flex-start; max-width: none; }
+  .aside > * { flex: 1 1 0; }
+  .picker { --field-font-size: 16px; --field-line-height: 24px; }
+  .control > input { font-size: 16px; line-height: 24px; }
+  .addButton { height: 44px; padding: 0 8px; font-size: 14px; line-height: 20px; }
+  .addButton > svg { width: 18px; height: 18px; }
+}
+
+@container content (max-width: 575px) {
+  .layout { gap: 16px; }
+  .aside { flex-direction: column; align-items: stretch; gap: 16px; }
+  .form, .card { padding: 16px; }
+  .rows { padding: 12px; }
+  .row { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+  .rowQty { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+  .rowQty > .field { flex: 1 1 auto; }
+  .rowsFoot { flex-direction: column; align-items: flex-start; }
+  .fields { grid-template-columns: minmax(0, 1fr); }
+  .actions { flex-direction: column; align-items: stretch; }
+  .actions > span { flex: none; }
+  .submit { height: 52px; padding: 0 20px; font-size: 15px; line-height: 22px; }
+  .head { flex-direction: column; align-items: flex-start; }
+}

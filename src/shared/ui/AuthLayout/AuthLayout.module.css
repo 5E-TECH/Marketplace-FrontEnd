@@ -51,7 +51,97 @@
 
 .toolbar {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* optovik-imzo / optovik-yopiq: til | chip «NS Namuna Savdo MChJ / Optovik» | «Chiqish». */
+.toolbarDivider {
+  display: block;
+  flex: none;
+  width: 1px;
+  height: 28px;
+  background: var(--color-border);
+}
+
+.account {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0 4px;
+}
+
+.accountAvatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--color-nav);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.accountText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.accountName {
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.accountCaption {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.logout {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.logout:hover {
+  background: var(--color-sunken);
+  color: var(--color-text);
+}
+
+.logout:focus-visible,
+.navyLogout:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
 }
 
 .center {
@@ -90,6 +180,32 @@
 }
 
 .phoneHeader .navyLanguage:hover {
+  background: var(--color-nav-hover);
+}
+
+.phoneTools {
+  display: flex;
+  align-items: center;
+}
+
+.navyLogout {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+
+.navyLogout:hover {
   background: var(--color-nav-hover);
 }
 

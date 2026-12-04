@@ -14,7 +14,7 @@ describe('rol menyusi rejasi (karkas-E §2) va ruxsatlar (admin-rollar)', () => 
     const stats = Object.fromEntries(MATRIX_ROLES.map((role) => [role, menuStats(role)]));
     expect(stats).toEqual({
       AFFILIATE: { total: 9, current: 8 },
-      WHOLESALER: { total: 8, current: 0 },
+      WHOLESALER: { total: 8, current: 8 },
       OPERATOR_LEAD: { total: 5, current: 5 },
       SUPERVISOR: { total: 8, current: 5 },
       WAREHOUSE: { total: 8, current: 8 },
@@ -22,7 +22,6 @@ describe('rol menyusi rejasi (karkas-E §2) va ruxsatlar (admin-rollar)', () => 
       ADMIN: { total: 18, current: 13 },
       SUPERADMIN: { total: 19, current: 13 },
     });
-    expect(MENU_PLAN.WHOLESALER.every((item) => item.icon)).toBe(true);
   });
 
   it('ruxsatlar: superadmin hammasi, nazoratchi 3 ta, operator yozuvni faqat o‘zinikini; sozlamalar faqat superadmin', () => {

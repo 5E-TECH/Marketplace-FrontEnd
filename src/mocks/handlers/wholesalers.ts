@@ -3,7 +3,9 @@ import { hasContract } from '../../features/wholesalers/lib/wholesalerRules';
 import type { WholesalerAttention, WholesalerStats } from '../../features/wholesalers/model/wholesalerTypes';
 import { db } from '../db';
 import type { MockInboundWholesaler } from '../fixtures/inbound';
+import { findMockUser, registerMockAffiliate } from '../fixtures/users';
 import { MOCK_PRODUCT_SALES, MOCK_RETURNS_SPLIT, mockWholesalerMoney } from '../fixtures/wholesalerFinance';
+import { profileStore } from '../fixtures/wholesalerProfile';
 import { samplePdf } from '../samplePdf';
 import { API, fail, ok, pageOf } from '../utils';
 import { currentMockUser } from './auth';
@@ -272,7 +274,11 @@ export const wholesalerHandlers = [
     const extra = Object.keys(body).filter((key) => key !== 'phone' && key !== 'name');
     if (extra.length) return invalid(extra.map((field) => ({ field, message: `property ${field} should not exist` })));
     if (!text(body.name)) return invalid([{ field: 'name', message: 'name bo‘sh bo‘lmasligi kerak' }]);
-    item.ownerUserId = `U-${9000 + Number(item.id)}`;
+    // BE-30 `ensureWholesalerUser`: shu raqamga WHOLESALER foydalanuvchisi (SMS kod bilan kiradi); raqam boshqa rolniki — 409.
+    const existing = findMockUser(text(body.phone));
+    if (existing && existing.role !== 'WHOLESALER') return fail(409, 'PHONE_ALREADY_REGISTERED', 'Bu raqam boshqa foydalanuvchiga tegishli');
+    const owner = existing ?? registerMockAffiliate(text(body.phone), 'WHOLESALER', text(body.name));
+    item.ownerUserId = owner.id;
     item.cabinet = { phone: text(body.phone), invitedAt: new Date().toISOString(), openedAt: null, lastActiveAt: null };
     log(item, user.name, 'wholesaler.owner.link', { phone: text(body.phone) });
     return ok(dto(item));
@@ -379,15 +385,17 @@ export const wholesalerHandlers = [
     });
   }),
 
-  // Taklif §8: bank rekviziti o'zgarishi — tasdiqlansa yangi hisob yoziladi, rad etilsa so'rov yopiladi.
+  // Taklif §8: bank rekviziti o'zgarishi — tasdiqlansa yangi hisob yoziladi, rad etilsa so'rov yopiladi va optovik
+  // kabinetida «rad etildi» (ixtiyoriy `note` — sabab; fe-23 §10) ko'rinadi.
   http.post(`${API}/admin/wholesalers/:id/bank-change/:requestId/review`, async ({ request, cookies, params }) => {
     const { denied, user } = guard(request, cookies);
     if (denied) return denied;
     const item = find(params.id);
     const change = item?.bankChangeRequest;
     if (!item || !change || change.id !== String(params.requestId)) return fail(404, 'NOT_FOUND', 'So‘rov topilmadi');
-    const body = (await request.json()) as { decision?: unknown };
+    const body = (await request.json()) as { decision?: unknown; note?: unknown };
     if (body.decision === 'APPROVE') Object.assign(item, { bankName: change.bankName, bankMfo: change.bankMfo, bankAccount: change.bankAccount });
+    else profileStore.bankRejections.set(item, { change, note: text(body.note) || null, decidedAt: new Date().toISOString() });
     item.bankChangeRequest = null;
     log(item, user.name, 'wholesaler.bank.review', { decision: body.decision });
     return ok(dto(item));

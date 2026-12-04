@@ -1,0 +1,21 @@
+/* Postavka oynalari (optovik-postavka-karta holatlar 1, optovik-postavkalar ⋯): faktlar qutisi, sabab, izoh. */
+.dialogStack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.factsBox { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 14px 16px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); }
+.factsBox > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; min-width: 0; }
+.factsBox dt { flex: none; color: var(--color-text-secondary); font-size: 13px; line-height: 20px; }
+.factsBox dd { min-width: 0; margin: 0; font-size: 14px; font-weight: 600; line-height: 20px; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dialogNote { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.fieldLabel { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; font-size: 13px; font-weight: 600; line-height: 18px; }
+.fieldLabel > span { color: var(--color-danger); }
+.control, .select { position: relative; display: flex; align-items: center; height: 44px; box-sizing: border-box; border: 1px solid var(--color-field-border); border-radius: 12px; background: var(--color-surface); }
+.control:focus-within, .select:focus-within { border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.control[data-invalid] { border-color: var(--color-danger); }
+.control > input, .select > select { flex: 1 1 auto; min-width: 0; height: 100%; margin: 0; padding: 0 14px; border: 0; outline: 0; background: transparent; color: var(--color-text); font-family: inherit; font-size: 14px; line-height: 21px; }
+.select > select { appearance: none; padding-right: 40px; cursor: pointer; }
+.select > svg { position: absolute; top: 12px; right: 14px; width: 18px; height: 18px; color: var(--color-text-secondary); pointer-events: none; }
+.fieldError { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0; color: var(--color-danger); font-size: 12px; font-weight: 600; line-height: 16px; }
+.fieldError > svg { flex: none; width: 14px; height: 14px; margin-top: 1px; }
+
+@container content (max-width: 999px) {
+  .control > input, .select > select { font-size: 16px; line-height: 24px; }
+}

@@ -78,6 +78,8 @@ export interface MockAdminProduct extends AdminProductListItem {
   priceQueuedAt: string | null;
   /** 501–505: sotuvchi offeridagi chegara (FE-05 bilan bir xil). */
   fixedMaxSalePrice: number | null;
+  /** Taklif fe-23 §4: kim kiritgan — admin (pilot) yoki optovikning o'zi (kabinetda «pilotda admin kiritgan»). */
+  createdByRole: 'ADMIN' | 'SUPERADMIN' | 'WHOLESALER' | null;
 }
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -97,7 +99,7 @@ function base(id: string, name: string, slug: string): Omit<MockAdminProduct, 's
     attributes: {}, hasVariants: false, moderationNote: null, affiliateFee: 65_000, lengthMm: null, widthMm: null, heightMm: null,
     approvedPrice: null, priceStatus: null, marketTotal: null, cpaEnabled: true, isBad: false, isBlocked: false, rating: 0, mxikCode: null, packageCode: null,
     createdAt: daysAgo(30), updatedAt: daysAgo(1), shop: MOCK_SHOP, subtitle: null, submittedAt: null, statusChangedAt: null,
-    blockReason: null, statusChangedBy: null, createdByName: 'Nodira Karimova', expiryTracked: false, certificate: null, deliveryMode: 'PARTIAL', deliveryModeSource: 'GLOBAL', fixedMaxSalePrice: null,
+    blockReason: null, statusChangedBy: null, createdByName: 'Nodira Karimova', createdByRole: 'ADMIN', expiryTracked: false, certificate: null, deliveryMode: 'PARTIAL', deliveryModeSource: 'GLOBAL', fixedMaxSalePrice: null,
     marketSource: null, marketCheckedAt: null, priceQueuedAt: null,
     stock: null, results: null, hasVideo: false,
   };

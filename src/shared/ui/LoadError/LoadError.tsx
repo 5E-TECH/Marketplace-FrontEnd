@@ -26,6 +26,9 @@ interface LoadErrorProps {
   context?: string;
   /** `page`: nima o'zgarmagani — «Optoviklar, shartnomalar va postavkalar o‘zgarmagan — faqat ro‘yxat ochilmadi.» */
   text?: string;
+  /** `block`: o'z sarlavhasi va matni («Mahsulot kartasi yuklanmadi» — optovik-mahsulot-karta 1.7). */
+  heading?: string;
+  body?: string;
 }
 
 /**
@@ -33,7 +36,7 @@ interface LoadErrorProps {
  * 60 soniyada o'zi qayta urinadi; «Xato raqami» — backend `requestId`.
  * 429 — kutish vaqti tugaguncha «Qayta urinish · 12» (holatlar «429»).
  */
-export function LoadError({ error, onRetry, lastSuccessAt = 0, variant = 'block', title, note, text, context }: LoadErrorProps) {
+export function LoadError({ error, onRetry, lastSuccessAt = 0, variant = 'block', title, note, text, context, heading, body }: LoadErrorProps) {
   const { t } = useTranslation();
   const retryAfter = getRetryAfterSeconds(error);
   const requestId = getApiRequestId(error);
@@ -125,8 +128,8 @@ export function LoadError({ error, onRetry, lastSuccessAt = 0, variant = 'block'
   return (
     <section className={styles.block} role="alert" data-testid="load-error">
       <span className={`${styles.badge} ${styles.badgeLarge}`} aria-hidden><CircleX /></span>
-      <h2 className={styles.blockTitle}>{t('loadError.title')}</h2>
-      <p className={`${styles.text} ${styles.blockText}`}>{t('loadError.blockText')}</p>
+      <h2 className={styles.blockTitle}>{heading ?? t('loadError.title')}</h2>
+      <p className={`${styles.text} ${styles.blockText}`}>{body ?? t('loadError.blockText')}</p>
       <div className={styles.blockActions}>
         <button type="button" className={styles.button} onClick={onRetry}>
           <RefreshCw aria-hidden />

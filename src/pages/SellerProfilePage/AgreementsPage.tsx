@@ -52,6 +52,8 @@ export default function AgreementsPage() {
       .finally(() => setDownloading(false));
   };
   const acceptNewVersion = (type: LegalDocument['type']) => {
+    // Optovik shartnomasi sotuvchi profilida yo'q (FE-23 kabinetida imzolanadi).
+    if (type === 'wholesaler-contract') return;
     const document = type === 'affiliate-offer' ? offer.data : consent.data;
     if (!document) return;
     accept.mutate(

@@ -85,7 +85,7 @@ const ADMIN_ROLES: readonly UserRole[] = ['ADMIN', 'SUPERADMIN'];
 
 export const roleShells: Record<UserRole, RoleShell> = {
   AFFILIATE: { home: '/affiliate', variant: 'panel', area: 'cabinet', profilePath: '/profile' },
-  WHOLESALER: { home: '/wholesaler', variant: 'panel', area: 'cabinet', profilePath: '/profile' },
+  WHOLESALER: { home: '/wholesaler', variant: 'panel', area: 'cabinet', profilePath: '/wholesaler/profile' },
   OPERATOR_LEAD: { home: '/operator', variant: 'workspace', area: 'cabinet', profilePath: '/profile' },
   SUPERVISOR: { home: '/supervisor', variant: 'panel', area: 'cabinet', profilePath: '/profile' },
   WAREHOUSE: { home: '/warehouse', variant: 'rail', area: 'cabinet', profilePath: '/profile' },
@@ -101,6 +101,16 @@ export const roleShells: Record<UserRole, RoleShell> = {
 export const documentRoutes: readonly AppRoute[] = [
   { path: '/inbound-acts/:shipmentId', load: () => import('../../pages/InboundActPage/InboundActPage'), roles: ['WAREHOUSE', 'ADMIN', 'SUPERADMIN'], label: 'inb.act.title' },
   { path: '/warehouse/pick-sheet', load: () => import('../../pages/PickSheetPage/PickSheetPage'), roles: ['WAREHOUSE', 'ADMIN', 'SUPERADMIN'], label: 'ful.sheet.title' },
+];
+
+/**
+ * Optovik kabineti yopiq bo'lganda (FE-23, karkas-E 1.3 «karkassiz»): ro'yxatni yakunlash, shartnoma imzosi, tekshiruvda /
+ * rad etildi / to'xtatilgan. Menyu yo'q — sahifa o'zi chizadi; kabinet darvozasi (`WholesalerGate`) shu yerga yo'naltiradi.
+ */
+export const cabinetGateRoutes: readonly AppRoute[] = [
+  { path: '/wholesaler/register', load: () => import('../../pages/WholesalerRegisterPage/WholesalerRegisterPage'), roles: ['WHOLESALER'], label: 'wc.reg.title' },
+  { path: '/wholesaler/contract', load: () => import('../../pages/WholesalerContractPage/WholesalerContractPage'), roles: ['WHOLESALER'], label: 'wc.sign.title' },
+  { path: '/wholesaler/status', load: () => import('../../pages/WholesalerStatusPage/WholesalerStatusPage'), roles: ['WHOLESALER'], label: 'wc.closed.pendingTitle' },
 ];
 
 // Sahifasi hali qurilmagan bandlar: o'z kartasi kelganda shu yerda `load` almashtiriladi.
@@ -164,8 +174,19 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/finance/withdrawals', load: pending, roles: ['FINANCE'], label: 'nav.withdrawals', navIcon: <Banknote /> },
   { path: '/finance/receipts', load: pending, roles: ['FINANCE'], label: 'nav.receipts', navIcon: <ReceiptText /> },
 
-  // ── Optovik (2.8) — butun kabinet M2 (FE-23): menyu bandlari hozircha chiqmaydi ──
-  { path: '/wholesaler', load: pending, roles: ['WHOLESALER'], label: 'nav.home' },
+  // ── Optovik (2.8, FE-23) — «Buyurtmalar» va «Qaytganlar va brak» sahifasi keyingi kartada, «To‘lovlar va aktlar» — FE-24 ──
+  { path: '/wholesaler', load: () => import('../../pages/WholesalerHomePage/WholesalerHomePage'), roles: ['WHOLESALER'], label: 'nav.home', navIcon: <House /> },
+  { path: '/wholesaler/products', load: () => import('../../pages/WholesalerProductsPage/WholesalerProductsPage'), roles: ['WHOLESALER'], label: 'nav.products', navIcon: <Package /> },
+  { path: '/wholesaler/products/new', load: () => import('../../pages/WholesalerProposalPage/WholesalerProposalPage'), roles: ['WHOLESALER'], label: 'wc.offer.title', section: '/wholesaler/products' },
+  { path: '/wholesaler/products/:productId', load: () => import('../../pages/WholesalerProductPage/WholesalerProductPage'), roles: ['WHOLESALER'], label: 'nav.products', section: '/wholesaler/products' },
+  { path: '/wholesaler/shipments', load: () => import('../../pages/WholesalerShipmentsPage/WholesalerShipmentsPage'), roles: ['WHOLESALER'], label: 'staff.menuItem.supplies', navIcon: <PackagePlus /> },
+  { path: '/wholesaler/shipments/new', load: () => import('../../pages/WholesalerShipmentFormPage/WholesalerShipmentFormPage'), roles: ['WHOLESALER'], label: 'wc.shipNew.title', section: '/wholesaler/shipments' },
+  { path: '/wholesaler/shipments/:shipmentId', load: () => import('../../pages/WholesalerShipmentPage/WholesalerShipmentPage'), roles: ['WHOLESALER'], label: 'staff.menuItem.supplies', section: '/wholesaler/shipments' },
+  { path: '/wholesaler/stock', load: () => import('../../pages/WholesalerStockPage/WholesalerStockPage'), roles: ['WHOLESALER'], label: 'nav.stock', navIcon: <Warehouse /> },
+  { path: '/wholesaler/orders', load: pending, roles: ['WHOLESALER'], label: 'nav.orders', navIcon: <ShoppingBag /> },
+  { path: '/wholesaler/returns', load: pending, roles: ['WHOLESALER'], label: 'staff.menuItem.returns', navIcon: <Undo2 /> },
+  { path: '/wholesaler/payments', load: pending, roles: ['WHOLESALER'], label: 'staff.menuItem.payments', navIcon: <ReceiptText /> },
+  { path: '/wholesaler/profile', load: () => import('../../pages/WholesalerProfilePage/WholesalerProfilePage'), roles: ['WHOLESALER'], label: 'nav.profileShort', navIcon: <UserRound /> },
 
   // ── Admin va superadmin (2.4, 2.5) ─────────────────────────────────────────
   { path: '/admin/moderation', load: moderation, roles: ADMIN_ROLES, label: 'nav.moderation', navIcon: <ListChecks />, navGroup: 'navGroup.work' },

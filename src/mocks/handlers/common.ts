@@ -1,6 +1,6 @@
 import { http } from 'msw';
 import { db } from '../db';
-import { OFFER_CATEGORIES } from '../fixtures/offers';
+import { categoryTree } from '../fixtures/adminProducts';
 import { REGION_TREE } from '../fixtures/regions';
 import { API, fail, ok, pageOf } from '../utils';
 import { currentMockUser } from './auth';
@@ -35,6 +35,6 @@ export const commonHandlers = [
 
   http.get(`${API}/regions/tree`, () => ok(REGION_TREE)),
 
-  // Ochiq kategoriyalar daraxti (offerlar filtri «Kategoriya»).
-  http.get(`${API}/categories`, () => ok(OFFER_CATEGORIES)),
+  // Ochiq kategoriyalar daraxti (offerlar filtri, optovik taklifi): faol kategoriyalar, BAD va muddat belgilari bilan.
+  http.get(`${API}/categories`, () => ok(categoryTree(db.categories.filter((item) => item.isActive)))),
 ];

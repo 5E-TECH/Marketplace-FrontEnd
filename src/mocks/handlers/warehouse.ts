@@ -28,7 +28,7 @@ function guard(request: Request, cookies: Record<string, string>, roles = STAFF_
 const inbound = () => db.inbound;
 const findShipment = (id: unknown) => inbound().shipments.find((item) => item.id === String(id));
 /** Mahsulot SKU si: FE-16 fixture'ida yo'q bo'lsa — admin mahsulotidan (Namuna Savdo) yaratiladi. */
-function skuOf(productId: string) {
+export function skuOf(productId: string) {
   const found = inbound().skus.find((item) => item.productId === productId);
   if (found) return found;
   const product = db.adminProducts.find((item) => item.id === productId);

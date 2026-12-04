@@ -35,6 +35,7 @@ export function roleStats(staff: readonly UserAccount[] | undefined, totals: { A
 /** «Akmal S.», «Nodira K. (siz)», «Gulnora S., Ozoda B.», «12 faol · 1 bloklangan», «o‘zi ro‘yxatdan o‘tadi». */
 export function peopleSummary(role: UserRole, stat: RoleStat, viewerId: string, t: T): string {
   if (role === 'AFFILIATE') return t('staff.roles.selfRegister');
+  // FE-23: optovik ham o'zi ro'yxatdan o'tadi (BE-30 `register/wholesaler`), admin kiritgani — «Kabinetga taklif».
   if (role === 'WHOLESALER') return t('staff.roles.adminAdds');
   if (stat.count === null) return '';
   // Backend superadminni ro'yxatda yashiradi (taklif `role=SUPERADMIN`) — «yo'q» deyilmaydi.

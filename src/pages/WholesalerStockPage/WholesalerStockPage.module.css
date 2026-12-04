@@ -1,0 +1,259 @@
+/*
+ * Optovik qoldig'i (optovik-qoldiq, FE-23): «Real vaqtda» qatori, 4 ko'rsatkich, bannerlar, SKU qoldig'i, partiyalar,
+ * brak va harakatlar jurnali — dizayn taxtalarining inline uslublaridan. Planshet — `content` 999 px (2 ustunli
+ * ko'rsatkichlar, 44 px boshqaruvlar, siljiydigan jadval), telefon — 575 px (jadval o'rniga ro'yxat).
+ */
+
+/* ── «Real vaqtda» va amallar ─────────────────────────────────────────── */
+.topRow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-width: 0; }
+.live { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; white-space: nowrap; }
+.live > svg { display: block; flex: none; width: 16px; height: 16px; }
+.live > span { color: var(--color-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.topActions { display: flex; gap: 10px; margin-left: auto; }
+
+/* ── Ko'rsatkichlar ───────────────────────────────────────────────────── */
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; min-width: 0; }
+.kpi { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 16px 18px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.kpi[data-skeleton] { gap: 10px; }
+.kpiLabel { color: var(--color-text-secondary); font-size: 13px; font-weight: 600; line-height: 18px; }
+.kpiValue { font-size: 28px; font-weight: 700; line-height: 36px; letter-spacing: -0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kpiValue > span { color: var(--color-text-secondary); font-size: 14px; font-weight: 600; line-height: 20px; letter-spacing: 0; }
+.kpiSub { color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
+
+/* ── Bannerlar ────────────────────────────────────────────────────────── */
+.banners { display: flex; flex-wrap: wrap; gap: 16px; min-width: 0; }
+.banner { display: flex; flex: 1 1 360px; align-items: flex-start; gap: 12px; min-width: 0; padding: 14px 16px; box-sizing: border-box; border-radius: 12px; }
+.banner > svg { display: block; flex: none; width: 20px; height: 20px; margin-top: 1px; }
+.banner[data-tone='warning'] { background: var(--color-warning-soft); }
+.banner[data-tone='info'] { background: var(--color-info-soft); }
+.banner[data-tone='warning'] > svg, .banner[data-tone='warning'] .bannerTitle { color: var(--color-warning); }
+.banner[data-tone='info'] > svg, .banner[data-tone='info'] .bannerTitle { color: var(--color-info); }
+.bannerBody { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bannerTitle { margin: 0; font-size: 14px; font-weight: 700; line-height: 20px; }
+.bannerText { margin: 0; color: var(--color-text); font-size: 14px; line-height: 21px; }
+.bannerLink {
+  display: inline-flex; align-self: flex-start; align-items: center; gap: 4px; margin: 2px 0 0; padding: 0; border: 0; background: transparent;
+  color: var(--color-action); font-family: inherit; font-size: 13px; font-weight: 600; line-height: 18px; text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+.bannerLink > svg { display: block; flex: none; width: 16px; height: 16px; }
+.bannerLink:hover { color: var(--color-action); text-decoration: underline; }
+
+/* ── Bo'lim sarlavhasi ────────────────────────────────────────────────── */
+.head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; min-width: 0; }
+.head > div { flex: 1 1 200px; min-width: 0; }
+.head h2 { margin: 0; font-size: 16px; font-weight: 700; line-height: 24px; }
+.head p { margin: 2px 0 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.body[data-gap='12'] { gap: 12px; }
+.legend { margin: 0; color: var(--color-text-secondary); font-size: 13px; font-weight: 400; line-height: 19px; }
+.empty { margin: 0; padding: 16px 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+
+/* ── Filtrlar: pill-tanlov, ajratgich, chiplar ────────────────────────── */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.divider { display: block; flex: none; width: 1px; height: 28px; background: var(--color-border); }
+.chip {
+  display: inline-flex; align-items: center; gap: 8px; height: 40px; margin: 0; padding: 0 8px 0 14px; box-sizing: border-box;
+  border: 1px solid var(--color-border-strong); border-radius: 999px; background: var(--color-surface); color: var(--color-text);
+  font-family: inherit; font-size: 14px; font-weight: 600; line-height: 20px; white-space: nowrap; cursor: pointer;
+}
+.chip > span {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 7px; box-sizing: border-box;
+  border-radius: 999px; background: var(--color-sunken); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums;
+}
+.chip:hover { border-color: var(--color-border-hover); }
+.chip[aria-pressed='true'] { border-color: var(--color-action); background: var(--color-action-soft); color: var(--color-action); }
+.chip[aria-pressed='true'] > span { background: var(--color-surface); }
+.chip:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+/* ── Jadval katakchalari (dizayn: 52 balandlik, 10/12 ichki chegara) ──── */
+table.grid td { padding: 10px 12px; font-variant-numeric: tabular-nums; }
+table.grid td[data-wrap] { white-space: normal; }
+table.grid td[data-muted] { color: var(--color-text-secondary); }
+table.grid .totalRow td { border-bottom: 0; background: var(--color-sunken); font-weight: 700; }
+.strong { color: var(--color-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.stack { display: flex; flex-direction: column; }
+.stack > span:first-child { font-size: 14px; font-weight: 400; line-height: 20px; font-variant-numeric: tabular-nums; }
+.stack > span + span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 400; }
+.stack[data-strong] > span:first-child { font-weight: 600; }
+.product { display: flex; align-items: center; gap: 12px; color: var(--color-text); text-decoration: none; }
+.product:hover { color: var(--color-text); }
+.product:hover .productName { text-decoration: underline; }
+.thumb {
+  position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; box-sizing: border-box; overflow: hidden;
+  border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-sunken); color: var(--color-text-secondary);
+}
+.thumb > svg { display: block; flex: none; width: 18px; height: 18px; }
+.thumb > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.productName { font-size: 14px; font-weight: 600; line-height: 20px; }
+.soldOut { display: inline-flex; align-items: center; gap: 6px; }
+.soldOut > strong { font-weight: 700; }
+/* Raqam — havola ko'rinishidagi tugma (partiya → oyna, hujjat → manba). */
+.linkButton {
+  display: inline-flex; align-items: center; margin: 0; padding: 0; border: 0; background: transparent; color: var(--color-action);
+  font-family: inherit; font-size: inherit; font-weight: 600; line-height: inherit; font-variant-numeric: tabular-nums; text-decoration: none; cursor: pointer;
+}
+.linkButton:hover { text-decoration: underline; }
+.linkButton:focus-visible { outline: none; border-radius: 4px; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.docNote { color: var(--color-text-secondary); }
+.lotCell { display: flex; flex-direction: column; align-items: flex-start; }
+.lotCell > span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+/* Planshetda ustunlar birlashadi (partiya · mahsulot, harakat · mahsulot) — ikkala yozuv ham DOM da, biri yashirin. */
+.onlyTablet { display: none; }
+
+/* Harakat va «tugagan» belgisi: 22 px, radius 6 (Badge emas — dizaynda kichikroq). */
+.tag { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; box-sizing: border-box; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 16px; white-space: nowrap; }
+.tag[data-tone='success'] { background: var(--color-success-soft); color: var(--color-success); }
+.tag[data-tone='info'] { background: var(--color-info-soft); color: var(--color-info); }
+.tag[data-tone='warning'] { background: var(--color-warning-soft); color: var(--color-warning); }
+.tag[data-tone='danger'] { background: var(--color-danger-soft); color: var(--color-danger); }
+.tag[data-tone='neutral'] { background: var(--color-sunken); color: var(--color-text-secondary); box-shadow: inset 0 0 0 1px var(--color-border-strong); }
+.actionCell { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+
+/* ── Brak ─────────────────────────────────────────────────────────────── */
+.defects { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 32px; min-width: 0; }
+.defectList { flex: 1 1 420px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.defectList > li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; }
+.defectList > li + li { border-top: 1px solid var(--color-border); }
+.defectTop { display: flex; justify-content: space-between; gap: 8px; }
+.defectTop > span:first-child { font-size: 14px; font-weight: 600; line-height: 20px; }
+.defectTop > span:last-child { font-size: 14px; font-weight: 700; line-height: 20px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.defectSub { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.defectSide { display: flex; flex: 1 1 320px; flex-direction: column; gap: 12px; min-width: 0; }
+.actBox { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 12px 14px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-sunken); }
+.actBox > p { margin: 0; font-size: 14px; font-weight: 400; line-height: 20px; font-variant-numeric: tabular-nums; }
+.actBox > p + p { color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+.links { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; min-width: 0; }
+.textLink {
+  display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; background: transparent; color: var(--color-action);
+  font-family: inherit; font-size: 13px; font-weight: 600; line-height: 18px; text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+.textLink > svg { display: block; flex: none; width: 16px; height: 16px; }
+.textLink:hover { color: var(--color-action); text-decoration: underline; }
+.textLink:disabled { color: var(--color-text-faint); cursor: progress; }
+
+/* ── Telefon ro'yxatlari ──────────────────────────────────────────────── */
+.list { margin: 0; padding: 0; list-style: none; }
+.list > li { border-bottom: 1px solid var(--color-border); }
+.list > li:last-child { border-bottom: 0; }
+.listItem {
+  display: flex; flex-direction: column; gap: 8px; width: 100%; margin: 0; padding: 14px 16px; box-sizing: border-box; border: 0; background: transparent;
+  color: var(--color-text); font-family: inherit; text-align: left; text-decoration: none; cursor: pointer;
+}
+.listItem[data-compact] { gap: 4px; padding: 12px 16px; }
+.listItem:hover { color: var(--color-text); background: var(--color-row-hover); }
+.listItem:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--color-action); }
+.listTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.listTop[data-center] { align-items: center; }
+.listTitle { font-size: 15px; font-weight: 700; line-height: 22px; font-variant-numeric: tabular-nums; }
+.listLead { display: flex; align-items: center; gap: 8px; }
+.listValue { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.listValue > span:last-child[data-unit] { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.listText { font-size: 14px; line-height: 20px; }
+.listSub { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.listGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; margin: 0; }
+.listGrid > div { display: flex; justify-content: space-between; gap: 8px; }
+.listGrid dt { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.listGrid dd { margin: 0; font-size: 14px; font-weight: 600; line-height: 18px; font-variant-numeric: tabular-nums; }
+.filterBar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-width: 0; }
+.filterButton {
+  display: inline-flex; flex: none; align-items: center; gap: 8px; height: 44px; margin: 0; padding: 0 12px 0 14px; box-sizing: border-box;
+  border: 1px solid var(--color-border-strong); border-radius: 12px; background: var(--color-surface); color: var(--color-text);
+  font-family: inherit; font-size: 14px; font-weight: 600; line-height: 20px; cursor: pointer;
+}
+.filterButton > svg { display: block; flex: none; width: 18px; height: 18px; }
+.filterButton > span {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box;
+  border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); font-size: 12px; font-weight: 700; line-height: 16px;
+}
+.filterButton[data-active] > span { background: var(--color-action); color: var(--color-white); }
+.filterSummary { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+/* ── Bo'sh holat va xato ──────────────────────────────────────────────── */
+.stateCard { min-width: 0; padding: 12px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.emptyState { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 24px 28px; text-align: center; }
+.emptyIcon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); }
+.emptyIcon > svg { display: block; flex: none; width: 24px; height: 24px; }
+.emptyState > p { max-width: 340px; margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.emptyState > p:first-of-type { margin-top: 4px; color: var(--color-text); font-size: 16px; font-weight: 700; line-height: 24px; }
+.emptyState > div { margin-top: 8px; }
+/* Xato bloki (holatlar 1.7): umumiy `LoadError`, lekin oq kartada — kulrang doira, fonsiz. */
+.stateCard [data-testid='load-error'] { padding: 24px 24px 28px; background: transparent; }
+.stateCard [data-testid='load-error'] > span:first-child { background: var(--color-sunken); color: var(--color-text-secondary); }
+
+/* ── Yuklanish ────────────────────────────────────────────────────────── */
+.loading { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.spinner { display: block; flex: none; width: 14px; height: 14px; box-sizing: border-box; border: 2px solid var(--color-border-strong); border-top-color: var(--color-nav); border-radius: 999px; animation: stock-spin 0.9s linear infinite; }
+@keyframes stock-spin { to { transform: rotate(360deg); } }
+.bar { display: block; flex: none; height: 12px; border-radius: 6px; background: var(--color-border); animation: stock-pulse 1.2s ease-in-out infinite; }
+.bar[data-tall] { height: 28px; border-radius: 8px; }
+.bar[data-pill] { width: 64px; height: 22px; border-radius: 999px; }
+.skeletonList { margin: 0; padding: 0; list-style: none; }
+.skeletonList > li { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; }
+.skeletonList > li + li { border-top: 1px solid var(--color-border); }
+.skeletonList > li > span:first-child { display: flex; justify-content: space-between; gap: 8px; }
+@keyframes stock-pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) {
+  .spinner, .bar { animation: none; }
+}
+
+/* ── Oynalar ──────────────────────────────────────────────────────────── */
+.dialogBody { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dialogBody[data-gap='14'] { gap: 14px; }
+.facts { display: flex; flex-direction: column; margin: 0; }
+.facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 10px 0; }
+.facts > div + div { border-top: 1px solid var(--color-border); }
+.facts dt { color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.facts dd { margin: 0; font-size: 14px; font-weight: 600; line-height: 21px; text-align: right; font-variant-numeric: tabular-nums; }
+.facts dd > span { display: block; color: var(--color-text-secondary); font-size: 12px; font-weight: 400; line-height: 16px; }
+.info { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+.info > svg { display: block; flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.choices { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.choices > legend { margin: 0 0 6px; padding: 0; font-size: 13px; font-weight: 600; line-height: 18px; }
+.choice { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--color-border-strong); border-radius: 12px; cursor: pointer; }
+.choice:has(input:checked) { padding: 11.5px 13.5px; border: 1.5px solid var(--color-action); background: var(--color-action-soft); }
+.choice:has(input:disabled) { cursor: not-allowed; opacity: 0.6; }
+.choice:has(input:focus-visible) { box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.choice > input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--color-action); }
+.choice > span { display: flex; flex-direction: column; }
+.choice > span > span:first-child { font-size: 14px; font-weight: 600; line-height: 20px; }
+.choice > span > span + span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.fieldLabel { display: block; margin: 0 0 6px; font-size: 13px; font-weight: 600; line-height: 18px; white-space: nowrap; }
+.select { position: relative; display: flex; align-items: center; height: 44px; box-sizing: border-box; border: 1px solid var(--color-field-border); border-radius: 12px; background: var(--color-surface); }
+.select:focus-within { border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.select > select {
+  flex: 1 1 auto; min-width: 0; height: 100%; margin: 0; padding: 0 40px 0 14px; border: 0; outline: 0; background: transparent; appearance: none;
+  color: var(--color-text); font-family: inherit; font-size: 14px; line-height: 21px; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.select > svg { position: absolute; top: 12px; right: 14px; display: block; width: 18px; height: 18px; color: var(--color-text-secondary); pointer-events: none; }
+.fields { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+/* ── Planshet (optovik-qoldiq.planshet) ───────────────────────────────── */
+@container content (max-width: 999px) {
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .divider { display: none; }
+  .chip { height: 44px; }
+  .filters .pill { height: 44px; }
+  .filters .pill > svg { top: 13px; }
+  .bannerLink, .textLink { min-height: 44px; }
+  .bannerLink { margin: -4px 0 -10px; }
+  table.grid td { height: 56px; }
+  .onlyDesktop { display: none; }
+  .onlyTablet { display: revert; }
+  table.grid[data-wide] { min-width: 820px; }
+  table.grid[data-wide] th:first-child, table.grid[data-wide] td:first-child { position: sticky; left: 0; z-index: 1; box-shadow: 1px 0 0 var(--color-border); }
+  table.grid[data-wide] td:first-child { background: var(--color-surface); }
+  table.grid[data-wide] .totalRow td:first-child { background: var(--color-sunken); }
+  .product { min-height: 44px; }
+  .linkButton { min-height: 44px; }
+  .select > select { font-size: 16px; line-height: 24px; }
+}
+
+/* ── Telefon (optovik-qoldiq.mobil) ───────────────────────────────────── */
+@container content (max-width: 575px) {
+  .topRow { gap: 8px; }
+  .kpis { gap: 12px; }
+  .kpi { padding: 14px; }
+  .kpiValue { font-size: 24px; line-height: 32px; }
+  .defects { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 12px; }
+  .defectList, .defectSide { flex: none; }
+}

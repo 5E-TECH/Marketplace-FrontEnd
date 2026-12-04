@@ -1,0 +1,25 @@
+/* Partiyani qaytarib olish so'rovi (FE-23, optovik-qoldiq «Qaytarib olish so‘rovi») — ShipDialog uslubida. */
+.stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.facts { display: flex; flex-direction: column; margin: 0; }
+.facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 10px 0; }
+.facts > div + div { border-top: 1px solid var(--color-border); }
+.facts dt { color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.facts dd { margin: 0; font-size: 14px; font-weight: 600; line-height: 21px; text-align: right; font-variant-numeric: tabular-nums; }
+.facts dd > span { display: block; color: var(--color-text-secondary); font-size: 12px; font-weight: 400; line-height: 16px; }
+.label { display: flex; align-items: baseline; gap: 6px; margin: 0 0 6px; font-size: 13px; font-weight: 600; line-height: 18px; }
+.label > span { color: var(--color-danger); }
+.label > em { color: var(--color-text-secondary); font-style: normal; font-weight: 400; }
+.control { display: flex; align-items: center; height: 44px; box-sizing: border-box; border: 1px solid var(--color-field-border); border-radius: 12px; background: var(--color-surface); }
+.control:focus-within, .textarea:focus { border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.control[data-invalid] { border-color: var(--color-danger); }
+.control > input { flex: 1 1 auto; min-width: 0; height: 100%; margin: 0; padding: 0 14px; border: 0; outline: 0; background: transparent; color: var(--color-text); font-family: inherit; font-size: 14px; line-height: 21px; font-variant-numeric: tabular-nums; }
+.control > span { margin-right: 14px; color: var(--color-text-secondary); font-size: 14px; font-weight: 600; line-height: 20px; }
+.textarea { display: block; width: 100%; min-height: 84px; margin: 0; padding: 10px 14px; box-sizing: border-box; border: 1px solid var(--color-field-border); border-radius: 12px; outline: 0; background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: 14px; line-height: 21px; resize: vertical; }
+.error { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0; color: var(--color-danger); font-size: 12px; font-weight: 600; line-height: 16px; }
+.error > svg { flex: none; width: 14px; height: 14px; margin-top: 1px; }
+.info { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+.info > svg { display: block; flex: none; width: 16px; height: 16px; margin-top: 1px; }
+
+@media (max-width: 767.98px) {
+  .control > input, .textarea { font-size: 16px; line-height: 24px; }
+}

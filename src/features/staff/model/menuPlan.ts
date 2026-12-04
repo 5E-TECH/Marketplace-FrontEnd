@@ -1,7 +1,6 @@
 import {
-  Award, Building2, ChartColumn, ClockAlert, CreditCard, Gauge, House, LayoutTemplate, MessageSquareText, Package,
-  PackagePlus, Phone, ReceiptText, ShieldAlert, ShieldCheck, ShoppingBag, Stamp, Undo2, UserRound, Warehouse,
-  type LucideIcon,
+  Award, Building2, ChartColumn, ClockAlert, CreditCard, Gauge, LayoutTemplate, MessageSquareText, Phone, ShieldAlert, ShieldCheck,
+  Stamp, type LucideIcon,
 } from 'lucide-react';
 import type { UserRole } from '../../auth/model/authTypes';
 import type { TranslationKey } from '../../../shared/i18n/translations';
@@ -35,10 +34,10 @@ export const MENU_PLAN: Record<UserRole, readonly MenuPlanItem[]> = {
     m1('nav.home'), m1('nav.offers'), m1('nav.myPages'), m1('nav.statistics'), m1('nav.leads'), m1('nav.balance'),
     m1('nav.postbackApi'), later('staff.menuItem.quality', ShieldCheck), m1('nav.profileShort'),
   ],
+  // FE-23: kabinet ochildi — hamma band menyuda («Buyurtmalar», «Qaytganlar va brak», «To‘lovlar va aktlar» sahifasi keyingi kartalarda).
   WHOLESALER: [
-    later('nav.home', House), later('nav.products', Package), later('staff.menuItem.supplies', PackagePlus), later('nav.stock', Warehouse),
-    later('nav.orders', ShoppingBag), later('staff.menuItem.returns', Undo2), later('staff.menuItem.payments', ReceiptText),
-    later('nav.profileShort', UserRound),
+    m1('nav.home'), m1('nav.products'), m1('staff.menuItem.supplies'), m1('nav.stock'), m1('nav.orders'), m1('staff.menuItem.returns'),
+    m1('staff.menuItem.payments'), m1('nav.profileShort'),
   ],
   OPERATOR_LEAD: [m1('nav.operatorWorkspace'), m1('nav.scheduledCalls'), m1('nav.myCalls'), m1('nav.myOrders'), m1('nav.myStatistics')],
   SUPERVISOR: [

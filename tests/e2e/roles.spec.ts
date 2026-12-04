@@ -23,8 +23,8 @@ const ADMIN_MENU = [
 
 const roleCases = [
   { role: 'AFFILIATE', home: '/affiliate', title: 'Bosh sahifa', menu: ['Bosh sahifa', 'Offerlar', 'Mening sahifalarim', 'Statistika', 'Lidlar', 'Balans', 'Postback va API', 'Profil'] },
-  // Optovik kabineti butunlay M2 (FE-23): menyu bandlari hozircha yo'q.
-  { role: 'WHOLESALER', home: '/wholesaler', title: 'Bosh sahifa', menu: [] },
+  // Optovik kabineti (FE-23): 8 band; «Buyurtmalar», «Qaytganlar va brak», «To‘lovlar va aktlar» — keyingi kartalarda.
+  { role: 'WHOLESALER', home: '/wholesaler', title: 'Bosh sahifa', menu: ['Bosh sahifa', 'Mahsulotlar', 'Postavkalar', 'Qoldiq', 'Buyurtmalar', 'Qaytganlar va brak', 'To‘lovlar va aktlar', 'Profil'] },
   { role: 'OPERATOR_LEAD', home: '/operator', title: 'Ish joyi', menu: ['Ish joyi', 'Rejalashtirilgan qo‘ng‘iroqlar', 'Mening qo‘ng‘iroqlarim', 'Mening buyurtmalarim', 'Statistikam'] },
   { role: 'SUPERVISOR', home: '/supervisor', title: 'Navbat', menu: ['Navbat', 'Lidlar', 'Buyurtmalar', 'Operatorlar', 'Qo‘ng‘iroq yozuvlari'] },
   { role: 'WAREHOUSE', home: '/warehouse', title: 'Postavka qabuli', menu: ['Bugun', 'Postavka qabuli', 'SKU va yacheykalar', 'Qoldiq', 'Yig‘ish va qadoq', 'Elchi’ga topshirish', 'Qaytganlarni saralash', 'Optovikka topshirish'] },
@@ -35,9 +35,29 @@ const roleCases = [
 
 const forbidden = (page: Page) => page.getByTestId('forbidden-page');
 
+/**
+ * Rol sessiyasi. Optovik kabineti darvozasi (FE-23) profil holatiga qaraydi — faol, shartnomali optovik profili
+ * beriladi (boshqa kabinet so'rovlari yopiq portga tushib, sahifalar o'z xatosini ko'rsatadi).
+ */
+async function installRoleSession(page: Page, role: keyof typeof roleUsers) {
+  await installAuthenticatedSession(page, roleUsers[role]);
+  if (role !== 'WHOLESALER') return;
+  await page.route('**/api/v1/wholesaler/profile', (route) => route.fulfill({
+    json: {
+      statusCode: 200,
+      message: 'OK',
+      data: {
+        id: '70', name: 'E2E Optovik MChJ', status: 'ACTIVE', legalType: 'LEGAL_ENTITY', tin: '307000001', contractNumber: 'K-2027/070',
+        contractDate: '2026-11-01', contractVersion: '1.0', contractAcceptedAt: '2026-11-01T05:00:00.000Z', ownerUserId: 'wholesaler-e2e',
+        bankName: 'Namuna Bank ATB', bankMfo: '00873', bankAccount: '20208000405128739070', createdAt: '2026-11-01T05:00:00.000Z',
+      },
+    },
+  }));
+}
+
 for (const { role, home, title, menu } of roleCases) {
   test(`${role}: / → o‘z bosh sahifasi, menyuda faqat o‘z bandlari`, async ({ page }) => {
-    await installAuthenticatedSession(page, roleUsers[role]);
+    await installRoleSession(page, role);
     await page.goto('/');
 
     await expect(page).toHaveURL(new RegExp(`${home.replaceAll('/', '\\/')}$`));
@@ -218,7 +238,7 @@ test('TC3: telefonda noma’lum rol — tugmalar pastki panelda, menyu tugmasi y
 for (const { role, menu } of roleCases) {
   test(`${role}: menyu har ekranda faqat o‘z bandlari, har bandi ochiladi (403/404 emas)`, async ({ page }) => {
     test.setTimeout(60_000);
-    await installAuthenticatedSession(page, roleUsers[role]);
+    await installRoleSession(page, role);
     // Ulangan admin sahifalari (Kategoriyalar, Qoldiq, Audit, Foydalanuvchilar) bo'sh ma'lumot oladi.
     await page.route('**/api/v1/admin/**', (route) => route.fulfill({ json: { data: { items: [], total: 0, page: 1, limit: 20, totalPages: 1, warnings: [], searchTruncated: false } } }));
     await page.goto('/');
@@ -257,7 +277,7 @@ for (const { role, menu } of roleCases) {
 
 for (const { role, home } of roleCases) {
   test(`${role}: boshqa rollarning bosh sahifasi URL orqali ham ochilmaydi (403)`, async ({ page }) => {
-    await installAuthenticatedSession(page, roleUsers[role]);
+    await installRoleSession(page, role);
     const otherHomes = [...new Set(roleCases.map((other) => other.home))].filter((path) => path !== home);
     for (const path of otherHomes) {
       await page.goto(path);
@@ -290,7 +310,7 @@ for (const path of ['/dokon/ali-market', '/mahsulot/1']) {
 for (const { role, home, menu } of [roleCases[0], roleCases[6]]) {
   test(`TC4: 360 px da ${role} menyusi chap panelda ochiladi va navigatsiya qiladi`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 780 });
-    await installAuthenticatedSession(page, roleUsers[role]);
+    await installRoleSession(page, role);
     await page.goto('/settings');
     await expect(pageTitle(page)).toHaveText('Sozlamalar');
 

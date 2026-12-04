@@ -96,6 +96,8 @@ export const STATUS_FAMILIES = {
     IN_TRANSIT: { tone: 'warning' },
     RECEIVED: { tone: 'success' },
     DISCREPANCY: { tone: 'danger' },
+    /** Optovik e'londan keyin bekor qilgan (FE-23, taklif §6) — ro'yxatda qoladi. */
+    CANCELLED: { tone: 'danger' },
   },
   /** Yig'ish vazifasi (T4 fulfillment_task, ombor-yigish): «Yig'ilmoqda» — boshlangan, hali to'liq emas. */
   task: {
