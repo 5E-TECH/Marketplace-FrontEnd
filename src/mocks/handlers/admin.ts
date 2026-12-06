@@ -213,9 +213,9 @@ export const adminHandlers = [
     });
     return ok({ scope: 'CATEGORY', scopeId: id, ...after });
   }),
-  // Elchi tariflari (NRX-7): tarix, eng yangisi birinchi.
+  // Elchi tariflari (NRX-7): tarix, eng yangisi birinchi. Moliya ham o'qiydi — taklif fe-19 §7 (sverka tarif izohi).
   http.get(`${API}/admin/pricing/elchi-tariffs`, ({ request, cookies }) => {
-    const { denied } = guard(request, cookies);
+    const { denied } = guard(request, cookies, [...ADMIN_ROLES, 'FINANCE']);
     return denied ?? ok([{ id: '1', ...TARIFF, effectiveFrom: '2026-11-01T00:00:00.000+05:00', isDeleted: false }]);
   }),
 

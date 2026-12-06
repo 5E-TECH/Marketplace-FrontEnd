@@ -4,6 +4,7 @@ import { mockAdminProducts, mockCategories, mockCategoryPolicies, mockCreatives,
 import { mockStaffAudit, mockTeams } from './fixtures/staff';
 import { mockTwoFactor } from './fixtures/twoFactor';
 import { mockFulfillment } from './fixtures/fulfillment';
+import { mockReconciliation } from './fixtures/financeReconciliation';
 import { mockInbound } from './fixtures/inbound';
 import { mockOffers } from './fixtures/offers';
 import { resetRegisteredMockAccounts } from './fixtures/users';
@@ -149,6 +150,8 @@ function createMockDb() {
     userAudit: mockStaffAudit(),
     // Optovik kabineti (FE-23): yopiq hujjatlar — policy berilgan va tasdiqlangan fayllar.
     cabinetUploads: new Map<string, { contentType: string; size: number }>(),
+    // Moliya (FE-19): Elchi o'tkazmalari, kutilayotgan kunlar va Elchi bilan tekshiruvlar.
+    reconciliation: mockReconciliation(),
     cabinetDocuments: [{
       id: '8001', wholesalerId: '7', kind: 'CERTIFICATE', productId: '501', fileName: 'Muvofiqlik sertifikati.pdf', contentType: 'application/pdf',
       size: 312_000, createdAt: new Date(Date.now() - 52 * 86_400_000).toISOString(), reviewedAt: new Date(Date.now() - 51 * 86_400_000).toISOString(),

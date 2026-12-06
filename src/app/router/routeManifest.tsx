@@ -169,7 +169,9 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/warehouse/wholesaler-handover', load: pending, roles: ['WAREHOUSE'], label: 'nav.toWholesaler', navIcon: <Building2 />, railLabel: 'rail.toWholesaler' },
 
   // ── Moliya (2.7) ───────────────────────────────────────────────────────────
-  { path: '/finance', load: pending, roles: ['FINANCE'], label: 'nav.elchiReconciliation', navIcon: <ArrowLeftRight /> },
+  { path: '/finance', load: () => import('../../pages/FinanceReconciliationPage/FinanceReconciliationPage'), roles: ['FINANCE'], label: 'nav.elchiReconciliation', navIcon: <ArrowLeftRight /> },
+  // «Hisob-kitob» tabi (moliya-elchi-hisobi, DZ-07) — hech bir FE kartasida yo'q; sahifasi o'z kartasi bilan.
+  { path: '/finance/elchi-account', load: pending, roles: ['FINANCE'], label: 'nav.elchiReconciliation', section: '/finance' },
   { path: '/finance/accounts', load: pending, roles: ['FINANCE'], label: 'nav.accounts', navIcon: <Landmark /> },
   { path: '/finance/withdrawals', load: pending, roles: ['FINANCE'], label: 'nav.withdrawals', navIcon: <Banknote /> },
   { path: '/finance/receipts', load: pending, roles: ['FINANCE'], label: 'nav.receipts', navIcon: <ReceiptText /> },
