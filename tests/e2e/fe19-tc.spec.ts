@@ -73,7 +73,8 @@ test('TC2: farq izoh bilan yopildi — bo‘sh izoh xatosi, toast, «Hal qilindi
   await form.getByLabel(/Izoh/).fill(comment);
   await form.getByRole('button', { name: 'Hal qilindi deb yopish' }).click();
 
-  await expect(page.getByText('Farq yopildi')).toBeVisible();
+  // Toast sarlavhasi aniq matn bilan: tarixdagi «… · farq yopildi:» qatorlari ham qisman mos keladi (bugun yopilgan farq bo'lsa).
+  await expect(page.getByText('Farq yopildi', { exact: true })).toBeVisible();
   await expect(page.getByText(/L-1049 · \d{2}\.\d{2} o‘tkazmasi «Hal qilindi»\. Izoh audit jurnaliga yozildi\./)).toBeVisible();
   await expect(page.getByRole('heading', { name: /o‘tkazmasidagi farqlar hal qilindi/ })).toBeVisible();
 
