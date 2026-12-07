@@ -37,6 +37,8 @@
 .control[data-unit] > input { padding-right: 46px; }
 .control[data-unit='wide'] > input { padding-right: 58px; }
 .control > input::placeholder, .textarea::placeholder { color: var(--color-text-faint); }
+/* Slug — faqat o'qish uchun (backend nomdan yasaydi): botiq fon, kursor oddiy. */
+.control > input[readonly] { background: var(--color-sunken); color: var(--color-text-secondary); cursor: default; }
 .select > select { appearance: none; padding-right: 44px; cursor: pointer; }
 /* Saqlangan mahsulotda optovik o'zgarmaydi (BE-07 PATCH da `shopId` yo'q) — dizayndagidek oddiy ko'rinishda, faqat o'qiladi. */
 .select > select:disabled { opacity: 1; color: var(--color-text); cursor: default; }

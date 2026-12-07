@@ -110,7 +110,8 @@ test('TC4: yangi optovik — STIR takror xatosi; saqlangach karta qayta ochilsa 
   await expect(form).toContainText('Bu STIR bilan optovik bor — Namuna Savdo MChJ. Bitta kompaniya ikki marta qo‘shilmaydi.');
   await expect(form.getByRole('link', { name: 'Namuna Savdo MChJ kartasi' })).toHaveAttribute('href', '/admin/wholesalers/7');
   await form.getByLabel(/^STIR/).fill('30512345');
-  await form.getByLabel(/Rahbar/).fill('Karimov Akmal');
+  // «Rahbar (F.I.Sh.)» — backendda yo'q (taklif §1), formada ko'rsatilmaydi.
+  await expect(form.getByLabel(/Rahbar/)).toHaveCount(0);
   await form.getByLabel(/Yuridik manzil/).fill('Toshkent shahri, Mirobod tumani');
   await form.getByLabel(/^Telefon/).fill('901234567');
   await form.getByLabel(/^Bank/).fill('Kapitalbank');

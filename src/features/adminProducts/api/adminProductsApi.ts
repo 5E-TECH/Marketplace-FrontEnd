@@ -126,8 +126,8 @@ export async function updateProduct({ id, patch }: { id: string; patch: { cpaEna
   return readProduct(data);
 }
 
-/** Taklif maydonlari (fe-25 §9): slug, qisqa tavsif, muddat kuzatilishi, videolar — backend rad etsa ularsiz saqlanadi. */
-const OPTIONAL_PRODUCT_FIELDS = ['slug', 'subtitle', 'expiryTracked', 'videos'] as const;
+/** Taklif maydonlari (fe-25 §9): muddat kuzatilishi, videolar — backend rad etsa ularsiz saqlanadi. */
+const OPTIONAL_PRODUCT_FIELDS = ['expiryTracked', 'videos'] as const;
 
 /**
  * Optovik nomidan mahsulot (BE-07 `POST /admin/products`, OPT-2): og'irlik, o'lchamlar va bazaviy narx majburiy, kamida
@@ -148,7 +148,7 @@ export async function updateAdminProduct({ id, changes }: { id: string; changes:
   const { data } = await withOptionalBody(
     async (payload) => (await httpClient.patch<unknown>(`/admin/products/${encodeURIComponent(id)}`, payload, { timeout: REQUEST_TIMEOUT.action })).data,
     changes,
-    ['slug', 'subtitle', 'expiryTracked'],
+    ['expiryTracked'],
   );
   return readProduct(data);
 }

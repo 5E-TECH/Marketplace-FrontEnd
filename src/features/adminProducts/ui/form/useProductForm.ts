@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { useCallback, useState } from 'react';
 import { getApiErrorFields, getApiUnknownFields } from '../../../../shared/api/apiError';
-import { FIELD_ORDER, isDirty, productErrorsFromApi, productSlug, validateProductForm, type ProductErrors, type ProductFormValues } from '../../model/productForm';
+import { FIELD_ORDER, isDirty, productErrorsFromApi, validateProductForm, type ProductErrors, type ProductFormValues } from '../../model/productForm';
 
 /** Birinchi xato maydonga fokus (ekrandagi tartibda) — xato maydon ostida yozilgan. */
 function focusFirst(errors: ProductErrors) {
@@ -16,15 +16,13 @@ function focusFirst(errors: ProductErrors) {
 
 /**
  * Mahsulot formasi holati: qiymatlar, saqlangan asos (o'zgarish — undan farq), maydon xatolari va «Saqlanmadi» xulosasi.
- * Slug nomdan avtomatik faqat yangi mahsulotda (qo'lda yozilguncha); saqlangan mahsulot nomi tuzatilsa slug — saytdagi
- * manzil — o'zgarmaydi, faqat admin o'zi o'zgartiradi.
+ * Slug qo'lda yozilmaydi — nom bilan birga `slugPreview` dan (backend nomdan o'zi yasaydi).
  */
-export function useProductForm(initial: ProductFormValues, { autoSlug }: { autoSlug: boolean }) {
+export function useProductForm(initial: ProductFormValues) {
   const [baseline, setBaseline] = useState(initial);
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<ProductErrors>({});
   const [failed, setFailed] = useState(false);
-  const [slugTouched, setSlugTouched] = useState(!autoSlug || (Boolean(initial.slug) && initial.slug !== productSlug(initial.name)));
   const [conflictName, setConflictName] = useState<string | null>(null);
 
   const change = useCallback((patch: Partial<ProductFormValues>) => {
@@ -81,8 +79,6 @@ export function useProductForm(initial: ProductFormValues, { autoSlug }: { autoS
   return {
     values, baseline, errors, failed, change, validate, applyServerError, reset, commit, conflictName,
     dirty: isDirty(values, baseline),
-    slugTouched,
-    touchSlug: () => setSlugTouched(true),
   };
 }
 

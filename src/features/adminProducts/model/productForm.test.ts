@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Category } from '../../categories/model/categoryTypes';
-import { changedFields, emptyProductForm, inheritedFlag, productBody, productErrorsFromApi, toGrams, toMm, validateProductForm, type ProductFormValues } from './productForm';
+import { changedFields, emptyProductForm, inheritedFlag, productBody, productErrorsFromApi, slugPreview, toGrams, toMm, validateProductForm, type ProductFormValues } from './productForm';
 
 const filled: ProductFormValues = {
   ...emptyProductForm('7'),
@@ -20,17 +20,26 @@ describe('mahsulot formasi (FE-25, OPT-2)', () => {
     expect(productBody(filled)).toMatchObject({ weightGrams: 800, lengthMm: 200, widthMm: 100, heightMm: 95, basePrice: 150_000, isBad: false, expiryTracked: undefined });
   });
 
-  it('TC2: og‘irliksiz — «weight» xatosi; noto‘g‘ri o‘lcham, slug va kodlar', () => {
+  it('TC2: og‘irliksiz — «weight» xatosi; noto‘g‘ri o‘lcham va kodlar', () => {
     expect(validateProductForm(filled, { isNew: true, requireCodes: false })).toEqual({});
     expect(validateProductForm({ ...filled, weightKg: '' }, { isNew: true, requireCodes: false })).toEqual({ weightKg: 'weight' });
-    expect(validateProductForm({ ...filled, weightKg: '0', lengthCm: 'abc', slug: 'Simsiz Kolonka' }, { isNew: true, requireCodes: false }))
-      .toEqual({ weightKg: 'dimension', lengthCm: 'dimension', slug: 'slug' });
+    expect(validateProductForm({ ...filled, weightKg: '0', lengthCm: 'abc' }, { isNew: true, requireCodes: false }))
+      .toEqual({ weightKg: 'dimension', lengthCm: 'dimension' });
     expect(validateProductForm({ ...filled, images: [] }, { isNew: true, requireCodes: false })).toEqual({ images: 'image' });
     // Butun gramm/mm ga aylanganda 0 bo'ladigan qiymat — saqlanmaydi (backend `>= 1`).
     expect(validateProductForm({ ...filled, weightKg: '0.0004', heightCm: '0.04' }, { isNew: true, requireCodes: false })).toEqual({ weightKg: 'dimension', heightCm: 'dimension' });
     expect(validateProductForm({ ...filled, images: [] }, { isNew: false, requireCodes: false })).toEqual({});
     expect(validateProductForm(filled, { isNew: false, requireCodes: true })).toEqual({ mxikCode: 'required', packageCode: 'required' });
     expect(validateProductForm({ ...filled, mxikCode: '123', packageCode: '12a' }, { isNew: false, requireCodes: false })).toEqual({ mxikCode: 'mxik', packageCode: 'package' });
+  });
+
+  it('slug va qisqa tavsif yuborilmaydi (backendda yo‘q); slug — nomdan, saqlangan nom o‘zgarmasa serverdagisi', () => {
+    expect(productBody(filled)).not.toHaveProperty('slug');
+    expect(productBody(filled)).not.toHaveProperty('subtitle');
+    expect(changedFields({ ...filled, name: 'Simsiz kolonka Pro', slug: 'simsiz-kolonka-pro' }, filled)).toEqual({ name: 'Simsiz kolonka Pro' });
+    expect(slugPreview('Yo‘l g‘ilofi 2', null)).toBe('yol-gilofi-2');
+    expect(slugPreview('Simsiz quloqchinlar ', { name: 'Simsiz quloqchinlar', slug: 'simsiz-quloqchinlar-2' })).toBe('simsiz-quloqchinlar-2');
+    expect(slugPreview('Simsiz quloqchinlar Pro', { name: 'Simsiz quloqchinlar', slug: 'simsiz-quloqchinlar-2' })).toBe('simsiz-quloqchinlar-pro');
   });
 
   it('PATCH — faqat o‘zgargan maydonlar', () => {

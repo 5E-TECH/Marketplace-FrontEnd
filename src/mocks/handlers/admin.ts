@@ -25,8 +25,11 @@ const guard = (request: Request, cookies: Record<string, string>, roles = ADMIN_
 
 const findProduct = (id: unknown) => db.adminProducts.find((product) => product.id === String(id));
 
-/** `AdminUpdateProductDto` maydonlari (+ taklif fe-25 §9: slug, subtitle, expiryTracked). */
-const PRODUCT_FIELDS = ['name', 'slug', 'categoryId', 'subtitle', 'description', 'weightGrams', 'lengthMm', 'widthMm', 'heightMm', 'basePrice', 'isBad', 'expiryTracked', 'mxikCode', 'packageCode', 'cpaEnabled', 'imageUrl', 'images'];
+/**
+ * `AdminUpdateProductDto` maydonlari (+ taklif fe-25 §9: expiryTracked). `slug` va `subtitle` — backendda yo'q (400 «should
+ * not exist»): slug nomdan yasaladi (`uniqueProductSlug`).
+ */
+const PRODUCT_FIELDS = ['name', 'categoryId', 'description', 'weightGrams', 'lengthMm', 'widthMm', 'heightMm', 'basePrice', 'isBad', 'expiryTracked', 'mxikCode', 'packageCode', 'cpaEnabled', 'imageUrl', 'images'];
 
 /** class-validator xabarlari (BE-07 `CreateProductDto`, BE-41 kodlar); `partial` — PATCH (faqat berilganlari). */
 function productProblems(body: Record<string, unknown>, partial: boolean) {
@@ -44,14 +47,16 @@ function productProblems(body: Record<string, unknown>, partial: boolean) {
   check('heightMm', positiveInt, 'heightMm must not be less than 1');
   if (body.mxikCode !== undefined && body.mxikCode !== null && !(typeof body.mxikCode === 'string' && /^\d{17}$/.test(body.mxikCode))) problems.push({ field: 'mxikCode', message: 'MXIK kodi 17 raqamdan iborat bo‘lishi kerak' });
   if (body.packageCode !== undefined && body.packageCode !== null && !(typeof body.packageCode === 'string' && /^\d{1,20}$/.test(body.packageCode))) problems.push({ field: 'packageCode', message: 'Qadoq kodi faqat raqamlardan iborat bo‘lishi kerak (1–20 belgi)' });
-  if (body.slug !== undefined && !(typeof body.slug === 'string' && SLUG_PATTERN.test(body.slug))) problems.push({ field: 'slug', message: 'slug faqat lotin kichik harf, raqam va chiziqcha' });
   return problems;
 }
 
-const slugTaken = (slug: string) => {
-  const owner = db.adminProducts.find((item) => item.slug === slug);
-  return fail(409, 'CONFLICT', `Bu slug band: «${owner?.name ?? slug}» mahsulotida`, undefined, { details: [{ field: 'slug', message: 'taken' }], conflictWith: owner ? { id: owner.id, name: owner.name } : null });
-};
+/** BE-07 `uniqueSlug`: nomdan; band bo'lsa `-2`, `-3`… (o'zi — `ignoredId` — hisobga olinmaydi). */
+function uniqueProductSlug(name: string, ignoredId?: string): string {
+  const base = categorySlug(name);
+  let slug = base;
+  for (let suffix = 2; db.adminProducts.some((item) => item.slug === slug && item.id !== ignoredId); suffix += 1) slug = `${base}-${suffix}`;
+  return slug;
+}
 /** Kategoriya narx qatlami (null — globaldan). */
 const layerOf = (product: MockAdminProduct) => db.categoryPolicies[product.categoryId ?? ''] ?? {};
 
@@ -349,8 +354,8 @@ export const adminHandlers = [
     return ok(productResponse(product));
   }),
 
-  // BE-07 `adminUpdate` (+ taklif fe-25 §9: slug, qisqa tavsif, muddat): holat o'zgarmaydi; sotuvdagi CPA mahsulotida
-  // MXIK va qadoq kodi bo'lishi shart (BE-41); slug takror — 409.
+  // BE-07 `adminUpdate` (+ taklif fe-25 §9: muddat): holat o'zgarmaydi; sotuvdagi CPA mahsulotida MXIK va qadoq kodi
+  // bo'lishi shart (BE-41); nom o'zgarsa slug ham (`applyChanges`).
   http.patch(`${API}/admin/products/:id`, async ({ request, cookies, params }) => {
     const { denied, actor } = guard(request, cookies);
     if (denied) return denied;
@@ -361,12 +366,12 @@ export const adminHandlers = [
     if (unknown.length) return fail(400, 'VALIDATION_ERROR', `property ${unknown[0]} should not exist`, undefined, { details: unknown.map((field) => ({ field, error: `property ${field} should not exist` })) });
     const problems = productProblems(patch, true);
     if (problems.length) return fail(400, 'VALIDATION_ERROR', problems[0].message, undefined, { details: problems });
-    if (typeof patch.slug === 'string' && db.adminProducts.some((item) => item.slug === patch.slug && item.id !== product.id)) return slugTaken(String(patch.slug));
     const next: MockAdminProduct = { ...product, ...patch };
     if (next.status === 'ACTIVE' && next.cpaEnabled && (!next.mxikCode || !next.packageCode)) {
       return fail(400, 'VALIDATION_ERROR', 'CPA mahsuloti uchun MXIK va qadoq kodini kiriting (fiskal chek)', undefined, { details: [!next.mxikCode ? { field: 'mxikCode', message: 'required' } : null, !next.packageCode ? { field: 'packageCode', message: 'required' } : null].filter(Boolean) });
     }
     Object.assign(product, patch);
+    if (typeof patch.name === 'string') product.slug = uniqueProductSlug(patch.name, product.id);
     touch(product);
     audit(product.id, 'product.update', actor, { changes: patch });
     return ok(productResponse(product));
@@ -387,8 +392,7 @@ export const adminHandlers = [
     if (!shop.contractNumber || !shop.contractDate) return fail(409, 'CONFLICT', 'Optovik shartnomasi kiritilmagan — mahsulot qo‘shib bo‘lmaydi');
     const images = (Array.isArray(body.images) ? body.images : [body.imageUrl]).filter((url): url is string => typeof url === 'string' && Boolean(url.trim()));
     if (!images.length) return fail(400, 'VALIDATION_ERROR', 'Mahsulot yaratish uchun kamida bitta rasm majburiy', undefined, { details: [{ field: 'images', message: 'required' }] });
-    const slug = typeof body.slug === 'string' && body.slug ? body.slug : categorySlug(String(body.name));
-    if (db.adminProducts.some((item) => item.slug === slug)) return slugTaken(slug);
+    const slug = uniqueProductSlug(String(body.name));
     const id = String(Math.max(...db.adminProducts.map((item) => Number(item.id)), 600) + 1);
     const now = new Date().toISOString();
     const draft = body.draft === true;
@@ -399,7 +403,7 @@ export const adminHandlers = [
       approvedPrice: null, priceStatus: null, marketTotal: null, cpaEnabled: body.cpaEnabled !== false, isBad: body.isBad === true, isBlocked: false, rating: 0,
       mxikCode: typeof body.mxikCode === 'string' ? body.mxikCode : null, packageCode: typeof body.packageCode === 'string' ? body.packageCode : null,
       status: draft ? 'DRAFT' : 'PENDING_REVIEW', categoryId: typeof body.categoryId === 'string' ? body.categoryId : null,
-      createdAt: now, updatedAt: now, shop: { id: shop.id, name: shop.name, hasContract: true }, subtitle: typeof body.subtitle === 'string' ? body.subtitle : null,
+      createdAt: now, updatedAt: now, shop: { id: shop.id, name: shop.name, hasContract: true }, subtitle: null,
       submittedAt: draft ? null : now, statusChangedAt: now, blockReason: null, statusChangedBy: actor, createdByName: actor, createdByRole: 'ADMIN', expiryTracked: body.expiryTracked === true, certificate: null,
       deliveryMode: 'PARTIAL', deliveryModeSource: 'GLOBAL', fixedMaxSalePrice: null, marketSource: null, marketCheckedAt: null, priceQueuedAt: draft ? null : now,
       stock: null, results: null, hasVideo: Array.isArray(body.videos) && body.videos.length > 0,

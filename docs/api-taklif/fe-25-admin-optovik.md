@@ -38,7 +38,7 @@ sanani mavjud `PATCH /admin/wholesalers/{id}` bilan saqlaydi (mahsulot va postav
 
 | Maydon | Nima uchun | Backend rad etsa |
 |---|---|---|
-| `directorName` (create, PATCH, javob) | «Rahbar (F.I.Sh.)» — rekvizitlar kartasi va forma | ularsiz saqlanadi, kartada «—» |
+| `directorName` (create, PATCH, javob) | «Rahbar (F.I.Sh.)» — rekvizitlar kartasi va forma | **hozir formada yo'q** (QA 2026-11-27: yozilgan qiymat jimgina yo'qolardi) — backend qo'shgach maydon qaytariladi; kartada «—» |
 
 ## 3. Komissiya shartnomasi — qog'oz nusxa (skan)
 
@@ -121,8 +121,8 @@ qadoq kodi majburiy — BE-41). Frontend og'irlikni kg, o'lchamni sm da oladi va
 
 | Maydon / yo'l | Nima uchun | Backend bilmasa |
 |---|---|---|
-| tanada `slug` (create va PATCH) | «Slug» maydoni: nomdan avtomatik, qo'lda o'zgartiriladi; takror — 409 `details: [{field: 'slug'}]` va `conflictWith {id, name}` («Bu slug band: «Simsiz quloqchinlar» mahsulotida») | 400 `details[].field` → so'rov `slug` siz qayta yuboriladi (backend nomdan yaratadi) |
-| tanada `subtitle` | «Qisqa tavsif» — nom ostidagi bir qator (fe-12 §1 bilan bir xil) | maydonsiz qayta yuboriladi |
+| tanada `slug` (create va PATCH) | «Slug» maydoni: nomdan avtomatik, qo'lda o'zgartiriladi; takror — 409 `details: [{field: 'slug'}]` va `conflictWith {id, name}` («Bu slug band: «Simsiz quloqchinlar» mahsulotida») | **hozir yuborilmaydi**: maydon faqat o'qish uchun — backend nomdan yasaydi (`uniqueSlug`: band bo'lsa `-2`, nom o'zgarsa yangilanadi), forma shuni oldindan ko'rsatadi |
+| tanada `subtitle` | «Qisqa tavsif» — nom ostidagi bir qator (fe-12 §1 bilan bir xil) | **hozir formada yo'q** (QA 2026-11-27) — backend qo'shgach maydon qaytariladi |
 | tanada `expiryTracked` | «Yaroqlilik muddati kuzatiladi» — mahsulotning o'zida belgilash (kategoriyadan meros o'rniga); javobdagi `expiryTracked` hozir samarali qiymat | maydonsiz qayta yuboriladi |
 | create tanasida `videos: string[]` | yangi mahsulot videolari — kreativlar kutubxonasiga (BE-08) birga tushadi | maydonsiz qayta yuboriladi; video keyin «Kreativlar» yorlig'idan |
 | create tanasida `draft: true` | «Qoralamani saqlash» — holat `DRAFT`, moderatsiya navbatiga tushmaydi | **qayta yuborilmaydi**: so'rov rad etiladi, mahsulot jimgina moderatsiyaga ketmaydi |
