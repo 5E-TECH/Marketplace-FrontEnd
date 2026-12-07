@@ -119,7 +119,9 @@ export function PriceWorkbench({ product, phone, next = null, onDecisionStart, o
     }
     const trimmed = reason.trim() || null;
     onDecisionStart?.();
-    decide.mutateAsync({ id: product.id, price, affiliateFee: feeDraft ?? undefined, reason: trimmed ?? undefined })
+    // Haq — ekrandagi hisob qaysi haq bilan qilingan bo'lsa, o'sha: qoralama yoki serverdagi (mahsulotda haq yo'q bo'lsa —
+    // tavsiya haq). Usiz haqsiz mahsulotda backend `decide` 400 «Sotuvchi haqi kiritilmagan» qaytaradi (pricing.service.ts:167).
+    decide.mutateAsync({ id: product.id, price, affiliateFee: feeDraft ?? pricing.calculation.affiliateFee, reason: trimmed ?? undefined })
       .then((result) => {
         const saved = result.priceStatus ?? status;
         const total = price + result.calculation.delivery.visibleCenter;
