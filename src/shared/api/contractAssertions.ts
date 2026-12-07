@@ -20,6 +20,7 @@
 import type { components } from '../../generated/api-types';
 import type { Category } from '../../features/categories/model/categoryTypes';
 import type { AuthUser, UpdateAuthProfilePayload } from '../../features/auth/model/authTypes';
+import type { ElchiCheckItem, RemittanceDay, RemittanceItem } from '../../features/financeReconciliation/model/reconciliationTypes';
 
 type Schemas = components['schemas'];
 
@@ -64,6 +65,13 @@ type AuthUserProposed = 'roleChange' | 'team';
  */
 type CategoryDerived = 'isBad' | 'expiryTracked';
 
+/**
+ * FE-19 taklifi (docs/api-taklif/fe-19-moliya-sverka.md, §2, §5): Elchi sverkasi kunidagi tizim hisobi bo'linishi,
+ * qisman/kechikkan sonlari va posilka qatoridagi mahsulot, yetkazish turi, og'irlik — kelmasa kataklar «—».
+ */
+type RemittanceDayProposed = 'transferAt' | 'systemCollected' | 'systemElchiFee' | 'systemRefusalFee' | 'partialCount' | 'partialRemaining' | 'lateCount' | 'lateAmount' | 'releasedCount';
+type RemittanceItemProposed = 'productName' | 'deliveryMode' | 'finishedAt' | 'systemCollected' | 'systemElchiFee' | 'systemRefusalFee' | 'weightGrams' | 'lateDays';
+
 // prettier-ignore
 type _Category  = Check<ExpectNoDrift<Category,       Schemas['CategoryTreeDto'], CategoryDerived>>;
 // prettier-ignore
@@ -71,6 +79,12 @@ type _AuthUser  = Check<ExpectNoDrift<AuthUser,       Schemas['AuthUserDto'], Au
 // So'rov tanasi: `UpdateProfileDto` da yo'q maydon (masalan `email`) yuborilmasin.
 // prettier-ignore
 type _UpdateProfile = Check<ExpectNoDrift<UpdateAuthProfilePayload, Schemas['UpdateProfileDto']>>;
+// prettier-ignore
+type _RemittanceDay = Check<ExpectNoDrift<RemittanceDay, Schemas['RemittanceDayDto'], RemittanceDayProposed>>;
+// prettier-ignore
+type _RemittanceItem = Check<ExpectNoDrift<RemittanceItem, Schemas['RemittanceItemDto'], RemittanceItemProposed>>;
+// prettier-ignore
+type _ElchiCheckItem = Check<ExpectNoDrift<ElchiCheckItem, Schemas['ElchiCheckItemDto'], 'productName'>>;
 
 /**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
@@ -81,4 +95,7 @@ export type ContractGuarded = [
   _Category,
   _AuthUser,
   _UpdateProfile,
+  _RemittanceDay,
+  _RemittanceItem,
+  _ElchiCheckItem,
 ];
