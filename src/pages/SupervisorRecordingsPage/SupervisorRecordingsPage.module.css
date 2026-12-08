@@ -1,0 +1,190 @@
+/* «Qo‘ng‘iroq yozuvlari» (nazoratchi-yozuvlar): desktop — chapda ro'yxat (470) va operator, o'ngda pleyer, lid va tarix. */
+.page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+.columns { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; min-width: 0; }
+.left { display: flex; flex: 1 1 400px; flex-direction: column; gap: 20px; max-width: 470px; min-width: 0; }
+.right { display: flex; flex: 1 1 560px; flex-direction: column; gap: 20px; min-width: 0; }
+.pair { display: flex; flex-wrap: wrap; align-items: stretch; gap: 20px; min-width: 0; }
+.pairMain { display: flex; flex: 1 1 340px; flex-direction: column; min-width: 0; }
+.pairSide { display: flex; flex: 1 1 240px; flex-direction: column; gap: 20px; min-width: 0; }
+
+/* Planshet: pleyer, ro'yxat, lid + tarix, operator + sifat — ketma-ket. */
+.page[data-layout='tablet'] .left { max-width: none; }
+.page[data-layout='tablet'] .pairSide { flex-basis: 280px; }
+
+/* ── Yozuvsiz qo'ng'iroq banneri ── */
+.banner { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border-radius: 12px; background: var(--color-danger-soft); }
+.banner > svg { display: block; flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--color-danger); }
+.bannerBody { min-width: 0; }
+.bannerTitle { margin: 0; color: var(--color-danger); font-size: 14px; line-height: 20px; font-weight: 700; }
+.bannerText { margin: 2px 0 0; color: var(--color-text); font-size: 14px; line-height: 21px; }
+.bannerLink {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-action);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.bannerLink:focus-visible { outline: none; border-radius: 4px; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+/* ── Umumiy karta ── */
+.card { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 20px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.pairMain > .card { flex: 1 1 auto; }
+.cardHead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; min-width: 0; }
+.cardTitle { flex: 1 1 200px; min-width: 0; margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.headLink { display: inline-flex; align-items: center; gap: 4px; color: var(--color-action); font-size: 14px; line-height: 20px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.headLink > svg { display: block; width: 16px; height: 16px; }
+.headLink:hover { text-decoration: underline; }
+.headLink:focus-visible { outline: none; border-radius: 4px; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+.facts { margin: -10px 0; min-width: 0; }
+.facts > div { display: flex; gap: 16px; min-width: 0; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.facts > div:last-child { border-bottom: 0; }
+.facts dt { flex: 0 0 150px; color: var(--color-text-secondary); font-size: 13px; line-height: 20px; }
+.facts[data-narrow] dt { flex-basis: 96px; }
+.facts dd { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.facts dd small { display: block; margin-top: 2px; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 500; }
+.factsNote { color: var(--color-text-secondary); font-weight: 400; }
+.danger { display: inline-flex; align-items: center; gap: 6px; color: var(--color-danger); }
+.danger > svg { display: block; flex: none; width: 16px; height: 16px; }
+.hidden { display: inline-flex; align-items: flex-start; gap: 6px; color: var(--color-text-secondary); font-weight: 500; }
+.hidden > svg { display: block; flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.code { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; box-sizing: border-box; border-radius: 999px; background: var(--color-sunken); color: var(--color-text); font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: .02em; }
+.withCode { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+
+.note { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.note > svg { display: block; flex: none; width: 16px; height: 16px; margin-top: 1px; }
+
+.money { min-width: 0; padding: 12px 14px; border-radius: 12px; background: var(--color-sunken); }
+.moneyTitle { margin: 0 0 6px; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; }
+
+/* ── Operator · bugun ── */
+.stateLine { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.stateName { display: inline-flex; align-items: center; gap: 7px; color: var(--color-text); font-weight: 600; white-space: nowrap; }
+.dot { display: block; flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--color-text-faint); }
+.dot[data-state='ONLINE'] { background: var(--color-success); }
+.dot[data-state='BREAK'] { background: var(--color-warning); }
+.leadLink { color: var(--color-action); font-weight: 600; text-decoration: none; font-variant-numeric: tabular-nums; }
+.leadLink:hover { text-decoration: underline; }
+.leadLink:focus-visible { outline: none; border-radius: 4px; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+/* ── Lid tarixi ── */
+.timeline { margin: 0; padding: 0; list-style: none; min-width: 0; }
+.timeline > li { position: relative; display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding-bottom: 16px; }
+.timeline > li:last-child { padding-bottom: 0; }
+.timelineTime { flex: 0 0 48px; color: var(--color-text-secondary); font-size: 13px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.timelineDot { flex: none; padding-top: 5px; }
+.timelineDot > span { display: block; width: 10px; height: 10px; border-radius: 999px; background: var(--color-nav); }
+.timelineLine { position: absolute; top: 17px; bottom: -1px; left: 64px; width: 2px; background: var(--color-nav); }
+.timelineBody { display: flex; flex: 1 1 auto; flex-direction: column; gap: 4px; min-width: 0; }
+.timelineTitle { font-size: 14px; line-height: 20px; font-weight: 600; }
+.timelineSub { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+/* ── Sifat bahosi ── */
+.stageTag { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 6px; background: var(--color-surface); color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+.text { margin: 0; font-size: 14px; line-height: 21px; }
+.dashed { padding: 12px 16px; border: 1.5px dashed var(--color-border-strong); border-radius: 12px; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+
+.bone { display: block; height: 20px; border-radius: 6px; background: var(--color-sunken); }
+.muted { margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 20px; }
+
+/* ── Nizoli yozuv faktlari (holatlar 12) ── */
+.disputeBox { min-width: 0; padding: 12px 14px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); }
+.facts[data-short] dt { flex-basis: 80px; }
+
+/* ── Ruxsatsiz 403 (holatlar 13, 32) ── */
+.denied { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 560px; padding: 32px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.deniedIcon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); }
+.deniedIcon > svg { display: block; width: 24px; height: 24px; }
+.deniedCode { margin: 8px 0 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 600; }
+.deniedTitle { margin: 0; font-size: 20px; line-height: 28px; font-weight: 700; }
+.deniedText { margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.deniedFacts { width: 100%; min-width: 0; margin-top: 8px; padding: 12px 14px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); }
+.deniedActions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.primaryButton,
+.ghostButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  margin: 0;
+  padding: 0 18px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.primaryButton { background: var(--color-action); color: var(--color-white); }
+.primaryButton:hover { background: var(--color-action-hover); }
+.ghostButton { background: transparent; color: var(--color-text-secondary); }
+.ghostButton:hover { background: var(--color-row-hover); color: var(--color-text); }
+.primaryButton > svg,
+.ghostButton > svg { display: block; flex: none; width: 18px; height: 18px; }
+.primaryButton:focus-visible,
+.ghostButton:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+/* Telefon (holatlar 32): karta to'liq kenglikda, tugmalar ustma-ust. */
+@media (max-width: 767.98px) {
+  .denied { max-width: none; padding: 20px 16px; }
+  .deniedFacts .facts > div { flex-direction: column; gap: 2px; }
+  .deniedFacts .facts dt { flex: none; line-height: 18px; }
+  .deniedActions { flex-direction: column; align-self: stretch; }
+  .deniedActions > button { width: 100%; }
+}
+
+/* Kartaning pastki havolasi — faqat telefonda (mobil: «Operatorlar ›», «Lid kartasi ›»). */
+.footLink { display: none; }
+
+/* ── Telefon (nazoratchi-yozuvlar.mobil, holatlar 17–35) ── */
+@media (max-width: 767.98px) {
+  .page { gap: 16px; }
+  .card { padding: 16px; }
+  .cardHead .headLink { display: none; }
+  .footLink {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 48px;
+    margin: 0 -16px -16px;
+    padding: 0 16px;
+    box-sizing: border-box;
+    border-top: 1px solid var(--color-border);
+    color: var(--color-action);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .footLink > svg { display: block; width: 18px; height: 18px; }
+  .footLink:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--color-focus-ring); border-radius: 0 0 16px 16px; }
+
+  .facts > div { flex-direction: column; gap: 2px; }
+  .facts dt,
+  .facts[data-narrow] dt,
+  .facts[data-short] dt { flex: none; line-height: 18px; }
+  .facts dd { font-size: 15px; line-height: 22px; }
+
+  /* Summa: nom chapda, qiymat o'ngda, chiziqsiz. */
+  .money .moneyTitle { margin-bottom: 8px; }
+  .money .facts { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+  .money .facts > div { flex-direction: row; justify-content: space-between; gap: 16px; padding: 0; border: 0; }
+  .money .facts dt { font-size: 14px; line-height: 21px; }
+  .money .facts dd { flex: none; font-size: 14px; line-height: 21px; text-align: right; }
+}

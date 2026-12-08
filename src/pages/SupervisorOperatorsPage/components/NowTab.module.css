@@ -1,0 +1,178 @@
+/* Operatorlar «Hozir» (nazoratchi-operatorlar): holat va «Hozir» kartalari, operatorlar ro'yxati. */
+.now { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.muted { color: var(--color-text-secondary); }
+.none { color: var(--color-text-secondary); font-weight: 500; }
+
+.card { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 20px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.cardLabel { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 600; }
+.big { display: flex; flex-direction: column; }
+.bigNumber { margin: 0; font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bigNumber[data-tone='warning'] { color: var(--color-warning); }
+.bigNumber > span { color: var(--color-text-secondary); font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0; }
+
+.top { display: flex; flex-wrap: wrap; align-items: stretch; gap: 20px; min-width: 0; }
+.stateCard { flex: 1 1 380px; }
+.nowCard { flex: 1 1 560px; }
+
+.stateBar { display: flex; gap: 2px; height: 12px; }
+.stateBar > span { display: block; flex: 1 1 0; min-width: 0; border-radius: 4px; background: var(--color-sunken); }
+.stateBar > span[data-state='ONLINE'] { background: var(--color-success); }
+.stateBar > span[data-state='BREAK'] { background: var(--color-warning); }
+.stateBar > span[data-state='OFFLINE'] { background: var(--color-text-secondary); }
+
+.lines { margin: 0; padding: 0; list-style: none; }
+.lines > li { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--color-border); }
+.lineText { display: flex; flex-direction: column; min-width: 0; }
+.lineNote { color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.lineNote[data-indent] { margin-left: 15px; }
+.lineCount { font-size: 16px; line-height: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.groupLabel { font-size: 14px; line-height: 20px; font-weight: 600; }
+
+.stateLabel { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; }
+.dot { display: block; flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--color-text-secondary); }
+.dot[data-state='ONLINE'] { background: var(--color-success); }
+.dot[data-state='BREAK'] { background: var(--color-warning); }
+
+.blockedNote { display: flex; align-items: center; gap: 8px; margin: auto 0 0; padding-top: 4px; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
+.blockedNote > svg { display: block; flex: none; width: 16px; height: 16px; }
+
+.nowHead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; }
+.cardLink { display: inline-flex; align-items: center; gap: 4px; color: var(--color-action); font-size: 13px; line-height: 20px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.cardLink > svg { width: 16px; height: 16px; }
+.cardLink:hover { text-decoration: underline; }
+.cardLink:focus-visible { outline: none; border-radius: 4px; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+.warnBox { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--color-warning-soft); }
+.warnBox > svg { display: block; flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--color-warning); }
+.warnBox > p { margin: 0; font-size: 13px; line-height: 19px; font-variant-numeric: tabular-nums; }
+.warnBox strong { color: var(--color-warning); font-weight: 700; }
+.nowText { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; font-variant-numeric: tabular-nums; }
+
+.nowCard[data-empty] { gap: 14px; }
+.emptyNow { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 16px 12px; text-align: center; }
+.emptyIcon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); }
+.emptyIcon svg { width: 22px; height: 22px; }
+.emptyTitle { margin: 4px 0 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.emptyText { max-width: 340px; margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.emptyNow > div { margin-top: 8px; }
+.emptyNow .cardLink { font-size: 14px; }
+
+/* ── Ro'yxat ── */
+.list { gap: 16px; }
+.listHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.listHead h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.listHead > span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; min-width: 0; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.tab { display: inline-flex; flex: none; align-items: center; gap: 8px; height: 40px; margin: 0; padding: 0 8px 0 16px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: var(--color-text-secondary); font-family: inherit; font-size: 14px; font-weight: 600; line-height: 20px; white-space: nowrap; cursor: pointer; }
+.tab:not(:has(.count)) { padding-right: 16px; }
+.tab:hover:not([aria-selected='true']) { border-color: var(--color-border-strong); }
+.tab:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.tab[aria-selected='true'] { border-color: var(--color-action-soft); background: var(--color-action-soft); color: var(--color-action); }
+.count { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 7px; box-sizing: border-box; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); font-size: 12px; font-weight: 600; line-height: 16px; font-variant-numeric: tabular-nums; }
+.tab[aria-selected='true'] .count { background: var(--color-surface); color: var(--color-action); }
+
+.period { display: flex; align-items: center; gap: 10px; }
+.period > span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 600; }
+.segment { display: inline-flex; align-items: center; gap: 2px; height: 44px; padding: 3px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-sunken); }
+.segment > button { display: inline-flex; align-items: center; justify-content: center; height: 36px; margin: 0; padding: 0 14px; box-sizing: border-box; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--color-text-secondary); font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.segment > button[aria-checked='true'] { border-color: var(--color-border-strong); background: var(--color-surface); box-shadow: 0 1px 2px rgba(16, 23, 51, 0.06); color: var(--color-text); font-weight: 600; }
+.segment > button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+.tableScroll { overflow-x: auto; min-width: 0; }
+.table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.table th { height: 44px; padding: 0 14px; box-sizing: border-box; background: var(--color-sunken); color: var(--color-text-secondary); font-size: 12px; font-weight: 600; line-height: 18px; letter-spacing: 0.04em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+.table th:first-child { border-radius: 12px 0 0 12px; }
+.table th:last-child { border-radius: 0 12px 12px 0; }
+.table td { height: 52px; padding: 0 14px; box-sizing: border-box; border-bottom: 1px solid var(--color-border); font-size: 14px; line-height: 21px; text-align: left; white-space: nowrap; }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.table tbody tr[data-changed] td { background: var(--color-info-soft); }
+
+.totalRow td { border-bottom: 0; background: var(--color-sunken); font-variant-numeric: tabular-nums; }
+.totalRow td:first-child { border-radius: 12px 0 0 12px; }
+.totalRow td:last-child { border-radius: 0 12px 12px 0; }
+.totalRow strong { font-weight: 700; }
+
+.who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.nameLink { margin: 0; padding: 0; border: 0; background: transparent; color: var(--color-text); font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 600; text-align: left; white-space: nowrap; cursor: pointer; }
+.nameLink:hover { color: var(--color-action); text-decoration: underline; }
+.nameLink:focus-visible { outline: none; border-radius: 4px; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+.pair { display: flex; flex-direction: column; }
+.pair[data-end] { align-items: flex-end; }
+.pair > span:first-child { font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pair > span:last-child:not(:first-child) { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.stateCell { display: flex; flex-direction: column; gap: 2px; }
+.stateCell > span:last-child:not(:first-child) { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+
+.leadLink { color: var(--color-action); font-weight: 600; text-decoration: none; font-variant-numeric: tabular-nums; }
+.leadLink:hover { text-decoration: underline; }
+.leadLink:focus-visible { outline: none; border-radius: 4px; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+.actions { display: inline-flex; align-items: center; gap: 2px; }
+.iconButton { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0; padding: 0; box-sizing: border-box; border: 0; border-radius: 10px; background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.iconButton svg { width: 18px; height: 18px; }
+.iconButton:hover, .iconButton[aria-expanded='true'] { background: var(--color-sunken); color: var(--color-text); }
+.iconButton:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+.skeletonRow td { border-bottom: 1px solid var(--color-border); }
+.bone { display: block; height: 12px; border-radius: 6px; background: var(--color-border); animation: appear 1ms linear 400ms both; }
+.bone[data-size='big'] { flex: none; width: 140px; height: 28px; border-radius: 10px; }
+.bone[data-size='full'] { flex: none; width: 100%; }
+.bone[data-size='part'] { flex: none; width: 70%; }
+.card[data-placeholder] { gap: 14px; }
+.card[data-placeholder] > .lineNote { margin: 0; font-size: 13px; }
+.bigNumber[data-tone='muted'] { color: var(--color-text-secondary); }
+@keyframes appear { from { visibility: hidden; } to { visibility: visible; } }
+
+.messageRow td { height: auto; padding: 0 14px; border-bottom: 0; white-space: normal; }
+.message { display: flex; flex-direction: column; gap: 2px; padding: 16px 0; }
+.message > span:first-child { font-size: 14px; line-height: 20px; font-weight: 600; }
+.message > span:last-child { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+.foot { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--color-border); color: var(--color-text-secondary); font-size: 12px; line-height: 18px; list-style: none; }
+.foot strong { color: var(--color-text); font-weight: 600; }
+
+/* ── Planshet (nazoratchi-operatorlar.planshet): kartalar yonma-yon, ixcham jadval ── */
+.now[data-layout='tablet'] .top > .card { flex: 1 1 0; }
+.table[data-compact] th { height: 48px; padding: 0 10px; }
+.table[data-compact] td { height: 56px; padding: 0 10px; }
+
+/* ── Telefon (nazoratchi-operatorlar.mobil): ro'yxat kartasiz bo'lim, tablar suriladi, kartalar ── */
+.list[data-layout='phone'] { gap: 12px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.list[data-layout='phone'] .listHead { flex-direction: column; align-items: flex-start; gap: 2px; }
+.list[data-layout='phone'] .toolbar { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 12px; }
+.list[data-layout='phone'] .tabs { flex-wrap: nowrap; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+.list[data-layout='phone'] .tabs::-webkit-scrollbar { display: none; }
+.list[data-layout='phone'] .tab { height: 44px; }
+.list[data-layout='phone'] .period { justify-content: space-between; }
+.list[data-layout='phone'] .segment { height: 52px; }
+.list[data-layout='phone'] .segment > button { height: 44px; padding: 0 16px; }
+
+.mCard { min-width: 0; overflow: hidden; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.mCard > .message { padding: 16px; }
+.mList { margin: 0; padding: 0; list-style: none; }
+.mList > li:not(:last-child) { border-bottom: 1px solid var(--color-border); }
+.mItem { display: flex; flex-direction: column; gap: 6px; width: 100%; margin: 0; padding: 14px 16px; box-sizing: border-box; border: 0; background: transparent; color: var(--color-text); font-family: inherit; text-align: left; cursor: pointer; }
+.mItem:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--color-focus-ring); }
+.mList > li[data-changed] .mItem { background: var(--color-info-soft); }
+.mTop { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.mWho { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.mWho > strong { font-size: 15px; line-height: 22px; font-weight: 700; }
+.mWho > span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.mActivity { font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mBottom { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.mBottom > span:first-child { min-width: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.mRate { flex: none; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.mRate > strong { color: var(--color-text); font-size: 15px; line-height: 22px; font-weight: 700; }
+.mTotal { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px 16px; border-top: 1px solid var(--color-border); background: var(--color-sunken); }
+.mTotal > p { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.mTotal > p:first-child { color: var(--color-text); font-size: 14px; line-height: 20px; }
+.mTotal strong { font-weight: 700; }
+.mSkeleton { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.mSkeleton > span { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mSkeleton > span:first-child { justify-content: flex-start; }
+.mSkeleton .bone[data-pill] { height: 22px; margin-left: auto; border-radius: 999px; }
+.boneCircle { display: block; flex: none; width: 36px; height: 36px; border-radius: 999px; background: var(--color-border); animation: appear 1ms linear 400ms both; }

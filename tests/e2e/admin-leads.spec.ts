@@ -7,7 +7,7 @@ import { installMockApi } from './support/mockApi';
  * FE-26: «Lidlar» (admin-lidlar) — admin va nazoratchi. Mock (src/mocks/handlers/leadOrders.ts): operator navbati
  * lidlari + tarixiy lidlar (L-1279/L-1272 — Dilnoza R. dagi rejalashtirilgan qo'ng'iroqlar, L-1270 rad etilgan,
  * L-1268 yaroqsiz, 7 ta «Tekshiruvda» ariza h2q7vz) va buyurtmalar lidlari. Operatorlar: Umida S., Sabina X., Temur K.,
- * Shohruh M. — onlayn; Feruza Y., Jamshid E. — tanaffusda; Lola A. — oflayn.
+ * Shohruh M. — onlayn; Feruza Y., Jamshid E. — tanaffusda; Lola A., Marjona I., Ravshan T. — oflayn.
  */
 test.use({ viewport: { width: 1440, height: 1000 } });
 
@@ -86,7 +86,7 @@ test('ommaviy o‘tkazish: ikkita rejalashtirilgan qo‘ng‘iroq — vaqtlari s
   await selection.getByRole('button', { name: 'Boshqa operatorga o‘tkazish' }).click();
   const dialog = page.getByTestId('transfer-dialog');
   await expect(dialog).toContainText('2 ta lidni boshqa operatorga o‘tkazish');
-  await expect(dialog).toContainText('Tanaffusdagi (Feruza Y., Jamshid E.) va oflayn (Lola A.) operatorga o‘tkazib bo‘lmaydi.');
+  await expect(dialog).toContainText('Tanaffusdagi (Feruza Y., Jamshid E.) va oflayn (Lola A., Marjona I., Ravshan T.) operatorga o‘tkazib bo‘lmaydi.');
   await expect(dialog.getByText('Dilnoza R.', { exact: true })).toHaveCount(0);
   await dialog.getByText('Umida S.', { exact: true }).click();
   await expect(dialog).toContainText('rejalashtirilgan +1 → +3');

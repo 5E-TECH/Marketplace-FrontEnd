@@ -99,11 +99,11 @@ export const EXTRA_STAFF_ACCOUNTS = [
   { digits: '911001053', id: 'U-1053', role: 'OPERATOR_LEAD', firstName: 'Jamshid', lastName: 'Eshonqulov' },
   { digits: '911001054', id: 'U-1054', role: 'OPERATOR_LEAD', firstName: 'Lola', lastName: 'Azimova' },
   { digits: '911001055', id: 'U-1055', role: 'OPERATOR_LEAD', firstName: 'Marjona', lastName: 'Ismoilova' },
-  { digits: '911001056', id: 'U-1056', role: 'OPERATOR_LEAD', firstName: 'Sardor', lastName: 'Toshpo‘latov' },
+  { digits: '911001056', id: 'U-1056', role: 'OPERATOR_LEAD', firstName: 'Ravshan', lastName: 'To‘xtayev' },
   { digits: '911001057', id: 'U-1057', role: 'OPERATOR_LEAD', firstName: 'Sabina', lastName: 'Xolmatova' },
-  { digits: '911001058', id: 'U-1058', role: 'OPERATOR_LEAD', firstName: 'Bekzod', lastName: 'Aliyev' },
+  { digits: '911001058', id: 'U-1058', role: 'OPERATOR_LEAD', firstName: 'Sanjar', lastName: 'Boboyev' },
   { digits: '911001059', id: 'U-1059', role: 'OPERATOR_LEAD', firstName: 'Shohruh', lastName: 'Mirzayev' },
-  { digits: '911001060', id: 'U-1060', role: 'OPERATOR_LEAD', firstName: 'Nilufar', lastName: 'Sodiqova' },
+  { digits: '911001060', id: 'U-1060', role: 'OPERATOR_LEAD', firstName: 'Zarina', lastName: 'Hamidova' },
   { digits: '911001061', id: 'U-1061', role: 'OPERATOR_LEAD', firstName: 'Umida', lastName: 'Sobirova' },
   { digits: '911001062', id: 'U-1062', role: 'OPERATOR_LEAD', firstName: 'Temur', lastName: 'Komilov' },
   { digits: '911001066', id: 'U-1066', role: 'OPERATOR_LEAD', firstName: 'Feruza', lastName: 'Yo‘ldosheva' },
@@ -153,12 +153,12 @@ const SEEDS: Record<string, StaffSeed> = {
   'U-1054': operator('Lola', 'Azimova', 260),
   // «Bugun kira olmadi» (Parolni tiklash namunasi): oxirgi kirish — kecha.
   'U-1055': operator('Marjona', 'Ismoilova', 1240, { logins: [login(30, 'PASSWORD', 'WRONG_PASSWORD'), login(32, 'PASSWORD', 'WRONG_PASSWORD'), login(1240, 'PASSWORD')] }),
-  'U-1056': operator('Sardor', 'Toshpo‘latov', 180),
+  'U-1056': operator('Ravshan', 'To‘xtayev', 180),
   // Stol telefoni (SIP) — admin-operatorlar-jamoasi namunasi.
   'U-1057': operator('Sabina', 'Xolmatova', 150, { workspace: 'SIP' }),
-  'U-1058': operator('Bekzod', 'Aliyev', 310),
+  'U-1058': operator('Sanjar', 'Boboyev', 310),
   'U-1059': operator('Shohruh', 'Mirzayev', 95),
-  'U-1060': operator('Nilufar', 'Sodiqova', 2900, { workspace: 'SIP' }),
+  'U-1060': operator('Zarina', 'Hamidova', 2900, { workspace: 'SIP' }),
   'U-1061': operator('Umida', 'Sobirova', 210),
   'U-1062': operator('Temur', 'Komilov', 330),
   'U-1066': operator('Feruza', 'Yo‘ldosheva', 4400),
@@ -202,13 +202,23 @@ const TODAY_STATS: Record<string, [attempts: number, confirmed: number, valid: n
   'U-1058': [36, 8, 19, 5], 'U-1059': [41, 11, 24, 5], 'U-1062': [31, 8, 17, 4], 'U-1061': [29, 6, 16, 7], 'U-1060': [27, 5, 14, 8],
 };
 
+/** Bugun kirmagan, lekin hafta davomida ishlaganlar (nazoratchi-operatorlar «Oxirgi 7 kun»): faqat 7 kunlik qator. */
+const WEEK_ONLY_STATS: Record<string, [attempts: number, confirmed: number, valid: number, median: number]> = {
+  'U-1056': [28, 6, 15, 6], 'U-1055': [27, 6, 14, 6],
+};
+
 export function mockOperatorStats(id: string, week: boolean) {
-  const seed = TODAY_STATS[id];
+  const seed = TODAY_STATS[id] ?? (week ? WEEK_ONLY_STATS[id] : undefined);
   if (!seed) return null;
   const [attempts, confirmed, valid, median] = seed;
   const scale = (value: number, extra: number) => (week ? value * 5 + extra : value);
   const row = { attempts: scale(attempts, 7), confirmed: scale(confirmed, 2), valid: scale(valid, 4), firstCallMedianMinutes: median };
-  return { operatorId: id, ...row, approveRate: row.valid ? Math.round((row.confirmed / row.valid) * 100) : null };
+  // Taklif (fe-11): sotilish foizi — mijoz olgan / jo'natilgan; buyurtma yakunlangach hisoblanadi, shuning uchun 7 kunda.
+  const shipped = week ? confirmed * 3 - 2 : null;
+  const sold = shipped === null ? null : shipped - (median + 3);
+  // Taklif (fe-11): suhbat bo'lgan urinishlar (qolgani — javobsiz, band, o'chiq).
+  const answered = Math.round(row.attempts * 0.66);
+  return { operatorId: id, ...row, approveRate: row.valid ? Math.round((row.confirmed / row.valid) * 100) : null, sold, shipped, answered };
 }
 
 /** Brauzer va tizim — `User-Agent` dan (kirishlar tarixi, sessiya qatori). */

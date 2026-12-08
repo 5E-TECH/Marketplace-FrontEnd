@@ -14,3 +14,18 @@ export function pageItems(page: number, pages: number): Array<number | 'gap'> {
   });
   return items;
 }
+
+/**
+ * Ixcham sahifalash (tor karta — nazoratchi-yozuvlar: «‹ 1 2 … 5 ›»): birinchi, joriy, oxirgi va bitta qo'shni
+ * (birinchi sahifada — keyingisi, oxirgisida — oldingisi).
+ */
+export function compactPageItems(page: number, pages: number): Array<number | 'gap'> {
+  if (pages <= 4) return Array.from({ length: pages }, (_, index) => index + 1);
+  const numbers = [...new Set([1, page, page === 1 ? 2 : page, page === pages ? pages - 1 : page, pages])].sort((a, b) => a - b);
+  const items: Array<number | 'gap'> = [];
+  numbers.forEach((value, index) => {
+    if (index && value - numbers[index - 1] > 1) items.push('gap');
+    items.push(value);
+  });
+  return items;
+}

@@ -1,0 +1,541 @@
+import { http, HttpResponse } from 'msw';
+import type { LeadOutcome } from '../../features/operator/model/operatorTypes';
+import { DISPUTE_KINDS, type CallRecord, type QueueLead, type RedListItem } from '../../features/supervisor/model/supervisorTypes';
+import { db } from '../db';
+import { supervisorCallSeeds } from '../fixtures/supervisorCalls';
+import {
+  SUPERVISOR_REVIEW_LEAD,
+  supervisorOperator,
+  supervisorProduct,
+  supervisorQueueSeeds,
+  type SupervisorQueueSeed,
+} from '../fixtures/supervisorQueue';
+import { addMockOperatorLoad, MOCK_OPERATORS, setMockOperatorOverride } from '../orderStore';
+import { API, fail, ok, tashkentDate } from '../utils';
+import { mockAdminLeadCard, mockAdminLeadExists } from './leadOrders';
+import { mockOperatorState, mockQueueOperator, setMockOwnOperatorState } from './operator';
+import { guard, IN_CALL, invalid, liveOf } from './staff';
+
+/**
+ * Nazoratchi paneli (FE-11): navbat ro'yxati (taklif `GET /supervisor/queue`), qizil ro'yxat (BE-35), qo'ng'iroqlar
+ * (BE-41 `GET /calls`), yozuv havolasi va audit (TEL-7), nizoli belgisi va operator holatini o'zgartirish (taklif).
+ * Taklif — docs/api-taklif/fe-11-nazoratchi.md.
+ */
+const MINUTE = 60_000;
+const STAFF = ['SUPERVISOR', 'ADMIN', 'SUPERADMIN'];
+const ADMIN = ['ADMIN', 'SUPERADMIN'];
+const GRACE_MINUTES = 15;
+const BOOKING_MINUTES = 10;
+const RED_WAIT_MINUTES = 10;
+const KEEP_DAYS = 90;
+const iso = (at: number) => new Date(at).toISOString();
+
+interface MockCall extends CallRecord {
+  /** Yozuv davomiyligi, soniya (mock audio uzunligi). */
+  audioSeconds: number;
+}
+
+interface SupervisorStore {
+  leads: QueueLead[];
+  calls: MockCall[];
+  /** Yozuv havolalari: token → qo'ng'iroq (10 daqiqa). */
+  links: Map<string, { callId: string; expiresAt: number }>;
+}
+
+function leadFrom(seed: SupervisorQueueSeed, now: number): QueueLead {
+  const product = supervisorProduct(seed.product);
+  const owner = seed.operator ? supervisorOperator(seed.operator) : null;
+  const at = now + seed.at * MINUTE;
+  const lastBy = seed.last ? supervisorOperator(seed.last[1]) : null;
+  const last = seed.last && lastBy
+    ? { outcome: seed.last[0], operatorId: lastBy.id, operatorName: lastBy.name, at: iso(now - seed.last[2] * MINUTE) }
+    : null;
+  const createdAt = seed.status === 'NEW' ? at : seed.status === 'BOOKED' ? at - 3 * MINUTE : now - ((seed.last?.[2] ?? 30) + 25) * MINUTE;
+  return {
+    id: seed.id,
+    createdAt: iso(createdAt),
+    status: seed.status,
+    customerName: seed.name,
+    regionName: seed.region,
+    productId: product.id,
+    productName: product.name,
+    attemptsCount: seed.attempts ?? 0,
+    operatorId: owner?.id ?? null,
+    operatorName: owner?.name ?? null,
+    callbackAt: seed.status === 'CALLBACK' ? iso(at) : null,
+    queuePosition: null,
+    statusAt: iso(seed.status === 'CALLBACK' && last ? Date.parse(last.at) : seed.status === 'BOOKED' ? at : createdAt),
+    lastAttempt: last,
+    bookedUntil: seed.status === 'BOOKED' ? iso(at + BOOKING_MINUTES * MINUTE) : null,
+  };
+}
+
+const ANSWERED = new Set<LeadOutcome>(['CONFIRMED', 'REJECTED', 'CALL_LATER', 'THINKING', 'INVALID', 'DUPLICATE']);
+const END_REASON: Partial<Record<LeadOutcome, CallRecord['endReason']>> = { NO_ANSWER: 'NO_ANSWER', BUSY: 'BUSY', PHONE_OFF: 'UNREACHABLE' };
+
+function callsFrom(now: number): MockCall[] {
+  return supervisorCallSeeds().map((seed, index) => {
+    const requestedAt = now - seed.ago * MINUTE;
+    const answered = seed.live || (seed.outcome !== null && ANSWERED.has(seed.outcome));
+    const answeredAt = answered ? requestedAt + 12_000 : null;
+    const seconds = seed.live ? null : seed.seconds;
+    const endedAt = seed.live ? null : answeredAt !== null && seconds !== null ? answeredAt + seconds * 1000 : requestedAt + 30_000;
+    const recording: CallRecord['recording'] = seed.live ? 'LIVE' : !answered ? 'NONE' : seed.missing ? 'MISSING' : 'READY';
+    return {
+      id: String(9001 + index),
+      leadId: seed.leadId,
+      operatorId: seed.operatorId,
+      operatorName: seed.operatorName,
+      customerName: seed.customerName,
+      channel: 'OFFICE',
+      status: seed.live ? 'CONNECTED' : answered ? 'ENDED' : 'FAILED',
+      requestedAt: iso(requestedAt),
+      answeredAt: answeredAt === null ? null : iso(answeredAt),
+      endedAt: endedAt === null ? null : iso(endedAt),
+      durationSeconds: seconds,
+      endReason: seed.live ? null : answered ? 'ANSWERED' : END_REASON[seed.outcome ?? 'NO_ANSWER'] ?? 'NO_ANSWER',
+      suggestedOutcome: seed.outcome && !answered ? seed.outcome : null,
+      recording,
+      attemptId: seed.live ? null : String(7001 + index),
+      // ── taklif ──
+      productName: seed.productName,
+      outcome: seed.outcome,
+      attemptNumber: seed.attempt,
+      endedBy: answered && !seed.live ? 'OPERATOR' : null,
+      keptUntil: answered ? iso(requestedAt + (seed.dispute ? 365 : KEEP_DAYS) * 24 * 60 * MINUTE) : null,
+      notice: answered ? { from: 0, to: 3 } : null,
+      dispute: seed.dispute ? { at: iso(now - seed.dispute.ago * MINUTE), by: seed.dispute.by, reason: seed.dispute.reason, kind: seed.dispute.kind } : null,
+      audioSeconds: seconds ?? 0,
+    };
+  });
+}
+
+let store: SupervisorStore | null = null;
+const current = (): SupervisorStore => {
+  if (store) return store;
+  const now = Date.now();
+  store = { leads: supervisorQueueSeeds().map((seed) => leadFrom(seed, now)), calls: callsFrom(now), links: new Map() };
+  return store;
+};
+
+export function resetMockSupervisor(): void {
+  store = null;
+}
+
+/** TC1: admin arizani tekshiruvdan navbatga qo'ydi — navbat 14 → 15 (e2e shu yordamchini chaqiradi). */
+export function addMockSupervisorQueueLead(seed: SupervisorQueueSeed = SUPERVISOR_REVIEW_LEAD): void {
+  current().leads.push(leadFrom(seed, Date.now()));
+}
+
+/** TC2: operator holati o'zgardi (masalan, natijani saqlab tanaffusga chiqdi). */
+export function setMockSupervisorOperatorState(operatorId: string, state: 'ONLINE' | 'BREAK' | 'OFFLINE'): void {
+  // Dilnoza R. (U-0003) holati — operator ish joyining o'zidagi holat.
+  if (operatorId === 'U-0003') setMockOwnOperatorState(state);
+  else setMockOperatorOverride(operatorId, state);
+}
+
+/** Navbat tartibi (7-qoida): vaqti kelgan qayta qo'ng'iroqlar (vaqt ↑), keyin yangi lidlar (eng yangisi oldin). */
+function withPositions(leads: readonly QueueLead[], now: number): QueueLead[] {
+  const grace = now - GRACE_MINUTES * MINUTE;
+  const due = leads.filter((lead) => {
+    if (lead.status !== 'CALLBACK' || !lead.callbackAt) return false;
+    const at = Date.parse(lead.callbackAt);
+    return at <= now && (!lead.operatorId || at <= grace);
+  }).sort((a, b) => Date.parse(a.callbackAt ?? '') - Date.parse(b.callbackAt ?? '') || b.id.localeCompare(a.id));
+  const fresh = leads.filter((lead) => lead.status === 'NEW').sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id));
+  const positions = new Map([...due, ...fresh].map((lead, index) => [lead.id, index + 1]));
+  return leads.map((lead) => ({ ...lead, queuePosition: positions.get(lead.id) ?? null }));
+}
+
+const waitingMinutes = (since: string, now: number) => Math.max(0, Math.floor((now - Date.parse(since)) / MINUTE));
+
+function auditCall(actor: { id: string; name: string }, action: string, call: MockCall, meta: Record<string, unknown> = {}) {
+  db.userAudit.unshift({
+    id: `CA-${Date.now().toString(36)}-${db.userAudit.length.toString()}`,
+    createdAt: new Date().toISOString(),
+    actorId: actor.id,
+    actorName: actor.name,
+    action,
+    entityType: 'Call',
+    entityId: call.id,
+    meta: { ip: '127.0.0.1', leadId: call.leadId, operatorName: call.operatorName, ...meta },
+  });
+}
+
+/** Mock yozuv: ikki kanal (chap — operator, o'ng — mijoz), navbatma-navbat gapirish; 4 kHz, 8 bit (brauzer 3 kHz dan pastini ochmaydi). */
+function dialogueWav(seconds: number): ArrayBuffer {
+  const rate = 4000;
+  const frames = Math.max(1, Math.round(rate * Math.max(seconds, 3)));
+  const buffer = new ArrayBuffer(44 + frames * 2);
+  const view = new DataView(buffer);
+  const text = (offset: number, value: string) => [...value].forEach((char, index) => view.setUint8(offset + index, char.charCodeAt(0)));
+  text(0, 'RIFF'); view.setUint32(4, 36 + frames * 2, true); text(8, 'WAVE'); text(12, 'fmt ');
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 2, true); view.setUint32(24, rate, true);
+  view.setUint32(28, rate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 8, true); text(36, 'data'); view.setUint32(40, frames * 2, true);
+  let seed = 7;
+  const noise = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let frame = 0; frame < frames; frame += 1) {
+    const second = frame / rate;
+    // 3–7 soniyalik navbatlar: juft bo'lak — operator, toq — mijoz; har bo'lak ichida jumlalar orasida sukunat.
+    const turn = Math.floor(second / 5);
+    const speaking = Math.sin(second * 2.3) > -0.35;
+    const level = speaking ? 0.25 + 0.6 * Math.abs(Math.sin(second * 6.1)) : 0.02;
+    const sample = (value: number) => Math.round(128 + Math.max(-1, Math.min(1, value)) * 110);
+    const voice = (noise() * 2 - 1) * level;
+    view.setUint8(44 + frame * 2, sample(turn % 2 === 0 ? voice : voice * 0.05));
+    view.setUint8(45 + frame * 2, sample(turn % 2 === 1 ? voice : voice * 0.05));
+  }
+  return buffer;
+}
+
+function filterCalls(url: URL): { rows: MockCall[]; missing: number; disputed: number } {
+  const p = url.searchParams;
+  const from = p.get('from');
+  const to = p.get('to');
+  const search = (p.get('search') ?? '').trim().toLowerCase().replace(/^l-?/, '');
+  const result = p.get('result');
+  const base = current().calls.filter((call) => {
+    const day = tashkentDate(Date.parse(call.requestedAt));
+    if (from && day < from) return false;
+    if (to && day > to) return false;
+    if (p.get('operatorId') && call.operatorId !== p.get('operatorId')) return false;
+    if (p.get('leadId') && call.leadId !== p.get('leadId')) return false;
+    if (search && !call.leadId.toLowerCase().replace(/^l-?/, '').includes(search) && !call.customerName.toLowerCase().includes(search)) return false;
+    if (result && resultOf(call.outcome) !== result) return false;
+    return true;
+  });
+  const recording = p.get('recording');
+  const disputedOnly = p.get('disputed') === 'true';
+  const rows = base.filter((call) => (!recording || call.recording === recording) && (!disputedOnly || call.dispute));
+  return { rows, missing: base.filter((call) => call.recording === 'MISSING').length, disputed: base.filter((call) => call.dispute).length };
+}
+
+/** Yozuvlar ro'yxatidagi natija guruhi (lid holati): qayta qo'ng'iroqqa javob bermadi va band ham kiradi. */
+function resultOf(outcome: LeadOutcome | null | undefined): string | null {
+  if (!outcome) return null;
+  if (outcome === 'CONFIRMED') return 'CONFIRMED';
+  if (outcome === 'REJECTED') return 'REJECTED';
+  if (outcome === 'INVALID' || outcome === 'DUPLICATE') return 'INVALID';
+  return 'CALLBACK';
+}
+
+/** Urinish izohlari (nazoratchi-navbat lid tafsiloti: «Tushdan keyin, 14:20 dan keyin»). */
+const ATTEMPT_COMMENTS: Record<string, string> = {
+  'L-1255': 'Tushdan keyin, 14:20 dan keyin',
+  'L-1253': 'Eri bilan maslahatlashadi',
+  'L-1259': 'Ishda, kechroq qo‘ng‘iroq qiling',
+};
+
+/**
+ * `GET /admin/leads/{id}` (BE-42 `LeadCardDto` shakli) — navbat namunasidagi lid uchun: urinishlar (`attempts[].call`),
+ * tarix, ariza manbai. Telefon nazoratchiga ko'rinmaydi.
+ */
+function cardOf(lead: QueueLead) {
+  const last = lead.lastAttempt ?? null;
+  const call = last ? current().calls.find((item) => item.leadId === lead.id && item.recording === 'READY') ?? null : null;
+  const attempts = last
+    ? Array.from({ length: Math.max(1, lead.attemptsCount) }, (_, index) => {
+      const count = Math.max(1, lead.attemptsCount);
+      const latest = index === count - 1;
+      return {
+        at: latest ? last.at : iso(Date.parse(last.at) - (count - 1 - index) * 60 * MINUTE),
+        operatorName: last.operatorName,
+        outcome: latest ? last.outcome : 'NO_ANSWER',
+        comment: latest ? ATTEMPT_COMMENTS[lead.id] ?? null : null,
+        call: latest && ANSWERED.has(last.outcome)
+          ? { id: call?.id ?? `C-${lead.id}`, durationSeconds: call?.durationSeconds ?? 47, recording: call ? 'READY' : 'MISSING' }
+          : null,
+      };
+    })
+    : [];
+  const history = [
+    { at: lead.createdAt, fromStatus: null, toStatus: 'NEW', actor: 'Tizim', note: null },
+    ...attempts.flatMap((attempt, index) => [
+      { at: iso(Date.parse(attempt.at) - 2 * MINUTE), fromStatus: index ? 'CALLBACK' : 'NEW', toStatus: 'BOOKED', actor: attempt.operatorName, note: null },
+      { at: attempt.at, fromStatus: 'BOOKED', toStatus: 'CALLBACK', actor: attempt.operatorName, note: null },
+    ]),
+    ...(lead.status === 'BOOKED' && lead.statusAt ? [{ at: lead.statusAt, fromStatus: last ? 'CALLBACK' : 'NEW', toStatus: 'BOOKED', actor: lead.operatorName ?? 'Tizim', note: null }] : []),
+  ];
+  return {
+    id: lead.id,
+    status: lead.status,
+    source: 'LANDING',
+    customerName: lead.customerName,
+    phoneMasked: '+998 ** *** ** 47',
+    phone: null,
+    product: { id: lead.productId, name: lead.productName, salePrice: 262_000 },
+    quantity: 1,
+    address: { regionSoato: null, regionName: lead.regionName, districtSoato: null, districtName: null, addressLine: null, whereDeliver: 'CENTER', confirmedAt: null, editedByOperator: false },
+    attemptsCount: lead.attemptsCount,
+    bookedUntil: lead.bookedUntil ?? null,
+    nextAttemptAt: lead.callbackAt,
+    attempts,
+    history,
+    createdAt: lead.createdAt,
+    queuePosition: lead.queuePosition,
+    operator: lead.operatorId ? { id: lead.operatorId, name: lead.operatorName, state: mockOperatorState(lead.operatorId), since: null, inCall: false } : null,
+  };
+}
+
+/** Yozuvlar sahifasidagi lid (nazoratchi-yozuvlar «Lid va buyurtma»): narx, manzil, manba va izoh. */
+const CALL_LEAD_PRICES: Record<string, number> = { 'Simsiz quloqchinlar': 262_000, 'Oshxona tarozisi': 149_000, 'Elektr choynak': 189_000 };
+const CALL_LEAD_PLACES: Array<[string, string]> = [['Buxoro viloyati', 'Buxoro shahri'], ['Samarqand viloyati', 'Samarqand shahri'], ['Toshkent shahri', 'Chilonzor tumani'], ['Farg‘ona viloyati', 'Marg‘ilon shahri']];
+const CALL_LEAD_COMMENTS: Record<string, string> = { 'L-1276': 'Ishdan keyin markazdan oladi' };
+const statusAfter = (outcome: LeadOutcome) => (outcome === 'CONFIRMED' || outcome === 'REJECTED' || outcome === 'INVALID' ? outcome : outcome === 'DUPLICATE' ? 'MERGED' : 'CALLBACK');
+
+/**
+ * `GET /admin/leads/{id}` — qo'ng'iroqlar namunasidagi lid: har qo'ng'iroq — bron va urinish (`attempts[].call`),
+ * tasdiqlangan bo'lsa buyurtma. Telefon nazoratchiga ko'rinmaydi.
+ */
+const callsOfLead = (leadId: string) => current().calls.filter((call) => call.leadId === leadId).sort((a, b) => Date.parse(a.requestedAt) - Date.parse(b.requestedAt));
+
+/** Urinishlar qo'ng'iroqlar bo'yicha: har biriga `call` (id, boshlangan vaqt, davomiylik, yozuv holati). */
+function callAttempts(leadId: string, calls: MockCall[], comments: ReadonlyArray<string | null> = []) {
+  return calls.filter((call) => call.outcome).map((call, index) => ({
+    at: call.endedAt ?? call.requestedAt,
+    operatorName: call.operatorName,
+    outcome: call.outcome as LeadOutcome,
+    comment: comments[index] ?? (call.outcome === 'CONFIRMED' ? CALL_LEAD_COMMENTS[leadId] ?? null : null),
+    call: { id: call.id, startedAt: call.requestedAt, answered: call.recording !== 'NONE', durationSeconds: call.durationSeconds, recording: call.recording },
+  }));
+}
+
+/** Pilotdagi nizoli lidlar (supervisorCalls DISPUTED): posilka rad etilgan. */
+const REFUSED_LEADS = new Set(['L-1118', 'L-1092']);
+
+function callLeadCardOf(leadId: string) {
+  const calls = callsOfLead(leadId);
+  if (!calls.length) return null;
+  const number = Number(leadId.replace(/\D/g, '')) || 0;
+  const [regionName, districtName] = CALL_LEAD_PLACES[number === 1276 ? 0 : number % CALL_LEAD_PLACES.length];
+  const unit = CALL_LEAD_PRICES[calls[0].productName ?? ''] ?? 199_000;
+  const createdAt = Date.parse(calls[0].requestedAt) - 3 * MINUTE;
+  const attempts = callAttempts(leadId, calls);
+  let status = 'NEW';
+  const history: Array<{ at: string; fromStatus: string | null; toStatus: string; actor: string; note: null }> = [
+    { at: iso(createdAt), fromStatus: null, toStatus: 'NEW', actor: 'Tizim', note: null },
+  ];
+  for (const call of calls) {
+    history.push({ at: iso(Date.parse(call.requestedAt) - MINUTE), fromStatus: status, toStatus: 'BOOKED', actor: call.operatorName, note: null });
+    status = 'BOOKED';
+    if (!call.outcome) continue;
+    const next = statusAfter(call.outcome);
+    history.push({ at: call.endedAt ?? call.requestedAt, fromStatus: 'BOOKED', toStatus: next, actor: call.operatorName, note: null });
+    status = next;
+  }
+  const confirmed = calls.find((call) => call.outcome === 'CONFIRMED');
+  const total = unit + 30_000;
+  return {
+    id: leadId,
+    status,
+    source: 'LANDING',
+    customerName: calls[0].customerName,
+    phoneMasked: '+998 ** *** ** 47',
+    phone: null,
+    product: { id: `P-${calls[0].productName ?? ''}`, name: calls[0].productName, salePrice: unit },
+    quantity: 1,
+    items: [],
+    confirmMode: 'CALL',
+    address: { regionSoato: null, regionName, districtSoato: null, districtName, addressLine: '', whereDeliver: 'CENTER', confirmedAt: confirmed?.endedAt ?? null, editedByOperator: false },
+    price: { unitPrice: unit, quantity: 1, subtotal: unit, whereDeliver: 'CENTER', deliveryFee: 30_000, totalAmount: total },
+    rejectReason: null,
+    callScript: null,
+    stockShortage: false,
+    blacklistRejections: null,
+    attemptsCount: attempts.length,
+    bookedUntil: null,
+    nextAttemptAt: null,
+    orderId: confirmed ? `O-${String(number)}` : null,
+    attempts,
+    history,
+    previousLeads: [],
+    createdAt: iso(createdAt),
+    affiliateName: 'Kamola N.',
+    stream: { code: 'r9c4mn', productName: calls[0].productName, createdAt: null, affiliateName: 'Kamola N.', affiliateId: null, sub1: null, subs: null, utmSource: null, fbclid: false, ip: null, device: null },
+    // Nizoli yozuvlar (holatlar 12): mijoz posilkani olmagan — buyurtma «Rad etildi».
+    order: confirmed ? { id: `O-${String(number)}`, status: REFUSED_LEADS.has(leadId) ? 'REFUSED' : 'CONFIRMED', createdAt: iso(Date.parse(confirmed.endedAt ?? confirmed.requestedAt) + 30_000), totalAmount: total } : null,
+  };
+}
+
+function publicCall(call: MockCall): CallRecord {
+  const { audioSeconds, ...rest } = call;
+  void audioSeconds;
+  return rest;
+}
+
+export const supervisorHandlers = [
+  // Lid kartasi va o'tkazish — navbat namunasidagi lid uchun (FE-26 do'konidagi lid — o'sha handlerga o'tadi).
+  http.get(`${API}/admin/leads/:id`, ({ request, cookies, params }) => {
+    const id = String(params.id);
+    // FE-26 do'konidagi lid (masalan, L-1276): karta o'sha yerdan, urinishlarga shu lid qo'ng'iroqlari qo'shiladi.
+    if (mockAdminLeadExists(id)) {
+      const calls = callsOfLead(id);
+      if (!calls.length) return undefined;
+      const { actor, denied } = guard(request, cookies, STAFF);
+      if (denied) return denied;
+      const card = mockAdminLeadCard(id, ADMIN.includes(actor.role));
+      return card ? ok({ ...card, attempts: callAttempts(id, calls, card.attempts.map((attempt) => attempt.comment)) }) : undefined;
+    }
+    const lead = withPositions(current().leads, Date.now()).find((item) => item.id === id);
+    const callLead = lead ? null : callLeadCardOf(id);
+    if (!lead && !callLead) return undefined;
+    const { denied } = guard(request, cookies, STAFF);
+    if (denied) return denied;
+    return ok(lead ? cardOf(lead) : callLead);
+  }),
+
+  http.post(`${API}/supervisor/leads/:id/transfer`, async ({ request, cookies, params }) => {
+    const id = String(params.id);
+    const lead = mockAdminLeadExists(id) ? null : current().leads.find((item) => item.id === id);
+    if (!lead) return undefined;
+    const { denied, actor } = guard(request, cookies, STAFF);
+    if (denied) return denied;
+    const body = (await request.json().catch(() => ({}))) as { operatorId?: string; reason?: string };
+    const operator = MOCK_OPERATORS.find((item) => item.id === body.operatorId);
+    if (!operator) return invalid('operatorId', 'operatorId noto‘g‘ri');
+    const state = mockOperatorState(operator.id);
+    if (state === 'BREAK') return fail(409, 'OPERATOR_ON_BREAK', 'Tanaffusdagi operatorga o‘tkazib bo‘lmaydi');
+    if (state !== 'ONLINE') return fail(409, 'OPERATOR_OFFLINE', 'Oflayn operatorga o‘tkazib bo‘lmaydi');
+    if (lead.status === 'BOOKED' && lead.operatorId === operator.id) return fail(409, 'LEAD_NOT_TRANSFERABLE', 'Lid allaqachon shu operatorda');
+    const now = Date.now();
+    const scheduled = lead.status === 'CALLBACK' && Boolean(lead.callbackAt) && Date.parse(lead.callbackAt ?? '') > now;
+    const target = mockQueueOperator(operator);
+    if (!scheduled && target.activeBookings >= target.maxBookings) return fail(409, 'BOOKING_LIMIT_REACHED', `Operatorda ${target.maxBookings} ta bron bor — boshqasini tanlang`);
+    const from = lead.operatorId;
+    addMockOperatorLoad(operator.id, scheduled ? { scheduled: 1 } : { bookings: 1 });
+    if (from && from !== operator.id) addMockOperatorLoad(from, scheduled ? { scheduled: -1 } : lead.status === 'BOOKED' ? { bookings: -1 } : {});
+    Object.assign(lead, {
+      status: scheduled ? 'CALLBACK' : 'BOOKED',
+      operatorId: operator.id,
+      operatorName: operator.name,
+      statusAt: iso(now),
+      bookedUntil: scheduled ? null : iso(now + BOOKING_MINUTES * MINUTE),
+    });
+    return ok({ leadId: id, at: iso(now), fromOperatorId: from, toOperatorId: operator.id, actorId: actor.id, reason: body.reason?.trim() || null });
+  }),
+
+  // Taklif: navbat, bronlar va rejalashtirilgan qo'ng'iroqlar — bitta so'rovda, o'rni va oxirgi urinishi bilan.
+  http.get(`${API}/supervisor/queue`, ({ request, cookies }) => {
+    const { denied } = guard(request, cookies, STAFF);
+    if (denied) return denied;
+    return ok({ items: withPositions(current().leads, Date.now()), generatedAt: new Date().toISOString() });
+  }),
+
+  // BE-35: qizil ro'yxat — 10 daqiqadan ortiq kutgan yangi lidlar va vaqti o'tgan rejalashtirilgan qo'ng'iroqlar.
+  http.get(`${API}/supervisor/red-list`, ({ request, cookies }) => {
+    const { denied } = guard(request, cookies, STAFF);
+    if (denied) return denied;
+    const now = Date.now();
+    const leads = withPositions(current().leads, now);
+    const items = leads.flatMap((lead): RedListItem[] => {
+      const base = {
+        leadId: lead.id, customerName: lead.customerName, productId: lead.productId ?? '', productName: lead.productName, status: lead.status,
+        operatorId: lead.operatorId, queuePosition: lead.queuePosition, attempts: lead.attemptsCount,
+      };
+      if (lead.status === 'NEW' && lead.queuePosition !== null && waitingMinutes(lead.createdAt, now) >= RED_WAIT_MINUTES) {
+        return [{ ...base, reason: 'NEW_WAITING', since: lead.createdAt, waitingMinutes: waitingMinutes(lead.createdAt, now), operatorState: null, returnsToQueueAt: null }];
+      }
+      if (lead.status === 'CALLBACK' && lead.operatorId && lead.callbackAt && Date.parse(lead.callbackAt) <= now) {
+        return [{
+          ...base, reason: 'CALLBACK_OVERDUE', since: lead.callbackAt, waitingMinutes: waitingMinutes(lead.callbackAt, now),
+          operatorState: mockOperatorState(lead.operatorId), returnsToQueueAt: iso(Date.parse(lead.callbackAt) + GRACE_MINUTES * MINUTE),
+        }];
+      }
+      return [];
+    }).sort((a, b) => b.waitingMinutes - a.waitingMinutes);
+    return ok({
+      generatedAt: new Date(now).toISOString(),
+      queueSize: leads.filter((lead) => lead.queuePosition !== null).length,
+      newWaiting: items.filter((item) => item.reason === 'NEW_WAITING').length,
+      callbackOverdue: items.filter((item) => item.reason === 'CALLBACK_OVERDUE').length,
+      items,
+    });
+  }),
+
+  // BE-41: qo'ng'iroqlar (yangisi tepada). Taklif: `disputed`, `result`, `search` va maydonlar (natija, mahsulot…).
+  http.get(`${API}/calls`, ({ request, cookies }) => {
+    const { denied } = guard(request, cookies, STAFF);
+    if (denied) return denied;
+    const url = new URL(request.url);
+    const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
+    const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 20));
+    const { rows, missing, disputed } = filterCalls(url);
+    return ok({
+      items: rows.slice((page - 1) * limit, page * limit).map(publicCall),
+      total: rows.length, page, limit, missingRecordings: missing, disputedCount: disputed,
+    });
+  }),
+
+  // TEL-7: tinglash havolasi 10 daqiqa; yuklab olish — faqat admin (nazoratchiga 403, auditda `denied`).
+  http.post(`${API}/calls/:id/recording-link`, async ({ request, cookies, params }) => {
+    const { actor, denied } = guard(request, cookies, STAFF);
+    if (denied) return denied;
+    const call = current().calls.find((item) => item.id === params.id);
+    if (!call) return fail(404, 'NOT_FOUND', 'Qo‘ng‘iroq topilmadi');
+    const body = (await request.json().catch(() => ({}))) as { mode?: string };
+    const mode = body.mode ?? 'LISTEN';
+    if (mode !== 'LISTEN' && mode !== 'DOWNLOAD') return invalid('mode', 'mode LISTEN yoki DOWNLOAD');
+    if (mode === 'DOWNLOAD' && !ADMIN.includes(actor.role)) {
+      auditCall(actor, 'call.recording.denied', call, { mode });
+      return fail(403, 'FORBIDDEN', 'Yozuvni yuklab olish faqat admin uchun');
+    }
+    if (call.recording !== 'READY') return fail(404, 'RECORDING_NOT_READY', 'Yozuv hali tayyor emas');
+    const token = `${call.id}-${Date.now().toString(36)}`;
+    const expiresAt = Date.now() + 10 * MINUTE;
+    current().links.set(token, { callId: call.id, expiresAt });
+    auditCall(actor, mode === 'LISTEN' ? 'call.recording.listen' : 'call.recording.download', call, { mode });
+    return ok({ url: `/api/v1/call-recordings/${token}`, expiresAt: iso(expiresAt) });
+  }),
+
+  http.get(`${API}/call-recordings/:token`, ({ params }) => {
+    const link = current().links.get(String(params.token));
+    if (!link || link.expiresAt < Date.now()) return fail(404, 'NOT_FOUND', 'Havola eskirgan');
+    const call = current().calls.find((item) => item.id === link.callId);
+    return new HttpResponse(dialogueWav(call?.audioSeconds ?? 3), { headers: { 'Content-Type': 'audio/wav' } });
+  }),
+
+  // Taklif: yozuvni «Nizoli» deb belgilash — 1 yil saqlanadi, sabab majburiy.
+  http.post(`${API}/calls/:id/dispute`, async ({ request, cookies, params }) => {
+    const { actor, denied } = guard(request, cookies, STAFF);
+    if (denied) return denied;
+    const call = current().calls.find((item) => item.id === params.id);
+    if (!call) return fail(404, 'NOT_FOUND', 'Qo‘ng‘iroq topilmadi');
+    const body = (await request.json().catch(() => ({}))) as { reason?: string; kind?: string };
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+    const kind = DISPUTE_KINDS.find((item) => item === body.kind);
+    if (!kind) return invalid('kind', 'Nizo turini tanlang');
+    if (reason.length < 3) return invalid('reason', 'Sababni yozing');
+    if (call.recording !== 'READY') return fail(409, 'RECORDING_NOT_READY', 'Yozuvsiz qo‘ng‘iroqni nizoli qilib bo‘lmaydi');
+    const at = Date.now();
+    call.dispute = { at: iso(at), by: actor.name, reason, kind };
+    call.keptUntil = iso(Date.parse(call.requestedAt) + 365 * 24 * 60 * MINUTE);
+    auditCall(actor, 'call.recording.dispute', call, { kind, reason });
+    return ok(publicCall(call));
+  }),
+
+  // Taklif ([savol] 62): nazoratchi operatorni tanaffus yoki oflayn qiladi; onlayn — faqat operatorning o'zi.
+  http.post(`${API}/supervisor/operators/:id/state`, async ({ request, cookies, params }) => {
+    const { actor, denied } = guard(request, cookies, ['SUPERVISOR', ...ADMIN]);
+    if (denied) return denied;
+    const id = String(params.id);
+    const body = (await request.json().catch(() => ({}))) as { state?: string; reason?: string };
+    if (body.state !== 'BREAK' && body.state !== 'OFFLINE') return invalid('state', 'Faqat BREAK yoki OFFLINE');
+    const reason = body.reason?.trim() ?? '';
+    if (!reason) return invalid('reason', 'Sababni yozing');
+    const live = liveOf(id);
+    if (!live) return fail(404, 'NOT_FOUND', 'Operator topilmadi');
+    if (IN_CALL.includes(live.activity?.kind ?? '')) return fail(409, 'OPERATOR_IN_CALL', 'Operator hozir suhbatda — suhbat tugagach o‘zgartiring');
+    setMockSupervisorOperatorState(id, body.state);
+    db.userAudit.unshift({
+      id: `OS-${Date.now().toString(36)}-${db.userAudit.length.toString()}`,
+      createdAt: new Date().toISOString(),
+      actorId: actor.id,
+      actorName: actor.name,
+      action: 'operator.state.update',
+      entityType: 'User',
+      entityId: id,
+      meta: { ip: '127.0.0.1', targetName: live.name, before: live.state, after: body.state, reason },
+    });
+    return ok({ operatorId: id, state: body.state });
+  }),
+];

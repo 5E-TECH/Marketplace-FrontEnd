@@ -1,0 +1,18 @@
+/* Pastki mini-pleyer (nazoratchi-yozuvlar.mobil): sahifa pastiga yopishadi, karkas chetlarigacha. */
+.mini { position: sticky; bottom: 0; z-index: 5; display: flex; flex-direction: column; margin: 0 -16px -16px; box-sizing: border-box; border-top: 1px solid var(--color-border); background: var(--color-surface); }
+.progress { position: relative; height: 4px; background: var(--color-border); }
+.progress > span { position: absolute; top: 0; bottom: 0; left: 0; background: var(--color-action); }
+.body { display: flex; align-items: center; gap: 12px; padding: 8px 16px calc(10px + env(safe-area-inset-bottom)); }
+.open { display: flex; flex: 1 1 auto; align-items: center; gap: 10px; min-width: 0; min-height: 52px; color: var(--color-text); text-decoration: none; }
+.open:hover { color: var(--color-text); }
+.open:focus-visible { outline: none; border-radius: 10px; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--color-action-soft); color: var(--color-action); }
+.icon > svg { display: block; width: 20px; height: 20px; }
+.text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.title { overflow: hidden; font-size: 15px; line-height: 22px; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.sub { overflow: hidden; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.chevron { display: block; flex: none; width: 20px; height: 20px; color: var(--color-text-secondary); }
+.play { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 52px; height: 52px; margin: 0; padding: 0; box-sizing: border-box; border: 0; border-radius: 999px; background: var(--color-action); color: var(--color-white); cursor: pointer; }
+.play > svg { display: block; width: 22px; height: 22px; fill: currentColor; }
+.play:disabled { opacity: 0.6; cursor: progress; }
+.play:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }

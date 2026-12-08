@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import type { ComponentType, ReactNode } from 'react';
 import { USER_ROLES, type UserRole } from '../../features/auth/model/authTypes';
+import { useQueueNavCount } from '../../features/supervisor/api/supervisorQueries';
 import type { TranslationKey } from '../../shared/i18n/translations';
 
 /**
@@ -63,6 +64,11 @@ export interface AppRoute {
   section?: string;
   /** Omborchi relsidagi qisqa yorliq (karkas-E 5.5). */
   railLabel?: TranslationKey;
+  /**
+   * Menyu bandidagi jonli son (nazoratchi «Navbat 14») — hook: son va bandning to'liq nomi («Navbat, 14 ta lid»);
+   * son yo'q yoki 0 — null.
+   */
+  useNavCount?: () => { count: number; label: string } | null;
 }
 
 /**
@@ -149,13 +155,13 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/operator/stats', load: pending, roles: ['OPERATOR_LEAD'], label: 'nav.myStatistics', navIcon: <ChartColumn /> },
 
   // ── Nazoratchi (2.3) ───────────────────────────────────────────────────────
-  { path: '/supervisor', load: pending, roles: ['SUPERVISOR'], label: 'nav.queue', navIcon: <ListOrdered /> },
+  { path: '/supervisor', load: () => import('../../pages/SupervisorQueuePage/SupervisorQueuePage'), roles: ['SUPERVISOR'], label: 'nav.queue', navIcon: <ListOrdered />, useNavCount: useQueueNavCount },
   { path: '/supervisor/leads', load: leads, roles: ['SUPERVISOR'], label: 'nav.leads', navIcon: <Inbox /> },
   { path: '/supervisor/leads/:leadId', load: lead, roles: ['SUPERVISOR'], label: 'nav.leads', section: '/supervisor/leads' },
   { path: '/supervisor/orders', load: orders, roles: ['SUPERVISOR'], label: 'nav.orders', navIcon: <ShoppingBag /> },
   { path: '/supervisor/orders/:orderId', load: order, roles: ['SUPERVISOR'], label: 'nav.orders', section: '/supervisor/orders' },
   { path: '/supervisor/operators', load: () => import('../../pages/SupervisorOperatorsPage/SupervisorOperatorsPage'), roles: ['SUPERVISOR'], label: 'nav.operators', navIcon: <Headset /> },
-  { path: '/supervisor/recordings', load: pending, roles: ['SUPERVISOR'], label: 'nav.callRecordings', navIcon: <AudioLines /> },
+  { path: '/supervisor/recordings', load: () => import('../../pages/SupervisorRecordingsPage/SupervisorRecordingsPage'), roles: ['SUPERVISOR'], label: 'nav.callRecordings', navIcon: <AudioLines /> },
 
   // ── Omborchi (2.6) ─────────────────────────────────────────────────────────
   // «Bugun» (ombor-bugun, karkas: yangi band, bosqich «? [taklif]») — menyuda birinchi; bosh sahifa o'zgarmaydi (Qabul).

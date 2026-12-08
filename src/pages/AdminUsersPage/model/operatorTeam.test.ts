@@ -9,7 +9,7 @@ const user = (id: string, name: string, patch: Partial<UserAccount> = {}): UserA
   isActive: true, isBlocked: false, totpEnabledAt: null, createdAt: '2026-11-01T08:00:00.000Z', ...patch,
 });
 const live = (operatorId: string, state: OperatorLive['state'], patch: Partial<OperatorLive> = {}): OperatorLive => ({
-  operatorId, state, since: null, activeBookings: 1, maxBookings: 5, scheduledCalls: 2, activity: null, ...patch,
+  operatorId, name: operatorId, state, since: null, activeBookings: 1, maxBookings: 5, scheduledCalls: 2, activity: null, ...patch,
 });
 const phone = (operatorId: string, patch: Partial<Softphone> = {}): Softphone => ({
   operatorId, account: operatorId.slice(2), status: 'REGISTERED', since: null, workspace: 'BROWSER', neverConnected: false, pendingWorkspace: null, ...patch,

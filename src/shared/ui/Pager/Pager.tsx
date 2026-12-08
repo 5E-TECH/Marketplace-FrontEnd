@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useId } from 'react';
 import { useTranslation } from '../../i18n/useTranslation';
-import { PAGE_SIZES, pageItems } from './pagerItems';
+import { compactPageItems, PAGE_SIZES, pageItems } from './pagerItems';
 import styles from './Pager.module.css';
 
 interface PagerProps {
@@ -13,13 +13,17 @@ interface PagerProps {
   /** Jami matni oralig'idan keyin: «/ 240 ta lid». */
   totalLabel: string;
   sizes?: readonly number[];
+  /**
+   * Tor karta (nazoratchi-yozuvlar): raqamlar ixcham («1 2 … 5») va bitta sahifada ham «‹ 1 ›» ko'rinadi.
+   */
+  compact?: boolean;
 }
 
 /**
  * Jadval sahifalash (admin-lidlar, admin-buyurtmalar): chapda «1–10 / 240 ta lid», o'ngda «Qatorlar: 10 ta» va
  * sahifa raqamlari. Planshetda tugmalar 44 px (container `content`).
  */
-export function Pager({ page, pageSize, total, onPage, onPageSize, totalLabel, sizes = PAGE_SIZES }: PagerProps) {
+export function Pager({ page, pageSize, total, onPage, onPageSize, totalLabel, sizes = PAGE_SIZES, compact = false }: PagerProps) {
   const { t } = useTranslation();
   const sizeId = useId();
   const pages = Math.max(1, Math.ceil(total / pageSize));
@@ -42,12 +46,12 @@ export function Pager({ page, pageSize, total, onPage, onPageSize, totalLabel, s
             </span>
           </div>
         ) : null}
-        {pages > 1 ? (
+        {pages > 1 || compact ? (
           <nav className={styles.nav} aria-label={t('pager.nav')}>
             <button type="button" className={styles.button} aria-label={t('pager.prev')} disabled={current <= 1} onClick={() => onPage(current - 1)}>
               <ChevronLeft aria-hidden />
             </button>
-            {pageItems(current, pages).map((item, index) => (item === 'gap' ? (
+            {(compact ? compactPageItems : pageItems)(current, pages).map((item, index) => (item === 'gap' ? (
               <span key={`gap-${index}`} className={styles.gap} aria-hidden>…</span>
             ) : (
               <button

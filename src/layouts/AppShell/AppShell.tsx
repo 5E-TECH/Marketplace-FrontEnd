@@ -14,6 +14,7 @@ import { AccountLockDialog } from '../../features/auth/ui/AccountLock/AccountLoc
 import { SessionExpiredDialog } from '../../features/auth/ui/SessionExpiredDialog/SessionExpiredDialog';
 import { NotificationBell } from '../../features/notifications/ui/NotificationBell/NotificationBell';
 import { OperatorBookingsClock, OperatorStateSwitch } from '../../features/operator/ui/OperatorStatusBar';
+import { SupervisorTopStatus } from '../../features/supervisor/ui/SupervisorTopStatus';
 import { WarehouseTopStatus } from '../../features/warehouse/ui/WarehouseTopStatus';
 import { ConnectionBanner } from '../../shared/ui/ConnectionBanner/ConnectionBanner';
 import { useTranslation } from '../../shared/i18n/useTranslation';
@@ -120,7 +121,7 @@ export default function AppShell() {
               {pageStatus ? <PageStatusLine status={pageStatus} /> : null}
             </>
           )}
-          beforeTools={user.role === 'OPERATOR_LEAD' ? <OperatorBookingsClock /> : user.role === 'WAREHOUSE' ? <WarehouseTopStatus /> : undefined}
+          beforeTools={user.role === 'OPERATOR_LEAD' ? <OperatorBookingsClock /> : user.role === 'WAREHOUSE' ? <WarehouseTopStatus /> : user.role === 'SUPERVISOR' ? <SupervisorTopStatus clock={layout === 'desktop'} /> : undefined}
           bell={
             <NotificationBell
               role={user.role}

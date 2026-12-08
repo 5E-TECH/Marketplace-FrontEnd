@@ -1,0 +1,42 @@
+/* «Holatini o‘zgartirish» (nazoratchi-operatorlar.holatlar 11, 23): faktlar, yangi holat kartalari, oqibat, sabab. */
+.box { min-width: 0; padding: 12px 14px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); }
+.boxTitle { margin: 0 0 6px; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; }
+.facts { min-width: 0; margin: -10px 0; }
+.facts > div { display: flex; gap: 16px; min-width: 0; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.facts > div:last-child { border-bottom: 0; }
+.facts dt { flex: 0 0 110px; color: var(--color-text-secondary); font-size: 13px; line-height: 20px; }
+.facts[data-wide] dt { flex-basis: 150px; }
+.facts dd { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.note { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--color-warning-soft); color: var(--color-text); font-size: 13px; line-height: 19px; }
+
+.fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.fieldset > legend { margin: 0 0 8px; padding: 0; color: var(--color-text); font-size: 13px; line-height: 18px; font-weight: 600; }
+.options { display: flex; flex-direction: column; gap: 8px; }
+.option { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); cursor: pointer; }
+.option[data-selected] { border-color: var(--color-action); background: var(--color-action-soft); }
+.option[data-disabled] { cursor: not-allowed; }
+.option[data-dim] { opacity: 0.55; }
+.option:has(input:focus-visible) { box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+.radio { position: relative; display: inline-flex; flex: none; width: 20px; height: 20px; }
+.radio input { display: block; width: 20px; height: 20px; margin: 0; box-sizing: border-box; border: 1.5px solid var(--color-field-border); border-radius: 999px; background: var(--color-surface); cursor: inherit; appearance: none; }
+.radio input:checked { border: 2px solid var(--color-action); }
+.radio input:focus-visible { outline: none; }
+.radio > span { position: absolute; top: 5px; left: 5px; width: 10px; height: 10px; border-radius: 999px; pointer-events: none; }
+.radio input:checked + span { background: var(--color-action); }
+.option[data-dim] .radio { opacity: 0.45; }
+
+.optionText { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.stateLabel { display: inline-flex; align-items: center; gap: 7px; color: var(--color-text); font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; }
+.dot { display: block; flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--color-text-secondary); }
+.dot[data-state='ONLINE'] { background: var(--color-success); }
+.dot[data-state='BREAK'] { background: var(--color-warning); }
+.optionSub { margin-left: 15px; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.tag { flex: none; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; }
+
+/* Telefon (holatlar 23): faktlar ustun bo'lib, yorliq ustida. */
+@media (max-width: 767.98px) {
+  .facts > div { flex-direction: column; gap: 2px; }
+  .facts dt,
+  .facts[data-wide] dt { flex: none; line-height: 18px; }
+}
