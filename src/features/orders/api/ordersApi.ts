@@ -5,6 +5,7 @@ import { withOptionalParams } from '../../../shared/api/optionalParams';
 import { readDto, readDtoList } from '../../../shared/api/readDto';
 import { REQUEST_TIMEOUT } from '../../../shared/api/requestOptions';
 import type { WhereDeliver } from '../../operator/model/operatorTypes';
+import { shortOrderDetailNames, shortOrderListNames } from '../lib/orderPeople';
 import type { CustomerRequestRow, OrderDetail, OrderExportColumn, OrderListPage, OrderListQuery, OrderRole, OrderStatus } from '../model/orderTypes';
 
 /**
@@ -20,13 +21,13 @@ export async function getOrders(role: OrderRole, query: OrderListQuery, signal?:
     { ...rest, status, dateFrom: from, dateTo: to, source: rest.source, withCounts: true },
     OPTIONAL,
   );
-  return data;
+  return { ...data, items: data.items.map(shortOrderListNames) };
 }
 
 export async function getOrder(role: OrderRole, id: string, signal?: AbortSignal): Promise<OrderDetail> {
   const detailPath = role === 'OPERATOR' ? `/operator/orders/${encodeURIComponent(id)}` : `/admin/orders/${encodeURIComponent(id)}`;
   const { data } = await httpClient.get<unknown>(detailPath, { signal });
-  return readDto<OrderDetail>(data, ['id', 'status', 'buyerName']);
+  return shortOrderDetailNames(readDto<OrderDetail>(data, ['id', 'status', 'buyerName']));
 }
 
 /**

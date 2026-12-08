@@ -8,6 +8,8 @@ import { readDto, readDtoList } from '../../../shared/api/readDto';
 import { REQUEST_TIMEOUT } from '../../../shared/api/requestOptions';
 import { getAdminProducts } from '../../adminProducts/api/adminProductsApi';
 import { getQueueSummary } from '../../operator/api/operatorApi';
+import { shortOptionalName } from '../../../shared/lib/personName';
+import { shortLeadCardNames, shortLeadPageNames } from '../lib/leadPeople';
 import {
   LEAD_TAB_STATUSES,
   type AdminLeadAttempt,
@@ -38,15 +40,16 @@ export async function getAdminLeads(query: AdminLeadQuery, signal?: AbortSignal)
     { ...rest, status: rest.status ?? single, tab: tab && tab !== 'ALL' ? tab : undefined },
     OPTIONAL,
   );
-  if (!dropped.includes('tab') || !tab || tab === 'ALL' || tab === 'REVIEW') return data;
+  const page = shortLeadPageNames(data);
+  if (!dropped.includes('tab') || !tab || tab === 'ALL' || tab === 'REVIEW') return page;
   const statuses: readonly string[] = LEAD_TAB_STATUSES[tab];
-  const items = data.items.filter((item) => statuses.includes(item.status));
-  return { ...data, items, total: items.length };
+  const items = page.items.filter((item) => statuses.includes(item.status));
+  return { ...page, items, total: items.length };
 }
 
 export async function getAdminLead(id: string, signal?: AbortSignal): Promise<AdminLeadCard> {
   const { data } = await httpClient.get<unknown>(`/admin/leads/${encodeURIComponent(id)}`, { signal });
-  const card = readDto<AdminLeadCard>(data, ['id', 'status', 'customerName', 'history']);
+  const card = shortLeadCardNames(readDto<AdminLeadCard>(data, ['id', 'status', 'customerName', 'history']));
   // Backend (BE-42): urinishlar `attempts[]` da, qo'ng'iroq — `attempts[].call`; `attemptLog` (taklif) kelmasa shundan.
   return card.attemptLog || !Array.isArray(card.attempts) ? card : { ...card, attemptLog: attemptLogFrom(card.attempts) };
 }
@@ -145,7 +148,8 @@ export async function getTransferOperators(signal?: AbortSignal): Promise<Transf
   const summary = await getQueueSummary(signal);
   return (summary.operators as QueueOperatorDto[]).map((item) => ({
     id: item.operatorId,
-    name: item.name,
+    // O'tkazish oynasida ham qisqa ism (admin-lidlar «O'tkazish»: «Dilnoza R.»).
+    name: shortOptionalName(item.name),
     state: item.state,
     activeBookings: item.activeBookings,
     maxBookings: item.maxBookings ?? DEFAULT_MAX_BOOKINGS,

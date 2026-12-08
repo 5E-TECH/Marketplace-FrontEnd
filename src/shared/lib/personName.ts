@@ -7,3 +7,8 @@ export function shortPersonName(name: string): string {
   if (parts.length < 2 || !/^\p{L}/u.test(parts[0]) || !/^\p{L}/u.test(parts[1])) return name.trim();
   return `${parts[0]} ${parts[1][0].toLocaleUpperCase()}.`;
 }
+
+/** `shortPersonName` ixtiyoriy maydon uchun: `null`/`undefined` o'zgarmaydi (backend ism bermasa). */
+export function shortOptionalName<T extends string | null | undefined>(name: T): T {
+  return (typeof name === 'string' ? shortPersonName(name) : name) as T;
+}
