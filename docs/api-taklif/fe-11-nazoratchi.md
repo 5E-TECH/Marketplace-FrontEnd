@@ -69,8 +69,12 @@ kun bo'yicha frontendda. Taklif endpointi 10 daqiqa qayta so'ralmaydi.
 | Parametr | Nima uchun | Backend rad etsa |
 |---|---|---|
 | `disputed=true` | «Nizoli» tabi | tab bo'sh, «serverda hali yoqilmagan» izohi |
-| `result` (`CONFIRMED`, `CALLBACK`, `REJECTED`, `INVALID`) | «Natija» filtri (lid holati bo'yicha guruh) | filtr qo'llanmaydi |
-| `search` | lid raqami yoki mijoz ismi | qidiruv qo'llanmaydi |
+| `result` (`CONFIRMED`, `CALLBACK`, `REJECTED`, `INVALID`) | «Natija» filtri (lid holati bo'yicha guruh) | ro'yxat bo'sh, «Qidiruv va «Natija» filtri serverda hali yoqilmagan» |
+| `search` | lid raqami yoki mijoz ismi | ro'yxat bo'sh, o'sha izoh |
+
+Real backend (6dd628d) uchalasini ham 400 «property X should not exist» bilan rad etadi. Frontend parametrsiz qayta
+so'raydi, lekin filtrlanmagan ro'yxatni filtr natijasidek ko'rsatmaydi: ro'yxat bo'sh va izoh chiqadi. Operator va davr
+bo'yicha ro'yxat (backendda bor) odatdagidek ishlaydi.
 
 | Maydon | Nima uchun | Kelmasa |
 |---|---|---|

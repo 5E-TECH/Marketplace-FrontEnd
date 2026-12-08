@@ -107,7 +107,8 @@ const CALL_OPTIONAL = ['disputed', 'result', 'search'] as const;
 
 /**
  * Qo'ng'iroqlar (BE-41 `GET /calls`, yangisi tepada). «Yozuvsiz» — backend `recording=MISSING`; «Nizoli», natija va
- * qidiruv — taklif: backend parametrni rad etsa, «Nizoli» bo'sh, qolgan filtrlar qo'llanmaydi (`dropped`).
+ * qidiruv — taklif: backend parametrni rad etsa (400), ro'yxat bo'sh qaytadi va `dropped` da qaysi filtr serverda yo'qligi
+ * aytiladi — filtrsiz ro'yxatni filtrlangandek ko'rsatib bo'lmaydi (real backend 6dd628d: uchalasi ham 400).
  */
 export async function getCalls(query: CallsQuery, signal?: AbortSignal): Promise<CallsPage> {
   const params = {
@@ -129,10 +130,11 @@ export async function getCalls(query: CallsQuery, signal?: AbortSignal): Promise
     params,
     CALL_OPTIONAL,
   );
-  const items = dropped.includes('disputed') ? [] : data.items.map((item) => ({ ...item, operatorName: shortOptionalName(item.operatorName) }));
+  const filterOff = dropped.length > 0;
+  const items = filterOff ? [] : data.items.map((item) => ({ ...item, operatorName: shortOptionalName(item.operatorName) }));
   return {
     items,
-    total: dropped.includes('disputed') ? 0 : data.total,
+    total: filterOff ? 0 : data.total,
     page: data.page ?? query.page,
     limit: data.limit ?? query.limit,
     missingRecordings: data.missingRecordings ?? 0,

@@ -81,7 +81,7 @@
 .segment > button[aria-checked='true'] { border-color: var(--color-border-strong); background: var(--color-surface); box-shadow: 0 1px 2px rgba(16, 23, 51, 0.06); color: var(--color-text); font-weight: 600; }
 .segment > button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
 
-.tableScroll { overflow-x: auto; min-width: 0; }
+.tableScroll { position: relative; overflow-x: auto; min-width: 0; }
 .table { width: 100%; border-collapse: separate; border-spacing: 0; }
 .table th { height: 44px; padding: 0 14px; box-sizing: border-box; background: var(--color-sunken); color: var(--color-text-secondary); font-size: 12px; font-weight: 600; line-height: 18px; letter-spacing: 0.04em; text-align: left; text-transform: uppercase; white-space: nowrap; }
 .table th:first-child { border-radius: 12px 0 0 12px; }
@@ -139,6 +139,27 @@
 .now[data-layout='tablet'] .top > .card { flex: 1 1 0; }
 .table[data-compact] th { height: 48px; padding: 0 10px; }
 .table[data-compact] td { height: 56px; padding: 0 10px; }
+
+/*
+ * Tor ish stoli (1024–1400 px oyna, yon menyu ochiq): to'liq jadval (~1030 px) qutiga sig'masdi — «Amallar» menyusi
+ * gorizontal aylantirish ortida qolardi. Planshet dizayni tushiradigan ustunlar shu tartibda yashiriladi:
+ * «Birinchi qo'ng'iroq» → «Urinishlar» (hozir) / «Tasdiqlangan» (hafta) → yozuvlar tugmasi (menyuda bor).
+ */
+@container content (max-width: 1089.98px) {
+  .table [data-col='firstCall'] { display: none; }
+}
+
+@container content (max-width: 929.98px) {
+  .table [data-col='attempts'], .table [data-col='confirmed'] { display: none; }
+}
+
+/* Eng tor (≈1024 px): ixcham oraliq; operator ismi sig'masa «…» (to'liq ism — tugma `title` ida). Planshet jadvali o'zgarmaydi. */
+@container content (max-width: 819.98px) {
+  .table [data-col='recordings'] { display: none; }
+  .table:not([data-compact]) th, .table:not([data-compact]) td { padding: 0 10px; }
+  .table:not([data-compact]) td:first-child { width: 24%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .table:not([data-compact]) .nameLink { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
 
 /* ── Telefon (nazoratchi-operatorlar.mobil): ro'yxat kartasiz bo'lim, tablar suriladi, kartalar ── */
 .list[data-layout='phone'] { gap: 12px; padding: 0; border: 0; border-radius: 0; background: transparent; }

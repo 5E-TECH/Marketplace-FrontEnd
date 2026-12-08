@@ -178,6 +178,9 @@ export function EmptyList({ t, params, page, operatorName, onWiden }: { t: Trans
   } else if (params.tab === 'disputed') {
     title = t('nrec.empty.disputed');
     text = page?.dropped.includes('disputed') ? t('nrec.empty.disputedOff') : t('nrec.empty.disputedText');
+  } else if (page?.dropped.some((name) => name === 'search' || name === 'result')) {
+    title = t('nrec.empty.filterOff');
+    text = t('nrec.empty.filterOffText');
   } else if (params.search.trim() || params.result) {
     title = t('nrec.empty.filtered');
     text = t('nrec.empty.filteredText');

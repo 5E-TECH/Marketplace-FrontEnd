@@ -338,6 +338,8 @@ function OperatorsList({ rows, counts, filter, period, now, loading, failed, err
   const shown = (rows ?? []).filter((row) => matchesNowFilter(row, filter));
   const tabCount = (key: NowFilter) => (counts ? (key === 'all' ? counts.total : key === 'ONLINE' ? counts.online : key === 'BREAK' ? counts.onBreak : counts.offline) : undefined);
   const columns = compact ? 6 : 8;
+  // Tor ish stolida CSS yashiradigan ustunlar (NowTab.module.css, container `content`): skelet katagi ham sarlavha bilan birga yashirinadi.
+  const narrowCols: Readonly<Record<number, string>> = compact ? {} : week ? { 3: 'confirmed', 6: 'firstCall' } : { 4: 'attempts', 6: 'firstCall' };
   const tableCaption = filter !== 'all' ? t(`so.list.caption.${filter}`) : t(week ? 'so.list.caption.week' : 'so.list.caption.today');
 
   const empty = (
@@ -377,7 +379,7 @@ function OperatorsList({ rows, counts, filter, period, now, loading, failed, err
   } else if (loading) {
     body = SKELETON.map((key) => (
       <tr key={key} className={styles.skeletonRow} aria-hidden>
-        {Array.from({ length: columns }, (_, cell) => <td key={cell}><span className={styles.bone} style={{ width: BONE_WIDTHS[cell] ?? 40 }} /></td>)}
+        {Array.from({ length: columns }, (_, cell) => <td key={cell} data-col={narrowCols[cell]}><span className={styles.bone} style={{ width: BONE_WIDTHS[cell] ?? 40 }} /></td>)}
       </tr>
     ));
   } else if (failed) {
@@ -428,11 +430,11 @@ function OperatorsList({ rows, counts, filter, period, now, loading, failed, err
                 <th scope="col">{t('so.col.state')}</th>
                 {week ? null : <th scope="col">{t('so.col.now')}</th>}
                 {week ? null : <th scope="col">{t('so.col.bookings')}</th>}
-                {week || !compact ? <th scope="col" className={styles.num}>{t('so.col.attempts')}</th> : null}
-                {week && !compact ? <th scope="col" className={styles.num}>{t('so.col.confirmed')}</th> : null}
+                {week || !compact ? <th scope="col" className={styles.num} data-col={week ? undefined : 'attempts'}>{t('so.col.attempts')}</th> : null}
+                {week && !compact ? <th scope="col" className={styles.num} data-col="confirmed">{t('so.col.confirmed')}</th> : null}
                 <th scope="col" className={styles.num}>{t('so.col.approve')}</th>
                 {week ? <th scope="col" className={styles.num}>{t('so.col.sold')}</th> : null}
-                {compact ? null : <th scope="col" className={styles.num}>{t('so.col.firstCall')}</th>}
+                {compact ? null : <th scope="col" className={styles.num} data-col="firstCall">{t('so.col.firstCall')}</th>}
                 <th scope="col" className={styles.num}><span className={styles.visuallyHidden}>{t('so.col.actions')}</span></th>
               </tr>
             </thead>
@@ -510,15 +512,15 @@ function OperatorRow({ row, week, compact, now, changed, onOpen, onChangeState }
       <td><StateCell row={row} now={now} changed={changed} /></td>
       {week ? null : <td><ActivityCell row={row} now={now} /></td>}
       {week ? null : <td><BookingsCell row={row} /></td>}
-      {week || !compact ? <td className={styles.num}>{num(stats?.attempts)}</td> : null}
-      {week && !compact ? <td className={styles.num}>{num(stats?.confirmed)}</td> : null}
+      {week || !compact ? <td className={styles.num} data-col={week ? undefined : 'attempts'}>{num(stats?.attempts)}</td> : null}
+      {week && !compact ? <td className={styles.num} data-col="confirmed">{num(stats?.confirmed)}</td> : null}
       <td className={styles.num}>{approve === null ? '—' : <Pair top={`${approve}%`} sub={ratio(stats?.confirmed, stats?.valid)} end />}</td>
       {week ? <td className={styles.num}>{sold === null ? '—' : <Pair top={`${sold}%`} sub={ratio(stats?.sold, stats?.shipped)} end />}</td> : null}
-      {compact ? null : <td className={styles.num}>{stats?.firstCallMedianMinutes == null ? '—' : t('nq.minutes', { count: stats.firstCallMedianMinutes })}</td>}
+      {compact ? null : <td className={styles.num} data-col="firstCall">{stats?.firstCallMedianMinutes == null ? '—' : t('nq.minutes', { count: stats.firstCallMedianMinutes })}</td>}
       <td className={styles.num}>
         <span className={styles.actions}>
           {compact ? null : (
-            <Link to={`/supervisor/recordings?operator=${encodeURIComponent(row.id)}`} className={styles.iconButton} aria-label={t('so.row.recordings', { name: row.name })} title={t('so.row.recordings', { name: row.name })}>
+            <Link to={`/supervisor/recordings?operator=${encodeURIComponent(row.id)}`} className={styles.iconButton} data-col="recordings" aria-label={t('so.row.recordings', { name: row.name })} title={t('so.row.recordings', { name: row.name })}>
               <AudioLines aria-hidden />
             </Link>
           )}
@@ -578,11 +580,11 @@ function TotalRow({ rows, counts, week, compact }: { rows: readonly NowRow[]; co
       <td><Pair top={t('so.total.online', { count: counts.online })} sub={t('so.total.away', { onBreak: counts.onBreak, offline: counts.offline })} /></td>
       {week ? null : <td><Pair top={t('so.total.busy', { count: counts.busy })} sub={t('so.total.free', { count: counts.free })} /></td>}
       {week ? null : <td><Pair top={t('so.total.bookings', { count: totals.bookings })} sub={t('so.scheduled', { count: totals.scheduled })} /></td>}
-      {week || !compact ? <td className={styles.num}>{num(totals.attempts)}</td> : null}
-      {week && !compact ? <td className={styles.num}>{num(totals.confirmed)}</td> : null}
+      {week || !compact ? <td className={styles.num} data-col={week ? undefined : 'attempts'}>{num(totals.attempts)}</td> : null}
+      {week && !compact ? <td className={styles.num} data-col="confirmed">{num(totals.confirmed)}</td> : null}
       <td className={styles.num}>{approve === null ? '—' : <Pair top={`${approve}%`} sub={ratio(totals.confirmed, totals.valid)} end />}</td>
       {week ? <td className={styles.num}>{sold === null ? '—' : <Pair top={`${sold}%`} sub={ratio(totals.sold, totals.shipped)} end />}</td> : null}
-      {compact ? null : <td className={styles.num}>{totals.firstCallMedian === null ? '—' : <Pair top={t('nq.minutes', { count: totals.firstCallMedian })} sub={t('so.total.median')} end />}</td>}
+      {compact ? null : <td className={styles.num} data-col="firstCall">{totals.firstCallMedian === null ? '—' : <Pair top={t('nq.minutes', { count: totals.firstCallMedian })} sub={t('so.total.median')} end />}</td>}
       <td />
     </tr>
   );

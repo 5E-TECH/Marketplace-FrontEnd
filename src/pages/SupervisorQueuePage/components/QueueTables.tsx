@@ -48,6 +48,11 @@ function Stack({ top, sub, weight }: { top: ReactNode; sub?: ReactNode; weight?:
   );
 }
 
+/** Mahsulot nomi katagi: uzun bo'lsa «…» bilan qisqaradi (CSS `td[data-clip]`), to'liq nom — `title` da. */
+function ProductCell({ name, col }: { name: string | null | undefined; col?: 'product' }) {
+  return <td data-col={col} data-clip="" title={name || undefined}>{name || '—'}</td>;
+}
+
 interface MessageProps {
   title: string;
   text: string;
@@ -148,8 +153,8 @@ export function QueueTable({ rows, operators, now, caption, loading, message, on
       <tr key={lead.id} data-testid="queue-row" data-red={red || undefined} data-fresh={fresh || undefined}>
         <td><Position lead={lead} fresh={fresh} /></td>
         <td><LeadLink id={lead.id} onOpen={onOpenLead} /></td>
-        <td><Stack top={lead.customerName} sub={lead.regionName ?? '—'} /></td>
-        <td data-col="product">{lead.productName || '—'}</td>
+        <td data-clip="" title={lead.customerName}><Stack top={lead.customerName} sub={lead.regionName ?? '—'} /></td>
+        <ProductCell name={lead.productName} col="product" />
         <td><StatusBadge family="lead" code={lead.status} /></td>
         <td data-col="time">
           <Stack
@@ -185,7 +190,7 @@ function CompactQueueTable({ rows, now, caption, loading, message, onOpenLead, i
       <tr key={lead.id} data-testid="queue-row" data-fresh={fresh || undefined}>
         <td><Position lead={lead} fresh={fresh} /></td>
         <td><Stack top={<><LeadLink id={lead.id} onOpen={onOpenLead} /> · {lead.customerName}</>} sub={lead.regionName ?? '—'} /></td>
-        <td>{lead.productName || '—'}</td>
+        <ProductCell name={lead.productName} />
         <td className={styles.statusCell}>
           <span className={styles.chipStack}>
             <StatusBadge family="lead" code={lead.status} />
@@ -231,7 +236,7 @@ export function BookedTable({ rows, operators, bookedCount, now, caption, loadin
         <td>
           <Stack top={<><LeadLink id={lead.id} onOpen={onOpenLead} /> · {lead.customerName}</>} sub={lead.regionName ?? '—'} />
         </td>
-        <td data-col="product">{lead.productName || '—'}</td>
+        <ProductCell name={lead.productName} col="product" />
         <td><Stack top={lead.operatorName ?? operator?.name ?? '—'} sub={operator ? t('nq.bookings', { count, max: operator.maxBookings }) : null} /></td>
         <td>{current}</td>
         <td className={styles.tabular} data-col="bookedAt">{clockOf(lead.statusAt)}</td>
@@ -296,7 +301,7 @@ export function ScheduledTable({ rows, operators, now, caption, loading, message
       <tr key={lead.id} data-testid="scheduled-row">
         <td><span className={styles.schedTime} data-overdue={overdue || undefined}>{clockOf(lead.callbackAt)}</span></td>
         <td><LeadLink id={lead.id} onOpen={onOpenLead} /> <strong>· {lead.customerName}</strong></td>
-        <td data-col="product">{lead.productName || '—'}</td>
+        <ProductCell name={lead.productName} col="product" />
         <td><Stack top={lead.operatorName ?? operator?.name ?? '—'} sub={presence(t, operator)} /></td>
         <td data-col="reason">{outcome ? t(`opw.outcome.${outcome}`) : <span className={styles.muted}>—</span>}</td>
         <td>{state}</td>

@@ -33,6 +33,10 @@ async function adminBrowser(browser: Browser): Promise<Page> {
   return page;
 }
 
+/*
+ * Yozuvlar sahifasi — «Oxirgi 7 kun»: mock qo'ng'iroqlar «hozirdan 4–325 daqiqa oldin», Toshkent 00:00–05:30 da ularning
+ * bir qismi kechagi kunga tushadi va «Bugun» (standart) davri test vaqtiga qarab o'zgarardi.
+ */
 const callActions = () => db.userAudit.filter((entry) => entry.action.startsWith('call.recording.')).map((entry) => entry.action);
 const playerTitle = (page: Page) => page.getByTestId('call-player').getByRole('heading', { level: 2 });
 
@@ -61,9 +65,34 @@ test('TC2: operator tanaffusga chiqsa — panelda ko‘rinadi', async ({ page })
   await expect(row).toContainText('Tanaffus');
 });
 
+/** Jadval o'z qutisiga sig'adimi (gorizontal aylantirish ortida ustun qolmaydi). */
+const tableFits = (page: Page) => page.locator('table').first().evaluate((table) => table.scrollWidth <= (table.parentElement?.clientWidth ?? 0));
+
+test('tor ish stoli (1280): uzun ism jadvalni kengaytirmaydi — «…», to‘liq ism title da; ikkinchi darajali ustunlar yashiriladi', async ({ page }) => {
+  await signIn(page);
+  const longName = 'Abdurahmonova Muhabbatxon Shavkatjon qizi';
+  addMockSupervisorQueueLead({ id: 'L-1290', name: longName, region: 'Qoraqalpog‘iston Respublikasi', product: 'earbuds', status: 'NEW', at: 0 });
+  await page.goto('/supervisor');
+  const customer = page.getByTestId('queue-row').filter({ hasText: 'L-1290' }).locator('td[title]').first();
+  await expect(customer).toHaveAttribute('title', longName);
+  await expect(page.getByRole('columnheader', { name: 'Urinish', exact: true })).toBeVisible();
+  await expect.poll(() => tableFits(page)).toBe(true);
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(page.getByRole('columnheader', { name: 'Urinish', exact: true })).toBeHidden();
+  await expect(page.getByRole('columnheader', { name: 'Oxirgi urinish' })).toBeInViewport();
+  await expect.poll(() => tableFits(page)).toBe(true);
+
+  await page.goto('/supervisor/operators');
+  const row = page.getByTestId('ops-row').filter({ hasText: 'Shohruh M.' });
+  await expect(page.getByRole('columnheader', { name: 'Birinchi qo‘ng‘iroq' })).toBeHidden();
+  await expect(row.getByRole('button', { name: 'Shohruh M. amallari' })).toBeInViewport();
+  await expect.poll(() => tableFits(page)).toBe(true);
+});
+
 test('TC3: tinglash audit jurnaliga yoziladi (kim, qachon, qaysi yozuv)', async ({ page, browser }) => {
   await signIn(page);
-  await page.goto('/supervisor/recordings?operator=U-1059');
+  await page.goto('/supervisor/recordings?period=week&operator=U-1059');
   // Avtomatik tanlangan yozuv hali tinglanmagan — auditga yozilmaydi (havola ▶ yoki tanlashda so'raladi).
   await expect(page.getByTestId('call-audit-note')).toContainText('Tinglash audit jurnaliga yoziladi');
   expect(callActions()).toEqual([]);
@@ -84,13 +113,13 @@ test('TC3: tinglash audit jurnaliga yoziladi (kim, qachon, qaysi yozuv)', async 
 
 test('TC4: nazoratchida «Yuklab olish» yo‘q; havola ochilsa — 403 va urinish auditda', async ({ page }) => {
   await signIn(page);
-  await page.goto('/supervisor/recordings?operator=U-1059&call=9011');
+  await page.goto('/supervisor/recordings?period=week&operator=U-1059&call=9011');
   await expect(page.getByTestId('call-playback')).toHaveAttribute('data-ready', 'true', { timeout: 15_000 });
   await expect(page.getByRole('button', { name: /Yuklab olish/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /Yuklab olish/ })).toHaveCount(0);
   await expect(page.getByTestId('call-player')).toContainText('Yuklab olish — faqat admin');
 
-  await page.goto('/supervisor/recordings?operator=U-1059&call=9011&download=1');
+  await page.goto('/supervisor/recordings?period=week&operator=U-1059&call=9011&download=1');
   const denied = page.getByTestId('download-denied');
   await expect(denied).toContainText('Yozuvni yuklab olish faqat admin uchun');
   await expect(denied).toContainText('L-1276 · Shohruh M.');
@@ -108,7 +137,7 @@ test('yozuv ochilmasa: havola berilgan — so‘rov auditda; havolaning o‘zi x
   await signIn(page);
   // Havola berildi (audit yozildi), fayl esa kelmadi — real backendda provayder javob bermasa shunday.
   await page.route('**/api/v1/call-recordings/**', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ statusCode: 503, message: 'Provayder javob bermadi' }) }));
-  await page.goto('/supervisor/recordings?operator=U-1059&call=9011');
+  await page.goto('/supervisor/recordings?period=week&operator=U-1059&call=9011');
   const player = page.getByTestId('call-player');
   await expect(player).toContainText('Yozuvni ochib bo‘lmadi', { timeout: 15_000 });
   await expect(page.getByTestId('call-audit-note')).toHaveText('Havola berilgan — tinglash so‘rovi audit jurnaliga yozildi');
@@ -121,9 +150,34 @@ test('yozuv ochilmasa: havola berilgan — so‘rov auditda; havolaning o‘zi x
   expect(callActions()).toEqual(['call.recording.listen']);
 });
 
+test('qidiruv va «Natija» backendda yo‘q (400) — filtrsiz ro‘yxat emas, «serverda hali yoqilmagan»', async ({ page }) => {
+  await signIn(page);
+  // Real backend 6dd628d: `search` va `result` — «property … should not exist».
+  await page.route('**/api/v1/calls?*', async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const field = ['search', 'result'].find((name) => params.has(name));
+    if (!field) return route.fallback();
+    const error = `property ${field} should not exist`;
+    return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ statusCode: 400, message: [error], errorCode: 'VALIDATION_ERROR', details: [{ field, error }] }) });
+  });
+  await page.goto('/supervisor/recordings?period=week&operator=U-1059');
+  await expect(page.getByTestId('call-row').first()).toBeVisible();
+
+  await page.getByRole('searchbox', { name: 'Yozuvlarni qidirish' }).fill('Yo‘q odam');
+  const empty = page.getByTestId('calls-empty');
+  await expect(empty).toContainText('Qidiruv va «Natija» filtri serverda hali yoqilmagan');
+  await expect(page.getByTestId('call-row')).toHaveCount(0);
+
+  await page.getByRole('searchbox', { name: 'Yozuvlarni qidirish' }).fill('');
+  await expect(page.getByTestId('call-row').first()).toBeVisible();
+  await page.getByRole('combobox', { name: /Natija/ }).selectOption({ label: 'Tasdiqlandi' });
+  await expect(empty).toContainText('Qidiruvni tozalang va «Natija: Barchasi» ni tanlang');
+  await expect(page.getByTestId('call-row')).toHaveCount(0);
+});
+
 test('nizoli deb belgilash: tur va izoh majburiy, yozuv 1 yil saqlanadi, «Nizoli» tabida', async ({ page }) => {
   await signIn(page);
-  await page.goto('/supervisor/recordings?operator=U-1059&call=9011');
+  await page.goto('/supervisor/recordings?period=week&operator=U-1059&call=9011');
   await expect(playerTitle(page)).toHaveText(/L-1276/);
   await page.getByTestId('call-dispute').click();
   const dialog = page.getByTestId('dispute-dialog');
@@ -154,7 +208,7 @@ test.describe('telefon', () => {
 
   test('qator pleyer sahifasini ochadi; orqaga — ro‘yxat va pastda mini-pleyer; «⋯» — faqat nizo', async ({ page }) => {
     await signIn(page);
-    await page.goto('/supervisor/recordings?operator=U-1059');
+    await page.goto('/supervisor/recordings?period=week&operator=U-1059');
     await expect(page.getByTestId('call-player')).toHaveCount(0);
     await expect(page.getByTestId('calls-filters')).toContainText('2');
 
@@ -181,7 +235,7 @@ test.describe('telefon', () => {
 
   test('«Filtrlar» varag‘i: operator qidiruvli varaqdan, son tugmada; chip bilan olib tashlanadi', async ({ page }) => {
     await signIn(page);
-    await page.goto('/supervisor/recordings');
+    await page.goto('/supervisor/recordings?period=week');
     await page.getByTestId('calls-filters').click();
     const filters = page.getByTestId('calls-filters-sheet');
     await filters.getByTestId('calls-filters-operator').click();
@@ -198,7 +252,7 @@ test.describe('telefon', () => {
     await expect(page).not.toHaveURL(/operator=/);
 
     // «Yana 10 ta qo‘ng‘iroq» — ro'yxat davom etadi.
-    await page.goto('/supervisor/recordings?operator=U-1059');
+    await page.goto('/supervisor/recordings?period=week&operator=U-1059');
     await expect(page.getByTestId('call-row')).toHaveCount(10);
     await page.getByTestId('calls-more').click();
     await expect(page.getByTestId('call-row')).toHaveCount(20);

@@ -128,4 +128,20 @@ describe('qo‘ng‘iroq yozuvlari', () => {
     }));
     expect(await getCalls({ tab: 'disputed', page: 1, limit: 10 })).toMatchObject({ items: [], total: 0, dropped: ['disputed'] });
   });
+
+  it('qidiruv va natija (taklif): backend rad etsa — ro‘yxat filtrsiz ko‘rsatilmaydi, bo‘sh va `dropped` bilan', async () => {
+    as('SUPERVISOR');
+    server.use(http.get('*/api/v1/calls', ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      const field = ['search', 'result'].find((name) => params.has(name));
+      if (!field) return undefined;
+      const error = `property ${field} should not exist`;
+      return HttpResponse.json({ statusCode: 400, message: [error], errorCode: 'VALIDATION_ERROR', details: [{ field, error }] }, { status: 400 });
+    }));
+    expect(await getCalls({ tab: 'all', search: 'Yo‘q odam', page: 1, limit: 10 })).toMatchObject({ items: [], total: 0, dropped: ['search'] });
+    expect(await getCalls({ tab: 'all', result: 'CONFIRMED', page: 1, limit: 10 })).toMatchObject({ items: [], total: 0, dropped: ['result'] });
+    const plain = await getCalls({ tab: 'all', page: 1, limit: 10 });
+    expect(plain.dropped).toEqual([]);
+    expect(plain.items.length).toBeGreaterThan(0);
+  });
 });

@@ -130,7 +130,7 @@
 
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
-.tableScroll { overflow-x: auto; min-width: 0; }
+.tableScroll { position: relative; overflow-x: auto; min-width: 0; }
 .table { width: 100%; border-collapse: separate; border-spacing: 0; }
 
 .table th {
@@ -166,6 +166,14 @@
 .table tbody tr[data-fresh] td { background: var(--color-info-soft); }
 .table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .table strong { font-weight: 600; }
+
+/*
+ * Uzun nom (mijoz, mahsulot): haqiqiy ma'lumotda jadvalni qutidan kengaytirib, oxirgi ustunlarni gorizontal
+ * aylantirish ortiga yashirardi (1440 da jadval 1174 px > quti 1090 px). `max-width: 0` + foiz: katak kengligi
+ * matndan emas, qolgan joydan olinadi (eng kami — ustun sarlavhasi); sig'masa «…», to'liq matn — `title` da.
+ */
+.table td[data-clip] { width: 22%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.table td[data-clip] .stack > span { overflow: hidden; text-overflow: ellipsis; }
 
 .leadLink { font-weight: 600; color: var(--color-action); text-decoration: none; font-variant-numeric: tabular-nums; }
 .leadLink:hover { text-decoration: underline; }
@@ -265,6 +273,19 @@
 
 @container content (max-width: 919.98px) {
   .table [data-col='product'], .table [data-col='bookedAt'], .table [data-col='reason'] { display: none; }
+}
+
+/*
+ * 1024–1300 px oyna: ixcham (planshet) jadval hali yoqilmagan, to'liq jadval esa qutiga sig'maydi — «Oxirgi urinish»
+ * gorizontal aylantirish ortida qolardi yoki mijoz ismi 2–3 harfgacha qisqarardi. Planshet dizaynidagidek avval
+ * «Urinish» (soni «Oxirgi urinish» va lid kartasida bor), torroqda «Vaqti» ham yashiriladi.
+ */
+@container content (max-width: 999.98px) {
+  .table [data-col='attempts'] { display: none; }
+}
+
+@container content (max-width: 879.98px) {
+  .table [data-col='time'] { display: none; }
 }
 
 /* ── Telefon (nazoratchi-navbat.mobil): kartalar ro'yxati ── */
