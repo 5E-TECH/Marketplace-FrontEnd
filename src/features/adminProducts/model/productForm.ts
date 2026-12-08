@@ -11,10 +11,9 @@ import type { AdminProduct } from './adminProductTypes';
 export interface ProductFormValues {
   wholesalerId: string;
   name: string;
+  /** Faqat ko'rsatiladi: saytdagi manzilni backend nomdan o'zi yasaydi (BE-07 `uniqueSlug`), so'rovga yozilmaydi. */
   slug: string;
   categoryId: string;
-  /** Taklif (fe-12 §1): «Qisqa tavsif» — nom ostidagi bir qator. */
-  subtitle: string;
   description: string;
   weightKg: string;
   lengthCm: string;
@@ -45,7 +44,7 @@ export const moneyDigits = (value: string) => value.replace(/\D/g, '');
 
 export function emptyProductForm(wholesalerId = ''): ProductFormValues {
   return {
-    wholesalerId, name: '', slug: '', categoryId: '', subtitle: '', description: '', weightKg: '', lengthCm: '', widthCm: '', heightCm: '',
+    wholesalerId, name: '', slug: '', categoryId: '', description: '', weightKg: '', lengthCm: '', widthCm: '', heightCm: '',
     basePrice: '', isBad: null, expiryTracked: null, mxikCode: '', packageCode: '', images: [], videos: [],
   };
 }
@@ -56,7 +55,6 @@ export function formFromProduct(product: AdminProduct): ProductFormValues {
     name: product.name,
     slug: product.slug,
     categoryId: product.categoryId ?? '',
-    subtitle: product.subtitle ?? '',
     description: product.description ?? '',
     weightKg: fromGrams(product.weightGrams),
     lengthCm: fromMm(product.lengthMm),
@@ -74,16 +72,23 @@ export function formFromProduct(product: AdminProduct): ProductFormValues {
   };
 }
 
-/** Slug nomdan avtomatik (kategoriyadagi kabi); qo'lda o'zgartirilsa — o'sha. */
+/** Slug nomdan — backend `product.service.ts` `toSlug` bilan bir xil (band bo'lsa backend oxiriga `-2`, `-3`… qo'shadi). */
 export const productSlug = (name: string) => categorySlug(name);
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/**
+ * Formada ko'rinadigan slug: saqlangan mahsulot nomi o'zgarmagan bo'lsa — serverdagisi, aks holda yangi nomdan (backend nom
+ * o'zgarganda slugni ham yangilaydi — `applyChanges`).
+ */
+export function slugPreview(name: string, saved?: { name: string; slug: string } | null): string {
+  return saved && name.trim() === saved.name.trim() ? saved.slug : productSlug(name);
+}
 /** Butun gramm yoki mm ga aylantirilgandan keyin kamida 1 (backend `>= 1`): «0.0004» kg — 0 g, saqlanmaydi. */
 const atLeastOne = (value: string, convert: (input: string) => number) => {
   const number = Number(decimal(value));
   return value.trim() !== '' && Number.isFinite(number) && convert(value) >= 1;
 };
 
-export type ProductErrorCode = 'required' | 'weight' | 'dimension' | 'slug' | 'price' | 'mxik' | 'package' | 'image' | 'contract' | 'suspended' | 'pending' | 'inactive' | 'slugTaken';
+export type ProductErrorCode = 'required' | 'weight' | 'dimension' | 'price' | 'mxik' | 'package' | 'image' | 'contract' | 'suspended' | 'pending' | 'inactive' | 'slugTaken';
 
 /** Optovikka mahsulot qo'shib bo'lmasa (`productBlock`, OPT-1) — «Optovik» maydonidagi xato. */
 export const WHOLESALER_BLOCK_ERRORS: Record<NonNullable<ProductBlock>, ProductErrorCode> = { CONTRACT: 'contract', SUSPENDED: 'suspended', PENDING: 'pending' };
@@ -91,11 +96,11 @@ export const WHOLESALER_BLOCK_ERRORS: Record<NonNullable<ProductBlock>, ProductE
 /** Backend maydon nomi → forma maydoni (gramm va mm — kg va sm katakchalari). */
 const API_FIELDS: Record<string, ProductField> = {
   weightGrams: 'weightKg', lengthMm: 'lengthCm', widthMm: 'widthCm', heightMm: 'heightCm', imageUrl: 'images', images: 'images',
-  name: 'name', slug: 'slug', categoryId: 'categoryId', subtitle: 'subtitle', description: 'description', basePrice: 'basePrice',
+  name: 'name', categoryId: 'categoryId', description: 'description', basePrice: 'basePrice',
   mxikCode: 'mxikCode', packageCode: 'packageCode', wholesalerId: 'wholesalerId',
 };
 const FIELD_CODES: Partial<Record<ProductField, ProductErrorCode>> = {
-  weightKg: 'weight', lengthCm: 'dimension', widthCm: 'dimension', heightCm: 'dimension', slug: 'slug', basePrice: 'price', mxikCode: 'mxik', packageCode: 'package', images: 'image',
+  weightKg: 'weight', lengthCm: 'dimension', widthCm: 'dimension', heightCm: 'dimension', basePrice: 'price', mxikCode: 'mxik', packageCode: 'package', images: 'image',
 };
 
 /**
@@ -128,7 +133,7 @@ export function errorText(field: ProductField, code: ProductErrorCode | undefine
 
 /** Xato maydonlar — ekrandagi tartibda (xatolar xulosasi va birinchi xatoga fokus). */
 export const FIELD_ORDER: readonly ProductField[] = [
-  'wholesalerId', 'name', 'slug', 'categoryId', 'subtitle', 'description', 'images', 'weightKg', 'lengthCm', 'widthCm', 'heightCm', 'mxikCode', 'packageCode', 'basePrice',
+  'wholesalerId', 'name', 'slug', 'categoryId', 'description', 'images', 'weightKg', 'lengthCm', 'widthCm', 'heightCm', 'mxikCode', 'packageCode', 'basePrice',
 ];
 
 /**
@@ -139,8 +144,6 @@ export function validateProductForm(values: ProductFormValues, options: { isNew:
   const errors: ProductErrors = {};
   if (!values.wholesalerId) errors.wholesalerId = 'required';
   if (!values.name.trim()) errors.name = 'required';
-  if (!values.slug.trim()) errors.slug = 'required';
-  else if (!SLUG.test(values.slug.trim())) errors.slug = 'slug';
   if (!values.categoryId) errors.categoryId = 'required';
   if (!values.description.trim()) errors.description = 'required';
   if (!atLeastOne(values.weightKg, toGrams)) errors.weightKg = values.weightKg.trim() ? 'dimension' : 'weight';
@@ -158,14 +161,15 @@ export function validateProductForm(values: ProductFormValues, options: { isNew:
   return errors;
 }
 
-/** API tanasi (`AdminCreateProductDto` / `AdminUpdateProductDto`). `slug`, `subtitle`, `expiryTracked`, `videos` — taklif. */
+/**
+ * API tanasi (`AdminCreateProductDto` / `AdminUpdateProductDto`). `expiryTracked`, `videos` — taklif. `slug` va «Qisqa
+ * tavsif» (`subtitle`) yuborilmaydi — backendda yo'q (taklif §9; QA 2026-11-27): slug nomdan, qisqa tavsif formada yo'q.
+ */
 export function productBody(values: ProductFormValues) {
   const optionalText = (value: string) => (value.trim() ? value.trim() : null);
   return {
     name: values.name.trim(),
-    slug: values.slug.trim(),
     categoryId: values.categoryId || null,
-    subtitle: optionalText(values.subtitle),
     description: values.description.trim(),
     weightGrams: toGrams(values.weightKg),
     lengthMm: toMm(values.lengthCm),

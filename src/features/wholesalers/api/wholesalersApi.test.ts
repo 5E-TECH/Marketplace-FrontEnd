@@ -25,7 +25,6 @@ const input = (overrides: Partial<WholesalerInput> = {}): WholesalerInput => ({
   ...wholesalerInput(),
   name: 'Gadget Trade MChJ',
   tin: '305 123 456',
-  directorName: 'Karimov Akmal',
   phone: '+998 90 123 45 67',
   bankName: 'Kapitalbank',
   bankMfo: '01158',
@@ -44,7 +43,7 @@ describe('FE-25 optoviklar + MSW', () => {
     const created = await createWholesaler(input({ contractNumber: 'K-2027/030', contractDate: '2027-01-12' }));
     expect(created.status).toBe('ACTIVE');
     const reopened = await getWholesaler(created.id);
-    expect(reopened).toMatchObject({ tin: '305123456', bankName: 'Kapitalbank', bankMfo: '01158', bankAccount: '20208000900123456001', phone: '+998901234567', directorName: 'Karimov Akmal' });
+    expect(reopened).toMatchObject({ tin: '305123456', bankName: 'Kapitalbank', bankMfo: '01158', bankAccount: '20208000900123456001', phone: '+998901234567' });
     expect(hasContract(reopened)).toBe(true);
   });
 

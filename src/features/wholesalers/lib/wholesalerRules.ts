@@ -84,11 +84,11 @@ export function validateWholesaler(input: WholesalerInput): Partial<Record<Whole
 }
 
 /**
- * Tahrir (PATCH): faqat o'zgargan maydonlar. Tozalangan rahbar va manzil — bo'sh satr (`UpdateWholesalerDto` `null` ni
+ * Tahrir (PATCH): faqat o'zgargan maydonlar. Tozalangan manzil — bo'sh satr (`UpdateWholesalerDto` `null` ni
  * qabul qilmaydi, `""` — ha); shartnoma raqami va sanasi o'chirilmaydi (backend `skipNullProperties: false`, shartnoma
  * majburiy) — forma buni oldindan tekshiradi.
  */
-const CLEARABLE = ['directorName', 'address'] as const;
+const CLEARABLE = ['address'] as const;
 export function wholesalerChanges(input: WholesalerInput, initial: WholesalerInput): Partial<ReturnType<typeof wholesalerBody>> {
   const body = wholesalerBody(input);
   const before = wholesalerBody(initial);
@@ -99,14 +99,16 @@ export function wholesalerChanges(input: WholesalerInput, initial: WholesalerInp
   }));
 }
 
-/** API tanasi: raqamli maydonlar faqat raqam, telefon `+998XXXXXXXXX`; bo'sh ixtiyoriy maydon yuborilmaydi. */
+/**
+ * API tanasi: raqamli maydonlar faqat raqam, telefon `+998XXXXXXXXX`; bo'sh ixtiyoriy maydon yuborilmaydi. Rahbar F.I.Sh.
+ * yo'q — backend `CreateWholesalerDto` da maydon yo'q (taklif §1; QA 2026-11-27: backend qo'shguncha formada ko'rsatilmaydi).
+ */
 export function wholesalerBody(input: WholesalerInput) {
   const optional = (value: string) => (value.trim() ? value.trim() : undefined);
   return {
     legalType: input.legalType,
     name: input.name.trim(),
     tin: digitsOnly(input.tin),
-    directorName: optional(input.directorName),
     address: optional(input.address),
     phone: `+998${phoneDigits(input.phone)}`,
     bankName: input.bankName.trim(),
@@ -122,7 +124,6 @@ export function wholesalerInput(wholesaler?: Wholesaler | null): WholesalerInput
     legalType: wholesaler?.legalType ?? 'LEGAL_ENTITY',
     name: wholesaler?.name ?? '',
     tin: wholesaler?.tin ?? '',
-    directorName: wholesaler?.directorName ?? '',
     address: wholesaler?.address ?? '',
     phone: wholesaler?.phone ?? '',
     bankName: wholesaler?.bankName ?? '',

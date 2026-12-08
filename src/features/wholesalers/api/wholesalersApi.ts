@@ -40,19 +40,12 @@ export async function getWholesaler(id: string, signal?: AbortSignal): Promise<W
   return readDto<Wholesaler>(data, REQUIRED);
 }
 
-/** Taklif maydonlari: rahbar F.I.Sh. (§1). Backend rad etsa ularsiz saqlanadi. */
-const OPTIONAL_FIELDS = ['directorName'] as const;
-
 /**
  * Optovikni kiritish (BE-07, OPT-1): foydalanuvchisiz, holat darhol «Faol». STIR takror — 409; shartnomasiz saqlash —
  * taklif §2 (backend hozir raqam va sanani majburiy qiladi — 400 maydon ostida chiqadi).
  */
 export async function createWholesaler(input: WholesalerInput): Promise<Wholesaler> {
-  const { data } = await withOptionalBody(
-    async (body) => (await httpClient.post<unknown>('/admin/wholesalers', body, { timeout: REQUEST_TIMEOUT.action })).data,
-    wholesalerBody(input),
-    OPTIONAL_FIELDS,
-  );
+  const { data } = await httpClient.post<unknown>('/admin/wholesalers', wholesalerBody(input), { timeout: REQUEST_TIMEOUT.action });
   return readDto<Wholesaler>(data, REQUIRED);
 }
 
@@ -61,7 +54,7 @@ export async function updateWholesaler({ id, changes }: { id: string; changes: P
   const { data } = await withOptionalBody(
     async (body) => (await httpClient.patch<unknown>(`/admin/wholesalers/${encodeURIComponent(id)}`, body, { timeout: REQUEST_TIMEOUT.action })).data,
     changes,
-    ['directorName', 'reason'],
+    ['reason'],
   );
   return readDto<Wholesaler>(data, REQUIRED);
 }

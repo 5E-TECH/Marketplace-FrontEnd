@@ -42,7 +42,7 @@ export default function AdminProductNewPage() {
   const user = useAppSelector(selectAuthUser);
   const wholesalers = useWholesalersQuery();
   const create = useCreateProductMutation();
-  const form = useProductForm(emptyProductForm(params.get('wholesaler') ?? ''), { autoSlug: true });
+  const form = useProductForm(emptyProductForm(params.get('wholesaler') ?? ''));
   const guard = useLeaveGuard(form.dirty && !create.isPending);
   usePageTitle(t('apf.newTitle'));
 
@@ -120,8 +120,6 @@ export default function AdminProductNewPage() {
               errors={form.errors}
               onChange={form.change}
               product={null}
-              slugTouched={form.slugTouched}
-              onSlugTouched={form.touchSlug}
               phone={phone}
               conflictName={form.conflictName}
             />

@@ -134,7 +134,6 @@ export interface WholesalerInput {
   legalType: WholesalerLegalType;
   name: string;
   tin: string;
-  directorName: string;
   address: string;
   phone: string;
   bankName: string;

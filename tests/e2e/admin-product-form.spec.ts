@@ -78,7 +78,10 @@ test('TC1: optovik kartasidan → yangi mahsulot → moderatsiya navbatida, sotu
   await expect(submit).toBeDisabled();
 
   await fillRequired(page, 'Simsiz kolonka');
+  // Slug — faqat o'qish uchun (nomdan); «Qisqa tavsif» — backendda yo'q, formada ham yo'q (taklif §9).
   await expect(field(page, 'Slug')).toHaveValue('simsiz-kolonka');
+  await expect(field(page, 'Slug')).not.toBeEditable();
+  await expect(page.getByLabel('Qisqa tavsif')).toHaveCount(0);
   await expect(page.getByTestId('category-inherit')).toContainText('ustama +10% · yetkazish qisman · BAD yo‘q · muddat kuzatilmaydi');
   await expect(submit).toBeDisabled();
   await field(page, 'Og‘irlik').fill('0,8');
@@ -88,8 +91,10 @@ test('TC1: optovik kartasidan → yangi mahsulot → moderatsiya navbatida, sotu
   const created = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/api/v1/admin/products'));
   await submit.click();
   const body = (await created).postDataJSON() as Record<string, unknown>;
-  expect(body).toMatchObject({ wholesalerId: '7', name: 'Simsiz kolonka', slug: 'simsiz-kolonka', weightGrams: 800, lengthMm: 200, widthMm: 100, heightMm: 95, basePrice: 150_000 });
+  expect(body).toMatchObject({ wholesalerId: '7', name: 'Simsiz kolonka', weightGrams: 800, lengthMm: 200, widthMm: 100, heightMm: 95, basePrice: 150_000 });
   expect(body.draft).toBeUndefined();
+  expect(body.slug).toBeUndefined();
+  expect(body.subtitle).toBeUndefined();
   await expect(toast(page)).toContainText('Moderatsiyaga yuborildi: Simsiz kolonka');
   await expect(page).toHaveURL(/\/admin\/products\/\d+$/);
   await expect(page.getByTestId('product-header')).toContainText('Ko‘rib chiqilmoqda');
@@ -109,7 +114,6 @@ test('TC1 (to‘liq zanjir): admin optovik qo‘shdi (shartnoma bilan) → unga 
   const form = page.getByTestId('wholesaler-form');
   await form.getByLabel(/Kompaniya nomi/).fill('Gadget Trade MChJ');
   await form.getByLabel(/^STIR/).fill('305123456');
-  await form.getByLabel(/Rahbar/).fill('Karimov Akmal');
   await form.getByLabel(/Yuridik manzil/).fill('Toshkent shahri, Mirobod tumani');
   await form.getByLabel(/^Telefon/).fill('901234567');
   await form.getByLabel(/^Bank/).fill('Kapitalbank');
@@ -191,7 +195,7 @@ test('TC3: shartnomasiz optovik — xato, kartaga havola, yuborish yopiq, qorala
 });
 
 test('backend qoralamani bilmasa (400 «property draft should not exist») — ogohlantirish, maydonlarda soxta xato yo‘q', async ({ page }) => {
-  const unknown = ['slug', 'subtitle', 'expiryTracked', 'draft'];
+  const unknown = ['expiryTracked', 'draft'];
   await page.route('**/api/v1/admin/products', (route) => (route.request().method() === 'POST'
     ? route.fulfill({ status: 400, json: { statusCode: 400, errorCode: 'VALIDATION_ERROR', message: unknown.map((name) => `property ${name} should not exist`), details: unknown.map((name) => ({ field: name, error: `property ${name} should not exist` })) } })
     : route.fallback()));
@@ -206,24 +210,31 @@ test('backend qoralamani bilmasa (400 «property draft should not exist») — o
   await expect(field(page, 'Slug')).not.toHaveAttribute('aria-invalid', 'true');
 });
 
-test('slug takror (BE-07 TC4) — 409, band qilgan mahsulot nomi bilan; qoralama va «Moderatsiyaga yuborish» oynasi', async ({ page }) => {
+test('band slug (BE-07 TC4) — slug qo‘lda yozilmaydi, backend nomdan yasab oxiriga -2 qo‘shadi; qoralama va «Moderatsiyaga yuborish» oynasi', async ({ page }) => {
   await signIn(page);
   await page.goto('/admin/products/new?wholesaler=7');
-  await fillRequired(page, 'Simsiz quloqchinlar');
+  await fillRequired(page, 'Simsiz quloqchinlar Pro');
   await field(page, 'Og‘irlik').fill('0.3');
-  await status(page).getByRole('button', { name: 'Qoralamani saqlash' }).click();
-  await expect(page.getByText('Bu slug band: «Simsiz quloqchinlar» mahsulotida. Boshqa slug yozing, masalan simsiz-quloqchinlar-2.')).toBeVisible();
-  await expect(field(page, 'Slug')).toBeFocused();
-  // Qo'lda yozilgan slug nom o'zgarsa ham saqlanadi.
-  await field(page, 'Slug').fill('simsiz-quloqchinlar-2');
+  const slug = field(page, 'Slug');
+  await expect(slug).toHaveValue('simsiz-quloqchinlar-pro');
+  await expect(slug).not.toBeEditable();
+  await slug.focus();
+  await page.keyboard.type('-x');
+  await expect(slug).toHaveValue('simsiz-quloqchinlar-pro');
+  // «Simsiz quloqchinlar» (501) slugi band — nom shunga qaytsa ham xato yo'q, backend `-2` qo'shadi.
+  await field(page, 'Nomi').fill('Simsiz quloqchinlar Pro ');
+  await field(page, 'Nomi').fill('Simsiz quloqchinlar');
+  await expect(slug).toHaveValue('simsiz-quloqchinlar');
   await field(page, 'Nomi').fill('Simsiz quloqchinlar Pro');
-  await expect(field(page, 'Slug')).toHaveValue('simsiz-quloqchinlar-2');
 
   const created = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/api/v1/admin/products'));
   await status(page).getByRole('button', { name: 'Qoralamani saqlash' }).click();
-  expect((await created).postDataJSON()).toMatchObject({ draft: true, slug: 'simsiz-quloqchinlar-2' });
+  const body = (await created).postDataJSON() as Record<string, unknown>;
+  expect(body).toMatchObject({ draft: true, name: 'Simsiz quloqchinlar Pro' });
+  expect(body.slug).toBeUndefined();
   await expect(toast(page)).toContainText('Qoralama saqlandi: Simsiz quloqchinlar Pro');
   await expect(page.getByTestId('product-header')).toContainText('Qoralama');
+  await expect(field(page, 'Slug')).toHaveValue('simsiz-quloqchinlar-pro');
   await expect(page.getByRole('note').filter({ hasText: 'Qoralama — moderatsiyaga yuborilmagan' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Optovik' })).toContainText('Kiritgan: Nodira K.');
 
@@ -245,10 +256,12 @@ test('tahrir: faqat o‘zgargan maydon PATCH, «Saqlash» o‘zgarishdan keyin y
   await expect(page.getByRole('region', { name: 'Optovik' })).toContainText('Kiritgan: Nodira K.');
   await expect(page.getByRole('region', { name: 'Bazaviy narx' })).toContainText('Yashil');
 
-  await field(page, 'Qisqa tavsif').fill('Ovozni pasaytiradi');
+  const description = await field(page, 'Tavsif').inputValue();
+  await field(page, 'Tavsif').fill('Ovozni pasaytiradi');
   await expect(footer).toContainText('O‘zgarishlar saqlanmagan');
   await footer.getByRole('button', { name: 'Bekor qilish' }).click();
-  await expect(field(page, 'Qisqa tavsif')).toHaveValue('Bluetooth orqali ulanadi, quvvatlovchi g‘ilof bilan');
+  await expect(field(page, 'Tavsif')).toHaveValue(description);
+  await expect(page.getByLabel('Qisqa tavsif')).toHaveCount(0);
 
   await field(page, 'Uzunlik').fill('13');
   const patched = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith('/api/v1/admin/products/501'));
@@ -447,14 +460,22 @@ test('BE-41: kodsiz CPA mahsuloti moderatsiyada tasdiqlanmaydi — kartada kodla
   await expect(page.getByText('Mahsulot tasdiqlandi', { exact: true })).toBeVisible();
 });
 
-test('saqlangan mahsulot nomi tuzatilsa slug (saytdagi manzil) o‘zgarmaydi', async ({ page }) => {
+test('saqlangan mahsulot nomi tuzatilsa — slug yangi nomdan (backend ham yangilaydi), so‘rovda faqat nom', async ({ page }) => {
   await signIn(page);
   await page.goto('/admin/products/501');
+  const slug = field(page, 'Slug');
+  await expect(slug).toHaveValue('simsiz-quloqchinlar');
+  await expect(slug).not.toBeEditable();
   await field(page, 'Nomi').fill('Simsiz quloqchinlar Pro');
-  await expect(field(page, 'Slug')).toHaveValue('simsiz-quloqchinlar');
+  await expect(slug).toHaveValue('simsiz-quloqchinlar-pro');
+  await field(page, 'Nomi').fill('Simsiz quloqchinlar');
+  await expect(slug).toHaveValue('simsiz-quloqchinlar');
+  await field(page, 'Nomi').fill('Simsiz quloqchinlar Pro');
   const patched = page.waitForRequest((request) => request.method() === 'PATCH' && request.url().endsWith('/api/v1/admin/products/501'));
   await page.getByTestId('product-form-footer').getByRole('button', { name: 'Saqlash' }).click();
   expect((await patched).postDataJSON()).toEqual({ name: 'Simsiz quloqchinlar Pro' });
+  await expect(toast(page)).toContainText('Saqlandi: Simsiz quloqchinlar Pro');
+  await expect(slug).toHaveValue('simsiz-quloqchinlar-pro');
 });
 
 test('to‘xtatilgan optovik (havola bilan tanlangan) — mahsulot qo‘shilmaydi', async ({ page }) => {

@@ -23,7 +23,7 @@ import type { AdminProduct, Creative } from '../../model/adminProductTypes';
 import { DeleteCreativeDialog } from '../CreativeDialogs';
 import { CertificateDialog } from './CertificateDialog';
 import { ProductMediaDialog, type AddedMedia } from './ProductMediaDialog';
-import { errorText, inheritedFlag, moneyDigits, productSlug, WHOLESALER_BLOCK_ERRORS, type ProductErrors, type ProductField, type ProductFormValues } from '../../model/productForm';
+import { errorText, inheritedFlag, moneyDigits, slugPreview, WHOLESALER_BLOCK_ERRORS, type ProductErrors, type ProductField, type ProductFormValues } from '../../model/productForm';
 import styles from './ProductForm.module.css';
 
 export interface ProductFormSectionsProps {
@@ -32,8 +32,6 @@ export interface ProductFormSectionsProps {
   onChange: (patch: Partial<ProductFormValues>) => void;
   /** Saqlangan mahsulot (tahrir) — `null` bo'lsa yangi. */
   product: AdminProduct | null;
-  slugTouched: boolean;
-  onSlugTouched: () => void;
   phone: boolean;
   /** Slug band bo'lgan mahsulot nomi (409 `conflictWith`, taklif). */
   conflictName?: string | null;
@@ -84,13 +82,13 @@ function categoryName(categories: readonly Category[], id: string | null): strin
  * Yangi mahsulotda «Sertifikat va toifa» yo'q — BAD va muddat kategoriyadan, sertifikat saqlangandan keyin (…holatlar).
  */
 export function ProductFormSections(props: ProductFormSectionsProps) {
-  const { values, errors, onChange, product, slugTouched, onSlugTouched, conflictName, phone } = props;
+  const { values, errors, onChange, product, conflictName, phone } = props;
   const { t } = useTranslation();
   const { notification } = App.useApp();
   const removeCertificate = useDeleteCertificateMutation();
   const [certificateOpen, setCertificateOpen] = useState(false);
   const ids = {
-    wholesaler: useId(), name: useId(), slug: useId(), category: useId(), subtitle: useId(), description: useId(),
+    wholesaler: useId(), name: useId(), slug: useId(), category: useId(), description: useId(),
     weight: useId(), length: useId(), width: useId(), height: useId(), price: useId(), mxik: useId(), pack: useId(), media: useId(),
   };
   const wholesalers = useWholesalersQuery();
@@ -102,13 +100,14 @@ export function ProductFormSections(props: ProductFormSectionsProps) {
   const block = selected && !product ? productBlock(selected) : null;
   const wholesalerError = err('wholesalerId') ?? (block ? errorText('wholesalerId', WHOLESALER_BLOCK_ERRORS[block], t) : undefined);
 
-  const input = (field: ProductField, id: string, extra: { placeholder?: string; unit?: string; inputMode?: 'decimal' | 'numeric'; onValue?: (value: string) => void } = {}) => (
+  const input = (field: ProductField, id: string, extra: { placeholder?: string; unit?: string; inputMode?: 'decimal' | 'numeric'; readOnly?: boolean; onValue?: (value: string) => void } = {}) => (
     <div className={styles.control} data-unit={extra.unit ? true : undefined}>
       <input
         id={id}
         value={String(values[field] ?? '')}
         placeholder={extra.placeholder}
         inputMode={extra.inputMode}
+        readOnly={extra.readOnly}
         autoComplete="off"
         aria-invalid={err(field) ? true : undefined}
         aria-describedby={`${id}-h`}
@@ -149,10 +148,11 @@ export function ProductFormSections(props: ProductFormSectionsProps) {
       <Section id="apf-product" title={t('apf.product.title')} description={t('apf.product.text')}>
         <div className={styles.grid2}>
           <FieldShell id={ids.name} field="name" label={t('apf.field.name')} required error={err('name')}>
-            {input('name', ids.name, { placeholder: t('apf.product.namePlaceholder'), onValue: (name) => onChange(slugTouched ? { name } : { name, slug: productSlug(name) }) })}
+            {input('name', ids.name, { placeholder: t('apf.product.namePlaceholder'), onValue: (name) => onChange({ name, slug: slugPreview(name, product) }) })}
           </FieldShell>
-          <FieldShell id={ids.slug} field="slug" label={t('apf.field.slug')} required error={err('slug')} hint={t('apf.product.slugHint')}>
-            {input('slug', ids.slug, { placeholder: t('apf.product.slugPlaceholder'), onValue: (slug) => { onSlugTouched(); onChange({ slug: slug.toLowerCase() }); } })}
+          {/* Slug — faqat o'qish uchun: backend nomdan o'zi yasaydi, qo'lda yozilganini qabul qilmaydi (taklif §9, QA 2026-11-27). */}
+          <FieldShell id={ids.slug} field="slug" label={t('apf.field.slug')} error={err('slug')} hint={t('apf.product.slugHint')}>
+            {input('slug', ids.slug, { placeholder: t('apf.product.slugPlaceholder'), readOnly: true })}
           </FieldShell>
           <FieldShell id={ids.category} field="categoryId" label={t('apf.field.categoryId')} required error={err('categoryId')} hint={values.categoryId ? undefined : t('apf.product.categoryHint')}>
             <div className={styles.select}>
@@ -163,10 +163,8 @@ export function ProductFormSections(props: ProductFormSectionsProps) {
               <ChevronDown aria-hidden />
             </div>
           </FieldShell>
+          {/* «Qisqa tavsif» — backendda yo'q (taklif §9, QA 2026-11-27): qo'shilguncha ko'rsatilmaydi. */}
           {values.categoryId ? <InheritBox categories={tree} categoryId={values.categoryId} /> : null}
-          <FieldShell id={ids.subtitle} field="subtitle" label={t('apf.field.subtitle')} wide={Boolean(values.categoryId)}>
-            {input('subtitle', ids.subtitle, { placeholder: t('apf.product.subtitlePlaceholder') })}
-          </FieldShell>
           <FieldShell id={ids.description} field="description" label={t('apf.field.description')} required error={err('description')} hint={t('apf.product.descriptionHint')} wide>
             <textarea
               id={ids.description}
