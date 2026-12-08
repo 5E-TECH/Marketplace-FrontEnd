@@ -127,6 +127,18 @@ test('TC3: 262 000 — yashil, bir tugma bilan tasdiq; navbatdan chiqadi, «Keyi
   await expect(priceInput(page)).toHaveValue(money('221 000'));
 });
 
+test('haqsiz mahsulot (yangi, optovikdan): tavsiya haq bilan hisob — tasdiqda shu haq ham yuboriladi, 400 emas', async ({ page }) => {
+  // FE-25 formasidan kelgan mahsulotda sotuvchi haqi yo'q; backend `decide` haqsiz so'rovni 400 bilan rad etadi.
+  db.adminProducts.find((product) => product.id === '511')!.affiliateFee = null;
+  await openPrices(page);
+  await expect(page.getByTestId('price-state')).toContainText('Narx tavsiya narxdan past emas. Saqlanadi.');
+  const sent = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/api/v1/admin/products/511/price-decision'));
+  await approve(page).click();
+  expect((await sent).postDataJSON()).toEqual({ price: 262_000, affiliateFee: 65_000 });
+  await expect(page.getByTestId('price-outcome')).toContainText('Narx tasdiqlandi: 262 000 so‘m');
+  expect(db.adminProducts.find((product) => product.id === '511')!.affiliateFee).toBe(65_000);
+});
+
 test('TC4: bozor narxi — 285 000 qimmat (134 369), «Optovik bilan kelishish» → rad etish; 299 000 mos', async ({ page }) => {
   await openPrices(page);
   await expect(decision(page)).toContainText('Bozor narxi kiritilmagan');

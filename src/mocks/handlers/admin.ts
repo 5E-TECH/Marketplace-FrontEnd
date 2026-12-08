@@ -520,6 +520,8 @@ export const adminHandlers = [
     if (!product) return fail(404, 'NOT_FOUND', 'Mahsulot topilmadi');
     const body = (await request.json().catch(() => ({}))) as { price?: number; affiliateFee?: number; reason?: string };
     if (!Number.isInteger(body.price) || (body.affiliateFee !== undefined && !Number.isInteger(body.affiliateFee))) return fail(400, 'VALIDATION_ERROR', 'Narx va haq butun so‘mda');
+    // Backenddagidek (pricing.service.ts `decide`): haq so'rovda ham, mahsulotda ham yo'q bo'lsa — 400.
+    if ((body.affiliateFee ?? product.affiliateFee) == null) return fail(400, 'VALIDATION_ERROR', 'Sotuvchi haqi kiritilmagan (mahsulotda ham yo‘q)');
     const pricing = mockPricing(product, { price: body.price, affiliateFee: body.affiliateFee }, layerOf(product));
     const status = pricing.evaluation?.status ?? 'GREEN';
     const reason = body.reason?.trim() || null;
