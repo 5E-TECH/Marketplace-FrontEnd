@@ -43,6 +43,13 @@ describe('buildLeadsCsv (hujjat-statistika-csv, 2-fayl; FE-06 TC2)', () => {
     expect(maskPhone(null)).toBe('');
   });
 
+  it('tekshiruvdagi lid: backend raqamsiz `****` beradi — katakda `****` (bo‘sh emas)', () => {
+    const { csv } = buildLeadsCsv([lead({ phoneLast4: '****', status: 'NEW' })], ['lead', 'customer'], period, t);
+    expect(lines(csv)[1]).toBe('L-1272;****');
+    expect(maskPhone('****')).toBe('****');
+    expect(maskPhone('   ')).toBe('');
+  });
+
   it('haqiqiy backend: lid `id` raqam («6») — faylda «L-6»', () => {
     const { csv } = buildLeadsCsv([lead({ id: '6', orderStatus: 'REMITTED', status: 'CONFIRMED', commission: 30000, commissionState: 'AVAILABLE' })], ['lead', 'order', 'commission'], period, t);
     expect(lines(csv)[1]).toBe('L-6;Pul o‘tkazildi;30000;Mavjud');

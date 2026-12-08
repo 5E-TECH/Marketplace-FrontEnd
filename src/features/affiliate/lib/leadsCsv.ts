@@ -19,10 +19,12 @@ export const DEFAULT_LEAD_CSV_COLUMNS: readonly LeadCsvColumn[] = LEAD_CSV_COLUM
 /**
  * Raqam faqat oxirgi 4 raqam bilan. Server allaqachon `****4567` beradi; boshqa shaklda kelsa
  * ham (masalan, to'liq raqam) faylga faqat oxirgi 4 raqam tushadi — to'liq raqam hech qayerda yo'q.
+ * Raqamsiz yashirin qiymat (tekshiruvdagi lidga backend `****` beradi) — `****`, bo'sh katak emas.
  */
 export function maskPhone(value: string | null | undefined): string {
   const digits = (value ?? '').replace(/\D/g, '');
-  return digits ? `****${digits.slice(-4)}` : '';
+  if (digits) return `****${digits.slice(-4)}`;
+  return value?.trim() ? '****' : '';
 }
 
 /** «2027-01-14T08:20:00Z» → «14.01.2027 13:20» (Toshkent vaqti). */
