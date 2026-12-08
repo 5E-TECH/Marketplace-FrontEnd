@@ -744,8 +744,9 @@ export const operatorHandlers = [
   http.get(`${API}/operator/stats`, ({ request, cookies }) => {
     const { denied } = guard(request, cookies);
     if (denied) return denied;
-    // Foizlar backenddagidek 0–100 (lead-service offer-math.ts; OpenAPI misoli approveRate 41). BE-45: `upsellRate` — qo'shimcha tovarli tasdiqlar / tasdiqlar.
-    const stats: Schemas['OperatorStatsDto'] = { attempts: 38, confirmed: 9, approveRate: 41, saleRate: 72, firstCallMedianMinutes: 4, upsellRate: 15 };
+    // Foizlar backenddagidek 0–100 (lead-service offer-math.ts; OpenAPI misoli approveRate 41). BE-45: `upsellRate` — qo'shimcha tovarli tasdiqlar / tasdiqlar;
+    // `upsellBonus*` — upsell bonusi (so'm, soni, qaytarish sababli bekor qilingani), OpenAPI misolidagidek.
+    const stats: Schemas['OperatorStatsDto'] = { attempts: 38, confirmed: 9, approveRate: 41, saleRate: 72, firstCallMedianMinutes: 4, upsellRate: 15, upsellBonus: 20_000, upsellBonusCount: 2, upsellBonusCancelled: 0 };
     return ok(stats);
   }),
 ];

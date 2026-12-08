@@ -3957,6 +3957,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wholesaler/contract/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Elektron komissiya shartnomasini kabinetda imzolash (FE-23 §3)
+         * @description Admin kiritgan (qog‘oz shartnomali) optovik birinchi kirganda yoki yangi versiya e’lon qilingach: joriy shartnoma va rozilik versiyasi qabul qilinadi (`contractVersion`, `contractAcceptedAt`). Qog‘oz shartnomasi (raqam va sana) bo‘lmasa — `contractNumber = OPT-E-<id>`, `contractDate` = bugun; bo‘lsa — o‘zgarmaydi. Audit `wholesaler.contract.accept`.
+         */
+        post: operations["WholesalerCabinetController_acceptContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/wholesaler/contract/link": {
         parameters: {
             query?: never;
@@ -4064,6 +4084,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/wholesaler/products/pricing-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Taklif formasida narx hisobi — mahsulot yaratilmasdan (FE-23 §5)
+         * @description Bazaviy narx, og‘irlik va kategoriya (narx siyosati qatlami) bo‘yicha o‘sha kalkulyator: tavsiya narx, chegaralar, taqsimot va yetkazish rejimi (`calculation.deliveryMode`). Javob `/{id}/pricing` shaklida, `productId: null`.
+         */
+        get: operations["WholesalerProductsController_pricingPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/wholesaler/products/{id}": {
         parameters: {
             query?: never;
@@ -4127,6 +4167,50 @@ export interface paths {
         get: operations["WholesalerShipmentsController_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Jo‘natilmagan arizani tahrirlash (FE-23 §6.3)
+         * @description Faqat `DECLARED`: kelish sanasi, izoh va qatorlar (to‘liq ro‘yxat o‘rniga qo‘yiladi); qoidalar e’lon bilan bir xil. Boshqa holat — 409.
+         */
+        patch: operations["WholesalerShipmentsController_update"];
+        trace?: never;
+    };
+    "/api/v1/wholesaler/shipments/{id}/in-transit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * «Jo‘natdim» — postavka «Yo‘lda» (FE-23 §6.1)
+         * @description `DECLARED` → `IN_TRANSIT` (kim va qachon yoziladi); takror bosish xavfsiz. Boshqa holat — 409.
+         */
+        post: operations["WholesalerShipmentsController_inTransit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wholesaler/shipments/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Qabulgacha bekor qilish (FE-23 §6.2)
+         * @description `DECLARED` yoki `IN_TRANSIT` → `CANCELLED`, sabab majburiy; takror — o‘sha natija. Qabul qilingan — 409.
+         */
+        post: operations["WholesalerShipmentsController_cancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4560,6 +4644,27 @@ export interface paths {
         /** Mening statistikam (OPR-7) */
         get: operations["OperatorLeadsController_stats"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/operator-bonus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Upsell bonusi sozlamasi (BE-45) */
+        get: operations["AdminOperatorBonusController_get"];
+        /**
+         * Upsell bonusi summasini o‘zgartirish (BE-45)
+         * @description Yangi summa keyin yetkazilgan buyurtmalarga qo‘llanadi; avval yozilgan bonuslar o‘z summasi bilan qoladi. Audit: `operator-bonus.settings`.
+         */
+        put: operations["AdminOperatorBonusController_update"];
         post?: never;
         delete?: never;
         options?: never;
@@ -8193,6 +8298,16 @@ export interface components {
             productId: string;
             /** @example 100 */
             quantity: number;
+            /**
+             * @description BE-25 (FE-23 §6.4, OMB-3): partiya — e’londa (muddati kuzatiladigan tovar); qabulda omborchi tuzatadi
+             * @example P-2026-12
+             */
+            batch?: string;
+            /**
+             * @description Yaroqlilik muddati — e’londa; qabulda omborchi boshqasini kiritmasa partiyaga shu yoziladi
+             * @example 2027-06-30
+             */
+            expiryDate?: string;
         };
         DeclareInboundDto: {
             /**
@@ -8256,7 +8371,7 @@ export interface components {
              * @example DISCREPANCY
              * @enum {string}
              */
-            status: "DECLARED" | "IN_TRANSIT" | "RECEIVED" | "DISCREPANCY";
+            status: "DECLARED" | "IN_TRANSIT" | "RECEIVED" | "DISCREPANCY" | "CANCELLED";
             /** @example 2026-12-01 */
             expectedAt: string;
             /** @example Haftalik postavka */
@@ -8282,6 +8397,34 @@ export interface components {
             receivedAt?: string | null;
             /** @example 2 dona qadog‘i yirtilgan */
             receiveComment?: string | null;
+            /**
+             * Format: date-time
+             * @description BE-25 (FE-23 §6.6): «Yo‘lda» belgilangan payt («Jo‘natdim» yoki ombor)
+             * @example 2026-11-30T09:15:00.000Z
+             */
+            inTransitAt?: string | null;
+            /** @example 41 */
+            inTransitBy?: string | null;
+            /**
+             * @description Kim belgiladi: optovikning o‘zi yoki xodim
+             * @example WHOLESALER
+             * @enum {string|null}
+             */
+            inTransitByRole?: "AFFILIATE" | "WHOLESALER" | "OPERATOR_LEAD" | "SUPERVISOR" | "WAREHOUSE" | "FINANCE" | "ADMIN" | "SUPERADMIN" | null;
+            /**
+             * @description Faqat xodimlar panelida
+             * @example Nodira K.
+             */
+            inTransitByName?: string | null;
+            /**
+             * Format: date-time
+             * @description BE-25 (FE-23 §6.2): bekor qilingan payt
+             */
+            cancelledAt?: string | null;
+            /** @example 41 */
+            cancelledBy?: string | null;
+            /** @example Mahsulot ishlab chiqaruvchida tugadi */
+            cancelReason?: string | null;
             items: components["schemas"]["InboundShipmentItemDto"][];
             /**
              * Format: date-time
@@ -10935,6 +11078,12 @@ export interface components {
             stockTotals: components["schemas"]["WholesalerStockTotalsDto"];
             money: components["schemas"]["WholesalerMoneyDto"];
         };
+        AcceptWholesalerContractDto: {
+            /** @example 1.0 */
+            contractVersion: string;
+            /** @example 1.0 */
+            consentVersion: string;
+        };
         PrivateUploadPolicyDto: {
             /** @enum {string} */
             kind: "KYC" | "CERTIFICATE";
@@ -11060,6 +11209,20 @@ export interface components {
             /** @example Haftalik postavka */
             note?: string;
             items: components["schemas"]["DeclareInboundItemDto"][];
+        };
+        WholesalerShipmentUpdateDto: {
+            /**
+             * @description Kutilgan kelish sanasi
+             * @example 2026-12-01
+             */
+            expectedAt: string;
+            /** @example Haftalik postavka */
+            note?: string;
+            items: components["schemas"]["DeclareInboundItemDto"][];
+        };
+        WholesalerShipmentCancelDto: {
+            /** @example Mahsulot ishlab chiqaruvchida tugadi */
+            reason: string;
         };
         ReviewWholesalerDto: {
             /**
@@ -11828,6 +11991,36 @@ export interface components {
              * @example 15
              */
             upsellRate: number | null;
+            /**
+             * @description BE-45 TC6: upsell bonusi, so‘m — shu davrda mijoz olgan qo‘shimcha tovarlar uchun yozilganlar (har tovarga bitta, summa sozlamadan) minus shu davrda qaytarish sababli bekor qilinganlar. O‘tgan davr keyin o‘zgarmaydi — qaytarish qaytarilgan davrda ayiriladi (manfiy bo‘lishi mumkin). Ish haqi bilan to‘lanadi (TZ 2.5)
+             * @example 20000
+             */
+            upsellBonus: number;
+            /**
+             * @description Shu davrda bonus yozilgan tovarlar soni minus bekor qilinganlari
+             * @example 2
+             */
+            upsellBonusCount: number;
+            /**
+             * @description Shu davrda qaytarish sababli bekor qilingan bonuslar, so‘m (`upsellBonus` dan ayirilgan)
+             * @example 0
+             */
+            upsellBonusCancelled: number;
+        };
+        OperatorBonusSettingsDto: {
+            /** @example 10000 */
+            upsellBonus: number;
+            /** @example 17 */
+            updatedBy: string | null;
+            /** @example 2026-11-28T09:00:00.000Z */
+            updatedAt: string | null;
+        };
+        UpdateOperatorBonusSettingsDto: {
+            /**
+             * @description Har qo‘shilgan boshqa tovar uchun operatorga bonus, so‘m; 0 — bonus hisoblanmaydi. Mijoz tovarni olganda, shu paytdagi summa bilan yoziladi (keyin o‘zgartirilsa eski bonuslar o‘zgarmaydi). Ish haqi bilan to‘lanadi (TZ 2.5)
+             * @example 10000
+             */
+            upsellBonus: number;
         };
         LeadCallDto: {
             /** @example 501 */
@@ -17583,7 +17776,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Bir yoki bir nechta holat: `status=DECLARED,IN_TRANSIT` yoki takroriy parametr */
-                status?: ("DECLARED" | "IN_TRANSIT" | "RECEIVED" | "DISCREPANCY")[];
+                status?: ("DECLARED" | "IN_TRANSIT" | "RECEIVED" | "DISCREPANCY" | "CANCELLED")[];
                 /** @description Postavka raqami (`PS-000014` yoki 14), mahsulot nomi, SKU, shtrix-kod yoki optovik nomi (BE-25) */
                 search?: string;
                 /** @description Kutilgan kelish sanasi, dan (BE-25) */
@@ -20610,6 +20803,43 @@ export interface operations {
             };
         };
     };
+    WholesalerCabinetController_acceptContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptWholesalerContractDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholesalerProfileDto"];
+                };
+            };
+            /** @description Versiya joriy emas — `OFFER_NOT_ACCEPTED` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Optovik rad etilgan yoki to‘xtatilgan (`REJECTED`, `SUSPENDED`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WholesalerCabinetController_contractLink: {
         parameters: {
             query?: never;
@@ -20830,6 +21060,39 @@ export interface operations {
             };
         };
     };
+    WholesalerProductsController_pricingPreview: {
+        parameters: {
+            query: {
+                /** @description Bazaviy narx, so‘m */
+                basePrice: number;
+                /** @description Og‘irlik, gramm */
+                weightGrams: number;
+                /** @description Kategoriya — narx siyosati qatlami (berilmasa — global) */
+                categoryId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description basePrice yoki weightGrams musbat butun emas, kategoriya topilmadi */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WholesalerProductsController_get: {
         parameters: {
             query?: never;
@@ -20908,7 +21171,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Bir yoki bir nechta holat: `status=DECLARED,IN_TRANSIT` yoki takroriy parametr */
-                status?: ("DECLARED" | "IN_TRANSIT" | "RECEIVED" | "DISCREPANCY")[];
+                status?: ("DECLARED" | "IN_TRANSIT" | "RECEIVED" | "DISCREPANCY" | "CANCELLED")[];
                 /** @description Postavka raqami (`PS-000014` yoki 14), mahsulot nomi, SKU, shtrix-kod yoki optovik nomi (BE-25) */
                 search?: string;
                 /** @description Kutilgan kelish sanasi, dan (BE-25) */
@@ -20988,6 +21251,112 @@ export interface operations {
             };
             /** @description Boshqa optovik postavkasi */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WholesalerShipmentsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WholesalerShipmentUpdateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboundShipmentDto"];
+                };
+            };
+            /** @description Kelish sanasi o‘tgan, mahsulot tasdiqlanmagan yoki qatorlar noto‘g‘ri */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ariza jo‘natilgan yoki yopilgan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WholesalerShipmentsController_inTransit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboundShipmentDto"];
+                };
+            };
+            /** @description Postavka qabul qilingan yoki bekor */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WholesalerShipmentsController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WholesalerShipmentCancelDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboundShipmentDto"];
+                };
+            };
+            /** @description Sabab yo‘q */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Postavka qabul qilingan */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -21665,6 +22034,55 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OperatorStatsDto"];
                 };
+            };
+        };
+    };
+    AdminOperatorBonusController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorBonusSettingsDto"];
+                };
+            };
+        };
+    };
+    AdminOperatorBonusController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOperatorBonusSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorBonusSettingsDto"];
+                };
+            };
+            /** @description Summa noto‘g‘ri */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
