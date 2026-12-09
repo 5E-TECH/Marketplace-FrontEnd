@@ -23,10 +23,22 @@ export interface SoftphoneModel {
   /** Aloqa uzilgan vaqt — «Uzildi 00:08». */
   linkChangedAt: number;
   muted: boolean;
+  /** Suhbat davom etmoqda (lid kartasi aytadi) — «Ovoz sozlamasi»da qurilma almashtirilmaydi (27-kadr). */
+  inCall: boolean;
+  /** Stol telefonining ichki raqami (softfon sozlamasidan; bo'lmasa null). */
+  extension: string | null;
   dialog: SoftphoneDialog;
   setPrefs: (prefs: SoftphonePrefs) => void;
   setMuted: (muted: boolean) => void;
   openDialog: (dialog: SoftphoneDialog) => void;
+  setInCall: (value: boolean) => void;
+  /**
+   * Mikrofon ruxsati hali so'ralmagan: avval tushuntirish oynasi (umumiy-qurilma-ruxsatlari 1), «Davom etish» — brauzer
+   * so'rovi; ruxsat berilsa `then` (masalan, «Keyingi lid») davom etadi. So'rov faqat operator amali bilan.
+   */
+  askMic: (then?: () => void) => void;
+  /** «Davom etish»: brauzer oynasi ochiladi. */
+  allowMic: () => Promise<void>;
   reconnect: () => void;
   /** «Qo'ng'iroq qilish» bosilganda: softfon keyingi kiruvchi chaqiruvga o'zi javob beradi. */
   expectCall: () => void;

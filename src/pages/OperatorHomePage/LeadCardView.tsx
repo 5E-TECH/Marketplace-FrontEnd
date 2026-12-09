@@ -5,12 +5,15 @@ import { clock, dayLabel, mmss, outcomeLabel, rejectLabel, sourceMark, statusLab
 import { CALLBACK_GRACE_MINUTES, isNoAnswer, leadKind, scriptSteps } from '../../features/operator/lib/leadRules';
 import { useNow } from '../../shared/lib/useNow';
 import type { LeadAddressChange, LeadCard, LeadHistoryEntry } from '../../features/operator/model/operatorTypes';
+import type { LeadCallModel } from '../../features/operator/model/useLeadCall';
 import type { TranslationKey } from '../../shared/i18n/translations';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import styles from './OperatorWorkspace.module.css';
 import { Badge } from '../../shared/ui/Badge/Badge';
 import { StatusBadge } from '../../shared/ui/StatusBadge/StatusBadge';
 import { leadNumber } from '../../shared/lib/leadNumber';
+import { AttemptRecording, NoticeSkippedBanner } from './CallInfo';
+import { liveAttemptText, liveHistoryText, noticeSkipped } from './callText';
 
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -27,6 +30,11 @@ interface LeadCardViewProps {
   card: LeadCard;
   onProductInfo: () => void;
   onHelp: () => void;
+  /**
+   * Telefoniya ulangan (FE-10): joriy qo'ng'iroq — «Urinishlar»da hali saqlanmagan qator, lid tarixida «Qo'ng'iroq — tizim
+   * orqali…», ogohlantirish eshittirilmasa sariq xabar (11-kadr). Yo'q bo'lsa — FE-08 ko'rinishi.
+   */
+  call?: LeadCallModel | null;
 }
 
 /**
@@ -35,7 +43,7 @@ interface LeadCardViewProps {
  * rejimi bilan, suhbat skripti, oldingi lidlar, urinishlar va tarix (manzil tuzatishi — eski va yangi qiymat,
  * FE-09 TC5). S1/S3 varianti operatorga ko'rsatilmaydi (ko'r sinov).
  */
-export function LeadCardView({ card, onProductInfo, onHelp }: LeadCardViewProps) {
+export function LeadCardView({ card, onProductInfo, onHelp, call = null }: LeadCardViewProps) {
   const { t } = useTranslation();
   const now = useNow();
   const [previousOpen, setPreviousOpen] = useState(true);
@@ -52,6 +60,8 @@ export function LeadCardView({ card, onProductInfo, onHelp }: LeadCardViewProps)
   const history = card.history.filter((entry) => !entry.changes || entry.changes.length > 0);
   const whereChanged = card.history.some((entry) => entry.changes?.some((change) => change.field === 'whereDeliver'));
   const addressText = card.address ? [card.address.regionName, card.address.districtName, card.address.addressLine].join(', ') : null;
+  // Joriy qo'ng'iroq natijasi hali saqlanmagan: urinish va tarix qatori ekranda (backend natija bilan yozadi).
+  const live = call?.call ? { attempt: liveAttemptText(call, t), history: liveHistoryText(call, t), at: call.call.requestedAt, operator: call.call.operatorName } : null;
 
   return (
     <section className={`${styles.panel} ${styles.card}`} aria-labelledby="lead-card-title" data-testid="lead-card">
@@ -103,6 +113,7 @@ export function LeadCardView({ card, onProductInfo, onHelp }: LeadCardViewProps)
         </div>
       </div>
 
+      {noticeSkipped(call?.call) ? <NoticeSkippedBanner /> : null}
       {kind === 'scheduled' && scheduledAt ? (
         <div className={styles.notice}>
           <CalendarClock aria-hidden />
@@ -178,6 +189,7 @@ export function LeadCardView({ card, onProductInfo, onHelp }: LeadCardViewProps)
         ) : (
           <p className={styles.emptyBox}>{t('opw.scriptEmpty')}</p>
         )}
+        {call && !noticeSkipped(call.call) ? <p className={styles.note}>{t('osp.scriptNote')}</p> : null}
       </div>
 
       <div className={styles.collapsibles}>
@@ -213,7 +225,7 @@ export function LeadCardView({ card, onProductInfo, onHelp }: LeadCardViewProps)
           </button>
           {attemptsOpen ? (
             <div className={styles.attempts}>
-              {card.attempts.length ? (
+              {card.attempts.length || live?.attempt ? (
                 <div className={styles.rows}>
                   {card.attempts.map((attempt, index) => (
                     <div key={`${attempt.at}-${index}`} className={styles.row}>
@@ -222,9 +234,18 @@ export function LeadCardView({ card, onProductInfo, onHelp }: LeadCardViewProps)
                       <span className={styles.rowGrow}>{attempt.operatorName}</span>
                       <span className={styles.rowTail}>
                         <span className={styles.rowTailText}>{outcomeLabel(attempt.outcome, t)}{attempt.comment ? ` · «${attempt.comment}»` : ''}</span>
+                        {attempt.call ? <AttemptRecording call={attempt.call} label={t('osp.rec.play', { n: index + 1 })} /> : null}
                       </span>
                     </div>
                   ))}
+                  {live?.attempt ? (
+                    <div className={styles.row} data-testid="live-attempt">
+                      <span className={styles.attemptNo}>{t('opw.attemptN', { n: card.attempts.length + 1 })}</span>
+                      <span className={styles.attemptTime}>{clock(live.at)}</span>
+                      <span className={styles.rowGrow}>{live.operator}</span>
+                      <span className={styles.rowTail}><span className={styles.rowTailText}>{live.attempt}</span></span>
+                    </div>
+                  ) : null}
                 </div>
               ) : (
                 <p className={styles.emptyBox}>{t('opw.attemptsEmpty')}</p>
@@ -240,7 +261,7 @@ export function LeadCardView({ card, onProductInfo, onHelp }: LeadCardViewProps)
         <ol className={styles.history}>
           {history.map((entry, index) => (
             <li key={`${entry.at}-${index}`}>
-              <span className={styles.historyRail} aria-hidden><span />{index < history.length - 1 ? <span /> : null}</span>
+              <span className={styles.historyRail} aria-hidden><span />{index < history.length - 1 || live?.history ? <span /> : null}</span>
               <span className={styles.historyBody}>
                 <span>{clock(entry.at)}</span>
                 <span>
@@ -256,6 +277,15 @@ export function LeadCardView({ card, onProductInfo, onHelp }: LeadCardViewProps)
               </span>
             </li>
           ))}
+          {live?.history ? (
+            <li data-testid="live-history">
+              <span className={styles.historyRail} aria-hidden><span /></span>
+              <span className={styles.historyBody}>
+                <span>{clock(live.at)}</span>
+                <span>{live.history}</span>
+              </span>
+            </li>
+          ) : null}
         </ol>
       </div>
     </section>

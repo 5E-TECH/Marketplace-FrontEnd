@@ -45,7 +45,7 @@ export function CallControls({ model, softphone, now, onF3 }: CallControlsProps)
       aria-label={t(bad ? 'osp.settingsBad' : 'osp.settingsOk')}
       title={t(bad ? 'osp.settingsBad' : 'osp.settingsOk')}
       data-testid="audio-settings"
-      onClick={() => softphone.openDialog(bad && browser ? 'micGuide' : 'settings')}
+      onClick={() => softphone.openDialog(bad && browser && softphone.mic.state !== 'missing' ? 'micGuide' : 'settings')}
     >
       <Headphones aria-hidden />
       <span className={styles.deviceDot} data-tone={bad ? 'danger' : undefined} aria-hidden />

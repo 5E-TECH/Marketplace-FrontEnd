@@ -9,6 +9,11 @@ import type { SoftphoneEngine, SoftphoneLink } from './engine';
 import { createSoftphoneEngine, engineSupports } from './createEngine';
 import { readSoftphonePrefs, writeSoftphonePrefs, type SoftphonePrefs } from './softphonePrefs';
 import { useMicrophone } from './useMicrophone';
+import { SoftphoneDialogs } from './ui/SoftphoneDialogs';
+import type { SoftphoneConfig } from '../model/operatorTypes';
+
+/** «sip:1003@pbx…» → «1003». */
+const extensionOf = (config: SoftphoneConfig) => /^sips?:([^@;]+)@/.exec(config.sipUri)?.[1] ?? (config.authUser || null);
 
 const isUnavailable = (error: unknown) => getApiErrorStatus(error) === 404 || getApiErrorCode(error) === 'SOFTPHONE_NOT_AVAILABLE';
 
@@ -21,6 +26,8 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
   const [prefs, setPrefsState] = useState<SoftphonePrefs>(readSoftphonePrefs);
   const [muted, setMutedState] = useState(false);
   const [dialog, setDialog] = useState<SoftphoneDialog>(null);
+  const [inCall, setInCall] = useState(false);
+  const afterMic = useRef<(() => void) | null>(null);
   const [link, setLink] = useState<{ value: SoftphoneLink; at: number }>({ value: 'off', at: 0 });
   const engineRef = useRef<SoftphoneEngine | null>(null);
 
@@ -85,6 +92,18 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
     setMutedState(value);
     engineRef.current?.setMuted(value);
   }, []);
+  const askMic = useCallback((then?: () => void) => {
+    afterMic.current = then ?? null;
+    setDialog('micAsk');
+  }, []);
+  const requestMic = mic.request;
+  const allowMic = useCallback(async () => {
+    setDialog(null);
+    const state = await requestMic();
+    const then = afterMic.current;
+    afterMic.current = null;
+    if (state === 'granted') then?.();
+  }, [requestMic]);
   const reconnect = useCallback(() => engineRef.current?.reconnect(), []);
   const expectCall = useCallback(() => engineRef.current?.expectCall(), []);
   const hangupMedia = useCallback(() => {
@@ -102,14 +121,24 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
     link: usesBrowser ? (ready ? link.value : 'off') : 'off',
     linkChangedAt: link.at,
     muted,
+    inCall,
+    extension: config.data ? extensionOf(config.data) : null,
     dialog,
     setPrefs,
     setMuted,
     openDialog: setDialog,
+    setInCall,
+    askMic,
+    allowMic,
     reconnect,
     expectCall,
     hangupMedia,
-  }), [device, dialog, enabled, expectCall, hangupMedia, link, mic, micBlocked, muted, prefs, ready, reconnect, setMuted, setPrefs, softphoneAvailable, usesBrowser]);
+  }), [allowMic, askMic, config.data, device, dialog, enabled, expectCall, hangupMedia, inCall, link, mic, micBlocked, muted, prefs, ready, reconnect, setMuted, setPrefs, softphoneAvailable, usesBrowser]);
 
-  return <SoftphoneContext value={value}>{children}</SoftphoneContext>;
+  return (
+    <SoftphoneContext value={value}>
+      {children}
+      {enabled ? <SoftphoneDialogs /> : null}
+    </SoftphoneContext>
+  );
 }

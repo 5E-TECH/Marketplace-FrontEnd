@@ -5,7 +5,7 @@ import { CircleCheck, CircleX, LoaderCircle, RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { LeadAddressInput } from '../../features/operator/api/operatorApi';
 import { operatorKeys, useLeadProductQuery, useLeadQuoteQuery } from '../../features/operator/api/operatorQueries';
-import { isCallLive } from '../../features/operator/lib/callRules';
+import { callClock, isCallLive } from '../../features/operator/lib/callRules';
 import { isLineFailure, useLeadCall } from '../../features/operator/model/useLeadCall';
 import { callAction } from '../../features/operator/softphone/callAction';
 import { useOptionalSoftphone } from '../../features/operator/softphone/softphoneContext';
@@ -18,6 +18,7 @@ import type { TranslationKey } from '../../shared/i18n/translations';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { useNow } from '../../shared/lib/useNow';
 import { CallControls, SystemResult } from './CallControls';
+import { CallSection, LinkLostBanner } from './CallInfo';
 import { LeadCardView } from './LeadCardView';
 import { OrderDoneCard } from './OrderDoneCard';
 import { OrderForm, type OrderAlert, type OrderDraft, type OrderFieldErrors } from './OrderForm';
@@ -119,10 +120,15 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
     if (!softphone || !showCall) return;
     const action = callAction(call, softphone);
     if (action === 'start') {
-      notification.destroy('call-failed');
-      failedToast.current = null;
-      softphone.expectCall();
-      call.start();
+      const begin = () => {
+        notification.destroy('call-failed');
+        failedToast.current = null;
+        softphone.expectCall();
+        call.start();
+      };
+      // Brauzer softfoni, ruxsat hali so'ralmagan — avval tushuntirish oynasi (so'rov faqat operator amali bilan).
+      if (softphone.device === 'BROWSER' && softphone.mic.state === 'prompt') softphone.askMic(begin);
+      else begin();
     } else if (action === 'hangup') {
       call.hangup();
       softphone.hangupMedia();
@@ -138,6 +144,17 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
     callRef.current = null;
     detectedRef.current = null;
   }, [callRef, detectedRef]);
+  // Suhbat paytida «Ovoz sozlamasi»da qurilma almashtirilmaydi (27-kadr).
+  const live = isCallLive(call.call);
+  const setInCall = softphone?.setInCall;
+  useEffect(() => {
+    setInCall?.(live);
+    return () => setInCall?.(false);
+  }, [live, setInCall]);
+  // «Suhbat 01:12 da to'xtadi» (16-kadr): aloqa uzilgan paytdagi suhbat vaqti.
+  const answeredAt = call.call?.answeredAt ? Date.parse(call.call.answeredAt) : null;
+  const lostAt = softphone?.link === 'reconnecting' ? softphone.linkChangedAt : null;
+  const stoppedAt = lostAt !== null && answeredAt !== null && live ? callClock(Math.max(0, Math.round((lostAt - answeredAt) / 1000))) : null;
   const original = useMemo(() => (card.address ? addressFromLead(card.address) : null), [card.address]);
   const originalWhere = card.address?.whereDeliver ?? null;
   const [order, setOrder] = useState<OrderDraft>(() => ({
@@ -245,8 +262,9 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
   return (
     <div className={styles.page}>
       <div className={styles.workspace} data-active="lead">
+        {lostAt !== null ? <LinkLostBanner stoppedAt={stoppedAt} /> : null}
         {queue}
-        <LeadCardView card={card} onProductInfo={() => onProductOpen(true)} onHelp={onHelp} />
+        <LeadCardView card={card} onProductInfo={() => onProductOpen(true)} onHelp={onHelp} call={showCall ? call : null} />
         <ResultPanel
           card={card}
           selected={selected}
@@ -255,6 +273,7 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
           noAnswer={noAnswer}
           busy={saving}
           orderForm={orderForm}
+          callSection={showCall && softphone && !done ? <CallSection model={call} softphone={softphone} now={now} /> : null}
           done={done ? <OrderDoneCard done={done} /> : null}
           onChoose={onChoose}
           onNoAnswerChange={(patch) => setNoAnswer((current) => ({ ...current, ...patch }))}

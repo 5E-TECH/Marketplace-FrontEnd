@@ -1,4 +1,4 @@
-import { ChevronRight, CircleAlert, CircleX, Timer } from 'lucide-react';
+import { ChevronRight, CircleAlert, CircleX, Info, Timer, TriangleAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { OperatorLead, OperatorStats } from '../../features/operator/api/operatorApi';
 import { clock, mmss, outcomeLabel } from '../../features/operator/lib/leadFormat';
@@ -19,6 +19,10 @@ interface QueueColumnProps {
   stats: OperatorStats | undefined;
   /** «Keyingi lid» o'chiq bo'lsa sababi (kulrang, xato emas). */
   blockedReason: string | null;
+  /** Sabab rangi (FE-10 mikrofon: rad etilgan — qizil, topilmadi — sariq, so'ralmoqda — ko'k). */
+  blockedTone?: 'danger' | 'warning' | 'info';
+  /** Brauzer mikrofon ruxsatini so'ramoqda — tugmada «Kutilmoqda» (umumiy-qurilma-ruxsatlari 2). */
+  nextWaiting?: boolean;
   nextPending: boolean;
   nextFailed: boolean;
   onNext: () => void;
@@ -29,7 +33,7 @@ interface QueueColumnProps {
  * «Navbat» paneli (operator-bosh, operator-lid-kartasi): «Keyingi lid», navbat soni, bronlarim,
  * bugungi rejalashtirilgan qo'ng'iroqlar va «Bugun» — bitta panelda, dizayndagi tartibda.
  */
-export function QueueColumn({ bookings, callbacks, max, activeId, queue, stats, blockedReason, nextPending, nextFailed, onNext, onOpen }: QueueColumnProps) {
+export function QueueColumn({ bookings, callbacks, max, activeId, queue, stats, blockedReason, blockedTone, nextWaiting = false, nextPending, nextFailed, onNext, onOpen }: QueueColumnProps) {
   const { t } = useTranslation();
   const now = useNow();
   const today = tashkentDate(now);
@@ -50,13 +54,18 @@ export function QueueColumn({ bookings, callbacks, max, activeId, queue, stats, 
           aria-keyshortcuts="F2"
           title={t('opw.nextTitle', { max })}
         >
-          {nextPending ? t('opw.nextBooking') : t('opw.next')}
+          {nextWaiting ? <span className={styles.nextWaiting}><span className={styles.nextSpinner} aria-hidden />{t('osp.nextWaiting')}</span> : nextPending ? t('opw.nextBooking') : t('opw.next')}
           <kbd className={activeId || blockedReason ? styles.kbd : `${styles.kbd} ${styles.kbdOnPrimary}`}>F2</kbd>
         </button>
         {nextFailed && !nextPending ? (
           <p className={`${styles.reason} ${styles.reasonError}`}><CircleX size={14} aria-hidden />{t('opw.nextFailed')}</p>
         ) : null}
-        {blockedReason ? <p className={styles.reason} data-testid="next-reason"><CircleAlert size={14} aria-hidden />{blockedReason}</p> : null}
+        {blockedReason ? (
+          <p className={styles.reason} data-tone={blockedTone} data-testid="next-reason">
+            {blockedTone === 'danger' ? <CircleX size={14} aria-hidden /> : blockedTone === 'warning' ? <TriangleAlert size={14} aria-hidden /> : blockedTone === 'info' ? <Info size={14} aria-hidden /> : <CircleAlert size={14} aria-hidden />}
+            {blockedReason}
+          </p>
+        ) : null}
         {queue && total !== null ? (
           <div className={styles.queueInfo}>
             <p>{t('opw.queueCountLabel')} <strong>{t('opw.queueCountValue', { count: total })}</strong></p>

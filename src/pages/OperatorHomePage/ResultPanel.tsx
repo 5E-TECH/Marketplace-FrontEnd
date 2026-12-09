@@ -28,6 +28,8 @@ interface ResultPanelProps {
   orderForm: ReactNode;
   /** Buyurtma yaratilgach — butun panel o'rnida «Buyurtma yaratildi» (20-kadr). */
   done: ReactNode;
+  /** Telefoniya (FE-10): «Qo'ng'iroq» bo'limi — qurilma, yozuv, ogohlantirish (operator-softfon). */
+  callSection?: ReactNode;
   onChoose: (choice: ResultChoice) => void;
   onNoAnswerChange: (patch: Partial<NoAnswerDraft>) => void;
 }
@@ -36,7 +38,7 @@ const NO_ANSWER: readonly NoAnswerOutcome[] = ['NO_ANSWER', 'BUSY', 'PHONE_OFF']
 const MINUTE = 60_000;
 
 /** «Natija va buyurtma» paneli (operator-lid-kartasi, operator-natija): plitkalar, buyurtma formasi yoki keyingi urinish. */
-export function ResultPanel({ card, selected, telephony = false, detected = null, noAnswer, busy, orderForm, done, onChoose, onNoAnswerChange }: ResultPanelProps) {
+export function ResultPanel({ card, selected, telephony = false, detected = null, noAnswer, busy, orderForm, done, callSection = null, onChoose, onNoAnswerChange }: ResultPanelProps) {
   const { t } = useTranslation();
   const blocked = confirmBlocked(card);
 
@@ -112,6 +114,12 @@ export function ResultPanel({ card, selected, telephony = false, detected = null
           ) : null}
         </div>
       )}
+      {callSection ? (
+        <>
+          <div className={styles.divider} />
+          {callSection}
+        </>
+      ) : null}
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 /**
  * Mikrofon holati (umumiy-qurilma-ruxsatlari): `prompt` — hali so'ralmagan, `requesting` — brauzer so'ramoqda,
@@ -100,11 +100,11 @@ export function useMicrophone(active: boolean): MicrophoneModel {
     };
   }, [active, recheck]);
 
-  return {
+  return useMemo(() => ({
     state,
     inputs: devices.filter((device) => device.kind === 'audioinput'),
     outputs: devices.filter((device) => device.kind === 'audiooutput'),
     request,
     recheck,
-  };
+  }), [devices, recheck, request, state]);
 }

@@ -1,0 +1,176 @@
+/*
+ * Softfon oynalari (operator-softfon 24–28, umumiy-qurilma-ruxsatlari): o'lchamlar dizayndagi inline stillardan —
+ * radio kartalar 12/14, select 44 (radius 12), daraja 24 bo'lak × 10 px, kichik tugma 36, havola-tugma.
+ */
+.body { display: flex; flex-direction: column; gap: 18px; }
+.group { display: flex; flex-direction: column; gap: 8px; }
+.label { display: block; margin: 0 0 6px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--color-text); }
+.group > .label { margin: 0 0 6px; }
+.hint { margin: 0; font-size: 12px; line-height: 18px; color: var(--color-text-secondary); }
+
+.option {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  background: var(--color-surface);
+  cursor: pointer;
+}
+.option > input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.option:has(input:focus-visible) { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.option[data-checked] { border: 1.5px solid var(--color-action); background: var(--color-action-soft); }
+.option[data-disabled] { border: 1px solid var(--color-border); background: var(--color-sunken); cursor: not-allowed; opacity: 0.7; }
+.radio { display: block; flex: 0 0 20px; width: 20px; height: 20px; box-sizing: border-box; border: 2px solid var(--color-text-faint); border-radius: 999px; background: var(--color-surface); }
+.option[data-checked] .radio { border: 6px solid var(--color-action); }
+.optionIcon { display: block; flex: 0 0 20px; width: 20px; height: 20px; }
+.optionText { display: flex; flex-direction: column; min-width: 0; }
+.optionText > span:first-child { font-size: 14px; line-height: 20px; font-weight: 600; }
+.optionText > span:last-child { font-size: 12px; line-height: 18px; color: var(--color-text-secondary); }
+
+.micBlock { display: flex; flex-direction: column; gap: 10px; }
+.select { position: relative; }
+.select > select {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0 34px 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-text-faint);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 22px;
+  cursor: pointer;
+}
+.select > select:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.select > select:disabled { border-color: var(--color-border-strong); background: var(--color-sunken); color: var(--color-text-secondary); cursor: not-allowed; }
+.select > svg { position: absolute; top: 50%; right: 12px; width: 16px; height: 16px; transform: translateY(-50%); color: var(--color-text-secondary); pointer-events: none; }
+
+.levelBlock { display: flex; flex-direction: column; gap: 6px; }
+.meter { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 3px; width: 100%; }
+.meter > span { display: block; height: 10px; border-radius: 2px; background: var(--color-border); }
+.meter > span[data-on] { background: var(--color-success); }
+.levelHint { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.status { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; color: var(--color-text); }
+.status > strong { font-weight: 600; }
+.status > svg { flex: 0 0 16px; width: 16px; height: 16px; color: var(--color-action); }
+.recDot { display: block; flex: 0 0 8px; width: 8px; height: 8px; border-radius: 999px; background: var(--color-danger); }
+
+.small {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.small:hover:not(:disabled) { border-color: var(--color-border-hover); }
+.small:disabled { opacity: 0.45; cursor: not-allowed; }
+.small > svg, .link > svg, .save > svg { display: block; flex: 0 0 16px; width: 16px; height: 16px; }
+
+.alert { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; box-sizing: border-box; border-radius: 12px; background: var(--color-warning-soft); }
+.alert > svg { display: block; flex: 0 0 20px; width: 20px; height: 20px; margin-top: 1px; color: var(--color-warning); }
+.alert > div { flex: 1 1 auto; min-width: 0; }
+.alert p { margin: 2px 0 0; font-size: 14px; line-height: 21px; color: var(--color-text); }
+.alert p:first-child { margin: 0; line-height: 20px; font-weight: 700; color: var(--color-warning); }
+.alertActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: end; }
+.volume { display: flex; align-items: center; gap: 10px; height: 44px; }
+.volume > svg { display: block; flex: 0 0 18px; width: 18px; height: 18px; color: var(--color-text-secondary); }
+.volume > input { display: block; flex: 1 1 auto; min-width: 0; height: 24px; margin: 0; accent-color: var(--color-action); }
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  margin: 0;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-action);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.link:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+
+/* Asosiy tugma (oyna pastida) — Ctrl+Enter belgisisiz. */
+.save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  margin: 0;
+  padding: 0 18px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 12px;
+  background: var(--color-action);
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.save:hover:not(:disabled) { background: var(--color-action-hover); }
+.save:disabled { opacity: 0.45; cursor: not-allowed; }
+.save:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+
+/* Yo'riqnoma (28): brauzer manzil qatori namunasi, raqamli qadamlar, maslahat qutisi. */
+.guide { display: flex; flex-direction: column; gap: 16px; }
+.browserMock { padding: 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-sunken); }
+.address { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 999px; background: var(--color-surface); font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.address > span:first-child { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px; background: var(--color-action-soft); color: var(--color-action); box-shadow: 0 0 0 3px rgba(43, 80, 216, 0.28); }
+.address svg { width: 14px; height: 14px; }
+.popup { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 240px; max-width: 100%; margin: 8px 0 0 6px; padding: 10px 12px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); box-shadow: 0 16px 40px rgba(16, 23, 51, 0.16), 0 2px 6px rgba(16, 23, 51, 0.06); font-size: 13px; line-height: 18px; }
+.popup > span:first-child { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.popup > span:last-child { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; box-sizing: border-box; border-radius: 8px; background: var(--color-action-soft); color: var(--color-action); font-weight: 600; }
+.popup svg { width: 14px; height: 14px; }
+.steps { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.steps > li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 8px; align-items: start; }
+.steps > li > span:first-child { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px; background: var(--color-nav); color: #fff; font-size: 12px; line-height: 16px; font-weight: 700; }
+.steps > li > span:last-child { font-size: 14px; line-height: 22px; }
+.tips { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--color-sunken); font-size: 13px; line-height: 19px; }
+.tips > span { display: flex; align-items: center; gap: 8px; }
+.tips svg { display: block; flex: 0 0 16px; width: 16px; height: 16px; color: var(--color-text-secondary); }
+.tips strong { font-weight: 700; }
+.still { margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--color-danger); }
+
+/* Oldindan tushuntirish (umumiy-qurilma-ruxsatlari). */
+.ask { display: flex; flex-direction: column; gap: 12px; }
+.ask > ol { margin: 0; padding: 0 0 0 20px; font-size: 14px; line-height: 22px; color: var(--color-text); }
+.ask > p { margin: 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+
+@media (max-width: 767.98px) {
+  .pair { grid-template-columns: minmax(0, 1fr); }
+}

@@ -76,6 +76,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* «Softfon: ulangan / uzildi / xato» (operator-softfon, umumiy-qurilma-ruxsatlari): 8 px nuqta. */
+.softphone { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.softphoneDot { display: block; flex: 0 0 8px; width: 8px; height: 8px; border-radius: 999px; background: var(--color-text-secondary); }
+.softphone[data-status='connected'] .softphoneDot { background: var(--color-success); }
+.softphone[data-status='connecting'] .softphoneDot,
+.softphone[data-status='lost'] .softphoneDot { background: var(--color-warning); }
+.softphone[data-status='error'] .softphoneDot { background: var(--color-danger); }
+
 /* Tanaffus tasdig'i (operator-karkas 3): navbatga qaytadigan bronlar va qoladigan qo'ng'iroqlar. */
 .confirmBlock { display: flex; flex-direction: column; gap: 8px; }
 .confirmBlock + .confirmBlock { padding-top: 16px; border-top: 1px solid var(--color-border); }

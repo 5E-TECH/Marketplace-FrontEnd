@@ -9,6 +9,8 @@ import { DEFAULT_MAX_BOOKINGS, useOperatorLeadsQuery, useOperatorStateMutation, 
 import { useNow } from '../../../shared/lib/useNow';
 import { DialogCancel, DialogPrimary, Dialog } from '../../../shared/ui/Dialog/Dialog';
 import { useCallbackReminders } from './useCallbackReminders';
+import { useOptionalSoftphone } from '../softphone/softphoneContext';
+import { softphoneStatus } from '../softphone/softphoneStatus';
 import styles from './OperatorStatusBar.module.css';
 import { StatusBadge } from '../../../shared/ui/StatusBadge/StatusBadge';
 import { leadNumber } from '../../../shared/lib/leadNumber';
@@ -132,8 +134,16 @@ export function OperatorBookingsClock() {
   const now = useNow();
   useCallbackReminders(leads.data, now);
 
+  const softphone = softphoneStatus(useOptionalSoftphone());
+
   return (
     <div className={styles.meta}>
+      {softphone ? (
+        <span className={styles.softphone} data-testid="softphone-status" data-status={softphone}>
+          <span className={styles.softphoneDot} aria-hidden />
+          {t('osp.top.label')} <strong>{t(`osp.top.${softphone}`)}</strong>
+        </span>
+      ) : null}
       <span>{t('operator.bookings')} <strong data-testid="operator-bookings">{booked}/{max}</strong></span>
       <time dateTime={new Date(now).toISOString()}><strong>{tashkentClock(now)}</strong> {t('operator.clock')}</time>
     </div>
