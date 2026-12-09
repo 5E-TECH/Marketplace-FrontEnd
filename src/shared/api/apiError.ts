@@ -28,6 +28,8 @@ type ApiErrorCode =
   | 'LEAD_NOT_TRANSFERABLE'
   | 'LEAD_NOT_REJECTED'
   | 'ACTIVE_LEAD_EXISTS'
+  | 'FRAUD_INCIDENT_CLOSED'
+  | 'FRAUD_ACTION_NOT_APPLICABLE'
   // Ombor (BE-19): yig'ishda buyurtmada yo'q tovar skanerlandi.
   | 'WRONG_ITEM'
   // Telefoniya (BE-15): server qo'ng'irog'i, natija tekshiruvi (TEL-4) va yozuv; softfon — taklif (FE-10).
@@ -63,6 +65,8 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'LEAD_NOT_TRANSFERABLE',
   'LEAD_NOT_REJECTED',
   'ACTIVE_LEAD_EXISTS',
+  'FRAUD_INCIDENT_CLOSED',
+  'FRAUD_ACTION_NOT_APPLICABLE',
   'WRONG_ITEM',
   'TELEPHONY_NOT_CONFIGURED',
   'TELEPHONY_FAILED',
@@ -165,6 +169,8 @@ const CODE_MESSAGES: Record<ApiErrorCode, string> = {
   LEAD_NOT_TRANSFERABLE: 'Bu lidni o‘tkazib bo‘lmaydi: u navbatda yoki operatorda emas.',
   LEAD_NOT_REJECTED: 'Faqat «Rad etildi» holatidagi lid qayta ochiladi.',
   ACTIVE_LEAD_EXISTS: 'Shu raqam va mahsulotda faol lid bor — qayta ochib bo‘lmaydi.',
+  FRAUD_INCIDENT_CLOSED: 'Hodisa yopilgan — qaror allaqachon qabul qilingan.',
+  FRAUD_ACTION_NOT_APPLICABLE: 'Bu chora shu hodisaga mos emas.',
   WRONG_ITEM: 'Boshqa tovar skanerlandi — bu posilkada yo‘q.',
   TELEPHONY_NOT_CONFIGURED: 'Telefoniya ulanmagan. Natijani qo‘lda kiriting.',
   TELEPHONY_FAILED: 'Telefoniya qo‘ng‘iroqni boshlamadi. Qayta urinib ko‘ring.',

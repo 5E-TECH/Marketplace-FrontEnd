@@ -5,6 +5,7 @@ import {
   Building2,
   CalendarClock,
   ChartColumn,
+  ClockAlert,
   FolderTree,
   Headset,
   History,
@@ -21,6 +22,7 @@ import {
   ReceiptText,
   ScanBarcode,
   Settings,
+  ShieldAlert,
   ShoppingBag,
   Store,
   Tag,
@@ -121,6 +123,9 @@ export const cabinetGateRoutes: readonly AppRoute[] = [
 
 // Sahifasi hali qurilmagan bandlar: o'z kartasi kelganda shu yerda `load` almashtiriladi.
 const pending = () => import('../../pages/PlaceholderPage/PlaceholderPage');
+const fraud = () => import('../../pages/AdminFraudPage/AdminFraudPage');
+const feeHolds = () => import('../../pages/AdminFeeHoldsPage/AdminFeeHoldsPage');
+const settings = () => import('../../pages/AdminSettingsPage/AdminSettingsPage');
 const moderation = () => import('../../pages/AdminModerationPage/AdminModerationPage');
 const categories = () => import('../../pages/AdminCategoriesPage/AdminCategoriesPage');
 const profile = () => import('../../pages/ProfilePage/ProfilePage');
@@ -161,7 +166,11 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/supervisor/orders', load: orders, roles: ['SUPERVISOR'], label: 'nav.orders', navIcon: <ShoppingBag /> },
   { path: '/supervisor/orders/:orderId', load: order, roles: ['SUPERVISOR'], label: 'nav.orders', section: '/supervisor/orders' },
   { path: '/supervisor/operators', load: () => import('../../pages/SupervisorOperatorsPage/SupervisorOperatorsPage'), roles: ['SUPERVISOR'], label: 'nav.operators', navIcon: <Headset /> },
+  // Operator profili (FE-21, nazoratchi-operator-profili): «Operatorlar» ichki sahifasi.
+  { path: '/supervisor/operators/:operatorId', load: () => import('../../pages/SupervisorOperatorProfilePage/SupervisorOperatorProfilePage'), roles: ['SUPERVISOR'], label: 'nav.operators', section: '/supervisor/operators' },
   { path: '/supervisor/recordings', load: () => import('../../pages/SupervisorRecordingsPage/SupervisorRecordingsPage'), roles: ['SUPERVISOR'], label: 'nav.callRecordings', navIcon: <AudioLines /> },
+  // Qizil ro'yxat va qayta taqsimlash (FE-21, nazoratchi-qizil).
+  { path: '/supervisor/red-list', load: () => import('../../pages/SupervisorRedListPage/SupervisorRedListPage'), roles: ['SUPERVISOR'], label: 'staff.menuItem.redList', navIcon: <ClockAlert /> },
 
   // ── Omborchi (2.6) ─────────────────────────────────────────────────────────
   // «Bugun» (ombor-bugun, karkas: yangi band, bosqich «? [taklif]») — menyuda birinchi; bosh sahifa o'zgarmaydi (Qabul).
@@ -225,6 +234,12 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/admin/wholesalers/:wholesalerId', load: () => import('../../pages/AdminWholesalerPage/AdminWholesalerPage'), roles: ADMIN_ROLES, label: 'nav.wholesalers', section: '/admin/wholesalers' },
   { path: '/admin/wholesalers/:wholesalerId/edit', load: () => import('../../pages/AdminWholesalerFormPage/AdminWholesalerFormPage'), roles: ADMIN_ROLES, label: 'whf.editTitle', section: '/admin/wholesalers' },
   { path: '/admin/wholesalers/shipments/:shipmentId', load: () => import('../../pages/AdminShipmentPage/AdminShipmentPage'), roles: ADMIN_ROLES, label: 'nav.wholesalers', section: '/admin/wholesalers' },
+  // Firibgarlik markazi (FE-21, admin-firibgarlik): hodisalar, dalil, qaror, choralar tarixi; telefonda hodisa — ichki sahifa.
+  { path: '/admin/fraud', load: fraud, roles: ADMIN_ROLES, label: 'staff.menuItem.fraud', navIcon: <ShieldAlert />, navGroup: 'navGroup.control' },
+  { path: '/admin/fraud/incidents/:incidentId', load: fraud, roles: ADMIN_ROLES, label: 'staff.menuItem.fraud', section: '/admin/fraud' },
+  // Ushlab turilgan haqlar (FE-21, admin-ushlangan-haqlar); telefonda tafsilot — ichki sahifa.
+  { path: '/admin/fraud/fees', load: feeHolds, roles: ADMIN_ROLES, label: 'staff.menuItem.fraud', section: '/admin/fraud' },
+  { path: '/admin/fraud/fees/:leadId', load: feeHolds, roles: ADMIN_ROLES, label: 'staff.menuItem.fraud', section: '/admin/fraud' },
   { path: '/admin/recordings', load: pending, roles: ADMIN_ROLES, label: 'nav.callRecordings', navIcon: <AudioLines />, navGroup: 'navGroup.control' },
   { path: '/admin/audit-logs', load: () => import('../../pages/AdminAuditPage/AdminAuditPage'), roles: ADMIN_ROLES, label: 'nav.auditJournal', navIcon: <History />, navGroup: 'navGroup.control' },
   { path: '/admin/users', load: users, roles: ADMIN_ROLES, label: 'adminNav.users', navIcon: <Users />, navGroup: 'navGroup.system' },
@@ -232,7 +247,9 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/admin/users/new', load: users, roles: ADMIN_ROLES, label: 'adminNav.users', section: '/admin/users' },
   { path: '/admin/users/:userId', load: users, roles: ADMIN_ROLES, label: 'adminNav.users', section: '/admin/users' },
   { path: '/admin/integrations', load: pending, roles: ADMIN_ROLES, label: 'nav.integrations', navIcon: <Plug />, navGroup: 'navGroup.system' },
-  { path: '/admin/settings', load: pending, roles: ADMIN_ROLES, label: 'nav.settings', navIcon: <Settings />, navGroup: 'navGroup.system' },
+  // Sozlamalar (FE-21: «Firibgarlik qoidalari» bo'limi, superadmin-sozlama-firibgarlik; admin — faqat o'qish).
+  { path: '/admin/settings', load: settings, roles: ADMIN_ROLES, label: 'nav.settings', navIcon: <Settings />, navGroup: 'navGroup.system' },
+  { path: '/admin/settings/:section', load: settings, roles: ADMIN_ROLES, label: 'nav.settings', section: '/admin/settings' },
   { path: '/admin/profile', load: profile, roles: ADMIN_ROLES, label: 'nav.profile' },
 
   // ── Hamma rol: akkaunt sozlamalari (menyuda yo'q) ──────────────────────────

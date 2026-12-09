@@ -43,6 +43,11 @@ import { wholesalerShipmentTranslations } from './wholesalerShipmentTranslations
 import { wholesalerStockTranslations } from './wholesalerStockTranslations';
 import { financeReconciliationTranslations } from './financeReconciliationTranslations';
 import { supervisorTranslations } from './supervisorTranslations';
+import { redListTranslations } from './redListTranslations';
+import { operatorProfileTranslations } from './operatorProfileTranslations';
+import { fraudTranslations } from './fraudTranslations';
+import { feeHoldTranslations } from './feeHoldTranslations';
+import { fraudSettingsTranslations } from './fraudSettingsTranslations';
 
 export const translations = {
   uz: {
@@ -113,6 +118,11 @@ export const translations = {
     ...wholesalerProfileTranslations.uz,
     ...financeReconciliationTranslations.uz,
     ...supervisorTranslations.uz,
+    ...redListTranslations.uz,
+    ...operatorProfileTranslations.uz,
+    ...fraudTranslations.uz,
+    ...feeHoldTranslations.uz,
+    ...fraudSettingsTranslations.uz,
   },
   ru: {
     'common.search': 'Поиск...', 'common.save': 'Сохранить', 'common.cancel': 'Отмена',
@@ -182,6 +192,11 @@ export const translations = {
     ...wholesalerProfileTranslations.ru,
     ...financeReconciliationTranslations.ru,
     ...supervisorTranslations.ru,
+    ...redListTranslations.ru,
+    ...operatorProfileTranslations.ru,
+    ...fraudTranslations.ru,
+    ...feeHoldTranslations.ru,
+    ...fraudSettingsTranslations.ru,
   },
   en: {
     'common.search': 'Search...', 'common.save': 'Save', 'common.cancel': 'Cancel',
@@ -251,6 +266,11 @@ export const translations = {
     ...wholesalerProfileTranslations.en,
     ...financeReconciliationTranslations.en,
     ...supervisorTranslations.en,
+    ...redListTranslations.en,
+    ...operatorProfileTranslations.en,
+    ...fraudTranslations.en,
+    ...feeHoldTranslations.en,
+    ...fraudSettingsTranslations.en,
   },
 } as const satisfies Record<Language, Record<string, string>>;
 
