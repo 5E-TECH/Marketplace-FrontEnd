@@ -1,0 +1,273 @@
+/*
+ * «Ushlab turilgan haqlar» (admin-ushlangan-haqlar): bo'lim tablari, 3 KPI, ro'yxat kartasi (qidiruv, filtrlar,
+ * jadval) va tafsilot kartasi. Planshet — kontent < 1060 (container `content`), telefon — `data-layout='phone'`.
+ */
+.page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.page[data-layout='phone'] { gap: 16px; }
+
+/* ── KPI ── */
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+
+.kpi {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 18px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+}
+
+.kpi h2 { margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; }
+.kpiValue { display: flex; align-items: baseline; gap: 4px; margin: 8px 0 0; }
+.kpiValue strong { font-size: 28px; line-height: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpiValue span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 600; }
+.kpiValue[data-muted] strong { color: var(--color-text-secondary); }
+.kpiSub { margin: 4px 0 0; color: var(--color-text-secondary); font-size: 12px; line-height: 17px; }
+
+/* ── 30 kundan oshgan haqlar ── */
+.overdue { padding: 16px 20px; }
+.overdue p + p { margin-top: 2px; }
+.alertLink { margin-top: 8px; padding: 0; border: 0; background: none; color: var(--color-action); font: inherit; font-size: 13px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+/* ── Ro'yxat va tafsilot ── */
+.board { display: flex; align-items: flex-start; gap: 24px; min-width: 0; }
+.list { flex: 1 1 560px; container: fees / inline-size; }
+.detail { flex: 0 1 380px; gap: 16px; min-width: 320px; }
+
+.listHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-width: 0; }
+.listHead h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.listHead span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.pill { max-width: 100%; }
+
+.search { position: relative; display: flex; flex: 0 1 280px; align-items: center; min-width: 200px; }
+.search > svg { position: absolute; left: 14px; width: 18px; height: 18px; color: var(--color-text-secondary); pointer-events: none; }
+
+.search input {
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  padding: 0 14px 0 42px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-field-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.search input::placeholder { color: var(--color-text-faint); }
+.search input:focus { outline: 0; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+/* Jadval: tanlangan qator, tor ustunlar */
+.table tbody tr { cursor: pointer; }
+.table tbody tr:hover td { background: var(--color-row-hover); }
+.table tbody tr[data-selected] td { background: var(--color-action-soft); }
+.table td { height: 52px; padding-top: 8px; padding-bottom: 8px; vertical-align: middle; }
+
+.rowLead {
+  align-self: flex-start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.rowLead:focus-visible { outline: 0; border-radius: 4px; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.cellText { font-weight: 500; }
+.cellStrong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.table [data-danger] { color: var(--color-danger); }
+.amount { align-items: flex-end; }
+.narrow { display: none; }
+
+.rowActions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+
+.decideButton {
+  height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.decideButton:hover { border-color: var(--color-border-hover); }
+
+.menuButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.menuButton > svg { width: 18px; height: 18px; }
+.menuButton:hover { background: var(--color-sunken); color: var(--color-text); }
+.menuButton:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+.foot { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
+
+/* Ro'yxat kartasi tor (tafsilot yonida) — «Summa» tafsilotda */
+@container fees (max-width: 859.98px) {
+  .colAmount { display: none; }
+}
+
+/* Yuklanish va xato */
+.skeleton { display: flex; flex-direction: column; gap: 12px; padding: 4px 0; }
+
+.errorBox { display: flex; align-items: flex-start; gap: 14px; padding: 20px; border-radius: 12px; background: var(--color-sunken); }
+.errorBox p { margin: 0; font-size: 14px; line-height: 21px; }
+.errorBox .errorTitle { color: var(--color-danger); font-weight: 700; }
+.errorBox .errorCode { color: var(--color-text-faint); font-size: 12px; }
+.errorBox button { margin-top: 12px; }
+.errorIcon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 999px; background: var(--color-danger-soft); color: var(--color-danger); }
+.errorIcon > svg { width: 18px; height: 18px; }
+
+/* ── Tafsilot ── */
+.detailHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; min-width: 0; }
+.detailHead h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.detailHead span { flex: 1 1 auto; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.detail:not([data-phone]) .detailHead { justify-content: flex-start; }
+.detailMeta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+
+.detailList { display: flex; flex-direction: column; margin: 0; }
+.detailList > div { display: flex; align-items: baseline; justify-content: space-between; gap: 2px 16px; padding: 5px 0; }
+.detailList dt { flex: none; color: var(--color-text-secondary); font-size: 13px; line-height: 20px; }
+.detailList dd { min-width: 0; margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.detailList dd[data-danger] { color: var(--color-danger); }
+.ddLink { color: var(--color-action); text-decoration: none; }
+.ddLink:hover { text-decoration: underline; }
+
+.detailList[data-phone] > div { flex-direction: column; align-items: stretch; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.detailList[data-phone] > div:last-child { border-bottom: 0; }
+.detailList[data-phone] dd { text-align: left; }
+
+.evidence { padding: 14px 16px; border-radius: 12px; background: var(--color-sunken); }
+.evidence p { margin: 0; font-size: 14px; line-height: 21px; }
+.evidence p + p { margin-top: 6px; color: var(--color-text-secondary); font-size: 13px; line-height: 20px; }
+
+.history { display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--color-border); }
+.history h3 { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 600; }
+.detail[data-phone] .history { padding-bottom: 0; border-bottom: 0; }
+
+.timeline { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.timeline li { position: relative; display: flex; flex-direction: column; gap: 2px; padding-left: 24px; }
+.timeline li::before { content: ''; position: absolute; top: 5px; left: 0; width: 10px; height: 10px; border-radius: 999px; background: var(--color-text-faint); }
+.timeline li:not(:last-child)::after { content: ''; position: absolute; top: 20px; bottom: -12px; left: 4.5px; width: 1px; background: var(--color-border-strong); }
+.timeline li[data-tone='warning']::before { background: var(--color-warning); }
+.timeline li[data-tone='success']::before { background: var(--color-success); }
+.timeline li[data-tone='danger']::before { background: var(--color-danger); }
+.timelineTitle { font-size: 14px; line-height: 20px; font-weight: 600; }
+.timelineMeta { color: var(--color-text-secondary); font-size: 12px; line-height: 17px; font-variant-numeric: tabular-nums; }
+.timelineNote { color: var(--color-text-secondary); font-size: 12px; line-height: 17px; }
+
+.detailActions { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.releaseButton { width: 100%; }
+.detailNote { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
+
+/* ── Oynalar ── */
+.dialogBody { display: flex; flex-direction: column; gap: 14px; }
+.dlgPairs { display: flex; flex-direction: column; margin: 0; }
+.dlgPairs > div { display: flex; align-items: baseline; justify-content: space-between; gap: 2px 16px; padding: 5px 0; }
+.dlgPairs dt { flex: none; color: var(--color-text-secondary); font-size: 13px; line-height: 20px; }
+.dlgPairs dd { min-width: 0; margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.dlgPairs[data-phone] > div { flex-direction: column; align-items: stretch; gap: 2px; padding: 0; }
+.dlgPairs[data-phone] dd { text-align: left; }
+.reason { height: 76px; }
+.dlgPairs[data-phone] ~ div .reason { height: 100px; font-size: 16px; line-height: 24px; }
+
+/* ── Telefon ── */
+.phoneToolbar { display: flex; gap: 8px; min-width: 0; }
+.phoneToolbar .search { flex: 1 1 auto; min-width: 0; }
+.phoneToolbar .search input { height: 44px; border-radius: 12px; font-size: 16px; }
+
+.filterButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  margin: 0;
+  padding: 0 12px 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filterButton > svg { flex: none; width: 18px; height: 18px; }
+.filterCount { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: var(--color-action-soft); color: var(--color-action); font-size: 12px; line-height: 16px; font-weight: 600; }
+.sheetBody { display: flex; flex-direction: column; gap: 12px; }
+
+.page[data-layout='phone'] .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.page[data-layout='phone'] .kpi { padding: 16px; }
+.page[data-layout='phone'] .kpi:last-child { grid-column: 1 / -1; }
+.page[data-layout='phone'] .kpiValue { margin-top: 6px; }
+.page[data-layout='phone'] .kpiValue strong { font-size: 24px; line-height: 30px; }
+.page[data-layout='phone'] .board { display: block; }
+.list[data-phone] { gap: 12px; padding: 0; border: 0; background: none; }
+
+.cards { overflow: hidden; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.cards ul { margin: 0; padding: 0; list-style: none; }
+.cards li + li { border-top: 1px solid var(--color-border); }
+
+.card { display: flex; flex-direction: column; gap: 6px; padding: 16px; color: var(--color-text); text-decoration: none; }
+.card:hover { background: var(--color-row-hover); }
+.card:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px var(--color-focus-ring); }
+.cardTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cardLead { font-size: 15px; line-height: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cardWho { color: var(--color-text-secondary); font-size: 14px; line-height: 20px; }
+.cardWho strong { color: var(--color-text); font-weight: 600; }
+.cardBottom { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.cardMeta { color: var(--color-text-secondary); font-size: 12px; line-height: 17px; font-variant-numeric: tabular-nums; }
+.cardAmount { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.cardAmount span { color: var(--color-text-secondary); font-size: 11px; line-height: 14px; }
+.cardAmount strong { font-size: 14px; line-height: 20px; font-weight: 700; }
+.cardsFoot { margin: 0; padding: 12px 16px; border-top: 1px solid var(--color-border); color: var(--color-text-secondary); font-size: 12px; line-height: 17px; text-align: center; }
+
+.barButton { height: 52px; font-size: 15px; }
+.barButton:first-child { flex: 0 0 auto; }
+.barButton:last-child { flex: 1 1 auto; min-width: 0; }
+
+/* ── Planshet (kontent < 1060): tafsilot ro'yxat ostida, jadval 4 ustun ── */
+@container content (max-width: 1059.98px) {
+  .board { flex-direction: column; align-items: stretch; gap: 20px; }
+  .list, .detail { flex: none; min-width: 0; }
+  .periodPill { display: none; }
+  .colActions { display: none; }
+  .wide { display: none; }
+  .narrow { display: inline; }
+  .pill { height: 40px; }
+  .detailActions { flex-direction: row; align-items: stretch; }
+  .releaseButton { flex: 1 1 auto; width: auto; }
+}

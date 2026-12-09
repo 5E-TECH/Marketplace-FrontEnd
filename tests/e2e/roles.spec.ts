@@ -18,7 +18,7 @@ import { logoutViaUserMenu, mainNav, pageTitle } from './support/shell';
  */
 const ADMIN_MENU = [
   'Moderatsiya', 'Lidlar', 'Buyurtmalar', 'Mahsulotlar', 'Kategoriyalar', 'Qoldiq', 'Sotuvchilar', 'Optoviklar',
-  'Qo‘ng‘iroq yozuvlari', 'Audit jurnali', 'Foydalanuvchilar', 'Integratsiyalar', 'Sozlamalar',
+  'Firibgarlik markazi', 'Qo‘ng‘iroq yozuvlari', 'Audit jurnali', 'Foydalanuvchilar', 'Integratsiyalar', 'Sozlamalar',
 ];
 
 const roleCases = [
@@ -26,7 +26,7 @@ const roleCases = [
   // Optovik kabineti (FE-23): 8 band; «Buyurtmalar», «Qaytganlar va brak», «To‘lovlar va aktlar» — keyingi kartalarda.
   { role: 'WHOLESALER', home: '/wholesaler', title: 'Bosh sahifa', menu: ['Bosh sahifa', 'Mahsulotlar', 'Postavkalar', 'Qoldiq', 'Buyurtmalar', 'Qaytganlar va brak', 'To‘lovlar va aktlar', 'Profil'] },
   { role: 'OPERATOR_LEAD', home: '/operator', title: 'Ish joyi', menu: ['Ish joyi', 'Rejalashtirilgan qo‘ng‘iroqlar', 'Mening qo‘ng‘iroqlarim', 'Mening buyurtmalarim', 'Statistikam'] },
-  { role: 'SUPERVISOR', home: '/supervisor', title: 'Navbat', menu: ['Navbat', 'Lidlar', 'Buyurtmalar', 'Operatorlar', 'Qo‘ng‘iroq yozuvlari'] },
+  { role: 'SUPERVISOR', home: '/supervisor', title: 'Navbat', menu: ['Navbat', 'Lidlar', 'Buyurtmalar', 'Operatorlar', 'Qo‘ng‘iroq yozuvlari', 'Qizil ro‘yxat'] },
   { role: 'WAREHOUSE', home: '/warehouse', title: 'Postavka qabuli', menu: ['Bugun', 'Postavka qabuli', 'SKU va yacheykalar', 'Qoldiq', 'Yig‘ish va qadoq', 'Elchi’ga topshirish', 'Qaytganlarni saralash', 'Optovikka topshirish'] },
   { role: 'FINANCE', home: '/finance', title: 'Elchi sverkasi', menu: ['Elchi sverkasi', 'Hisoblar', 'Pul yechish so‘rovlari', 'Cheklar'] },
   { role: 'ADMIN', home: '/admin/moderation', title: 'Moderatsiya', menu: ADMIN_MENU },

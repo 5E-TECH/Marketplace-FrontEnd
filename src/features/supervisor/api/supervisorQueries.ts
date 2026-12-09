@@ -1,10 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLiveQuery } from '../../../shared/api/liveQuery';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { transferLead } from '../../adminLeads/api/adminLeadsApi';
 import { adminLeadKeys } from '../../adminLeads/api/adminLeadsQueries';
 import { staffKeys } from '../../staff/api/staffQueries';
 import { SUPERVISOR_LIVE_MS, type CallsQuery } from '../model/supervisorTypes';
-import { disputeCall, getCalls, getQueueLeads, getQueueOperators, getRedList, requestCallDownload, setOperatorState } from './supervisorApi';
+import { disputeCall, getCalls, getQueueLeads, getQueueOperators, getRedList, getTransfers, requestCallDownload, setOperatorState } from './supervisorApi';
 
 export const supervisorKeys = {
   all: ['supervisor'] as const,
@@ -12,6 +13,7 @@ export const supervisorKeys = {
   redList: ['supervisor', 'red-list'] as const,
   queue: ['supervisor', 'queue'] as const,
   calls: (query: CallsQuery) => ['supervisor', 'calls', query] as const,
+  transfers: (date: string) => ['supervisor', 'transfers', date] as const,
 };
 
 /**
@@ -32,6 +34,31 @@ export const useRedListQuery = (enabled = true) => useLiveQuery({
   intervalMs: SUPERVISOR_LIVE_MS,
   enabled,
 });
+
+/** «Bugun o'tkazilgan» (FE-21): boshqa nazoratchi o'tkazgani ham ko'rinsin — har 30 s; o'z o'tkazishidan keyin darhol. */
+export const useTransfersQuery = (date: string, enabled = true) => useLiveQuery({
+  queryKey: supervisorKeys.transfers(date),
+  queryFn: ({ signal }) => getTransfers(date, signal),
+  enabled,
+});
+
+/** O'tkazishdan keyin (muvaffaqiyat yoki xato): qizil ro'yxat, operatorlar, navbat va «Bugun o'tkazilgan» darhol qayta so'raladi. */
+export function useRefreshAfterTransfer() {
+  const client = useQueryClient();
+  return () => Promise.all([
+    client.invalidateQueries({ queryKey: supervisorKeys.all }),
+    client.invalidateQueries({ queryKey: adminLeadKeys.all }),
+  ]);
+}
+
+/**
+ * Bitta lidni boshqa operatorga (BE-35 `POST /supervisor/leads/{id}/transfer`). `onMoved` — qayta so'rovdan OLDIN
+ * (`onSettled` kutiladi, `mutate` callbacklari undan keyin keladi): sahifa o'zgarish qatorida o'z o'tkazishini aytmaydi.
+ */
+export function useTransferLeadMutation(onMoved?: (leadId: string) => void) {
+  const refresh = useRefreshAfterTransfer();
+  return useMutation({ mutationFn: transferLead, onSuccess: (_data, variables) => onMoved?.(variables.id), onSettled: refresh });
+}
 
 /** Navbat hajmi (qizil ro'yxat `queueSize`, har 5 s): kelmagan yoki xato — null. */
 export function useQueueSize(): number | null {

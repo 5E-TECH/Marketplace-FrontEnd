@@ -36,8 +36,30 @@ export interface QueueOperator {
   activity: { kind: ActivityKind; leadId: string | null; since: string | null } | null;
 }
 
-export type RedList = Schemas['RedListDto'];
-export type RedListItem = Schemas['RedListItemDto'];
+/**
+ * Qizil ro'yxat qatori (BE-35). Taklif maydonlari (FE-21, docs/api-taklif/fe-21-qizil-royxat.md): operator ismi
+ * («14:21 · Feruza Y., tanaffusda»), viloyat va ariza vaqti («Ariza 13:58 · Toshkent viloyati»). Kelmasa — ism
+ * `queue-summary` dan, viloyat yozilmaydi, ariza vaqti — `since`.
+ */
+export type RedListItem = Schemas['RedListItemDto'] & {
+  operatorName?: string | null;
+  regionName?: string | null;
+  createdAt?: string | null;
+};
+export type RedList = Omit<Schemas['RedListDto'], 'items'> & { items: RedListItem[] };
+
+/** FE-21: qizil ro'yxat «har daqiqada yangilanadi» — oxirgi muvaffaqiyatli so'rovdan 60 s o'tsa «Yangilanmayapti». */
+export const RED_LIST_STALE_MS = 60_000;
+
+/**
+ * «Bugun boshqa operatorga o'tkazilgan» (BE-35 `GET /supervisor/transfers`). Backend faqat id beradi; ismlar —
+ * taklif maydonlari, kelmasa `queue-summary` dagi operator ismi yoki «U-…» kodi.
+ */
+export type LeadTransfer = Schemas['LeadTransferDto'] & {
+  fromOperatorName?: string | null;
+  toOperatorName?: string | null;
+  actorName?: string | null;
+};
 
 /** Lidning oxirgi urinishi (taklif): «Band · Umida S. · 13:36». */
 export interface QueueLeadAttempt {

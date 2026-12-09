@@ -36,6 +36,7 @@ const ACTION_KEYS: Record<string, TranslationKey> = {
   'call.recording.denied': 'staff.audit.call.recording.denied',
   'call.recording.dispute': 'staff.audit.call.recording.dispute',
   'operator.state.update': 'staff.audit.operator.state.update',
+  'operator.bonus.revoke-request': 'staff.audit.operator.bonus.revoke-request',
 };
 
 const WORK_STATE_KEYS: Record<string, TranslationKey> = {

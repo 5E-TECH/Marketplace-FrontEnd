@@ -1,0 +1,206 @@
+/*
+ * Hodisa paneli (admin-firibgarlik): desktopda sarlavha + 4 katak, ostida dalil (chap) va qaror (o'ng 400 px).
+ * Planshetda (kontent < 1060) — uch alohida karta; telefonda — ikki karta (`.phonePanel`).
+ */
+.panel { flex: 1 1 0; display: flex; flex-direction: column; min-width: 0; }
+
+.head { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border-bottom: 1px solid var(--color-border); }
+
+.titleRow { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
+.titleRow h2 { flex: 1 1 260px; min-width: 0; margin: 0; font-size: 18px; line-height: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.cells, .cellsSkeleton {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 2px;
+  border-radius: 12px;
+  background: var(--color-sunken);
+}
+
+.cells > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 14px; }
+.cells dt { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.cells dd { margin: 0; overflow-wrap: anywhere; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cellsSkeleton > div { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; border-radius: 10px; background: var(--color-surface); }
+
+.body { display: flex; min-width: 0; }
+.evidence { flex: 1 1 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px 20px; border-right: 1px solid var(--color-border); }
+.decision { flex: 0 0 440px; display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px 20px; box-sizing: border-box; }
+.evidence[data-gap='10'], .decision[data-gap='10'] { gap: 10px; }
+.skeletonRow { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; }
+
+/* «Dalil — tizim hisobladi · …», «Chora — admin hal qiladi» */
+.when { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.when strong { color: var(--color-text); font-weight: 700; }
+
+.box { min-width: 0; padding: 12px 14px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); }
+.boxTitle { margin: 0 0 4px; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; }
+.boxText { margin: 0; font-size: 13px; line-height: 19px; overflow-wrap: anywhere; }
+.bracket { color: var(--color-text-secondary); font-weight: 400; }
+
+/* Dalil qatorlari: chapda nom, o'ngda qiymat */
+.rows { min-width: 0; margin: -9px 0; }
+.rows > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; padding: 9px 0; border-bottom: 1px solid var(--color-border); }
+.rows > div:last-child { border-bottom: 0; }
+.rows dt { color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+.rows dd { margin: 0; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.note { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.note > svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+
+.links { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.link { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; color: var(--color-action); font-size: 13px; line-height: 20px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.link > svg { flex: none; width: 16px; height: 16px; }
+.link:hover { color: var(--color-action-hover); text-decoration: underline; }
+
+/* Sifatsiz trafik: lidlar, shkalalar, natijalar */
+.metric { display: flex; flex-direction: column; gap: 6px; padding: 14px 0; border-top: 1px solid var(--color-border); }
+.metricHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.metricLabel { font-size: 14px; line-height: 20px; font-weight: 600; }
+.metricFormula { display: block; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.metricValue { font-size: 20px; line-height: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.verdict { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; font-weight: 600; }
+.verdict > svg { flex: none; width: 14px; height: 14px; }
+.verdict[data-tone='success'] { color: var(--color-success); }
+.verdict[data-tone='danger'] { color: var(--color-danger); }
+
+.split { display: flex; gap: 2px; height: 10px; }
+.split > span { flex: 0 1 0; border-radius: 4px; }
+.split > [data-kind='valid'], .legend [data-kind='valid'] { background: var(--color-success); }
+.split > [data-kind='invalid'], .legend [data-kind='invalid'] { background: var(--color-danger); }
+.split > [data-kind='duplicate'], .legend [data-kind='duplicate'] { background: var(--color-text-faint); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.legend > span { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; white-space: nowrap; }
+.legend i { display: block; width: 10px; height: 10px; border-radius: 3px; }
+
+.gauge { position: relative; height: 28px; margin-top: 6px; }
+.gauge > span { position: absolute; }
+.gaugeTrack { top: 9px; right: 0; left: 0; height: 8px; border-radius: 999px; background: var(--color-sunken); }
+.gaugeZone { top: 9px; left: 0; height: 8px; border-radius: 999px 0 0 999px; background: var(--color-danger-soft); box-shadow: inset 0 0 0 1px var(--color-danger); }
+.gaugeLimit { top: 3px; width: 2px; height: 20px; margin-left: -1px; background: var(--color-danger); }
+.gaugeDot { top: 6px; width: 14px; height: 14px; margin-left: -7px; border-radius: 999px; background: var(--color-text); box-shadow: 0 0 0 2px var(--color-surface); }
+.scale { display: flex; justify-content: space-between; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.scaleLimit { color: var(--color-danger); font-weight: 600; }
+
+.outcomes { margin: 0; padding: 0; list-style: none; }
+.outcomes li { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--color-border); }
+.outcomes li:last-child { border-bottom: 0; }
+.outcomeNote { flex: 1 1 auto; min-width: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.outcomeCount { font-size: 14px; line-height: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.outcomesFoot { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
+
+.compare { margin: 0; padding-top: 12px; border-top: 1px solid var(--color-border); color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+.compare strong { color: var(--color-text); font-weight: 700; }
+.inlineLink { color: var(--color-action); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.inlineLink:hover { text-decoration: underline; }
+
+/* Qaror: oldingi choralar qadamlari */
+.stepsTitle { margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; }
+.steps { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.steps li { display: flex; align-items: flex-start; gap: 10px; }
+.stepDone, .stepCurrent { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 22px; height: 22px; box-sizing: border-box; border-radius: 999px; }
+.stepDone { background: var(--color-nav); color: #fff; }
+.stepDone > svg { width: 14px; height: 14px; }
+.stepCurrent { border: 2px solid var(--color-nav); color: var(--color-nav); font-size: 12px; font-weight: 700; }
+.stepText { display: flex; flex-direction: column; min-width: 0; }
+.stepText > span:first-child { font-size: 14px; line-height: 20px; font-weight: 600; }
+.stepText > span:last-child { color: var(--color-text-secondary); font-size: 12px; line-height: 17px; font-variant-numeric: tabular-nums; }
+
+/* Qaror variantlari — radio kartalar */
+.options { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.options legend { margin: 0 0 8px; padding: 0; font-size: 13px; line-height: 18px; font-weight: 600; }
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.option[data-selected] { border-color: var(--color-action); background: var(--color-action-soft); }
+.option:focus-within { box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.radio { position: relative; display: inline-flex; flex: none; width: 20px; height: 20px; }
+
+.radio input {
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  box-sizing: border-box;
+  border: 1.5px solid var(--color-text-faint);
+  border-radius: 999px;
+  background: var(--color-surface);
+  cursor: pointer;
+  appearance: none;
+}
+
+.radio input:checked { border: 2px solid var(--color-action); }
+.radio input:focus-visible { outline: 0; }
+.radio > span { position: absolute; top: 5px; left: 5px; width: 10px; height: 10px; border-radius: 999px; background: var(--color-action); pointer-events: none; }
+.optionText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.optionText > span:first-child { font-size: 14px; line-height: 20px; font-weight: 600; }
+.optionText > span:last-child { color: var(--color-text-secondary); font-size: 12px; line-height: 17px; }
+
+.decisionNote { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
+.ladderTitle { margin: 0 0 6px; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; }
+.ladderCheck { display: inline-block; width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; color: var(--color-success); }
+.box strong { font-weight: 600; }
+.ladderSub { margin: 6px 0 0; color: var(--color-text-secondary); font-size: 12px; line-height: 17px; }
+
+/* Oynalar */
+.dialogBody { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.bullets { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; font-size: 14px; line-height: 21px; list-style: none; }
+.bullets li { display: flex; gap: 8px; }
+.bullets li > span { flex: none; width: 5px; height: 5px; margin-top: 8px; border-radius: 999px; background: var(--color-text-secondary); }
+
+.releaseNote { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--color-info-soft); }
+.releaseNote > svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--color-info); }
+.releaseNote p { margin: 0; font-size: 13px; line-height: 19px; }
+.releaseNote strong { color: var(--color-info); font-weight: 600; }
+
+/* Telefon (R8): hodisa — alohida sahifa, ikki karta */
+.phonePanel { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+.phoneCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+}
+
+.phoneCard .titleRow h2 { font-size: 17px; line-height: 26px; }
+.phoneCard .cells { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.phoneCard .reason { font-size: 16px; line-height: 24px; }
+.phoneCard .submit { height: 52px; font-size: 15px; line-height: 22px; }
+
+/* Planshet: sarlavha, dalil va qaror — alohida kartalar (dizayn admin-firibgarlik.planshet) */
+@container content (max-width: 1059.98px) {
+  .panel { gap: 16px; }
+
+  .head, .evidence, .decision {
+    gap: 12px;
+    padding: 20px;
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    background: var(--color-surface);
+  }
+
+  .titleRow h2 { font-size: 17px; line-height: 26px; }
+  .cells, .cellsSkeleton { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .body { flex-direction: column; gap: 16px; }
+  .decision { flex: none; }
+}

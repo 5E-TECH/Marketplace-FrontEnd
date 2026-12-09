@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import type { LeadOutcome } from '../../features/operator/model/operatorTypes';
-import { DISPUTE_KINDS, type CallRecord, type QueueLead, type RedListItem } from '../../features/supervisor/model/supervisorTypes';
+import { DISPUTE_KINDS, type CallRecord, type LeadTransfer, type QueueLead, type RedListItem } from '../../features/supervisor/model/supervisorTypes';
 import { db } from '../db';
 import { supervisorCallSeeds } from '../fixtures/supervisorCalls';
 import {
@@ -20,7 +20,8 @@ import { guard, IN_CALL, invalid, liveOf } from './staff';
 /**
  * Nazoratchi paneli (FE-11): navbat ro'yxati (taklif `GET /supervisor/queue`), qizil ro'yxat (BE-35), qo'ng'iroqlar
  * (BE-41 `GET /calls`), yozuv havolasi va audit (TEL-7), nizoli belgisi va operator holatini o'zgartirish (taklif).
- * Taklif — docs/api-taklif/fe-11-nazoratchi.md.
+ * FE-21: lidni boshqa operatorga o'tkazish va «Bugun o'tkazilgan» (BE-35 `GET /supervisor/transfers`).
+ * Taklif — docs/api-taklif/fe-11-nazoratchi.md, docs/api-taklif/fe-21-qizil-royxat.md.
  */
 const MINUTE = 60_000;
 const STAFF = ['SUPERVISOR', 'ADMIN', 'SUPERADMIN'];
@@ -36,11 +37,22 @@ interface MockCall extends CallRecord {
   audioSeconds: number;
 }
 
+interface HistoryEntry {
+  at: string;
+  fromStatus: string | null;
+  toStatus: string;
+  actor: string;
+  note: string | null;
+}
+
 interface SupervisorStore {
   leads: QueueLead[];
   calls: MockCall[];
   /** Yozuv havolalari: token → qo'ng'iroq (10 daqiqa). */
   links: Map<string, { callId: string; expiresAt: number }>;
+  /** FE-21: o'tkazishlar (yangisi oxirida) va lid tarixiga qo'shilgan yozuvlar (o'tkazish, natija). */
+  transfers: LeadTransfer[];
+  history: Map<string, HistoryEntry[]>;
 }
 
 function leadFrom(seed: SupervisorQueueSeed, now: number): QueueLead {
@@ -111,12 +123,41 @@ function callsFrom(now: number): MockCall[] {
   });
 }
 
+/**
+ * Bugungi o'tkazishlar namunasi (nazoratchi-qizil): 14:21 L-1237 Lola A. → Sabina X., 11:48 L-1234 Feruza Y. → Temur K.
+ * Tun yarmidan keyin ishga tushsa ham «bugun» ichida qoladi.
+ */
+function transfersFrom(now: number): LeadTransfer[] {
+  const dayStart = Date.parse(`${tashkentDate(now)}T00:00:00+05:00`);
+  const at = (minutesAgo: number, order: number) => iso(Math.max(now - minutesAgo * MINUTE, Math.min(now, dayStart + order * MINUTE)));
+  const seed = (leadId: string, minutesAgo: number, order: number, from: string, to: string, reason: string): LeadTransfer => {
+    const source = MOCK_OPERATORS.find((item) => item.id === from);
+    const target = MOCK_OPERATORS.find((item) => item.id === to);
+    return {
+      leadId, at: at(minutesAgo, order), fromOperatorId: from, toOperatorId: to, actorId: 'U-0004', reason,
+      fromOperatorName: source?.name ?? null, toOperatorName: target?.name ?? null, actorName: 'Rustam Qodirov',
+    };
+  };
+  return [
+    seed('L-1234', 169, 0, 'U-1066', 'U-1062', 'bronlar 5/5 edi'),
+    seed('L-1237', 16, 1, 'U-1054', 'U-1057', 'oflayn bo‘ldi'),
+  ];
+}
+
 let store: SupervisorStore | null = null;
 const current = (): SupervisorStore => {
   if (store) return store;
   const now = Date.now();
-  store = { leads: supervisorQueueSeeds().map((seed) => leadFrom(seed, now)), calls: callsFrom(now), links: new Map() };
+  store = {
+    leads: supervisorQueueSeeds().map((seed) => leadFrom(seed, now)), calls: callsFrom(now), links: new Map(),
+    transfers: transfersFrom(now), history: new Map(),
+  };
   return store;
+};
+
+const addHistory = (leadId: string, entry: HistoryEntry) => {
+  const entries = current().history.get(leadId) ?? [];
+  current().history.set(leadId, [...entries, entry]);
 };
 
 export function resetMockSupervisor(): void {
@@ -133,6 +174,28 @@ export function setMockSupervisorOperatorState(operatorId: string, state: 'ONLIN
   // Dilnoza R. (U-0003) holati — operator ish joyining o'zidagi holat.
   if (operatorId === 'U-0003') setMockOwnOperatorState(state);
   else setMockOperatorOverride(operatorId, state);
+}
+
+/** FE-21 (o'zgarish qatori): operator navbatdan lidni oldi — lid uning bronida, qizil ro'yxatdan chiqadi. */
+export function takeMockSupervisorLead(leadId: string, operatorId: string): void {
+  const lead = current().leads.find((item) => item.id === leadId);
+  const operator = MOCK_OPERATORS.find((item) => item.id === operatorId);
+  if (!lead || !operator) return;
+  const now = Date.now();
+  addHistory(lead.id, { at: iso(now), fromStatus: lead.status, toStatus: 'BOOKED', actor: operator.name, note: null });
+  addMockOperatorLoad(operator.id, { bookings: 1 });
+  Object.assign(lead, { status: 'BOOKED', operatorId: operator.id, operatorName: operator.name, statusAt: iso(now), bookedUntil: iso(now + BOOKING_MINUTES * MINUTE) });
+}
+
+/** FE-21 (LEAD_NOT_TRANSFERABLE): operator lidga natija kiritdi — endi o'tkazib bo'lmaydi. */
+export function closeMockSupervisorLead(leadId: string, operatorId: string, status: 'CONFIRMED' | 'REJECTED' = 'CONFIRMED'): void {
+  const lead = current().leads.find((item) => item.id === leadId);
+  const operator = MOCK_OPERATORS.find((item) => item.id === operatorId);
+  if (!lead || !operator) return;
+  const now = Date.now();
+  addHistory(lead.id, { at: iso(now - 30_000), fromStatus: lead.status, toStatus: 'BOOKED', actor: operator.name, note: null });
+  addHistory(lead.id, { at: iso(now), fromStatus: 'BOOKED', toStatus: status, actor: operator.name, note: null });
+  Object.assign(lead, { status, operatorId: operator.id, operatorName: operator.name, statusAt: iso(now), bookedUntil: null, callbackAt: null });
 }
 
 /** Navbat tartibi (7-qoida): vaqti kelgan qayta qo'ng'iroqlar (vaqt ↑), keyin yangi lidlar (eng yangisi oldin). */
@@ -255,7 +318,8 @@ function cardOf(lead: QueueLead) {
       { at: iso(Date.parse(attempt.at) - 2 * MINUTE), fromStatus: index ? 'CALLBACK' : 'NEW', toStatus: 'BOOKED', actor: attempt.operatorName, note: null },
       { at: attempt.at, fromStatus: 'BOOKED', toStatus: 'CALLBACK', actor: attempt.operatorName, note: null },
     ]),
-    ...(lead.status === 'BOOKED' && lead.statusAt ? [{ at: lead.statusAt, fromStatus: last ? 'CALLBACK' : 'NEW', toStatus: 'BOOKED', actor: lead.operatorName ?? 'Tizim', note: null }] : []),
+    ...(lead.status === 'BOOKED' && lead.statusAt && !current().history.has(lead.id) ? [{ at: lead.statusAt, fromStatus: last ? 'CALLBACK' : 'NEW', toStatus: 'BOOKED', actor: lead.operatorName ?? 'Tizim', note: null }] : []),
+    ...(current().history.get(lead.id) ?? []),
   ];
   return {
     id: lead.id,
@@ -387,24 +451,32 @@ export const supervisorHandlers = [
 
   http.post(`${API}/supervisor/leads/:id/transfer`, async ({ request, cookies, params }) => {
     const id = String(params.id);
-    const lead = mockAdminLeadExists(id) ? null : current().leads.find((item) => item.id === id);
+    const lead = current().leads.find((item) => item.id === id);
     if (!lead) return undefined;
+    // FE-26 do'konida ham bor lid (operatorning o'z lidlari, masalan L-1255): shu yerda ham yoziladi (qizil ro'yxat
+    // va «Bugun o'tkazilgan»), javob va operator yuklamasi — FE-26 handlerida.
+    const shared = mockAdminLeadExists(id);
     const { denied, actor } = guard(request, cookies, STAFF);
     if (denied) return denied;
-    const body = (await request.json().catch(() => ({}))) as { operatorId?: string; reason?: string };
+    const body = (await request.clone().json().catch(() => ({}))) as { operatorId?: string; reason?: string };
     const operator = MOCK_OPERATORS.find((item) => item.id === body.operatorId);
     if (!operator) return invalid('operatorId', 'operatorId noto‘g‘ri');
     const state = mockOperatorState(operator.id);
     if (state === 'BREAK') return fail(409, 'OPERATOR_ON_BREAK', 'Tanaffusdagi operatorga o‘tkazib bo‘lmaydi');
     if (state !== 'ONLINE') return fail(409, 'OPERATOR_OFFLINE', 'Oflayn operatorga o‘tkazib bo‘lmaydi');
-    if (lead.status === 'BOOKED' && lead.operatorId === operator.id) return fail(409, 'LEAD_NOT_TRANSFERABLE', 'Lid allaqachon shu operatorda');
+    // BE-35: faqat navbatdagi, bronlangan yoki qayta qo'ng'iroqdagi lid; o'sha operatorning o'ziga — yo'q.
+    if (!['NEW', 'BOOKED', 'CALLBACK'].includes(lead.status)) return fail(409, 'LEAD_NOT_TRANSFERABLE', 'Lid holati o‘tkazishga mos emas');
+    if (lead.operatorId === operator.id && lead.status !== 'NEW') return fail(409, 'LEAD_NOT_TRANSFERABLE', 'Lid allaqachon shu operatorda');
     const now = Date.now();
     const scheduled = lead.status === 'CALLBACK' && Boolean(lead.callbackAt) && Date.parse(lead.callbackAt ?? '') > now;
     const target = mockQueueOperator(operator);
     if (!scheduled && target.activeBookings >= target.maxBookings) return fail(409, 'BOOKING_LIMIT_REACHED', `Operatorda ${target.maxBookings} ta bron bor — boshqasini tanlang`);
     const from = lead.operatorId;
-    addMockOperatorLoad(operator.id, scheduled ? { scheduled: 1 } : { bookings: 1 });
-    if (from && from !== operator.id) addMockOperatorLoad(from, scheduled ? { scheduled: -1 } : lead.status === 'BOOKED' ? { bookings: -1 } : {});
+    if (!shared) {
+      addMockOperatorLoad(operator.id, scheduled ? { scheduled: 1 } : { bookings: 1 });
+      if (from && from !== operator.id) addMockOperatorLoad(from, scheduled ? { scheduled: -1 } : lead.status === 'BOOKED' ? { bookings: -1 } : {});
+    }
+    const fromStatus = lead.status;
     Object.assign(lead, {
       status: scheduled ? 'CALLBACK' : 'BOOKED',
       operatorId: operator.id,
@@ -412,7 +484,23 @@ export const supervisorHandlers = [
       statusAt: iso(now),
       bookedUntil: scheduled ? null : iso(now + BOOKING_MINUTES * MINUTE),
     });
-    return ok({ leadId: id, at: iso(now), fromOperatorId: from, toOperatorId: operator.id, actorId: actor.id, reason: body.reason?.trim() || null });
+    const reason = body.reason?.trim() || null;
+    const transfer = { leadId: id, at: iso(now), fromOperatorId: from, toOperatorId: operator.id, actorId: actor.id, reason };
+    // Taklif (FE-21): ismlar ham — «Bugun o'tkazilgan» jadvali qo'shimcha so'rovsiz.
+    const source = from ? MOCK_OPERATORS.find((item) => item.id === from) : null;
+    current().transfers.push({ ...transfer, fromOperatorName: source?.name ?? null, toOperatorName: operator.name, actorName: actor.name });
+    addHistory(id, { at: iso(now), fromStatus, toStatus: lead.status, actor: actor.name, note: `O‘tkazildi: ${source?.name ?? 'navbat'} → ${operator.name}${reason ? ` · ${reason}` : ''}` });
+    return shared ? undefined : ok(transfer);
+  }),
+
+  // BE-35: bugungi (Toshkent) o'tkazishlar, yangisi tepada. Taklif: ism maydonlari.
+  http.get(`${API}/supervisor/transfers`, ({ request, cookies }) => {
+    const { denied } = guard(request, cookies, STAFF);
+    if (denied) return denied;
+    const date = new URL(request.url).searchParams.get('date') ?? tashkentDate(Date.now());
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return invalid('date', 'date YYYY-MM-DD shaklida bo‘lsin');
+    const items = current().transfers.filter((item) => tashkentDate(Date.parse(item.at)) === date).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    return ok(items);
   }),
 
   // Taklif: navbat, bronlar va rejalashtirilgan qo'ng'iroqlar — bitta so'rovda, o'rni va oxirgi urinishi bilan.
@@ -432,6 +520,8 @@ export const supervisorHandlers = [
       const base = {
         leadId: lead.id, customerName: lead.customerName, productId: lead.productId ?? '', productName: lead.productName, status: lead.status,
         operatorId: lead.operatorId, queuePosition: lead.queuePosition, attempts: lead.attemptsCount,
+        // Taklif (FE-21): operator ismi, viloyat va ariza vaqti.
+        operatorName: lead.operatorName, regionName: lead.regionName, createdAt: lead.createdAt,
       };
       if (lead.status === 'NEW' && lead.queuePosition !== null && waitingMinutes(lead.createdAt, now) >= RED_WAIT_MINUTES) {
         return [{ ...base, reason: 'NEW_WAITING', since: lead.createdAt, waitingMinutes: waitingMinutes(lead.createdAt, now), operatorState: null, returnsToQueueAt: null }];
@@ -439,11 +529,13 @@ export const supervisorHandlers = [
       if (lead.status === 'CALLBACK' && lead.operatorId && lead.callbackAt && Date.parse(lead.callbackAt) <= now) {
         return [{
           ...base, reason: 'CALLBACK_OVERDUE', since: lead.callbackAt, waitingMinutes: waitingMinutes(lead.callbackAt, now),
-          operatorState: mockOperatorState(lead.operatorId), returnsToQueueAt: iso(Date.parse(lead.callbackAt) + GRACE_MINUTES * MINUTE),
+          // Navbatga qaytgan bo'lsa (o'rni bor) — `returnsToQueueAt` yo'q (BE-35).
+          operatorState: mockOperatorState(lead.operatorId),
+          returnsToQueueAt: lead.queuePosition === null ? iso(Date.parse(lead.callbackAt) + GRACE_MINUTES * MINUTE) : null,
         }];
       }
       return [];
-    }).sort((a, b) => b.waitingMinutes - a.waitingMinutes);
+    }).sort((a, b) => Date.parse(a.since) - Date.parse(b.since) || a.leadId.localeCompare(b.leadId));
     return ok({
       generatedAt: new Date(now).toISOString(),
       queueSize: leads.filter((lead) => lead.queuePosition !== null).length,

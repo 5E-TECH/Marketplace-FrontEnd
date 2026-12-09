@@ -1,0 +1,464 @@
+/* «Firibgarlik qoidalari» kartasi (superadmin-sozlama-firibgarlik, .planshet, .mobil, .holatlar). */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  box-sizing: border-box;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  min-width: 0;
+  color: var(--color-text);
+}
+
+.card[data-layout='tablet'] { gap: 16px; }
+.card[data-layout='phone'] { gap: 16px; padding: 16px; }
+
+/* ── Sarlavha ── */
+.head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; min-width: 0; }
+.headText { flex: 1 1 240px; min-width: 0; }
+.card[data-layout='phone'] .head { gap: 12px 16px; }
+.card[data-layout='phone'] .headText { flex-basis: 260px; }
+.titleRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.title { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.card[data-layout='phone'] .title { font-size: 18px; line-height: 26px; }
+.desc { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.headActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; }
+.meta { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
+.inEffect { font-size: 13px; line-height: 18px; color: var(--color-text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.inEffect > strong { font-weight: 600; color: var(--color-text); }
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button > svg { width: 16px; height: 16px; flex: none; }
+.secondary { border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); }
+.secondary:hover:not(:disabled) { border-color: var(--color-border-hover); }
+.secondary:disabled { color: var(--color-text-faint); border-color: var(--color-border); cursor: not-allowed; }
+.link { padding: 0 4px; border: 0; background: transparent; color: var(--color-action); }
+.link:hover { color: var(--color-action-hover); }
+.primary { border: 0; background: var(--color-action); color: #fff; }
+.primary:hover:not(:disabled) { background: var(--color-action-hover); }
+.primary:disabled { opacity: 0.45; cursor: not-allowed; }
+.button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+/* Katta (44): planshet va telefonda sarlavha tugmalari, tahrir pastidagi tugmalar. */
+.large { height: 44px; padding: 0 18px; border-radius: 12px; font-size: 14px; line-height: 20px; }
+.large.link { padding: 0 4px; }
+.large > svg { width: 16px; height: 16px; }
+
+.badgeEdit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px 0 8px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--color-info-soft);
+  color: var(--color-info);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badgeEdit > svg { width: 14px; height: 14px; }
+
+.badgeLock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--color-sunken);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badgeLock > svg { width: 14px; height: 14px; }
+
+/* ── Guruh va qatorlar (ko'rish) ── */
+.groupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding-top: 18px;
+  margin-top: 2px;
+  border-top: 1px solid var(--color-border);
+}
+
+.groupTitle { margin: 0; font-size: 15px; line-height: 22px; font-weight: 700; }
+.groupSub { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.rows { margin: -6px 0 0; }
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.row:last-child { border-bottom: 0; }
+.rowText { flex: 1 1 360px; min-width: 0; }
+.card[data-layout='tablet'] .rowText { flex-basis: 220px; }
+.card[data-layout='phone'] .rowText { flex-basis: 100%; }
+.rowName { font-size: 14px; line-height: 20px; font-weight: 600; }
+.rowDesc { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.rowValue { margin: 0 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; }
+.number { font-size: 20px; line-height: 28px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.unit { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--color-text-secondary); letter-spacing: 0; }
+.extra { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.auto { font-size: 16px; line-height: 24px; font-weight: 600; }
+.missing { font-size: 14px; line-height: 24px; font-weight: 600; color: var(--color-text-secondary); }
+.skeleton { display: block; width: 56px; height: 20px; margin-left: auto; border-radius: 6px; background: var(--color-border); }
+
+/* ── Raqami sozlanmaydigan qoidalar ── */
+.locked { padding: 4px 16px 6px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-sunken); }
+.card[data-layout='phone'] .locked { padding: 4px 14px 6px; }
+.lockedTitle { margin: 10px 0 2px; font-size: 13px; line-height: 18px; font-weight: 700; }
+.lockedList { list-style: none; margin: 0; padding: 0; }
+.lockedItem { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.lockedItem:last-child { border-bottom: 0; }
+.lockedName { flex: 0 0 200px; font-size: 13px; line-height: 20px; font-weight: 600; }
+.lockedText { flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 20px; }
+.lockedIcon { display: block; flex: none; width: 14px; height: 14px; margin-top: 3px; color: var(--color-text-secondary); }
+.card[data-layout='phone'] .lockedItem { flex-direction: column; gap: 2px; }
+.card[data-layout='phone'] .lockedName { display: flex; align-items: center; gap: 6px; flex: none; }
+.card[data-layout='phone'] .lockedName .lockedIcon { margin-top: 0; }
+
+/* ── Rejalashtirilgan o'zgarish ── */
+.scheduled { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px; padding: 14px 16px; border-radius: 12px; background: var(--color-info-soft); }
+.scheduledIcon { flex: none; width: 20px; height: 20px; color: var(--color-info); }
+.scheduledBody { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.scheduledTitle { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; color: var(--color-info); }
+.scheduledChange { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; font-size: 14px; line-height: 20px; }
+.scheduledMeta { margin: 0; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+/* Oldin → Keyin (oyna, rejalashtirilgan, tarix). */
+.delta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.deltaBefore { color: var(--color-text-secondary); }
+.deltaAfter { font-weight: 700; color: var(--color-text); }
+.deltaArrow { width: 14px; height: 14px; flex: none; color: var(--color-text-secondary); }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ── Yuklanish va xato ── */
+.loading { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+
+.spinner {
+  display: block;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  box-sizing: border-box;
+  border-radius: 999px;
+  border: 2px solid var(--color-border-strong);
+  border-top-color: var(--color-nav);
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: none; }
+}
+
+.alert { display: flex; align-items: flex-start; gap: 14px; padding: 16px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); min-width: 0; }
+
+.alertIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.alertIcon > svg { width: 20px; height: 20px; }
+.alertBody { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.alertTitle { margin: 0; font-size: 15px; line-height: 22px; font-weight: 700; color: var(--color-danger); }
+.alertText { margin: 0; font-size: 14px; line-height: 21px; color: var(--color-text); }
+.code { color: var(--color-text-secondary); }
+.alertActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+.alertActions .button > svg { width: 18px; height: 18px; }
+
+/* ── Tahrir ── */
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
+.card[data-layout='phone'] .fields { grid-template-columns: minmax(0, 1fr); }
+.field { min-width: 0; }
+.fieldLabel { display: block; margin: 0 0 6px; font-size: 13px; line-height: 18px; font-weight: 600; }
+.inputWrap { position: relative; }
+
+.input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0 40px 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-field-border);
+  background: var(--color-surface);
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.input:focus { outline: none; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.input[data-changed] { border-color: var(--color-action); }
+.input[aria-invalid='true'] { border-color: var(--color-danger); }
+.inputUnit { position: absolute; right: 14px; top: 12px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--color-text-secondary); pointer-events: none; }
+.hint { margin: 6px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border-radius: 6px;
+  background: var(--color-info-soft);
+  color: var(--color-info);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.error { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--color-danger); }
+.error > svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+
+.lockedField {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-sunken);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-secondary);
+}
+
+.lockedField > svg { width: 16px; height: 16px; flex: none; }
+.lockedHint { margin: 6px 0 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding-top: 16px; border-top: 1px solid var(--color-border); }
+.footText { margin: 0; flex: 1 1 320px; max-width: 520px; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.footActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.footHint { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--color-text-secondary); }
+.footHint > svg { width: 14px; height: 14px; flex: none; }
+
+/* Telefon: pastki panel (karkas-E 4.4) — «Bekor qilish» chapda, «Saqlash» qolgan kenglikda. */
+.bar { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.barButtons { display: flex; gap: 8px; }
+.barButtons > .button { height: 52px; font-size: 15px; line-height: 22px; border-radius: 12px; }
+.barButtons > .secondary { flex: 0 0 auto; padding: 0 18px; }
+.barButtons > .primary { flex: 1 1 auto; min-width: 0; padding: 0 20px; }
+.barReason { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--color-text-secondary); }
+.barReason > svg { width: 14px; height: 14px; flex: none; }
+
+/* ── «O‘zgarishni saqlash» oynasi ── */
+.dialogBody { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.dialogLabel { margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--color-text-secondary); }
+.changes { list-style: none; margin: -6px 0 0; padding: 0; }
+.change { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.change:last-child { border-bottom: 0; }
+.changeLabel { font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.when { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.whenPick { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.whenLabel { font-size: 13px; line-height: 18px; font-weight: 600; }
+.whenHint { margin: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.whenFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+
+.segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  padding: 3px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-sunken);
+}
+
+.segmentItem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segmentItem[aria-checked='true'] {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface);
+  box-shadow: 0 1px 2px rgba(16, 23, 51, 0.06);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.segmentItem:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.segmentItem:disabled { cursor: not-allowed; }
+.commentHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 6px; }
+.commentLabel { font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; }
+.commentHint { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+
+.textarea {
+  display: block;
+  width: 100%;
+  height: 72px;
+  margin: 0;
+  padding: 10px 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-field-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--color-text);
+  resize: vertical;
+}
+
+.textarea::placeholder { color: var(--color-text-faint); }
+.textarea:focus { outline: none; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.saveError { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; box-sizing: border-box; border-radius: 12px; background: var(--color-danger-soft); }
+.saveErrorIcon { flex: none; width: 20px; height: 20px; color: var(--color-danger); }
+.saveErrorBody { min-width: 0; }
+.saveErrorTitle { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; color: var(--color-danger); }
+.saveErrorText { margin: 2px 0 0; font-size: 14px; line-height: 21px; color: var(--color-text); }
+.cancelBody { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.cancelText { margin: 0; font-size: 14px; line-height: 21px; color: var(--color-text); }
+
+@media (max-width: 767.98px) {
+  .segmentItem { flex: 1 1 0; }
+}
+
+/* ── «O‘zgarishlar tarixi» (o'ngdan 480 px) ── */
+.drawer :global(.ant-drawer-mask) { background: rgba(16, 23, 51, 0.45); }
+.drawer :global(.ant-drawer-header) { display: none; }
+.drawer :global(.ant-drawer-body) { padding: 0; display: flex; flex-direction: column; }
+.drawer :global(.ant-drawer-footer) { padding: 0; border-top: 1px solid var(--color-border); }
+.drawerHead { display: flex; align-items: flex-start; gap: 12px; padding: 20px 20px 14px; border-bottom: 1px solid var(--color-border); }
+
+.drawerIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--color-sunken);
+  color: var(--color-text-secondary);
+}
+
+.drawerIcon > svg { width: 18px; height: 18px; }
+.drawerTitle { flex: 1 1 auto; min-width: 0; }
+.drawerTitle h3 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; color: var(--color-text); }
+.drawerTitle p { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+
+.drawerClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  margin: -4px -4px 0 0;
+  padding: 0;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.drawerClose:hover { background: var(--color-sunken); }
+.drawerClose > svg { width: 18px; height: 18px; }
+.drawerBody { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 20px; color: var(--color-text); }
+.drawerEmpty { margin: 16px 0; font-size: 14px; line-height: 20px; color: var(--color-text-secondary); }
+.drawerFoot { margin: 0; padding: 12px 20px; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.history { list-style: none; margin: 0; padding: 0; }
+.historyItem { display: flex; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--color-border); }
+.historyItem:last-child { border-bottom: 0; }
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--color-nav);
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+}
+
+.historyBody { flex: 1 1 auto; min-width: 0; }
+.historyHead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.historyName { font-size: 14px; line-height: 20px; font-weight: 600; }
+.historyTime { font-size: 13px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.historyBadge { margin-left: auto; }
+.historyLabels { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.historyDelta { margin: 4px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.historyNote { margin: 4px 0 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.whenFields :global(.ant-select) { width: 100%; }
+/* Tarixda «Keyin» uzun (boshlang'ich 9 qiymat) — strelka yonida qoladi, o'zi qatorlarga bo'linadi. */
+.historyDelta .delta { flex-wrap: nowrap; align-items: flex-start; }
+.historyDelta .deltaArrow { margin-top: 3px; }
+.historyDelta .deltaAfter { min-width: 0; }

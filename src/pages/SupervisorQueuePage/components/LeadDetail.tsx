@@ -49,7 +49,7 @@ export interface LeadDetailProps {
 /**
  * Lid tafsiloti (nazoratchi-navbat, o'ng panel 480; telefonda alohida sahifa): holat va qizil ro'yxat belgisi, «Nega
  * kutyapti / Nega navbatda» (kutish, o'rni, urinish va izoh), urinishlar yozuvi bilan, lid ma'lumoti (telefon
- * yashirin), lid tarixi, pastda «Lid kartasi» va «Operatorga o‘tkazish» (M2).
+ * yashirin), lid tarixi, pastda «Lid kartasi» va «Operatorga o‘tkazish» (FE-21).
  */
 export function LeadDetail({ id, lead, queueSize, operators, now, onClose, onTransfer, page = false }: LeadDetailProps) {
   const { t } = useTranslation();
@@ -107,10 +107,6 @@ export function LeadDetail({ id, lead, queueSize, operators, now, onClose, onTra
           <Section title={t('nq.d.whyQueue')}><p className={styles.text}>{t('nq.d.textGone')}</p></Section>
         )}
         {rest}
-        <p className={styles.m2Note}>
-          <span className={styles.m2}>{t('nq.d.m2')}</span>
-          <span>{t('nq.d.m2Note')}</span>
-        </p>
         <div className={styles.foot}>
           <Link to={cardHref} className={styles.secondary}>{t('nq.d.card')}</Link>
           {transferButton}
@@ -168,10 +164,7 @@ export function LeadDetail({ id, lead, queueSize, operators, now, onClose, onTra
 
       <div className={styles.foot}>
         <Link to={cardHref} className={styles.secondary}><ExternalLink aria-hidden />{t('nq.d.card')}</Link>
-        <span className={styles.m2Group}>
-          <span className={styles.m2} title={t('nq.d.m2Hint')}>{t('nq.d.m2')}</span>
-          {transferButton}
-        </span>
+        {transferButton}
       </div>
     </div>
   );

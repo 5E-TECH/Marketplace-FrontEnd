@@ -8,8 +8,11 @@ import { mockReconciliation } from './fixtures/financeReconciliation';
 import { mockInbound } from './fixtures/inbound';
 import { mockOffers } from './fixtures/offers';
 import { resetRegisteredMockAccounts } from './fixtures/users';
+import { resetMockFraud } from './handlers/fraud';
+import { resetMockFraudSettings } from './handlers/fraudSettings';
 import { resetMockOperator } from './handlers/operator';
 import { resetMockSupervisor } from './handlers/supervisor';
+import { resetMockOperatorProfile } from './handlers/operatorProfile';
 import { resetMockOrders } from './orderStore';
 import { resetMockOtp } from './handlers/sellerAuth';
 import { resetMockProfiles } from './handlers/sellerProfile';
@@ -169,5 +172,8 @@ export function resetMockDb(): void {
   resetMockProfiles();
   resetMockOperator();
   resetMockSupervisor();
+  resetMockOperatorProfile();
   resetMockOrders();
+  resetMockFraudSettings();
+  resetMockFraud();
 }

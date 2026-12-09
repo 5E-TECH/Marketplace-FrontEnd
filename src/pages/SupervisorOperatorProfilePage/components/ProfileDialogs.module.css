@@ -1,0 +1,30 @@
+/* Profil oynalari (holatlar 2, 5): tinglash va bonusni qaytarish so'rovi. */
+.body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.notes { display: flex; flex-direction: column; gap: 6px; }
+.notes strong { font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; }
+.loading { margin: 0; padding: 16px; border: 1px solid var(--color-border); border-radius: 16px; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+
+/* Telefon: dl ustunma-ust (dt ustida, dd ostida), oraliqda chiziq. */
+.stacked { margin: -8px 0; gap: 0; }
+.stacked > div { flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 2px; padding: 8px 0; }
+.stacked > div + div { border-top: 1px solid var(--color-border); }
+.stacked dt { line-height: 18px; }
+.stacked dd { text-align: left; }
+.fieldError { display: flex; align-items: flex-start; gap: 6px; }
+.fieldError svg { flex: none; width: 14px; height: 14px; margin-top: 1px; }
+
+.ordersLabel { margin: 0 0 6px; font-size: 13px; line-height: 18px; font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; box-sizing: border-box; border-radius: 999px; background: var(--color-sunken); color: var(--color-text); font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.chip button { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin: 0 -4px 0 0; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.chip button svg { width: 12px; height: 12px; }
+.chip button:hover { background: var(--color-border); color: var(--color-text); }
+.addRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.addRow input { width: 140px; height: 36px; margin: 0; padding: 0 12px; box-sizing: border-box; border: 1px solid var(--color-field-border); border-radius: 10px; background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.addRow input:focus { outline: none; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.addRow input[aria-invalid='true'] { border-color: var(--color-danger); }
+.addRow button { height: 36px; margin: 0; padding: 0 12px; border: 1px solid var(--color-border-strong); border-radius: 10px; background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+
+@media (max-width: 767.98px) {
+  .addRow input { font-size: 16px; }
+}

@@ -1,0 +1,285 @@
+/*
+ * «Firibgarlik markazi» (admin-firibgarlik): bo'lim tablari va tekshiruv qatori, holat tablari va filtrlar,
+ * ro'yxat + hodisa kartasi, choralar tarixi, qoidalar. Planshet — kontent < 1060 (container `content`),
+ * telefon — `data-layout='phone'` (sahifa JS bilan tanlaydi).
+ */
+.page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.page[data-layout='phone'] { gap: 16px; }
+
+/* ── Yuqori qator ── */
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; min-width: 0; }
+.topLeft { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; }
+.topActions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.checkNarrow { display: none; }
+
+.check { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.checkMain { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.checkMain > svg { flex: none; width: 16px; height: 16px; }
+.checkTime { color: var(--color-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; min-width: 0; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pill { max-width: 100%; }
+
+/* Holat tablari: «Ochiq 5 · Yopilgan 3 · Hammasi 8» */
+.stateTabs { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+
+.stateTab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  margin: 0;
+  padding: 0 8px 0 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.stateTab:not(:has(.count)) { padding-right: 16px; }
+.stateTab[aria-selected='true'] { border-color: var(--color-action-soft); background: var(--color-action-soft); color: var(--color-action); }
+.stateTab:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 7px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--color-sunken);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stateTab[aria-selected='true'] .count { background: var(--color-surface); }
+
+/* ── Ro'yxat + hodisa: bitta oq karta ── */
+.board { display: flex; align-items: stretch; min-width: 0; overflow: hidden; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.board > section[data-state='error'] { flex: 1 1 0; }
+
+.list { flex: 0 0 300px; display: flex; flex-direction: column; gap: 6px; width: 300px; padding: 16px 12px; box-sizing: border-box; border-right: 1px solid var(--color-border); }
+.listHead { padding: 0 4px 8px; }
+.listHead h2 { margin: 0; font-size: 15px; line-height: 24px; font-weight: 700; }
+.listHead p { margin: 2px 0 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.list ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+
+.list li a {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.list li a:hover { background: var(--color-row-hover); }
+.list li a[aria-current='true'] { background: var(--color-action-soft); }
+.list li a:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--color-action); }
+.itemTitle { font-size: 14px; line-height: 20px; font-weight: 600; }
+.itemSub { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.itemMeta { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.itemBadge { margin-top: 4px; }
+.listMore { margin: 4px 4px 0; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
+.listFoot { margin: auto 0 0; padding: 12px 4px 0; border-top: 1px solid var(--color-border); color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
+.skeletonList li { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
+.skeletonList li > span { display: block; flex: none; border-radius: 6px; background: var(--color-sunken); }
+
+.emptyCard { padding: 0; }
+
+/* ── Choralar tarixi va qoidalar ── */
+.historyCard { gap: 14px; }
+.wideTable td { vertical-align: middle; }
+.tabular { font-variant-numeric: tabular-nums; }
+.ruleCell { min-width: 140px; }
+.reasonCell, .smallText { font-size: 13px; line-height: 18px; }
+.riskCell { min-width: 180px; }
+.riskCell > span { font-weight: 600; }
+.whoCell { min-width: 120px; }
+.historyEmpty { margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.historyFoot, .rulesFoot { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
+
+/* ── «Hodisa ochish» oynasi ── */
+.createBody { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.select { position: relative; display: flex; align-items: center; height: 44px; box-sizing: border-box; border: 1px solid var(--color-field-border); border-radius: 12px; background: var(--color-surface); }
+.select:focus-within { border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.select[data-invalid] { border-color: var(--color-danger); }
+
+.select select {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0 40px 0 14px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 21px;
+  cursor: pointer;
+  appearance: none;
+}
+
+.select > svg { position: absolute; top: 12px; right: 14px; width: 18px; height: 18px; color: var(--color-text-secondary); pointer-events: none; }
+
+.input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-field-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.input:focus { outline: 0; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.input[aria-invalid='true'] { border-color: var(--color-danger); }
+.hint { margin: 6px 0 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.alertLink { padding: 0; border: 0; background: none; color: var(--color-action); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+/* ── Telefon ── */
+.phoneTop { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.phoneTop .stateTabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.phoneTop .stateTab { flex: none; height: 44px; }
+.phoneCheckRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+
+.iconButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.iconButton > svg { width: 20px; height: 20px; }
+.iconButton:hover { background: var(--color-sunken); }
+.phoneFilters { display: flex; gap: 8px; min-width: 0; }
+
+.filterButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  margin: 0;
+  padding: 0 12px 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filterButton > svg { flex: none; width: 18px; height: 18px; }
+.filterCount { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: var(--color-action-soft); color: var(--color-action); font-size: 12px; line-height: 16px; font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 0 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-action);
+  border-radius: 999px;
+  background: var(--color-action-soft);
+  color: var(--color-action);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip button { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -1px -1px -1px 0; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--color-action); cursor: pointer; }
+.chip button > svg { width: 18px; height: 18px; }
+.sheetBody { display: flex; flex-direction: column; gap: 12px; }
+
+.phoneSection { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.phoneSectionHead h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.phoneSectionHead p { margin: 2px 0 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.historyCards, .ruleCards { margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); list-style: none; }
+.historyCards li { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border-bottom: 1px solid var(--color-border); }
+.historyCards li:last-child, .ruleCards li:last-child { border-bottom: 0; }
+.historyCardTop { display: flex; justify-content: space-between; gap: 8px; }
+.historyCardTop > span:last-child { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.historyCardName { font-size: 15px; line-height: 22px; font-weight: 600; }
+.historyCardName > span { color: var(--color-text-secondary); font-size: 13px; font-weight: 500; }
+.historyCardLine { color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+.ruleCards li { border-bottom: 1px solid var(--color-border); }
+.ruleCards li > div { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px; }
+.ruleCardTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; min-width: 0; font-size: 15px; line-height: 22px; font-weight: 700; }
+.ruleCardTop > span:last-child { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.ruleCards dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 12px; margin: 0; }
+.ruleCards dl > div { display: flex; flex-direction: column; min-width: 0; }
+.ruleCards dt { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.ruleCards dd { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Telefon ro'yxati: oq karta ichida qatorlar */
+.board[data-phone] { display: block; overflow: visible; border: 0; background: none; }
+
+.board[data-phone] .list,
+.page[data-layout='phone'] .list { flex: none; width: auto; gap: 10px; padding: 0; border: 0; }
+
+/* ── Planshet (kontent < 1060): ro'yxat va hodisa kartalari ketma-ket ── */
+@container content (max-width: 1059.98px) {
+  .topLeft { flex-wrap: nowrap; }
+  .checkWide { display: none; }
+  .checkNarrow { display: flex; align-items: center; min-height: 44px; margin-top: -8px; }
+  .stateTabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .stateTab { flex: none; height: 44px; }
+  .pill { height: 44px; }
+  .pill.historyBy { display: none; }
+  .wideTable { min-width: 1000px; }
+
+  .board { flex-direction: column; gap: 20px; overflow: visible; border: 0; background: none; }
+  .list { flex: none; gap: 10px; width: auto; padding: 0; border: 0; }
+  .listFoot { display: none; }
+}
+
+/* Planshet va telefon ro'yxati: sarlavha 16/24, qatorlar oq kartada */
+@container content (max-width: 1059.98px) {
+  .listHead { padding: 0 0 4px; }
+  .listHead h2 { font-size: 16px; }
+  .list ul { gap: 0; overflow: hidden; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+  .list li { border-bottom: 1px solid var(--color-border); }
+  .list li:last-child { border-bottom: 0; }
+  .list li a { padding: 14px 16px; border-radius: 0; }
+  .board > section[data-state='error'] { border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+}

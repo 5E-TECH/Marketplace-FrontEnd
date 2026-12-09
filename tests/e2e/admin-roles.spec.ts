@@ -42,11 +42,11 @@ test('sakkiz rol: faqat ko‘rish, sonlar va ismlar, menyu bandlari, noma’lum 
   await expect(table).toContainText('Tashqi foydalanuvchilar · 2 rol');
   await expect(roleRow(page, 'SUPERADMIN')).toContainText('Rahbariyat');
   await expect(roleRow(page, 'SUPERADMIN')).toContainText('superadmin uchun — [13-qaror]');
-  await expect(roleRow(page, 'SUPERADMIN')).toContainText('19 bandM1 da 13');
+  await expect(roleRow(page, 'SUPERADMIN')).toContainText('19 bandM1 da 14');
   await expect(roleRow(page, 'SUPERADMIN')).toContainText('Akmal S.');
   await expect(roleRow(page, 'ADMIN')).toContainText('Nodira K. (siz)');
   await expect(roleRow(page, 'FINANCE')).toContainText('2Gulnora S., Ozoda B.');
-  await expect(roleRow(page, 'SUPERVISOR')).toContainText('8 bandM1 da 5');
+  await expect(roleRow(page, 'SUPERVISOR')).toContainText('8 bandM1 da 6');
   await expect(roleRow(page, 'OPERATOR_LEAD')).toContainText('1312 faol · 1 bloklangan');
   await expect(roleRow(page, 'AFFILIATE')).toContainText('41o‘zi ro‘yxatdan o‘tadi');
   // FE-23: optovik kabineti ochildi — sotuvchidek SMS kod bilan kiradi, 8 bandning hammasi menyuda.
@@ -94,7 +94,7 @@ test('rol paneli: ustun tanlanadi, ruxsatlar va menyu (bosqich bilan), odam va a
   await expect(panel).toContainText('Qo‘ng‘iroq yozuvini tinglash — hammasi');
   await expect(panel).toContainText('Menyu · 8 band');
   const menu = panel.getByRole('listitem').filter({ hasText: /^(Boshqaruv paneli|Ish joyi|Navbat|Qizil ro‘yxat)/ });
-  await expect(menu).toHaveText(['Boshqaruv paneli2-bosqich', 'Ish joyiqaror kutilmoqda', 'NavbatM1', 'Qizil ro‘yxat2-bosqich']);
+  await expect(menu).toHaveText(['Boshqaruv paneli2-bosqich', 'Ish joyiqaror kutilmoqda', 'NavbatM1', 'Qizil ro‘yxatM1']);
   await expect(panel).toContainText('Foydalanuvchilar · 1');
   await expect(panel).toContainText('Rustam Q.');
   await expect(panel).toContainText(/Rol \d{2}\.\d{2}\.\d{4} da berilgan — auditda bor\./);
@@ -115,7 +115,7 @@ test('TC1: rol panelidagi M1 bandlari — nazoratchi kirganda ko‘radigan menyu
   const panel = page.getByTestId('role-panel');
   const current = await panel.getByRole('listitem').filter({ hasText: /M1$/ }).allTextContents();
   const expected = current.map((text) => text.replace(/M1$/, ''));
-  expect(expected).toEqual(['Navbat', 'Lidlar', 'Buyurtmalar', 'Operatorlar', 'Qo‘ng‘iroq yozuvlari']);
+  expect(expected).toEqual(['Navbat', 'Lidlar', 'Buyurtmalar', 'Operatorlar', 'Qo‘ng‘iroq yozuvlari', 'Qizil ro‘yxat']);
 
   await page.context().clearCookies();
   await page.evaluate(() => sessionStorage.clear());
@@ -157,7 +157,7 @@ test.describe('telefon', () => {
   test('rol kartasi → rol sahifasi («‹ Rollar va ruxsatlar»), operator — jami va jamoa havolasi', async ({ page }) => {
     await openRoles(page);
     const cards = page.getByTestId('roles-cards');
-    await expect(cards.getByRole('link', { name: 'Superadmin: 1 — rol sahifasini ochish' })).toContainText('Parol + ilovadagi kod · 19 band, M1 da 13');
+    await expect(cards.getByRole('link', { name: 'Superadmin: 1 — rol sahifasini ochish' })).toContainText('Parol + ilovadagi kod · 19 band, M1 da 14');
     await cards.getByRole('link', { name: 'Operator: 13 — rol sahifasini ochish' }).click();
 
     await expect(pageTitle(page)).toHaveText('Operator');

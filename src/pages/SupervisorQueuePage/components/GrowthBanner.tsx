@@ -14,14 +14,13 @@ interface GrowthBannerProps {
   operators: readonly QueueOperator[];
   redTotal: number | null;
   now: number;
-  onOpenRedList: () => void;
 }
 
 /**
  * «Navbat o‘smoqda: 14:37 da 14 ta, hozir 23 ta lid» (nazoratchi-navbat.holatlar): navbat oxirgi 15 daqiqada
  * 5 tadan ko'proq oshgan va bo'sh operator yo'q. Chegara — taklif (TZ'da yo'q, savol 66).
  */
-export function GrowthBanner({ growth, size, operators, redTotal, now, onOpenRedList }: GrowthBannerProps) {
+export function GrowthBanner({ growth, size, operators, redTotal, now }: GrowthBannerProps) {
   const { t } = useTranslation();
   const counts = operatorCounts(operators);
   const breaks = operators
@@ -43,7 +42,7 @@ export function GrowthBanner({ growth, size, operators, redTotal, now, onOpenRed
       </div>
       <div className={styles.growthActions}>
         <Link to="/supervisor/operators" className={styles.secondarySmall}><Headset aria-hidden />{t('nq.grow.operators')}</Link>
-        <button type="button" className={styles.secondarySmall} aria-haspopup="dialog" onClick={onOpenRedList}><ClockAlert aria-hidden />{t('nq.grow.redList')}</button>
+        <Link to="/supervisor/red-list" className={styles.secondarySmall}><ClockAlert aria-hidden />{t('nq.grow.redList')}</Link>
       </div>
     </div>
   );
