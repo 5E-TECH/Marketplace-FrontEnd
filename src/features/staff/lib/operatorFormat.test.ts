@@ -13,7 +13,7 @@ const user = (lastLoginAt: string | null): UserAccount => ({
   id: 'U-1', code: 'U-1', name: 'Marjona Ismoilova', firstName: 'Marjona', lastName: 'Ismoilova', phone: '+998901112233', role: 'OPERATOR_LEAD', roleRaw: 'OPERATOR_LEAD',
   isActive: true, isBlocked: false, totpEnabledAt: null, createdAt: '2026-11-01T08:00:00.000Z', lastLoginAt,
 });
-const live = (patch: Partial<OperatorLive>): OperatorLive => ({ operatorId: 'U-1', state: 'ONLINE', since: null, activeBookings: 1, maxBookings: 5, scheduledCalls: 3, activity: null, ...patch });
+const live = (patch: Partial<OperatorLive>): OperatorLive => ({ operatorId: 'U-1', name: 'Dilnoza R.', state: 'ONLINE', since: null, activeBookings: 1, maxBookings: 5, scheduledCalls: 3, activity: null, ...patch });
 
 beforeEach(() => {
   vi.useFakeTimers();

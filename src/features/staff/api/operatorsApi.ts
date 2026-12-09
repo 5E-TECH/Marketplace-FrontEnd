@@ -28,6 +28,7 @@ function parseLive(value: unknown): OperatorLive | null {
   const activity = row.activity ? asRecord(row.activity) : null;
   return {
     operatorId,
+    name: readText(row, 'name'),
     state: pick(STATES, row.state, 'OFFLINE'),
     since: date(row.since),
     activeBookings: readNumber(row, ['activeBookings']),
@@ -93,6 +94,10 @@ export function getOperatorsStats(period: StatsPeriod, signal?: AbortSignal): Pr
         valid: readNumber(row, ['valid']),
         approveRate: typeof rate === 'number' ? rate : null,
         firstCallMedianMinutes: typeof median === 'number' ? median : null,
+        // Taklif (fe-11): sotilish foizi — mijoz olgan / jo'natilgan buyurtmalar.
+        sold: typeof row.sold === 'number' ? row.sold : null,
+        shipped: typeof row.shipped === 'number' ? row.shipped : null,
+        answered: typeof row.answered === 'number' ? row.answered : null,
       };
     }).filter((row) => row.operatorId);
   });

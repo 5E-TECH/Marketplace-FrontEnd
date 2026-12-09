@@ -27,7 +27,7 @@ import { addDays } from '../../shared/lib/tashkentTime';
 import { db, MOCK_PRODUCTS } from '../db';
 import { mockPricingParams, TARIFF } from '../fixtures/adminProducts';
 import { REGION_TREE } from '../fixtures/regions';
-import { createOrderFromLead, MOCK_OPERATORS, mockOperatorLoad } from '../orderStore';
+import { createOrderFromLead, MOCK_OPERATORS, mockOperatorLoad, mockOperatorOverride } from '../orderStore';
 import { checkMockCallResult, getMockCall, hangupMockCall, mockAttemptCall, mockCallEnabled, mockTelephony, resetMockTelephony, startMockCall } from '../telephony';
 import { deliveryView, elchiTariffFor } from '../pricingCalculator';
 import { API, fail, ok, seeded } from '../utils';
@@ -322,12 +322,23 @@ export const mockStreamOf = (leadId: string) => STREAM_OF[leadId] ?? STREAMS[see
 
 export const mockOperatorLeads = (): LeadCard[] => all();
 /** Dilnoza R. — operator ish joyidagi holat; qolganlar — `MOCK_OPERATORS` dagi doimiy holat. */
-export const mockOperatorState = (id: string) => (id === 'U-0003' ? db.operator.state : MOCK_OPERATORS.find((item) => item.id === id)?.state ?? 'OFFLINE');
+export const mockOperatorState = (id: string) => (id === 'U-0003' ? db.operator.state : mockOperatorOverride(id)?.state ?? MOCK_OPERATORS.find((item) => item.id === id)?.state ?? 'OFFLINE');
+
+/**
+ * Dilnoza R. ish joyidagi holatini tashqaridan o'zgartirish (FE-11: nazoratchi holatni o'zgartirdi yoki TC2 testi).
+ * Tanaffus va oflaynda bronlar navbatga qaytadi — operatorning o'zi o'zgartirgandagidek.
+ */
+export function setMockOwnOperatorState(state: 'ONLINE' | 'BREAK' | 'OFFLINE', reason = 'Nazoratchi holatni o‘zgartirdi — navbatga qaytdi'): void {
+  if (state !== db.operator.state) current().stateSince = new Date().toISOString();
+  db.operator.state = state;
+  if (state !== 'ONLINE') for (const lead of mine().filter((item) => item.status === 'BOOKED')) release(lead, reason);
+}
 
 /** queue-summary operatori + taklif maydonlari (`maxBookings`, `scheduledCalls`, `activity`) — o'tkazish oynasi. */
 export function mockQueueOperator(item: (typeof MOCK_OPERATORS)[number]) {
   const load = mockOperatorLoad(item.id);
   const mineNow = item.id === 'U-0003';
+  const override = mineNow ? null : mockOperatorOverride(item.id);
   return {
     operatorId: item.id,
     name: item.name,
@@ -335,9 +346,10 @@ export function mockQueueOperator(item: (typeof MOCK_OPERATORS)[number]) {
     activeBookings: (mineNow ? activeBookings() : item.bookings) + load.bookings,
     maxBookings: db.operator.maxBookings,
     scheduledCalls: (mineNow ? mine().filter((lead) => lead.status === 'CALLBACK').length : item.scheduled) + load.scheduled,
-    activity: item.activity ? { kind: item.activity.kind, leadId: item.activity.leadId, since: new Date(Date.now() - item.activity.seconds * 1000).toISOString() } : null,
+    // Holati o'zgartirilgan operator (FE-11) suhbatda emas.
+    activity: item.activity && !override ? { kind: item.activity.kind, leadId: item.activity.leadId, since: new Date(Date.now() - item.activity.seconds * 1000).toISOString() } : null,
     // Taklif (fe-15 §13): holat qachondan — «13:15 dan», «tanaffus 22 daq».
-    since: mineNow ? current().stateSince : item.since === undefined ? null : new Date(Date.now() - item.since * 60_000).toISOString(),
+    since: mineNow ? current().stateSince : override ? override.since : item.since === undefined ? null : new Date(Date.now() - item.since * 60_000).toISOString(),
   };
 }
 export const mockOwnedByMe = (id: string) => current().owned.has(id);

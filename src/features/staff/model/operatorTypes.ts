@@ -7,6 +7,8 @@ export type ActivityKind = 'CONNECTING' | 'RINGING' | 'IN_CALL' | 'WRAP_UP' | 'I
 
 export interface OperatorLive {
   operatorId: string;
+  /** `queue-summary` dagi ism (to'liq bo'lishi mumkin — ko'rsatishda qisqartiriladi). */
+  name: string;
   state: WorkState;
   /** Taklif: holat qachondan («13:15 dan»); backend bermasa — null. */
   since: string | null;
@@ -50,4 +52,9 @@ export interface OperatorStatsRow {
   valid: number;
   approveRate: number | null;
   firstCallMedianMinutes: number | null;
+  /** Taklif (fe-11): sotilish foizi — mijoz olgan (`sold`) / jo'natilgan (`shipped`) buyurtmalar; yo'q — null. */
+  sold?: number | null;
+  shipped?: number | null;
+  /** Taklif (fe-11): suhbat bo'lgan urinishlar — «25 suhbat, 13 javobsiz»; yo'q — null. */
+  answered?: number | null;
 }

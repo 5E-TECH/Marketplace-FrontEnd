@@ -1,0 +1,155 @@
+/* Yozuvlar ro'yxati (nazoratchi-yozuvlar chap ustun): sarlavha, tablar, qidiruv va filtrlar, qatorlar, sahifalash. */
+.list { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 20px 0 0; overflow: hidden; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 20px; }
+.title { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.headNote { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.padded { padding: 0 20px; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  margin: 0;
+  padding: 0 8px 0 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab:not(:has(.tabCount)) { padding-right: 16px; }
+.tab:hover:not([aria-selected='true']) { border-color: var(--color-border-hover); }
+.tab:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.tab[aria-selected='true'] { border-color: var(--color-action-soft); background: var(--color-action-soft); color: var(--color-action); }
+.tabCount { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 7px; box-sizing: border-box; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tab[aria-selected='true'] .tabCount { background: var(--color-surface); color: var(--color-action); }
+
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; padding: 0 20px; }
+.search { position: relative; flex: 1 1 100%; min-width: 0; }
+.search > svg { position: absolute; top: 12px; left: 16px; width: 16px; height: 16px; color: var(--color-text-secondary); pointer-events: none; }
+.search > input {
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  padding: 0 16px 0 42px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-field-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.search > input::placeholder { color: var(--color-text-secondary); }
+.search > input:focus { border-color: var(--color-action); outline: 0; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+/* «Operator: …» — PillSelect bilan bir xil ko'rinish, ichida tugma va qidiruvli ro'yxat. */
+.pill { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: 100%; height: 40px; box-sizing: border-box; border: 1px solid var(--color-field-border); border-radius: 999px; background: var(--color-surface); }
+.pill:focus-within { box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.pill[data-active] { border-color: var(--color-action); background: var(--color-action-soft); padding-right: 4px; }
+.pillButton { display: inline-flex; align-items: center; min-width: 0; height: 100%; margin: 0; padding: 0 38px 0 16px; border: 0; border-radius: 999px; outline: 0; background: transparent; color: var(--color-text); font-family: inherit; cursor: pointer; }
+.pill[data-active] .pillButton { padding-right: 0; }
+.pillLabel { margin-right: 6px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; }
+.pillValue { min-width: 0; overflow: hidden; font-size: 14px; line-height: 21px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.pillChevron { position: absolute; top: 11px; right: 14px; width: 16px; height: 16px; color: var(--color-text-secondary); pointer-events: none; }
+.pillClear { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 30px; height: 30px; margin: 0 0 0 4px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--color-action); cursor: pointer; }
+.pillClear svg { width: 16px; height: 16px; }
+.pillClear:hover { background: var(--color-surface); }
+.pillClear:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+.popover :global(.ant-popover-container) { padding: 0; border-radius: 12px; box-shadow: 0 16px 40px rgb(16 23 51 / 16%), 0 2px 6px rgb(16 23 51 / 6%); }
+.menu { width: 300px; padding: 6px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); }
+.menuSearch { position: relative; padding: 4px 4px 8px; }
+.menuSearch > svg { position: absolute; top: 16px; left: 20px; width: 16px; height: 16px; color: var(--color-text-secondary); pointer-events: none; }
+.menuSearch > input { display: block; width: 100%; height: 40px; margin: 0; padding: 0 16px 0 42px; box-sizing: border-box; border: 1px solid var(--color-field-border); border-radius: 10px; background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: 14px; line-height: 21px; }
+.menuSearch > input:focus { border-color: var(--color-action); outline: 0; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.menuList { display: flex; flex-direction: column; gap: 2px; max-height: 480px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.menuList > li { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 8px; cursor: pointer; }
+.menuList > li[data-active] { background: var(--color-row-hover); }
+.menuList > li[aria-selected='true'] { background: var(--color-action-soft); }
+.menuCheck { display: block; flex: none; width: 16px; color: var(--color-action); }
+.menuCheck > svg { display: block; width: 16px; height: 16px; }
+.menuName { flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.menuList > li[aria-selected='true'] .menuName { font-weight: 600; }
+.menuCount { flex: none; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.menuEmpty { margin: 0; padding: 12px 10px; color: var(--color-text-secondary); font-size: 14px; line-height: 20px; }
+
+/* ── Qatorlar ── */
+.rows { margin: 0 0 -14px; padding: 0; border-top: 1px solid var(--color-border); list-style: none; }
+.rows > li { border-bottom: 1px solid var(--color-border); }
+.row { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 20px; box-sizing: border-box; color: var(--color-text); text-decoration: none; }
+.row:hover { background: var(--color-row-hover); color: var(--color-text); }
+.row:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--color-focus-ring); }
+.row[aria-current] { background: var(--color-action-soft); }
+.time { display: flex; flex: 0 0 44px; flex-direction: column; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.date { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 400; }
+.main { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.name { font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sub { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.side { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: 4px; }
+.live { display: inline-flex; align-items: center; gap: 6px; color: var(--color-danger); font-size: 12px; line-height: 18px; font-weight: 600; }
+.live > span { display: block; width: 8px; height: 8px; border-radius: 999px; background: var(--color-danger); }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 8px; box-sizing: border-box; border-radius: 999px; background: var(--color-sunken); box-shadow: inset 0 0 0 1px var(--color-border); color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-weight: 600; white-space: nowrap; }
+.chip > svg { display: block; flex: none; width: 14px; height: 14px; }
+.duration { font-size: 13px; line-height: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.reason { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.flag { display: inline-flex; align-items: center; gap: 4px; color: var(--color-danger); font-size: 12px; line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.flag > svg { display: block; flex: none; width: 14px; height: 14px; }
+
+.skeleton { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 10px 20px; box-sizing: border-box; }
+.skeleton > span { display: block; height: 16px; border-radius: 6px; background: var(--color-sunken); }
+.skeleton > span:nth-child(1) { flex: 0 0 44px; }
+.skeleton > span:nth-child(2) { flex: 1 1 auto; height: 36px; }
+.skeleton > span:nth-child(3) { flex: 0 0 90px; }
+
+.error { padding: 0 20px 20px; }
+
+.empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 24px 32px; border-top: 1px solid var(--color-border); text-align: center; }
+.emptyIcon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); }
+.emptyIcon > svg { width: 22px; height: 22px; }
+.emptyTitle { margin: 4px 0 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.emptyText { max-width: 340px; margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.emptyAction { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; margin: 8px 0 0; padding: 0 14px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 10px; background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.emptyAction > svg { width: 16px; height: 16px; }
+.emptyAction:hover { border-color: var(--color-border-hover); }
+.emptyAction:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+.pager { padding: 14px 20px 16px; }
+
+/* Operator ro'yxati telefon varag'ida (holatlar 20): qidiruv 44, qatorlar 48, shrift 16. */
+.menu[data-sheet] { display: flex; flex-direction: column; gap: 8px; width: auto; padding: 0; border: 0; border-radius: 0; }
+.menu[data-sheet] .menuSearch { padding: 0; }
+.menu[data-sheet] .menuSearch > svg { top: 13px; left: 16px; width: 18px; height: 18px; }
+.menu[data-sheet] .menuSearch > input { height: 44px; border-radius: 12px; font-size: 16px; line-height: 21px; }
+.menu[data-sheet] .menuList { max-height: none; overflow: visible; }
+.menu[data-sheet] .menuList > li { gap: 12px; height: 48px; padding: 0 12px; border-radius: 10px; }
+.menu[data-sheet] .menuList > li[data-active]:not([aria-selected='true']) { background: transparent; }
+.menu[data-sheet] .menuCheck { width: 18px; }
+.menu[data-sheet] .menuCheck > svg { width: 18px; height: 18px; }
+.menu[data-sheet] .menuName { font-size: 16px; line-height: 24px; }
+
+/* Planshet (nazoratchi-yozuvlar.planshet): qidiruv filtrlar qatorida (1 1 240), maydonlar 44 — barmoq uchun. */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .search { flex: 1 1 240px; }
+  .search > svg { top: 14px; }
+  .search > input { height: 44px; font-size: 16px; }
+  .filters .pill,
+  .filters .pillSelect { height: 44px; }
+}
+
+/* Telefon (holatlar 23): bo'sh holat tugmasi barmoq uchun 44. */
+@media (max-width: 767.98px) {
+  .emptyAction { height: 44px; padding: 0 16px; border-radius: 12px; font-size: 14px; line-height: 20px; }
+}

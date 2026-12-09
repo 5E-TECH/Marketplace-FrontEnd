@@ -55,9 +55,10 @@ describe('operatorlar jamoasi', () => {
     as('ADMIN');
     expect(statsRange('week', Date.parse('2026-11-27T10:00:00Z'))).toEqual({ from: '2026-11-21', to: '2026-11-27' });
     const today = await getOperatorsStats('today');
-    expect(today?.find((row) => row.operatorId === 'U-0003')).toEqual({ operatorId: 'U-0003', attempts: 38, confirmed: 9, valid: 22, approveRate: 41, firstCallMedianMinutes: 4 });
+    expect(today?.find((row) => row.operatorId === 'U-0003')).toEqual({ operatorId: 'U-0003', attempts: 38, confirmed: 9, valid: 22, approveRate: 41, firstCallMedianMinutes: 4, sold: null, shipped: null, answered: 25 });
     const week = await getOperatorsStats('week');
-    expect(week?.find((row) => row.operatorId === 'U-0003')?.attempts).toBe(197);
+    // FE-11 taklif: sotilish foizi — 7 kunda (mijoz olgan / jo'natilgan).
+    expect(week?.find((row) => row.operatorId === 'U-0003')).toMatchObject({ attempts: 197, sold: 18, shipped: 25 });
   });
 
   it('jamoa: yangi operator ish joyi bilan, jamoaga biriktirish; band nazoratchi — 409; nazoratchi bo‘lmagan — 400', async () => {

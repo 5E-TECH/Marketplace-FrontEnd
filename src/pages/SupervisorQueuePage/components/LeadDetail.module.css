@@ -1,0 +1,124 @@
+/* Lid tafsiloti (nazoratchi-navbat): o'ng panel 480 yoki telefonda alohida sahifa. */
+.panel { display: flex; flex-direction: column; height: 100%; min-width: 0; background: var(--color-surface); }
+/* Telefon: alohida sahifa — kartalar ketma-ket (gap 16), amallar pastki yopishqoq panelda. */
+.panel[data-page] { gap: 16px; height: auto; background: transparent; }
+.muted { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+.head { display: flex; align-items: flex-start; gap: 8px; padding: 18px 20px 14px; border-bottom: 1px solid var(--color-border); }
+.headText { flex: 1 1 auto; min-width: 0; }
+.headText h2 { margin: 0; font-size: 18px; line-height: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.sub { margin: 6px 0 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+.iconButton { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; margin: -4px 0 0; padding: 0; box-sizing: border-box; border: 0; border-radius: 10px; background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.iconButton svg { width: 18px; height: 18px; }
+.iconButton:hover, .iconButton[aria-expanded='true'] { background: var(--color-sunken); }
+.iconButton:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 8px; box-sizing: border-box; border-radius: 999px; font-size: 12px; line-height: 18px; font-weight: 600; white-space: nowrap; }
+.chip > svg { display: block; flex: none; width: 14px; height: 14px; }
+.chip[data-tone='danger'] { background: var(--color-danger-soft); color: var(--color-danger); }
+
+.body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+
+.section { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 18px 20px; border-bottom: 1px solid var(--color-border); }
+.section[data-last] { border-bottom: 0; }
+.section > h3 { margin: 0; font-size: 15px; line-height: 22px; font-weight: 700; }
+
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; min-width: 0; }
+.tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); }
+.tile > span:nth-child(1) { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; }
+.tile > span:nth-child(2) { overflow: hidden; font-size: 18px; line-height: 26px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tile > span:nth-child(2)[data-tone='danger'] { color: var(--color-danger); }
+.tile > span:nth-child(2)[data-tone='warning'] { color: var(--color-warning); }
+.tile > span:nth-child(3) { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+
+.note { min-width: 0; margin: 0; padding: 12px 14px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); font-size: 13px; line-height: 19px; }
+
+.attempt { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 12px; background: var(--color-sunken); }
+.attemptHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.attemptHead > span:first-child { font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.attemptText { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+.lazyPlayer { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 36px; }
+.lazyPlayer > button { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0; padding: 0; box-sizing: border-box; border: 1px solid var(--color-action); border-radius: 999px; background: var(--color-surface); color: var(--color-action); cursor: pointer; }
+.lazyPlayer > button svg { width: 16px; height: 16px; }
+.lazyPlayer > button:disabled { opacity: 0.6; cursor: progress; }
+.lazyPlayer > button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.lazyTrack { flex: 1 1 auto; min-width: 60px; height: 4px; border-radius: 999px; background: var(--color-border); }
+.lazyTime { flex: none; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+.facts { min-width: 0; margin: -10px 0; }
+.facts > div { display: flex; gap: 16px; min-width: 0; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.facts > div:last-child { border-bottom: 0; }
+.facts dt { flex: 0 0 104px; color: var(--color-text-secondary); font-size: 13px; line-height: 20px; }
+.facts dd { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.facts small { display: block; margin-top: 2px; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 500; }
+.hidden { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-secondary); font-weight: 500; }
+.hidden > svg { width: 14px; height: 14px; }
+
+.timeline { min-width: 0; margin: 0; padding: 0; list-style: none; }
+.timeline > li { position: relative; display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding-bottom: 16px; }
+.timeline > li:last-child { padding-bottom: 0; }
+.timelineTime { flex: 0 0 48px; color: var(--color-text-secondary); font-size: 13px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.timelineDot { flex: none; padding-top: 5px; }
+.timelineDot > span { display: block; width: 10px; height: 10px; border-radius: 999px; background: var(--color-nav); }
+.timelineLine { position: absolute; top: 17px; bottom: -1px; left: 64px; width: 2px; background: var(--color-nav); }
+.timelineBody { display: flex; flex: 1 1 auto; flex-direction: column; gap: 4px; min-width: 0; }
+.timelineBody > span:first-child { font-size: 14px; line-height: 20px; font-weight: 600; }
+.timelineSub { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+.bone { display: block; width: 70%; height: 12px; border-radius: 6px; background: var(--color-border); }
+
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--color-border); }
+.m2Group { display: inline-flex; align-items: center; gap: 8px; }
+.m2 { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 6px; background: var(--color-surface); color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+
+.secondary,
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  margin: 0;
+  padding: 0 18px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.secondary svg, .primary svg { width: 16px; height: 16px; flex: none; }
+.secondary { border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); }
+.secondary:hover { border-color: var(--color-border-hover); }
+.primary { border: 0; background: var(--color-action); color: var(--color-white); }
+.primary:hover:not(:disabled) { background: var(--color-action-hover); }
+.primary:disabled { opacity: 0.45; cursor: not-allowed; }
+.secondary:focus-visible, .primary:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+/* ── Telefon sahifasi (nazoratchi-navbat.holatlar 18–19) ── */
+.headCard,
+.panel[data-page] .section { display: flex; flex-direction: column; min-width: 0; padding: 16px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.headCard { gap: 12px; }
+.headCard > .badges { margin-top: 0; }
+.headCard > h2 { margin: 0; font-size: 18px; line-height: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.headCard > .sub { margin: 0; }
+.panel[data-page] .section { gap: 14px; }
+.panel[data-page] .section > h3 { font-size: 16px; line-height: 24px; }
+.panel[data-page] .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.panel[data-page] .tile:nth-child(3) { grid-column: 1 / -1; }
+.panel[data-page] .facts > div { flex-direction: column; gap: 2px; }
+.panel[data-page] .facts dt { flex: none; line-height: 18px; }
+.text { margin: 0; font-size: 14px; line-height: 21px; }
+.m2Note { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
+.m2Note > .m2 { flex: none; }
+.panel[data-page] .foot { position: sticky; bottom: 0; z-index: 2; flex-wrap: nowrap; gap: 8px; margin: 0 -16px -16px; padding: 12px 16px; border-top: 1px solid var(--color-border); background: var(--color-surface); }
+.panel[data-page] .foot .secondary, .panel[data-page] .foot .primary { height: 52px; font-size: 15px; line-height: 22px; }
+.panel[data-page] .foot .secondary { flex: 0 0 auto; }
+.panel[data-page] .foot .primary { flex: 1 1 auto; min-width: 0; padding: 0 20px; }

@@ -2,6 +2,7 @@ import { isUserRole } from '../../auth/model/authTypes';
 import { ROLE_LABEL_KEYS } from '../../auth/lib/roleLabels';
 import { asRecord, readText } from '../../../shared/api/responseFields';
 import type { TranslationKey } from '../../../shared/i18n/translations';
+import { leadNumber } from '../../../shared/lib/leadNumber';
 import { shortPersonName } from '../../../shared/lib/personName';
 import { formatMoney } from '../../../shared/ui/MoneyText/formatMoney';
 import type { AuditEntry } from '../model/staffTypes';
@@ -29,6 +30,18 @@ const ACTION_KEYS: Record<string, TranslationKey> = {
   'supervisor.operator.activate': 'staff.audit.supervisor.operator.activate',
   'supervisor.block.request': 'staff.audit.supervisor.block.request',
   'supervisor.unblock.request': 'staff.audit.supervisor.unblock.request',
+  // FE-11: nazoratchi yozuvlari (TEL-7) va operator holati.
+  'call.recording.listen': 'staff.audit.call.recording.listen',
+  'call.recording.download': 'staff.audit.call.recording.download',
+  'call.recording.denied': 'staff.audit.call.recording.denied',
+  'call.recording.dispute': 'staff.audit.call.recording.dispute',
+  'operator.state.update': 'staff.audit.operator.state.update',
+};
+
+const WORK_STATE_KEYS: Record<string, TranslationKey> = {
+  ONLINE: 'staff.ops.state.ONLINE',
+  BREAK: 'staff.ops.state.BREAK',
+  OFFLINE: 'staff.ops.state.OFFLINE',
 };
 
 const STATUS_KEYS: Record<string, TranslationKey> = {
@@ -44,6 +57,7 @@ function valueText(value: unknown, t: T): string {
   const raw = readText(record, 'status', 'role') || (typeof value === 'string' ? value : '');
   if (!raw) return '';
   if (STATUS_KEYS[raw]) return t(STATUS_KEYS[raw]);
+  if (WORK_STATE_KEYS[raw]) return t(WORK_STATE_KEYS[raw]);
   return isUserRole(raw) ? t(ROLE_LABEL_KEYS[raw]) : raw;
 }
 
@@ -55,7 +69,9 @@ export function auditText(entry: AuditEntry, t: T): { title: string; detail: str
   const meta = entry.meta;
   const target = readText(meta, 'targetName') || readText(asRecord(meta.after), 'name') || readText(asRecord(meta.before), 'name');
   const action = ACTION_KEYS[entry.action] ? t(ACTION_KEYS[entry.action]) : entry.action;
-  const who = target ? shortPersonName(target) : entry.entityId ? userCode(entry.entityId) : '';
+  // Qo'ng'iroq yozuvi — lid raqami («Yozuv tinglandi · L-1276»).
+  const lead = entry.entityType === 'Call' ? readText(meta, 'leadId') : '';
+  const who = lead ? leadNumber(lead) : target ? shortPersonName(target) : entry.entityId ? userCode(entry.entityId) : '';
   const before = valueText(meta.before, t);
   const after = valueText(meta.after, t);
   const amount = typeof meta.amount === 'number' ? t('staff.money', { amount: formatMoney(meta.amount) }) : '';

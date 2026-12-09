@@ -130,6 +130,25 @@
   font-weight: 600;
 }
 
+/* Band oxiridagi jonli son (nazoratchi «Navbat 14»): 20 px pill, faol bandda ham shu fon. */
+.navCount {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ── Omborchi relsi (5.5) ──────────────────────────────────────────────────── */
 .rail {
   position: sticky;

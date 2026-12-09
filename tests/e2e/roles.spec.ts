@@ -62,9 +62,11 @@ for (const { role, home, title, menu } of roleCases) {
 
     await expect(page).toHaveURL(new RegExp(`${home.replaceAll('/', '\\/')}$`));
     await expect(pageTitle(page)).toHaveText(title);
-    await expect(mainNav(page).getByRole('link')).toHaveText([...menu]);
+    // Band oxirida jonli son bo'lishi mumkin (nazoratchi «Navbat 14», FE-11) — nom bilan boshlanadi.
+    const startsWith = (name: string) => new RegExp(`^${name}\\d*$`);
+    await expect(mainNav(page).getByRole('link')).toHaveText(menu.map(startsWith));
     // Faol band — uy sahifa (omborchida «Bugun» birinchi, uy sahifa esa «Postavka qabuli»).
-    if (menu.length) await expect(mainNav(page).locator('[aria-current="page"]')).toHaveText(title);
+    if (menu.length) await expect(mainNav(page).locator('[aria-current="page"]')).toHaveText(startsWith(title));
     // Admin guruh sarlavhalari faqat admin menyusida.
     await expect(mainNav(page).locator('p')).toHaveCount(role === 'ADMIN' || role === 'SUPERADMIN' ? 5 : 0);
   });
