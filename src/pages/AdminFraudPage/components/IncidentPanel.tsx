@@ -36,8 +36,9 @@ interface IncidentPanelProps {
 
 /** Sarlavha ostidagi 4 katak — qoidaga qarab (dizayn: sifatsiz trafik, spam, o'z buyurtmasi, soxta tasdiq, yopilgan). */
 function headCells(detail: FraudIncidentDetail, name: NameOf, t: Translate, now: number, product: string | null): Array<readonly [string, ReactNode]> {
-  const affiliate = name(detail.affiliateId, detail.affiliateName) ?? '—';
-  const stream = streamCodeOf(detail) ?? (detail.affiliateId ? userCode(detail.affiliateId) : '—');
+  // Ism topilmasa — sotuvchi kodi (ro'yxatdagi «Bobur Y. · U-1932» kabi); sahifasiz hodisada «Sahifa» — «—».
+  const affiliate = name(detail.affiliateId, detail.affiliateName) ?? (detail.affiliateId ? userCode(detail.affiliateId) : '—');
+  const stream = streamCodeOf(detail) ?? '—';
   const detected = detectedText(detail, name, t, now);
   if (detail.rule === 'FAKE_CONFIRM') {
     const week = periodRange('7', now);

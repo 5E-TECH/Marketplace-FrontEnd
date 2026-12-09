@@ -12,13 +12,15 @@ interface RedTableProps {
   operators: ReadonlyMap<string, QueueOperator>;
   selected: ReadonlySet<string>;
   onToggle: (leadId: string) => void;
+  /** Qatorning o'zi bosilganda (checkbox emas): avtomatik tanlovni almashtiradi, aks holda — `onToggle`. */
+  onPick?: (leadId: string) => void;
   onToggleAll: () => void;
   /** Planshet: qisqa sarlavha, «Hozir» ustuni yashirin (CSS). */
   compact: boolean;
 }
 
 /** Qizil ro'yxat jadvali (eng uzoq kutgani tepada): tanlash, lid, nega qizil, kutmoqda, hozir. */
-export function RedTable({ rows, operators, selected, onToggle, onToggleAll, compact }: RedTableProps) {
+export function RedTable({ rows, operators, selected, onToggle, onPick = onToggle, onToggleAll, compact }: RedTableProps) {
   const { t } = useTranslation();
   const picked = rows.filter((row) => selected.has(row.leadId)).length;
   return (
@@ -48,7 +50,7 @@ export function RedTable({ rows, operators, selected, onToggle, onToggleAll, com
             const checked = selected.has(row.leadId);
             const now = nowCell(t, row, operators);
             return (
-              <tr key={row.leadId} data-selected={checked || undefined} data-testid="red-row" onClick={(event) => { if (!(event.target as HTMLElement).closest('label')) onToggle(row.leadId); }}>
+              <tr key={row.leadId} data-selected={checked || undefined} data-testid="red-row" onClick={(event) => { if (!(event.target as HTMLElement).closest('label')) onPick(row.leadId); }}>
                 <td data-col="check">
                   <label className={styles.checkLabel}>
                     <CheckBox aria-label={t('rl.sel.one', { id: leadNumber(row.leadId) })} checked={checked} onChange={() => onToggle(row.leadId)} />

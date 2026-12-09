@@ -81,6 +81,8 @@ export default function SupervisorRedListPage() {
     return items.filter((item) => wanted.has(item.leadId)).map((item) => fromRedItem(item, ownerName(item, operatorMap)));
   };
   const toggle = (leadId: string) => setSelection(selectedSet.has(leadId) ? selectedIds.filter((id) => id !== leadId) : [...selectedIds, leadId]);
+  /** Qator bosilsa: avtomatik tanlangan lid o'rniga shu lid (bilmasdan ikkita lid o'tkazilmasin); keyin — qo'shish/olib tashlash. */
+  const pick = (leadId: string) => (selection === null ? setSelection([leadId]) : toggle(leadId));
   const toggleAll = () => setSelection(visibleSelected.length === rows.length ? [] : rows.map((item) => item.leadId));
 
   // O'zi o'tkazgan lidlar o'zgarish qatorida aytilmaydi (toast chiqqan).
@@ -168,7 +170,7 @@ export default function SupervisorRedListPage() {
       />
     );
   } else {
-    listBody = <RedTable rows={rows} operators={operatorMap} selected={selectedSet} onToggle={toggle} onToggleAll={toggleAll} compact={tablet} />;
+    listBody = <RedTable rows={rows} operators={operatorMap} selected={selectedSet} onToggle={toggle} onPick={pick} onToggleAll={toggleAll} compact={tablet} />;
   }
 
   const changeRow = change ? <ChangeRow change={change} operators={operators} /> : null;

@@ -292,8 +292,10 @@ test.describe('planshet (768)', () => {
   test('jadval «Hozir» ustunisiz, panel ro‘yxat ostida; vaqti o‘tgan qo‘ng‘iroqni o‘tkazish', async ({ page }) => {
     await openRedList(page);
     await expect(page.getByRole('columnheader', { name: 'Hozir' })).toBeHidden();
+    // Qator bosilsa avtomatik tanlangan L-1277 o'rniga shu lid tanlanadi (qo'shilmaydi); keyingi bosish — qo'shadi.
     await row(page, 'L-1255').click();
-    await row(page, 'L-1277').getByRole('checkbox').uncheck();
+    await expect(row(page, 'L-1277').getByRole('checkbox')).not.toBeChecked();
+    await expect(panel(page)).toContainText('Tanlangan: 1 ta lid');
     await expect(panel(page)).toContainText('L-1255 · Muxlisa');
     await operator(panel(page), 'Temur K.').check();
     await panel(page).getByRole('button', { name: 'Temur K.ga o‘tkazish' }).click();
