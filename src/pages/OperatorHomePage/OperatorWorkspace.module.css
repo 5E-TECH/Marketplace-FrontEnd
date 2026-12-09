@@ -578,6 +578,14 @@
 }
 
 .tile[aria-checked='true'] .tileTag { color: var(--color-action); box-shadow: inset 0 0 0 1px var(--color-action); }
+/* Telefoniya (FE-10): javobsiz natija — «faqat tizim aniqlaydi» (qulf, kulrang) va «tizim aniqladi: …» (tanlangan). */
+/* Yozuv siqilmaydi — sig'masa yorliq keyingi qatorga tushadi (operator-softfon: qulf + matn, ostida «faqat tizim aniqlaydi»). */
+.tile[data-system] > span:not([class]) { flex: 0 1 auto; }
+.tile[data-system]:disabled { background: var(--color-sunken); color: var(--color-text-secondary); }
+.tile[data-system]:disabled > svg { flex-basis: 16px; width: 16px; height: 16px; }
+.tile[data-system]:disabled > .kbd { color: var(--color-text-secondary); }
+.tile[data-system][aria-checked='true'] .tileTag { box-shadow: inset 0 0 0 1px var(--color-border-strong); }
+.tile[data-system][aria-checked='true'] > .kbd { border-color: var(--color-border-strong); }
 
 .orderHead { display: flex; flex-direction: column; gap: 2px; }
 .lower { display: flex; flex-direction: column; gap: 8px; }
@@ -890,4 +898,16 @@
   .reasonLong { display: none; }
   .reasonShort { display: inline; }
   .smallButton { height: 44px; padding: 0 18px; border-radius: 12px; font-size: 14px; line-height: 20px; }
+}
+
+/*
+ * FE-10: pastki panelda softfon guruhi bor. Keng ekranda bir qator (operator-softfon, 1600): softfon | summa | tugma.
+ * Sig'masa — planshet kadrlaridagi (29–39) kabi: summa yoki tizim xabari tepada to'liq kenglikda, ostida softfon va tugma.
+ */
+@container content (max-width: 1259.98px) {
+  .footer[data-call] { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 10px; padding: 12px 24px; }
+  .footer[data-call] > * { flex: 1 0 100%; }
+  .footer[data-call] > [data-testid='softphone'] { order: 1; flex: 0 1 auto; }
+  .footer[data-call] > .footerActions { order: 2; flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-left: auto; }
+  .footer[data-call] .footerReason { flex: none; }
 }

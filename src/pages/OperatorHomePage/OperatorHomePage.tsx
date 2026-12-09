@@ -20,6 +20,8 @@ import {
 } from '../../features/operator/api/operatorQueries';
 import { clock, durationLabel, outcomeLabel, rejectLabel, statusLabel } from '../../features/operator/lib/leadFormat';
 import { isNoAnswer } from '../../features/operator/lib/leadRules';
+import { forgetLeadCall } from '../../features/operator/model/useLeadCall';
+import { useOptionalSoftphone } from '../../features/operator/softphone/softphoneContext';
 import { useNow } from '../../shared/lib/useNow';
 import type { LeadCard, LeadResultAccepted, LeadResultInput, LeadStatus, OperatorAttemptItem } from '../../features/operator/model/operatorTypes';
 import { useCurrentUserQuery } from '../../features/auth/api/useCurrentUserQuery';
@@ -94,6 +96,10 @@ export default function OperatorHomePage() {
   const warned = useRef<string | null>(null);
   const expired = useRef<string | null>(null);
   const primaryRef = useRef<(() => void) | null>(null);
+  // FE-10: F3 — qo'ng'iroq / tugatish / qayta ulanish; tizim aniqlagan natija bo'lsa qolgan plitkalar yopiq.
+  const callRef = useRef<(() => void) | null>(null);
+  const detectedRef = useRef<LeadResultInput['outcome'] | null>(null);
+  const telephony = Boolean(useOptionalSoftphone()?.enabled);
 
   const card = useLeadCardQuery(activeId);
   // Buyurtma yaratildi (FE-09, 20-kadr): karta «Tasdiqlandi» holatida ochiq qoladi — bron va «yo'qoldi» qoidalari endi yo'q.
@@ -235,6 +241,7 @@ export default function OperatorHomePage() {
     submitResult.mutate({ id: activeCard.id, input }, {
       onSuccess: (result) => {
         savedToast(result, input.outcome);
+        forgetLeadCall();
         setActiveId(null);
       },
       onError: (error) => onResultError(error, inDialog),
@@ -261,6 +268,7 @@ export default function OperatorHomePage() {
           history: [...saved.history, { at: iso, fromStatus: saved.status, toStatus: result.status, actor: me, note: request.comment || null }],
         };
         storeActive(null);
+        forgetLeadCall();
         setDone({ ...request, card: confirmed, result, at });
         const price = request.price;
         const fee = price ? (price.deliveryFee === 0 ? t('opo.free') : formatMoney(price.deliveryFee)) : null;
@@ -285,6 +293,8 @@ export default function OperatorHomePage() {
 
   const choose = (choice: ResultChoice) => {
     if (!activeCard || saving || done) return;
+    // Telefoniyada javobsiz natijani faqat tizim beradi; aniqlangach boshqa natija tanlanmaydi (TEL-4).
+    if (telephony && (choice === 'NO_ANSWER' || detectedRef.current)) return;
     setResultError(null);
     if (choice === 'CONFIRMED') {
       if (!confirmBlocked(activeCard) && selected !== 'NO_ANSWER') setSelected('CONFIRMED');
@@ -311,6 +321,11 @@ export default function OperatorHomePage() {
       if (event.key === 'F2') {
         event.preventDefault();
         hotkeys.current.onNext();
+        return;
+      }
+      if (event.key === 'F3' && callRef.current) {
+        event.preventDefault();
+        callRef.current();
         return;
       }
       if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
@@ -404,6 +419,8 @@ export default function OperatorHomePage() {
           confirmError={confirmOrder.error}
           done={done}
           primaryRef={primaryRef}
+          callRef={callRef}
+          detectedRef={detectedRef}
         />
         <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
       </>

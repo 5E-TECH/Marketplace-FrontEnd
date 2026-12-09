@@ -28,6 +28,7 @@ import { db, MOCK_PRODUCTS } from '../db';
 import { mockPricingParams, TARIFF } from '../fixtures/adminProducts';
 import { REGION_TREE } from '../fixtures/regions';
 import { createOrderFromLead, MOCK_OPERATORS, mockOperatorLoad } from '../orderStore';
+import { checkMockCallResult, getMockCall, hangupMockCall, mockAttemptCall, mockCallEnabled, mockTelephony, resetMockTelephony, startMockCall } from '../telephony';
 import { deliveryView, elchiTariffFor } from '../pricingCalculator';
 import { API, fail, ok, seeded } from '../utils';
 import { currentMockUser } from './auth';
@@ -218,8 +219,11 @@ function makeLead(seed: Seed): LeadCard {
  * namuna skript joriy narx va manzil bilan (o'zgaruvchilarni server qo'yadi).
  */
 function present(lead: LeadCard): LeadCard {
-  return { ...lead, callScript: db.offerContents[lead.product.id]?.callScript ?? script(lead) };
+  return { ...lead, attempts: withCalls(lead.attempts), callScript: db.offerContents[lead.product.id]?.callScript ?? script(lead) };
 }
+
+/** Urinishdagi qo'ng'iroq (BE-15): yozuv holati o'qilganda yangilanadi (suhbatda → kutilmoqda → tayyor). */
+const withCalls = (attempts: LeadCard['attempts']) => attempts.map((attempt) => (attempt.call ? { ...attempt, call: mockAttemptCall(attempt.call.id) ?? attempt.call } : attempt));
 
 interface OperatorStore {
   leads: Map<string, LeadCard>;
@@ -306,6 +310,7 @@ const current = () => (store ??= createStore());
 
 export function resetMockOperator(): void {
   store = null;
+  resetMockTelephony();
 }
 
 // ── FE-26: admin/nazoratchi lidlar va buyurtmalar shu store'dan o'qiydi ──
@@ -413,7 +418,7 @@ const isOpen = (lead: LeadCard) => lead.status === 'NEW' || lead.status === 'CAL
 const isDue = (lead: LeadCard, now: number) => lead.status === 'CALLBACK' && (!lead.nextAttemptAt || Date.parse(lead.nextAttemptAt) <= now);
 
 function stateDto(): OperatorStateInfo {
-  return { state: db.operator.state, activeBookings: activeBookings(), maxBookings: db.operator.maxBookings, since: current().stateSince, callEnabled: false };
+  return { state: db.operator.state, activeBookings: activeBookings(), maxBookings: db.operator.maxBookings, since: current().stateSince, callEnabled: mockCallEnabled() };
 }
 
 function withStatus(lead: LeadCard, toStatus: LeadStatus, actor: string, note: string | null = null): LeadCard {
@@ -616,6 +621,9 @@ export const operatorHandlers = [
     if (invalid || !body.outcome) return invalid ?? fail(400, 'VALIDATION_ERROR', 'Natija tanlanmagan');
 
     const { outcome } = body;
+    // TEL-4 (BE-15): telefoniya ulangan bo'lsa «javob bermadi / band / o'chiq» faqat server aniqlaganidek.
+    const telephony = checkMockCallResult(lead.id, user?.id ?? '', outcome);
+    if (telephony.error) return fail(telephony.error.status, telephony.error.errorCode, telephony.error.message);
     // Band qilish (BE-16; sinxron xato — taklif): miqdor qoldiqdan ko'p yoki oxirgi dona shu soniyada band bo'ldi.
     let stockAvailable: number | null = null;
     if (outcome === 'CONFIRMED') {
@@ -632,7 +640,8 @@ export const operatorHandlers = [
     const now = Date.now();
     const operator = shortName(user?.name);
     const comment = body.comment?.trim() || null;
-    const attempts = [...lead.attempts, { at: new Date(now).toISOString(), operatorName: operator, outcome, comment }];
+    const call = telephony.link(`${lead.id}-${lead.attempts.length + 1}`);
+    const attempts = [...lead.attempts, { at: new Date(now).toISOString(), operatorName: operator, outcome, comment, ...(call ? { call } : {}) }];
     let status = OUTCOME_STATUS[outcome];
     let nextAttemptAt: string | null = null;
     let note = comment;
@@ -663,7 +672,8 @@ export const operatorHandlers = [
     });
     current().log.unshift({
       at: new Date(now).toISOString(), leadId: lead.id, customerName: lead.customerName, productName: lead.product.name, outcome,
-      comment, rejectReason: outcome === 'REJECTED' ? body.rejectReason ?? null : null, nextAttemptAt, durationSeconds: null,
+      comment, rejectReason: outcome === 'REJECTED' ? body.rejectReason ?? null : null, nextAttemptAt, durationSeconds: call?.durationSeconds ?? null,
+      ...(call ? { callId: call.id, recording: call.recording } : {}),
     });
     // «Keyinroq» va «O'ylab ko'radi» — lid operatorda qoladi; javobsiz — umumiy navbatga; qolgani yopiladi.
     if (outcome !== 'CALL_LATER' && outcome !== 'THINKING') current().owned.delete(lead.id);
@@ -738,7 +748,11 @@ export const operatorHandlers = [
     const { denied } = guard(request, cookies);
     if (denied) return denied;
     const limit = Math.min(50, Math.max(1, Number(new URL(request.url).searchParams.get('limit')) || 10));
-    return ok({ items: current().log.slice(0, limit), total: 28 + current().log.length });
+    const items = current().log.slice(0, limit).map((item) => {
+      const call = item.callId ? mockAttemptCall(item.callId) : null;
+      return call ? { ...item, durationSeconds: call.durationSeconds, recording: call.recording } : item;
+    });
+    return ok({ items, total: 28 + current().log.length });
   }),
 
   http.get(`${API}/operator/stats`, ({ request, cookies }) => {
@@ -748,5 +762,41 @@ export const operatorHandlers = [
     // `upsellBonus*` — upsell bonusi (so'm, soni, qaytarish sababli bekor qilingani), OpenAPI misolidagidek.
     const stats: Schemas['OperatorStatsDto'] = { attempts: 38, confirmed: 9, approveRate: 41, saleRate: 72, firstCallMedianMinutes: 4, upsellRate: 15, upsellBonus: 20_000, upsellBonusCount: 2, upsellBonusCancelled: 0 };
     return ok(stats);
+  }),
+  // BE-15 (OPR-6, T6): server qo'ng'irog'i — lid shu operatorning bronida bo'lishi shart; raqam javobda yo'q.
+  http.post(`${API}/operator/leads/:id/call`, ({ request, cookies, params }) => {
+    const { denied, user } = guard(request, cookies);
+    if (denied) return denied;
+    sweep();
+    const lead = mine().find((item) => item.id === String(params.id) && item.status === 'BOOKED');
+    if (!lead) return fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bu operatorda emas');
+    const started = startMockCall({ leadId: lead.id, operatorId: user?.id ?? '', operatorName: shortName(user?.name), customerName: lead.customerName });
+    return 'errorCode' in started ? fail(started.status, started.errorCode, started.message) : ok(started, 201);
+  }),
+
+  http.get(`${API}/operator/calls/:id`, ({ request, cookies, params }) => {
+    const { denied, user } = guard(request, cookies);
+    if (denied) return denied;
+    const call = getMockCall(user?.id ?? '', String(params.id));
+    return call ? ok(call) : fail(404, 'NOT_FOUND', 'Qo‘ng‘iroq topilmadi');
+  }),
+
+  http.post(`${API}/operator/calls/:id/hangup`, ({ request, cookies, params }) => {
+    const { denied, user } = guard(request, cookies);
+    if (denied) return denied;
+    const call = hangupMockCall(user?.id ?? '', String(params.id));
+    return call ? ok(call) : fail(404, 'NOT_FOUND', 'Qo‘ng‘iroq topilmadi');
+  }),
+
+  // Taklif (EQ-02): brauzer softfoni — SIP over WSS; `mock:` — provayder o'rniga ilova ichidagi namuna.
+  http.get(`${API}/operator/softphone`, ({ request, cookies }) => {
+    const { denied, user } = guard(request, cookies);
+    if (denied) return denied;
+    const telephony = mockTelephony();
+    if (!mockCallEnabled() || telephony.phone !== 'EXTENSION' || !telephony.softphone) return fail(404, 'SOFTPHONE_NOT_AVAILABLE', 'Softfon berilmagan');
+    return ok({
+      wssUrl: 'mock://softphone', sipUri: 'sip:1003@pbx.example.uz', authUser: '1003', authPassword: 'mock-softphone',
+      displayName: user?.name ?? 'Operator', iceServers: [{ urls: 'stun:stun.example.uz:3478' }], expiresAt: ahead(12 * 60),
+    });
   }),
 ];

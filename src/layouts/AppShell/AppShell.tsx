@@ -14,6 +14,7 @@ import { AccountLockDialog } from '../../features/auth/ui/AccountLock/AccountLoc
 import { SessionExpiredDialog } from '../../features/auth/ui/SessionExpiredDialog/SessionExpiredDialog';
 import { NotificationBell } from '../../features/notifications/ui/NotificationBell/NotificationBell';
 import { OperatorBookingsClock, OperatorStateSwitch } from '../../features/operator/ui/OperatorStatusBar';
+import { SoftphoneProvider } from '../../features/operator/softphone/SoftphoneProvider';
 import { WarehouseTopStatus } from '../../features/warehouse/ui/WarehouseTopStatus';
 import { ConnectionBanner } from '../../shared/ui/ConnectionBanner/ConnectionBanner';
 import { useTranslation } from '../../shared/i18n/useTranslation';
@@ -85,7 +86,7 @@ export default function AppShell() {
   const touch = layout !== 'desktop';
   const closeDrawer = () => setDrawerPath(null);
 
-  return (
+  const shellView = (
     <div
       className={`${styles.shell} ${LAYOUT_CLASS[layout] ?? ''}`.trim()}
       data-testid={shell.area === 'admin' ? 'admin-layout' : 'app-layout'}
@@ -160,6 +161,8 @@ export default function AppShell() {
       </div>
     </div>
   );
+  // Operator softfoni (FE-10) butun panelda: sahifadan sahifaga o'tganda aloqa uzilmaydi, yuqori qatorda holati.
+  return user.role === 'OPERATOR_LEAD' ? <SoftphoneProvider>{shellView}</SoftphoneProvider> : shellView;
 }
 
 /** «Statistika har soatda yangilanadi · 14:00» (sotuvchi-bosh yuqori qatori). */

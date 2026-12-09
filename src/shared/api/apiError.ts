@@ -29,7 +29,17 @@ type ApiErrorCode =
   | 'LEAD_NOT_REJECTED'
   | 'ACTIVE_LEAD_EXISTS'
   // Ombor (BE-19): yig'ishda buyurtmada yo'q tovar skanerlandi.
-  | 'WRONG_ITEM';
+  | 'WRONG_ITEM'
+  // Telefoniya (BE-15): server qo'ng'irog'i, natija tekshiruvi (TEL-4) va yozuv; softfon — taklif (FE-10).
+  | 'TELEPHONY_NOT_CONFIGURED'
+  | 'TELEPHONY_FAILED'
+  | 'OPERATOR_PHONE_MISSING'
+  | 'CALL_REQUEST_EXPIRED'
+  | 'CALL_ACTIVE'
+  | 'CALL_REQUIRED'
+  | 'CALL_OUTCOME_MISMATCH'
+  | 'RECORDING_NOT_READY'
+  | 'SOFTPHONE_NOT_AVAILABLE';
 
 const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'VALIDATION_ERROR',
@@ -54,6 +64,15 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'LEAD_NOT_REJECTED',
   'ACTIVE_LEAD_EXISTS',
   'WRONG_ITEM',
+  'TELEPHONY_NOT_CONFIGURED',
+  'TELEPHONY_FAILED',
+  'OPERATOR_PHONE_MISSING',
+  'CALL_REQUEST_EXPIRED',
+  'CALL_ACTIVE',
+  'CALL_REQUIRED',
+  'CALL_OUTCOME_MISMATCH',
+  'RECORDING_NOT_READY',
+  'SOFTPHONE_NOT_AVAILABLE',
 ];
 
 const MAX_MESSAGE_LENGTH = 160;
@@ -147,6 +166,15 @@ const CODE_MESSAGES: Record<ApiErrorCode, string> = {
   LEAD_NOT_REJECTED: 'Faqat «Rad etildi» holatidagi lid qayta ochiladi.',
   ACTIVE_LEAD_EXISTS: 'Shu raqam va mahsulotda faol lid bor — qayta ochib bo‘lmaydi.',
   WRONG_ITEM: 'Boshqa tovar skanerlandi — bu posilkada yo‘q.',
+  TELEPHONY_NOT_CONFIGURED: 'Telefoniya ulanmagan. Natijani qo‘lda kiriting.',
+  TELEPHONY_FAILED: 'Telefoniya qo‘ng‘iroqni boshlamadi. Qayta urinib ko‘ring.',
+  OPERATOR_PHONE_MISSING: 'Sizga telefon biriktirilmagan. Admin ichki raqam yoki mobil raqam kiritadi.',
+  CALL_REQUEST_EXPIRED: 'Qo‘ng‘iroq so‘rovi eskirdi. Tugmani qayta bosing.',
+  CALL_ACTIVE: 'Tugamagan qo‘ng‘iroq bor. Avval uni tugating.',
+  CALL_REQUIRED: 'Avval qo‘ng‘iroq qiling: bu natijani tizim qo‘ng‘iroqdan aniqlaydi.',
+  CALL_OUTCOME_MISMATCH: 'Natija qo‘ng‘iroq holatiga mos emas. Tizim aniqlagan natijani tasdiqlang.',
+  RECORDING_NOT_READY: 'Yozuv hali tayyor emas. Birozdan keyin qayta oching.',
+  SOFTPHONE_NOT_AVAILABLE: 'Brauzer softfoni berilmagan. Qo‘ng‘iroq stol telefoniga keladi.',
 };
 
 const MISSING_ROUTE_MESSAGE = 'Bu amal serverda hali yoqilmagan. Keyinroq qayta urinib ko‘ring.';
@@ -155,6 +183,11 @@ const CONNECTION_ERROR_MESSAGE =
   'Server bilan bog‘lanib bo‘lmadi. Qayta urinib ko‘ring.';
 
 const TIMEOUT_MESSAGE = 'Tizim javob bermadi. Internet aloqasini tekshirib, qayta urinib ko‘ring.';
+
+/** HTTP holat kodi (javob kelgan bo'lsa). */
+export function getApiErrorStatus(error: unknown): number | null {
+  return axios.isAxiosError(error) ? error.response?.status ?? null : null;
+}
 
 /** So'rov `timeout` dan oshdi (axios `ECONNABORTED` / `ETIMEDOUT`). */
 export function isTimeoutError(error: unknown): boolean {

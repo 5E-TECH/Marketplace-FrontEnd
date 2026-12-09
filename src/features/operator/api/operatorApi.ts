@@ -3,7 +3,20 @@ import { unwrapApiData } from '../../../shared/api/apiResponse';
 import { httpClient } from '../../../shared/api/httpClient';
 import { readDto, readDtoList } from '../../../shared/api/readDto';
 import { REQUEST_TIMEOUT } from '../../../shared/api/requestOptions';
-import type { LeadCard, LeadPrice, LeadProductInfo, LeadResultAccepted, LeadResultInput, OperatorAttemptsPage, OperatorLeadListItem, OperatorQueueSummary, OperatorStateInfo, WhereDeliver } from '../model/operatorTypes';
+import type {
+  LeadCall,
+  LeadCard,
+  LeadPrice,
+  LeadProductInfo,
+  LeadResultAccepted,
+  LeadResultInput,
+  OperatorAttemptsPage,
+  OperatorLeadListItem,
+  OperatorQueueSummary,
+  OperatorStateInfo,
+  SoftphoneConfig,
+  WhereDeliver,
+} from '../model/operatorTypes';
 
 /** Operator navbati API (BE-13, BE-25 shartnomasi). Tiplar — generatsiya qilingan DTO'lar. */
 type Schemas = components['schemas'];
@@ -93,4 +106,37 @@ export async function getLeadProduct(id: string, signal?: AbortSignal): Promise<
 export async function getOperatorStats(from: string, to: string, signal?: AbortSignal): Promise<OperatorStats> {
   const { data } = await httpClient.get<unknown>('/operator/stats', { params: { from, to }, signal });
   return readDto<OperatorStats>(data, ['attempts', 'confirmed']);
+}
+
+const CALL_KEYS = ['id', 'leadId', 'status', 'requestedAt', 'recording'] as const;
+
+/**
+ * «Qo'ng'iroq qilish» (BE-15, OPR-6): tizim avval operator telefonini, keyin mijozni chaqiradi — raqam javobda yo'q.
+ * Provayder 3 soniyada javob bermasa ham 201: bosqich `getLeadCall` bilan so'raladi (TEL-2).
+ * Xatolar: 503 TELEPHONY_NOT_CONFIGURED, 502 TELEPHONY_FAILED, 409 OPERATOR_PHONE_MISSING / CALL_ACTIVE / CALL_REQUEST_EXPIRED.
+ */
+export async function startLeadCall(leadId: string): Promise<LeadCall> {
+  const { data } = await httpClient.post<unknown>(`/operator/leads/${encodeURIComponent(leadId)}/call`, undefined, { timeout: REQUEST_TIMEOUT.action });
+  return readDto<LeadCall>(data, [...CALL_KEYS]);
+}
+
+/** Bosqich va server aniqlagan natija (`suggestedOutcome`: javob bermadi, band, o'chiq — TEL-4). Faqat o'z qo'ng'irog'i. */
+export async function getLeadCall(callId: string, signal?: AbortSignal): Promise<LeadCall> {
+  const { data } = await httpClient.get<unknown>(`/operator/calls/${encodeURIComponent(callId)}`, { signal });
+  return readDto<LeadCall>(data, [...CALL_KEYS]);
+}
+
+/** «Tugatish»: tugagan qo'ng'iroqda ham xato emas — joriy holat qaytadi. */
+export async function hangupLeadCall(callId: string): Promise<LeadCall> {
+  const { data } = await httpClient.post<unknown>(`/operator/calls/${encodeURIComponent(callId)}/hangup`, undefined, { timeout: REQUEST_TIMEOUT.action });
+  return readDto<LeadCall>(data, [...CALL_KEYS]);
+}
+
+/**
+ * Taklif (EQ-02): brauzer softfoni sozlamasi — docs/api-taklif/fe-10-operator-softfon.md. 404 — operatorga softfon
+ * berilmagan (mobil raqam yoki faqat stol telefoni).
+ */
+export async function getSoftphoneConfig(signal?: AbortSignal): Promise<SoftphoneConfig> {
+  const { data } = await httpClient.get<unknown>('/operator/softphone', { signal });
+  return readDto<SoftphoneConfig>(data, ['wssUrl', 'sipUri', 'authUser', 'authPassword', 'iceServers', 'expiresAt']);
 }

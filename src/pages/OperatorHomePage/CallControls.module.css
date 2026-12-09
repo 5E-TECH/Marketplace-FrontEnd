@@ -1,0 +1,138 @@
+/*
+ * Pastki paneldagi softfon guruhi (operator-softfon, holatlar 1–18, 21–23): qo'ng'iroq / tugatish tugmasi, «Ovozsiz»,
+ * bosqich va soat, «Ovoz sozlamasi». O'lchamlar dizayndagi inline stillardan (52 px tugmalar, 8 px nuqta, 140 px chiziq).
+ */
+.group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  height: 52px;
+  margin: 0;
+  padding: 0 10px 0 14px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button > svg { display: block; flex: 0 0 18px; width: 18px; height: 18px; }
+.button:disabled { opacity: 0.45; cursor: not-allowed; }
+.button:focus-visible, .device:focus-visible { outline: 2px solid var(--color-action); outline-offset: 2px; }
+
+.primary { background: var(--color-action); color: #fff; }
+.primary:hover:not(:disabled) { background: var(--color-action-hover); }
+.hangup { padding: 0 10px 0 12px; background: var(--color-danger-soft); color: var(--color-danger); }
+.hangup:hover:not(:disabled) { background: #fbd9dd; }
+.outline { border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); }
+.outline:hover:not(:disabled) { border-color: var(--color-border-hover); }
+
+.mute { padding: 0 14px 0 12px; border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); }
+.mute[aria-pressed='true'] { border-color: transparent; background: var(--color-warning-soft); color: var(--color-warning); }
+/* Ogohlantirish paytida — bosilgan va o'chiq, lekin xira emas (4-kadr). */
+.mute[data-notice] { opacity: 1; }
+.iconOnly { width: 52px; padding: 0; justify-content: center; }
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  margin-left: 2px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-sunken);
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.primary .kbd { border-color: rgba(255, 255, 255, 0.55); background: transparent; color: #fff; }
+.hangup .kbd { border-color: transparent; background: #fff; color: var(--color-danger); }
+
+.sep { display: block; flex: 0 0 1px; width: 1px; height: 36px; margin: 0 4px; background: var(--color-border); }
+
+.status { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.statusTop { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.statusTop > svg { display: block; flex: 0 0 18px; width: 18px; height: 18px; }
+.label { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--color-text-secondary); }
+.label[data-tone='strong'] { color: var(--color-text); }
+.label[data-tone='danger'] { color: var(--color-danger); }
+.statusTop[data-tone='danger'] > svg { color: var(--color-danger); }
+.timer { font-size: 20px; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-text); }
+
+.sub { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); white-space: nowrap; }
+.dot { display: block; flex: 0 0 8px; width: 8px; height: 8px; border-radius: 999px; background: var(--color-text-secondary); }
+.dot[data-tone='warning'] { background: var(--color-warning); }
+.dot[data-tone='danger'] { background: var(--color-danger); }
+.supervisor { font-weight: 600; color: var(--color-info); }
+
+.progress { display: block; width: 140px; height: 4px; margin-top: 4px; border-radius: 999px; background: var(--color-border); overflow: hidden; }
+.progress > span { display: block; height: 4px; background: var(--color-danger); transition: width 0.9s linear; }
+
+.device {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.device:hover { border-color: var(--color-border-hover); }
+.device > svg { display: block; width: 20px; height: 20px; }
+.deviceDot { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 999px; background: var(--color-success); box-shadow: 0 0 0 2px var(--color-surface); }
+.deviceDot[data-tone='danger'] { background: var(--color-danger); }
+
+/* «Tizim aniqladi» — summa o'rnida (8–10-kadrlar). */
+.system {
+  flex: 1 1 420px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 14px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: var(--color-warning-soft);
+}
+
+.system > svg { display: block; flex: 0 0 18px; width: 18px; height: 18px; margin-top: 1px; color: var(--color-warning); }
+.system > div { min-width: 0; }
+.system p { margin: 0; font-size: 13px; line-height: 18px; color: var(--color-text); }
+.system p:first-child { font-size: 14px; line-height: 20px; font-weight: 700; color: var(--color-warning); }
+
+/* Planshet (29–39-kadrlar): «Ovozsiz» faqat belgi. Pastki panel qatorlari — OperatorWorkspace.module.css (`.footer[data-call]`). */
+@container content (max-width: 919.98px) {
+  .mute { width: 52px; padding: 0; justify-content: center; }
+  .mute > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}

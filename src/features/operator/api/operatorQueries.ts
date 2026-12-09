@@ -28,6 +28,8 @@ export const operatorKeys = {
   queue: ['operator', 'queue-summary'] as const,
   stats: (from: string, to: string) => ['operator', 'stats', from, to] as const,
   attempts: (from: string, to: string) => ['operator', 'attempts', from, to] as const,
+  call: (id: string) => ['operator', 'call', id] as const,
+  softphone: ['operator', 'softphone'] as const,
 };
 
 /** Bron 10 daqiqa — ro'yxat tez-tez yangilanadi. */

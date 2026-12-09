@@ -1,16 +1,23 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { App } from 'antd';
 import axios from 'axios';
 import { CircleCheck, CircleX, LoaderCircle, RefreshCw } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { LeadAddressInput } from '../../features/operator/api/operatorApi';
-import { useLeadProductQuery, useLeadQuoteQuery } from '../../features/operator/api/operatorQueries';
+import { operatorKeys, useLeadProductQuery, useLeadQuoteQuery } from '../../features/operator/api/operatorQueries';
+import { isCallLive } from '../../features/operator/lib/callRules';
+import { isLineFailure, useLeadCall } from '../../features/operator/model/useLeadCall';
+import { callAction } from '../../features/operator/softphone/callAction';
+import { useOptionalSoftphone } from '../../features/operator/softphone/softphoneContext';
 import { addressFromLead, addressLine } from '../../features/address/lib/addressValue';
 import { sum } from '../../features/operator/lib/leadFormat';
 import { kgLabel, orderBlock, type QuoteState } from '../../features/operator/lib/orderRules';
 import type { LeadCard, LeadPrice, LeadResultAccepted, LeadResultInput } from '../../features/operator/model/operatorTypes';
-import { getApiErrorCode, getApiErrorFields } from '../../shared/api/apiError';
+import { getApiErrorCode, getApiErrorFields, getApiErrorMessage } from '../../shared/api/apiError';
 import type { TranslationKey } from '../../shared/i18n/translations';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { useNow } from '../../shared/lib/useNow';
+import { CallControls, SystemResult } from './CallControls';
 import { LeadCardView } from './LeadCardView';
 import { OrderDoneCard } from './OrderDoneCard';
 import { OrderForm, type OrderAlert, type OrderDraft, type OrderFieldErrors } from './OrderForm';
@@ -56,6 +63,10 @@ interface ActiveLeadProps {
   onConfirmOrder: (request: ConfirmOrderRequest) => void;
   /** Pastki asosiy tugma uchun — sahifa Ctrl+Enter ni shu orqali chaqiradi. */
   primaryRef: { current: (() => void) | null };
+  /** F3 (FE-10): qo'ng'iroq, tugatish yoki qayta ulanish — telefoniya yoqilganda. */
+  callRef: { current: (() => void) | null };
+  /** Tizim aniqlagan natija (TEL-4) — sahifa qolgan plitkalarni (Alt + raqam) yopadi. */
+  detectedRef: { current: LeadResultInput['outcome'] | null };
 }
 
 /** Server maydoni → forma maydoni (`details[].field`, BE-38). */
@@ -71,9 +82,62 @@ const availableOf = (error: unknown): number | null => {
  * Faol lid (operator-lid-kartasi, operator-buyurtma-formasi): navbat | lid kartasi | «Natija va buyurtma», pastda
  * doimiy qator — mijozga aytiladigan summa (server hisobi) va asosiy amal. Shakl holati shu lidga tegishli.
  */
-export function ActiveLead({ card, queue, selected, dialog, productOpen, saving, error, confirmError, done, onChoose, onCloseDialog, onProductOpen, onHelp, onSubmit, onConfirmOrder, primaryRef }: ActiveLeadProps) {
+export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen, saving, error, confirmError, done, onChoose, onCloseDialog, onProductOpen, onHelp, onSubmit, onConfirmOrder, primaryRef, callRef, detectedRef }: ActiveLeadProps) {
   const { t } = useTranslation();
   const now = useNow();
+  const { message, notification } = App.useApp();
+  const queryClient = useQueryClient();
+  // Telefoniya (FE-10, BE-15 `callEnabled`): qo'ng'iroq tizim orqali, «javob bermadi / band / o'chiq» — server aniqlaydi.
+  const softphone = useOptionalSoftphone();
+  const telephony = Boolean(softphone?.enabled) && !done;
+  const failedToast = useRef<string | null>(null);
+  const call = useLeadCall(card.id, {
+    enabled: Boolean(softphone?.enabled),
+    device: softphone?.device ?? 'DESK',
+    onStartError: (startError) => {
+      if (isLineFailure(startError)) return;
+      if (getApiErrorCode(startError) === 'TELEPHONY_NOT_CONFIGURED') void queryClient.invalidateQueries({ queryKey: operatorKeys.state });
+      void message.error(getApiErrorMessage(startError));
+    },
+  });
+  const detected = telephony ? call.detected : null;
+  // Buyurtma yaratilgach ham suhbat davom etsa — panel «Tugatish» bilan qoladi.
+  const showCall = Boolean(softphone?.enabled) && (!done || isCallLive(call.call));
+  // Tizim aniqlagan natija tanlangan plitkaning o'rnini oladi (operator-natija 10-kadr).
+  const selected = detected ? 'NO_ANSWER' : chosen;
+
+  // «Qo'ng'iroq ulanmadi» toasti (18-kadr) — yopilguncha turadi; yangi qo'ng'iroqda yopiladi.
+  const failedKey = call.phase === 'failed' ? call.call?.id ?? 'start' : null;
+  useEffect(() => {
+    if (!failedKey || failedToast.current === failedKey) return;
+    failedToast.current = failedKey;
+    notification.error({ key: 'call-failed', title: t('osp.failed'), description: t('osp.failedToast'), placement: 'bottomRight', duration: 0 });
+  }, [failedKey, notification, t]);
+  useEffect(() => () => notification.destroy('call-failed'), [notification]);
+
+  const f3 = () => {
+    if (!softphone || !showCall) return;
+    const action = callAction(call, softphone);
+    if (action === 'start') {
+      notification.destroy('call-failed');
+      failedToast.current = null;
+      softphone.expectCall();
+      call.start();
+    } else if (action === 'hangup') {
+      call.hangup();
+      softphone.hangupMedia();
+    } else if (action === 'reconnect') {
+      softphone.reconnect();
+    }
+  };
+  useEffect(() => {
+    callRef.current = showCall ? f3 : null;
+    detectedRef.current = detected;
+  });
+  useEffect(() => () => {
+    callRef.current = null;
+    detectedRef.current = null;
+  }, [callRef, detectedRef]);
   const original = useMemo(() => (card.address ? addressFromLead(card.address) : null), [card.address]);
   const originalWhere = card.address?.whereDeliver ?? null;
   const [order, setOrder] = useState<OrderDraft>(() => ({
@@ -127,7 +191,10 @@ export function ActiveLead({ card, queue, selected, dialog, productOpen, saving,
   const confirmable = selected === 'CONFIRMED' && !blocked && !block && !done;
   const primary = () => {
     if (saving || done) return;
-    if (selected === 'NO_ANSWER') {
+    if (detected) {
+      const comment = noAnswer.comment.trim();
+      onSubmit({ outcome: detected, ...(comment ? { comment } : {}) });
+    } else if (selected === 'NO_ANSWER') {
       const comment = noAnswer.comment.trim();
       onSubmit({ outcome: noAnswer.outcome, ...(comment ? { comment } : {}) });
     } else if (confirmable && order.address.regionSoato && order.address.districtSoato) {
@@ -183,6 +250,8 @@ export function ActiveLead({ card, queue, selected, dialog, productOpen, saving,
         <ResultPanel
           card={card}
           selected={selected}
+          telephony={telephony}
+          detected={detected}
           noAnswer={noAnswer}
           busy={saving}
           orderForm={orderForm}
@@ -192,8 +261,11 @@ export function ActiveLead({ card, queue, selected, dialog, productOpen, saving,
         />
       </div>
 
-      <footer className={styles.footer} aria-label={t('opw.footerLabel')}>
-        {done ? (
+      <footer className={styles.footer} aria-label={t('opw.footerLabel')} data-call={showCall && softphone ? '' : undefined}>
+        {showCall && softphone ? <CallControls model={call} softphone={softphone} now={now} onF3={f3} /> : null}
+        {detected ? (
+          <SystemResult card={card} outcome={detected} now={now} />
+        ) : done ? (
           <div className={styles.doneStatus} role="status" data-testid="order-done-status">
             <CircleCheck aria-hidden />
             <div>
@@ -241,7 +313,7 @@ export function ActiveLead({ card, queue, selected, dialog, productOpen, saving,
             aria-busy={saving || undefined}
             aria-keyshortcuts="Control+Enter"
             aria-describedby={reason ? 'footer-reason' : undefined}
-            title={t('opw.confirmOrderTitle')}
+            title={detected ? t('osp.confirmSystemTitle') : t('opw.confirmOrderTitle')}
             onClick={primary}
           >
             {saving ? <LoaderCircle size={18} aria-hidden /> : null}
