@@ -3,6 +3,7 @@ import { Fragment } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { findNavSection, getNavGroups, prefetchRoute } from '../../app/router/routeAccess';
 import { BalancePocket } from '../../features/affiliate/ui/BalancePocket';
+import type { AppRoute } from '../../app/router/routeManifest';
 import type { UserRole } from '../../features/auth/model/authTypes';
 import { BRAND } from '../../shared/config/brand';
 import { useTranslation } from '../../shared/i18n/useTranslation';
@@ -22,6 +23,32 @@ export function BrandRow({ children }: { children?: React.ReactNode }) {
   );
 }
 
+const noCount = () => null;
+
+/** Menyu bandi; jonli soni bo'lsa — o'ngda pill, ekran o'quvchiga to'liq nom («Navbat, 14 ta lid»). */
+function NavItem({ route, active, onNavigate }: { route: AppRoute; active: boolean; onNavigate?: () => void }) {
+  const { t } = useTranslation();
+  const useCount = route.useNavCount ?? noCount;
+  const badge = useCount();
+  return (
+    <li>
+      <Link
+        to={route.path}
+        className={styles.item}
+        aria-current={active ? 'page' : undefined}
+        aria-label={badge?.label}
+        onPointerEnter={() => prefetchRoute(route.path)}
+        onFocus={() => prefetchRoute(route.path)}
+        onClick={onNavigate}
+      >
+        {route.navIcon}
+        <span>{t(route.label)}</span>
+        {badge ? <span className={styles.navCount} data-testid="nav-count" aria-hidden>{badge.count}</span> : null}
+      </Link>
+    </li>
+  );
+}
+
 /** Rol menyusi bandlari (1.3–1.4); admin'da guruh sarlavhalari bilan. */
 function NavItems({ role, onNavigate }: { role: UserRole; onNavigate?: () => void }) {
   const { t } = useTranslation();
@@ -34,19 +61,7 @@ function NavItems({ role, onNavigate }: { role: UserRole; onNavigate?: () => voi
           {group.label ? <p className={styles.groupLabel}>{t(group.label)}</p> : null}
           <ul className={styles.items}>
             {group.routes.map((route) => (
-              <li key={route.path}>
-                <Link
-                  to={route.path}
-                  className={styles.item}
-                  aria-current={route.path === active ? 'page' : undefined}
-                  onPointerEnter={() => prefetchRoute(route.path)}
-                  onFocus={() => prefetchRoute(route.path)}
-                  onClick={onNavigate}
-                >
-                  {route.navIcon}
-                  <span>{t(route.label)}</span>
-                </Link>
-              </li>
+              <NavItem key={route.path} route={route} active={route.path === active} onNavigate={onNavigate} />
             ))}
           </ul>
         </Fragment>

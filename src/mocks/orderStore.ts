@@ -76,9 +76,19 @@ export const MOCK_OPERATORS: ReadonlyArray<{ id: string; name: string; state?: '
   { id: 'U-1053', name: 'Jamshid E.', state: 'BREAK', since: 6, bookings: 0, scheduled: 0, activity: null },
   { id: 'U-1057', name: 'Sabina X.', state: 'ONLINE', since: 337, bookings: 1, scheduled: 2, activity: { kind: 'RINGING', leadId: 'L-1254', seconds: 8 } },
   { id: 'U-1062', name: 'Temur K.', state: 'ONLINE', since: 333, bookings: 1, scheduled: 2, activity: { kind: 'IN_CALL', leadId: 'L-1246', seconds: 132 } },
-  { id: 'U-1058', name: 'Bekzod A.', state: 'ONLINE', since: 120, bookings: 2, scheduled: 3, activity: { kind: 'IN_CALL', leadId: 'L-1257', seconds: 44 } },
-  { id: 'U-1060', name: 'Nilufar S.', state: 'ONLINE', since: 95, bookings: 1, scheduled: 2, activity: { kind: 'CONNECTING', leadId: 'L-1267', seconds: 3 } },
+  { id: 'U-1058', name: 'Sanjar B.', state: 'ONLINE', since: 307, bookings: 2, scheduled: 3, activity: { kind: 'IN_CALL', leadId: 'L-1257', seconds: 44 } },
+  { id: 'U-1060', name: 'Zarina H.', state: 'ONLINE', since: 87, bookings: 1, scheduled: 2, activity: { kind: 'CONNECTING', leadId: 'L-1267', seconds: 3 } },
+  // Bugun kirmagan (nazoratchi-operatorlar «Oflayn · bugun kirmagan»): holat kechadan beri.
+  { id: 'U-1056', name: 'Ravshan T.', state: 'OFFLINE', since: 1_500, bookings: 0, scheduled: 0, activity: null },
+  { id: 'U-1055', name: 'Marjona I.', state: 'OFFLINE', since: 1_560, bookings: 0, scheduled: 0, activity: null },
 ];
+
+/** Nazoratchi o'zgartirgan holat (FE-11 taklif [savol] 62) yoki test simulyatsiyasi (TC2: operator tanaffusga chiqdi). */
+let operatorOverrides = new Map<string, { state: 'ONLINE' | 'BREAK' | 'OFFLINE'; since: string }>();
+export const mockOperatorOverride = (id: string) => operatorOverrides.get(id) ?? null;
+export function setMockOperatorOverride(id: string, state: 'ONLINE' | 'BREAK' | 'OFFLINE'): void {
+  operatorOverrides.set(id, { state, since: new Date().toISOString() });
+}
 
 /** O'tkazilgan lidlar operator bronlari va rejalashtirilgan qo'ng'iroqlariga qo'shiladi (mock sessiyasi davomida). */
 let operatorLoad = new Map<string, { bookings: number; scheduled: number }>();
@@ -281,6 +291,7 @@ export function onMockOrdersReset(reset: () => void): void {
 export function resetMockOrders(): void {
   state = null;
   operatorLoad = new Map();
+  operatorOverrides = new Map();
   resetters.forEach((reset) => reset());
 }
 

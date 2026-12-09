@@ -22,7 +22,7 @@ const members = [
   member('U-4', 'Marjona', { isActive: false }, { inactive: { at: '2026-11-27T09:45:00.000Z', by: 'Rustam Qodirov', reason: 'Ta’til' } }),
   member('U-5', 'Temur', {}, { request: { kind: 'BLOCK', at: '2026-11-27T09:50:00.000Z', by: 'Rustam Qodirov', reason: 'Soxta tasdiq' } }),
 ];
-const rows = buildMemberRows(members, [{ operatorId: 'U-1', state: 'ONLINE', since: null, activeBookings: 0, maxBookings: 5, scheduledCalls: 0, activity: null }, { operatorId: 'U-5', state: 'ONLINE', since: null, activeBookings: 1, maxBookings: 5, scheduledCalls: 0, activity: null }]);
+const rows = buildMemberRows(members, [{ operatorId: 'U-1', name: 'U-1', state: 'ONLINE', since: null, activeBookings: 0, maxBookings: 5, scheduledCalls: 0, activity: null }, { operatorId: 'U-5', name: 'U-5', state: 'ONLINE', since: null, activeBookings: 1, maxBookings: 5, scheduledCalls: 0, activity: null }]);
 
 describe('nazoratchi jamoasi ro‘yxati', () => {
   it('holat: blok > so‘rov > nofaol > hali kirmagan; jonli holat faqat ishlay oladiganda', () => {

@@ -419,8 +419,9 @@ export const staffHandlers = [
   }),
 
   // Taklif §13: operator ko'rsatkichlari davr bo'yicha (BE-13 `OperatorStatsDto` + `valid`).
+  // FE-11: nazoratchi ham oladi (Operatorlar «Hozir» ro'yxati) — `sold`/`shipped` 7 kunda.
   http.get(`${API}/admin/operators/stats`, ({ request, cookies }) => {
-    const { denied } = guard(request, cookies);
+    const { denied } = guard(request, cookies, [...ADMIN_ROLES, 'SUPERVISOR']);
     if (denied) return denied;
     const url = new URL(request.url);
     const from = url.searchParams.get('from');

@@ -97,6 +97,9 @@ function fromOrder(order: MockOrder): AdminLeadListItem {
 /** Admin amallari (qayta ochish, o'tkazish) tarixiy lidlarni ham o'zgartiradi. */
 const extraState = new Map<string, Partial<AdminLeadListItem> & { history?: LeadCard['history'] }>();
 
+/** FE-26 lid do'konida bormi — nazoratchi navbati namunasi (FE-11) faqat bu yerda yo'q lidlar uchun javob beradi. */
+export const mockAdminLeadExists = (id: string) => allLeads().some((item) => item.id === id);
+
 function allLeads(): AdminLeadListItem[] {
   const seen = new Set<string>();
   const rows: AdminLeadListItem[] = [];
@@ -159,6 +162,9 @@ const SORTS: Record<string, (a: AdminLeadListItem, b: AdminLeadListItem) => numb
 
 /** Mock: lidning to'liq raqami (admin kartasi va telefon bo'yicha qidiruv uchun). */
 const mockFullPhone = (id: string) => `+998 90 ${id.slice(2, 5)} ${id.slice(-2)} ${seeded(id, 10, 99)}`;
+
+/** Nazoratchi yozuvlari (FE-11): lid kartasiga shu lid qo'ng'iroqlari (`attempts[].call`) qo'shiladi. */
+export const mockAdminLeadCard = (id: string, admin: boolean) => leadCard(id, admin);
 
 function leadCard(id: string, admin: boolean): AdminLeadCard | null {
   const operatorLead = mockOperatorLeads().find((item) => item.id === id);

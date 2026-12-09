@@ -77,7 +77,9 @@ test('TC1: operatorga nazoratchi roli berildi → qayta kirgach «Rolingiz o‘z
   await expect(changed).toContainText(/OldinOperatorEndiNazoratchiO‘zgartirdiNodira K\. · admin, \d{2}:\d{2}/);
   await changed.getByRole('button', { name: 'Ish joyini ochish' }).click();
   await expect(page).toHaveURL(/\/supervisor$/);
-  await expect(mainNav(page).getByRole('link')).toHaveText(['Navbat', 'Lidlar', 'Buyurtmalar', 'Operatorlar', 'Qo‘ng‘iroq yozuvlari']);
+  // «Navbat» bandida navbatdagi lidlar soni (FE-11): ekran o'quvchiga «Navbat, 14 ta lid».
+  await expect(mainNav(page).getByRole('link')).toHaveText([/^Navbat/, 'Lidlar', 'Buyurtmalar', 'Operatorlar', 'Qo‘ng‘iroq yozuvlari']);
+  await expect(mainNav(page).getByRole('link', { name: 'Navbat, 14 ta lid' })).toBeVisible();
   // Eski rol sahifasi endi yopiq.
   await page.goto('/operator');
   await expect(page.getByTestId('forbidden-page')).toBeVisible();
