@@ -298,6 +298,37 @@ test('TEL-7: boshqa operatorning yozuvi operatorga ochilmaydi — kartada ▶ yo
   expect(audits('call.recording.listen')).toHaveLength(0);
 });
 
+test('telefoniya so‘rovga javob bermadi (REQUESTED dan siljimadi) → 15 s da «Qo‘ng‘iroq ulanmadi», so‘rov serverda tugatiladi; F3 qayta chaqiradi', async ({ page }) => {
+  configureMockTelephony({ scenario: 'STALLED', scale: 1 });
+  await signInOperator(page);
+  await goOnline(page);
+  await takeSarvar(page);
+
+  const first = page.waitForResponse((response) => response.request().method() === 'POST' && /\/operator\/leads\/L-1275\/call$/.test(response.url()));
+  await page.keyboard.press('F3');
+  const stale = ((await (await first).json()) as { data: { id: string } }).data.id;
+  await expect(softphone(page)).toContainText('Ulanmoqda');
+  // Osilgan so‘rov serverda o‘zi tugatiladi — aks holda backend uni 1 kun «faol» deb, keyingi qo‘ng‘iroqlarni 409 qiladi.
+  const hangup = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith(`/operator/calls/${stale}/hangup`), { timeout: 20_000 });
+  await expect(softphone(page)).toContainText('Qo‘ng‘iroq ulanmadi', { timeout: 20_000 });
+  await expect(softphone(page)).toContainText('Telefoniya liniyasi javob bermadi');
+  await expect(card(page).getByTestId('live-attempt')).toContainText('ulanmadi — urinish hisoblanmaydi');
+  // Toast (18-kadr) — yopilguncha turadi.
+  await expect(page.getByText('F3 bilan qayta urinib ko‘ring; takrorlansa, nazoratchiga ayting.')).toBeVisible();
+
+  await hangup;
+
+  // F3 — yangi qo‘ng‘iroq (eski so‘rov tugatilgan, 409 yo‘q).
+  configureMockTelephony({ scenario: 'ANSWERED' });
+  const again = page.waitForResponse((response) => response.request().method() === 'POST' && /\/operator\/leads\/L-1275\/call$/.test(response.url()));
+  await page.keyboard.press('F3');
+  const retried = await again;
+  expect(retried.status()).toBe(201);
+  expect(((await retried.json()) as { data: { id: string } }).data.id).not.toBe(stale);
+  await expect(softphone(page)).toContainText('Suhbat', { timeout: 10_000 });
+  await expect(page.getByText('F3 bilan qayta urinib ko‘ring; takrorlansa, nazoratchiga ayting.')).toHaveCount(0);
+});
+
 test('softfon serveri javob bermaydi → «Telefoniya bilan aloqa yo‘q», lid berilmaydi; «Qayta ulanish» bilan tiklanadi', async ({ page }) => {
   let down = true;
   await page.route('**/api/v1/operator/softphone', (route) => (down

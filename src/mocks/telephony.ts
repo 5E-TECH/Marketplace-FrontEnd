@@ -15,8 +15,9 @@ import type {
  */
 
 /** ANSWERED — mijoz oldi; NO_ANSWER / BUSY / UNREACHABLE — tizim aniqlaydi; OPERATOR_NO_ANSWER — stol telefoni olinmadi;
- * DROPPED — provayder qo'ng'iroqni yo'qotdi («Qo'ng'iroq ulanmadi»); START_FAILED — provayder boshlamadi (502). */
-export type MockCallScenario = 'ANSWERED' | 'NO_ANSWER' | 'BUSY' | 'UNREACHABLE' | 'OPERATOR_NO_ANSWER' | 'DROPPED' | 'START_FAILED';
+ * DROPPED — provayder qo'ng'iroqni yo'qotdi («Qo'ng'iroq ulanmadi»); STALLED — provayder javob bermadi, qo'ng'iroq `REQUESTED`
+ * da qoladi (ekran 15 s dan keyin «Qo'ng'iroq ulanmadi»); START_FAILED — provayder boshlamadi (502). */
+export type MockCallScenario = 'ANSWERED' | 'NO_ANSWER' | 'BUSY' | 'UNREACHABLE' | 'OPERATOR_NO_ANSWER' | 'DROPPED' | 'STALLED' | 'START_FAILED';
 
 export interface MockTelephonyConfig {
   /** Provayder ulangan (`TELEPHONY_API_URL`): yo'q bo'lsa `callEnabled: false`, qo'ng'iroq — 503. */
@@ -65,6 +66,8 @@ const TIMELINE: Record<Exclude<MockCallScenario, 'START_FAILED'>, readonly Step[
   UNREACHABLE: [[400, 'RINGING_OPERATOR'], [1_200, 'RINGING_CUSTOMER'], [2_000, 'ENDED', 'UNREACHABLE']],
   OPERATOR_NO_ANSWER: [[400, 'RINGING_OPERATOR'], [6_400, 'ENDED', 'OPERATOR_NO_ANSWER']],
   DROPPED: [[400, 'RINGING_OPERATOR'], [1_200, 'RINGING_CUSTOMER'], [3_000, 'FAILED', 'FAILED']],
+  // provayder 5xx/timeout: backend qo'ng'iroqni «natija noma'lum» deb qoldiradi, hodisa kelmaydi
+  STALLED: [],
 };
 
 /** Bosqich faqat oldinga (backend `RANK`). */

@@ -105,3 +105,17 @@ chaqiruvni avtomatik qabul qilish (`expectCall` dan keyin 30 s), ovozsiz, mikrof
 qayta ulanish. Hozir faqat `mock://` manzili uchun namuna dvigatel bor. Haqiqiy dvigatel uchun `sip.js` (MIT) taklif
 qilinadi; provayder tanlangach, `createEngine.ts` ga qo'shiladi. Ungacha softfon sozlamasi kelsa ham, qo'ng'iroq stol
 telefoniga keladi.
+
+## 9. Provayder javob bermadi — qo'ng'iroq `REQUESTED` da qoladi ([savol] backendga)
+
+Real backendda (6dd628d) tekshirildi: provayder `POST /calls` ga 5xx bersa yoki 3 s da javob bermasa, lead-service
+qo'ng'iroqni «natija noma'lum» deb `REQUESTED` da qoldiradi (201, `failure` faqat bazada) va hodisa kelmaydi. Bunday
+qo'ng'iroq 1 kun «faol» hisoblanadi (`ACTIVE_CALL`). Shu vaqtda operatorning boshqa lidlaridagi qo'ng'iroqlari ham
+409 `CALL_ACTIVE` oladi. 4xx yoki ulanib bo'lmasa — 502 `TELEPHONY_FAILED`.
+
+**Frontend hozir:** qo'ng'iroq 15 soniya `REQUESTED` dan siljimasa, «Qo'ng'iroq ulanmadi · Telefoniya liniyasi javob
+bermadi» ko'rsatiladi (operator-softfon 18). So'rov `POST /operator/calls/{id}/hangup` bilan darhol tugatiladi, F3 —
+yangi qo'ng'iroq (`useLeadCall`, `CALL_STALL_MS`).
+
+**Taklif:** backend ham shunday qo'ng'iroqni N soniyadan keyin `FAILED` bilan yopsin, yoki `LeadCallDto` da
+`failure`/`startUnknown` belgisini bersin. Shunda sahifa yopilib qolsa ham operator bloklanmaydi.
