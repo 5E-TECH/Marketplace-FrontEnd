@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { clock, dayLabel, dayOffset } from '../../features/operator/lib/leadFormat';
 import { closesAsNoContact, isNoAnswer, MAX_ATTEMPTS, nextRetryAt, noContactDeadline } from '../../features/operator/lib/leadRules';
 import { useNow } from '../../shared/lib/useNow';
-import type { LeadCard } from '../../features/operator/model/operatorTypes';
+import type { LeadCard, LeadOutcome } from '../../features/operator/model/operatorTypes';
 import type { TranslationKey } from '../../shared/i18n/translations';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { tashkentDateTime } from '../../shared/lib/tashkentTime';
@@ -18,12 +18,18 @@ export interface NoAnswerDraft {
 interface ResultPanelProps {
   card: LeadCard;
   selected: 'CONFIRMED' | 'NO_ANSWER' | null;
+  /** Telefoniya ulangan (FE-10): «javob bermadi / band / o'chiq» qo'lda tanlanmaydi — qulf «faqat tizim aniqlaydi». */
+  telephony?: boolean;
+  /** Tizim aniqlagan natija (TEL-4): plitka tanlangan, qolganlari yopiq (operator-natija 10). */
+  detected?: LeadOutcome | null;
   noAnswer: NoAnswerDraft;
   busy: boolean;
   /** «Buyurtma tasdiqlandi» tanlanganda — buyurtma formasi (FE-09). */
   orderForm: ReactNode;
   /** Buyurtma yaratilgach — butun panel o'rnida «Buyurtma yaratildi» (20-kadr). */
   done: ReactNode;
+  /** Telefoniya (FE-10): «Qo'ng'iroq» bo'limi — qurilma, yozuv, ogohlantirish (operator-softfon). */
+  callSection?: ReactNode;
   onChoose: (choice: ResultChoice) => void;
   onNoAnswerChange: (patch: Partial<NoAnswerDraft>) => void;
 }
@@ -32,7 +38,7 @@ const NO_ANSWER: readonly NoAnswerOutcome[] = ['NO_ANSWER', 'BUSY', 'PHONE_OFF']
 const MINUTE = 60_000;
 
 /** «Natija va buyurtma» paneli (operator-lid-kartasi, operator-natija): plitkalar, buyurtma formasi yoki keyingi urinish. */
-export function ResultPanel({ card, selected, noAnswer, busy, orderForm, done, onChoose, onNoAnswerChange }: ResultPanelProps) {
+export function ResultPanel({ card, selected, telephony = false, detected = null, noAnswer, busy, orderForm, done, callSection = null, onChoose, onNoAnswerChange }: ResultPanelProps) {
   const { t } = useTranslation();
   const blocked = confirmBlocked(card);
 
@@ -52,7 +58,9 @@ export function ResultPanel({ card, selected, noAnswer, busy, orderForm, done, o
           {RESULT_TILES.map(({ choice, key }) => {
             const checked = selected === choice;
             const locked = choice === 'CONFIRMED' && Boolean(blocked);
-            const disabled = busy || locked || (selected === 'NO_ANSWER' && choice !== 'NO_ANSWER');
+            // Telefoniyada javobsiz natijani faqat tizim beradi; aniqlangach qolgan natijalar yopiq (TEL-4).
+            const systemLock = telephony && choice === 'NO_ANSWER' && !detected;
+            const disabled = busy || locked || systemLock || (selected === 'NO_ANSWER' && choice !== 'NO_ANSWER');
             const label = choice === 'NO_ANSWER' ? t('opw.noAnswerTile') : t(`opw.outcome.${choice}` as TranslationKey);
             return (
               <button
@@ -63,27 +71,30 @@ export function ResultPanel({ card, selected, noAnswer, busy, orderForm, done, o
                 className={choice === 'NO_ANSWER' ? `${styles.tile} ${styles.tileWide}` : styles.tile}
                 data-choice={choice}
                 data-locked={locked || undefined}
+                data-system={(choice === 'NO_ANSWER' && telephony) || undefined}
                 aria-keyshortcuts={`Alt+${key}`}
                 disabled={disabled}
-                title={locked && blocked ? t(blocked) : undefined}
+                title={locked && blocked ? t(blocked) : systemLock ? t('osp.tileLockedTitle') : detected && checked ? t('osp.systemTitle', { outcome: t(`osp.system.${detected}` as TranslationKey) }) : undefined}
                 onClick={() => onChoose(choice)}
               >
-                {locked ? <Lock aria-hidden /> : checked ? <Check aria-hidden /> : null}
+                {locked || systemLock ? <Lock aria-hidden /> : checked ? <Check aria-hidden /> : null}
                 <span>{label}</span>
                 {locked ? <span className={styles.tileLockNote}>{t('opw.lockStock')}</span> : null}
-                {choice === 'NO_ANSWER' && checked ? <span className={styles.tileTag}>{t('opw.noAnswerTag', { outcome: t(`opw.outcome.${noAnswer.outcome}` as TranslationKey) })}</span> : null}
+                {systemLock ? <span className={styles.tileTag}>{t('osp.tileLocked')}</span> : null}
+                {choice === 'NO_ANSWER' && checked && detected ? <span className={styles.tileTag}>{t('osp.tileDetected', { outcome: t(`osp.system.${detected}` as TranslationKey) })}</span> : null}
+                {choice === 'NO_ANSWER' && checked && !detected ? <span className={styles.tileTag}>{t('opw.noAnswerTag', { outcome: t(`opw.outcome.${noAnswer.outcome}` as TranslationKey) })}</span> : null}
                 <kbd className={styles.kbd}>{key}</kbd>
               </button>
             );
           })}
         </div>
-        <p className={styles.note}>{selected === 'NO_ANSWER' ? t('opw.noAnswerHint') : t('opw.resultHint')}</p>
+        <p className={styles.note}>{detected ? t('osp.detectedHint') : selected === 'NO_ANSWER' ? t('opw.noAnswerHint') : t('opw.resultHint')}</p>
       </div>
 
       <div className={styles.divider} />
 
       {selected === 'NO_ANSWER' ? (
-        <NextAttemptPanel card={card} draft={noAnswer} onChange={onNoAnswerChange} />
+        <NextAttemptPanel card={card} draft={noAnswer} system={Boolean(detected)} onChange={onNoAnswerChange} />
       ) : selected === 'CONFIRMED' && !blocked ? (
         orderForm
       ) : (
@@ -103,12 +114,21 @@ export function ResultPanel({ card, selected, noAnswer, busy, orderForm, done, o
           ) : null}
         </div>
       )}
+      {callSection ? (
+        <>
+          <div className={styles.divider} />
+          {callSection}
+        </>
+      ) : null}
     </section>
   );
 }
 
-/** «Keyingi urinish — avtomatik» (operator-natija 2): operator javobsiz natijani tanlaydi (TEL-4 keyin). */
-function NextAttemptPanel({ card, draft, onChange }: { card: LeadCard; draft: NoAnswerDraft; onChange: (patch: Partial<NoAnswerDraft>) => void }) {
+/**
+ * «Keyingi urinish — avtomatik» (operator-natija 2, 10): telefoniyasiz operator javobsiz natijani o'zi tanlaydi;
+ * `system` — natijani tizim aniqlagan (TEL-4), tanlov yo'q.
+ */
+function NextAttemptPanel({ card, draft, system, onChange }: { card: LeadCard; draft: NoAnswerDraft; system: boolean; onChange: (patch: Partial<NoAnswerDraft>) => void }) {
   const { t } = useTranslation();
   const now = useNow();
   const failed = card.attempts.filter((attempt) => isNoAnswer(attempt.outcome)).length + 1;
@@ -124,16 +144,18 @@ function NextAttemptPanel({ card, draft, onChange }: { card: LeadCard; draft: No
   return (
     <div className={`${styles.lower} ${styles.lowerOpen}`} data-testid="next-attempt">
       <h2 className={styles.panelTitle}>{t('opw.nextAttemptTitle')} <span>{t('opw.nextAttemptAuto')}</span></h2>
-      <div className={styles.field}>
-        <span className={styles.fieldLabel} id="no-answer-outcome">{t('opw.noAnswerWhich')}</span>
-        <div className={styles.segmented} data-count="3" role="radiogroup" aria-labelledby="no-answer-outcome">
-          {NO_ANSWER.map((value) => (
-            <button key={value} type="button" role="radio" aria-checked={draft.outcome === value} className={styles.segment} onClick={() => onChange({ outcome: value })}>
-              {t(`opw.outcome.${value}` as TranslationKey)}
-            </button>
-          ))}
+      {system ? null : (
+        <div className={styles.field}>
+          <span className={styles.fieldLabel} id="no-answer-outcome">{t('opw.noAnswerWhich')}</span>
+          <div className={styles.segmented} data-count="3" role="radiogroup" aria-labelledby="no-answer-outcome">
+            {NO_ANSWER.map((value) => (
+              <button key={value} type="button" role="radio" aria-checked={draft.outcome === value} className={styles.segment} onClick={() => onChange({ outcome: value })}>
+                {t(`opw.outcome.${value}` as TranslationKey)}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
       {closes ? (
         <div className={styles.notice} data-tone="warning">
           <CircleAlert aria-hidden />

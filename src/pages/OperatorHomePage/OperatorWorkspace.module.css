@@ -109,6 +109,14 @@
 .reason > svg { flex: 0 0 14px; margin-top: 2px; color: var(--color-text-secondary); }
 .reasonError { color: var(--color-danger); }
 .reasonError > svg { color: var(--color-danger); }
+/* FE-10 mikrofon sababi (umumiy-qurilma-ruxsatlari 1–3): rangli, qalin. */
+.reason[data-tone] { margin: 0 0 4px; font-weight: 600; }
+.reason[data-tone='danger'], .reason[data-tone='danger'] > svg { color: var(--color-danger); }
+.reason[data-tone='warning'], .reason[data-tone='warning'] > svg { color: var(--color-warning); }
+.reason[data-tone='info'], .reason[data-tone='info'] > svg { color: var(--color-info); }
+.nextWaiting { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.nextSpinner { display: block; flex: none; width: 16px; height: 16px; box-sizing: border-box; border: 2px solid var(--color-border-strong); border-top-color: var(--color-nav); border-radius: 999px; animation: nextSpin 0.9s linear infinite; }
+@keyframes nextSpin { to { transform: rotate(360deg); } }
 
 .queueInfo { display: flex; flex-direction: column; gap: 4px; }
 .queueInfo p { margin: 0; color: var(--color-text-secondary); }
@@ -352,6 +360,8 @@
 .table td { padding: 10px 14px; border-bottom: 1px solid var(--color-border); vertical-align: middle; font-size: 14px; line-height: 20px; }
 .table .numeric { text-align: right; }
 .cellTime { color: var(--color-text-secondary); }
+/* FE-10: ▶ yozuv (operator-bosh — 36 px ustun, chap ichki joy 4) va ostidagi ixcham pleyer. */
+.table .cellPlay { width: 36px; padding: 0 14px 0 4px; text-align: right; }
 .cellStrong { font-weight: 600; }
 .cellSub { display: block; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
 .cellResult { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
@@ -578,6 +588,14 @@
 }
 
 .tile[aria-checked='true'] .tileTag { color: var(--color-action); box-shadow: inset 0 0 0 1px var(--color-action); }
+/* Telefoniya (FE-10): javobsiz natija — «faqat tizim aniqlaydi» (qulf, kulrang) va «tizim aniqladi: …» (tanlangan). */
+/* Yozuv siqilmaydi — sig'masa yorliq keyingi qatorga tushadi (operator-softfon: qulf + matn, ostida «faqat tizim aniqlaydi»). */
+.tile[data-system] > span:not([class]) { flex: 0 1 auto; }
+.tile[data-system]:disabled { background: var(--color-sunken); color: var(--color-text-secondary); }
+.tile[data-system]:disabled > svg { flex-basis: 16px; width: 16px; height: 16px; }
+.tile[data-system]:disabled > .kbd { color: var(--color-text-secondary); }
+.tile[data-system][aria-checked='true'] .tileTag { box-shadow: inset 0 0 0 1px var(--color-border-strong); }
+.tile[data-system][aria-checked='true'] > .kbd { border-color: var(--color-border-strong); }
 
 .orderHead { display: flex; flex-direction: column; gap: 2px; }
 .lower { display: flex; flex-direction: column; gap: 8px; }
@@ -783,6 +801,8 @@
 .footerActions { display: contents; }
 .footerReason { flex: 1 0 100%; margin: 0; font-size: 12px; line-height: 18px; color: var(--color-text-secondary); }
 .reasonShort { display: none; }
+/* Faqat qisqa sabab (planshet kadrlari) — kengroq ekranda qator umuman yo'q, bo'sh joy qolmaydi. */
+.footerReason[data-short] { display: none; }
 
 .smallButton {
   display: inline-flex;
@@ -889,5 +909,18 @@
   .footerReason { flex: none; font-size: 12px; line-height: 16px; text-align: right; white-space: nowrap; }
   .reasonLong { display: none; }
   .reasonShort { display: inline; }
+  .footerReason[data-short] { display: block; }
   .smallButton { height: 44px; padding: 0 18px; border-radius: 12px; font-size: 14px; line-height: 20px; }
+}
+
+/*
+ * FE-10: pastki panelda softfon guruhi bor. Keng ekranda bir qator (operator-softfon, 1600): softfon | summa | tugma.
+ * Sig'masa — planshet kadrlaridagi (29–39) kabi: summa yoki tizim xabari tepada to'liq kenglikda, ostida softfon va tugma.
+ */
+@container content (max-width: 1259.98px) {
+  .footer[data-call] { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 10px; padding: 12px 24px; }
+  .footer[data-call] > * { flex: 1 0 100%; }
+  .footer[data-call] > [data-testid='softphone'] { order: 1; flex: 0 1 auto; }
+  .footer[data-call] > .footerActions { order: 2; flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-left: auto; }
+  .footer[data-call] .footerReason { flex: none; }
 }

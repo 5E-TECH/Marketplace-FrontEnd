@@ -23,6 +23,13 @@ async function signInOperator(page: Page) {
   await page.getByLabel('Parol').fill('Secure123');
   await page.getByRole('button', { name: 'Kirish', exact: true }).click();
   await expect(page).toHaveURL(/\/operator$/);
+  // Planshetda (1280 dan tor) holat — «● Oflayn ⌄» tugmasi va menyu (karkas-E 5.4).
+  if ((page.viewportSize()?.width ?? 1440) < 1280) {
+    await page.getByRole('button', { name: 'Holat: Oflayn — o‘zgartirish' }).click();
+    await page.getByRole('menuitemradio', { name: 'Onlayn' }).click();
+    await expect(page.getByRole('button', { name: 'Holat: Onlayn — o‘zgartirish' })).toBeVisible();
+    return;
+  }
   const online = page.getByRole('radio', { name: 'Onlayn' });
   await online.click();
   await expect(online).toHaveAttribute('aria-checked', 'true');

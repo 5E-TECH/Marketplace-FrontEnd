@@ -11,6 +11,7 @@ import {
   type SupervisorQueueSeed,
 } from '../fixtures/supervisorQueue';
 import { addMockOperatorLoad, MOCK_OPERATORS, setMockOperatorOverride } from '../orderStore';
+import { mockAttemptCall, mockCallOwner } from '../telephony';
 import { API, fail, ok, tashkentDate } from '../utils';
 import { mockAdminLeadCard, mockAdminLeadExists } from './leadOrders';
 import { mockOperatorState, mockQueueOperator, setMockOwnOperatorState } from './operator';
@@ -149,7 +150,7 @@ function withPositions(leads: readonly QueueLead[], now: number): QueueLead[] {
 
 const waitingMinutes = (since: string, now: number) => Math.max(0, Math.floor((now - Date.parse(since)) / MINUTE));
 
-function auditCall(actor: { id: string; name: string }, action: string, call: MockCall, meta: Record<string, unknown> = {}) {
+function auditCall(actor: { id: string; name: string }, action: string, call: Pick<MockCall, 'id' | 'leadId' | 'operatorName'>, meta: Record<string, unknown> = {}) {
   db.userAudit.unshift({
     id: `CA-${Date.now().toString(36)}-${db.userAudit.length.toString()}`,
     createdAt: new Date().toISOString(),
@@ -468,8 +469,29 @@ export const supervisorHandlers = [
 
   // TEL-7: tinglash havolasi 10 daqiqa; yuklab olish — faqat admin (nazoratchiga 403, auditda `denied`).
   http.post(`${API}/calls/:id/recording-link`, async ({ request, cookies, params }) => {
-    const { actor, denied } = guard(request, cookies, STAFF);
+    // FE-10: operatorning o'z qo'ng'irog'i (mock telefoniya) — BE-15 `recordingAccess`: operator faqat o'zinikini tinglaydi.
+    const own = mockCallOwner(String(params.id));
+    const { actor, denied } = guard(request, cookies, own ? ['OPERATOR_LEAD', ...STAFF] : STAFF);
     if (denied) return denied;
+    if (own) {
+      // Backend (calls.controller): rad ham, tinglash ham audit jurnaliga yoziladi.
+      const body = (await request.json().catch(() => ({}))) as { mode?: string };
+      const mode = body.mode ?? 'LISTEN';
+      if (actor.role === 'OPERATOR_LEAD' && own.operatorId !== actor.id) {
+        auditCall(actor, 'call.recording.denied', own, { mode, reason: 'NOT_OWNER' });
+        return fail(403, 'FORBIDDEN', 'Bu qo‘ng‘iroq yozuvi sizniki emas');
+      }
+      if (mode !== 'LISTEN' && !ADMIN.includes(actor.role)) {
+        auditCall(actor, 'call.recording.denied', own, { mode });
+        return fail(403, 'FORBIDDEN', 'Yozuvni yuklab olish faqat admin uchun');
+      }
+      if (own.recording !== 'READY') return fail(404, 'RECORDING_NOT_READY', 'Yozuv yo‘q yoki hali tayyor emas');
+      const token = `${own.id}-${Date.now().toString(36)}`;
+      const expiresAt = Date.now() + 10 * MINUTE;
+      current().links.set(token, { callId: own.id, expiresAt });
+      auditCall(actor, mode === 'LISTEN' ? 'call.recording.listen' : 'call.recording.download', own, { mode });
+      return ok({ url: `/api/v1/call-recordings/${token}`, expiresAt: iso(expiresAt) });
+    }
     const call = current().calls.find((item) => item.id === params.id);
     if (!call) return fail(404, 'NOT_FOUND', 'Qo‘ng‘iroq topilmadi');
     const body = (await request.json().catch(() => ({}))) as { mode?: string };
@@ -491,7 +513,8 @@ export const supervisorHandlers = [
     const link = current().links.get(String(params.token));
     if (!link || link.expiresAt < Date.now()) return fail(404, 'NOT_FOUND', 'Havola eskirgan');
     const call = current().calls.find((item) => item.id === link.callId);
-    return new HttpResponse(dialogueWav(call?.audioSeconds ?? 3), { headers: { 'Content-Type': 'audio/wav' } });
+    const seconds = call?.audioSeconds ?? Math.min(mockAttemptCall(link.callId)?.durationSeconds ?? 3, 120);
+    return new HttpResponse(dialogueWav(seconds), { headers: { 'Content-Type': 'audio/wav' } });
   }),
 
   // Taklif: yozuvni «Nizoli» deb belgilash — 1 yil saqlanadi, sabab majburiy.

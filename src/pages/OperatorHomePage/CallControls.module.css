@@ -1,0 +1,296 @@
+/*
+ * Pastki paneldagi softfon guruhi (operator-softfon, holatlar 1–18, 21–23): qo'ng'iroq / tugatish tugmasi, «Ovozsiz»,
+ * bosqich va soat, «Ovoz sozlamasi». O'lchamlar dizayndagi inline stillardan (52 px tugmalar, 8 px nuqta, 140 px chiziq).
+ */
+.group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  height: 52px;
+  margin: 0;
+  padding: 0 10px 0 14px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button > svg { display: block; flex: 0 0 18px; width: 18px; height: 18px; }
+.button:disabled { opacity: 0.45; cursor: not-allowed; }
+.button:focus-visible, .device:focus-visible { outline: 2px solid var(--color-action); outline-offset: 2px; }
+
+.primary { background: var(--color-action); color: #fff; }
+.primary:hover:not(:disabled) { background: var(--color-action-hover); }
+.hangup { padding: 0 10px 0 12px; background: var(--color-danger-soft); color: var(--color-danger); }
+.hangup:hover:not(:disabled) { background: #fbd9dd; }
+.outline { border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); }
+.outline:hover:not(:disabled) { border-color: var(--color-border-hover); }
+
+.mute { padding: 0 14px 0 12px; border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); }
+.mute[aria-pressed='true'] { border-color: transparent; background: var(--color-warning-soft); color: var(--color-warning); }
+/* Ogohlantirish paytida — bosilgan va o'chiq, lekin xira emas (4-kadr). */
+.mute[data-notice] { opacity: 1; }
+.iconOnly { width: 52px; padding: 0; justify-content: center; }
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  margin-left: 2px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-sunken);
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.primary .kbd { border-color: rgba(255, 255, 255, 0.55); background: transparent; color: #fff; }
+.hangup .kbd { border-color: transparent; background: #fff; color: var(--color-danger); }
+
+.sep { display: block; flex: 0 0 1px; width: 1px; height: 36px; margin: 0 4px; background: var(--color-border); }
+
+.status { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.statusTop { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.statusTop > svg { display: block; flex: 0 0 18px; width: 18px; height: 18px; }
+.label { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--color-text-secondary); }
+.label[data-tone='strong'] { color: var(--color-text); }
+.label[data-tone='danger'] { color: var(--color-danger); }
+.statusTop[data-tone='danger'] > svg { color: var(--color-danger); }
+.timer { font-size: 20px; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-text); }
+
+.sub { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); white-space: nowrap; }
+.dot { display: block; flex: 0 0 8px; width: 8px; height: 8px; border-radius: 999px; background: var(--color-text-secondary); }
+.dot[data-tone='warning'] { background: var(--color-warning); }
+.dot[data-tone='danger'] { background: var(--color-danger); }
+.supervisor { font-weight: 600; color: var(--color-info); }
+
+.progress { display: block; width: 140px; height: 4px; margin-top: 4px; border-radius: 999px; background: var(--color-border); overflow: hidden; }
+.progress > span { display: block; height: 4px; background: var(--color-danger); transition: width 0.9s linear; }
+
+.device {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.device:hover { border-color: var(--color-border-hover); }
+.device > svg { display: block; width: 20px; height: 20px; }
+.deviceDot { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 999px; background: var(--color-success); box-shadow: 0 0 0 2px var(--color-surface); }
+.deviceDot[data-tone='danger'] { background: var(--color-danger); }
+
+/* «Tizim aniqladi» — summa o'rnida (8–10-kadrlar). */
+.system {
+  flex: 1 1 420px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 14px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: var(--color-warning-soft);
+}
+
+.system > svg { display: block; flex: 0 0 18px; width: 18px; height: 18px; margin-top: 1px; color: var(--color-warning); }
+.system > div { min-width: 0; }
+.system p { margin: 0; font-size: 13px; line-height: 18px; color: var(--color-text); }
+.system p:first-child { font-size: 14px; line-height: 20px; font-weight: 700; color: var(--color-warning); }
+
+/* Lid kartasi: tizim ogohlantirishni eshittirmadi (11-kadr) — skript ustida. */
+.notice { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; box-sizing: border-box; border-radius: 12px; background: var(--color-warning-soft); }
+.notice > svg { display: block; flex: 0 0 20px; width: 20px; height: 20px; margin-top: 1px; color: var(--color-warning); }
+.notice > div { flex: 1 1 auto; min-width: 0; }
+.notice p { margin: 0; font-size: 14px; line-height: 21px; color: var(--color-text); }
+.notice p:first-child { line-height: 20px; font-weight: 700; color: var(--color-warning); }
+.notice p + p { margin-top: 2px; }
+
+/* «Natija» panelidagi «Qo'ng'iroq» bo'limi (operator-softfon). */
+.section { display: flex; flex-direction: column; gap: 12px; }
+.sectionTitle { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.facts { display: grid; grid-template-columns: 104px minmax(0, 1fr); column-gap: 12px; row-gap: 10px; margin: 0; font-size: 14px; line-height: 21px; }
+.facts > dt { font-size: 13px; font-weight: 600; color: var(--color-text-secondary); }
+.facts > dd { margin: 0; min-width: 0; }
+.deviceLine { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  margin: 0;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-action);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.link > svg { display: block; flex: 0 0 16px; width: 16px; height: 16px; }
+.link:focus-visible, .play:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.recDot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 999px; background: var(--color-danger); }
+.noticeLine { display: flex; flex-direction: column; gap: 4px; }
+.track { display: block; width: 160px; max-width: 100%; height: 4px; border-radius: 999px; background: var(--color-border); overflow: hidden; }
+.track > span { display: block; height: 4px; background: var(--color-danger); }
+.warningText { font-weight: 600; color: var(--color-warning); }
+.sectionNote { margin: 0; font-size: 12px; line-height: 18px; color: var(--color-text-secondary); }
+
+/* Urinish yozuvi: ▶ (operator-bosh «yozuvini tinglash» — 36 × 36, fonsiz) va ixcham pleyer. */
+.play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-action);
+  cursor: pointer;
+}
+.play:hover:not(:disabled) { background: var(--color-action-soft); }
+.play > svg { display: block; width: 20px; height: 20px; }
+.recordingText { margin: 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+/* Lid kartasidagi ▶ (operator-lid-kartasi 17, operator-natija): 32 × 32 aylana, havola rangidagi chiziq. */
+.recButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--color-action);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-action);
+  cursor: pointer;
+}
+.recButton:hover:not(:disabled) { background: var(--color-action-soft); }
+.recButton:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.recButton:disabled { border-color: var(--color-border-strong); color: var(--color-text-faint); cursor: not-allowed; }
+.recButton > svg { display: block; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* «Qo'ng'iroq yozuvi» oynasi: pleyer va izoh, oraliq 12. */
+.recBody { display: flex; flex-direction: column; gap: 12px; }
+.recProblem { margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--color-danger-soft); color: var(--color-danger); font-size: 14px; line-height: 20px; font-weight: 600; }
+
+/* Sahifa tepasidagi xabar (16-kadr): ish joyi qatorining to'liq kengligida, birinchi. */
+.pageBanner { flex: 1 0 100%; grid-column: 1 / -1; order: -1; }
+
+/* Bo'sh ish joyida mikrofon holati (umumiy-qurilma-ruxsatlari 1–3). */
+.micCardWrap { padding: 0 0 20px; }
+.micCard { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; box-sizing: border-box; border-radius: 12px; }
+.micCard > svg { display: block; flex: 0 0 20px; width: 20px; height: 20px; margin-top: 1px; }
+.micCard > div { flex: 1 1 auto; min-width: 0; }
+.micCard p { margin: 2px 0 0; font-size: 14px; line-height: 21px; color: var(--color-text); }
+.micCard p:first-child { margin: 0; line-height: 20px; font-weight: 700; }
+.micCard ol { margin: 4px 0 0; padding: 0 0 0 20px; font-size: 14px; line-height: 21px; color: var(--color-text); }
+.micCard ul { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 0; padding: 0 0 0 20px; font-size: 14px; line-height: 21px; color: var(--color-text); }
+.micCard p.cardMeta { margin: 6px 0 0; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--color-text-secondary); }
+.micCard[data-tone='danger'] { background: var(--color-danger-soft); }
+.micCard[data-tone='danger'] > svg, .micCard[data-tone='danger'] p:first-child { color: var(--color-danger); }
+.micCard[data-tone='warning'] { background: var(--color-warning-soft); }
+.micCard[data-tone='warning'] > svg, .micCard[data-tone='warning'] p:first-child { color: var(--color-warning); }
+.micCard[data-tone='info'] { background: var(--color-info-soft); }
+.micCard[data-tone='info'] p:first-child { color: var(--color-info); }
+.spinner { display: block; flex: none; width: 16px; height: 16px; margin-top: 2px; box-sizing: border-box; border: 2px solid var(--color-border-strong); border-top-color: var(--color-nav); border-radius: 999px; animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+.cardActions { margin-top: 8px; }
+.smallButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.smallButton:hover { border-color: var(--color-border-hover); }
+.smallButton:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.smallButton > svg { display: block; flex: 0 0 16px; width: 16px; height: 16px; }
+.cardPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  margin: 0;
+  padding: 0 18px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 12px;
+  background: var(--color-action);
+  color: var(--color-white);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cardPrimary:hover { background: var(--color-action-hover); }
+.cardPrimary:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.cardPrimary > svg { display: block; flex: 0 0 18px; width: 18px; height: 18px; }
+
+/* Planshet (29–39-kadrlar): «Ovozsiz» faqat belgi. Pastki panel qatorlari — OperatorWorkspace.module.css (`.footer[data-call]`). */
+@container content (max-width: 919.98px) {
+  .mute { width: 52px; padding: 0; justify-content: center; }
+  .mute > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}

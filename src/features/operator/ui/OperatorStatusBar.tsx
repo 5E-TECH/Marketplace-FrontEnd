@@ -1,6 +1,6 @@
 import { App } from 'antd';
-import { Coffee, Power } from 'lucide-react';
-import { useState } from 'react';
+import { Check, ChevronDown, Coffee, Power } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { getApiErrorMessage, isSessionEnded } from '../../../shared/api/apiError';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { tashkentClock } from '../../../shared/lib/tashkentTime';
@@ -9,6 +9,8 @@ import { DEFAULT_MAX_BOOKINGS, useOperatorLeadsQuery, useOperatorStateMutation, 
 import { useNow } from '../../../shared/lib/useNow';
 import { DialogCancel, DialogPrimary, Dialog } from '../../../shared/ui/Dialog/Dialog';
 import { useCallbackReminders } from './useCallbackReminders';
+import { useOptionalSoftphone } from '../softphone/softphoneContext';
+import { softphoneStatus } from '../softphone/softphoneStatus';
 import styles from './OperatorStatusBar.module.css';
 import { StatusBadge } from '../../../shared/ui/StatusBadge/StatusBadge';
 import { leadNumber } from '../../../shared/lib/leadNumber';
@@ -20,11 +22,11 @@ const STATES: ReadonlyArray<{ value: OperatorState; label: 'operator.online' | '
 ];
 
 /**
- * Yuqori qator, `h1` dan keyin: «Holat: Onlayn | Tanaffus | Oflayn» (operator-karkas).
- * Bron bor bo'lsa tanaffus va oflayn oldidan oyna: bronlar navbatga qaytadi (3-bo'lim);
- * bron yo'q bo'lsa — oynasiz, toast.
+ * Yuqori qator, `h1` dan keyin: «Holat: Onlayn | Tanaffus | Oflayn» (operator-karkas). Planshetda (`compact`,
+ * karkas-E 5.4) — o'ngda «● Onlayn ⌄» tugmasi va «Holat» menyusi. Bron bor bo'lsa tanaffus va oflayn oldidan oyna:
+ * bronlar navbatga qaytadi (3-bo'lim); bron yo'q bo'lsa — oynasiz, toast.
  */
-export function OperatorStateSwitch() {
+export function OperatorStateSwitch({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
   const { message, notification } = App.useApp();
   const current = useOperatorStateQuery().data?.state ?? 'OFFLINE';
@@ -34,6 +36,26 @@ export function OperatorStateSwitch() {
   const mutation = useOperatorStateMutation();
   const [confirming, setConfirming] = useState<OperatorState | null>(null);
   const shown = mutation.isPending ? mutation.variables : current;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Menyu tashqarisiga bosilsa yoki Esc — yopiladi; ochilganda tanlangan band fokusda.
+  useEffect(() => {
+    if (!menuOpen) return;
+    menuRef.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
+    const onPointer = (event: PointerEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
 
   const apply = (state: OperatorState) => {
     mutation.mutate(state, {
@@ -58,25 +80,70 @@ export function OperatorStateSwitch() {
     apply(state);
   };
 
+  const shownLabel = t(STATES.find((item) => item.value === shown)?.label ?? 'operator.offline');
+
   return (
     <div className={styles.state}>
-      <span id="operator-state-label" className={styles.stateLabel}>{t('operator.stateLabel')}</span>
-      <div role="radiogroup" aria-labelledby="operator-state-label" className={styles.segments}>
-        {STATES.map(({ value, label }) => (
+      {compact ? (
+        <div className={styles.stateMenuWrap} ref={menuRef}>
           <button
-            key={value}
             type="button"
-            role="radio"
-            aria-checked={shown === value}
-            className={styles.segment}
-            data-state={value}
-            onClick={() => select(value)}
+            className={styles.stateButton}
+            data-state={shown}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            aria-label={t('operator.stateChange', { state: shownLabel })}
+            onClick={() => setMenuOpen((value) => !value)}
           >
             <span className={styles.dot} aria-hidden />
-            {t(label)}
+            {shownLabel}
+            <ChevronDown aria-hidden />
           </button>
-        ))}
-      </div>
+          {menuOpen ? (
+            <ul role="menu" aria-label={t('operator.stateLabel')} className={styles.stateMenu}>
+              {STATES.map(({ value, label }) => (
+                <li key={value} role="none">
+                  <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={shown === value}
+                    className={styles.stateItem}
+                    data-state={value}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      select(value);
+                    }}
+                  >
+                    <span className={styles.dot} aria-hidden />
+                    {t(label)}
+                    {shown === value ? <Check aria-hidden /> : null}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : (
+        <>
+          <span id="operator-state-label" className={styles.stateLabel}>{t('operator.stateLabel')}</span>
+          <div role="radiogroup" aria-labelledby="operator-state-label" className={styles.segments}>
+            {STATES.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={shown === value}
+                className={styles.segment}
+                data-state={value}
+                onClick={() => select(value)}
+              >
+                <span className={styles.dot} aria-hidden />
+                {t(label)}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <Dialog
         open={confirming !== null}
         title={confirming === 'OFFLINE' ? t('opw.offlineConfirmTitle') : t('opw.breakConfirmTitle')}
@@ -123,7 +190,8 @@ export function OperatorStateSwitch() {
 }
 
 /** Yuqori qator o'ng tomoni: «Bronlarim: 1/5» va «14:37 Toshkent». Eslatmalar ham shu yerda — har sahifada. */
-export function OperatorBookingsClock() {
+/** `row` — planshetdagi alohida qator (14/20, oraliq 20, o'raladi). */
+export function OperatorBookingsClock({ row = false }: { row?: boolean }) {
   const { t } = useTranslation();
   const leads = useOperatorLeadsQuery();
   const state = useOperatorStateQuery().data;
@@ -132,8 +200,16 @@ export function OperatorBookingsClock() {
   const now = useNow();
   useCallbackReminders(leads.data, now);
 
+  const softphone = softphoneStatus(useOptionalSoftphone());
+
   return (
-    <div className={styles.meta}>
+    <div className={styles.meta} data-row={row || undefined}>
+      {softphone ? (
+        <span className={styles.softphone} data-testid="softphone-status" data-status={softphone}>
+          <span className={styles.softphoneDot} aria-hidden />
+          {t('osp.top.label')} <strong>{t(`osp.top.${softphone}`)}</strong>
+        </span>
+      ) : null}
       <span>{t('operator.bookings')} <strong data-testid="operator-bookings">{booked}/{max}</strong></span>
       <time dateTime={new Date(now).toISOString()}><strong>{tashkentClock(now)}</strong> {t('operator.clock')}</time>
     </div>

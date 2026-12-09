@@ -31,9 +31,15 @@ export type LeadAddressChange = Schemas['LeadHistoryChangeDto'];
  */
 export type LeadHistoryEntry = Schemas['LeadHistoryEntryDto'];
 
-export type LeadCard = Omit<Schemas['LeadCardDto'], 'price' | 'history'> & {
+/**
+ * Lid urinishi. `operatorId` — taklif (docs/api-taklif/fe-10-operator-softfon.md §3): operator faqat o'z urinishining
+ * yozuvini tinglaydi (TEL-7). Kelmasa — `operatorName` joriy foydalanuvchining qisqa ismi bilan solishtiriladi.
+ */
+export type LeadAttempt = Schemas['LeadAttemptDto'] & { operatorId?: string | null };
+export type LeadCard = Omit<Schemas['LeadCardDto'], 'price' | 'history' | 'attempts'> & {
   price: LeadPrice | null;
   history: LeadHistoryEntry[];
+  attempts: LeadAttempt[];
 };
 export type LeadAddress = NonNullable<LeadCard['address']>;
 export type LeadStatus = LeadCard['status'];
@@ -69,6 +75,11 @@ export interface OperatorAttemptItem {
   rejectReason: LeadRejectReason | null;
   nextAttemptAt: string | null;
   durationSeconds: number | null;
+  /**
+   * Backend (BE-15, `OperatorAttemptItemDto.call`): urinishga bog'langan qo'ng'iroq — `recording: READY` bo'lsa «Suhbat»
+   * ustunidagi ▶ yozuvni ochadi (`POST /calls/{id}/recording-link`, operator faqat o'ziniki). Qo'ng'iroqsiz urinishda yo'q.
+   */
+  call?: LeadAttemptCall | null;
 }
 
 export interface OperatorAttemptsPage {
@@ -76,8 +87,59 @@ export interface OperatorAttemptsPage {
   total: number;
 }
 
-/** Holat. `since` — taklif (BE-13): «Tanaffusdasiz · 6 daqiqa» («14:31 dan»). */
+/**
+ * Holat. `since` — taklif (BE-13): «Tanaffusdasiz · 6 daqiqa» («14:31 dan»).
+ * `callEnabled` (BE-15): telefoniya ulangan va operatorga telefon biriktirilgan — «Qo'ng'iroq qilish» tugmasi;
+ * false bo'lsa natija qo'lda kiritiladi (FE-08 dagidek).
+ */
 export type OperatorStateInfo = Schemas['OperatorStateDto'] & { since?: string | null };
+
+/**
+ * Server qo'ng'irog'i (BE-15, T6): tizim avval operator telefonini (softfon yoki stol telefoni), keyin mijozni chaqiradi —
+ * raqam ekranda yo'q. Bosqich `GET /operator/calls/{id}` dan so'raladi (SSE yo'q).
+ * Taklif maydonlari (docs/api-taklif/fe-10-operator-softfon.md) — kelmasa ekran ularsiz ishlaydi:
+ * `notice` — yozuv haqidagi avtomatik ogohlantirish (TEL-5): eshittirilmoqda (qizil chiziq), eshittirildi yoki
+ * eshittirilmadi (operator skriptning 1-gapini o'zi aytadi); `supervisor` — nazoratchi ulangan (2-bosqich).
+ */
+export type LeadCall = Schemas['LeadCallDto'] & {
+  notice?: CallNotice | null;
+  supervisor?: CallSupervisor | null;
+};
+export type LeadCallStatus = LeadCall['status'];
+export type CallEndReason = NonNullable<LeadCall['endReason']>;
+/** Urinishning qo'ng'irog'i (BE-15 `LeadAttemptDto.call`, `OperatorAttemptItemDto.call`). */
+export type LeadAttemptCall = Schemas['LeadAttemptCallDto'];
+
+export interface CallNotice {
+  state: 'PLAYING' | 'PLAYED' | 'SKIPPED';
+  /** Ogohlantirish uzunligi, soniya — «Yozilmoqda · ogohlantirish» chizig'i shu vaqtda to'ladi. */
+  seconds: number;
+}
+
+/** Nazoratchi suhbatga ulangan: tinglaydi (operator eshitadi), operatorga gapiradi, suhbatga qo'shildi. */
+export interface CallSupervisor {
+  name: string;
+  mode: 'LISTEN' | 'WHISPER' | 'BARGE';
+  since: string;
+}
+
+/**
+ * Taklif (EQ-02): brauzer softfoni — SIP over WSS. `GET /operator/softphone` operatorning ichki raqami uchun
+ * qisqa muddatli kirish ma'lumotini beradi; operatorga mobil raqam biriktirilgan bo'lsa 404 (softfon kerak emas).
+ */
+export interface SoftphoneConfig {
+  /** `wss://…` — provayderning SIP WebSocket manzili. */
+  wssUrl: string;
+  /** `sip:1001@pbx.example.uz` */
+  sipUri: string;
+  authUser: string;
+  /** Qisqa muddatli parol — xotirada, saqlanmaydi. */
+  authPassword: string;
+  displayName: string;
+  iceServers: Array<{ urls: string | string[]; username?: string; credential?: string }>;
+  /** Shundan keyin qayta so'raladi. */
+  expiresAt: string;
+}
 
 /**
  * «Mahsulot ma'lumoti» paneli (operator-mahsulot). Backendda hali yo'q — taklif:
