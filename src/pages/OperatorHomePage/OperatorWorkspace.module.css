@@ -362,7 +362,6 @@
 .cellTime { color: var(--color-text-secondary); }
 /* FE-10: ▶ yozuv (operator-bosh — 36 px ustun, chap ichki joy 4) va ostidagi ixcham pleyer. */
 .table .cellPlay { width: 36px; padding: 0 14px 0 4px; text-align: right; }
-.table .playerRow > td { padding: 8px 14px 12px; }
 .cellStrong { font-weight: 600; }
 .cellSub { display: block; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
 .cellResult { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
@@ -802,6 +801,8 @@
 .footerActions { display: contents; }
 .footerReason { flex: 1 0 100%; margin: 0; font-size: 12px; line-height: 18px; color: var(--color-text-secondary); }
 .reasonShort { display: none; }
+/* Faqat qisqa sabab (planshet kadrlari) — kengroq ekranda qator umuman yo'q, bo'sh joy qolmaydi. */
+.footerReason[data-short] { display: none; }
 
 .smallButton {
   display: inline-flex;
@@ -908,6 +909,7 @@
   .footerReason { flex: none; font-size: 12px; line-height: 16px; text-align: right; white-space: nowrap; }
   .reasonLong { display: none; }
   .reasonShort { display: inline; }
+  .footerReason[data-short] { display: block; }
   .smallButton { height: 44px; padding: 0 18px; border-radius: 12px; font-size: 14px; line-height: 20px; }
 }
 

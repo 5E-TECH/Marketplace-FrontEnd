@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { getApiErrorCode, getApiErrorStatus } from '../../../shared/api/apiError';
+import { getApiErrorCode, getApiErrorStatus, getApiRequestId } from '../../../shared/api/apiError';
 import { getSoftphoneConfig } from '../api/operatorApi';
 import { operatorKeys, useOperatorStateQuery } from '../api/operatorQueries';
 import type { CallDevice } from '../lib/callRules';
@@ -38,11 +38,17 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
     retry: (count, error) => !isUnavailable(error) && count < 2,
     staleTime: 10 * 60_000,
     // Qisqa muddatli parol: muddati tugashidan oldin yangilanadi.
-    refetchInterval: (query) => (query.state.data ? Math.max(60_000, Date.parse(query.state.data.expiresAt) - Date.now() - 60_000) : false),
+    // Server javob bermasa — tizim o'zi qayta urinadi (operator-bosh 13: «Tizim o'zi qayta ulanishga urinadi»).
+    refetchInterval: (query) => {
+      if (query.state.data) return Math.max(60_000, Date.parse(query.state.data.expiresAt) - Date.now() - 60_000);
+      return query.state.status === 'error' && !isUnavailable(query.state.error) ? 30_000 : false;
+    },
   });
   // Sozlama keldi va shu manzil uchun dvigatel bor (haqiqiy SIP dvigateli — EQ-02 dan keyin).
   const softphoneAvailable = engineSupports(config.data);
-  const device: CallDevice = prefs.device === 'BROWSER' && (softphoneAvailable || config.isPending) ? 'BROWSER' : 'DESK';
+  // Sozlama serveri javob bermadi (404 emas) — softfon xato holatida (operator-bosh 13): stol telefoniga jimgina o'tilmaydi.
+  const configFailed = config.isError && !config.data && !isUnavailable(config.error);
+  const device: CallDevice = prefs.device === 'BROWSER' && (softphoneAvailable || config.isPending || configFailed) ? 'BROWSER' : 'DESK';
   const usesBrowser = enabled && device === 'BROWSER';
   const mic = useMicrophone(usesBrowser);
   const micBlocked = usesBrowser && (mic.state === 'denied' || mic.state === 'missing' || mic.state === 'unsupported');
@@ -104,7 +110,11 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
     afterMic.current = null;
     if (state === 'granted') then?.();
   }, [requestMic]);
-  const reconnect = useCallback(() => engineRef.current?.reconnect(), []);
+  const refetchConfig = config.refetch;
+  const reconnect = useCallback(() => {
+    if (configFailed) void refetchConfig();
+    else engineRef.current?.reconnect();
+  }, [configFailed, refetchConfig]);
   const expectCall = useCallback(() => engineRef.current?.expectCall(), []);
   const hangupMedia = useCallback(() => {
     engineRef.current?.hangup();
@@ -118,8 +128,9 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
     softphoneAvailable,
     mic,
     micBlocked,
-    link: usesBrowser ? (ready ? link.value : 'off') : 'off',
-    linkChangedAt: link.at,
+    link: !usesBrowser ? 'off' : configFailed ? 'failed' : ready ? link.value : 'off',
+    linkChangedAt: configFailed ? config.errorUpdatedAt : link.at,
+    linkError: configFailed ? getApiRequestId(config.error) : null,
     muted,
     inCall,
     extension: config.data ? extensionOf(config.data) : null,
@@ -133,7 +144,7 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
     reconnect,
     expectCall,
     hangupMedia,
-  }), [allowMic, askMic, config.data, device, dialog, enabled, expectCall, hangupMedia, inCall, link, mic, micBlocked, muted, prefs, ready, reconnect, setMuted, setPrefs, softphoneAvailable, usesBrowser]);
+  }), [allowMic, askMic, config.data, config.error, config.errorUpdatedAt, configFailed, device, dialog, enabled, expectCall, hangupMedia, inCall, link, mic, micBlocked, muted, prefs, ready, reconnect, setMuted, setPrefs, softphoneAvailable, usesBrowser]);
 
   return (
     <SoftphoneContext value={value}>

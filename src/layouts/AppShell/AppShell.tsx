@@ -115,14 +115,14 @@ export default function AppShell() {
           title={title}
           back={back}
           onMenuOpen={usesDrawer ? () => setDrawerPath(pathname) : undefined}
-          afterTitle={user.role === 'OPERATOR_LEAD' ? <OperatorStateSwitch /> : (
+          afterTitle={user.role === 'OPERATOR_LEAD' ? (layout === 'desktop' ? <OperatorStateSwitch /> : undefined) : (
             <>
               {/* Sahifa boshqaruvi (desktop): «Davr:» pilli va hokazo — `usePageHeaderSlot`. */}
               {layout === 'desktop' ? <span ref={setHeaderSlot} className={styles.headerSlot} /> : null}
               {pageStatus ? <PageStatusLine status={pageStatus} /> : null}
             </>
           )}
-          beforeTools={user.role === 'OPERATOR_LEAD' ? <OperatorBookingsClock /> : user.role === 'WAREHOUSE' ? <WarehouseTopStatus /> : user.role === 'SUPERVISOR' ? <SupervisorTopStatus clock={layout === 'desktop'} /> : undefined}
+          beforeTools={user.role === 'OPERATOR_LEAD' ? (layout === 'desktop' ? <OperatorBookingsClock /> : <OperatorStateSwitch compact />) : user.role === 'WAREHOUSE' ? <WarehouseTopStatus /> : user.role === 'SUPERVISOR' ? <SupervisorTopStatus clock={layout === 'desktop'} /> : undefined}
           bell={
             <NotificationBell
               role={user.role}
@@ -142,6 +142,8 @@ export default function AppShell() {
             />
           }
         />
+        {/* Operator, planshet (operator-softfon.planshet, operator-karkas.planshet): «Softfon · Bronlarim · soat» sarlavha ostida alohida qatorda. */}
+        {user.role === 'OPERATOR_LEAD' && layout === 'tablet' ? <div className={styles.subBar}><OperatorBookingsClock row /></div> : null}
         <ConnectionBanner />
         {accountLock ? <AccountLockDialog lock={accountLock} /> : sessionExpired ? <SessionExpiredDialog panelName={title} /> : null}
         <main className={styles.main} data-app-main>

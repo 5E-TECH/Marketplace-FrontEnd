@@ -237,7 +237,8 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
   // Tugma ostidagi sabab: desktopda to'liq (2, 3, 14-kadrlar), planshetda qisqa (23, 25). «Qoldiq yo'q» — ogohlantirish
   // o'zi tushuntiradi (19); «summa hisoblanmadi» — desktopda xato qatori yetarli (17), planshetda sabab ham (25).
   const reasonLong = block && block !== 'quote' && block !== 'outOfStock' ? t(`opo.block.${block}` as TranslationKey) : card.blacklistRejections && confirmable ? t('opo.prepayNote') : null;
-  const reasonShort = block && block !== 'outOfStock' ? t(`opo.blockShort.${block}` as TranslationKey) : null;
+  // Planshet (operator-softfon 29–33, operator-natija.planshet): natija tanlanmaguncha tasdiqlash o'chiq — sababi tugma ostida.
+  const reasonShort = block && block !== 'outOfStock' ? t(`opo.blockShort.${block}` as TranslationKey) : !primaryEnabled && !block ? t('opw.onlyConfirmed') : null;
   const reason = reasonLong ?? reasonShort;
   const quoteFailed = selected === 'CONFIRMED' && !blocked && quoteState === 'failed';
 
@@ -264,7 +265,7 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
       <div className={styles.workspace} data-active="lead">
         {lostAt !== null ? <LinkLostBanner stoppedAt={stoppedAt} /> : null}
         {queue}
-        <LeadCardView card={card} onProductInfo={() => onProductOpen(true)} onHelp={onHelp} call={showCall ? call : null} />
+        <LeadCardView card={card} onProductInfo={() => onProductOpen(true)} onHelp={onHelp} call={showCall ? call : null} lost={softphone?.link === 'reconnecting'} />
         <ResultPanel
           card={card}
           selected={selected}
@@ -340,7 +341,7 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
             {primaryEnabled && !saving ? <kbd className={`${styles.kbd} ${styles.kbdOnPrimary}`}>Ctrl+Enter</kbd> : null}
           </button>
           {reason ? (
-            <p className={styles.footerReason} id="footer-reason" data-testid="footer-reason">
+            <p className={styles.footerReason} id="footer-reason" data-testid="footer-reason" data-short={reasonLong ? undefined : ''}>
               {reasonLong ? <span className={reasonShort ? styles.reasonLong : undefined}>{reasonLong}</span> : null}
               {reasonShort ? <span className={styles.reasonShort}>{reasonShort}</span> : null}
             </p>

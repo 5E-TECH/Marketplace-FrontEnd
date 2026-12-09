@@ -192,11 +192,32 @@
   cursor: pointer;
 }
 .play:hover:not(:disabled) { background: var(--color-action-soft); }
-.play:disabled { opacity: 0.55; cursor: progress; }
 .play > svg { display: block; width: 20px; height: 20px; }
-.recordingIdle { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); }
 .recordingText { margin: 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
-.recordingPlayer { flex: 1 0 100%; min-width: 0; }
+/* Lid kartasidagi ▶ (operator-lid-kartasi 17, operator-natija): 32 × 32 aylana, havola rangidagi chiziq. */
+.recButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--color-action);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-action);
+  cursor: pointer;
+}
+.recButton:hover:not(:disabled) { background: var(--color-action-soft); }
+.recButton:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.recButton:disabled { border-color: var(--color-border-strong); color: var(--color-text-faint); cursor: not-allowed; }
+.recButton > svg { display: block; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* «Qo'ng'iroq yozuvi» oynasi: pleyer va izoh, oraliq 12. */
+.recBody { display: flex; flex-direction: column; gap: 12px; }
+.recProblem { margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--color-danger-soft); color: var(--color-danger); font-size: 14px; line-height: 20px; font-weight: 600; }
 
 /* Sahifa tepasidagi xabar (16-kadr): ish joyi qatorining to'liq kengligida, birinchi. */
 .pageBanner { flex: 1 0 100%; grid-column: 1 / -1; order: -1; }
@@ -209,6 +230,8 @@
 .micCard p { margin: 2px 0 0; font-size: 14px; line-height: 21px; color: var(--color-text); }
 .micCard p:first-child { margin: 0; line-height: 20px; font-weight: 700; }
 .micCard ol { margin: 4px 0 0; padding: 0 0 0 20px; font-size: 14px; line-height: 21px; color: var(--color-text); }
+.micCard ul { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 0; padding: 0 0 0 20px; font-size: 14px; line-height: 21px; color: var(--color-text); }
+.micCard p.cardMeta { margin: 6px 0 0; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--color-text-secondary); }
 .micCard[data-tone='danger'] { background: var(--color-danger-soft); }
 .micCard[data-tone='danger'] > svg, .micCard[data-tone='danger'] p:first-child { color: var(--color-danger); }
 .micCard[data-tone='warning'] { background: var(--color-warning-soft); }
@@ -242,6 +265,29 @@
 .smallButton:hover { border-color: var(--color-border-hover); }
 .smallButton:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .smallButton > svg { display: block; flex: 0 0 16px; width: 16px; height: 16px; }
+.cardPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  margin: 0;
+  padding: 0 18px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 12px;
+  background: var(--color-action);
+  color: var(--color-white);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cardPrimary:hover { background: var(--color-action-hover); }
+.cardPrimary:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.cardPrimary > svg { display: block; flex: 0 0 18px; width: 18px; height: 18px; }
 
 /* Planshet (29–39-kadrlar): «Ovozsiz» faqat belgi. Pastki panel qatorlari — OperatorWorkspace.module.css (`.footer[data-call]`). */
 @container content (max-width: 919.98px) {

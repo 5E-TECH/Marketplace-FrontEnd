@@ -54,6 +54,7 @@ const uz = {
   'statsCsv.filePrefix': 'statistika',
 
   'operator.stateLabel': 'Holat',
+  'operator.stateChange': 'Holat: {state} — o‘zgartirish',
   'operator.online': 'Onlayn',
   'operator.break': 'Tanaffus',
   'operator.offline': 'Oflayn',
@@ -122,6 +123,7 @@ const ru: Record<FoundationTranslationKey, string> = {
   'statsCsv.filePrefix': 'statistika',
 
   'operator.stateLabel': 'Статус',
+  'operator.stateChange': 'Статус: {state} — изменить',
   'operator.online': 'Онлайн',
   'operator.break': 'Перерыв',
   'operator.offline': 'Офлайн',
@@ -188,6 +190,7 @@ const en: Record<FoundationTranslationKey, string> = {
   'statsCsv.filePrefix': 'statistika',
 
   'operator.stateLabel': 'Status',
+  'operator.stateChange': 'Status: {state} — change',
   'operator.online': 'Online',
   'operator.break': 'Break',
   'operator.offline': 'Offline',

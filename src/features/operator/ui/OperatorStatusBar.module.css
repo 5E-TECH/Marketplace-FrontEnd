@@ -60,6 +60,81 @@
   background: var(--color-warning);
 }
 
+/* Planshet (karkas-E 5.4): «● Onlayn ⌄» tugmasi (44, aylana) va «Holat» menyusi (248, bandlar 44). */
+.stateMenuWrap { position: relative; }
+
+.stateButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  margin: 0;
+  padding: 0 10px 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.stateButton > svg { display: block; flex: 0 0 16px; width: 16px; height: 16px; color: var(--color-text-secondary); }
+.stateButton:focus-visible, .stateItem:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+
+.stateMenu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 248px;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 6px;
+  box-sizing: border-box;
+  list-style: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgb(16 23 51 / 16%), 0 2px 6px rgb(16 23 51 / 6%);
+}
+
+.stateItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0 10px 0 12px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.stateItem:hover { background: var(--color-row-hover); }
+.stateItem[aria-checked='true'] { background: var(--color-action-soft); font-weight: 600; }
+.stateItem > svg { display: block; flex: 0 0 18px; width: 18px; height: 18px; margin-left: auto; color: var(--color-action); }
+.stateButton .dot, .stateItem .dot { flex: 0 0 8px; background: var(--color-text-secondary); }
+.stateButton[data-state='ONLINE'] .dot, .stateItem[data-state='ONLINE'] .dot { background: var(--color-success); }
+.stateButton[data-state='BREAK'] .dot, .stateItem[data-state='BREAK'] .dot { background: var(--color-warning); }
+
 .meta {
   display: flex;
   align-items: center;
@@ -75,6 +150,8 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+.meta[data-row] { flex-wrap: wrap; column-gap: 20px; row-gap: 4px; font-size: 14px; line-height: 20px; }
 
 /* «Softfon: ulangan / uzildi / xato» (operator-softfon, umumiy-qurilma-ruxsatlari): 8 px nuqta. */
 .softphone { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }

@@ -4,7 +4,11 @@ import { useState } from 'react';
 import { clock, dayLabel, mmss, outcomeLabel, rejectLabel, sourceMark, statusLabel, sum } from '../../features/operator/lib/leadFormat';
 import { CALLBACK_GRACE_MINUTES, isNoAnswer, leadKind, scriptSteps } from '../../features/operator/lib/leadRules';
 import { useNow } from '../../shared/lib/useNow';
-import type { LeadAddressChange, LeadCard, LeadHistoryEntry } from '../../features/operator/model/operatorTypes';
+import { useCurrentUserQuery } from '../../features/auth/api/useCurrentUserQuery';
+import { isCallLive } from '../../features/operator/lib/callRules';
+import { shortPersonName } from '../../shared/lib/personName';
+import { formatAudioTime } from '../../shared/ui/AudioPlayer/audioTime';
+import type { LeadAddressChange, LeadAttempt, LeadCard, LeadHistoryEntry } from '../../features/operator/model/operatorTypes';
 import type { LeadCallModel } from '../../features/operator/model/useLeadCall';
 import type { TranslationKey } from '../../shared/i18n/translations';
 import { useTranslation } from '../../shared/i18n/useTranslation';
@@ -14,6 +18,7 @@ import { StatusBadge } from '../../shared/ui/StatusBadge/StatusBadge';
 import { leadNumber } from '../../shared/lib/leadNumber';
 import { AttemptRecording, NoticeSkippedBanner } from './CallInfo';
 import { liveAttemptText, liveHistoryText, noticeSkipped } from './callText';
+import { RecordingDialog, type RecordingTarget } from './RecordingDialog';
 
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -35,6 +40,8 @@ interface LeadCardViewProps {
    * orqali…», ogohlantirish eshittirilmasa sariq xabar (11-kadr). Yo'q bo'lsa — FE-08 ko'rinishi.
    */
   call?: LeadCallModel | null;
+  /** Softfon aloqasi uzildi (16-kadr) — joriy urinish «suhbat davom etmoqda». */
+  lost?: boolean;
 }
 
 /**
@@ -43,8 +50,17 @@ interface LeadCardViewProps {
  * rejimi bilan, suhbat skripti, oldingi lidlar, urinishlar va tarix (manzil tuzatishi — eski va yangi qiymat,
  * FE-09 TC5). S1/S3 varianti operatorga ko'rsatilmaydi (ko'r sinov).
  */
-export function LeadCardView({ card, onProductInfo, onHelp, call = null }: LeadCardViewProps) {
+export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = false }: LeadCardViewProps) {
   const { t } = useTranslation();
+  const me = useCurrentUserQuery().data;
+  // «Qo'ng'iroq yozuvi» oynasi (operator-lid-kartasi 17); suhbat paytida yozuv ijro etilmaydi.
+  const [listen, setListen] = useState<RecordingTarget | null>(null);
+  const inCall = Boolean(call?.call && isCallLive(call.call));
+  // TEL-7: operator faqat o'z urinishining yozuvini tinglaydi. `operatorId` — taklif; kelmasa qisqa ism bo'yicha.
+  const mine = (attempt: LeadAttempt) => (attempt.operatorId ? attempt.operatorId === me?.id : Boolean(me && shortPersonName(attempt.operatorName) === shortPersonName(me.name)));
+  const openLabel = (n: number, seconds: number | null) => (seconds
+    ? t('osp.rec.openLabelDuration', { lead: leadNumber(card.id), n, duration: formatAudioTime(seconds) })
+    : t('osp.rec.openLabel', { lead: leadNumber(card.id), n }));
   const now = useNow();
   const [previousOpen, setPreviousOpen] = useState(true);
   const [attemptsOpen, setAttemptsOpen] = useState(true);
@@ -61,7 +77,7 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null }: LeadC
   const whereChanged = card.history.some((entry) => entry.changes?.some((change) => change.field === 'whereDeliver'));
   const addressText = card.address ? [card.address.regionName, card.address.districtName, card.address.addressLine].join(', ') : null;
   // Joriy qo'ng'iroq natijasi hali saqlanmagan: urinish va tarix qatori ekranda (backend natija bilan yozadi).
-  const live = call?.call ? { attempt: liveAttemptText(call, t), history: liveHistoryText(call, t), at: call.call.requestedAt, operator: call.call.operatorName } : null;
+  const live = call?.call ? { attempt: liveAttemptText(call, t, lost), history: liveHistoryText(call, t), at: call.call.requestedAt, operator: call.call.operatorName, call: call.call } : null;
 
   return (
     <section className={`${styles.panel} ${styles.card}`} aria-labelledby="lead-card-title" data-testid="lead-card">
@@ -234,7 +250,22 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null }: LeadC
                       <span className={styles.rowGrow}>{attempt.operatorName}</span>
                       <span className={styles.rowTail}>
                         <span className={styles.rowTailText}>{outcomeLabel(attempt.outcome, t)}{attempt.comment ? ` · «${attempt.comment}»` : ''}</span>
-                        {attempt.call ? <AttemptRecording call={attempt.call} label={t('osp.rec.play', { n: index + 1 })} /> : null}
+                        {attempt.call && mine(attempt) ? (
+                          <AttemptRecording
+                            recording={attempt.call.recording}
+                            label={openLabel(index + 1, attempt.call.durationSeconds)}
+                            disabled={inCall}
+                            onOpen={() => attempt.call && setListen({
+                              callId: attempt.call.id,
+                              leadId: card.id,
+                              customerName: card.customerName,
+                              operatorName: attempt.operatorName,
+                              startedAt: attempt.call.startedAt,
+                              durationSeconds: attempt.call.durationSeconds,
+                              description: t('osp.rec.attemptDesc', { n: index + 1, time: clock(attempt.at), outcome: outcomeLabel(attempt.outcome, t) }),
+                            })}
+                          />
+                        ) : null}
                       </span>
                     </div>
                   ))}
@@ -243,7 +274,26 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null }: LeadC
                       <span className={styles.attemptNo}>{t('opw.attemptN', { n: card.attempts.length + 1 })}</span>
                       <span className={styles.attemptTime}>{clock(live.at)}</span>
                       <span className={styles.rowGrow}>{live.operator}</span>
-                      <span className={styles.rowTail}><span className={styles.rowTailText}>{live.attempt}</span></span>
+                      <span className={styles.rowTail}>
+                        <span className={styles.rowTailText}>{live.attempt}</span>
+                        {/* Suhbat tugadi, natija hali saqlanmagan — yozuv shu yerda (operator-natija: «suhbat 01:48» ▶). */}
+                        {!inCall && live.call.answeredAt ? (
+                          <AttemptRecording
+                            recording={live.call.recording}
+                            label={openLabel(card.attempts.length + 1, live.call.durationSeconds)}
+                            disabled={false}
+                            onOpen={() => setListen({
+                              callId: live.call.id,
+                              leadId: card.id,
+                              customerName: card.customerName,
+                              operatorName: live.operator,
+                              startedAt: live.call.requestedAt,
+                              durationSeconds: live.call.durationSeconds,
+                              description: t('osp.rec.attemptDescLive', { n: card.attempts.length + 1, time: clock(live.at) }),
+                            })}
+                          />
+                        ) : null}
+                      </span>
                     </div>
                   ) : null}
                 </div>
@@ -288,6 +338,7 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null }: LeadC
           ) : null}
         </ol>
       </div>
+      {listen ? <RecordingDialog target={listen} onClose={() => setListen(null)} /> : null}
     </section>
   );
 }

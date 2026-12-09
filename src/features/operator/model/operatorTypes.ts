@@ -31,9 +31,15 @@ export type LeadAddressChange = Schemas['LeadHistoryChangeDto'];
  */
 export type LeadHistoryEntry = Schemas['LeadHistoryEntryDto'];
 
-export type LeadCard = Omit<Schemas['LeadCardDto'], 'price' | 'history'> & {
+/**
+ * Lid urinishi. `operatorId` — taklif (docs/api-taklif/fe-10-operator-softfon.md §3): operator faqat o'z urinishining
+ * yozuvini tinglaydi (TEL-7). Kelmasa — `operatorName` joriy foydalanuvchining qisqa ismi bilan solishtiriladi.
+ */
+export type LeadAttempt = Schemas['LeadAttemptDto'] & { operatorId?: string | null };
+export type LeadCard = Omit<Schemas['LeadCardDto'], 'price' | 'history' | 'attempts'> & {
   price: LeadPrice | null;
   history: LeadHistoryEntry[];
+  attempts: LeadAttempt[];
 };
 export type LeadAddress = NonNullable<LeadCard['address']>;
 export type LeadStatus = LeadCard['status'];
@@ -70,11 +76,10 @@ export interface OperatorAttemptItem {
   nextAttemptAt: string | null;
   durationSeconds: number | null;
   /**
-   * Taklif (FE-10): urinishga bog'langan qo'ng'iroq — «Suhbat» ustunidagi ▶ yozuvni ochadi
-   * (`POST /calls/{id}/recording-link`, operator faqat o'ziniki). Kelmasa tugma yo'q.
+   * Backend (BE-15, `OperatorAttemptItemDto.call`): urinishga bog'langan qo'ng'iroq — `recording: READY` bo'lsa «Suhbat»
+   * ustunidagi ▶ yozuvni ochadi (`POST /calls/{id}/recording-link`, operator faqat o'ziniki). Qo'ng'iroqsiz urinishda yo'q.
    */
-  callId?: string | null;
-  recording?: CallRecordingState | null;
+  call?: LeadAttemptCall | null;
 }
 
 export interface OperatorAttemptsPage {
@@ -102,8 +107,7 @@ export type LeadCall = Schemas['LeadCallDto'] & {
 };
 export type LeadCallStatus = LeadCall['status'];
 export type CallEndReason = NonNullable<LeadCall['endReason']>;
-export type CallRecordingState = LeadCall['recording'];
-/** Lid kartasidagi urinishning qo'ng'irog'i (BE-15 `LeadAttemptDto.call`). */
+/** Urinishning qo'ng'irog'i (BE-15 `LeadAttemptDto.call`, `OperatorAttemptItemDto.call`). */
 export type LeadAttemptCall = Schemas['LeadAttemptCallDto'];
 
 export interface CallNotice {

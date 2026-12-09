@@ -22,6 +22,8 @@ export interface SoftphoneModel {
   link: SoftphoneLink;
   /** Aloqa uzilgan vaqt — «Uzildi 00:08». */
   linkChangedAt: number;
+  /** Softfon sozlamasi so'rovi xatosining raqami (`x-request-id`) — «Xato raqami» (operator-bosh 13); bo'lmasa null. */
+  linkError: string | null;
   muted: boolean;
   /** Suhbat davom etmoqda (lid kartasi aytadi) — «Ovoz sozlamasi»da qurilma almashtirilmaydi (27-kadr). */
   inCall: boolean;

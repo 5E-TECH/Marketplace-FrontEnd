@@ -55,6 +55,6 @@
     {"operation": "GET /api/v1/supervisor/queue", "card": "BE-35 taklif", "note": "Navbat, bronlar va bugungi rejalashtirilgan qo'ng'iroqlar — o'rni, oxirgi urinish va bron muddati bilan; yo'q bo'lsa /admin/leads dan — fe-11 §2 (docs/api-taklif/fe-11-nazoratchi.md)"},
     {"operation": "POST /api/v1/calls/{}/dispute", "card": "BE-41 taklif", "note": "Yozuvni «Nizoli» deb belgilash (tur va izoh, 1 yil saqlanadi) — fe-11 §6 (docs/api-taklif/fe-11-nazoratchi.md)"},
     {"operation": "POST /api/v1/supervisor/operators/{}/state", "card": "BE-13 taklif ([savol] 62)", "note": "Nazoratchi operatorni tanaffus yoki oflayn qiladi (sabab bilan) — fe-11 §6 (docs/api-taklif/fe-11-nazoratchi.md)"},
-    {"operation": "GET /api/v1/operator/softphone", "card": "BE-15 taklif (EQ-02)", "note": "Brauzer softfoni uchun SIP/WebRTC ulanish ma'lumoti (WSS, SIP URI, qisqa muddatli parol, ICE); yo'q bo'lsa 404 — ekran stol telefoni rejimida ishlaydi — fe-10 §1 (docs/api-taklif/fe-10-operator-softfon.md)"}
+    {"operation": "GET /api/v1/operator/softphone", "card": "BE-15 taklif (EQ-02)", "note": "Brauzer softfoni uchun SIP/WebRTC ulanish ma'lumoti (WSS, SIP URI, qisqa muddatli parol, ICE); yo'q bo'lsa 404 — ekran stol telefoni rejimida ishlaydi — fe-10 §2 (docs/api-taklif/fe-10-operator-softfon.md)"}
   ]
 }

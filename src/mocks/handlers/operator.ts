@@ -653,7 +653,8 @@ export const operatorHandlers = [
     const operator = shortName(user?.name);
     const comment = body.comment?.trim() || null;
     const call = telephony.link(`${lead.id}-${lead.attempts.length + 1}`);
-    const attempts = [...lead.attempts, { at: new Date(now).toISOString(), operatorName: operator, outcome, comment, ...(call ? { call } : {}) }];
+    // Taklif (fe-10 §3): urinishda `operatorId` — operator faqat o'z yozuvini tinglaydi.
+    const attempts = [...lead.attempts, { at: new Date(now).toISOString(), operatorId: user?.id ?? null, operatorName: operator, outcome, comment, ...(call ? { call } : {}) }];
     let status = OUTCOME_STATUS[outcome];
     let nextAttemptAt: string | null = null;
     let note = comment;
@@ -685,7 +686,7 @@ export const operatorHandlers = [
     current().log.unshift({
       at: new Date(now).toISOString(), leadId: lead.id, customerName: lead.customerName, productName: lead.product.name, outcome,
       comment, rejectReason: outcome === 'REJECTED' ? body.rejectReason ?? null : null, nextAttemptAt, durationSeconds: call?.durationSeconds ?? null,
-      ...(call ? { callId: call.id, recording: call.recording } : {}),
+      ...(call ? { call } : {}),
     });
     // «Keyinroq» va «O'ylab ko'radi» — lid operatorda qoladi; javobsiz — umumiy navbatga; qolgani yopiladi.
     if (outcome !== 'CALL_LATER' && outcome !== 'THINKING') current().owned.delete(lead.id);
@@ -761,8 +762,9 @@ export const operatorHandlers = [
     if (denied) return denied;
     const limit = Math.min(50, Math.max(1, Number(new URL(request.url).searchParams.get('limit')) || 10));
     const items = current().log.slice(0, limit).map((item) => {
-      const call = item.callId ? mockAttemptCall(item.callId) : null;
-      return call ? { ...item, durationSeconds: call.durationSeconds, recording: call.recording } : item;
+      // BE-15: `call` — urinishga bog'langan qo'ng'iroq (yozuv holati so'rov paytidagi).
+      const call = item.call ? mockAttemptCall(item.call.id) : null;
+      return call ? { ...item, durationSeconds: call.durationSeconds, call } : item;
     });
     return ok({ items, total: 28 + current().log.length });
   }),

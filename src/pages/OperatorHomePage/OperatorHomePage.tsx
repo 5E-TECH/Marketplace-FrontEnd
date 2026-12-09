@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { App, Skeleton } from 'antd';
 import { ArrowRight, ChevronRight, CircleX, Coffee, Headset, Inbox, Monitor, Power, Timer } from 'lucide-react';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { OperatorLead } from '../../features/operator/api/operatorApi';
 import {
@@ -32,7 +32,8 @@ import { useMediaQuery } from '../../shared/lib/useMediaQuery';
 import { shortPersonName } from '../../shared/lib/personName';
 import { formatMoney } from '../../shared/ui/MoneyText/formatMoney';
 import { ActiveLead, type ConfirmOrderRequest, type OrderDone } from './ActiveLead';
-import { LinkLostBanner, MicStateCard, PlayButton, RecordingPlayer, type MicGate } from './CallInfo';
+import { LinkFailedCard, LinkLostBanner, MicStateCard, PlayButton, type MicGate } from './CallInfo';
+import { RecordingDialog, type RecordingTarget } from './RecordingDialog';
 import { HelpDialog } from './HelpDialog';
 import { QueueColumn, TodayStatsList } from './QueueColumn';
 import { confirmBlocked, RESULT_TILES, type DialogChoice, type ResultChoice } from './resultChoices';
@@ -105,6 +106,8 @@ export default function OperatorHomePage() {
   // Brauzer softfoni: mikrofonsiz lid berilmaydi (umumiy-qurilma-ruxsatlari 1–3) — aks holda bron bekorga ketadi.
   const micState = telephony && softphone?.device === 'BROWSER' ? softphone.mic.state : null;
   const micGate: MicGate | null = micState === 'denied' || micState === 'unsupported' || micState === 'missing' || micState === 'requesting' ? micState : null;
+  // Softfon telefoniya serveriga ulanmadi (operator-bosh 13) — lid berilmaydi, aks holda bron bekorga ketadi.
+  const linkFailed = micState !== null && softphone?.link === 'failed';
 
   const card = useLeadCardQuery(activeId);
   // Buyurtma yaratildi (FE-09, 20-kadr): karta «Tasdiqlandi» holatida ochiq qoladi — bron va «yo'qoldi» qoidalari endi yo'q.
@@ -180,8 +183,9 @@ export default function OperatorHomePage() {
   else if (state === 'BREAK') blockedReason = t('opw.reasonBreak');
   else if (bookings.length >= max) blockedReason = t('opw.reasonLimit', { max });
   else if (micGate) blockedReason = t(micGate === 'missing' ? 'osp.reason.missing' : micGate === 'requesting' ? 'osp.reason.asking' : 'osp.reason.denied');
+  else if (linkFailed) blockedReason = t('osp.reason.link');
   else if (queue.data && queue.data.newLeads + queue.data.dueCallbacks === 0) blockedReason = t('opw.reasonEmpty');
-  const blockedTone = blockedReason && micGate && state === 'ONLINE' && bookings.length < max
+  const blockedTone = blockedReason && (micGate || linkFailed) && state === 'ONLINE' && bookings.length < max
     ? (micGate === 'missing' ? 'warning' as const : micGate === 'requesting' ? 'info' as const : 'danger' as const)
     : undefined;
 
@@ -482,6 +486,9 @@ export default function OperatorHomePage() {
   } else if (micGate && softphone) {
     withAttempts = true;
     stateBlock = <MicStateCard gate={micGate} onRecheck={() => void softphone.mic.recheck()} />;
+  } else if (linkFailed && softphone) {
+    withAttempts = true;
+    stateBlock = <LinkFailedCard at={softphone.linkChangedAt} code={softphone.linkError} onReconnect={softphone.reconnect} />;
   } else if (emptyQueue) {
     withAttempts = true;
     stateBlock = <StateBlock icon={<Inbox />} title={t('opw.emptyTitle')} text={t('opw.emptyText')} />;
@@ -531,10 +538,11 @@ function StateBlock({ icon, tone, title, text, children }: { icon: ReactNode; to
 /** «Bugungi urinishlarim · oxirgi 10 tasi, jami N» (operator-bosh). Yozuvlarni tinglash — FE-10. */
 function TodayAttempts({ items, total }: { items: OperatorAttemptItem[] | undefined; total: number | undefined }) {
   const { t } = useTranslation();
-  // ▶ bosilgan urinish (TC4): havola shu paytda so'raladi — tinglash audit jurnaliga yoziladi.
-  const [playing, setPlaying] = useState<string | null>(null);
+  const me = useCurrentUserQuery().data;
+  // ▶ (TC4): «Qo'ng'iroq yozuvi» oynasi — havola shu paytda so'raladi, tinglash audit jurnaliga yoziladi.
+  const [listen, setListen] = useState<RecordingTarget | null>(null);
   if (!items) return null;
-  const withRecordings = items.some((item) => item.callId);
+  const withRecordings = items.some((item) => item.call);
   return (
     <>
       <div className={styles.idleDivider} />
@@ -565,28 +573,29 @@ function TodayAttempts({ items, total }: { items: OperatorAttemptItem[] | undefi
                     const when = tashkentDate(Date.parse(item.nextAttemptAt)) === tashkentDate() ? clock(item.nextAttemptAt) : `${t('opw.tomorrowLower')} ${clock(item.nextAttemptAt)}`;
                     detail = `«${outcomeLabel(item.outcome, t)}» · ${when}`;
                   } else if (isNoAnswer(item.outcome)) detail = `${outcomeLabel(item.outcome, t)}${item.nextAttemptAt ? ` · ${clock(item.nextAttemptAt)}` : ''}`;
-                  const label = t('osp.rec.playLead', { lead: item.leadId });
-                  const open = Boolean(item.callId) && playing === item.callId;
+                  const label = t('osp.rec.playLead', { lead: leadNumber(item.leadId) });
+                  const open = () => item.call && setListen({
+                    callId: item.call.id,
+                    leadId: item.leadId,
+                    customerName: item.customerName,
+                    operatorName: me ? shortPersonName(me.name) : '',
+                    startedAt: item.at,
+                    durationSeconds: item.call.durationSeconds ?? item.durationSeconds,
+                    description: t('osp.rec.todayDesc', { time: clock(item.at), outcome: outcomeLabel(item.outcome, t) }),
+                  });
                   return (
-                    <Fragment key={`${item.leadId}-${item.at}-${index}`}>
-                    <tr>
+                    <tr key={`${item.leadId}-${item.at}-${index}`}>
                       <td className={styles.cellTime}>{clock(item.at)}</td>
-                      <td className={styles.cellStrong}>{item.leadId}</td>
+                      <td className={styles.cellStrong}>{leadNumber(item.leadId)}</td>
                       <td><span className={styles.cellStrong}>{item.customerName}</span><span className={styles.cellSub}>{item.productName}</span></td>
                       <td><span className={styles.cellResult}><StatusBadge family="lead" code={ATTEMPT_STATUS[item.outcome]} titlePrefix={t('opw.statusTitle')} />{detail ? <span>{detail}</span> : null}</span></td>
                       <td className={styles.numeric}>{item.durationSeconds != null ? `${String(Math.floor(item.durationSeconds / 60)).padStart(2, '0')}:${String(item.durationSeconds % 60).padStart(2, '0')}` : '—'}</td>
                       {withRecordings ? (
                         <td className={styles.cellPlay}>
-                          {item.callId && item.recording === 'READY' ? <PlayButton label={label} busy={open} onClick={() => setPlaying(item.callId ?? null)} /> : null}
+                          {item.call?.recording === 'READY' ? <PlayButton label={label} onClick={open} /> : null}
                         </td>
                       ) : null}
                     </tr>
-                    {open && item.callId ? (
-                      <tr className={styles.playerRow}>
-                        <td colSpan={6}><RecordingPlayer callId={item.callId} label={label} /></td>
-                      </tr>
-                    ) : null}
-                    </Fragment>
                   );
                 })}
               </tbody>
@@ -596,6 +605,7 @@ function TodayAttempts({ items, total }: { items: OperatorAttemptItem[] | undefi
           <p className={styles.emptyBox}>{t('opw.todayAttemptsEmpty')}</p>
         )}
       </div>
+      {listen ? <RecordingDialog target={listen} onClose={() => setListen(null)} /> : null}
     </>
   );
 }

@@ -19,6 +19,8 @@ interface AudioPlayerProps {
   keptUntil?: string;
   /** Ixcham — lid tarixi qatorida (tugma 36, chiziq va vaqt). */
   compact?: boolean;
+  /** Audit izohi o'rniga (operator oynasi: «Tinglash audit jurnaliga yoziladi» — saqlanish muddati alohida qatorda). */
+  auditNote?: string;
 }
 
 /**
@@ -26,7 +28,7 @@ interface AudioPlayerProps {
  * Joy chizig'i — vizual chiziq ustida shaffof `range` (klaviatura va ekran o'qigich uchun). Probel — pauza,
  * ← / → — 10 s [taklif]. Holatlar: yuklanmoqda, ochib bo'lmadi (qayta urinish), o'chirilgan, topilmadi.
  */
-export function AudioPlayer({ src, title, subtitle, unavailable, keptUntil, compact = false }: AudioPlayerProps) {
+export function AudioPlayer({ src, title, subtitle, unavailable, keptUntil, compact = false, auditNote }: AudioPlayerProps) {
   const { t } = useTranslation();
   const audio = useRef<HTMLAudioElement>(null);
   const speedId = useId();
@@ -203,7 +205,7 @@ export function AudioPlayer({ src, title, subtitle, unavailable, keptUntil, comp
       </div>
       {loading ? <span className={styles.status} role="status">{t('audio.loading')}</span> : null}
       <ul className={styles.notes}>
-        <li><ShieldCheck aria-hidden /><span>{t('audio.audit')}</span></li>
+        <li><ShieldCheck aria-hidden /><span>{auditNote ?? t('audio.audit')}</span></li>
         {keptUntil ? <li><Archive aria-hidden /><span>{keptUntil}</span></li> : null}
       </ul>
     </div>

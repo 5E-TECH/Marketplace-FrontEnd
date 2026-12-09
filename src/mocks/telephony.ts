@@ -292,7 +292,7 @@ export function mockAttemptCall(callId: string): LeadAttemptCall | null {
 }
 
 /** Yozuv havolasi: operator faqat o'z qo'ng'irog'ini ochadi (TEL-7). `null` — bu mock qo'ng'iroq emas. */
-export function mockCallOwner(callId: string): { operatorId: string; recording: LeadCall['recording'] } | null {
+export function mockCallOwner(callId: string): { id: string; leadId: string; operatorId: string; operatorName: string; recording: LeadCall['recording'] } | null {
   const row = rows.find((item) => item.id === callId);
-  return row ? { operatorId: row.operatorId, recording: recordingOf(row, Date.now()) } : null;
+  return row ? { id: row.id, leadId: row.leadId, operatorId: row.operatorId, operatorName: row.operatorName, recording: recordingOf(row, Date.now()) } : null;
 }

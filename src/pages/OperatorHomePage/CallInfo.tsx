@@ -1,15 +1,13 @@
-import { Headphones, Megaphone, MicOff, RefreshCw, WifiOff } from 'lucide-react';
-import { useState } from 'react';
-import { useCallRecordingQuery } from '../../features/adminLeads/api/adminLeadsQueries';
+import { CloudOff, Headphones, Megaphone, MicOff, RefreshCw, WifiOff } from 'lucide-react';
 import { isCallLive, noticeProgress } from '../../features/operator/lib/callRules';
 import { clock } from '../../features/operator/lib/leadFormat';
 import type { LeadAttemptCall, LeadCall } from '../../features/operator/model/operatorTypes';
 import type { LeadCallModel } from '../../features/operator/model/useLeadCall';
 import type { SoftphoneModel } from '../../features/operator/softphone/softphoneContext';
 import { useTranslation } from '../../shared/i18n/useTranslation';
-import { AudioPlayer } from '../../shared/ui/AudioPlayer/AudioPlayer';
-import { formatAudioTime } from '../../shared/ui/AudioPlayer/audioTime';
+import { tashkentClock } from '../../shared/lib/tashkentTime';
 import styles from './CallControls.module.css';
+import { RecordingButton } from './RecordingDialog';
 
 type T = ReturnType<typeof useTranslation>['t'];
 
@@ -28,42 +26,24 @@ export function NoticeSkippedBanner() {
 }
 
 /**
- * Saqlangan urinishning yozuvi (TC4, TEL-7): ▶ bosilgandagina havola so'raladi — tinglash audit jurnaliga yoziladi.
- * Operator faqat o'z qo'ng'irog'ini ochadi (`POST /calls/{id}/recording-link`, boshqasi 403).
+ * Urinish yozuvi (lid kartasi, TC4): tayyor — ▶, «Qo'ng'iroq yozuvi» oynasini ochadi (havola shu paytda so'raladi —
+ * tinglash audit jurnaliga yoziladi); tayyorlanmoqda yoki yo'q — kichik matn. Faqat o'z urinishi uchun ko'rsatiladi (TEL-7).
  */
-export function AttemptRecording({ call, label }: { call: LeadAttemptCall; label: string }) {
+export function AttemptRecording({ recording, label, disabled, onOpen }: { recording: LeadAttemptCall['recording']; label: string; disabled: boolean; onOpen: () => void }) {
   const { t } = useTranslation();
-  const [requested, setRequested] = useState(false);
-  const recording = useCallRecordingQuery(requested ? call.id : null);
-  if (call.recording === 'LIVE' || call.recording === 'PENDING') return <span className={styles.recordingText}>{t('osp.rec.pending')}</span>;
-  if (call.recording === 'MISSING') return <span className={styles.recordingText}>{t('osp.rec.missing')}</span>;
-  if (call.recording !== 'READY') return null;
-  if (requested && recording.data) return <div className={styles.recordingPlayer}><AudioPlayer src={recording.data} title={label} compact /></div>;
-  if (requested && recording.isError) return <span className={styles.recordingText} role="alert">{t('osp.rec.failed')}</span>;
-  return (
-    <span className={styles.recordingIdle}>
-      <PlayButton label={label} busy={requested} onClick={() => setRequested(true)} />
-      {call.durationSeconds ? <span>{formatAudioTime(call.durationSeconds)}</span> : null}
-    </span>
-  );
+  if (recording === 'LIVE' || recording === 'PENDING') return <span className={styles.recordingText}>{t('osp.rec.pending')}</span>;
+  if (recording === 'MISSING') return <span className={styles.recordingText}>{t('osp.rec.missing')}</span>;
+  if (recording !== 'READY') return null;
+  return <RecordingButton label={label} disabled={disabled} onClick={onOpen} />;
 }
 
-/** ▶ (operator-bosh «L-1230 yozuvini tinglash»): 36 × 36, fonsiz, havola rangida. */
-export function PlayButton({ label, busy = false, onClick }: { label: string; busy?: boolean; onClick: () => void }) {
+/** ▶ (operator-bosh «L-1230 yozuvini tinglash»): 36 × 36, fonsiz, havola rangida — «Qo'ng'iroq yozuvi» oynasini ochadi. */
+export function PlayButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" className={styles.play} aria-label={label} title={label} disabled={busy} aria-busy={busy || undefined} onClick={onClick}>
+    <button type="button" className={styles.play} aria-haspopup="dialog" aria-label={label} title={label} onClick={onClick}>
       <svg viewBox="0 0 24 24" aria-hidden><path d="M8 5v14l11-7z" fill="currentColor" /></svg>
     </button>
   );
-}
-
-/** «Bugungi urinishlarim» (operator-bosh): ▶ bosilsa jadval ostida ixcham pleyer. */
-export function RecordingPlayer({ callId, label }: { callId: string; label: string }) {
-  const { t } = useTranslation();
-  const recording = useCallRecordingQuery(callId);
-  if (recording.isError) return <p className={styles.recordingText} role="alert">{t('osp.rec.failed')}</p>;
-  if (!recording.data) return <p className={styles.recordingText} aria-busy>{t('osp.rec.loading')}</p>;
-  return <AudioPlayer src={recording.data} title={label} compact />;
 }
 
 interface CallSectionProps {
@@ -210,6 +190,34 @@ export function MicStateCard({ gate, onRecheck }: { gate: MicGate; onRecheck: ()
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Softfon telefoniya serveriga ulanmadi (operator-bosh 13): «Keyingi lid» yopiq, tizim o'zi qayta urinadi,
+ * «Qayta ulanish» — darhol. Xato raqami — softfon sozlamasi so'rovining `x-request-id` si (bo'lmasa «—»).
+ */
+export function LinkFailedCard({ at, code, onReconnect }: { at: number; code: string | null; onReconnect: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className={styles.micCardWrap}>
+      <div className={styles.micCard} data-tone="danger" role="alert" data-testid="link-failed">
+        <CloudOff aria-hidden />
+        <div>
+          <p>{t('osp.idle.linkTitle')}</p>
+          <p>{t('osp.idle.linkText')}</p>
+          <ul>
+            <li>{t('osp.idle.linkStep1')}</li>
+            <li>{t('osp.idle.linkStep2')}</li>
+            <li>{t('osp.idle.linkStep3')}</li>
+          </ul>
+          <p className={styles.cardMeta}>{t('osp.idle.linkMeta', { time: at ? tashkentClock(at) : '—', code: code ?? '—' })}</p>
+          <div className={styles.cardActions}>
+            <button type="button" className={styles.cardPrimary} onClick={onReconnect}><RefreshCw aria-hidden />{t('osp.reconnect')}</button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
