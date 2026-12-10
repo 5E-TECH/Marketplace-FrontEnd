@@ -168,7 +168,8 @@ test.describe('holatlar', () => {
       await route.fallback();
     });
     await page.goto('/admin/dashboard');
-    await expect(page.getByText('Ko‘rsatkichlar hisoblanmoqda…')).toBeVisible();
+    // Yuklanish qatori bir nechta blokda chiqishi mumkin (ombor va pul bloklari o‘z so‘rovini kutsa) — birinchisi KPI.
+    await expect(page.getByText('Ko‘rsatkichlar hisoblanmoqda…').first()).toBeVisible();
     await expect(page.locator('[aria-busy="true"]').getByText('Tasdiq foizi')).toBeVisible();
     release();
     await expect(page.getByTestId('kpi-approveRate')).toContainText('42%');
