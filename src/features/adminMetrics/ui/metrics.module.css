@@ -1,0 +1,155 @@
+/* Boshqaruv paneli va hisobotlar (FE-22) — umumiy bo'laklar: karta, KPI, jadval, holatlar (admin-panel inline uslublari). */
+.muted { color: var(--color-text-secondary); }
+.code { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ── Blok kartasi ── */
+.card { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 20px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.cardHead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; min-width: 0; }
+.cardTitle { flex: 1 1 260px; min-width: 0; }
+.h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.cardSub { margin: 2px 0 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.foot { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
+.term { color: var(--color-text); font-weight: 600; }
+.taklif { color: var(--color-text-secondary); }
+
+.moreLink { display: inline-flex; align-items: center; gap: 4px; color: var(--color-action); font-size: 13px; line-height: 20px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.moreLink > svg { flex: none; width: 16px; height: 16px; }
+.moreLink[data-small] { gap: 2px; line-height: 18px; }
+.moreLink[data-small] > svg { width: 14px; height: 14px; }
+.moreLink:hover { text-decoration: underline; }
+.moreLink:focus-visible { outline: none; border-radius: 4px; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+/* ── KPI ── */
+.kpi { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 16px 18px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.kpi:has(.kpiLink :focus-visible) { border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.kpiLabel { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 600; }
+.kpiValue { font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kpiUnit { color: var(--color-text-secondary); font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0; }
+.kpiSub { color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.kpiTarget { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--color-border); }
+.kpiTarget[data-stacked] { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; justify-content: flex-start; margin-top: 6px; padding-top: 12px; }
+.kpiTargetText { color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.kpiTargetText strong { color: var(--color-text); font-weight: 600; }
+.kpiTarget[data-stacked] .kpiTargetText { font-size: 13px; }
+.kpiTarget[data-stacked] .kpiTargetText strong { font-weight: 700; }
+.kpiChip { display: inline-flex; }
+.kpiLink { padding-top: 6px; }
+.kpiGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; min-width: 0; }
+
+/* Skelet */
+.skeletonValue { display: block; padding: 6px 0; }
+.skeletonValue > span { display: block; width: 96px; height: 24px; border-radius: 8px; background: var(--color-sunken); }
+.skeletonLine { display: block; width: 80%; height: 12px; border-radius: 6px; background: var(--color-sunken); }
+.skeletonShort { display: block; width: 120px; height: 12px; border-radius: 6px; background: var(--color-sunken); }
+.loadingLine { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.spinner { display: block; flex: none; width: 16px; height: 16px; box-sizing: border-box; border: 2px solid var(--color-border-strong); border-top-color: var(--color-nav); border-radius: 999px; animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+/* ── Yangilanish holati ── */
+.live { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; white-space: nowrap; }
+.live > svg { display: block; flex: none; width: 16px; height: 16px; }
+.live strong { color: var(--color-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.live[data-stale] { color: var(--color-warning); font-weight: 600; }
+.live[data-stale] strong { color: inherit; }
+.stale, .alert { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 12px 16px; box-sizing: border-box; border-radius: 12px; background: var(--color-warning-soft); }
+.stale > svg, .alert > svg { display: block; flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--color-warning); }
+.stale > div, .alert > div { flex: 1 1 0; min-width: 0; }
+.alert { background: var(--color-danger-soft); }
+.alert > svg { color: var(--color-danger); }
+.bannerText { margin: 0; color: var(--color-text); font-size: 13px; line-height: 19px; font-variant-numeric: tabular-nums; }
+.stale .bannerText strong { color: var(--color-warning); font-weight: 700; }
+.alert .bannerText strong { color: var(--color-danger); font-weight: 700; }
+.bannerAction { margin-top: 6px; }
+.smallButton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; margin: 6px 0 0; padding: 0 14px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 10px; background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.smallButton > svg { width: 16px; height: 16px; }
+.smallButton:focus-visible, .retry:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+/* ── Xato va bo'sh holat ── */
+.errorBody, .stateBody { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 16px; text-align: center; }
+.stateBody { padding: 8px 8px 4px; }
+.errorIcon, .stateIcon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 999px; background: var(--color-danger-soft); color: var(--color-danger); }
+.stateIcon { background: var(--color-sunken); color: var(--color-text-secondary); }
+.errorIcon > svg, .stateIcon > svg { width: 24px; height: 24px; }
+.stateTitle { margin: 4px 0 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.stateText { max-width: 520px; margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.retry { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; margin-top: 8px; padding: 0 18px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 12px; background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 14px; line-height: 20px; font-weight: 600; cursor: pointer; }
+.retry > svg { width: 18px; height: 18px; }
+.pending { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+
+/* ── Jadval (komponentlar-E §6): sarlavha 44, qator 52 ── */
+.tableWrap { min-width: 0; overflow-x: auto; }
+.table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.table caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.table th { height: 44px; padding: 0 14px; box-sizing: border-box; background: var(--color-sunken); color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: 0.04em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+.table th:first-child { border-radius: 12px 0 0 12px; }
+.table th:last-child { border-radius: 0 12px 12px 0; }
+.table td { height: 52px; padding: 0 14px; box-sizing: border-box; border-bottom: 1px solid var(--color-border); font-size: 14px; line-height: 21px; text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.table [data-num] { text-align: right; }
+.table [data-wrap] { min-width: 240px; white-space: normal; }
+.table tr[data-total] td { border-bottom: 0; background: var(--color-sunken); font-weight: 700; }
+.table tr[data-total] td:first-child { border-radius: 12px 0 0 12px; }
+.table tr[data-total] td:last-child { border-radius: 0 12px 12px 0; }
+.table tr[data-selected] td { background: var(--color-info-soft); }
+.table tr[data-sub] td { background: var(--color-row-hover); }
+.table[data-compact] td { height: 48px; padding: 0 12px; }
+
+.nameCell { display: flex; flex-direction: column; min-width: 0; }
+.nameMain { font-weight: 600; }
+.nameSub { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.nameChip { display: block; margin-top: 3px; }
+.nameButton { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 0; border: 0; background: transparent; color: var(--color-text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.nameButton:hover { color: var(--color-action); }
+.nameButton > svg { flex: none; width: 16px; height: 16px; color: var(--color-text-secondary); }
+.nameButton:focus-visible { outline: none; border-radius: 4px; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.nameLink { color: var(--color-text); font-weight: 600; text-decoration: none; }
+.nameLink:hover { color: var(--color-action); text-decoration: underline; }
+
+.ratio { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.ratioMain { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ratioSub { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.ratio[data-large] .ratioSub { font-size: 13px; line-height: 18px; font-weight: 400; }
+.ratio[data-danger] .ratioMain { color: var(--color-danger); }
+
+.initials { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: none; border-radius: 999px; background: var(--color-sunken); box-shadow: inset 0 0 0 1px var(--color-border); color: var(--color-text); font-size: 12px; line-height: 16px; font-weight: 700; }
+.person { display: inline-flex; align-items: center; gap: 10px; }
+
+/* ── Plitkalar (ombor): kulrang fon ── */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 12px; min-width: 0; }
+.tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 12px 14px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); }
+.tileLabel { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; }
+.tileValue { font-size: 20px; line-height: 28px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tileUnit { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 600; }
+.tileSub { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+
+/* ── Izohli ro'yxat (ombor eslatmalari) ── */
+.notes { margin: -12px 0; padding: 0; list-style: none; min-width: 0; }
+.notes > li { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+.notes > li:last-child { border-bottom: 0; }
+.noteIcon { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: none; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); }
+.noteIcon[data-tone='warning'] { background: var(--color-warning-soft); color: var(--color-warning); }
+.noteIcon[data-tone='info'] { background: var(--color-action-soft); color: var(--color-nav); }
+.noteIcon > svg { width: 16px; height: 16px; }
+.noteText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.noteTitle { font-size: 14px; line-height: 20px; font-weight: 600; }
+.noteSub { color: var(--color-text-secondary); font-size: 13px; line-height: 19px; font-variant-numeric: tabular-nums; }
+
+/* ── «Hozir» ro'yxati (dl) ── */
+.dl { margin: -10px 0; min-width: 0; }
+.dlRow { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.dlRow:last-child { border-bottom: 0; }
+.dlRow dt { color: var(--color-text-secondary); font-size: 13px; line-height: 20px; }
+.dlRow dd { margin: 0; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.dlRow dd strong { font-weight: 700; }
+
+/* Telefon: KPI 2 ustun (komponentlar-E R2). */
+@container content (max-width: 1100px) {
+  .kpiGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container content (max-width: 600px) {
+  .card { padding: 16px; }
+  .kpi { padding: 14px; }
+  .kpiValue { font-size: 24px; line-height: 32px; }
+  .kpiGrid { gap: 12px; }
+}

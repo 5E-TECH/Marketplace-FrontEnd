@@ -15,6 +15,7 @@ import { usePageBack, usePageStatus, usePageTitle } from '../../shared/ui/PageHe
 import PlaceholderPage from '../PlaceholderPage/PlaceholderPage';
 import { NowTab } from './components/NowTab';
 import { OperatorDetail } from './components/OperatorDetail';
+import { ReportTab } from './components/ReportTab';
 import { StateDialog } from './components/StateDialog';
 import { TeamTab } from './components/TeamTab';
 import type { NowRow } from './model/nowRows';
@@ -108,7 +109,7 @@ export default function SupervisorOperatorsPage() {
         />
       ) : tab === 'now' ? (
         <NowTab layout={phone ? 'phone' : narrow ? 'tablet' : 'desktop'} onOpen={openOperator} onChangeState={setStateRow} />
-      ) : <PlaceholderPage />}
+      ) : tab === 'report' ? <ReportTab /> : <PlaceholderPage />}
       {tab === 'now' && !phone ? (
         <Drawer
           open={Boolean(operatorId)}

@@ -17,7 +17,7 @@ import { logoutViaUserMenu, mainNav, pageTitle } from './support/shell';
  * boshqa rolning sahifasi — 403 (umumiy-403), noma'lum rol — menyusiz karkas.
  */
 const ADMIN_MENU = [
-  'Moderatsiya', 'Lidlar', 'Buyurtmalar', 'Mahsulotlar', 'Kategoriyalar', 'Qoldiq', 'Sotuvchilar', 'Optoviklar',
+  'Boshqaruv paneli', 'Hisobotlar', 'Moderatsiya', 'Lidlar', 'Buyurtmalar', 'Mahsulotlar', 'Kategoriyalar', 'Qoldiq', 'Sotuvchilar', 'Optoviklar',
   'Firibgarlik markazi', 'Qo‘ng‘iroq yozuvlari', 'Audit jurnali', 'Foydalanuvchilar', 'Integratsiyalar', 'Sozlamalar',
 ];
 
@@ -26,7 +26,7 @@ const roleCases = [
   // Optovik kabineti (FE-23): 8 band; «Buyurtmalar», «Qaytganlar va brak», «To‘lovlar va aktlar» — keyingi kartalarda.
   { role: 'WHOLESALER', home: '/wholesaler', title: 'Bosh sahifa', menu: ['Bosh sahifa', 'Mahsulotlar', 'Postavkalar', 'Qoldiq', 'Buyurtmalar', 'Qaytganlar va brak', 'To‘lovlar va aktlar', 'Profil'] },
   { role: 'OPERATOR_LEAD', home: '/operator', title: 'Ish joyi', menu: ['Ish joyi', 'Rejalashtirilgan qo‘ng‘iroqlar', 'Mening qo‘ng‘iroqlarim', 'Mening buyurtmalarim', 'Statistikam'] },
-  { role: 'SUPERVISOR', home: '/supervisor', title: 'Navbat', menu: ['Navbat', 'Lidlar', 'Buyurtmalar', 'Operatorlar', 'Qo‘ng‘iroq yozuvlari', 'Qizil ro‘yxat'] },
+  { role: 'SUPERVISOR', home: '/supervisor', title: 'Navbat', menu: ['Boshqaruv paneli', 'Navbat', 'Lidlar', 'Buyurtmalar', 'Operatorlar', 'Qo‘ng‘iroq yozuvlari', 'Qizil ro‘yxat'] },
   { role: 'WAREHOUSE', home: '/warehouse', title: 'Postavka qabuli', menu: ['Bugun', 'Postavka qabuli', 'SKU va yacheykalar', 'Qoldiq', 'Yig‘ish va qadoq', 'Elchi’ga topshirish', 'Qaytganlarni saralash', 'Optovikka topshirish'] },
   { role: 'FINANCE', home: '/finance', title: 'Elchi sverkasi', menu: ['Elchi sverkasi', 'Hisoblar', 'Pul yechish so‘rovlari', 'Cheklar'] },
   { role: 'ADMIN', home: '/admin/moderation', title: 'Moderatsiya', menu: ADMIN_MENU },
@@ -309,7 +309,8 @@ for (const path of ['/dokon/ali-market', '/mahsulot/1']) {
   });
 }
 
-for (const { role, home, menu } of [roleCases[0], roleCases[6]]) {
+// ADMIN menyusining birinchi bandi — «Boshqaruv paneli» (FE-22); uy sahifasi esa hali Moderatsiya.
+for (const { role, menu, firstHref } of [{ ...roleCases[0], firstHref: roleCases[0].home }, { ...roleCases[6], firstHref: '/admin/dashboard' }]) {
   test(`TC4: 360 px da ${role} menyusi chap panelda ochiladi va navigatsiya qiladi`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 780 });
     await installRoleSession(page, role);
@@ -325,7 +326,7 @@ for (const { role, home, menu } of [roleCases[0], roleCases[6]]) {
     await expect(drawer.getByRole('link')).toHaveText([...menu]);
     await drawer.getByRole('link', { name: menu[0] ?? '' }).click();
 
-    await expect(page).toHaveURL(new RegExp(`${home.replaceAll('/', '\\/')}$`));
+    await expect(page).toHaveURL(new RegExp(`${firstHref.replaceAll('/', '\\/')}$`));
     await expect(drawer).toBeHidden();
     await expect.poll(noOverflow).toBe(true);
   });

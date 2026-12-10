@@ -1,0 +1,50 @@
+/* «Hozir» (admin-panel ro'yxat, nazoratchi-panel kartalar). */
+.card { display: flex; flex: 1 1 360px; flex-direction: column; gap: 14px; min-width: 0; padding: 20px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
+.headWide { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
+.headWide > :last-child { margin-left: auto; }
+.headTitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
+.h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; white-space: nowrap; }
+.time { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.error { margin: 0; color: var(--color-danger); font-size: 13px; line-height: 19px; }
+
+.alert { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 12px 16px; box-sizing: border-box; border-radius: 12px; background: var(--color-danger-soft); }
+.alert > svg { display: block; flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--color-danger); }
+.alert > div { flex: 1 1 0; min-width: 0; }
+.alertText { margin: 0; color: var(--color-text); font-size: 13px; line-height: 19px; font-variant-numeric: tabular-nums; }
+.alertText strong { color: var(--color-danger); font-weight: 700; }
+.alertLink { margin-top: 6px; }
+
+.dl { margin: -10px 0; min-width: 0; }
+.dlRow { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.dlRow:last-child { border-bottom: 0; }
+.dlRow dt { color: var(--color-text-secondary); font-size: 13px; line-height: 20px; }
+.dlRow dd { margin: 0; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.dlRow dd strong { font-weight: 700; }
+.note { color: var(--color-text-secondary); }
+
+/* Nazoratchi: 6 karta bir qatorda (32 px son). */
+.cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; min-width: 0; }
+.tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 16px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.tile[data-red] { border-color: var(--color-danger-soft); background: var(--color-danger-soft); }
+.tileLabel { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 600; }
+.tile[data-red] .tileLabel, .tile[data-red] .tileValue { color: var(--color-danger); }
+.tileValue { font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tileUnit { color: var(--color-text-secondary); font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0; }
+.tile[data-red] .tileUnit { color: var(--color-text-secondary); }
+.tileSub { color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.tile[data-red] .tileSub { color: var(--color-text); }
+.tileLink { margin-top: 4px; color: var(--color-action); font-size: 13px; line-height: 18px; font-weight: 600; text-decoration: underline; }
+.tileLink:focus-visible { outline: none; border-radius: 4px; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.oldest { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.oldest > svg { display: block; flex: none; width: 16px; height: 16px; margin-top: 1px; }
+
+@container content (max-width: 1100px) {
+  .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container content (max-width: 600px) {
+  .card { padding: 16px; }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .tile { padding: 14px; }
+  .tileValue { font-size: 26px; line-height: 34px; }
+}
