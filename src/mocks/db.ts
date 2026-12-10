@@ -9,6 +9,7 @@ import { mockInbound } from './fixtures/inbound';
 import { mockOffers } from './fixtures/offers';
 import { resetRegisteredMockAccounts } from './fixtures/users';
 import { resetMockFraud } from './handlers/fraud';
+import { resetMockWithdrawals } from './handlers/financeWithdrawals';
 import { resetMockFraudSettings } from './handlers/fraudSettings';
 import { resetMockOperator } from './handlers/operator';
 import { resetMockSupervisor } from './handlers/supervisor';
@@ -174,6 +175,7 @@ export function resetMockDb(): void {
   resetMockSupervisor();
   resetMockOperatorProfile();
   resetMockOrders();
+  resetMockWithdrawals();
   resetMockFraudSettings();
   resetMockFraud();
 }

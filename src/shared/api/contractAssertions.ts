@@ -21,6 +21,13 @@ import type { components } from '../../generated/api-types';
 import type { Category } from '../../features/categories/model/categoryTypes';
 import type { AuthUser, UpdateAuthProfilePayload } from '../../features/auth/model/authTypes';
 import type { ElchiCheckItem, RemittanceDay, RemittanceItem } from '../../features/financeReconciliation/model/reconciliationTypes';
+import type { Withdrawal, WithdrawalApproval, WithdrawalProposed } from '../../features/financeWithdrawals/model/withdrawalTypes';
+import type {
+  SelfEmployedApplication,
+  SelfEmployedApplicationProposed,
+  SelfEmployedDetail,
+  SelfEmployedDetailProposed,
+} from '../../features/selfEmployedReview/model/selfEmployedTypes';
 
 type Schemas = components['schemas'];
 
@@ -72,6 +79,13 @@ type CategoryDerived = 'isBad' | 'expiryTracked';
 type RemittanceDayProposed = 'transferAt' | 'systemCollected' | 'systemElchiFee' | 'systemRefusalFee' | 'partialCount' | 'partialRemaining' | 'lateCount' | 'lateAmount' | 'releasedCount';
 type RemittanceItemProposed = 'productName' | 'deliveryMode' | 'finishedAt' | 'systemCollected' | 'systemElchiFee' | 'systemRefusalFee' | 'weightGrams' | 'lateDays';
 
+/**
+ * FE-20 taklifi (docs/api-taklif/fe-20-moliya-yechish.md, §2, §6): pul yechish so'rovidagi sotuvchi ismi, JShShIR
+ * maqomi, mavjud balans, karta, «To‘landi» va rad etgan xodim; JShShIR arizasidagi tekshiruvchi ismi va mavjud pul —
+ * kelmasa ism JShShIR ro'yxatidan yoki «Sotuvchi #42», qolgani «—».
+ */
+type WithdrawalApprovalProposed = 'approvedByName' | 'approvedByRole';
+
 // prettier-ignore
 type _Category  = Check<ExpectNoDrift<Category,       Schemas['CategoryTreeDto'], CategoryDerived>>;
 // prettier-ignore
@@ -85,6 +99,14 @@ type _RemittanceDay = Check<ExpectNoDrift<RemittanceDay, Schemas['RemittanceDayD
 type _RemittanceItem = Check<ExpectNoDrift<RemittanceItem, Schemas['RemittanceItemDto'], RemittanceItemProposed>>;
 // prettier-ignore
 type _ElchiCheckItem = Check<ExpectNoDrift<ElchiCheckItem, Schemas['ElchiCheckItemDto'], 'productName'>>;
+// prettier-ignore
+type _Withdrawal = Check<ExpectNoDrift<Withdrawal, Schemas['WithdrawalDto'], WithdrawalProposed>>;
+// prettier-ignore
+type _WithdrawalApproval = Check<ExpectNoDrift<WithdrawalApproval, Schemas['WithdrawalApprovalDto'], WithdrawalApprovalProposed>>;
+// prettier-ignore
+type _SelfEmployedApplication = Check<ExpectNoDrift<SelfEmployedApplication, Schemas['SelfEmployedApplicationDto'], SelfEmployedApplicationProposed>>;
+// prettier-ignore
+type _SelfEmployedDetail = Check<ExpectNoDrift<SelfEmployedDetail, Schemas['SelfEmployedDetailDto'], SelfEmployedDetailProposed>>;
 
 /**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
@@ -98,4 +120,8 @@ export type ContractGuarded = [
   _RemittanceDay,
   _RemittanceItem,
   _ElchiCheckItem,
+  _Withdrawal,
+  _WithdrawalApproval,
+  _SelfEmployedApplication,
+  _SelfEmployedDetail,
 ];

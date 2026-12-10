@@ -136,6 +136,9 @@ const orders = () => import('../../pages/AdminOrdersPage/AdminOrdersPage');
 const order = () => import('../../pages/AdminOrderPage/AdminOrderPage');
 // Foydalanuvchilar ro'yxati, xodim kartasi va «Yangi xodim» — bitta sahifa (FE-15).
 const users = () => import('../../pages/AdminUsersPage/AdminUsersPage');
+// Pul yechish so'rovlari va JShShIR tekshiruvi (FE-20).
+const withdrawals = () => import('../../pages/FinanceWithdrawalsPage/FinanceWithdrawalsPage');
+const selfEmployed = () => import('../../pages/AdminSelfEmployedPage/AdminSelfEmployedPage');
 
 export const appRoutes: readonly AppRoute[] = [
   // ── Sotuvchi (karkas-E 2.1) ────────────────────────────────────────────────
@@ -188,7 +191,10 @@ export const appRoutes: readonly AppRoute[] = [
   // «Hisob-kitob» tabi (moliya-elchi-hisobi, DZ-07) — hech bir FE kartasida yo'q; sahifasi o'z kartasi bilan.
   { path: '/finance/elchi-account', load: pending, roles: ['FINANCE'], label: 'nav.elchiReconciliation', section: '/finance' },
   { path: '/finance/accounts', load: pending, roles: ['FINANCE'], label: 'nav.accounts', navIcon: <Landmark /> },
-  { path: '/finance/withdrawals', load: pending, roles: ['FINANCE'], label: 'nav.withdrawals', navIcon: <Banknote /> },
+  // Pul yechish so'rovlari (FE-20): superadmin ham — 5 mln dan katta so'rovning ikkinchi tasdig'i (menyuda faqat moliya).
+  { path: '/finance/withdrawals', load: withdrawals, roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'nav.withdrawals', navIcon: <Banknote /> },
+  // Telefonda so'rov tafsiloti — alohida sahifa («Orqaga», R8).
+  { path: '/finance/withdrawals/:withdrawalId', load: withdrawals, roles: ['FINANCE', 'SUPERADMIN'], label: 'nav.withdrawals', section: '/finance/withdrawals' },
   { path: '/finance/receipts', load: pending, roles: ['FINANCE'], label: 'nav.receipts', navIcon: <ReceiptText /> },
 
   // ── Optovik (2.8, FE-23) — «Buyurtmalar» va «Qaytganlar va brak» sahifasi keyingi kartada, «To‘lovlar va aktlar» — FE-24 ──
@@ -227,6 +233,10 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/admin/categories/:categoryId', load: categories, roles: ADMIN_ROLES, label: 'adminNav.categories', section: '/admin/categories' },
   { path: '/admin/inventory', load: () => import('../../pages/AdminInventoryPage/AdminInventoryPage'), roles: ADMIN_ROLES, label: 'nav.stock', navIcon: <Warehouse />, navGroup: 'navGroup.catalog' },
   { path: '/admin/sellers', load: pending, roles: ADMIN_ROLES, label: 'adminNav.sellerList', navIcon: <Store />, navGroup: 'navGroup.partners' },
+  // «Sotuvchilar» yorliqlari: «JShShIR tekshiruvi» (FE-20, admin-jshshir) — admin ko'radi, moliya qaror qiladi; «Sahifalar» — o'z kartasi bilan.
+  { path: '/admin/sellers/self-employed', load: selfEmployed, roles: ['ADMIN', 'SUPERADMIN', 'FINANCE'], label: 'jsh.title', section: '/admin/sellers' },
+  { path: '/admin/sellers/self-employed/:applicationId', load: selfEmployed, roles: ['ADMIN', 'SUPERADMIN', 'FINANCE'], label: 'jsh.title', section: '/admin/sellers' },
+  { path: '/admin/sellers/pages', load: pending, roles: ADMIN_ROLES, label: 'jsh.tab.pages', section: '/admin/sellers' },
   // «Optoviklar»: yorliqlar — «Optoviklar» (FE-25, sukut), «Postavkalar» (FE-16, admin-postavka), «Yangi arizalar» (M2); postavka tafsiloti — ichki sahifa.
   { path: '/admin/wholesalers', load: () => import('../../pages/AdminWholesalersPage/AdminWholesalersPage'), roles: ADMIN_ROLES, label: 'nav.wholesalers', navIcon: <Building2 />, navGroup: 'navGroup.partners' },
   // Yangi optovik va optovik kartasi (FE-25, admin-optovik-karta).
