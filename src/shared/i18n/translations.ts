@@ -32,6 +32,7 @@ import { sharedUiTranslations } from './sharedUiTranslations';
 import { fulfillmentTranslations } from './fulfillmentTranslations';
 import { inboundTranslations } from './inboundTranslations';
 import { warehouseTodayTranslations } from './warehouseTodayTranslations';
+import { returnsTranslations } from './returnsTranslations';
 import { wholesalerGateTranslations } from './wholesalerGateTranslations';
 import { wholesalerPanelTranslations } from './wholesalerPanelTranslations';
 import { wholesalerProductsTranslations } from './wholesalerProductsTranslations';
@@ -107,6 +108,7 @@ export const translations = {
     ...inboundTranslations.uz,
     ...warehouseTodayTranslations.uz,
     ...fulfillmentTranslations.uz,
+    ...returnsTranslations.uz,
     ...wholesalerGateTranslations.uz,
     ...wholesalerPanelTranslations.uz,
     ...wholesalerProductsTranslations.uz,
@@ -181,6 +183,7 @@ export const translations = {
     ...inboundTranslations.ru,
     ...warehouseTodayTranslations.ru,
     ...fulfillmentTranslations.ru,
+    ...returnsTranslations.ru,
     ...wholesalerGateTranslations.ru,
     ...wholesalerPanelTranslations.ru,
     ...wholesalerProductsTranslations.ru,
@@ -255,6 +258,7 @@ export const translations = {
     ...inboundTranslations.en,
     ...warehouseTodayTranslations.en,
     ...fulfillmentTranslations.en,
+    ...returnsTranslations.en,
     ...wholesalerGateTranslations.en,
     ...wholesalerPanelTranslations.en,
     ...wholesalerProductsTranslations.en,

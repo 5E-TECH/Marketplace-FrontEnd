@@ -180,8 +180,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/warehouse/stock', load: () => import('../../pages/WarehouseStockPage/WarehouseStockPage'), roles: ['WAREHOUSE'], label: 'nav.stock', navIcon: <Warehouse />, railLabel: 'rail.stock' },
   { path: '/warehouse/picking', load: () => import('../../pages/WarehousePickingPage/WarehousePickingPage'), roles: ['WAREHOUSE'], label: 'nav.pickPack', navIcon: <PackageCheck />, railLabel: 'rail.pick' },
   { path: '/warehouse/handover', load: () => import('../../pages/WarehouseHandoverPage/WarehouseHandoverPage'), roles: ['WAREHOUSE'], label: 'nav.handover', navIcon: <Truck />, railLabel: 'rail.handover' },
-  { path: '/warehouse/returns', load: pending, roles: ['WAREHOUSE'], label: 'nav.returnsSorting', navIcon: <Undo2 />, railLabel: 'rail.returns' },
-  { path: '/warehouse/wholesaler-handover', load: pending, roles: ['WAREHOUSE'], label: 'nav.toWholesaler', navIcon: <Building2 />, railLabel: 'rail.toWholesaler' },
+  { path: '/warehouse/returns', load: () => import('../../pages/WarehouseReturnsPage/WarehouseReturnsPage'), roles: ['WAREHOUSE'], label: 'nav.returnsSorting', navIcon: <Undo2 />, railLabel: 'rail.returns' },
+  { path: '/warehouse/wholesaler-handover', load: () => import('../../pages/WarehouseWholesalerPage/WarehouseWholesalerPage'), roles: ['WAREHOUSE'], label: 'nav.toWholesaler', navIcon: <Building2 />, railLabel: 'rail.toWholesaler' },
 
   // ── Moliya (2.7) ───────────────────────────────────────────────────────────
   { path: '/finance', load: () => import('../../pages/FinanceReconciliationPage/FinanceReconciliationPage'), roles: ['FINANCE'], label: 'nav.elchiReconciliation', navIcon: <ArrowLeftRight /> },
@@ -213,9 +213,9 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/admin/leads', load: leads, roles: ADMIN_ROLES, label: 'nav.leads', navIcon: <Inbox />, navGroup: 'navGroup.work' },
   // Lid kartasi — FE-26 (admin-lid-karta).
   { path: '/admin/leads/:leadId', load: lead, roles: ADMIN_ROLES, label: 'nav.leads', section: '/admin/leads' },
-  // Buyurtmalar ro'yxati — FE-26 (admin-buyurtmalar); «Rad va qaytarishlar» bo'limi — keyingi qism.
+  // Buyurtmalar ro'yxati — FE-26 (admin-buyurtmalar); «Rad va qaytarishlar» — FE-18 (admin-qaytarishlar).
   { path: '/admin/orders', load: orders, roles: ADMIN_ROLES, label: 'nav.orders', navIcon: <ShoppingBag />, navGroup: 'navGroup.work' },
-  { path: '/admin/orders/returns', load: pending, roles: ADMIN_ROLES, label: 'nav.orders', section: '/admin/orders' },
+  { path: '/admin/orders/returns', load: () => import('../../pages/AdminReturnsPage/AdminReturnsPage'), roles: ADMIN_ROLES, label: 'nav.orders', section: '/admin/orders' },
   // Buyurtma kartasi — FE-26 (admin-buyurtma-karta).
   { path: '/admin/orders/:orderId', load: order, roles: ADMIN_ROLES, label: 'nav.orders', section: '/admin/orders' },
   { path: '/admin/products', load: () => import('../../pages/AdminProductsPage/AdminProductsPage'), roles: ADMIN_ROLES, label: 'nav.products', navIcon: <Package />, navGroup: 'navGroup.catalog' },

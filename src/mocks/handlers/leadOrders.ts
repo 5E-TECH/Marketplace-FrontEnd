@@ -16,6 +16,9 @@ import { mockOfferOf, mockOperatorLeads, mockOperatorState, mockOwnedByMe, mockQ
  * FE-26: admin va nazoratchi — lidlar, buyurtmalar, bekor qilish (BE-13/BE-18/BE-35/BE-42) + taklif maydonlari.
  * Lidlar — operator mock store'idagilar (operator ish joyi bilan bir xil) + tarixiy lidlar va buyurtmalar lidlari.
  */
+
+/** BE-44: qaytarish oynasi (backend `RETURN_WINDOW_DAYS`, sukut 10). */
+const RETURN_WINDOW_DAYS = 10;
 const MINUTE = 60_000;
 const ago = (minutes: number) => new Date(Date.now() - minutes * MINUTE).toISOString();
 const ADMIN = ['ADMIN', 'SUPERADMIN'];
@@ -578,6 +581,10 @@ export const leadOrdersHandlers = [
     if (!body.reason) return fieldError('reason', 'Sabab majburiy');
     if (body.reason === 'OTHER' && !body.comment?.trim()) return fieldError('comment', '«Boshqa» sababida izoh majburiy');
     if (order.status !== 'DELIVERED') return fail(409, 'INVALID_STATE', 'Faqat «Yetkazildi» buyurtma');
+    // BE-44 (EQ-10): birinchi «Yetkazildi» dan RETURN_WINDOW_DAYS (10) kun o'tgan bo'lsa — 400.
+    const deliveredAt = order.history.filter((entry) => entry.toStatus === 'DELIVERED' && entry.accepted && entry.fromStatus !== 'RETURN_REQUESTED').map((entry) => Date.parse(entry.createdAt)).sort((a, b) => a - b)[0];
+    if (deliveredAt === undefined) return fail(400, 'BAD_REQUEST', 'Yetkazilgan vaqti topilmadi');
+    if (Date.now() > deliveredAt + RETURN_WINDOW_DAYS * 24 * 60 * 60 * 1000) return fail(400, 'BAD_REQUEST', `Qaytarish muddati (${RETURN_WINDOW_DAYS} kun) o‘tgan`);
     const at = new Date().toISOString();
     order.history.push({ fromStatus: 'DELIVERED', toStatus: 'RETURN_REQUESTED', accepted: true, actorType: 'USER', actorId: null, actorRole: user.role, reason: body.comment ?? body.reason, createdAt: at, actorName: shortName(user.name), note: null });
     order.status = 'RETURN_REQUESTED';

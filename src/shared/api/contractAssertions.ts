@@ -21,6 +21,7 @@ import type { components } from '../../generated/api-types';
 import type { Category } from '../../features/categories/model/categoryTypes';
 import type { AuthUser, UpdateAuthProfilePayload } from '../../features/auth/model/authTypes';
 import type { ElchiCheckItem, RemittanceDay, RemittanceItem } from '../../features/financeReconciliation/model/reconciliationTypes';
+import type { GradeInput, ReturnInspection } from '../../features/returns/model/returnTypes';
 
 type Schemas = components['schemas'];
 
@@ -72,6 +73,12 @@ type CategoryDerived = 'isBad' | 'expiryTracked';
 type RemittanceDayProposed = 'transferAt' | 'systemCollected' | 'systemElchiFee' | 'systemRefusalFee' | 'partialCount' | 'partialRemaining' | 'lateCount' | 'lateAmount' | 'releasedCount';
 type RemittanceItemProposed = 'productName' | 'deliveryMode' | 'finishedAt' | 'systemCollected' | 'systemElchiFee' | 'systemRefusalFee' | 'weightGrams' | 'lateDays';
 
+/**
+ * FE-18 taklifi (docs/api-taklif/fe-18-ombor-qaytganlar.md, §3.1): saralash natijasida brak akti raqami va saralagan
+ * omborchi ismi — kelmasa `BA-<ID>` va joriy foydalanuvchi.
+ */
+type ReturnInspectionProposed = 'defectAct' | 'inspectedByName';
+
 // prettier-ignore
 type _Category  = Check<ExpectNoDrift<Category,       Schemas['CategoryTreeDto'], CategoryDerived>>;
 // prettier-ignore
@@ -85,6 +92,11 @@ type _RemittanceDay = Check<ExpectNoDrift<RemittanceDay, Schemas['RemittanceDayD
 type _RemittanceItem = Check<ExpectNoDrift<RemittanceItem, Schemas['RemittanceItemDto'], RemittanceItemProposed>>;
 // prettier-ignore
 type _ElchiCheckItem = Check<ExpectNoDrift<ElchiCheckItem, Schemas['ElchiCheckItemDto'], 'productName'>>;
+// So'rov tanasi: `orderId` — yo'l parametri (`/warehouse/returns/{orderId}/grade`), tanada yuborilmaydi.
+// prettier-ignore
+type _GradeReturn = Check<ExpectNoDrift<GradeInput, Schemas['GradeReturnDto'], 'orderId'>>;
+// prettier-ignore
+type _ReturnInspection = Check<ExpectNoDrift<ReturnInspection, Schemas['ReturnInspectionDto'], ReturnInspectionProposed>>;
 
 /**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
@@ -98,4 +110,6 @@ export type ContractGuarded = [
   _RemittanceDay,
   _RemittanceItem,
   _ElchiCheckItem,
+  _GradeReturn,
+  _ReturnInspection,
 ];
