@@ -329,3 +329,57 @@
   .breakdown > div { flex-direction: column; }
   .breakdown > div > span:last-child { align-items: flex-start; text-align: left; }
 }
+
+/* ── Postback va piksellar (FE-28) ── */
+.pbRow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.pbUrl { flex: 1 1 380px; min-width: 0; }
+.pbTest { padding-top: 24px; }
+.pbNote { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+.pbJournal {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 2px;
+  color: var(--color-action);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  text-decoration: none;
+}
+
+.pbJournal > svg { flex: none; width: 16px; height: 16px; }
+.pbJournal:hover { color: var(--color-action-hover); }
+.pbDivider { height: 1px; margin: 4px 0; background: var(--color-border); }
+.secretField { max-width: 360px; }
+.secretField:has([role='group']) { max-width: none; }
+.testLine { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0; color: var(--color-warning); font-size: 12px; font-weight: 600; line-height: 16px; }
+.testLine[data-ok] { color: var(--color-success); }
+.testLine > svg { flex: 0 0 14px; width: 14px; height: 14px; margin-top: 1px; }
+.lockWrap { position: relative; }
+.lockWrap > .input { padding-right: 44px; }
+.lockWrap > svg { position: absolute; top: 13px; right: 14px; width: 18px; height: 18px; color: var(--color-text-secondary); pointer-events: none; }
+.savedRow { display: flex; gap: 8px; }
+
+.savedBox {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  background: var(--color-sunken);
+}
+
+.savedBox > svg { flex: none; width: 18px; height: 18px; color: var(--color-text-secondary); }
+.savedDots { font-size: 15px; letter-spacing: 0.12em; line-height: 22px; }
+.savedMeta { margin-left: auto; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; white-space: nowrap; }
+
+/* Telefon: «Sinov postback» maydon ostida; jurnal havolasining bosish maydoni 44px. */
+@container content (max-width: 575px) {
+  .pbTest { padding-top: 0; }
+  .pbJournal { min-height: 44px; margin: -13px 0; }
+}

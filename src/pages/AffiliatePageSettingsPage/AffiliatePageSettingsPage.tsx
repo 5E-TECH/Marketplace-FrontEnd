@@ -5,6 +5,7 @@ import { useParams } from 'react-router-dom';
 import { useAffiliateStreamsQuery } from '../../features/affiliate/api/affiliateApi';
 import { useAffiliateOfferQuery, useAllAffiliateOffersQuery, useUpdateStreamMutation, type AffiliateStream } from '../../features/affiliate/api/offersApi';
 import { feeAt, priceIssue } from '../../features/affiliate/lib/offerMath';
+import { withoutFieldName } from '../../features/affiliateIntegrations/lib/integrations';
 import type { StreamTemplate } from '../../features/affiliate/model/offerTypes';
 import { AdRulesDialog } from '../../features/affiliate/ui/AdRules';
 import { CopyLinkButton, StreamLinkBox } from '../../features/affiliate/ui/StreamLink';
@@ -15,15 +16,17 @@ import { useTranslation } from '../../shared/i18n/useTranslation';
 import { tashkentClock, tashkentDateTime } from '../../shared/lib/tashkentTime';
 import { useLeaveGuard } from '../../shared/lib/useLeaveGuard';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
+import { getApiErrorMessage } from '../../shared/api/apiError';
 import { DialogCancel, DialogPrimary, Dialog } from '../../shared/ui/Dialog/Dialog';
 import { LoadError } from '../../shared/ui/LoadError/LoadError';
 import { formatMoney, formatMoneyNbsp } from '../../shared/ui/MoneyText/formatMoney';
 import { PageActionBar } from '../../shared/ui/PageActionBar/PageActionBar';
 import { StatusBadge } from '../../shared/ui/StatusBadge/StatusBadge';
 import { ChangesCard } from './components/ChangesCard';
+import { PostbackPixelsCard } from './components/PostbackPixelsCard';
 import { PriceCard } from './components/PriceCard';
 import { pricedOffer, type PricedOffer } from './model/pricedOffer';
-import { formOf, formPatch, linkWithSubs, pixelErrors, SUB_KEYS, type StreamForm } from './model/streamForm';
+import { formOf, formPatch, linkWithSubs, pixelErrors, postbackUrlError, SUB_KEYS, type StreamForm } from './model/streamForm';
 import styles from './AffiliatePageSettingsPage.module.css';
 
 const TEMPLATES: readonly { value: StreamTemplate; icon: typeof ImageIcon; hint: TranslationKey }[] = [
@@ -33,8 +36,8 @@ const TEMPLATES: readonly { value: StreamTemplate; icon: typeof ImageIcon; hint:
 
 /**
  * «Sahifani sozlash» (FE-05, SOT-3; sotuvchi-sahifa-sozlash): shablon, narx (+ustama chegarasigacha),
- * sub1–sub5 va Meta / TikTok piksel. Postback URL, siri va CAPI tokeni — FE-28 (karta TC6). Platforma
- * to'xtatgan sahifa — faqat o'qish uchun.
+ * sub1–sub5 va «Postback va piksellar» (FE-28: postback manzili, siri, Meta / TikTok piksel va CAPI tokeni).
+ * Platforma to'xtatgan sahifa — faqat o'qish uchun.
  */
 export default function AffiliatePageSettingsPage() {
   const { t } = useTranslation();
@@ -64,16 +67,22 @@ function StreamSettings({ stream, offer }: { stream: AffiliateStream; offer: Pri
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [preview, setPreview] = useState<StreamTemplate | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [urlServerError, setUrlServerError] = useState<string | null>(null);
+  const [replacing, setReplacing] = useState({ secret: false, token: false });
   const ids = useId();
   const readOnly = stream.status === 'STOPPED';
   const patch = formPatch(stream, form);
   const dirty = !readOnly && Object.keys(patch).length > 0;
   const pixels = pixelErrors(form);
+  const urlFormatError = postbackUrlError(form);
   const priceBad = form.price === null || priceIssue(offer, form.price) !== null;
-  const invalid = priceBad || pixels.meta || pixels.tiktok;
+  const invalid = priceBad || pixels.meta || pixels.tiktok || urlFormatError;
   const guard = useLeaveGuard(dirty);
   const sum = (value: number) => t('affiliateHome.sum', { amount: formatMoney(value) });
-  const set = (next: Partial<StreamForm>) => setForm((current) => ({ ...current, ...next }));
+  const set = (next: Partial<StreamForm>) => {
+    if (next.postbackUrl !== undefined) setUrlServerError(null);
+    setForm((current) => ({ ...current, ...next }));
+  };
 
   const save = (after?: () => void) =>
     update.mutate(
@@ -81,6 +90,7 @@ function StreamSettings({ stream, offer }: { stream: AffiliateStream; offer: Pri
       {
         onSuccess: (saved) => {
           setForm(formOf(saved));
+          setReplacing({ secret: false, token: false });
           setSavedAt(Date.now());
           notification.success({
             title: t('settings.savedToast'),
@@ -90,9 +100,18 @@ function StreamSettings({ stream, offer }: { stream: AffiliateStream; offer: Pri
           });
           after?.();
         },
+        // BE-14: ichki manzil — `message: ['postbackUrl Ichki/xususiy …']`; matn maydon ostida (karta TC2).
+        onError: (error) => {
+          const raw = getApiErrorMessage(error);
+          if (raw.startsWith('postbackUrl ')) setUrlServerError(withoutFieldName(raw, 'postbackUrl'));
+        },
       },
     );
-  const reset = () => setForm(formOf(stream));
+  const reset = () => {
+    setForm(formOf(stream));
+    setReplacing({ secret: false, token: false });
+    setUrlServerError(null);
+  };
 
   const subtitle = savedAt
     ? t('settings.savedAt', { product: stream.productName, time: tashkentClock(savedAt) })
@@ -125,17 +144,19 @@ function StreamSettings({ stream, offer }: { stream: AffiliateStream; offer: Pri
         <StreamReadyPanel stream={stream} variant="settings" fee={feeAt(offer, stream.salePrice)} deliveryFee={offer.centerDeliveryFee} subtitle={subtitle} />
       )}
 
-      {update.isError ? (
+      {update.isError && (urlServerError || !getApiErrorMessage(update.error).startsWith('postbackUrl ')) ? (
         <div className={styles.saveError} role="alert">
           <CircleX aria-hidden />
           <span>
             <strong>{t('settings.saveFailed')}</strong>
-            <span>{t('settings.saveFailedText')}</span>
+            <span>{urlServerError ?? t('settings.saveFailedText')}</span>
           </span>
-          <button type="button" className={styles.bannerAction} onClick={() => save()}>
-            {t('loadError.retry')}
-            <RefreshCw aria-hidden />
-          </button>
+          {urlServerError ? null : (
+            <button type="button" className={styles.bannerAction} onClick={() => save()}>
+              {t('loadError.retry')}
+              <RefreshCw aria-hidden />
+            </button>
+          )}
         </div>
       ) : null}
 
@@ -204,43 +225,17 @@ function StreamSettings({ stream, offer }: { stream: AffiliateStream; offer: Pri
             </div>
           </section>
 
-          <section className={styles.card} aria-labelledby={`${ids}-px`}>
-            <div className={styles.cardHead}>
-              <h2 id={`${ids}-px`}>{t('settings.pixels')}</h2>
-              <span>{t('settings.pixelsHint')}</span>
-            </div>
-            <div className={styles.pixels}>
-              <div>
-                <label htmlFor={`${ids}-meta`} className={styles.fieldLabel}>{t('settings.metaPixel')}</label>
-                <input
-                  id={`${ids}-meta`}
-                  className={styles.input}
-                  inputMode="numeric"
-                  placeholder={t('settings.notSet')}
-                  maxLength={64}
-                  value={form.metaPixelId}
-                  disabled={readOnly}
-                  aria-invalid={pixels.meta || undefined}
-                  onChange={(event) => set({ metaPixelId: event.target.value })}
-                />
-                <p className={pixels.meta ? styles.fieldError : styles.fieldHint}>{t(pixels.meta ? 'settings.metaPixelError' : 'settings.metaPixelHint')}</p>
-              </div>
-              <div>
-                <label htmlFor={`${ids}-tiktok`} className={styles.fieldLabel}>{t('settings.tiktokPixel')}</label>
-                <input
-                  id={`${ids}-tiktok`}
-                  className={styles.input}
-                  placeholder={t('settings.notSet')}
-                  maxLength={64}
-                  value={form.tiktokPixelId}
-                  disabled={readOnly}
-                  aria-invalid={pixels.tiktok || undefined}
-                  onChange={(event) => set({ tiktokPixelId: event.target.value })}
-                />
-                <p className={pixels.tiktok ? styles.fieldError : styles.fieldHint}>{t(pixels.tiktok ? 'settings.tiktokPixelError' : 'settings.tiktokPixelHint')}</p>
-              </div>
-            </div>
-          </section>
+          <PostbackPixelsCard
+            stream={stream}
+            form={form}
+            set={set}
+            readOnly={readOnly}
+            pixels={pixels}
+            urlFormatError={urlFormatError}
+            urlServerError={urlServerError}
+            replacing={replacing}
+            onReplace={(what) => setReplacing((current) => ({ ...current, [what]: true }))}
+          />
         </div>
 
         <ChangesCard
@@ -312,7 +307,7 @@ function StreamSettings({ stream, offer }: { stream: AffiliateStream; offer: Pri
   );
 }
 
-/** Saqlanmagan o'zgarishlar qisqacha: «Narx: 262 000 → 287 000 so‘m · haqingiz 65 000 → 86 250», shablon, sub, piksel. */
+/** Saqlanmagan o'zgarishlar qisqacha: «Narx: 262 000 → 287 000 so‘m · haqingiz 65 000 → 86 250», shablon, sub, postback va piksellar. */
 function changeSummary(t: ReturnType<typeof useTranslation>['t'], stream: AffiliateStream, form: StreamForm, offer: PricedOffer): string {
   const patch = formPatch(stream, form);
   const parts: string[] = [];
@@ -326,6 +321,6 @@ function changeSummary(t: ReturnType<typeof useTranslation>['t'], stream: Affili
   }
   if (patch.template) parts.push(t('settings.leaveTemplate', { template: t(`streams.template.${patch.template}` as TranslationKey) }));
   if (SUB_KEYS.some((key) => patch[key] !== undefined)) parts.push(t('settings.subs'));
-  if (patch.metaPixelId !== undefined || patch.tiktokPixelId !== undefined) parts.push(t('settings.pixels'));
+  if (['metaPixelId', 'tiktokPixelId', 'postbackUrl', 'postbackSecret', 'capiToken'].some((key) => patch[key as keyof typeof patch] !== undefined)) parts.push(t('pb.settings.title'));
   return parts.join(' · ');
 }

@@ -21,6 +21,7 @@ import type { components } from '../../generated/api-types';
 import type { Category } from '../../features/categories/model/categoryTypes';
 import type { AuthUser, UpdateAuthProfilePayload } from '../../features/auth/model/authTypes';
 import type { ElchiCheckItem, RemittanceDay, RemittanceItem } from '../../features/financeReconciliation/model/reconciliationTypes';
+import type { ApiKey, IntegrationStream, JournalRow } from '../../features/affiliateIntegrations/model/integrationTypes';
 
 type Schemas = components['schemas'];
 
@@ -72,6 +73,16 @@ type CategoryDerived = 'isBad' | 'expiryTracked';
 type RemittanceDayProposed = 'transferAt' | 'systemCollected' | 'systemElchiFee' | 'systemRefusalFee' | 'partialCount' | 'partialRemaining' | 'lateCount' | 'lateAmount' | 'releasedCount';
 type RemittanceItemProposed = 'productName' | 'deliveryMode' | 'finishedAt' | 'systemCollected' | 'systemElchiFee' | 'systemRefusalFee' | 'weightGrams' | 'lateDays';
 
+/**
+ * FE-28: jurnal qatori postback va CAPI uchun bitta tip — `kind` frontendda qo'yiladi; postback qatorida CAPI maydonlari
+ * (`lastError`, `value`) yo'q, `null` bo'ladi. Taklif (docs/api-taklif/fe-28-postback-api.md): kalit nomi, oxirgi 4
+ * belgisi va cheklov sanog'i (§6), sir va token saqlangan sana (§7) — kelmasa ko'rsatilmaydi.
+ */
+type JournalDerived = 'kind';
+type PostbackOnlyMissing = JournalDerived | 'lastError' | 'value';
+type ApiKeyProposed = 'name' | 'last4' | 'throttledToday' | 'lastThrottledAt';
+type IntegrationStreamProposed = 'postbackSecretSetAt' | 'capiTokenSetAt';
+
 // prettier-ignore
 type _Category  = Check<ExpectNoDrift<Category,       Schemas['CategoryTreeDto'], CategoryDerived>>;
 // prettier-ignore
@@ -85,6 +96,14 @@ type _RemittanceDay = Check<ExpectNoDrift<RemittanceDay, Schemas['RemittanceDayD
 type _RemittanceItem = Check<ExpectNoDrift<RemittanceItem, Schemas['RemittanceItemDto'], RemittanceItemProposed>>;
 // prettier-ignore
 type _ElchiCheckItem = Check<ExpectNoDrift<ElchiCheckItem, Schemas['ElchiCheckItemDto'], 'productName'>>;
+// prettier-ignore
+type _PostbackRow = Check<ExpectNoDrift<JournalRow, Schemas['AffiliatePostbackDto'], PostbackOnlyMissing>>;
+// prettier-ignore
+type _CapiRow = Check<ExpectNoDrift<JournalRow, Schemas['AffiliateCapiDeliveryDto'], JournalDerived>>;
+// prettier-ignore
+type _ApiKey = Check<ExpectNoDrift<ApiKey, Schemas['AffiliateApiKeyDto'], ApiKeyProposed>>;
+// prettier-ignore
+type _IntegrationStream = Check<ExpectNoDrift<IntegrationStream, Schemas['AffiliateStreamDto'], IntegrationStreamProposed>>;
 
 /**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
@@ -98,4 +117,8 @@ export type ContractGuarded = [
   _RemittanceDay,
   _RemittanceItem,
   _ElchiCheckItem,
+  _PostbackRow,
+  _CapiRow,
+  _ApiKey,
+  _IntegrationStream,
 ];

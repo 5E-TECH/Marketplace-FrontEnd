@@ -1,16 +1,23 @@
 import type { AffiliateStream, StreamPatch } from '../../../features/affiliate/api/offersApi';
 import type { StreamTemplate } from '../../../features/affiliate/model/offerTypes';
+import { isPostbackUrlFormat } from '../../../features/affiliateIntegrations/lib/integrations';
 
 export const SUB_KEYS = ['sub1', 'sub2', 'sub3', 'sub4', 'sub5'] as const;
 export type SubKey = (typeof SUB_KEYS)[number];
 
-/** «Sahifani sozlash» formasi (FE-05: shablon, narx, sub1–sub5, Meta va TikTok piksel). Postback — FE-28. */
+/**
+ * «Sahifani sozlash» formasi (FE-05: shablon, narx, sub1–sub5, Meta va TikTok piksel; FE-28: postback manzili, siri
+ * va Meta CAPI tokeni). Sir va token faqat yoziladi: formada bo'sh — «o'zgarmaydi», yozilgani saqlashda yuboriladi.
+ */
 export interface StreamForm {
   template: StreamTemplate;
   price: number | null;
   subs: Record<SubKey, string>;
   metaPixelId: string;
   tiktokPixelId: string;
+  postbackUrl: string;
+  postbackSecret: string;
+  capiToken: string;
 }
 
 export const formOf = (stream: AffiliateStream): StreamForm => ({
@@ -19,9 +26,15 @@ export const formOf = (stream: AffiliateStream): StreamForm => ({
   subs: { sub1: stream.sub1 ?? '', sub2: stream.sub2 ?? '', sub3: stream.sub3 ?? '', sub4: stream.sub4 ?? '', sub5: stream.sub5 ?? '' },
   metaPixelId: stream.metaPixelId ?? '',
   tiktokPixelId: stream.tiktokPixelId ?? '',
+  postbackUrl: stream.postbackUrl ?? '',
+  postbackSecret: '',
+  capiToken: '',
 });
 
-/** Faqat o'zgargan maydonlar (bo'sh satr — o'chirish, backend shunday qabul qiladi). */
+/**
+ * Faqat o'zgargan maydonlar (bo'sh satr — o'chirish, backend shunday qabul qiladi). Postback manzili o'chirilsa —
+ * `null`: bo'sh satrni backend `@IsUrl` rad etadi. Sir va token faqat yozilgan bo'lsa yuboriladi.
+ */
 export function formPatch(stream: AffiliateStream, form: StreamForm): StreamPatch {
   const base = formOf(stream);
   const patch: StreamPatch = {};
@@ -30,7 +43,17 @@ export function formPatch(stream: AffiliateStream, form: StreamForm): StreamPatc
   for (const key of SUB_KEYS) if (form.subs[key].trim() !== base.subs[key]) patch[key] = form.subs[key].trim();
   if (form.metaPixelId.trim() !== base.metaPixelId) patch.metaPixelId = form.metaPixelId.trim();
   if (form.tiktokPixelId.trim() !== base.tiktokPixelId) patch.tiktokPixelId = form.tiktokPixelId.trim();
+  const url = form.postbackUrl.trim();
+  if (url !== base.postbackUrl) patch.postbackUrl = url || null;
+  if (form.postbackSecret.trim()) patch.postbackSecret = form.postbackSecret.trim();
+  if (form.capiToken.trim()) patch.capiToken = form.capiToken.trim();
   return patch;
+}
+
+/** Postback manzili formati (http/https va host). Ichki manzilni (SSRF) backend rad etadi — uning matni ko'rsatiladi. */
+export function postbackUrlError(form: StreamForm): boolean {
+  const url = form.postbackUrl.trim();
+  return url !== '' && !isPostbackUrlFormat(url);
 }
 
 /** Piksel formati — backend bilan bir xil: Meta faqat raqam, TikTok lotin harf va raqam. */

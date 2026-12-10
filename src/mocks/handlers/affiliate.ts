@@ -5,8 +5,9 @@ import { addDays, API, fail, ok, pageOf, seeded, tashkentDate } from '../utils';
 import type { OfferSort } from '../../features/affiliate/model/offerTypes';
 import type { OrderStatus } from '../../features/orders/model/orderTypes';
 import { sellerOffers } from '../catalog';
+import { SECOND_SELLER_ID } from '../fixtures/integrations';
 import { EMPTY_ZIP, offerDetail, offerListItem, type MockOffer } from '../fixtures/offers';
-import { isNewMockAccount } from '../fixtures/users';
+import { isNewMockAccount, type MockAccount } from '../fixtures/users';
 import { currentMockUser } from './auth';
 
 type Schemas = components['schemas'];
@@ -136,6 +137,43 @@ const OFFER_SORT: Record<OfferSort, (a: MockOffer, b: MockOffer) => number> = {
 const CODE_ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';
 const newStreamCode = () => Array.from({ length: 6 }, () => CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)]).join('');
 
+/**
+ * Sotuvchining o'z sahifalari: backend sotuvchini tokendan oladi. Ikkinchi sotuvchi (U-0010) — alohida ro'yxat (FE-28
+ * TC6), dev'da yangi ro'yxatdan o'tgan — bo'sh. Qaytgan massivga yozilsa, bazada saqlanadi.
+ */
+export function streamsOf(user: MockAccount | null): Schemas['AffiliateStreamDto'][] {
+  if (!user || isNewMockAccount(user)) return [];
+  return user.id === SECOND_SELLER_ID ? db.otherStreams : db.streams;
+}
+
+/** Taklif (fe-28 §7): sir va token qachon saqlangan — «saqlangan · 07.01.2027». */
+function withSecretDates(stream: Schemas['AffiliateStreamDto']) {
+  const secrets = db.streamSecrets[stream.id];
+  return {
+    ...stream,
+    postbackSecretSetAt: stream.hasPostbackSecret ? secrets?.postbackSecretSetAt ?? null : null,
+    capiTokenSetAt: stream.hasCapiToken ? secrets?.capiTokenSetAt ?? null : null,
+  };
+}
+
+/** BE-14 `assertSafeUrl` + DNS: ichki manzil yoki ichki IP ga ochiladigan domen — rad (xabar maydon nomi bilan). */
+const PRIVATE_HOST = /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.0\.0\.0|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?$|\[?f[cd][0-9a-f]{2}:)/i;
+function postbackUrlProblem(raw: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return 'postbackUrl must be a URL address';
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return 'postbackUrl must be a URL address';
+  const host = url.hostname;
+  // class-validator `IsUrl` (require_tld): «localhost» kabi nuqtasiz domen — URL emas; IP manzil — o'tadi.
+  if (!host.includes('.') && !host.startsWith('[')) return 'postbackUrl must be a URL address';
+  if (PRIVATE_HOST.test(host) || host.endsWith('.internal') || host.endsWith('.local')) return "postbackUrl Ichki/xususiy manzilga so'rov taqiqlangan (SSRF)";
+  if (host.endsWith('.invalid')) return 'postbackUrl Domen topilmadi';
+  return null;
+}
+
 const emptyCounts = { clicks: 0, leads: 0, validLeads: 0, confirmed: 0, delivered: 0, refused: 0, incomeHold: 0, incomeAvailable: 0 };
 
 export const affiliateHandlers = [
@@ -229,8 +267,7 @@ export const affiliateHandlers = [
   http.get(`${API}/affiliate/streams`, ({ request, cookies }) => {
     const denied = guard(request, cookies);
     if (denied) return denied;
-    const fresh = isNewMockAccount(currentMockUser(request, cookies) ?? { phone: '' });
-    const page: Schemas['AffiliateStreamsPageDto'] = pageOf(fresh ? [] : db.streams, new URL(request.url));
+    const page: Schemas['AffiliateStreamsPageDto'] = pageOf(streamsOf(currentMockUser(request, cookies)).map(withSecretDates), new URL(request.url));
     return ok(page);
   }),
 
@@ -249,7 +286,7 @@ export const affiliateHandlers = [
       sub1: null, sub2: null, sub3: null, sub4: null, sub5: null, metaPixelId: null, tiktokPixelId: null, postbackUrl: null,
       hasPostbackSecret: false, hasCapiToken: false, clicks: 0, leads: 0, sales: null, createdAt: new Date().toISOString(),
     };
-    db.streams.unshift(stream);
+    (streamsOf(currentMockUser(request, cookies)) === db.otherStreams ? db.otherStreams : db.streams).unshift(stream);
     return ok(stream, 201);
   }),
 
@@ -257,9 +294,9 @@ export const affiliateHandlers = [
   http.patch(`${API}/affiliate/streams/:id`, async ({ request, cookies, params }) => {
     const denied = guard(request, cookies);
     if (denied) return denied;
-    const stream = db.streams.find((item) => item.id === params.id);
+    const stream = streamsOf(currentMockUser(request, cookies)).find((item) => item.id === params.id);
     if (!stream) return fail(404, 'NOT_FOUND', 'Sahifa bu sotuvchiniki emas');
-    const patch = (await request.json().catch(() => ({}))) as Partial<Schemas['UpdateAffiliateStreamDto']>;
+    const patch = (await request.json().catch(() => ({}))) as Omit<Partial<Schemas['UpdateAffiliateStreamDto']>, 'postbackUrl'> & { postbackUrl?: string | null };
     const offer = db.offers.find((item) => item.productId === stream.productId);
     if (patch.salePrice !== undefined) {
       if (!offer) return fail(409, 'CONFLICT', 'Offer narxi tasdiqlanmagan');
@@ -270,12 +307,33 @@ export const affiliateHandlers = [
     if (patch.metaPixelId !== undefined && !/^\d{0,64}$/.test(patch.metaPixelId)) return fail(400, 'VALIDATION_ERROR', 'metaPixelId faqat raqamlardan iborat bo‘ladi');
     if (patch.tiktokPixelId !== undefined && !/^[A-Za-z0-9]{0,64}$/.test(patch.tiktokPixelId)) return fail(400, 'VALIDATION_ERROR', 'tiktokPixelId faqat lotin harflari va raqamlardan iborat bo‘ladi');
     if (SUB_KEYS.some((key) => (patch[key]?.length ?? 0) > 255)) return fail(400, 'VALIDATION_ERROR', 'sub 255 belgidan oshmasin');
+    // FE-28 (BE-14): `@IsUrl` — bo'sh satr ham rad; `null` — manzilni o'chirish. Ichki manzil — `message: ['postbackUrl …']`.
+    if (patch.postbackUrl !== undefined && patch.postbackUrl !== null) {
+      const problem = postbackUrlProblem(patch.postbackUrl);
+      if (problem) return fail(400, 'VALIDATION_ERROR', problem, undefined, { message: [problem], details: [{ field: 'postbackUrl', error: problem }] });
+    }
+    if ((patch.postbackSecret?.length ?? 0) > 255) return fail(400, 'VALIDATION_ERROR', 'postbackSecret must be shorter than or equal to 255 characters');
+    if ((patch.capiToken?.length ?? 0) > 512) return fail(400, 'VALIDATION_ERROR', 'capiToken must be shorter than or equal to 512 characters');
     if (patch.template) stream.template = patch.template;
     if (patch.salePrice !== undefined) stream.salePrice = patch.salePrice;
     for (const key of SUB_KEYS) if (patch[key] !== undefined) stream[key] = patch[key] || null;
     if (patch.metaPixelId !== undefined) stream.metaPixelId = patch.metaPixelId || null;
     if (patch.tiktokPixelId !== undefined) stream.tiktokPixelId = patch.tiktokPixelId || null;
-    return ok(stream);
+    if (patch.postbackUrl !== undefined) stream.postbackUrl = patch.postbackUrl || null;
+    // Sir va token faqat yoziladi: bo'sh — o'chirish; javobda faqat `has*` bayrog'i.
+    const secrets = (db.streamSecrets[stream.id] ??= { postbackSecret: null, postbackSecretSetAt: null, capiToken: null, capiTokenSetAt: null });
+    const now = new Date().toISOString();
+    if (patch.postbackSecret !== undefined) {
+      secrets.postbackSecret = patch.postbackSecret || null;
+      secrets.postbackSecretSetAt = patch.postbackSecret ? now : null;
+      stream.hasPostbackSecret = Boolean(patch.postbackSecret);
+    }
+    if (patch.capiToken !== undefined) {
+      secrets.capiToken = patch.capiToken || null;
+      secrets.capiTokenSetAt = patch.capiToken ? now : null;
+      stream.hasCapiToken = Boolean(patch.capiToken);
+    }
+    return ok(withSecretDates(stream));
   }),
 
   // Ochiq: sotuvchi sahifasi (SF-01 landing shu javob bilan chiziladi) — narx va piksel sahifa sozlamasidan.

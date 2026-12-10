@@ -6,9 +6,11 @@ import { mockTwoFactor } from './fixtures/twoFactor';
 import { mockFulfillment } from './fixtures/fulfillment';
 import { mockReconciliation } from './fixtures/financeReconciliation';
 import { mockInbound } from './fixtures/inbound';
+import { FIRST_STREAM_URL, mockApiKeys, mockCapiDeliveries, mockPostbacks, mockStreamSecrets, secondSellerStreams } from './fixtures/integrations';
 import { mockOffers } from './fixtures/offers';
 import { resetRegisteredMockAccounts } from './fixtures/users';
 import { resetMockFraud } from './handlers/fraud';
+import { resetMockIntegrations } from './handlers/affiliateIntegrations';
 import { resetMockFraudSettings } from './handlers/fraudSettings';
 import { resetMockOperator } from './handlers/operator';
 import { resetMockSupervisor } from './handlers/supervisor';
@@ -58,11 +60,11 @@ function streams(): Schemas['AffiliateStreamDto'][] {
     salePrice: stream.salePrice,
     status: 'ACTIVE',
     sub1: null, sub2: null, sub3: null, sub4: null, sub5: null,
-    metaPixelId: null,
+    metaPixelId: index === 0 ? '784512093361245' : null,
     tiktokPixelId: null,
-    postbackUrl: null,
-    hasPostbackSecret: false,
-    hasCapiToken: false,
+    postbackUrl: index === 0 ? FIRST_STREAM_URL : null,
+    hasPostbackSecret: index === 0,
+    hasCapiToken: index === 0,
     clicks: stream.clicks,
     leads: stream.leads,
     sales: stream.sales,
@@ -138,6 +140,13 @@ function createMockDb() {
     categoryPolicies: mockCategoryPolicies(),
     policyAudit: mockPolicyAudit(),
     streams: streams(),
+    // FE-28: ikkinchi sotuvchining (U-0010) sahifalari, postback / CAPI jurnali, sir va token, lid API kalitlari.
+    otherStreams: secondSellerStreams(),
+    postbacks: mockPostbacks(),
+    capiDeliveries: mockCapiDeliveries(),
+    streamSecrets: mockStreamSecrets(),
+    apiKeys: mockApiKeys(),
+    partnerIdempotency: new Map<string, string>(),
     operator: {
       state: 'OFFLINE' as Schemas['OperatorStateDto']['state'],
       maxBookings: 5,
@@ -176,4 +185,5 @@ export function resetMockDb(): void {
   resetMockOrders();
   resetMockFraudSettings();
   resetMockFraud();
+  resetMockIntegrations();
 }
