@@ -1,4 +1,5 @@
 import { ClockAlert } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { isRedNew, oldestNewLead, waitingMinutes } from '../../../features/supervisor/lib/queueView';
 import type { QueueLead } from '../../../features/supervisor/model/supervisorTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
@@ -17,14 +18,13 @@ interface OldestLeadProps {
   redTotal: number | null;
   now: number;
   onOpenLead: (id: string) => void;
-  onOpenRedList: () => void;
 }
 
 /**
  * «Eng eski yangi lid» kartasi (nazoratchi-navbat): necha daqiqa kutmoqda, navbatdagi o'rni, qizil izoh
  * («3 ta yangi lid 10 daqiqadan oshdi») va yangi lidlar kutish vaqti nuqtali chizig'i.
  */
-export function OldestLead({ queue, redTotal, now, onOpenLead, onOpenRedList }: OldestLeadProps) {
+export function OldestLead({ queue, redTotal, now, onOpenLead }: OldestLeadProps) {
   const { t } = useTranslation();
   const fresh = (queue ?? []).filter((lead) => lead.status === 'NEW');
   const oldest = queue ? oldestNewLead(queue) : null;
@@ -66,7 +66,7 @@ export function OldestLead({ queue, redTotal, now, onOpenLead, onOpenRedList }: 
             <div>
               <p className={styles.redTitle}>{t('nq.red.title', { count: red.length })}</p>
               <p className={styles.redText}>{t('nq.red.text', { ids: idsText, total: Math.max(redTotal ?? 0, red.length) })}</p>
-              <button type="button" className={styles.redLink} aria-haspopup="dialog" onClick={onOpenRedList}>{t('nq.red.open')}</button>
+              <Link to="/supervisor/red-list" className={styles.redLink}>{t('nq.red.open')}</Link>
             </div>
           </div>
         ) : null}

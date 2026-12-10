@@ -1,0 +1,52 @@
+/* Firibgarlik markazi bo'limlari (admin-firibgarlik, admin-ushlangan-haqlar): pill tablar; planshet va telefonda 44 va aylanadi. */
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  margin: 0;
+  padding: 0 8px 0 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab:not(:has(.count)) { padding-right: 16px; }
+.tab:hover:not([aria-selected='true']):not([aria-disabled='true']) { border-color: var(--color-border-hover); color: var(--color-text); }
+.tab[aria-selected='true'] { border-color: var(--color-action-soft); background: var(--color-action-soft); color: var(--color-action); }
+.tab[aria-disabled='true'] { cursor: default; }
+.tab:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 7px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--color-sunken);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tab[aria-selected='true'] .count { background: var(--color-surface); color: var(--color-action); }
+
+@container content (max-width: 1059.98px) {
+  .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tab { flex: none; height: 44px; }
+}

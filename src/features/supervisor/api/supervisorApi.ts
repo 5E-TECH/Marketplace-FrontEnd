@@ -2,7 +2,7 @@ import axios from 'axios';
 import { unwrapApiData } from '../../../shared/api/apiResponse';
 import { httpClient } from '../../../shared/api/httpClient';
 import { withOptionalParams } from '../../../shared/api/optionalParams';
-import { readDto } from '../../../shared/api/readDto';
+import { readDto, readDtoList } from '../../../shared/api/readDto';
 import { REQUEST_TIMEOUT } from '../../../shared/api/requestOptions';
 import { readItems } from '../../../shared/api/responseFields';
 import { shortOptionalName } from '../../../shared/lib/personName';
@@ -14,6 +14,7 @@ import type {
   CallsPage,
   CallsQuery,
   DisputeKind,
+  LeadTransfer,
   QueueLead,
   QueueLeadsResult,
   QueueOperator,
@@ -36,7 +37,23 @@ export async function getQueueOperators(signal?: AbortSignal): Promise<QueueOper
 /** Qizil ro'yxat (BE-35): navbat hajmi (`queueSize` — menyu va yuqori qator soni) va kechikkan lidlar. */
 export async function getRedList(signal?: AbortSignal): Promise<RedList> {
   const { data } = await httpClient.get<unknown>('/supervisor/red-list', { signal });
-  return readDto<RedList>(data, ['queueSize', 'items']);
+  const value = readDto<RedList>(data, ['queueSize', 'items']);
+  return { ...value, items: value.items.map((item) => ({ ...item, operatorName: shortOptionalName(item.operatorName) })) };
+}
+
+/**
+ * Bugun (Toshkent) boshqa operatorga o'tkazilgan lidlar (BE-35 `GET /supervisor/transfers?date=`), yangisi tepada.
+ * Ismlar — taklif maydonlari (`fromOperatorName`, `toOperatorName`, `actorName`), qisqa ko'rinishda («Lola A.»).
+ */
+export async function getTransfers(date: string, signal?: AbortSignal): Promise<LeadTransfer[]> {
+  const { data } = await httpClient.get<unknown>('/supervisor/transfers', { params: { date }, signal });
+  const value = unwrapApiData(data);
+  return readDtoList<LeadTransfer>(readItems(value, 'items') ?? value, ['leadId', 'at']).map((item) => ({
+    ...item,
+    fromOperatorName: shortOptionalName(item.fromOperatorName),
+    toOperatorName: shortOptionalName(item.toOperatorName),
+    actorName: shortOptionalName(item.actorName),
+  }));
 }
 
 // ── Navbat ro'yxati ─────────────────────────────────────────────────────────────

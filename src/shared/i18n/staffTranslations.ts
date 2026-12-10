@@ -758,6 +758,7 @@ const uz = {
   'staff.audit.call.recording.denied': 'Yuklab olish rad etildi',
   'staff.audit.call.recording.dispute': 'Nizoli deb belgilandi',
   'staff.audit.operator.state.update': 'Operator holati',
+  'staff.audit.operator.bonus.revoke-request': 'Bonusni qaytarish so‘rovi',
 
   'staff.sv.tabs': 'Operatorlar bo‘limi',
   'staff.sv.tab.now': 'Hozir',
@@ -1656,6 +1657,7 @@ const ru: Record<Key, string> = {
   'staff.audit.call.recording.denied': 'Отказ в скачивании',
   'staff.audit.call.recording.dispute': 'Отмечена как спорная',
   'staff.audit.operator.state.update': 'Статус оператора',
+  'staff.audit.operator.bonus.revoke-request': 'Запрос на возврат бонуса',
 
   'staff.sv.tabs': 'Раздел операторов',
   'staff.sv.tab.now': 'Сейчас',
@@ -2552,6 +2554,7 @@ const en: Record<Key, string> = {
   'staff.audit.call.recording.denied': 'Download denied',
   'staff.audit.call.recording.dispute': 'Marked as disputed',
   'staff.audit.operator.state.update': 'Operator status',
+  'staff.audit.operator.bonus.revoke-request': 'Bonus revoke request',
 
   'staff.sv.tabs': 'Operators section',
   'staff.sv.tab.now': 'Now',

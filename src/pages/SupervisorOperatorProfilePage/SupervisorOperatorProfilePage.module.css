@@ -1,0 +1,240 @@
+/*
+ * Operator profili (nazoratchi-operator-profili): kartalar ustuni 20 oraliq; desktopda profil, «Bugun», keyin ikki ustun
+ * (1.6fr / 1fr: rad foizi + qo'ng'iroqlar | sifat + bonus) va 7 kunlik jadval. Planshetda (≤ 991) — bitta ustun:
+ * profil → Bugun → rad foizi → 7 kun → qo'ng'iroqlar → sifat + bonus (2 ustun). Telefon — alohida belgilash (390).
+ */
+.page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.columns { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.column { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+
+/* ── Karta va bo'lim sarlavhasi ── */
+.card { display: flex; flex-direction: column; gap: 16px; padding: 20px; box-sizing: border-box; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; min-width: 0; }
+.head { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 6px; min-width: 0; }
+.headText { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 2px; min-width: 0; }
+.headText h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; white-space: nowrap; }
+.headSub { font-size: 13px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.headSide { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.live { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); white-space: nowrap; }
+.live svg { width: 16px; height: 16px; flex: none; }
+.live strong { font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; }
+.tag { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 6px; background: var(--color-surface); color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+.muted { color: var(--color-text-secondary); }
+.note { margin: 0; display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.note svg { display: block; flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.text { margin: 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+
+.secondary,
+.primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 0; height: 44px; padding: 0 18px; box-sizing: border-box; border-radius: 12px; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; text-decoration: none; cursor: pointer; }
+.secondary svg, .primary svg { width: 20px; height: 20px; flex: none; }
+.secondary { border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); }
+.secondary:hover { border-color: var(--color-border-hover); color: var(--color-text); }
+.primary { border: 0; background: var(--color-action); color: var(--color-white); }
+.primary:hover { background: var(--color-action-hover); color: var(--color-white); }
+.secondary:focus-visible, .primary:focus-visible, .iconButton:focus-visible, .textButton:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.iconButton { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: none; margin: 0; padding: 0; box-sizing: border-box; border: 0; border-radius: 12px; background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.iconButton svg { width: 20px; height: 20px; }
+.iconButton:hover { background: var(--color-sunken); color: var(--color-text); }
+.iconButton[data-bordered] { border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); }
+.textButton { display: inline-flex; align-items: center; gap: 6px; height: 24px; margin: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--color-action); font-family: inherit; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; text-decoration: underline; cursor: pointer; }
+.textButton svg { width: 16px; height: 16px; flex: none; }
+.textButton[aria-disabled='true'] { cursor: not-allowed; }
+.textButton[data-plain] { gap: 8px; text-decoration: none; }
+
+/* ── Profil kartasi ── */
+.profile { gap: 18px; }
+.profileTop { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 24px; }
+.who { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 300px; }
+.avatar { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; flex: none; border-radius: 999px; background: var(--color-sunken); color: var(--color-text); box-shadow: inset 0 0 0 1px var(--color-border); font-size: 15px; line-height: 16px; font-weight: 700; }
+.whoText { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.name { font-size: 20px; line-height: 28px; font-weight: 700; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.state { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--color-text); white-space: nowrap; }
+.dot { display: block; width: 8px; height: 8px; flex: none; border-radius: 999px; background: var(--color-text-faint); }
+.dot[data-state='ONLINE'] { background: var(--color-success); }
+.dot[data-state='BREAK'] { background: var(--color-warning); }
+.actions { display: flex; align-items: flex-start; gap: 8px; flex: none; }
+.incident { display: flex; gap: 12px; padding: 12px 16px; border-radius: 12px; background: var(--color-warning-soft); }
+.incident > svg { display: block; flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--color-warning); }
+.incidentText { min-width: 0; }
+.incidentText p { margin: 2px 0 0; font-size: 14px; line-height: 21px; color: var(--color-text); }
+.incidentText p:first-child { margin: 0; line-height: 20px; font-weight: 700; color: var(--color-warning); }
+.incidentText .textButton { margin-top: 6px; }
+.factsRow { display: flex; flex-wrap: wrap; gap: 16px; padding-top: 16px; border-top: 1px solid var(--color-border); }
+.facts { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 0; flex: 2 1 520px; min-width: 0; }
+.facts > div { min-width: 0; }
+.facts dt { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--color-text-secondary); }
+.facts dd { margin: 2px 0 0; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.facts small { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--color-text-secondary); }
+.leadLink { font-weight: 600; color: var(--color-action); text-decoration: none; font-variant-numeric: tabular-nums; }
+.leadLink:hover { text-decoration: underline; }
+
+/* ── Bugun ── */
+.kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px 24px; min-width: 0; }
+.kpi { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.kpiLabel { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--color-text-secondary); }
+.kpiValue { font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; color: var(--color-text); font-variant-numeric: tabular-nums; }
+.kpiValue small { font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0; color: var(--color-text-secondary); }
+.kpiValue[data-tone='danger'] { color: var(--color-danger); }
+.kpiSub { font-size: 12px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.skeleton { display: flex; flex-direction: column; gap: 10px; }
+.bone { display: block; height: 12px; border-radius: 6px; flex: none; background: var(--color-border); }
+.bone:nth-child(1) { width: 70%; }
+.bone:nth-child(2) { width: 50%; }
+.bone:nth-child(3) { width: 90%; }
+.loading { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.spinner { display: block; width: 16px; height: 16px; flex: none; box-sizing: border-box; border-radius: 999px; border: 2px solid var(--color-border-strong); border-top-color: var(--color-nav); animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+.error { display: flex; gap: 14px; padding: 16px; border-radius: 12px; background: var(--color-sunken); min-width: 0; }
+.errorIcon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: none; border-radius: 999px; background: var(--color-danger-soft); color: var(--color-danger); }
+.errorIcon svg { width: 20px; height: 20px; }
+.errorBody { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.errorBody p { margin: 0; font-size: 14px; line-height: 21px; color: var(--color-text); }
+.errorBody p:first-child { font-size: 15px; line-height: 22px; font-weight: 700; color: var(--color-danger); }
+.errorBody > div { margin-top: 8px; }
+
+/* ── Tasdiqlaganlari qanday yakunlandi ── */
+.outcome { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 32px; padding: 16px 18px; border-radius: 16px; background: var(--color-sunken); }
+.outcomeRate { display: flex; flex-direction: column; gap: 4px; flex: 0 0 200px; min-width: 0; }
+.outcomeRate > span:last-child:not(.kpiSub) { margin-top: 4px; }
+.outcomeSplit { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.outcomeOf { font-size: 13px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.outcomeOf strong, .outcomeTeam strong { font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; }
+.bar { display: flex; gap: 2px; }
+.bar span { display: block; flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 4px; height: 12px; border-radius: 4px; background: var(--color-border-strong); }
+.bar span[data-part='received'] { background: var(--color-nav); }
+.bar span[data-part='refused'] { background: var(--color-danger); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.legend > span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.legend i { display: block; width: 10px; height: 10px; flex: none; border-radius: 3px; background: var(--color-border-strong); }
+.legend i[data-part='received'] { background: var(--color-nav); }
+.legend i[data-part='refused'] { background: var(--color-danger); }
+.legend strong { font-weight: 700; color: var(--color-text); }
+.outcomeTeam { margin: 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+
+/* ── So'nggi qo'ng'iroqlar ── */
+.allLink { display: inline-flex; align-items: center; gap: 2px; min-height: 24px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--color-action); text-decoration: none; white-space: nowrap; }
+.allLink svg { width: 16px; height: 16px; flex: none; }
+.allLink:hover { text-decoration: underline; }
+.calls { list-style: none; margin: -10px 0; padding: 0; }
+.calls li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.calls li:last-child { border-bottom: 0; }
+.callTime { flex: 0 0 44px; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.callMain { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.callTitle { font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.callMeta { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.listen { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex: none; margin: 0; padding: 0; box-sizing: border-box; border: 1px solid var(--color-action); border-radius: 999px; background: var(--color-surface); color: var(--color-action); cursor: pointer; }
+.listen svg { width: 16px; height: 16px; }
+.listen:hover { background: var(--color-action-soft); }
+.listen:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.listenSpacer { width: 36px; height: 36px; flex: none; }
+.callsBones { display: flex; flex-direction: column; gap: 10px; }
+.callsBones .bone { width: 100%; height: 16px; }
+
+/* ── Sifat va bonus ── */
+.quality { margin: 0; font-size: 14px; line-height: 21px; font-weight: 400; color: var(--color-text); }
+.dashed { padding: 12px 16px; box-sizing: border-box; border: 1.5px dashed var(--color-border-strong); border-radius: 12px; font-size: 14px; line-height: 21px; color: var(--color-text-secondary); }
+.pairs { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.pairs > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; min-width: 0; }
+.pairs dt { flex: none; font-size: 13px; line-height: 20px; color: var(--color-text-secondary); }
+.pairs dd { margin: 0; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.revoked { display: flex; gap: 12px; padding: 12px 16px; border-radius: 12px; background: var(--color-danger-soft); }
+.revoked > svg { display: block; flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--color-danger); }
+.revoked div { min-width: 0; }
+.revoked p { margin: 2px 0 0; font-size: 14px; line-height: 21px; color: var(--color-text); }
+.revoked p:first-child { margin: 0; line-height: 20px; font-weight: 700; color: var(--color-danger); }
+
+/* ── 7 kun ── */
+.tableWrap { overflow-x: auto; min-width: 0; }
+.table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.table caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.table thead th { height: 44px; padding: 0 12px; box-sizing: border-box; background: var(--color-sunken); font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-text-secondary); white-space: nowrap; text-align: right; }
+.table thead th:first-child { width: 150px; text-align: left; border-radius: 12px 0 0 12px; }
+.table thead th:last-child { border-radius: 0 12px 12px 0; }
+.table td,
+.table tbody th { height: 52px; padding: 0 12px; box-sizing: border-box; border-bottom: 1px solid var(--color-border); font-size: 14px; line-height: 21px; font-weight: 400; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.table td:first-child,
+.table tbody th { text-align: left; }
+.table tfoot td { background: var(--color-sunken); border-bottom: 0; font-weight: 700; }
+.table tfoot td:first-child { border-radius: 12px 0 0 12px; }
+.table tfoot td:last-child { border-radius: 0 12px 12px 0; }
+.day { display: flex; flex-direction: column; }
+.day strong { font-size: 14px; line-height: 20px; font-weight: 600; }
+.day span { font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.ratio { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ratio strong { font-weight: 600; }
+.ratio span { color: var(--color-text-secondary); }
+
+/* ── Ma'lumot kam ── */
+.empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 24px 24px 28px; }
+.emptyIcon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); }
+.emptyIcon svg { width: 24px; height: 24px; }
+.empty h3 { margin: 4px 0 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.empty p { margin: 0; max-width: 340px; font-size: 14px; line-height: 21px; color: var(--color-text-secondary); }
+.empty > div { margin-top: 8px; }
+
+/* ── Planshet (≤ 991 kontent): bitta ustun, tartib dizayndagidek ── */
+@container content (max-width: 991.98px) {
+  .columns, .column[data-col='left'] { display: contents; }
+  .column[data-col='right'] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .page:not([data-phone]) > [data-order='profile'] { order: 0; }
+  .page:not([data-phone]) > [data-order='today'] { order: 1; }
+  .page:not([data-phone]) [data-order='outcome'] { order: 2; }
+  .page:not([data-phone]) > [data-order='week'] { order: 3; }
+  .page:not([data-phone]) [data-order='calls'] { order: 4; }
+  .page:not([data-phone]) [data-order='side'] { order: 5; }
+  .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .listen, .listenSpacer { width: 44px; height: 44px; }
+  .allLink { font-size: 14px; }
+}
+
+/* ── Telefon (390): kartalar 16, sarlavhalar karta tashqarisida, pastda yopishqoq tugma ── */
+.page[data-phone] { gap: 16px; }
+.page[data-phone] .card { padding: 16px; }
+.page[data-phone] .profile { gap: 12px; }
+.phoneTop { display: flex; align-items: center; gap: 12px; }
+.phoneTop .avatar { width: 48px; height: 48px; }
+.phoneWho { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.phoneState { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.phoneCode { font-size: 13px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.phoneFacts { margin: -8px 0; min-width: 0; }
+.phoneFacts > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--color-border); min-width: 0; }
+.phoneFacts > div:last-child { border-bottom: 0; }
+.phoneFacts dt { font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.phoneFacts dd { margin: 0; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.phoneFacts small { display: block; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--color-text-secondary); }
+.phoneHead { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; row-gap: 2px; min-width: 0; }
+.phoneHead h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; white-space: nowrap; }
+.phoneBlock { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.phoneKpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+.phoneKpis .kpi { padding: 14px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.phoneKpis .kpiValue { font-size: 24px; line-height: 32px; }
+.page[data-phone] .outcomeRate { flex: 1 1 100%; }
+.callBadge { margin-top: 4px; }
+.page[data-phone] .listen, .page[data-phone] .listenSpacer { width: 44px; height: 44px; }
+.page[data-phone] .allLink { font-size: 14px; }
+.days { list-style: none; margin: 0; padding: 0; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; overflow: hidden; min-width: 0; }
+.days li { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-bottom: 1px solid var(--color-border); }
+.days li:last-child { border-bottom: 0; }
+.daysTop { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; }
+.daysTop strong { min-width: 0; font-size: 15px; line-height: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.daysTop span { font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.daysGrid { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; font-size: 13px; line-height: 18px; }
+.daysGrid > div { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+.daysGrid dt { color: var(--color-text-secondary); }
+.daysGrid dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.foot { position: sticky; bottom: 0; z-index: 2; display: flex; gap: 8px; margin: 0 -16px -16px; padding: 12px 16px; border-top: 1px solid var(--color-border); background: var(--color-surface); }
+.foot .primary { flex: 1 1 auto; min-width: 0; height: 52px; padding: 0 20px; font-size: 15px; line-height: 22px; }
+
+/* Telefon amallar varag'i (FE-11 naqshi). */
+.sheetMenu { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.sheetMenu a,
+.sheetMenu button { display: flex; align-items: center; gap: 12px; width: 100%; height: 48px; margin: 0; padding: 0 12px; box-sizing: border-box; border: 0; border-radius: 10px; background: transparent; color: var(--color-text); font-family: inherit; font-size: 16px; font-weight: 500; line-height: 24px; text-align: left; text-decoration: none; cursor: pointer; }
+.sheetMenu a:hover,
+.sheetMenu button:hover:not(:disabled) { background: var(--color-sunken); }
+.sheetMenu button:disabled { opacity: 0.45; cursor: not-allowed; }
+.sheetMenu svg { flex: none; width: 20px; height: 20px; color: var(--color-text-secondary); }
+.sheetMenu [role='separator'] { height: 1px; margin: 6px 4px; background: var(--color-border); }
+
+/* ⋯ menyu (holatlar 3): 280 kenglik. */
+.menuRoot :global(.ant-dropdown-menu) { width: 280px; }

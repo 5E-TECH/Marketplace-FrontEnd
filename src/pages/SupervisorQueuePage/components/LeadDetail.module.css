@@ -71,8 +71,6 @@
 .bone { display: block; width: 70%; height: 12px; border-radius: 6px; background: var(--color-border); }
 
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--color-border); }
-.m2Group { display: inline-flex; align-items: center; gap: 8px; }
-.m2 { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 6px; background: var(--color-surface); color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
 
 .secondary,
 .primary {
@@ -116,8 +114,6 @@
 .panel[data-page] .facts > div { flex-direction: column; gap: 2px; }
 .panel[data-page] .facts dt { flex: none; line-height: 18px; }
 .text { margin: 0; font-size: 14px; line-height: 21px; }
-.m2Note { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
-.m2Note > .m2 { flex: none; }
 .panel[data-page] .foot { position: sticky; bottom: 0; z-index: 2; flex-wrap: nowrap; gap: 8px; margin: 0 -16px -16px; padding: 12px 16px; border-top: 1px solid var(--color-border); background: var(--color-surface); }
 .panel[data-page] .foot .secondary, .panel[data-page] .foot .primary { height: 52px; font-size: 15px; line-height: 22px; }
 .panel[data-page] .foot .secondary { flex: 0 0 auto; }

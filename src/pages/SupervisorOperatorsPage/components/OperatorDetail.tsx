@@ -40,11 +40,13 @@ const RECENT_CALLS = 4;
 const num = (value: number | null | undefined) => (value == null ? '—' : groupMoneyDigits(String(value)));
 const recordingsHref = (id: string, callId?: string) => `/supervisor/recordings?operator=${encodeURIComponent(id)}${callId ? `&call=${encodeURIComponent(callId)}` : ''}`;
 const bookingsHref = (id: string) => `/supervisor?tab=booked&operator=${encodeURIComponent(id)}`;
+/** To'liq profil (FE-21, nazoratchi-operator-profili). */
+const profileHref = (id: string) => `/supervisor/operators/${encodeURIComponent(id)}`;
 
 /**
  * Operator profili (nazoratchi-operatorlar.holatlar 9, 16): hozir (qo'ng'iroq, bronlar, bugungi rejalashtirilganlar),
  * bugungi va 7 kunlik ko'rsatkichlar, so'nggi qo'ng'iroqlar (tinglash — yozuvlar sahifasida, TEL-7 auditi bilan).
- * «To‘liq profil» — M2 (nazoratchi-operator-profili). Desktop/planshetda o'ng panel 480, telefonda alohida sahifa.
+ * «To‘liq profil» — alohida sahifa (FE-21). Desktop/planshetda o'ng panel 480, telefonda alohida sahifa.
  */
 export function OperatorDetail({ operatorId, page = false, onClose, onChangeState }: OperatorDetailProps) {
   const { t } = useTranslation();
@@ -141,10 +143,6 @@ export function OperatorDetail({ operatorId, page = false, onClose, onChangeStat
           {device ? <p className={styles.sub}>{device}</p> : null}
         </section>
         {sections}
-        <p className={styles.m2Note}>
-          <span className={styles.m2}>{t('nq.d.m2')}</span>
-          <span>{t('so.d.m2Note')}</span>
-        </p>
         <div className={styles.foot}>{recordingsLink}</div>
         {sheet ? (
           <Dialog
@@ -158,11 +156,7 @@ export function OperatorDetail({ operatorId, page = false, onClose, onChangeStat
           >
             <ul className={styles.sheetMenu} role="menu">
               <li role="none"><Link role="menuitem" to={bookingsHref(operatorId)}><ListChecks aria-hidden />{t('so.menu.bookings')}</Link></li>
-              <li role="none">
-                <button type="button" role="menuitem" aria-disabled title={t('so.d.profileHint')}>
-                  <UserRound aria-hidden />{t('so.d.profile')}<span className={styles.m2}>{t('nq.d.m2')}</span>
-                </button>
-              </li>
+              <li role="none"><Link role="menuitem" to={profileHref(operatorId)}><UserRound aria-hidden />{t('so.d.profile')}</Link></li>
               <li role="none">
                 <button type="button" role="menuitem" disabled={row.operator.state === 'OFFLINE'} onClick={() => { setSheet(false); onChangeState(row); }}>
                   <Power aria-hidden />{t('so.menu.state')}
@@ -189,8 +183,7 @@ export function OperatorDetail({ operatorId, page = false, onClose, onChangeStat
       <div className={styles.body}>{sections}</div>
       <div className={styles.foot}>
         <span className={styles.m2Group}>
-          <button type="button" className={styles.secondary} aria-disabled title={t('so.d.profileHint')}><UserRound aria-hidden />{t('so.d.profile')}</button>
-          <span className={styles.m2} title={t('so.d.profileHint')}>{t('nq.d.m2')}</span>
+          <Link to={profileHref(operatorId)} className={styles.secondary} data-testid="operator-full-profile"><UserRound aria-hidden />{t('so.d.profile')}</Link>
         </span>
         {recordingsLink}
       </div>

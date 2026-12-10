@@ -1,12 +1,12 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { Drawer } from 'antd';
 import { RefreshCw } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { TransferDialog } from '../../features/adminLeads/ui/TransferDialog';
-import { supervisorKeys, useQueueLeadsQuery, useQueueOperatorsQuery, useRedListQuery } from '../../features/supervisor/api/supervisorQueries';
+import { Navigate, useSearchParams } from 'react-router-dom';
+import { useQueueLeadsQuery, useQueueOperatorsQuery, useRedListQuery } from '../../features/supervisor/api/supervisorQueries';
 import { filterQueueView, isFreeOperator, splitQueue } from '../../features/supervisor/lib/queueView';
 import { QUEUE_TABS, type QueueLead, type QueueOperator, type QueueTab } from '../../features/supervisor/model/supervisorTypes';
+import { fromQueueLead } from '../../features/supervisor/model/transferView';
+import { QueueTransferDialog } from '../../features/supervisor/ui/transfer/QueueTransferDialog';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { leadNumber } from '../../shared/lib/leadNumber';
 import { tashkentClock, tashkentDate } from '../../shared/lib/tashkentTime';
@@ -23,7 +23,6 @@ import { OldestLead } from './components/OldestLead';
 import { QueueCards } from './components/QueueCards';
 import { QueueSummary } from './components/QueueSummary';
 import { BookedTable, QueueTable, ScheduledTable, TableMessage } from './components/QueueTables';
-import { RedListDialog } from './components/RedListDialog';
 import { useFreshLeads, useQueueGrowth } from './model/liveChanges';
 import styles from './SupervisorQueuePage.module.css';
 
@@ -45,12 +44,11 @@ function productOptions(items: readonly QueueLead[] | undefined): Array<{ id: st
  * Navbatda / Bronda / Rejalashtirilgan (bugun), mahsulot, holat va operator filtrlari. Har 5 soniyada yangilanadi
  * (TC1: yangi lid 5 s ichida — «+N · 14:37» va qator ajratiladi). Lidni qo'lda berib bo'lmaydi — navbat tartibini
  * backend belgilaydi. Lid tafsiloti (`?lead=`) — desktop va planshetda o'ngdan panel, telefonda alohida sahifa;
- * qizil ro'yxat (`?red=1`) — oyna (qizil ro'yxat sahifasi — M2, FE-21).
+ * «Operatorga o‘tkazish» — nazoratchi o'tkazish oynasi (FE-21); qizil ro'yxat — alohida sahifa (/supervisor/red-list).
  */
 export default function SupervisorQueuePage() {
   const { t } = useTranslation();
   const now = useNow();
-  const client = useQueryClient();
   const phone = useMediaQuery('(max-width: 767.98px)');
   const tablet = useMediaQuery('(max-width: 1023.98px)') && !phone;
   const [params, setParams] = useSearchParams();
@@ -82,7 +80,6 @@ export default function SupervisorQueuePage() {
   const page = Math.max(1, Number(params.get('page')) || 1);
 
   const leadId = params.get('lead');
-  const redOpen = params.get('red') === '1';
   const updatedAt = leadsQuery.dataUpdatedAt ? tashkentClock(leadsQuery.dataUpdatedAt) : null;
   // Planshetda yuqori qator tor — «Real vaqtda yangilanadi · 14:37» mazmun tepasida (nazoratchi-navbat.planshet);
   // telefondagi lid sahifasida holat qatori yo'q.
@@ -99,9 +96,8 @@ export default function SupervisorQueuePage() {
     setParams(next, { replace: true });
   };
   const keepPage = params.get('page') ?? undefined;
-  const openLead = (id: string) => update({ lead: id, red: undefined, page: keepPage });
+  const openLead = (id: string) => update({ lead: id, page: keepPage });
   const closeLead = () => update({ lead: undefined, page: keepPage });
-  const openRedList = () => update({ red: '1', page: keepPage });
 
   // Telefonda lid tafsiloti — alohida sahifa: yuqori qatorda «‹ Navbat» va lid raqami.
   const backParams = new URLSearchParams(params);
@@ -184,17 +180,19 @@ export default function SupervisorQueuePage() {
   ) : null;
   const overlays = (
     <>
-      {redOpen ? <RedListDialog operators={operatorMap} onOpenLead={openLead} onClose={() => update({ red: undefined, page: keepPage })} /> : null}
       {transferLead ? (
-        <TransferDialog
-          leads={[transferLead]}
-          cards
+        <QueueTransferDialog
+          key={transferLead.id}
+          lead={fromQueueLead(transferLead, now)}
+          queueSize={full?.queue.length ?? redQuery.data?.queueSize ?? null}
           onClose={() => setTransferLead(null)}
-          onDone={() => void client.invalidateQueries({ queryKey: supervisorKeys.all })}
         />
       ) : null}
     </>
   );
+
+  // Eski havola (`?red=1` — M1 dagi qizil ro'yxat oynasi) — endi alohida sahifa.
+  if (params.get('red') === '1') return <Navigate to="/supervisor/red-list" replace />;
 
   if (phone && detail) {
     return (
@@ -230,12 +228,11 @@ export default function SupervisorQueuePage() {
           operators={operators ?? []}
           redTotal={redQuery.data ? redQuery.data.items.length : null}
           now={now}
-          onOpenRedList={openRedList}
         />
       ) : null}
       <div className={styles.top}>
         <QueueSummary view={full} operators={operators} now={now} failed={failed} delta={delta} isFresh={isFresh} phone={phone} />
-        <OldestLead queue={full?.queue ?? null} redTotal={redQuery.data ? redQuery.data.items.length : null} now={now} onOpenLead={openLead} onOpenRedList={openRedList} />
+        <OldestLead queue={full?.queue ?? null} redTotal={redQuery.data ? redQuery.data.items.length : null} now={now} onOpenLead={openLead} />
       </div>
 
       <section className={`${styles.card} ${styles.order}`} aria-labelledby="nq-order">
