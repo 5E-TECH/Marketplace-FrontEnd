@@ -219,6 +219,8 @@
 .doneList dd { margin: 0; min-width: 0; }
 .doneOrder { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .doneOrder > strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+/* FE-29: ko'p tovarli buyurtmada har qator o'z satrida. */
+.doneLine { display: block; }
 
 /* Planshet (768): tanlov guruhi 52 (tugma 44), miqdor ustuni 136, stepper tugmasi 44 — barmoq uchun. */
 @container content (max-width: 919.98px) {

@@ -20,6 +20,7 @@ import {
 } from '../../features/operator/api/operatorQueries';
 import { clock, durationLabel, outcomeLabel, rejectLabel, statusLabel } from '../../features/operator/lib/leadFormat';
 import { isNoAnswer } from '../../features/operator/lib/leadRules';
+import { isMultiItem } from '../../features/operator/lib/orderLines';
 import { forgetLeadCall } from '../../features/operator/model/useLeadCall';
 import { useOptionalSoftphone } from '../../features/operator/softphone/softphoneContext';
 import { useNow } from '../../shared/lib/useNow';
@@ -101,6 +102,8 @@ export default function OperatorHomePage() {
   // FE-10: F3 — qo'ng'iroq / tugatish / qayta ulanish; tizim aniqlagan natija bo'lsa qolgan plitkalar yopiq.
   const callRef = useRef<(() => void) | null>(null);
   const detectedRef = useRef<LeadResultInput['outcome'] | null>(null);
+  // FE-29: «Qo'shimcha taklif» oynasi ochiq — sahifa tezkor tugmalari ishlamaydi (oynaning o'z Ctrl+Enter i bor).
+  const upsellModalRef = useRef(false);
   const softphone = useOptionalSoftphone();
   const telephony = Boolean(softphone?.enabled);
   // Brauzer softfoni: mikrofonsiz lid berilmaydi (umumiy-qurilma-ruxsatlari 1–3) — aks holda bron bekorga ketadi.
@@ -293,7 +296,7 @@ export default function OperatorHomePage() {
         const fee = price ? (price.deliveryFee === 0 ? t('opo.free') : formatMoney(price.deliveryFee)) : null;
         notification.success({
           title: t('opo.doneTitle'),
-          description: t('opo.toastText', { lead: leadNumber(saved.id), name: saved.customerName, sum: price ? `${formatMoney(price.subtotal)} + ${fee} so‘m` : '—' }),
+          description: t(isMultiItem(saved) ? 'opm.toastText' : 'opo.toastText', { lead: leadNumber(saved.id), name: saved.customerName, sum: price ? `${formatMoney(price.subtotal)} + ${fee} so‘m` : '—' }),
           placement: 'bottomRight',
           duration: 6,
         });
@@ -303,6 +306,13 @@ export default function OperatorHomePage() {
         // Forma o'zi ko'rsatadi (maydon ostida yoki ogohlantirish) — umumiy xabar shart emas.
         if (code === 'ADDRESS_NOT_CONFIRMED' || code === 'OUT_OF_STOCK' || (code === 'VALIDATION_ERROR' && getApiErrorFields(error).length)) {
           if (code === 'OUT_OF_STOCK') void queryClient.invalidateQueries({ queryKey: operatorKeys.product(activeCard.id) });
+          return;
+        }
+        // BE-45 `checkBeforeConfirm` (409): qo'shimcha tovar qoldig'i yetmaydi, sotuvdan chiqqan yoki narxi yangilandi —
+        // forma sababi bilan ko'rsatadi; karta (yangi narx) va taklif qayta so'raladi.
+        if (code === 'CONFLICT' && isMultiItem(activeCard)) {
+          void queryClient.invalidateQueries({ queryKey: operatorKeys.lead(activeCard.id), exact: true });
+          void queryClient.invalidateQueries({ queryKey: operatorKeys.upsell(activeCard.id) });
           return;
         }
         onResultError(error, false);
@@ -336,7 +346,7 @@ export default function OperatorHomePage() {
   useEffect(() => {
     if (phone) return;
     const onKey = (event: KeyboardEvent) => {
-      if (hotkeys.current.modalOpen || event.defaultPrevented) return;
+      if (hotkeys.current.modalOpen || upsellModalRef.current || event.defaultPrevented) return;
       if (event.key === 'F2') {
         event.preventDefault();
         hotkeys.current.onNext();
@@ -442,6 +452,7 @@ export default function OperatorHomePage() {
           primaryRef={primaryRef}
           callRef={callRef}
           detectedRef={detectedRef}
+          modalRef={upsellModalRef}
         />
         <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
       </>

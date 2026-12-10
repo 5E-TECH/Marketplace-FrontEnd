@@ -4,14 +4,23 @@ import axios from 'axios';
 import { CircleCheck, CircleX, LoaderCircle, RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { LeadAddressInput } from '../../features/operator/api/operatorApi';
-import { operatorKeys, useLeadProductQuery, useLeadQuoteQuery } from '../../features/operator/api/operatorQueries';
+import {
+  isMissingEndpoint,
+  operatorKeys,
+  useLeadProductQuery,
+  useLeadQuoteQuery,
+  useLeadUpsellQuery,
+  useRemoveLeadItemMutation,
+  useUpdateLeadItemMutation,
+} from '../../features/operator/api/operatorQueries';
 import { callClock, isCallLive } from '../../features/operator/lib/callRules';
 import { isLineFailure, useLeadCall } from '../../features/operator/model/useLeadCall';
 import { callAction } from '../../features/operator/softphone/callAction';
 import { useOptionalSoftphone } from '../../features/operator/softphone/softphoneContext';
 import { addressFromLead, addressLine } from '../../features/address/lib/addressValue';
 import { sum } from '../../features/operator/lib/leadFormat';
-import { kgLabel, orderBlock, type QuoteState } from '../../features/operator/lib/orderRules';
+import { BASE_WEIGHT_GRAMS, isMultiItem, linesKey, orderLines, overStock, upsellView, type OrderLine } from '../../features/operator/lib/orderLines';
+import { kgLabel, orderBlock, type OrderBlock, type QuoteState } from '../../features/operator/lib/orderRules';
 import type { LeadCard, LeadPrice, LeadResultAccepted, LeadResultInput } from '../../features/operator/model/operatorTypes';
 import { getApiErrorCode, getApiErrorFields, getApiErrorMessage } from '../../shared/api/apiError';
 import type { TranslationKey } from '../../shared/i18n/translations';
@@ -22,6 +31,8 @@ import { CallSection, LinkLostBanner } from './CallInfo';
 import { LeadCardView } from './LeadCardView';
 import { OrderDoneCard } from './OrderDoneCard';
 import { OrderForm, type OrderAlert, type OrderDraft, type OrderFieldErrors } from './OrderForm';
+import { UpsellBlock, type UpsellBlockState } from './OrderLines';
+import { UpsellDialog } from './UpsellDialog';
 import { ProductDrawer } from './ProductDrawer';
 import { ResultDialog } from './ResultDialog';
 import { ResultPanel, type NoAnswerDraft } from './ResultPanel';
@@ -68,6 +79,8 @@ interface ActiveLeadProps {
   callRef: { current: (() => void) | null };
   /** Tizim aniqlagan natija (TEL-4) — sahifa qolgan plitkalarni (Alt + raqam) yopadi. */
   detectedRef: { current: LeadResultInput['outcome'] | null };
+  /** FE-29: «Qo'shimcha taklif» oynasi ochiq — sahifa tezkor tugmalari (F2, Alt + raqam, Ctrl+Enter) ishlamaydi. */
+  modalRef: { current: boolean };
 }
 
 /** Server maydoni → forma maydoni (`details[].field`, BE-38). */
@@ -83,7 +96,7 @@ const availableOf = (error: unknown): number | null => {
  * Faol lid (operator-lid-kartasi, operator-buyurtma-formasi): navbat | lid kartasi | «Natija va buyurtma», pastda
  * doimiy qator — mijozga aytiladigan summa (server hisobi) va asosiy amal. Shakl holati shu lidga tegishli.
  */
-export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen, saving, error, confirmError, done, onChoose, onCloseDialog, onProductOpen, onHelp, onSubmit, onConfirmOrder, primaryRef, callRef, detectedRef }: ActiveLeadProps) {
+export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen, saving, error, confirmError, done, onChoose, onCloseDialog, onProductOpen, onHelp, onSubmit, onConfirmOrder, primaryRef, callRef, detectedRef, modalRef }: ActiveLeadProps) {
   const { t } = useTranslation();
   const now = useNow();
   const { message, notification } = App.useApp();
@@ -169,14 +182,42 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
   const product = useLeadProductQuery(card.id, selected === 'CONFIRMED' || productOpen);
   const blocked = confirmBlocked(card);
 
-  const changed = !card.price || order.quantity !== card.price.quantity || order.whereDeliver !== card.price.whereDeliver;
-  const quote = useLeadQuoteQuery(card.id, order.quantity, order.whereDeliver, changed && !done, card.price);
+  // FE-29 (BE-34, BE-45): ko'p tovarli lidda `price` — butun posilka, `card.quantity` — birinchi qator soni.
+  const multi = isMultiItem(card);
+  const lineSignature = linesKey(card);
+  const changed = !card.price || order.quantity !== (multi ? card.quantity : card.price.quantity) || order.whereDeliver !== card.price.whereDeliver;
+  const quote = useLeadQuoteQuery(card.id, order.quantity, order.whereDeliver, changed && !done, card.price, lineSignature);
   const price = done ? done.price : changed ? quote.data ?? null : card.price;
-  const quoteState: QuoteState = !changed ? (card.price ? 'ready' : 'failed')
+
+  // Qo'shimcha taklif (EQ-14 «M2», BE-45): faqat buyurtma formasi ochiq va lid bronda bo'lsa.
+  const upsellOn = selected === 'CONFIRMED' && !done && !blocked && card.status === 'BOOKED';
+  const upsell = useLeadUpsellQuery(card.id, upsellOn);
+  const removeItem = useRemoveLeadItemMutation(card.id);
+  const updateItem = useUpdateLeadItemMutation(card.id);
+  const [linesLocked, setLinesLocked] = useState(false);
+  const [upsellOpen, setUpsellOpen] = useState(false);
+  const linesBusy = removeItem.isPending || updateItem.isPending;
+  const lines = orderLines(card, order.quantity, product.data, upsell.data?.pair);
+  const upsellState: UpsellBlockState | null = !upsellOn ? null
+    : upsell.isPending ? { kind: 'loading' }
+      : upsell.isError ? (isMissingEndpoint(upsell.error) ? null : { kind: 'failed' })
+        : upsellView(upsell.data, card.items);
+  const hasUpsellLine = card.items.some((item) => item.upsell);
+  const pair = upsellOpen && upsellOn ? upsell.data?.pair ?? null : null;
+  useEffect(() => {
+    modalRef.current = pair !== null;
+  });
+  useEffect(() => () => {
+    modalRef.current = false;
+  }, [modalRef]);
+
+  const quoteState: QuoteState = linesBusy ? 'pending' : !changed ? (card.price ? 'ready' : 'failed')
     : quote.isError || (quote.isSuccess && !quote.isPlaceholderData && quote.data === null) ? 'failed'
       : quote.isFetching || quote.isPlaceholderData ? 'pending' : 'ready';
   const available = product.data?.available ?? null;
-  const block = selected === 'CONFIRMED' ? orderBlock({ address: order.address, quantity: order.quantity, available, quote: quoteState }) : null;
+  const baseBlock = selected === 'CONFIRMED' ? orderBlock({ address: order.address, quantity: order.quantity, available, quote: quoteState }) : null;
+  // Ko'p tovarli lid: boshqa qator soni qoldiqdan ko'p (qoldiq suhbat paytida kamaygan) — tasdiqlash yopiq.
+  const block: OrderBlock | null = selected === 'CONFIRMED' && multi && (baseBlock === null || baseBlock === 'quote') && overStock(lines) ? 'stock' : baseBlock;
 
   const shownError = confirmError && confirmError !== dismissed ? confirmError : null;
   const code = shownError ? getApiErrorCode(shownError) : null;
@@ -192,7 +233,10 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
     ? { title: t('opo.addressRejectedTitle'), text: t('opo.addressRejectedText') }
     : code === 'OUT_OF_STOCK'
       ? { title: t('opo.reserveTitle'), text: left ? t('opo.reserveShort', { count: left }) : t('opo.reserveRace') }
-      : null;
+      // BE-45: qo'shimcha tovar sotuvdan chiqqan, qoldig'i yetmaydi yoki narxi o'zgargan — server sababi bilan.
+      : code === 'CONFLICT' && multi
+        ? { title: t('opm.conflictTitle'), text: getApiErrorMessage(shownError) }
+        : null;
 
   // Band qilinmasa — qoldiq qayta so'raladi (oxirgi dona boshqa buyurtmaga ketgan).
   const refetchProduct = product.refetch;
@@ -203,6 +247,23 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
   const updateOrder = (patch: Partial<OrderDraft>) => {
     setOrder((current) => ({ ...current, ...patch }));
     if (confirmError) setDismissed(confirmError);
+  };
+
+  // Qator amallari: javob — yangi karta (qatorlar va posilka narxi). Taklif §2 yo'q (404/405) — son tugmalari yopiladi.
+  const onLineQuantity = (line: OrderLine, quantity: number) => {
+    if (!line.itemId || linesBusy) return;
+    if (confirmError) setDismissed(confirmError);
+    updateItem.mutate({ itemId: line.itemId, quantity }, {
+      onError: (lineError) => {
+        if (isMissingEndpoint(lineError)) setLinesLocked(true);
+        else void message.error(getApiErrorMessage(lineError));
+      },
+    });
+  };
+  const onRemoveLine = (line: OrderLine) => {
+    if (!line.itemId || linesBusy) return;
+    if (confirmError) setDismissed(confirmError);
+    removeItem.mutate(line.itemId, { onError: (lineError) => void message.error(getApiErrorMessage(lineError)) });
   };
 
   const confirmable = selected === 'CONFIRMED' && !blocked && !block && !done;
@@ -232,11 +293,17 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
   const primaryLabel: TranslationKey = selected === 'NO_ANSWER' ? 'opw.confirmResult' : 'opw.confirmOrder';
   const primaryEnabled = selected === 'NO_ANSWER' || confirmable;
   const whereLabel = t(`opw.whereDeliver.${price?.whereDeliver ?? order.whereDeliver}` as TranslationKey);
-  const heavyGrams = price?.weightGrams != null && price.deliveryFormula && price.weightGrams > price.deliveryFormula.baseWeightGrams ? price.weightGrams : null;
+  // Ko'p tovarli posilkada formula yo'q (backend `parcelPrice`) — 3 kg dan og'irligi jami og'irlikdan.
+  const heavyGrams = price?.weightGrams == null ? null
+    : price.deliveryFormula ? (price.weightGrams > price.deliveryFormula.baseWeightGrams ? price.weightGrams : null)
+      : multi && price.weightGrams > BASE_WEIGHT_GRAMS ? price.weightGrams : null;
   const deliveryLabel = heavyGrams !== null ? t('opo.sumDeliveryKg', { where: whereLabel, kg: kgLabel(heavyGrams) }) : t('opw.sumDelivery', { where: whereLabel });
   // Tugma ostidagi sabab: desktopda to'liq (2, 3, 14-kadrlar), planshetda qisqa (23, 25). «Qoldiq yo'q» — ogohlantirish
   // o'zi tushuntiradi (19); «summa hisoblanmadi» — desktopda xato qatori yetarli (17), planshetda sabab ham (25).
-  const reasonLong = block && block !== 'quote' && block !== 'outOfStock' ? t(`opo.block.${block}` as TranslationKey) : card.blacklistRejections && confirmable ? t('opo.prepayNote') : null;
+  const reasonLong = block && block !== 'quote' && block !== 'outOfStock' ? t(`opo.block.${block}` as TranslationKey)
+    : card.blacklistRejections && confirmable ? t('opo.prepayNote')
+      // operator-upsell.holatlar 2: qo'shimcha tovar bilan — bitta buyurtma.
+      : hasUpsellLine && confirmable ? t(card.items.length > 2 ? 'opm.allInOne' : 'opm.bothInOne') : null;
   // Planshet (operator-softfon 29–33, operator-natija.planshet): natija tanlanmaguncha tasdiqlash o'chiq — sababi tugma ostida.
   const reasonShort = block && block !== 'outOfStock' ? t(`opo.blockShort.${block}` as TranslationKey) : !primaryEnabled && !block ? t('opw.onlyConfirmed') : null;
   const reason = reasonLong ?? reasonShort;
@@ -257,6 +324,15 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
       now={now}
       busy={saving}
       onChange={updateOrder}
+      lines={lines}
+      upsellBlock={upsellState ? (
+        <UpsellBlock state={upsellState} now={now} busy={saving || linesBusy} onOffer={() => setUpsellOpen(true)} onRetry={() => void upsell.refetch()} />
+      ) : null}
+      upsellWindow={upsell.data?.window}
+      linesBusy={linesBusy}
+      linesLocked={linesLocked}
+      onLineQuantity={onLineQuantity}
+      onRemoveLine={onRemoveLine}
     />
   );
 
@@ -313,7 +389,7 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
             </span>
             {price ? (
               <span className={styles.sumBottom}>
-                <span><span className={styles.sumLabel}>{t('opw.sumGoods')}</span> <strong>{sum(price.subtotal)}</strong></span>
+                <span><span className={styles.sumLabel}>{multi ? t('opm.sumGoods', { count: card.items.length }) : t('opw.sumGoods')}</span> <strong>{sum(price.subtotal)}</strong></span>
                 <span><span className={styles.sumLabel}>{deliveryLabel}</span> <strong>{price.deliveryFee === 0 ? t('opo.free') : sum(price.deliveryFee)}</strong></span>
                 {card.blacklistRejections && price.prepayment ? <span><span className={styles.sumLabel}>{t('opo.prepay')}</span> <strong>{sum(price.prepayment.amount)}</strong></span> : null}
                 <span className={styles.sumTotal}><span>{t('opw.sumTotal')}</span> <strong>{sum(price.totalAmount)}</strong></span>
@@ -352,6 +428,19 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
 
       <ResultDialog card={card} choice={dialog} saving={saving} error={dialog ? error : null} onSubmit={onSubmit} onClose={onCloseDialog} />
       <ProductDrawer card={card} open={productOpen} onClose={() => onProductOpen(false)} />
+      {pair ? (
+        <UpsellDialog
+          card={card}
+          pair={pair}
+          window={upsell.data?.window}
+          lines={lines}
+          draftQuantity={order.quantity}
+          whereDeliver={order.whereDeliver}
+          current={price}
+          now={now}
+          onClose={() => setUpsellOpen(false)}
+        />
+      ) : null}
       {error && !dialog && selected ? <span className={styles.srOnly} role="alert">{error}</span> : null}
     </div>
   );

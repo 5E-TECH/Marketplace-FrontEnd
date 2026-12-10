@@ -30,6 +30,8 @@ export interface MockOrder {
   product: { id: string; name: string; category: string; wholesalerName: string; weightGrams: number };
   quantity: number;
   unitPrice: number;
+  /** FE-29: ko'p tovarli buyurtma — lid tovaridan keyingi qatorlar (saytdagi savat, qo'shimcha tovar; BE-34, BE-45). */
+  extraItems?: MockOrderExtraItem[];
   deliveryFee: number;
   deliveryMode: 'SEPARATE' | 'PARTIAL' | 'FREE';
   stream: { code: string; affiliateName: string; affiliateId: string; sub1: string | null };
@@ -49,6 +51,15 @@ export interface MockOrder {
   blacklist: boolean;
   prepaid: boolean;
   rejectedTransition: boolean;
+}
+
+export interface MockOrderExtraItem {
+  productId: string;
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  weightGrams: number;
+  upsell: boolean;
 }
 
 /** Sotuvchilar (Jasur — mock foydalanuvchi U-0001; qolganlari `GET /admin/users?role=AFFILIATE` da ham). */
@@ -300,6 +311,7 @@ export function createOrderFromLead(input: {
   leadId: string; name: string; phone: string; regionSoato: string; districtSoato: string; addressLine: string; whereDeliver: WhereDeliver;
   original: MockOrder['original']; operatorName: string; product: { id: string; name: string; weightGrams: number | null }; quantity: number;
   unitPrice: number; deliveryFee: number; deliveryMode: MockOrder['deliveryMode']; streamCode: string; leadCreatedAt: string; blacklist: boolean;
+  extraItems?: MockOrderExtraItem[];
 }): MockOrder {
   const now = new Date().toISOString();
   const operator = operatorByName(input.operatorName);
@@ -323,6 +335,7 @@ export function createOrderFromLead(input: {
     product: { ...PRODUCT, id: input.product.id, name: input.product.name, weightGrams: input.product.weightGrams ?? 0 },
     quantity: input.quantity,
     unitPrice: input.unitPrice,
+    ...(input.extraItems?.length ? { extraItems: input.extraItems } : {}),
     deliveryFee: input.deliveryFee,
     deliveryMode: input.deliveryMode,
     stream: { code: input.streamCode, affiliateName: affiliate.name, affiliateId: affiliate.id, sub1: 'fb-reels-1' },
@@ -346,7 +359,9 @@ export function createOrderFromLead(input: {
   return order;
 }
 
-const total = (order: MockOrder) => order.unitPrice * order.quantity + order.deliveryFee;
+/** Tovarlar: lid tovari va ko'p tovarli buyurtmaning qolgan qatorlari (FE-29). */
+const goodsOf = (order: MockOrder) => order.unitPrice * order.quantity + (order.extraItems ?? []).reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+const total = (order: MockOrder) => goodsOf(order) + order.deliveryFee;
 /** «292 000» — bo'shliq bilan (mock matnlari). */
 const money = (value: number) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const masked = (phone: string) => `+998 ${phone.slice(5, 7)} *** ** ${phone.slice(-2)}`;
@@ -419,12 +434,12 @@ export function orderDetail(order: MockOrder, role: string): OrderDetail {
     deliveryAddress: `${place.districtName}, ${order.addressLine}`,
     sellerOrders: [{
       id: `S-${order.id}`,
-      subtotal: order.unitPrice * order.quantity,
+      subtotal: goodsOf(order),
       deliveryFee: order.deliveryFee,
       codAmount: total(order),
       elchiShipmentId: order.track ? order.track.slice(2, 8) : null,
       trackingUrl: order.track ? `https://elchi.uz/track/${order.track}` : null,
-      items: [{ productId: order.product.id, productName: order.product.name, quantity: order.quantity, unitPrice: order.unitPrice, lineTotal: order.unitPrice * order.quantity, priceSnapshot: { weightGrams: order.product.weightGrams, basePrice: 140_000, recommendedPrice: 262_000, approvedPrice: 262_000, markup: 0, affiliateFee: 65_000, callCenterFee: 12_000, hiddenDelivery: 11_000, platformService: 34_000 } }],
+      items: [{ productId: order.product.id, productName: order.product.name, quantity: order.quantity, unitPrice: order.unitPrice, lineTotal: order.unitPrice * order.quantity, priceSnapshot: { weightGrams: order.product.weightGrams, basePrice: 140_000, recommendedPrice: 262_000, approvedPrice: 262_000, markup: 0, affiliateFee: 65_000, callCenterFee: 12_000, hiddenDelivery: 11_000, platformService: 34_000 } }, ...(order.extraItems ?? []).map((item) => ({ productId: item.productId, productName: item.name, quantity: item.quantity, unitPrice: item.unitPrice, lineTotal: item.unitPrice * item.quantity, priceSnapshot: { weightGrams: item.weightGrams, basePrice: Math.round(item.unitPrice * 0.55), recommendedPrice: item.unitPrice, approvedPrice: item.unitPrice, markup: 0, affiliateFee: 0, callCenterFee: 12_000, hiddenDelivery: 0, platformService: Math.round(item.unitPrice * 0.2) } }))],
     }],
     lead: {
       source: 'LANDING',

@@ -445,6 +445,14 @@
 /* «(formadan)», «(operator tuzatdi)», «(qisman rejim)» — kulrang matn (operator-lid-kartasi, DZ-12). */
 .formMark { color: var(--color-text-secondary); white-space: nowrap; }
 
+/* FE-29: ko'p tovarli lid — «Mahsulot» qatorlari (operator-lid-kartasi 12): nom 600, «1 × 262 000 so‘m» kulrang. */
+.itemList { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.itemList > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.itemListName { font-weight: 600; }
+.itemListPrice { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.itemListTag { color: var(--color-success); font-size: 12px; line-height: 16px; font-weight: 600; }
+.linkButton.itemListLink { margin: 4px 0 0; }
+
 .section { display: flex; flex-direction: column; gap: 10px; }
 .section h3 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
 
