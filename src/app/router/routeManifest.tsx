@@ -254,4 +254,6 @@ export const appRoutes: readonly AppRoute[] = [
 
   // ── Hamma rol: akkaunt sozlamalari (menyuda yo'q) ──────────────────────────
   { path: '/settings', load: () => import('../../pages/SettingsPage/SettingsPage'), roles: USER_ROLES, label: 'nav.accountSettings' },
+  // Bildirishnomalar paneli → «Hammasini ko‘rish» (umumiy-bildirishnomalar-hammasi №50, bosqich «?»): sahifa o'z kartasida.
+  { path: '/notifications', load: pending, roles: USER_ROLES, label: 'notifications.allTitle' },
 ];

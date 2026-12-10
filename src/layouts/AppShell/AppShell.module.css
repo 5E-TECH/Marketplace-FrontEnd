@@ -382,25 +382,6 @@
   color: var(--color-text-secondary);
 }
 
-/* Bildirishnoma: 40 px tugma, qizil son belgisi (1.7). */
-.bellButton {
-  width: 40px !important;
-  height: 40px !important;
-  border-radius: 12px !important;
-  color: var(--color-text-secondary) !important;
-}
-
-.bellButton svg {
-  width: 20px;
-  height: 20px;
-}
-
-.bellBadge :global(.ant-badge-count) {
-  border: 2px solid #fff;
-  box-shadow: none;
-  font-weight: 700;
-}
-
 /* Planshet (5.2): 64 px, tugmalar 44, til va ism panelda. */
 .tablet .topBar,
 .phone .topBar {
@@ -410,9 +391,7 @@
 }
 
 .tablet .iconButton,
-.phone .iconButton,
-.tablet .bellButton,
-.phone .bellButton {
+.phone .iconButton {
   flex-basis: 44px;
   width: 44px !important;
   height: 44px !important;
