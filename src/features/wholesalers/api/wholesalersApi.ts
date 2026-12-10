@@ -6,7 +6,7 @@ import { withOptionalBody } from '../../../shared/api/optionalParams';
 import { readDto, readDtoList } from '../../../shared/api/readDto';
 import { REQUEST_TIMEOUT } from '../../../shared/api/requestOptions';
 import { wholesalerBody } from '../lib/wholesalerRules';
-import type { Wholesaler, WholesalerAct, WholesalerAttention, WholesalerAuditEntry, WholesalerDocument, WholesalerInput, WholesalerSettlement } from '../model/wholesalerTypes';
+import type { Wholesaler, WholesalerAct, WholesalerAttention, WholesalerAuditEntry, WholesalerDocument, WholesalerInput, WholesalerSettlement, WholesalerSettlementDispute } from '../model/wholesalerTypes';
 
 type Schemas = components['schemas'];
 
@@ -142,6 +142,15 @@ export async function reviewBankChange({ id, requestId, decision }: { id: string
 export async function getWholesalerSettlements(id: string, signal?: AbortSignal): Promise<WholesalerSettlement[]> {
   const { data } = await httpClient.get<unknown>('/admin/finance/settlements', { params: { wholesalerId: id, page: 1, limit: 100 }, signal });
   return readDto<{ items: WholesalerSettlement[] }>(data, ['items']).items;
+}
+
+/**
+ * Optovik e'tirozlari (BE-46 `GET /admin/finance/act-responses/disputes`, ochiqlari birinchi): backend optovik bo'yicha
+ * filtrlamaydi — kartada `wholesalerId` bo'yicha ajratiladi. 100 tadan ko'p bo'lsa birinchi 100 tasi (ochiqlari ichida).
+ */
+export async function getSettlementDisputes(signal?: AbortSignal): Promise<WholesalerSettlementDispute[]> {
+  const { data } = await httpClient.get<unknown>('/admin/finance/act-responses/disputes', { params: { page: 1, limit: 100 }, signal });
+  return readDto<{ items: WholesalerSettlementDispute[] }>(data, ['items']).items;
 }
 
 /** Optovik tarixi — audit jurnali (BE-07 har amalni yozadi: `wholesaler.create`, `.update`, `.review`, `.owner.link`). */

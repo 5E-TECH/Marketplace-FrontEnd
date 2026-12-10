@@ -202,7 +202,10 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/wholesaler/stock', load: () => import('../../pages/WholesalerStockPage/WholesalerStockPage'), roles: ['WHOLESALER'], label: 'nav.stock', navIcon: <Warehouse /> },
   { path: '/wholesaler/orders', load: pending, roles: ['WHOLESALER'], label: 'nav.orders', navIcon: <ShoppingBag /> },
   { path: '/wholesaler/returns', load: pending, roles: ['WHOLESALER'], label: 'staff.menuItem.returns', navIcon: <Undo2 /> },
-  { path: '/wholesaler/payments', load: pending, roles: ['WHOLESALER'], label: 'staff.menuItem.payments', navIcon: <ReceiptText /> },
+  { path: '/wholesaler/payments', load: () => import('../../pages/WholesalerPaymentsPage/WholesalerPaymentsPage'), roles: ['WHOLESALER'], label: 'staff.menuItem.payments', navIcon: <ReceiptText /> },
+  { path: '/wholesaler/payments/acts', load: () => import('../../pages/WholesalerPaymentsPage/WholesalerPaymentsPage'), roles: ['WHOLESALER'], label: 'staff.menuItem.payments', section: '/wholesaler/payments' },
+  { path: '/wholesaler/payments/transfers', load: () => import('../../pages/WholesalerPaymentsPage/WholesalerPaymentsPage'), roles: ['WHOLESALER'], label: 'staff.menuItem.payments', section: '/wholesaler/payments' },
+  { path: '/wholesaler/payments/acts/:settlementId', load: () => import('../../pages/WholesalerSettlementPage/WholesalerSettlementPage'), roles: ['WHOLESALER'], label: 'wp.tab.acts', section: '/wholesaler/payments' },
   { path: '/wholesaler/profile', load: () => import('../../pages/WholesalerProfilePage/WholesalerProfilePage'), roles: ['WHOLESALER'], label: 'nav.profileShort', navIcon: <UserRound /> },
 
   // ── Admin va superadmin (2.4, 2.5) ─────────────────────────────────────────
