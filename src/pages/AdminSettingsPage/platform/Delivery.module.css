@@ -1,0 +1,298 @@
+/* «Yetkazish ko‘rinishi» (admin-yetkazish): desktop — ikki ustun (kartalar | tarif va tahrir paneli), planshet va telefon — bitta ustun. */
+.page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.page[data-layout='desktop'] { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+.page[data-layout='phone'] { gap: 16px; }
+.main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.side { flex: 1 1 360px; max-width: 380px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px;
+  box-sizing: border-box;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  min-width: 0;
+}
+.card[data-gap='14'] { gap: 14px; }
+.card[data-layout='phone'] { padding: 16px; gap: 16px; }
+.card[data-layout='phone'][data-gap='14'] { gap: 14px; }
+
+.headText { min-width: 0; flex: 1 1 260px; }
+.headActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.strong { font-weight: 600; color: var(--color-text); }
+.nowrap { white-space: nowrap; }
+.subMuted { font-weight: 500; color: var(--color-text-secondary); }
+.descNum { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.smallNote { margin: 0; font-size: 12px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.foot { margin: 0; padding-top: 14px; border-top: 1px solid var(--color-border); font-size: 12px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.foot strong { font-weight: 600; color: var(--color-text); }
+
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--color-action);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.textLink:hover { color: var(--color-action-hover); }
+.textLink:focus-visible { outline: none; border-radius: 6px; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.textLink > svg { width: 16px; height: 16px; flex: none; }
+.card[data-layout='phone'] .textLink { min-height: 44px; margin: -12px 0; }
+
+/* Telefonda «O‘zgarishlar tarixi» — kartaning pastki bandi. */
+.phoneLinkRow { margin: 0 -16px -16px; }
+.phoneLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 0 16px;
+  box-sizing: border-box;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0 0 16px 16px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--color-action);
+  cursor: pointer;
+}
+.phoneLink > svg { width: 18px; height: 18px; flex: none; }
+.phoneLink:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--color-focus-ring); }
+
+/* ── Global sukut: ikki summa va tasma ── */
+.values { display: flex; flex-wrap: wrap; gap: 20px 32px; padding-top: 2px; }
+.valueBlock { flex: 1 1 280px; min-width: 0; }
+.valueLabel { margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--color-text-secondary); }
+.valueNumber { margin: 2px 0 0; font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.valueUnit { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--color-text-secondary); }
+.bar { display: flex; gap: 2px; height: 12px; margin-top: 10px; }
+.barVisible, .barHidden { display: block; min-width: 0; border-radius: 4px; }
+.barVisible { background: var(--color-nav); }
+.barHidden { background: var(--color-text-faint); }
+.legend { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 4px; font-size: 13px; line-height: 18px; }
+.legend li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.dotVisible, .dotHidden { display: block; width: 10px; height: 10px; flex: 0 0 10px; border-radius: 3px; }
+.dotVisible { background: var(--color-nav); }
+.dotHidden { background: var(--color-text-faint); }
+.legendValue { font-weight: 600; font-variant-numeric: tabular-nums; }
+.legend .legendTotal { display: block; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.legendTotal span { font-weight: 600; color: var(--color-text); }
+
+/* ── Rejimlar jadvali ── */
+.subTitle { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; }
+.tableBox { overflow-x: auto; border: 1px solid var(--color-border); border-radius: 12px; min-width: 0; }
+.subTitle + .tableBox { margin-top: 10px; }
+.table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 14px; line-height: 21px; }
+.auditTable { min-width: 620px; }
+.table th {
+  height: 44px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  background: var(--color-sunken);
+  border-bottom: 1px solid var(--color-border);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  vertical-align: middle;
+  text-align: left;
+}
+.table td { padding: 12px; vertical-align: top; border-bottom: 1px solid var(--color-border); }
+.table tr:last-child td { border-bottom: 0; }
+.table th:first-child, .table td:first-child { padding-left: 16px; }
+.table th:last-child, .table td:last-child { padding-right: 16px; }
+.table tr[data-current] { background: var(--color-sunken); }
+.table td[data-strong] { font-weight: 700; }
+.right { text-align: right !important; white-space: nowrap; }
+.num { font-variant-numeric: tabular-nums; }
+.w150 { width: 150px; }
+.w160 { width: 160px; }
+.modeName { display: block; font-weight: 600; }
+.modeCurrent { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.modeCurrent > svg { width: 16px; height: 16px; flex: none; }
+.modeTag { font-weight: 500; color: var(--color-text-secondary); }
+.modeWhen { display: block; margin-top: 2px; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--color-text-secondary); }
+.tableNote { margin: 8px 0 0; font-size: 12px; line-height: 18px; color: var(--color-text-secondary); }
+
+/* Telefon: rejimlar ro'yxati */
+.modeList { list-style: none; margin: 10px 0 0; padding: 0; border: 1px solid var(--color-border); border-radius: 12px; overflow: hidden; }
+.modeItem { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; }
+.modeItem + .modeItem { border-top: 1px solid var(--color-border); }
+.modeItem[data-current] { background: var(--color-sunken); }
+.modeItemHead { font-size: 15px; line-height: 22px; }
+.modeSees { font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.modeGrid { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.modeGrid > div { min-width: 0; }
+.modeGrid dt { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.modeGrid dd { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.modeGrid dd[data-strong] { font-weight: 700; }
+
+/* ── Audit ── */
+.cellSub { display: block; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.auditTable td:first-child { white-space: nowrap; }
+.whenCell { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.auditList { list-style: none; margin: 0 -16px -16px; padding: 0; border-top: 1px solid var(--color-border); }
+.auditItem { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-bottom: 1px solid var(--color-border); }
+.auditItem:last-child { border-bottom: 0; }
+.auditItemHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.auditLevel { font-size: 15px; line-height: 22px; font-weight: 700; }
+.auditChange { font-size: 14px; line-height: 21px; font-variant-numeric: tabular-nums; }
+.auditMeta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.auditMeta strong { font-weight: 600; color: var(--color-text); }
+
+/* ── Elchi tarifi ── */
+.tariffHead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; }
+.tariffHead .headText { flex: 0 1 auto; }
+.badgeOk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px 0 8px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--color-success-soft);
+  color: var(--color-success);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.badgeOk > svg { width: 14px; height: 14px; flex: none; }
+.tariffRow { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid var(--color-border); }
+.tariffRow > span { font-size: 14px; line-height: 20px; }
+.tariffRow > strong { font-size: 15px; line-height: 22px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tariffSub { display: block; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.upcoming { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--color-info-soft); border-radius: 12px; background: var(--color-info-soft); }
+.upcomingHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.upcomingTitle { font-size: 14px; line-height: 20px; font-weight: 700; }
+.upcomingMeta { margin: 0; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.upcomingRow { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; line-height: 18px; }
+.upcomingValue { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.upcomingActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sample { padding: 14px 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-row-hover); }
+.sampleTitle { margin: 0 0 8px; font-size: 13px; line-height: 18px; font-weight: 700; }
+.sampleList { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.sampleRow { display: contents; }
+.sampleRow dt { font-weight: 700; }
+.sampleRow dd { margin: 0; color: var(--color-text-secondary); }
+
+/* ── Tahrir paneli ── */
+.panel { display: flex; flex-direction: column; box-sizing: border-box; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; min-width: 0; overflow: hidden; scroll-margin-top: 16px; }
+.panelHead { padding: 14px 20px; background: var(--color-sunken); border-bottom: 1px solid var(--color-border); }
+.panelTitle { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; }
+.panelBody { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 18px 20px 20px; }
+.panel[data-layout='phone'] .panelHead { padding: 14px 16px; }
+.panel[data-layout='phone'] .panelBody { padding: 16px; }
+.panelName { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.panelMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; }
+.metaText { font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.metaText strong { font-weight: 600; }
+.groupLabel { margin: 0 0 6px; font-size: 13px; line-height: 18px; font-weight: 600; }
+.fieldHint { margin: 6px 0 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.fields2, .fields2Top, .fields2Gap14 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+.fields2Gap14 { gap: 14px; }
+.fields2Top { margin-top: 10px; }
+.span2 { grid-column: 1 / -1; margin: 0; }
+.inputSum { padding-right: 58px; font-variant-numeric: tabular-nums; }
+.checkOk, .checkBad { display: inline-flex; align-items: flex-start; gap: 6px; font-size: 12px; line-height: 16px; font-weight: 600; }
+.checkOk { color: var(--color-success); }
+.checkBad { color: var(--color-danger); }
+.checkOk > svg, .checkBad > svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+.infoNote { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; box-sizing: border-box; border-radius: 12px; background: var(--color-info-soft); }
+.infoNote > svg { width: 20px; height: 20px; flex: none; color: var(--color-info); }
+.infoTitle { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; color: var(--color-info); }
+.infoText { margin: 2px 0 0; font-size: 14px; line-height: 21px; color: var(--color-text); }
+.whenSet { margin: 0; padding: 0; border: 0; min-width: 0; }
+.whenLegend { margin: 0 0 8px; padding: 0; font-size: 13px; line-height: 18px; font-weight: 700; }
+.radios { display: flex; flex-direction: column; gap: 6px; }
+.radio { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 14px; line-height: 20px; font-weight: 500; cursor: pointer; }
+.radio input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--color-action); cursor: pointer; }
+.radio:has(input:checked) { font-weight: 600; }
+.radio[data-disabled] { color: var(--color-text-faint); cursor: not-allowed; }
+.radio[data-disabled] input { cursor: not-allowed; }
+.changeBox { padding: 12px 14px; border-radius: 12px; background: var(--color-sunken); }
+.changeTitle { margin: 0 0 4px; font-size: 13px; line-height: 18px; font-weight: 700; }
+.changeLine { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.changeLabel { color: var(--color-text-secondary); }
+.changeWhen { margin: 4px 0 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.panelActions { display: flex; gap: 10px; }
+.panelActions > button { flex: 1 1 0; }
+
+/* ── Oynalar ── */
+.confirmList { margin: -10px 0; min-width: 0; }
+.confirmList > div { display: flex; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--color-border); min-width: 0; }
+.confirmList > div:last-child { border-bottom: 0; }
+.confirmList dt { flex: 0 0 120px; font-size: 13px; line-height: 20px; color: var(--color-text-secondary); }
+.confirmList dd { margin: 0; flex: 1 1 auto; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.impactBox { padding: 12px 14px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); min-width: 0; }
+.impactBox p { margin: 0; font-size: 13px; line-height: 19px; }
+.impactBox strong { font-weight: 600; }
+.confirmNote { margin: 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.footHint { margin-right: auto; align-self: center; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.textInput {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-field-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--color-text);
+}
+.textInput:focus-visible { outline: none; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.textInput[aria-invalid='true'] { border-color: var(--color-danger); }
+
+/* ── Tarix paneli asboblari ── */
+.histCount { font-size: 13px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.pushRight { margin-left: auto; }
+.levelPick { position: relative; display: inline-flex; align-items: center; gap: 8px; margin-left: auto; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.levelPick select {
+  height: 36px;
+  padding: 0 32px 0 12px;
+  border: 1px solid var(--color-field-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--color-text);
+  appearance: none;
+  cursor: pointer;
+}
+.levelPick select:focus-visible { outline: none; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.levelPick > svg { position: absolute; right: 10px; width: 16px; height: 16px; color: var(--color-text-secondary); pointer-events: none; }
+
+@container content (max-width: 520px) {
+  .fields2, .fields2Top, .fields2Gap14 { grid-template-columns: minmax(0, 1fr); }
+  .confirmList > div { flex-direction: column; gap: 2px; }
+  .confirmList dt { flex-basis: auto; }
+}

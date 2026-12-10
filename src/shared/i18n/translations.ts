@@ -48,6 +48,7 @@ import { operatorProfileTranslations } from './operatorProfileTranslations';
 import { fraudTranslations } from './fraudTranslations';
 import { feeHoldTranslations } from './feeHoldTranslations';
 import { fraudSettingsTranslations } from './fraudSettingsTranslations';
+import { platformSettingsTranslations } from './platformSettingsTranslations';
 
 export const translations = {
   uz: {
@@ -123,6 +124,7 @@ export const translations = {
     ...fraudTranslations.uz,
     ...feeHoldTranslations.uz,
     ...fraudSettingsTranslations.uz,
+    ...platformSettingsTranslations.uz,
   },
   ru: {
     'common.search': 'Поиск...', 'common.save': 'Сохранить', 'common.cancel': 'Отмена',
@@ -197,6 +199,7 @@ export const translations = {
     ...fraudTranslations.ru,
     ...feeHoldTranslations.ru,
     ...fraudSettingsTranslations.ru,
+    ...platformSettingsTranslations.ru,
   },
   en: {
     'common.search': 'Search...', 'common.save': 'Save', 'common.cancel': 'Cancel',
@@ -271,6 +274,7 @@ export const translations = {
     ...fraudTranslations.en,
     ...feeHoldTranslations.en,
     ...fraudSettingsTranslations.en,
+    ...platformSettingsTranslations.en,
   },
 } as const satisfies Record<Language, Record<string, string>>;
 

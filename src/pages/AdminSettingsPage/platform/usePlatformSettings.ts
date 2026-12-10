@@ -1,0 +1,100 @@
+import { useMemo } from 'react';
+import { useCurrentUserQuery } from '../../../features/auth/api/useCurrentUserQuery';
+import {
+  useFinanceSettingsQuery,
+  useLeadSettingsQuery,
+  usePricingPolicyQuery,
+  useSettingsAuditQuery,
+} from '../../../features/platformSettings/api/platformSettingsQueries';
+import { MODE_CODE, type SettingSpec } from '../../../features/platformSettings/lib/settingsCatalog';
+import { historyFromAudit, inEffectEntry, scheduledGroups, type ScheduledGroup, type SettingHistoryEntry } from '../../../features/platformSettings/lib/settingsHistory';
+import type { PolicyValues, SettingState } from '../../../features/platformSettings/model/platformSettingsTypes';
+
+/**
+ * Sozlamalar ekranining umumiy ma'lumoti (FE-14): narx sozlamasi (BE-09), moliya sozlamalari (BE-27), lid
+ * qoidalari (taklif) va ularning auditi. Har qiymat — o'z manbasidan; manba hali yo'q bo'lsa (taklif kaliti yoki
+ * 404) — backend kodidagi qiymat faqat o'qish uchun.
+ */
+export interface PlatformSettings {
+  superadmin: boolean;
+  /** Rol aniqlangan va superadmin emas — «Faqat superadmin o‘zgartiradi». */
+  readOnly: boolean;
+  policyQuery: ReturnType<typeof usePricingPolicyQuery>;
+  financeQuery: ReturnType<typeof useFinanceSettingsQuery>;
+  leadsQuery: ReturnType<typeof useLeadSettingsQuery>;
+  /** Lid qoidalari API si javob berdi (taklif endpointi bor). */
+  leadsFromApi: boolean;
+  valueOf: (spec: SettingSpec) => number | null;
+  /** Qiymat API dan keladi (taklif kaliti yoki 404 emas). */
+  fromApi: (spec: SettingSpec) => boolean;
+  editable: (spec: SettingSpec) => boolean;
+  /** Kelajak vaqtga saqlash mumkin: narx sozlamasi — `scheduled` (taklif) bo'lsa; moliya va lid — ha. */
+  canSchedule: (spec: SettingSpec) => boolean;
+  /** Audit yuklandi (tarix va «Amalda» shundan). */
+  auditReady: boolean;
+  history: (specs: readonly SettingSpec[]) => SettingHistoryEntry[];
+  scheduled: (specs: readonly SettingSpec[], history: readonly SettingHistoryEntry[]) => ScheduledGroup[];
+  inEffect: (history: readonly SettingHistoryEntry[]) => SettingHistoryEntry | null;
+}
+
+const stateOf = (states: readonly SettingState[] | undefined, key: string) => states?.find((state) => state.key === key);
+
+export function usePlatformSettings(): PlatformSettings {
+  const role = useCurrentUserQuery().data?.role;
+  const policyQuery = usePricingPolicyQuery();
+  const financeQuery = useFinanceSettingsQuery();
+  const leadsQuery = useLeadSettingsQuery();
+  const policyAudit = useSettingsAuditQuery('PricePolicy', 'GLOBAL');
+  const financeAudit = useSettingsAuditQuery('FinanceSetting');
+  const leadsFromApi = leadsQuery.data?.source === 'api';
+  const leadAudit = useSettingsAuditQuery('LeadSetting', undefined, leadsFromApi);
+  const policy = policyQuery.data;
+  const finance = financeQuery.data;
+  const leads = leadsQuery.data;
+  const superadmin = role === 'SUPERADMIN';
+
+  const records = useMemo(
+    () => [...(policyAudit.data ?? []), ...(financeAudit.data ?? []), ...(leadsFromApi ? (leadAudit.data ?? []) : [])],
+    [policyAudit.data, financeAudit.data, leadAudit.data, leadsFromApi],
+  );
+
+  return useMemo<PlatformSettings>(() => {
+    const fromApi = (spec: SettingSpec) => {
+      if (spec.source === 'policy') return Boolean(policy);
+      if (spec.source === 'finance') return Boolean(stateOf(finance, spec.key));
+      return leadsFromApi && Boolean(stateOf(leads?.states, spec.key));
+    };
+    const valueOf = (spec: SettingSpec): number | null => {
+      if (spec.source === 'policy') {
+        if (!policy) return null;
+        const key = spec.key as keyof PolicyValues;
+        return key === 'deliveryMode' ? MODE_CODE[policy.deliveryMode] : policy[key];
+      }
+      const states = spec.source === 'finance' ? finance : leadsFromApi ? leads?.states : undefined;
+      const state = stateOf(states, spec.key);
+      return state ? (state.current?.value ?? null) : spec.codeDefault;
+    };
+    return {
+      superadmin,
+      readOnly: role !== undefined && !superadmin,
+      policyQuery,
+      financeQuery,
+      leadsQuery,
+      leadsFromApi,
+      valueOf,
+      fromApi,
+      editable: (spec) => superadmin && fromApi(spec),
+      canSchedule: (spec) => (spec.source === 'policy' ? Array.isArray(policy?.scheduled) : true),
+      auditReady: policyAudit.isSuccess && financeAudit.isSuccess,
+      history: (specs) => historyFromAudit(records, specs),
+      scheduled: (specs, history) => scheduledGroups({
+        specs,
+        current: valueOf,
+        states: [...(finance ?? []), ...(leadsFromApi ? (leads?.states ?? []) : [])],
+        policy: policy?.scheduled ?? null,
+        history,
+      }),
+      inEffect: (history) => inEffectEntry(history),
+    };
+  }, [role, superadmin, policy, finance, leads, leadsFromApi, records, policyQuery, financeQuery, leadsQuery, policyAudit.isSuccess, financeAudit.isSuccess]);
+}
