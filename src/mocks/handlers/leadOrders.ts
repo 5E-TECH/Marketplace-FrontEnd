@@ -586,7 +586,8 @@ export const leadOrdersHandlers = [
     if (deliveredAt === undefined) return fail(400, 'BAD_REQUEST', 'Yetkazilgan vaqti topilmadi');
     if (Date.now() > deliveredAt + RETURN_WINDOW_DAYS * 24 * 60 * 60 * 1000) return fail(400, 'BAD_REQUEST', `Qaytarish muddati (${RETURN_WINDOW_DAYS} kun) o‘tgan`);
     const at = new Date().toISOString();
-    order.history.push({ fromStatus: 'DELIVERED', toStatus: 'RETURN_REQUESTED', accepted: true, actorType: 'USER', actorId: null, actorRole: user.role, reason: body.comment ?? body.reason, createdAt: at, actorName: shortName(user.name), note: null });
+    // BE-44 kabi: holat tarixiga so'rov raqami yoziladi, admin yozgan sabab — so'rovning o'zida (returnRequest).
+    order.history.push({ fromStatus: 'DELIVERED', toStatus: 'RETURN_REQUESTED', accepted: true, actorType: 'USER', actorId: null, actorRole: user.role, reason: `Qaytarish so‘rovi #${order.id.replace(/\D/g, '')}`, createdAt: at, actorName: shortName(user.name), note: null });
     order.status = 'RETURN_REQUESTED';
     order.statusAt = at;
     order.statusDetail = 'teskari yozildi';

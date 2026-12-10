@@ -41,7 +41,7 @@ test('TC4: «Yetkazildi» buyurtmada sabab bilan qayd etish → «Qaytarish so�
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Buyurtma L-1183');
   const entry = page.getByRole('region', { name: 'Holat tarixi' }).getByRole('listitem').filter({ hasText: 'Yetkazildi → Qaytarish so‘raldi' });
-  await expect(entry).toContainText('Nodira K. · Mijoz rangini yoqtirmadi, tovar ochilmagan');
+  await expect(entry).toContainText('Nodira K. · «Mijoz rangini yoqtirmadi, tovar ochilmagan» · Qaytarish so‘rovi #1183');
   await expect(entry).toContainText(/\d\d:\d\d/);
 });
 
