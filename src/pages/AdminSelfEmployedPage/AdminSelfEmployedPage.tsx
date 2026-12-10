@@ -367,16 +367,39 @@ function ReviewBoard({ phone, routeId }: { phone: boolean; routeId: string | nul
                     onClick={(event) => { event.preventDefault(); select(item); }}
                     data-testid={`review-item-${item.id}`}
                   >
-                    <span className={styles.queueTop}>
-                      <span className={styles.queueWho}><ReviewAvatar name={item.fullName} />{name}</span>
-                      <ReviewChip item={item} now={now} />
-                    </span>
-                    <span className={styles.small}>
-                      {t('jsh.queue.sent', { time: dayClock(item.submittedAt) })}
-                      {overdue ? null : ` · ${t('jsh.queue.left', { left: duration(REVIEW_LIMIT_MS - waited, t) })}`}
-                    </span>
-                    {overdue ? <span className={styles.small} data-danger>{t('jsh.queue.late', { late: duration(waited - REVIEW_LIMIT_MS, t) })}</span> : null}
-                    {item.available ? <span className={styles.small}>{t('jsh.queue.available', { amount: money(item.available) })}</span> : null}
+                    {phone ? (
+                      // Telefon: avatar yo‘q, qolgan vaqt yirik qatorda, «mavjud» summa o‘ngda
+                      <>
+                        <span className={styles.queueTop}>
+                          <span className={styles.queueName}>{name}</span>
+                          <ReviewChip item={item} now={now} />
+                        </span>
+                        <span className={styles.queueLeft} data-danger={overdue || undefined}>
+                          {overdue
+                            ? t('jsh.queue.late', { late: duration(waited - REVIEW_LIMIT_MS, t) })
+                            : t('jsh.queue.left', { left: duration(REVIEW_LIMIT_MS - waited, t) })}
+                        </span>
+                        <span className={styles.queueBottom}>
+                          <span className={styles.small}>{t('jsh.queue.sent', { time: dayClock(item.submittedAt) })}</span>
+                          {item.available ? (
+                            <span className={styles.queueSum}><span>{t('jsh.queue.availableLabel')} </span>{t('jsh.queue.sum', { amount: money(item.available) })}</span>
+                          ) : null}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className={styles.queueTop}>
+                          <span className={styles.queueWho}><ReviewAvatar name={item.fullName} />{name}</span>
+                          <ReviewChip item={item} now={now} />
+                        </span>
+                        <span className={styles.small}>
+                          {t('jsh.queue.sent', { time: dayClock(item.submittedAt) })}
+                          {overdue ? null : ` · ${t('jsh.queue.left', { left: duration(REVIEW_LIMIT_MS - waited, t) })}`}
+                        </span>
+                        {overdue ? <span className={styles.small} data-danger>{t('jsh.queue.late', { late: duration(waited - REVIEW_LIMIT_MS, t) })}</span> : null}
+                        {item.available ? <span className={styles.small}>{t('jsh.queue.available', { amount: money(item.available) })}</span> : null}
+                      </>
+                    )}
                   </Link>
                 </li>
               );

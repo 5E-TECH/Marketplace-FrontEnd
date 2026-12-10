@@ -271,14 +271,27 @@
 }
 
 /* Telefon */
-.page[data-layout='phone'] .cards { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.page[data-layout='phone'] .countCard { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 12px; padding: 12px 16px; }
-.page[data-layout='phone'] .countValue { font-size: 20px; line-height: 28px; }
+/* admin-jshshir.mobil: «Navbat» kartasi to‘liq kenglikda, qolgan ikkitasi yonma-yon */
+.page[data-layout='phone'] .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.page[data-layout='phone'] .countCard { padding: 14px; }
+.page[data-layout='phone'] .countCard:first-child { grid-column: 1 / -1; }
+.page[data-layout='phone'] .countValue { font-size: 24px; line-height: 32px; }
 .page[data-layout='phone'] .tabs { flex-wrap: nowrap; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
 .page[data-layout='phone'] .queueBoard { display: block; overflow: hidden; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
-.page[data-layout='phone'] .queue { width: auto; padding: 16px 12px; border: 0; background: transparent; }
-.page[data-layout='phone'] .queueList { display: flex; gap: 4px; }
-.page[data-layout='phone'] .queueItem { border: 0; }
+/* Navbat: qatorlar karta chetidan chetigacha, orasida chiziq */
+.page[data-layout='phone'] .queue { width: auto; gap: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.page[data-layout='phone'] .queueHead { padding: 16px 16px 12px; }
+.page[data-layout='phone'] .queueList { display: flex; gap: 0; border-top: 1px solid var(--color-border); }
+.page[data-layout='phone'] .queueList > li + li { border-top: 1px solid var(--color-border); }
+.page[data-layout='phone'] .queueItem { padding: 14px 16px; border: 0; border-radius: 0; }
+.page[data-layout='phone'] .queueFoot { margin: 0; padding: 12px 16px 16px; border-top: 1px solid var(--color-border); }
+.queueName { min-width: 0; font-size: 15px; line-height: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.queueLeft { font-size: 15px; line-height: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.queueLeft[data-danger] { color: var(--color-danger); }
+.queueBottom { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.queueBottom .small { min-width: 0; font-size: 13px; }
+.queueSum { flex: none; font-size: 15px; line-height: 22px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.queueSum > span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 400; }
 .page[data-layout='phone'] .facts > div { flex-basis: 45%; }
 .page[data-layout='phone'] .facts > div:nth-child(3) { border-left: 0; }
 
