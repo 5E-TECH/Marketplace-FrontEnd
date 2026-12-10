@@ -91,6 +91,12 @@
 
 /* ── Jadval ── */
 .table { min-width: 900px; }
+
+/* Planshet (sotuvchi-yuborish-jurnali.planshet): «Sahifa» va «Urinish» ustunlari yashirin — jadval sig'adi. */
+@container content (max-width: 919.98px) {
+  .table { min-width: 0; }
+  .table [data-wide] { display: none; }
+}
 .time { display: flex; flex-direction: column; }
 .time > span:first-child { font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .time > span + span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
@@ -151,6 +157,8 @@
 .legend { flex-direction: row; flex-wrap: wrap; gap: 20px 40px; }
 .legendPart { display: flex; flex: 1 1 520px; flex-direction: column; gap: 14px; min-width: 0; }
 .legendPart[data-retry] { flex-basis: 420px; }
+/* Ustun ichida sarlavha bloki `cardTitle` ning 280px asosi balandlikka aylanmasin (bo'sh joy qolmasin). */
+.legendPart > * { flex: none; }
 .legendPart h3 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
 .legendGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .legendGrid > div { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
@@ -159,7 +167,8 @@
 .timeline { display: flex; align-items: flex-start; gap: 6px; min-width: 0; margin: 0; padding: 0; list-style: none; }
 .timelineDot { flex: none; padding-top: 20px; }
 
-.timelineDot > span {
+.timelineDot > span,
+.retryDot {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -183,15 +192,28 @@
 .timelineEnd { flex: none; padding-top: 22px; }
 .timelineNote { margin: 10px 0 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
 
+/* Telefon: «Qayta urinish» ustun ro'yxat — doira, «N-urinish», o'ngda «+X daq»; doiralar orasida chiziq. */
+.retryList { display: none; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.retryList > li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 36px; padding-bottom: 6px; }
+.retryList > li:not(:last-child)::before { content: ''; position: absolute; top: 32px; bottom: -4px; left: 13px; width: 2px; background: var(--color-border-strong); }
+.retryList > li:last-child { min-height: 28px; padding-bottom: 0; }
+.retryDot { flex: none; }
+.retryName { flex: 1 1 auto; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.retryGap { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.timelineNote[data-phone] { display: none; }
+
 @container content (max-width: 575px) {
   .journal { gap: 12px; }
   .headActions { width: 100%; justify-content: space-between; }
-  .segment { flex: 1 1 auto; }
+  .segment { flex: 1 1 100%; }
   .segmentItem { flex: 1 1 0; padding: 0 8px; }
   .filterButton { flex: none; }
-  .search { flex: 1 1 100%; }
+  .search { flex: 1 1 0; }
   .legend { gap: 20px; }
   .legendGrid { grid-template-columns: minmax(0, 1fr); }
-  .timelineGap { min-width: 24px; }
-  .timelineGap > span:first-child { font-size: 11px; }
+  .legendPart[data-retry] { padding-top: 16px; border-top: 1px solid var(--color-border); }
+  .timeline,
+  .timelineNote[data-wide] { display: none; }
+  .retryList { display: flex; }
+  .timelineNote[data-phone] { display: block; }
 }

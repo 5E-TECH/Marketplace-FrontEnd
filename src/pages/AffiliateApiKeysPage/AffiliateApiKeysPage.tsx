@@ -49,7 +49,7 @@ export default function AffiliateApiKeysPage() {
   const limit = list[0]?.rateLimitPerMinute ?? DEFAULT_RATE_LIMIT;
   const throttled = active.find((key) => (key.throttledToday ?? 0) > 0) ?? null;
   const newKey = (
-    <button type="button" className={ui.btn} data-size={phone ? undefined : 'sm'} data-tone="primary" onClick={() => setCreateOpen(true)} data-testid="api-key-new">
+    <button type="button" className={phone ? `${ui.btn} ${styles.barButton}` : ui.btn} data-size={phone ? undefined : 'sm'} data-tone="primary" onClick={() => setCreateOpen(true)} data-testid="api-key-new">
       <Plus aria-hidden />
       {t('pb.keys.new')}
     </button>

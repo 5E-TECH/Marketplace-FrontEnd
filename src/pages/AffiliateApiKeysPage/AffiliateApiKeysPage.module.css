@@ -69,6 +69,9 @@
 .revokeKey .keyChip { background: var(--color-surface); }
 .dialogText { margin: 0; font-size: 14px; line-height: 21px; }
 
+/* Telefon: pastki paneldagi «Yangi kalit» to'liq kenglikda (dizayn .mobil). */
+.barButton { flex: 1 1 auto; height: 52px; font-size: 15px; }
+
 @container content (max-width: 575px) {
   .columns { gap: 16px; }
   .main,

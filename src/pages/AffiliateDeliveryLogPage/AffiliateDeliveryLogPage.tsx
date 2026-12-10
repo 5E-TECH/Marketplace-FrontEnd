@@ -129,6 +129,14 @@ export default function AffiliateDeliveryLogPage() {
     </>
   );
 
+  // Telefonda (dizayn .mobil) qidiruv «Filtrlar» tugmasi bilan bir qatorda, kompyuterda — hisoblagichlar yonida.
+  const searchBox = (
+    <label className={styles.search}>
+      <Search aria-hidden />
+      <input type="search" aria-label={t('pb.filter.search')} placeholder={t('pb.filter.searchPlaceholder')} value={q} onChange={(item) => update({ q: item.target.value })} />
+    </label>
+  );
+
   let content: ReactNode;
   if (foreign) {
     content = (
@@ -230,11 +238,14 @@ export default function AffiliateDeliveryLogPage() {
                 <KindButton kind="capi" current={kind} count={capiCount.data} onSelect={(value) => update({ kind: value === 'postback' ? null : value, event: null })} />
               </div>
               {phone ? (
-                <button type="button" className={styles.filterButton} aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}>
-                  <ListFilter aria-hidden />
-                  {t('pb.filter.button')}
-                  {filterCount ? <span className={styles.filterCount}>{filterCount}</span> : null}
-                </button>
+                <>
+                  {searchBox}
+                  <button type="button" className={styles.filterButton} aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}>
+                    <ListFilter aria-hidden />
+                    {t('pb.filter.button')}
+                    {filterCount ? <span className={styles.filterCount}>{filterCount}</span> : null}
+                  </button>
+                </>
               ) : (
                 <>
                   <span aria-hidden className={styles.filterDivider} />
@@ -252,10 +263,7 @@ export default function AffiliateDeliveryLogPage() {
                   <span><i data-tone="warning" aria-hidden />{t('pb.status.PENDING')} <strong>{data.summary.PENDING}</strong></span>
                 </div>
               ) : <span />}
-              <label className={styles.search}>
-                <Search aria-hidden />
-                <input type="search" aria-label={t('pb.filter.search')} placeholder={t('pb.filter.searchPlaceholder')} value={q} onChange={(item) => update({ q: item.target.value })} />
-              </label>
+              {phone ? null : searchBox}
             </div>
 
             {periodIgnored ? <p className={styles.dropNote} role="note">{t('pb.log.periodIgnored')}</p> : null}
@@ -328,10 +336,10 @@ function JournalTable({ rows, titleId, onOpen }: { rows: JournalRow[]; titleId: 
         <thead>
           <tr>
             <th scope="col" style={{ width: 128 }}>{t('pb.col.time')}</th>
-            <th scope="col">{t('pb.col.stream')}</th>
+            <th scope="col" data-wide>{t('pb.col.stream')}</th>
             <th scope="col">{t('pb.col.event')}</th>
             <th scope="col">{t('pb.col.lead')}</th>
-            <th scope="col" data-num>{t('pb.col.attempts')}</th>
+            <th scope="col" data-num data-wide>{t('pb.col.attempts')}</th>
             <th scope="col" data-num>{t('pb.col.code')}</th>
             <th scope="col" style={{ width: 190 }}>{t('pb.col.status')}</th>
             <th scope="col" style={{ width: 60 }}><span className={ui.visuallyHidden}>{t('pb.col.action')}</span></th>
@@ -350,13 +358,13 @@ function JournalTable({ rows, titleId, onOpen }: { rows: JournalRow[]; titleId: 
                     <span>{tashkentDay(at)}</span>
                   </span>
                 </td>
-                <td><CodeBadge>{row.streamCode || '—'}</CodeBadge></td>
+                <td data-wide><CodeBadge>{row.streamCode || '—'}</CodeBadge></td>
                 <td>
                   {eventText(t, row)}
                   {row.event === 'test' ? <span className={styles.muted}> · {t('pb.recent.manual')}</span> : null}
                 </td>
                 <td>{rowLead(row)}</td>
-                <td data-num>{row.attempts} / {MAX_ATTEMPTS}</td>
+                <td data-num data-wide>{row.attempts} / {MAX_ATTEMPTS}</td>
                 <td data-num data-bad={bad || undefined} className={styles.code}>{row.responseCode ?? '—'}</td>
                 <td><StatusCell row={row} /></td>
                 <td className={styles.actionCell}>

@@ -83,17 +83,19 @@ export function PostbackCard({ stream, url, onUrl, urlError, state, readOnly, on
 
       <div className={ui.field}>
         <p id={`${id}-secret`} className={ui.fieldLabel}>{t('pb.secret.label')}</p>
-        <div role="group" aria-labelledby={`${id}-secret`} className={ui.secret} data-testid="postback-secret">
-          <Lock aria-hidden />
-          {stream.hasPostbackSecret ? (
-            <>
-              <span aria-hidden className={ui.secretDots}>••••••••</span>
-              <span className={ui.visuallyHidden}>{t('pb.secret.hidden')}</span>
-              <span className={ui.secretMeta}>{stream.postbackSecretSetAt ? t('pb.secret.savedAt', { date: tashkentDay(stream.postbackSecretSetAt) }) : t('pb.secret.saved')}</span>
-            </>
-          ) : (
-            <span className={ui.secretMeta}>{savedUrl ? t('pb.secret.none') : t('pb.secret.afterUrl')}</span>
-          )}
+        <div className={ui.secretRow}>
+          <div role="group" aria-labelledby={`${id}-secret`} className={ui.secret} data-testid="postback-secret">
+            <Lock aria-hidden />
+            {stream.hasPostbackSecret ? (
+              <>
+                <span aria-hidden className={ui.secretDots}>••••••••</span>
+                <span className={ui.visuallyHidden}>{t('pb.secret.hidden')}</span>
+                <span className={ui.secretMeta}>{stream.postbackSecretSetAt ? t('pb.secret.savedAt', { date: tashkentDay(stream.postbackSecretSetAt) }) : t('pb.secret.saved')}</span>
+              </>
+            ) : (
+              <span className={ui.secretMeta}>{savedUrl ? t('pb.secret.none') : t('pb.secret.afterUrl')}</span>
+            )}
+          </div>
           {savedUrl && !readOnly ? (
             <button type="button" className={ui.btn} data-size="sm" onClick={onNewSecret}>
               <RefreshCw aria-hidden />

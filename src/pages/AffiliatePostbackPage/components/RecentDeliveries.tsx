@@ -22,7 +22,7 @@ export function RecentDeliveries({ streamId, code, journalLink }: { streamId: st
 
   return (
     <section className={`${ui.card} ${styles.recent}`} aria-labelledby={`${id}-h`} data-testid="recent-deliveries">
-      <div className={ui.cardHead}>
+      <div className={`${ui.cardHead} ${styles.recentHead}`}>
         <div className={ui.cardTitle}>
           <h2 id={`${id}-h`}>{t('pb.recent.title')}</h2>
           <p>{t('pb.recent.subtitle', { code })}</p>

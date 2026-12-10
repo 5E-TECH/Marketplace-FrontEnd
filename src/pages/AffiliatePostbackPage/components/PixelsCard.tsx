@@ -98,17 +98,19 @@ export function PixelsCard(props: PixelsCardProps) {
         ) : (
           <>
             <p id={`${id}-capi`} className={ui.fieldLabel}>{t('pb.capi.label')}</p>
-            <div role="group" aria-labelledby={`${id}-capi`} className={ui.secret} data-testid="capi-token">
-              <Lock aria-hidden />
-              {stream.hasCapiToken ? (
-                <>
-                  <span aria-hidden className={ui.secretDots}>••••••••</span>
-                  <span className={ui.visuallyHidden}>{t('pb.secret.hidden')}</span>
-                  <span className={ui.secretMeta}>{stream.capiTokenSetAt ? t('pb.secret.savedAt', { date: tashkentDay(stream.capiTokenSetAt) }) : t('pb.secret.saved')}</span>
-                </>
-              ) : (
-                <span className={ui.secretMeta}>{t('settings.notSet')}</span>
-              )}
+            <div className={ui.secretRow}>
+              <div role="group" aria-labelledby={`${id}-capi`} className={ui.secret} data-testid="capi-token">
+                <Lock aria-hidden />
+                {stream.hasCapiToken ? (
+                  <>
+                    <span aria-hidden className={ui.secretDots}>••••••••</span>
+                    <span className={ui.visuallyHidden}>{t('pb.secret.hidden')}</span>
+                    <span className={ui.secretMeta}>{stream.capiTokenSetAt ? t('pb.secret.savedAt', { date: tashkentDay(stream.capiTokenSetAt) }) : t('pb.secret.saved')}</span>
+                  </>
+                ) : (
+                  <span className={ui.secretMeta}>{t('settings.notSet')}</span>
+                )}
+              </div>
               {readOnly ? null : (
                 <button type="button" className={ui.btn} data-size="sm" onClick={onTokenEdit}>
                   {stream.hasCapiToken ? <RefreshCw aria-hidden /> : <Plus aria-hidden />}

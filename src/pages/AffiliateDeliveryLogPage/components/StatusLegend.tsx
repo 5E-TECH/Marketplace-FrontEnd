@@ -8,7 +8,10 @@ import styles from '../AffiliateDeliveryLogPage.module.css';
 
 const VIEWS: readonly DeliveryView[] = ['PENDING', 'SENT', 'FAILED', 'SKIPPED'];
 
-/** «Holatlar» va «Qayta urinish» (sotuvchi-yuborish-jurnali): to'rt holat izohi va 1 → 5 urinish chizig'i (+1/+2/+4/+8 daq). */
+/**
+ * «Holatlar» va «Qayta urinish» (sotuvchi-yuborish-jurnali): to'rt holat izohi va 1 → 5 urinish chizig'i (+1/+2/+4/+8 daq);
+ * telefonda chiziq o'rniga ustun ro'yxat (sotuvchi-yuborish-jurnali.mobil).
+ */
 export function StatusLegend() {
   const { t } = useTranslation();
   const id = useId();
@@ -41,7 +44,19 @@ export function StatusLegend() {
             <li aria-hidden className={styles.timelineTail}><span /></li>
             <li className={styles.timelineEnd}><DeliveryBadge view="FAILED" /></li>
           </ol>
-          <p className={styles.timelineNote}>{t('pb.legend.retryNote')}</p>
+          {/* Telefonda (dizayn .mobil): urinishlar ustun bo'lib, o'ngda oldingisidan keyingi vaqt. */}
+          <ol className={styles.retryList} aria-label={t('pb.legend.retryOrder')}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <li key={n}>
+                <span className={styles.retryDot} aria-hidden>{n}</span>
+                <span className={styles.retryName}>{t('pb.legend.attempt', { n })}</span>
+                {n > 1 ? <span className={styles.retryGap}>{t('pb.legend.plus', { n: RETRY_MINUTES[n - 2] })}</span> : null}
+              </li>
+            ))}
+            <li><DeliveryBadge view="FAILED" /></li>
+          </ol>
+          <p className={styles.timelineNote} data-wide>{t('pb.legend.retryNote')}</p>
+          <p className={styles.timelineNote} data-phone>{t('pb.legend.retryNotePhone')}</p>
         </div>
       </div>
     </section>

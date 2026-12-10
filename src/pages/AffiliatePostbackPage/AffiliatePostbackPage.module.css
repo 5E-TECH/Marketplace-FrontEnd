@@ -127,6 +127,9 @@
 
 /* ── So'nggi yuborishlar ── */
 .recent { gap: 8px; padding: 18px 22px 12px; }
+/* «Jurnal ›» telefonda ham sarlavha yonida (dizayn .mobil). */
+.recentHead { flex-wrap: nowrap; }
+.recentHead > div { flex: 1 1 auto; }
 .recentList { margin: 0; padding: 0; list-style: none; }
 .recentList li { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 0; }
 .recentList li + li { border-top: 1px solid var(--color-border); }

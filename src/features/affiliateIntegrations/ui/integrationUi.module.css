@@ -191,7 +191,8 @@
 .input:disabled { border-color: var(--color-border); background: var(--color-sunken); color: var(--color-text-secondary); }
 
 /* ── Sir guruhi: «•••••••• saqlangan · 07.01.2027 [Yangi sir]» ── */
-.secret {
+/* Saqlangan sir / token: kompyuterda tugma quti ichida o'ngda; telefonda quti to'liq kenglikda, tugma ostida (dizayn .mobil). */
+.secretRow {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -201,6 +202,14 @@
   border: 1px solid var(--color-border);
   border-radius: 12px;
   background: var(--color-sunken);
+}
+
+.secret { display: flex; flex: 1 1 auto; align-items: center; gap: 10px; min-width: 0; }
+
+@container content (max-width: 575px) {
+  .secretRow { display: block; min-height: 0; padding: 0; border: 0; background: none; }
+  .secret { min-height: 44px; padding: 10px 14px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-sunken); }
+  .secretRow > .btn { height: 44px; margin-top: 8px; padding: 0 18px; border-radius: 12px; font-size: 14px; }
 }
 
 .secret > svg { flex: none; width: 18px; height: 18px; color: var(--color-text-secondary); }
