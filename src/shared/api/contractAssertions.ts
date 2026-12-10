@@ -21,7 +21,7 @@ import type { components } from '../../generated/api-types';
 import type { Category } from '../../features/categories/model/categoryTypes';
 import type { AuthUser, UpdateAuthProfilePayload } from '../../features/auth/model/authTypes';
 import type { ElchiCheckItem, RemittanceDay, RemittanceItem } from '../../features/financeReconciliation/model/reconciliationTypes';
-import type { Withdrawal, WithdrawalApproval, WithdrawalProposed } from '../../features/financeWithdrawals/model/withdrawalTypes';
+import type { Withdrawal as FinanceWithdrawal, WithdrawalApproval, WithdrawalProposed } from '../../features/financeWithdrawals/model/withdrawalTypes';
 import type {
   SelfEmployedApplication,
   SelfEmployedApplicationProposed,
@@ -99,8 +99,9 @@ type _RemittanceDay = Check<ExpectNoDrift<RemittanceDay, Schemas['RemittanceDayD
 type _RemittanceItem = Check<ExpectNoDrift<RemittanceItem, Schemas['RemittanceItemDto'], RemittanceItemProposed>>;
 // prettier-ignore
 type _ElchiCheckItem = Check<ExpectNoDrift<ElchiCheckItem, Schemas['ElchiCheckItemDto'], 'productName'>>;
+// Moliya ro'yxatidagi so'rov (FE-20) — sotuvchi `Withdrawal` (FE-07) bilan bir DTO, nomi to'qnashmasin.
 // prettier-ignore
-type _Withdrawal = Check<ExpectNoDrift<Withdrawal, Schemas['WithdrawalDto'], WithdrawalProposed>>;
+type _FinanceWithdrawal = Check<ExpectNoDrift<FinanceWithdrawal, Schemas['WithdrawalDto'], WithdrawalProposed>>;
 // prettier-ignore
 type _WithdrawalApproval = Check<ExpectNoDrift<WithdrawalApproval, Schemas['WithdrawalApprovalDto'], WithdrawalApprovalProposed>>;
 // prettier-ignore
@@ -120,7 +121,7 @@ export type ContractGuarded = [
   _RemittanceDay,
   _RemittanceItem,
   _ElchiCheckItem,
-  _Withdrawal,
+  _FinanceWithdrawal,
   _WithdrawalApproval,
   _SelfEmployedApplication,
   _SelfEmployedDetail,
