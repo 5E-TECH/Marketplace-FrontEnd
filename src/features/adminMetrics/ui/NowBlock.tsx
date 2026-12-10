@@ -71,7 +71,7 @@ export function NowCards({ now, redLink }: NowBlockProps) {
   const { view, updatedAt, failed, stale } = now;
   const time = updatedAt ? tashkentClock(updatedAt) : '';
   return (
-    <section className={styles.card} aria-labelledby="now-title" data-testid="now-block">
+    <section className={`${styles.card} ${styles.cardWide}`} aria-labelledby="now-title" data-testid="now-block">
       <div className={styles.headWide}>
         <div className={styles.headTitle}>
           <h2 id="now-title" className={styles.h2}>{t('dsh.now.title')}</h2>

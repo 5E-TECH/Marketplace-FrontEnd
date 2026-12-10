@@ -59,6 +59,8 @@
 .facts dt { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
 .facts dd { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .facts dd[data-danger] { color: var(--color-danger); }
+/* Kartada qoldiq va «Qoldiq tugagan» chapga tekislanadi. */
+.facts .stockCell { align-items: flex-start; }
 .totals { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 12px; border-radius: 12px; background: var(--color-sunken); }
 .totals > div { display: flex; justify-content: space-between; gap: 12px; }
 .totals dt { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
