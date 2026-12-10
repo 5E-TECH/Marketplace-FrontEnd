@@ -141,7 +141,7 @@ export function PostbackCard({ stream, url, onUrl, urlError, state, readOnly, on
 function TestStatus({ test, testing, canTest, error, onDetails }: { test: PostbackTestResult | null; testing: boolean; canTest: boolean; error: string | null; onDetails: () => void }) {
   const { t } = useTranslation();
   if (testing) return <span className={styles.testText} role="status">{t('pb.test.waiting')}</span>;
-  if (error) return <span className={styles.testText} role="status">{error}</span>;
+  if (error) return <span className={styles.testText} role="status" data-testid="postback-test-status">{error}</span>;
   if (!canTest) return <span className={styles.testText}>{t('pb.test.saveFirst')}</span>;
   if (!test) return null;
   const at = test.deliveredAt ?? test.createdAt;

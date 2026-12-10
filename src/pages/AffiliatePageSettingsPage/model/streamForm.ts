@@ -64,9 +64,13 @@ export function pixelErrors(form: StreamForm): { meta: boolean; tiktok: boolean 
   };
 }
 
-/** Havola sub bilan: «elchi.uz/w4n8re?sub1=fb-reels-1» — bo'sh sublar qo'shilmaydi. */
+/**
+ * Havola sub bilan: «elchi.uz/w4n8re?sub1=fb-reels-1» — bo'sh sublar qo'shilmaydi. Domen sozlanmagan bo'lsa
+ * (backend `LEAD_LANDING_BASE_URL` bo'sh) havola «/w4n8re» bo'lib keladi — sahifa yiqilmasin, havola nisbiy qoladi.
+ */
 export function linkWithSubs(link: string, subs: StreamForm['subs']): string {
-  const url = new URL(link);
+  const absolute = /^[a-z][a-z\d+.-]*:\/\//i.test(link);
+  const url = new URL(link, 'http://nisbiy.invalid');
   for (const key of SUB_KEYS) if (subs[key].trim()) url.searchParams.set(key, subs[key].trim());
-  return url.toString();
+  return absolute ? url.toString() : `${url.pathname}${url.search}${url.hash}`;
 }

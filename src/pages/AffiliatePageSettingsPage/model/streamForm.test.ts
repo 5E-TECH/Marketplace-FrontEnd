@@ -19,6 +19,9 @@ describe('streamForm', () => {
   it('piksel formati va sub bilan havola', () => {
     expect(pixelErrors({ ...formOf(stream), metaPixelId: '12ab', tiktokPixelId: 'C4X9' })).toEqual({ meta: true, tiktok: false });
     expect(linkWithSubs(stream.link, { ...formOf(stream).subs, sub1: 'fb-reels-1' })).toBe('https://elchi.example/w4n8re?sub1=fb-reels-1');
+    // Domen sozlanmagan (real backend, LEAD_LANDING_BASE_URL bo'sh): «/w4n8re» — yiqilmaydi, nisbiy qoladi.
+    expect(linkWithSubs('/w4n8re', { ...formOf(stream).subs, sub2: 'tt 1' })).toBe('/w4n8re?sub2=tt+1');
+    expect(linkWithSubs('/w4n8re', formOf(stream).subs)).toBe('/w4n8re');
   });
 
   it('postback: manzil, sir va token faqat yozilganda yuboriladi; manzil o‘chirilsa — null (FE-28)', () => {
