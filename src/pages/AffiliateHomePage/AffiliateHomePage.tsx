@@ -38,7 +38,7 @@ export default function AffiliateHomePage() {
       {onboarding ? <OnboardingSteps hasPages={false} profile={profile.data} /> : null}
       <div className={styles.row}>
         <TodaySummary today={today} week={week} byStream={todayByStream.data} asOf={asOf} />
-        <BalanceCard profile={profile.data} />
+        <BalanceCard />
       </div>
       <div className={styles.row}>
         <RevenueByDay stats={week.data} loading={week.isPending} failed={week.isError} error={week.error} onRetry={() => void week.refetch()} from={weekStart} to={today} />

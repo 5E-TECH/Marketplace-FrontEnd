@@ -21,6 +21,7 @@ import type { components } from '../../generated/api-types';
 import type { Category } from '../../features/categories/model/categoryTypes';
 import type { AuthUser, UpdateAuthProfilePayload } from '../../features/auth/model/authTypes';
 import type { ElchiCheckItem, RemittanceDay, RemittanceItem } from '../../features/financeReconciliation/model/reconciliationTypes';
+import type { PayoutCard, PayoutCardInfo, PayoutCardSession, SellerBalance, Withdrawal, WithdrawalPage } from '../../features/sellerFinance/model/sellerFinanceTypes';
 
 type Schemas = components['schemas'];
 
@@ -85,6 +86,19 @@ type _RemittanceDay = Check<ExpectNoDrift<RemittanceDay, Schemas['RemittanceDayD
 type _RemittanceItem = Check<ExpectNoDrift<RemittanceItem, Schemas['RemittanceItemDto'], RemittanceItemProposed>>;
 // prettier-ignore
 type _ElchiCheckItem = Check<ExpectNoDrift<ElchiCheckItem, Schemas['ElchiCheckItemDto'], 'productName'>>;
+// FE-07: sotuvchi balansi, pul yechish so'rovlari (BE-23) va to'lov kartasi (BE-32).
+// prettier-ignore
+type _SellerBalance = Check<ExpectNoDrift<SellerBalance, Schemas['AffiliateBalanceDto']>>;
+// prettier-ignore
+type _Withdrawal = Check<ExpectNoDrift<Withdrawal, Schemas['WithdrawalDto']>>;
+// prettier-ignore
+type _WithdrawalPage = Check<ExpectNoDrift<WithdrawalPage, Schemas['WithdrawalPageDto']>>;
+// prettier-ignore
+type _PayoutCardInfo = Check<ExpectNoDrift<PayoutCardInfo, Schemas['PayoutCardInfoDto']>>;
+// prettier-ignore
+type _PayoutCard = Check<ExpectNoDrift<PayoutCard, Schemas['PayoutCardDto']>>;
+// prettier-ignore
+type _PayoutCardSession = Check<ExpectNoDrift<PayoutCardSession, Schemas['PayoutCardSessionDto']>>;
 
 /**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
@@ -98,4 +112,10 @@ export type ContractGuarded = [
   _RemittanceDay,
   _RemittanceItem,
   _ElchiCheckItem,
+  _SellerBalance,
+  _Withdrawal,
+  _WithdrawalPage,
+  _PayoutCardInfo,
+  _PayoutCard,
+  _PayoutCardSession,
 ];

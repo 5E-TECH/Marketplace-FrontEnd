@@ -1,5 +1,5 @@
 import { App, Form, Input, Skeleton } from 'antd';
-import { Check, ChevronRight, CircleCheck, CreditCard, Lock, LogOut, Monitor, Pencil, ScrollText, Smartphone } from 'lucide-react';
+import { Check, ChevronRight, CircleCheck, Lock, LogOut, Monitor, Pencil, ScrollText, Smartphone } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthSessionsQuery, useRevokeAuthSessionMutation } from '../../features/auth/api/authQueries';
@@ -11,6 +11,10 @@ import {
   type SellerProfile,
 } from '../../features/sellerProfile/api/sellerProfileApi';
 import { selfEmployedStatusKey } from '../../features/sellerProfile/lib/selfEmployedStatus';
+import { useWithdrawalsQuery } from '../../features/sellerFinance/api/sellerFinanceQueries';
+import { cardLabel } from '../../features/sellerFinance/lib/withdrawalMath';
+import { PayoutCardBlock } from '../../features/sellerFinance/ui/PayoutCardFlow';
+import { usePayoutCardFlow } from '../../features/sellerFinance/ui/usePayoutCardFlow';
 import { getApiErrorMessage } from '../../shared/api/apiError';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { initials } from '../../shared/lib/initials';
@@ -31,6 +35,9 @@ export default function SellerProfilePage() {
   const { t } = useTranslation();
   const query = useSellerProfileQuery();
   const [editing, setEditing] = useState(false);
+  // To'lov kartasi — BE-32 (`/affiliate/payout-card`), FE-07: qo'shish va almashtirish shu yerda.
+  const cardFlow = usePayoutCardFlow();
+  const withdrawals = useWithdrawalsQuery({ page: 1, limit: 10 });
 
   if (query.isError && !query.data) {
     return <LoadError variant="page" error={query.error} onRetry={() => void query.refetch()} lastSuccessAt={query.dataUpdatedAt} />;
@@ -44,6 +51,7 @@ export default function SellerProfilePage() {
   const offer = profile.agreements.find((item) => item.type === 'affiliate-offer' && item.current);
   const consent = profile.agreements.find((item) => item.type === 'personal-data-consent' && item.current);
   const selfEmployed = profile.selfEmployed;
+  const pilotPayout = cardFlow.info?.enabled === false;
 
   const readiness = [
     { key: 'phone', title: t('sellerProfile.stepPhone'), text: t('sellerProfile.stepPhoneText', { date: dateOnly(profile.registeredAt) }), done: true },
@@ -64,8 +72,9 @@ export default function SellerProfilePage() {
     {
       key: 'card',
       title: t('sellerProfile.stepCard'),
-      text: profile.card ? `${profile.card.brand === 'HUMO' ? 'Humo' : 'Uzcard'} ···· ${profile.card.last4}` : t('sellerProfile.cardMissing'),
-      done: Boolean(profile.card),
+      text: cardFlow.card ? cardLabel(cardFlow.card) : pilotPayout ? t('sfin.ready.cardPilot') : t('sellerProfile.cardMissing'),
+      done: Boolean(cardFlow.card) || pilotPayout,
+      action: cardFlow.card || pilotPayout ? undefined : { label: t('sellerProfile.cardAdd'), onClick: cardFlow.openDialog },
     },
   ];
   const doneCount = readiness.filter((step) => step.done).length;
@@ -73,7 +82,6 @@ export default function SellerProfilePage() {
   const firstTodo = readiness.findIndex((step) => !step.done);
   const lastLogin = profile.lastLoginAt ? relative(profile.lastLoginAt) : null;
   const statusTone = selfEmployed.status === 'VERIFIED' ? 'success' : selfEmployed.status === 'PENDING' ? 'info' : selfEmployed.status === 'NOT_SUBMITTED' ? 'neutral' : 'danger';
-  const cardBrand = profile.card ? (profile.card.brand === 'HUMO' ? 'Humo' : 'Uzcard') : null;
 
   return (
     <div className={e.page}>
@@ -127,6 +135,11 @@ export default function SellerProfilePage() {
                       {step.link.label}
                       <ChevronRight aria-hidden />
                     </Link>
+                  ) : step.action ? (
+                    <button type="button" className={`${e.link} ${styles.stepLink} ${styles.stepButton}`} onClick={step.action.onClick}>
+                      {step.action.label}
+                      <ChevronRight aria-hidden />
+                    </button>
                   ) : null}
                 </span>
               </li>
@@ -183,24 +196,13 @@ export default function SellerProfilePage() {
         </div>
 
         <div className={e.colSide}>
-          <section className={e.card} data-gap="14" aria-labelledby="profile-card">
-            <div className={e.sectionHead}>
-              <div><h2 id="profile-card" className={e.h2}>{t('sellerProfile.cardTitle')}</h2></div>
-            </div>
-            {profile.card && cardBrand ? (
-              <div className={styles.cardTile}>
-                <span className={styles.cardBrand}><CreditCard aria-hidden />{cardBrand}</span>
-                <span className={styles.cardNumber}>···· {profile.card.last4}</span>
-                <span className={styles.cardAdded}>{t('sellerProfile.cardAdded', { date: dateOnly(profile.card.addedAt) })}</span>
-              </div>
-            ) : (
-              <p className={styles.emptyLine}>{t('sellerProfile.cardNone')}</p>
-            )}
-            <p className={styles.bodyText}>{t('sellerProfile.cardText')}</p>
-            <p className={e.small}>{t('sellerProfile.cardPrivacy')}</p>
-            {/* Karta qo'shish va almashtirish — FE-07 (balans va pul yechish). */}
-            <Link to="/affiliate/balance" className={`${e.btn} ${e.btnBlock}`}>{profile.card ? t('sellerProfile.cardChange') : t('sellerProfile.cardAdd')}</Link>
-          </section>
+          <PayoutCardBlock
+            flow={cardFlow}
+            withdrawals={withdrawals.data?.items ?? []}
+            title={t('sellerProfile.cardTitle')}
+            text={t('sellerProfile.cardText')}
+            privacy={t('sellerProfile.cardPrivacy')}
+          />
 
           <section className={e.card} data-gap="14" aria-labelledby="profile-agreements">
             <div className={e.sectionHead}>

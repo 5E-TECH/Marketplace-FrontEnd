@@ -6,8 +6,10 @@ import type { OfferSort } from '../../features/affiliate/model/offerTypes';
 import type { OrderStatus } from '../../features/orders/model/orderTypes';
 import { sellerOffers } from '../catalog';
 import { EMPTY_ZIP, offerDetail, offerListItem, type MockOffer } from '../fixtures/offers';
-import { isNewMockAccount } from '../fixtures/users';
+import { scenarioStatsByDay, sellerFinanceScenarioOf } from '../fixtures/sellerFinance';
+import { isNewMockAccount, type MockAccount } from '../fixtures/users';
 import { currentMockUser } from './auth';
+import { mockSellerRegisteredAt } from './sellerProfile';
 
 type Schemas = components['schemas'];
 
@@ -138,6 +140,24 @@ const newStreamCode = () => Array.from({ length: 6 }, () => CODE_ALPHABET[Math.f
 
 const emptyCounts = { clicks: 0, leads: 0, validLeads: 0, confirmed: 0, delivered: 0, refused: 0, incomeHold: 0, incomeAvailable: 0 };
 
+/**
+ * Sotuvchining kunlik statistikasi: backenddagidek birinchi sahifasidan (bu yerda — ro'yxatdan o'tgan kunidan) oldin
+ * qator nol; yangi sotuvchi — hammasi nol. FE-07 namunasi (`mockSellerFinance` cookie) — dizayndagi haq yozuvlaridan.
+ * Balans mocki (`sellerFinance.ts`) ham shundan hisoblaydi — «Statistika» daromadi va balans bir manbadan (FE-07 mezon 2).
+ */
+export function sellerStatsDaily(user: MockAccount, cookies: Record<string, string>, from: string, to: string): Schemas['AffiliateStatsRowDto'][] {
+  const scenario = sellerFinanceScenarioOf(cookies);
+  if (scenario) {
+    const days = scenarioStatsByDay(scenario);
+    return statsRows(from, to).map((row) => ({ key: row.key, ...(days.get(row.key) ?? emptyCounts) }));
+  }
+  if (isNewMockAccount(user)) return statsRows(from, to).map((row) => ({ ...row, ...emptyCounts }));
+  const start = tashkentDate(new Date(mockSellerRegisteredAt(user)));
+  return statsRows(from, to).map((row) => (row.key < start ? { ...row, ...emptyCounts } : row));
+}
+
+export const statsTotals = (rows: Schemas['AffiliateStatsRowDto'][]) => totals(rows);
+
 export const affiliateHandlers = [
   http.get(`${API}/affiliate/stats`, ({ request, cookies }) => {
     const denied = guard(request, cookies);
@@ -151,8 +171,9 @@ export const affiliateHandlers = [
     const groupBy = url.searchParams.get('groupBy') ?? 'DAY';
     const streamId = url.searchParams.get('streamId');
     // Yangi sotuvchi (dev'da ro'yxatdan o'tgan): sahifasi yo'q — hamma son 0.
-    const fresh = isNewMockAccount(currentMockUser(request, cookies) ?? { phone: '' });
-    const allDaily = statsRows(from, to).map((row) => (fresh ? { ...row, ...emptyCounts } : row));
+    const user = currentMockUser(request, cookies);
+    const fresh = isNewMockAccount(user ?? { phone: '' });
+    const allDaily = user ? sellerStatsDaily(user, cookies, from, to) : statsRows(from, to);
     const streams = fresh ? [] : db.streams;
     const byStream = allDaily.map((row) => splitByStream(row, Math.max(streams.length, 1)));
     // Sahifa filtri (`streamId`): faqat o'sha sahifaning ulushi — kun va sub kesimi ham shu bo'yicha.
@@ -169,24 +190,6 @@ export const affiliateHandlers = [
             .filter((_, index) => streamIndex < 0 || index === streamIndex);
     const body: Schemas['AffiliateStatsDto'] = { rows, totals: all };
     return ok(body);
-  }),
-
-  // Balans (BE-23): oxirgi 30 kun daromadi. Ushlab turilgani — oxirgi 2 kundagisi (odatda 1–2 kunda
-  // «mavjud»ga o'tadi), eskisi mavjudga qo'shiladi. FE-07 gacha pul yechilmagan.
-  http.get(`${API}/affiliate/balance`, ({ request, cookies }) => {
-    const denied = guard(request, cookies);
-    if (denied) return denied;
-    const balance = (hold: number, available: number): Schemas['AffiliateBalanceDto'] => ({
-      hold, available, reserved: 0, withdrawable: Math.max(0, available), minAmount: 50_000, taxPercent: 1,
-      twoApprovalAbove: 5_000_000, selfEmployed: false, blockReason: null,
-    });
-    if (isNewMockAccount(currentMockUser(request, cookies) ?? { phone: '' })) return ok(balance(0, 0));
-    const today = tashkentDate();
-    const recentFrom = addDays(today, -1);
-    const rows = statsRows(addDays(today, -29), today);
-    const held = rows.filter((row) => row.key >= recentFrom).reduce((sum, row) => sum + row.incomeHold, 0);
-    const all = totals(rows);
-    return ok(balance(held, all.incomeAvailable + all.incomeHold - held));
   }),
 
   http.get(`${API}/affiliate/offers`, ({ request, cookies }) => {

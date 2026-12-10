@@ -2,7 +2,6 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import type { components } from '../../../generated/api-types';
 import { httpClient } from '../../../shared/api/httpClient';
 import { readDto } from '../../../shared/api/readDto';
-import type { AffiliateBalance } from '../model/affiliateBalance';
 
 /** Sotuvchi kabineti API (BE-25: /affiliate/*). */
 type Schemas = components['schemas'];
@@ -34,23 +33,6 @@ export function useAffiliateStatsQuery(from: string, to: string, groupBy: Affili
     // Sahifa filtri bo'lmasa kalit bosh sahifadagidek — kesh umumiy (FE-04 TC3).
     queryKey: streamId ? ['affiliate', 'stats', from, to, groupBy, streamId] : ['affiliate', 'stats', from, to, groupBy],
     queryFn: ({ signal }) => getAffiliateStats(from, to, signal, groupBy, streamId),
-    staleTime: 5 * 60_000,
-  });
-}
-
-export type { AffiliateBalance } from '../model/affiliateBalance';
-
-/** Balans (sotuvchi-bosh «Mavjud» kartasi va menyu cho'ntagi): BE-23 `AffiliateBalanceDto` dan ikki summa. */
-export async function getAffiliateBalance(signal?: AbortSignal): Promise<AffiliateBalance> {
-  const { data } = await httpClient.get<unknown>('/affiliate/balance', { signal });
-  const dto = readDto<Schemas['AffiliateBalanceDto']>(data, ['available', 'hold']);
-  return { available: dto.available, held: dto.hold };
-}
-
-export function useAffiliateBalanceQuery() {
-  return useQuery({
-    queryKey: ['affiliate', 'balance'],
-    queryFn: ({ signal }) => getAffiliateBalance(signal),
     staleTime: 5 * 60_000,
   });
 }
