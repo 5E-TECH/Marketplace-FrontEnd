@@ -96,7 +96,7 @@ test('bannerlar: akt-sverka tayyor va «qoldiq tugadi» — kelayotgan postavka 
   await openHome(page);
   const act = page.getByRole('status').filter({ hasText: 'Akt-sverka AS-0001 tayyor' });
   await expect(act).toContainText('04.01–10.01.2027');
-  await expect(act.getByRole('link', { name: 'Aktni ochish' })).toHaveAttribute('href', '/wholesaler/payments');
+  await expect(act.getByRole('link', { name: 'Aktni ochish' })).toHaveAttribute('href', '/wholesaler/payments/acts/1');
   const soldOut = page.getByRole('status').filter({ hasText: 'Bolalar termos shishasi sotuvga qolmadi' });
   await expect(soldOut).toContainText('Omborda 1 dona, u ham bandda');
   await expect(soldOut).toContainText('P-0113 bilan 60 dona kelmoqda');

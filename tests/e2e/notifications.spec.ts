@@ -23,41 +23,49 @@ async function mockNotificationsApi(page: Page, items: ReturnType<typeof notific
   return api;
 }
 
-test('sotuvchi bildirishnomalarni ko‘radi; qaytarish sahifasi yo‘q — bosilganda faqat o‘qiladi', async ({ page }) => {
+const panel = (page: Page) => page.getByTestId('notification-panel');
+const bell = (page: Page) => page.getByTestId('notification-bell');
+
+test('sotuvchi: boshqa kartaning xabari — backend sarlavhasi va matni; sahifasi yo‘q — bosilganda faqat o‘qiladi', async ({ page }) => {
   await page.route('**/api/v1/**', (route) => route.fulfill({ status: 404, json: { message: 'mock yo‘q' } }));
   await installAuthenticatedSession(page);
   const api = await mockNotificationsApi(page, [notification(), notification({ id: '12', type: 'shop_approved', title: 'Do‘kon tasdiqlandi', body: 'Do‘koningiz faol', isRead: true, data: {} })]);
   await page.goto('/');
 
-  const bell = page.getByRole('button', { name: 'Bildirishnomalar: 1 ta o‘qilmagan' });
-  await expect(bell).toBeVisible();
-  await bell.click();
-  const panel = page.locator('.ant-popover:visible');
-  await expect(panel).toContainText('Yangi qaytarish so‘rovi');
-  await expect(panel).toContainText('Do‘kon tasdiqlandi');
-  await panel.getByRole('button', { name: /Yangi qaytarish so‘rovi/ }).click();
+  await expect(bell(page)).toHaveAccessibleName('Bildirishnomalar: 1');
+  await bell(page).click();
+  await expect(panel(page)).toContainText('Yangi qaytarish so‘rovi');
+  await expect(panel(page)).toContainText('#62 buyurtma bo‘yicha xaridor tovarni qaytarmoqchi');
+  await expect(panel(page)).toContainText('Do‘kon tasdiqlandi');
+  await panel(page).getByRole('button', { name: /Yangi qaytarish so‘rovi/ }).click();
 
-  // Eski do'kon qaytarishlar sahifasi uzilgan (FE-01): sahifa o'zgarmaydi.
+  // Eski do'kon qaytarishlar sahifasi uzilgan (FE-01): sahifa o'zgarmaydi, panel ochiq qoladi.
   await expect.poll(() => api.reads).toEqual(['11']);
   await expect(page).toHaveURL(/\/affiliate$/);
-  await expect(page.getByRole('button', { name: 'Bildirishnomalar', exact: true })).toBeVisible();
+  await expect(bell(page)).toHaveAccessibleName('Bildirishnomalar: 0');
+  await expect(panel(page)).toBeVisible();
 });
 
-test('“Barchasini o‘qilgan qilish” hisoblagichni nolga tushiradi; sahifasi yo‘q tur faqat o‘qiladi', async ({ page }) => {
+test('«Hammasi o‘qildi» tasdiq oynasidan keyin hisoblagich nolga tushadi; sahifasi yo‘q tur faqat o‘qiladi', async ({ page }) => {
   await installAuthenticatedSession(page);
   const api = await mockNotificationsApi(page, [notification({ id: '21', type: 'shop_approved', title: 'Do‘kon tasdiqlandi', data: {} }), notification({ id: '22' })]);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Bildirishnomalar: 2 ta o‘qilmagan' }).click();
-  const panel = page.locator('.ant-popover:visible');
+  await bell(page).click();
+  await expect(panel(page).getByRole('heading', { level: 2 })).toHaveText('Bildirishnomalar · 2 ta yangi');
   // Sahifasi yo'q bildirishnoma: o'qiladi, lekin sahifa o'zgarmaydi.
-  await panel.getByRole('button', { name: /Do‘kon tasdiqlandi/ }).click();
+  await panel(page).getByRole('button', { name: /Do‘kon tasdiqlandi/ }).click();
   await expect.poll(() => api.reads).toEqual(['21']);
   await expect(page).toHaveURL(/\/affiliate$/);
-  await expect(page.getByRole('button', { name: 'Bildirishnomalar: 1 ta o‘qilmagan' })).toBeVisible();
-  await panel.getByRole('button', { name: 'Barchasini o‘qilgan qilish' }).click();
+  await expect(bell(page)).toHaveAccessibleName('Bildirishnomalar: 1');
+  await panel(page).getByRole('button', { name: 'Hammasi o‘qildi' }).click();
+  const confirm = page.getByTestId('notification-mark-all');
+  await expect(confirm).toContainText('1 ta o‘qilmagan xabar o‘qilgan bo‘ladi.');
+  await expect(confirm).toContainText('Yangi qaytarish so‘rovi');
+  await confirm.getByRole('button', { name: 'O‘qilgan qilish' }).click();
   await expect.poll(() => api.readAll).toBe(1);
-  await expect(page.getByRole('button', { name: 'Bildirishnomalar', exact: true })).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Barchasini o‘qilgan qilish' })).toBeDisabled();
+  await expect(bell(page)).toHaveAccessibleName('Bildirishnomalar: 0');
+  await expect(bell(page).getByTestId('notification-count')).toHaveCount(0);
+  await expect(panel(page).getByRole('button', { name: 'Hammasi o‘qildi' })).toHaveCount(0);
 });
 
 test('admin qaytarish bildirishnomasi: qaytarishlar sahifasi uzilgan (FE-01) — faqat o‘qiladi', async ({ page }) => {
@@ -66,23 +74,32 @@ test('admin qaytarish bildirishnomasi: qaytarishlar sahifasi uzilgan (FE-01) —
   await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: { data: { id: 'super', role: 'SUPERADMIN', name: 'Bosh admin', phone: '+998900000002', isActive: true, isDeleted: false } } }));
   const api = await mockNotificationsApi(page, [notification({ id: '31', type: 'return_refunded', title: 'Pul qaytarildi', data: { returnId: '7', orderId: '62', status: 'REFUNDED' } })]);
   await page.goto('/admin/moderation');
-  await page.getByRole('button', { name: 'Bildirishnomalar: 1 ta o‘qilmagan' }).click();
-  await page.locator('.ant-popover:visible').getByRole('button', { name: /Pul qaytarildi/ }).click();
+  await bell(page).click();
+  await panel(page).getByRole('button', { name: /Pul qaytarildi/ }).click();
   await expect.poll(() => api.reads).toEqual(['31']);
   await expect(page).toHaveURL(/\/admin\/moderation$/);
 });
 
-test('bildirishnomalar bo‘lmasa bo‘sh holat, yuklanmasa xato va qayta urinish ko‘rinadi', async ({ page }) => {
+test('yuklanayotganda skelet, yuklanmasa xato va qayta urinish, bo‘lsa bo‘sh holat', async ({ page }) => {
   await installAuthenticatedSession(page);
   let fail = true;
-  await page.route('**/api/v1/notifications**', (route) => fail
-    ? route.fulfill({ status: 500, json: { message: 'xato' } })
-    : route.fulfill({ json: { data: { items: [], total: 0, unreadCount: 0, page: 1, limit: 20 } } }));
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/api/v1/notifications**', async (route) => {
+    await held;
+    return fail
+      ? route.fulfill({ status: 500, json: { message: 'xato', requestId: 'req-7f3a' } })
+      : route.fulfill({ json: { data: { items: [], total: 0, unreadCount: 0, page: 1, limit: 20 } } });
+  });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Bildirishnomalar', exact: true }).click();
-  const panel = page.locator('.ant-popover:visible');
-  await expect(panel.getByRole('alert')).toContainText('Bildirishnomalarni yuklab bo‘lmadi.', { timeout: 20_000 });
+  await bell(page).click();
+  // Javob kelmaguncha — skelet (400 ms dan keyin), o'qish uchun «Yuklanmoqda…».
+  await expect(panel(page).getByTestId('notification-skeleton')).toBeVisible();
+  release();
+  await expect(panel(page).getByRole('alert')).toContainText('Xabarlarni yuklab bo‘lmadi', { timeout: 20_000 });
+  await expect(panel(page).getByRole('alert')).toContainText('Xato raqami: req-7f3a');
   fail = false;
-  await panel.getByRole('button', { name: 'Qayta urinish' }).click();
-  await expect(panel).toContainText('Bildirishnomalar yo‘q');
+  await panel(page).getByRole('button', { name: 'Qayta urinish' }).click();
+  await expect(panel(page)).toContainText('Hozircha xabar yo‘q');
+  await expect(bell(page)).toHaveAccessibleName('Bildirishnomalar: 0');
 });
