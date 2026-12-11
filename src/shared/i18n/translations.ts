@@ -33,6 +33,7 @@ import { sharedUiTranslations } from './sharedUiTranslations';
 import { fulfillmentTranslations } from './fulfillmentTranslations';
 import { inboundTranslations } from './inboundTranslations';
 import { warehouseTodayTranslations } from './warehouseTodayTranslations';
+import { returnsTranslations } from './returnsTranslations';
 import { wholesalerGateTranslations } from './wholesalerGateTranslations';
 import { wholesalerPanelTranslations } from './wholesalerPanelTranslations';
 import { wholesalerProductsTranslations } from './wholesalerProductsTranslations';
@@ -49,6 +50,9 @@ import { operatorProfileTranslations } from './operatorProfileTranslations';
 import { fraudTranslations } from './fraudTranslations';
 import { feeHoldTranslations } from './feeHoldTranslations';
 import { fraudSettingsTranslations } from './fraudSettingsTranslations';
+import { sellerFinanceTranslations } from './sellerFinanceTranslations';
+import { dashboardTranslations } from './dashboardTranslations';
+import { wholesalerPaymentsTranslations } from './wholesalerPaymentsTranslations';
 
 export const translations = {
   uz: {
@@ -109,6 +113,7 @@ export const translations = {
     ...inboundTranslations.uz,
     ...warehouseTodayTranslations.uz,
     ...fulfillmentTranslations.uz,
+    ...returnsTranslations.uz,
     ...wholesalerGateTranslations.uz,
     ...wholesalerPanelTranslations.uz,
     ...wholesalerProductsTranslations.uz,
@@ -125,6 +130,9 @@ export const translations = {
     ...fraudTranslations.uz,
     ...feeHoldTranslations.uz,
     ...fraudSettingsTranslations.uz,
+    ...sellerFinanceTranslations.uz,
+    ...dashboardTranslations.uz,
+    ...wholesalerPaymentsTranslations.uz,
   },
   ru: {
     'common.search': 'Поиск...', 'common.save': 'Сохранить', 'common.cancel': 'Отмена',
@@ -184,6 +192,7 @@ export const translations = {
     ...inboundTranslations.ru,
     ...warehouseTodayTranslations.ru,
     ...fulfillmentTranslations.ru,
+    ...returnsTranslations.ru,
     ...wholesalerGateTranslations.ru,
     ...wholesalerPanelTranslations.ru,
     ...wholesalerProductsTranslations.ru,
@@ -200,6 +209,9 @@ export const translations = {
     ...fraudTranslations.ru,
     ...feeHoldTranslations.ru,
     ...fraudSettingsTranslations.ru,
+    ...sellerFinanceTranslations.ru,
+    ...dashboardTranslations.ru,
+    ...wholesalerPaymentsTranslations.ru,
   },
   en: {
     'common.search': 'Search...', 'common.save': 'Save', 'common.cancel': 'Cancel',
@@ -259,6 +271,7 @@ export const translations = {
     ...inboundTranslations.en,
     ...warehouseTodayTranslations.en,
     ...fulfillmentTranslations.en,
+    ...returnsTranslations.en,
     ...wholesalerGateTranslations.en,
     ...wholesalerPanelTranslations.en,
     ...wholesalerProductsTranslations.en,
@@ -275,6 +288,9 @@ export const translations = {
     ...fraudTranslations.en,
     ...feeHoldTranslations.en,
     ...fraudSettingsTranslations.en,
+    ...sellerFinanceTranslations.en,
+    ...dashboardTranslations.en,
+    ...wholesalerPaymentsTranslations.en,
   },
 } as const satisfies Record<Language, Record<string, string>>;
 

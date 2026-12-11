@@ -6,7 +6,6 @@ import type { MockInboundWholesaler } from '../fixtures/inbound';
 import { findMockUser, registerMockAffiliate } from '../fixtures/users';
 import { MOCK_PRODUCT_SALES, MOCK_RETURNS_SPLIT, mockWholesalerMoney } from '../fixtures/wholesalerFinance';
 import { profileStore } from '../fixtures/wholesalerProfile';
-import { samplePdf } from '../samplePdf';
 import { API, fail, ok, pageOf } from '../utils';
 import { currentMockUser } from './auth';
 import { warehouseStockRows } from './warehouse';
@@ -348,22 +347,7 @@ export const wholesalerHandlers = [
     return ok({ ...act, channels });
   }),
 
-  // BE-33: optovik akt-sverkalari (moliya hisobi; kartadagi «Pul va aktlar» yorlig'i).
-  http.get(`${API}/admin/finance/settlements`, ({ request, cookies }) => {
-    const { denied } = guard(request, cookies, [...ADMIN_ROLES, 'FINANCE']);
-    if (denied) return denied;
-    const url = new URL(request.url);
-    const wholesalerId = url.searchParams.get('wholesalerId');
-    const items = list().filter((item) => !wholesalerId || item.id === wholesalerId).flatMap((item) => {
-      const act = mockWholesalerMoney(item.id)?.lastAct;
-      return act ? [{
-        id: act.id, number: act.code, wholesalerId: item.id, periodStart: act.periodFrom, periodEnd: act.periodTo, returnWindowDays: 10,
-        status: 'READY', totalAmount: act.transfer, exportedTotal: null, debtDeducted: 0, exportedAt: null, itemsCount: 0, createdAt: act.preparedAt, paidAt: null, paidBy: null,
-      }] : [];
-    });
-    const page = pageOf(items, url);
-    return ok({ ...page, totalPages: Math.ceil(page.total / page.limit) });
-  }),
+  // BE-33 akt-sverkalari, PDF va optovik javoblari — `wholesalerPayments.ts` (FE-24: optovik kabineti bilan bir manba).
 
   // Audit (BE-07 `wholesaler.*`): optovik bo'yicha — shu yerda; boshqa so'rov keyingi handlerga (mahsulot auditi).
   http.get(`${API}/admin/audit`, ({ request, cookies }) => {
@@ -374,15 +358,6 @@ export const wholesalerHandlers = [
     const item = find(url.searchParams.get('entityId'));
     const entries = (item?.history ?? []).map((entry) => ({ ...entry, createdAt: entry.at, entityType: 'Wholesaler', entityId: item?.id }));
     return ok(pageOf([...entries].reverse(), url, 50));
-  }),
-
-  // BE-33: akt-sverka PDF (moliya) — kartadagi «Pul va aktlar».
-  http.get(`${API}/admin/finance/settlements/:id/act.pdf`, ({ request, cookies, params }) => {
-    const { denied } = guard(request, cookies, [...ADMIN_ROLES, 'FINANCE']);
-    if (denied) return denied;
-    return new Response(samplePdf([`Akt-sverka ${String(params.id)}`, 'Namuna Savdo MChJ', '04.01-10.01.2027']).buffer as ArrayBuffer, {
-      headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="AS-${String(params.id).padStart(4, '0')}.pdf"` },
-    });
   }),
 
   // Taklif §8: bank rekviziti o'zgarishi — tasdiqlansa yangi hisob yoziladi, rad etilsa so'rov yopiladi va optovik

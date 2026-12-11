@@ -1,0 +1,35 @@
+/* Nazoratchi «Boshqaruv paneli» (FE-22, nazoratchi-panel): bloklar oralig'i 20, qatorlar 24. */
+.page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.page[data-fullscreen] { overflow: auto; padding: 24px; background: var(--color-page, #f4f6fb); }
+/* Izoh qatori, ostida chapda «Katta ekran» (nazoratchi-panel). */
+.topRow { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; }
+.note { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.bigScreen { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; margin: 0; padding: 0 18px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 12px; background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.bigScreen > svg { width: 18px; height: 18px; }
+.bigScreen:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.kpiSection { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.opList { margin: -4px 0; padding: 0; list-style: none; }
+.opItem { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+.opItem:last-child { border-bottom: 0; }
+.opText { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; font-size: 14px; line-height: 20px; }
+.opSub { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.opRate { flex: none; font-size: 14px; line-height: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.opMore { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 44px; margin: 0; padding: 0 16px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 12px; background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.opMore > svg { width: 16px; height: 16px; }
+.opMore:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.kpiGrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px; min-width: 0; }
+.row > :first-child { flex: 999 1 560px; }
+.flowSlot { flex: 999 1 560px; }
+.opsSlot { flex: 1 1 400px; }
+
+@container content (max-width: 1100px) {
+  .kpiGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container content (max-width: 600px) {
+  .page { gap: 16px; }
+  .row { gap: 16px; }
+  .kpiGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .kpiGrid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .bigScreen { display: none; }
+}

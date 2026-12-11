@@ -228,6 +228,25 @@ function build(seed: Seed): MockOrder {
   return order;
 }
 
+const KETTLE = { id: '503', name: 'Elektr choynak', category: 'Maishiy texnika', wholesalerName: 'Namuna Savdo MChJ', weightGrams: 1200 };
+const THERMOS = { id: '504', name: 'Bolalar termos shishasi', category: 'Bolalar uchun', wholesalerName: 'Namuna Savdo MChJ', weightGrams: 400 };
+const SCALE = { id: '502', name: 'Oshxona tarozisi', category: 'Maishiy texnika', wholesalerName: 'Namuna Savdo MChJ', weightGrams: 800 };
+const fromWarehouse = { confirmedBy: 'Sabina X.' } as const;
+
+/** FE-18: qaytganlar (src/mocks/fixtures/returns.ts dagi kelish, qabul akti va baho shu buyurtmalarga tegishli). */
+const RETURN_SEEDS: Seed[] = [
+  { ...fromWarehouse, lead: 'L-1044', name: 'Nafisa', district: '1710401', street: 'Nasaf ko‘chasi, 12-uy', stream: 'd2h6va', status: 'RETURNING', minutesAgo: 2900, statusMinutesAgo: 17, detail: 'omborda · saralanmagan' },
+  { ...fromWarehouse, lead: 'L-1036', name: 'Sardor', district: '1703401', street: 'Bobur ko‘chasi, 3-uy', stream: 'r9c4mn', status: 'RETURNING', minutesAgo: 3000, statusMinutesAgo: 16, detail: 'omborda · saralanmagan', extra: { product: KETTLE } },
+  { ...fromWarehouse, lead: 'L-1056', name: 'Barno', district: '1712401', street: 'Galaba ko‘chasi, 21-uy', stream: 'k7m2qa', status: 'RETURNING', minutesAgo: 2800, statusMinutesAgo: 16, detail: 'omborda · saralanmagan' },
+  { ...fromWarehouse, lead: 'L-1081', name: 'Komila', district: '1726294', street: 'Chilonzor ko‘chasi, 9-uy', stream: 'p3v9tx', status: 'RETURNING', minutesAgo: 3100, statusMinutesAgo: 272, detail: 'Elchi’da · omborga kelmadi', extra: { product: THERMOS } },
+  { ...fromWarehouse, lead: 'L-1031', name: 'Shavkat', district: '1706401', street: 'Mustaqillik ko‘chasi, 15-uy', stream: 'v5d8nq', status: 'RETURNED_GRADED', minutesAgo: 3200, statusMinutesAgo: 247, detail: 'brak · BA-0042', extra: { product: KETTLE } },
+  { ...fromWarehouse, lead: 'L-1047', name: 'Malika', district: '1718401', street: 'Registon ko‘chasi, 7-uy', stream: 'k7m2qa', status: 'RETURNED_GRADED', minutesAgo: 3150, statusMinutesAgo: 251, detail: 'sotuvga yaroqli', extra: { product: THERMOS } },
+  { ...fromWarehouse, lead: 'L-1029', name: 'Mavluda', district: '1726266', street: 'Chilonzor 9-mavze, 2-uy', stream: 'k7m2qa', status: 'RETURNED_GRADED', minutesAgo: 3300, statusMinutesAgo: 256, detail: 'sotuvga yaroqli' },
+  // BE-44 (TC5): 12 kun oldin yetkazilgan — qaytarish muddati (10 kun) o'tgan.
+  { lead: 'L-1017', name: 'Dilfuza', district: '1703202', street: 'Navro‘z ko‘chasi, 8-uy', stream: 'p3v9tx', status: 'DELIVERED', minutesAgo: 12 * 1440 + 1501, statusMinutesAgo: 12 * 1440, detail: 'pul kutilmoqda', extra: { product: SCALE } },
+  { ...fromWarehouse, lead: 'L-1012', name: 'Ozod', district: '1730401', street: 'Farg‘ona yo‘li, 4-uy', stream: 'd2h6va', status: 'RETURNED_GRADED', minutesAgo: 4500, statusMinutesAgo: 1347, detail: 'brak · BA-0041', extra: { product: SCALE } },
+];
+
 const SEEDS: Seed[] = [
   { lead: 'L-1276', name: 'Rustam', district: '1706401', street: 'Mustaqillik ko‘chasi, 4-uy', stream: 'r9c4mn', status: 'PICKING', minutesAgo: 41, statusMinutesAgo: 1, detail: 'Otabek N.', confirmedBy: 'Shohruh M.', picker: 'Otabek N.' },
   { lead: 'L-1235', name: 'Zarina', district: '1718233', street: 'Ipak yo‘li ko‘chasi, 18-uy', stream: 'd2h6va', status: 'PACKED', minutesAgo: 252, statusMinutesAgo: 3, detail: 'yorliq chop etildi' },
@@ -263,6 +282,8 @@ const SEEDS: Seed[] = [
   { lead: 'L-1250', name: 'Nodir', district: '1712401', street: 'Navoiy ko‘chasi, 15-uy', stream: 'p3v9tx', status: 'CONFIRMED', minutesAgo: 60, statusMinutesAgo: 60, detail: 'bugungi to‘lqin', confirmedBy: 'Jamshid E.' },
   { lead: 'L-1240', name: 'Dilfuza', district: '1733401', street: 'Al-Xorazmiy ko‘chasi, 4-uy', stream: 'k7m2qa', status: 'CONFIRMED', minutesAgo: 80, statusMinutesAgo: 80, detail: 'bugungi to‘lqin', total: 317_000 },
   { lead: 'L-1210', name: 'Sabina', district: '1718401', street: 'Registon ko‘chasi, 2-uy', stream: 'k7m2qa', status: 'CONFIRMED', minutesAgo: 95, statusMinutesAgo: 95, detail: 'oldindan to‘lov kutilmoqda', extra: { blacklist: true, prepaid: false } },
+  // FE-18 (ombor-qaytganlar): bugun Elchi olib kelgan va saralangan posilkalar; L-1081 — Elchi ro'yxatida, omborga kelmadi.
+  ...RETURN_SEEDS,
 ];
 
 interface OrderStoreState {

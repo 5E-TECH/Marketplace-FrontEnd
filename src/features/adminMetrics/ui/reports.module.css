@@ -1,0 +1,114 @@
+/* Hisobotlar (FE-22, admin-hisobot-*): yuqori qator, tablar, filtrlar, KPI qatori, eksport oynasi, kartalar. */
+.page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+/* ── Yuqori qator ── */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; min-width: 0; }
+.toolbarLeft { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; }
+.toolbarRight { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.tab { display: inline-flex; align-items: center; gap: 8px; height: 40px; margin: 0; padding: 0 16px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: var(--color-text-secondary); font: inherit; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.tab[aria-selected='true'] { border-color: var(--color-action-soft); background: var(--color-action-soft); color: var(--color-action); }
+.tab:hover { border-color: var(--color-border-strong); }
+.tab:focus-visible, .exportButton:focus-visible, .iconButton:focus-visible, .filterToggle:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.exportButton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; margin: 0; padding: 0 18px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 12px; background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.exportButton > svg { width: 18px; height: 18px; }
+.iconButton { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0; padding: 0; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 12px; background: var(--color-surface); color: var(--color-text); cursor: pointer; }
+.iconButton > svg { width: 20px; height: 20px; }
+
+/* ── Filtrlar (sotuvchilar) ── */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.search { position: relative; flex: 0 1 280px; min-width: 0; }
+.search > svg { position: absolute; top: 11px; left: 14px; width: 18px; height: 18px; color: var(--color-text-secondary); pointer-events: none; }
+.search input { display: block; width: 100%; height: 40px; margin: 0; padding: 0 16px 0 42px; box-sizing: border-box; border: 1px solid var(--color-field-border); border-radius: 999px; background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 14px; line-height: 21px; }
+.search input:focus-visible { outline: none; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.filterNote { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.filterNote[data-tone='warning'] { color: var(--color-warning); font-weight: 600; }
+.filterToggle { display: none; align-items: center; justify-content: center; gap: 8px; height: 40px; margin: 0; padding: 0 14px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 12px; background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.filterToggle > svg { width: 18px; height: 18px; }
+
+/* ── KPI qatori: 5 teng yoki 5 + keng (daromad) ── */
+.kpiRow { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 16px; min-width: 0; }
+.kpiRow[data-wide-last] { grid-auto-flow: row; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(200px, 1.5fr); }
+
+/* ── Jadval qo'shimchalari ── */
+.streamCell { display: flex; align-items: flex-start; gap: 8px; padding-left: 24px; }
+.streamCell > svg { flex: none; width: 16px; height: 16px; margin-top: 3px; color: var(--color-text-secondary); }
+.streamCode { color: var(--color-action); font-weight: 600; font-variant-numeric: tabular-nums; }
+.inReview { display: block; color: var(--color-warning); font-size: 12px; line-height: 16px; font-weight: 600; }
+.incident { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; color: var(--color-info); font-size: 12px; line-height: 16px; font-weight: 600; text-decoration: none; }
+.incident > svg { width: 14px; height: 14px; }
+.incident:hover { text-decoration: underline; }
+.stockCell { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; font-weight: 700; }
+.zero { color: var(--color-danger); font-weight: 700; }
+
+/* ── Ikki ustunli bloklar ── */
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 24px; min-width: 0; }
+.grid2even { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; min-width: 0; }
+.grid2wide { display: grid; grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); gap: 24px; align-items: start; min-width: 0; }
+
+/* ── Telefon kartalari (R5) ── */
+.cards { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); }
+.cards > li { display: flex; flex-direction: column; gap: 8px; padding: 14px 12px; border-bottom: 1px solid var(--color-border); }
+.cards > li:last-child { border-bottom: 0; }
+.cards > li[data-selected] { background: var(--color-info-soft); }
+.cardHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.cardName { display: flex; flex-direction: column; min-width: 0; }
+.cardAmount { font-size: 14px; line-height: 20px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 0; }
+.facts > div { display: flex; flex-direction: column; min-width: 0; }
+.facts dt { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.facts dd { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.facts dd[data-danger] { color: var(--color-danger); }
+/* Kartada qoldiq va «Qoldiq tugagan» chapga tekislanadi. */
+.facts .stockCell { align-items: flex-start; }
+.totals { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 12px; border-radius: 12px; background: var(--color-sunken); }
+.totals > div { display: flex; justify-content: space-between; gap: 12px; }
+.totals dt { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.totals dd { margin: 0; font-size: 13px; line-height: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* ── Eksport oynasi ── */
+.exportBody { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.exportField { display: flex; flex-direction: column; gap: 6px; }
+.exportLabel { font-size: 13px; line-height: 18px; font-weight: 600; }
+.exportValue { display: flex; align-items: center; min-height: 44px; padding: 0 14px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-sunken); font-size: 15px; line-height: 22px; font-variant-numeric: tabular-nums; }
+.exportSet { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.exportSet legend { margin: 0 0 6px; padding: 0; font-size: 13px; line-height: 18px; font-weight: 600; }
+.exportOption { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--color-border-strong); border-radius: 10px; background: var(--color-surface); cursor: pointer; }
+.exportOption[data-checked] { border-color: var(--color-action); background: var(--color-action-soft); }
+.exportOption[data-disabled] { cursor: not-allowed; opacity: 0.7; }
+.exportOptionText { display: flex; flex-direction: column; }
+.exportOptionText strong { font-size: 14px; line-height: 20px; font-weight: 600; }
+.exportOptionText span { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.exportNote { display: flex; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--color-sunken); font-size: 13px; line-height: 18px; }
+.exportNote > svg { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--color-text-secondary); }
+
+/* ── Planshet: KPI 3 ustun, jadvalning birinchi ustuni yopishqoq ── */
+@container content (max-width: 1100px) {
+  .kpiRow, .kpiRow[data-wide-last] { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .grid2, .grid2even, .grid2wide { grid-template-columns: minmax(0, 1fr); }
+  .sticky td:first-child, .sticky th:first-child { position: sticky; left: 0; z-index: 1; border-right: 1px solid var(--color-border); }
+  .sticky td:first-child { background: var(--color-surface); }
+  .sticky tr[data-selected] td:first-child { background: var(--color-info-soft); }
+  .sticky tr[data-sub] td:first-child { background: var(--color-row-hover); }
+  .sticky tr[data-total] td:first-child { background: var(--color-sunken); }
+}
+
+/* ── Telefon (R5): KPI 2 ustun, oxirgilari to'liq; tablar aylanadi; filtrlar «Filtrlar» ortida ── */
+@container content (max-width: 600px) {
+  /* Sarlavha kartadan tashqarida, ro'yxat o'zi karta (admin-hisobot-sotuvchi.mobil). */
+  section.flat { padding: 0; border: 0; background: transparent; }
+  .page { gap: 16px; }
+  .toolbarLeft { flex: 1 1 100%; }
+  .toolbarLeft > :first-child { flex: 1 1 100%; }
+  .toolbar { gap: 12px; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; }
+  .kpiRow, .kpiRow[data-wide-last] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .kpiRow > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .kpiRow[data-wide-last] > :nth-last-child(-n + 2) { grid-column: 1 / -1; }
+  .search { flex: 1 1 0; }
+  .filterToggle { display: inline-flex; }
+  .filters[data-collapsed] > [data-pill] { display: none; }
+}
+
+/* Izohlar ro'yxati (blok pastida) */
+.footList { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--color-border); color: var(--color-text-secondary); font-size: 12px; line-height: 18px; list-style: none; }

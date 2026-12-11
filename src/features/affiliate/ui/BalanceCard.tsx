@@ -1,8 +1,8 @@
 import { ChevronRight, CircleCheck, CreditCard, Lock } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useAffiliateBalanceQuery } from '../api/affiliateApi';
-import { MIN_PAYOUT } from '../model/affiliateBalance';
-import type { SellerProfile } from '../../sellerProfile/api/sellerProfileApi';
+import { usePayoutCardQuery, useSellerBalanceQuery } from '../../sellerFinance/api/sellerFinanceQueries';
+import { cardLabel } from '../../sellerFinance/lib/withdrawalMath';
+import type { PayoutCardInfo, SellerBalance } from '../../sellerFinance/model/sellerFinanceTypes';
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { formatMoney } from '../../../shared/ui/MoneyText/formatMoney';
@@ -10,19 +10,21 @@ import { LoadError } from '../../../shared/ui/LoadError/LoadError';
 import styles from './BalanceCard.module.css';
 
 const BALANCE_PATH = '/affiliate/balance';
-const CARD_BRAND: Record<'UZCARD' | 'HUMO', string> = { UZCARD: 'Uzcard', HUMO: 'Humo' };
 
 /** Manfiy summa — U+2212 bilan (content-spec 0.3). */
 const signedMoney = (value: number) => (value < 0 ? `−${formatMoney(-value)}` : formatMoney(value));
 
-/** Nega pul yechib bo'lmaydi (sotuvchi-bosh holatlari: yangi sotuvchi, JShShIR, manfiy balans). */
-function payoutBlock(profile: SellerProfile | undefined, available: number): TranslationKey | null {
-  if (!profile) return null;
-  const verified = profile.selfEmployed.status === 'VERIFIED';
-  if (!verified && !profile.card) return 'sellerHome.payoutNeedsAll';
-  if (!verified) return 'sellerHome.payoutNeedsSelfEmployed';
-  if (!profile.card) return 'sellerHome.payoutNeedsCard';
-  if (available < MIN_PAYOUT) return 'sellerHome.payoutBelowMin';
+/**
+ * Nega pul yechib bo'lmaydi (sotuvchi-bosh holatlari: yangi sotuvchi, JShShIR, manfiy balans). Manba — balans (BE-23:
+ * `selfEmployed`, `blockReason`, `withdrawable`) va to'lov kartasi (BE-32); pilotda (`enabled: false`) karta shart emas.
+ */
+function payoutBlock(balance: SellerBalance, card: PayoutCardInfo | undefined): TranslationKey | null {
+  const missingCard = card?.enabled === true && !card.card;
+  if (!balance.selfEmployed && missingCard) return 'sellerHome.payoutNeedsAll';
+  if (!balance.selfEmployed) return 'sellerHome.payoutNeedsSelfEmployed';
+  if (missingCard) return 'sellerHome.payoutNeedsCard';
+  if (balance.blockReason === 'DAILY_LIMIT') return 'sfin.home.dailyLimit';
+  if (balance.withdrawable < balance.minAmount) return 'sellerHome.payoutBelowMin';
   return null;
 }
 
@@ -30,9 +32,10 @@ function payoutBlock(profile: SellerProfile | undefined, available: number): Tra
  * «Mavjud» kartasi (sotuvchi-bosh 1-qator o'ngda): summa va «Pul yechish», mavjud / ushlab turilgan
  * chizig'i, qoidalar; to'lovga tayyor bo'lsa — karta, JShShIR belgisi va «Balans ›». Yechish ekrani — FE-07.
  */
-export function BalanceCard({ profile }: { profile: SellerProfile | undefined }) {
+export function BalanceCard() {
   const { t } = useTranslation();
-  const balance = useAffiliateBalanceQuery();
+  const balance = useSellerBalanceQuery();
+  const cardInfo = usePayoutCardQuery().data;
   const sum = (value: number) => t('affiliateHome.sum', { amount: signedMoney(value) });
 
   if (balance.isError && !balance.data) {
@@ -44,9 +47,9 @@ export function BalanceCard({ profile }: { profile: SellerProfile | undefined })
   }
 
   const data = balance.data;
-  const block = data ? payoutBlock(profile, data.available) : null;
-  const disabled = !data || !profile || block !== null;
-  const ready = profile?.card && profile.selfEmployed.status === 'VERIFIED';
+  const block = data ? payoutBlock(data, cardInfo) : null;
+  const disabled = !data || block !== null;
+  const payoutCard = cardInfo?.card ?? null;
 
   return (
     <section className={`${styles.card} ${styles.balance}`} aria-label={t('sellerHome.balanceLabel')} data-testid="balance-card">
@@ -70,10 +73,10 @@ export function BalanceCard({ profile }: { profile: SellerProfile | undefined })
           <div
             className={styles.balanceBar}
             role="img"
-            aria-label={t('sellerHome.balanceBar', { available: sum(data.available), held: sum(data.held) })}
+            aria-label={t('sellerHome.balanceBar', { available: sum(data.available), held: sum(data.hold) })}
           >
             {data.available > 0 ? <span style={{ flexGrow: data.available }} data-part="available" /> : null}
-            {data.held > 0 ? <span style={{ flexGrow: data.held }} data-part="held" /> : null}
+            {data.hold > 0 ? <span style={{ flexGrow: data.hold }} data-part="held" /> : null}
           </div>
           <ul className={styles.balanceLegend}>
             <li>
@@ -83,7 +86,7 @@ export function BalanceCard({ profile }: { profile: SellerProfile | undefined })
             <li className={styles.balanceLegendWide}>
               <span className={styles.swatch} data-part="held" aria-hidden />
               <span>
-                <span className={styles.strong}>{t('sellerHome.hold')} <span className={styles.nums}>{sum(data.held)}</span></span>{' '}
+                <span className={styles.strong}>{t('sellerHome.hold')} <span className={styles.nums}>{sum(data.hold)}</span></span>{' '}
                 <span className={styles.secondary}>{t('sellerHome.holdHint')}</span>
               </span>
             </li>
@@ -97,11 +100,11 @@ export function BalanceCard({ profile }: { profile: SellerProfile | undefined })
         </p>
       ) : null}
       <p className={styles.payoutRules}>{t('sellerHome.payoutRules')}</p>
-      {ready && profile.card ? (
+      {payoutCard && data?.selfEmployed ? (
         <div className={styles.balanceFoot}>
           <span className={styles.balanceCardNo}>
             <CreditCard size={16} aria-hidden />
-            {CARD_BRAND[profile.card.brand]} ···· {profile.card.last4}
+            {cardLabel(payoutCard)}
           </span>
           <span className={styles.chip} data-tone="success">
             <CircleCheck size={14} aria-hidden />

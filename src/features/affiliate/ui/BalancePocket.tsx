@@ -2,13 +2,13 @@ import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { formatMoney } from '../../../shared/ui/MoneyText/formatMoney';
-import { useAffiliateBalanceQuery } from '../api/affiliateApi';
+import { useSellerBalanceQuery } from '../../sellerFinance/api/sellerFinanceQueries';
 import styles from './BalancePocket.module.css';
 
 /** Menyu ostidagi cho'ntak (karkas-E 1.5, sotuvchi-bosh): «Mavjud 692 500 so‘m · Balans ›». Faqat desktop menyusida. */
 export function BalancePocket() {
   const { t } = useTranslation();
-  const balance = useAffiliateBalanceQuery();
+  const balance = useSellerBalanceQuery();
   if (!balance.data) return null;
   const { available } = balance.data;
   const amount = available < 0 ? `−${formatMoney(-available)}` : formatMoney(available);
