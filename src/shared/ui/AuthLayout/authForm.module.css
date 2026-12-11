@@ -216,7 +216,10 @@
   line-height: 18px;
 }
 
+/* Izoh bir qator (18 px): antd `min-height: controlHeightSM` (36) bo'sh qator qo'shib, izoh → tugma oralig'ini 20 o'rniga
+   38 qilardi (umumiy-kirish: «Shu raqamga…» → «Kod olish» 20). */
 .field :global(.ant-form-item-extra) {
+  min-height: 0;
   margin-top: 6px;
   color: var(--color-text-secondary);
   font-size: 13px;
@@ -245,6 +248,12 @@
   border-radius: 4px;
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
+}
+
+/* Yorliq qatoridagi tugma («O‘zgartirish», «Parolni unutdingizmi?») — yorliq bilan bir o'lchamda: qator 18 px. */
+.fieldHead .linkButton {
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .link {
@@ -307,6 +316,19 @@
 
 .footer p {
   margin: 0;
+}
+
+/* Kirish pastki qismi (umumiy-kirish.planshet, .mobil): ikki havola qatori orasi 0, har biri 44 px bosish joyi. */
+@media (max-width: 1023.98px) {
+  .loginFooter {
+    gap: 0;
+  }
+
+  .loginFooter .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }
 
 /* «Qayta urinishgacha 12:40» — 3 xatodan keyingi blok. */
@@ -413,5 +435,14 @@
   .linkButton {
     margin-block: -12px;
     padding-block: 12px;
+  }
+
+  /* Yorliq qatoridagi tugma (umumiy-kirish 16–17): dizayndagidek qatorning o'zi 44 px. */
+  .fieldHead .linkButton {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-block: 0;
+    padding-block: 0;
   }
 }

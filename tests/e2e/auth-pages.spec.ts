@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import {
   ACCESS_TOKEN_KEY,
   TEST_ACCESS_TOKEN,
@@ -7,6 +7,7 @@ import {
   mockNotifications,
   openStaffLogin,
 } from './support/auth';
+import { installMockApi } from './support/mockApi';
 
 test('login sahifasi (umumiy-kirish): sukut — sotuvchi SMS kodi, «Platforma xodimi» — parol', async ({ page }) => {
   await page.goto('/login');
@@ -41,12 +42,95 @@ test('login sahifasi (umumiy-kirish): sukut — sotuvchi SMS kodi, «Platforma x
   await expect(page.getByLabel('Parol')).toHaveCount(0);
 });
 
+test('login pastida ikki qator: «Ro‘yxatdan o‘tish» va «Optovik arizasi» (/register/wholesaler); izoh → «Kod olish» 20 px', async ({ page, context }) => {
+  await installMockApi(context);
+  await page.goto('/login');
+
+  // umumiy-kirish: izoh bir qator, tugmagacha forma oralig'i 20 px; sarlavha → yorliq 116, tugma 400 × 52.
+  const box = async (locator: Locator) => {
+    const rect = await locator.boundingBox();
+    if (!rect) throw new Error('element ko‘rinmadi');
+    return rect;
+  };
+  const title = await box(page.getByRole('heading', { level: 1, name: 'Tizimga kirish' }));
+  const label = await box(page.getByText('Telefon raqami', { exact: true }));
+  const hint = await box(page.getByText('Shu raqamga 6 xonali SMS kod yuboramiz.'));
+  const submit = await box(page.getByRole('button', { name: 'Kod olish' }));
+  expect(Math.round(label.y - title.y)).toBe(116);
+  expect(Math.round(submit.y - (hint.y + hint.height))).toBe(20);
+  expect([Math.round(submit.width), Math.round(submit.height)]).toEqual([400, 52]);
+
+  await expect(page.getByText('Hali sotuvchi emasmisiz?')).toBeVisible();
+  await expect(page.getByText('Optovik kompaniyasimisiz?')).toBeVisible();
+  const apply = page.getByRole('link', { name: 'Optovik arizasi' });
+  await expect(apply).toHaveAttribute('href', '/register/wholesaler');
+
+  // Xato holatida ham: xato, izoh, keyin 20 px dan so'ng tugma.
+  await page.getByLabel('Telefon raqami').fill('90123');
+  await page.getByRole('button', { name: 'Kod olish' }).click();
+  const error = await box(page.getByText('Raqamni to‘liq kiriting: 9 ta raqam, masalan 90 123 45 67'));
+  const hintAfter = await box(page.getByText('Shu raqamga 6 xonali SMS kod yuboramiz.'));
+  const submitAfter = await box(page.getByRole('button', { name: 'Kod olish' }));
+  expect(hintAfter.y).toBeGreaterThan(error.y + error.height - 1);
+  expect(Math.round(submitAfter.y - (hintAfter.y + hintAfter.height))).toBe(20);
+
+  await apply.click();
+  await expect(page).toHaveURL(/\/register\/wholesaler$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Optovik sifatida ro‘yxatdan o‘tish' })).toBeVisible();
+});
+
+test('xodim: «Parolni unutdingizmi?» parol qatorida — bosilsa parol ostida izoh, qayta bosilsa yopiladi', async ({ page }) => {
+  await page.goto('/login');
+  await openStaffLogin(page);
+  const forgot = page.getByRole('button', { name: 'Parolni unutdingizmi?' });
+  const notice = page.getByRole('status').filter({ hasText: 'Xodim parolini admin yoki nazoratchingiz yangilab beradi — ularga murojaat qiling.' });
+  await expect(forgot).toHaveAttribute('aria-expanded', 'false');
+  await expect(notice).toHaveCount(0);
+
+  // Yorliq qatori: «Parol» chapda, tugma o'ngda — forma o'ng chekkasida.
+  const label = await page.getByText('Parol', { exact: true }).boundingBox();
+  const button = await forgot.boundingBox();
+  const submit = await page.getByRole('button', { name: 'Kirish', exact: true }).boundingBox();
+  if (!label || !button || !submit) throw new Error('element ko‘rinmadi');
+  expect(Math.abs(button.y - label.y)).toBeLessThanOrEqual(1);
+  expect(Math.round(button.x + button.width)).toBe(Math.round(submit.x + submit.width));
+
+  await forgot.click();
+  await expect(forgot).toHaveAttribute('aria-expanded', 'true');
+  await expect(forgot).toBeFocused();
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText('Parolni unutdingizmi?');
+  await expect(forgot).toHaveAttribute('aria-controls', (await notice.getAttribute('id')) ?? '');
+  // Izoh parol maydoni ostida, «Kirish» dan oldin.
+  const password = await page.getByLabel('Parol').boundingBox();
+  const noticeBox = await notice.boundingBox();
+  if (!password || !noticeBox) throw new Error('element ko‘rinmadi');
+  expect(noticeBox.y).toBeGreaterThan(password.y + password.height);
+  expect(noticeBox.y + noticeBox.height).toBeLessThan((await page.getByRole('button', { name: 'Kirish', exact: true }).boundingBox())?.y ?? 0);
+
+  await forgot.click();
+  await expect(notice).toHaveCount(0);
+  await expect(forgot).toHaveAttribute('aria-expanded', 'false');
+
+  // Klaviatura: Enter ham ochadi; maydonlarga yozish izohni yopmaydi.
+  await forgot.press('Enter');
+  await expect(notice).toBeVisible();
+  await page.getByLabel('Parol').fill('Secure123');
+  await expect(notice).toBeVisible();
+});
+
 test('login telefonda: navy sarlavha, forma, ostida usullar, gorizontal scroll yo‘q', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('/login');
   await expect(page.getByRole('button', { name: 'Til: o‘zbekcha' })).toHaveText('UZ');
   await expect(page.getByRole('complementary', { name: 'Kirish usuli rolingizga bog‘liq' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  // Pastki havolalar (umumiy-kirish.mobil): har biri 44 px bosish joyi, qatorlar orasi 0.
+  const register = await page.getByRole('link', { name: 'Ro‘yxatdan o‘tish' }).boundingBox();
+  const apply = await page.getByRole('link', { name: 'Optovik arizasi' }).boundingBox();
+  if (!register || !apply) throw new Error('havola ko‘rinmadi');
+  expect([Math.round(register.height), Math.round(apply.height)]).toEqual([44, 44]);
+  expect(Math.round(apply.y - register.y)).toBe(44);
 });
 
 test('FE-01 TC3: noma’lum rol (eski BUYER) bilan login → menyusiz karkas va sabab, oq ekran emas', async ({ page }) => {
