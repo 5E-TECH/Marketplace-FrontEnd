@@ -1,0 +1,26 @@
+/* 12 ko'rsatkich: qiymat 16/700, asos 13/18 kulrang; telefonda kartalar. */
+.value { font-size: 16px; font-weight: 700; }
+.basisCell { white-space: normal !important; }
+.basis { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+/* Planshetda «Asos» ustuni yashiriladi (admin-panel.planshet). */
+@container content (max-width: 820px) {
+  .basisCol { display: none; }
+}
+
+.cards { display: flex; flex-direction: column; margin: -4px 0; padding: 0; list-style: none; }
+.item { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+.item:last-child { border-bottom: 0; }
+.itemHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.itemName { font-size: 14px; line-height: 20px; font-weight: 700; }
+.itemValue { flex: none; font-size: 14px; line-height: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.itemMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.itemTarget { color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
+.itemTarget strong { color: var(--color-text); font-weight: 600; }
+.itemBasis { color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+/* Telefonda sarlavha kartadan tashqarida, ro'yxat alohida karta (admin-panel.mobil). */
+@container content (max-width: 600px) {
+  section.flat { padding: 0; border: 0; background: transparent; }
+  section.flat .cards { margin: 0; padding: 0 16px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+}

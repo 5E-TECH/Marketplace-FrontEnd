@@ -7,6 +7,7 @@ import {
   ChartColumn,
   ClockAlert,
   FolderTree,
+  Gauge,
   Headset,
   History,
   House,
@@ -127,6 +128,7 @@ const fraud = () => import('../../pages/AdminFraudPage/AdminFraudPage');
 const feeHolds = () => import('../../pages/AdminFeeHoldsPage/AdminFeeHoldsPage');
 const settings = () => import('../../pages/AdminSettingsPage/AdminSettingsPage');
 const moderation = () => import('../../pages/AdminModerationPage/AdminModerationPage');
+const reports = () => import('../../pages/AdminReportsPage/AdminReportsPage');
 const categories = () => import('../../pages/AdminCategoriesPage/AdminCategoriesPage');
 const profile = () => import('../../pages/ProfilePage/ProfilePage');
 // Admin va nazoratchi «Lidlar» — bitta sahifa, rolga qarab (FE-26).
@@ -160,6 +162,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/operator/stats', load: pending, roles: ['OPERATOR_LEAD'], label: 'nav.myStatistics', navIcon: <ChartColumn /> },
 
   // ── Nazoratchi (2.3) ───────────────────────────────────────────────────────
+  // Boshqaruv paneli (FE-22, nazoratchi-panel): menyuda birinchi; bosh sahifa o'zgarmaydi (Navbat).
+  { path: '/supervisor/dashboard', load: () => import('../../pages/SupervisorDashboardPage/SupervisorDashboardPage'), roles: ['SUPERVISOR'], label: 'staff.menuItem.dashboard', navIcon: <Gauge /> },
   { path: '/supervisor', load: () => import('../../pages/SupervisorQueuePage/SupervisorQueuePage'), roles: ['SUPERVISOR'], label: 'nav.queue', navIcon: <ListOrdered />, useNavCount: useQueueNavCount },
   { path: '/supervisor/leads', load: leads, roles: ['SUPERVISOR'], label: 'nav.leads', navIcon: <Inbox /> },
   { path: '/supervisor/leads/:leadId', load: lead, roles: ['SUPERVISOR'], label: 'nav.leads', section: '/supervisor/leads' },
@@ -209,6 +213,10 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/wholesaler/profile', load: () => import('../../pages/WholesalerProfilePage/WholesalerProfilePage'), roles: ['WHOLESALER'], label: 'nav.profileShort', navIcon: <UserRound /> },
 
   // ── Admin va superadmin (2.4, 2.5) ─────────────────────────────────────────
+  // Boshqaruv paneli va hisobotlar (FE-22; admin-panel, admin-hisobot-*): «Ish» guruhida birinchi; bosh sahifa o'zgarmaydi.
+  { path: '/admin/dashboard', load: () => import('../../pages/AdminDashboardPage/AdminDashboardPage'), roles: ADMIN_ROLES, label: 'staff.menuItem.dashboard', navIcon: <Gauge />, navGroup: 'navGroup.work' },
+  { path: '/admin/reports', load: reports, roles: ADMIN_ROLES, label: 'staff.menuItem.reports', navIcon: <ChartColumn />, navGroup: 'navGroup.work' },
+  { path: '/admin/reports/:tab', load: reports, roles: ADMIN_ROLES, label: 'staff.menuItem.reports', section: '/admin/reports' },
   { path: '/admin/moderation', load: moderation, roles: ADMIN_ROLES, label: 'nav.moderation', navIcon: <ListChecks />, navGroup: 'navGroup.work' },
   // Telefonda navbatdagi mahsulot alohida sahifa (admin-moderatsiya.mobil); «Taqiqlangan tovarlar» — admin-taqiqlangan.
   { path: '/admin/moderation/banned', load: pending, roles: ADMIN_ROLES, label: 'moderation.banned', section: '/admin/moderation' },
