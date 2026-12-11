@@ -50,9 +50,21 @@ export type StockRow = Schemas['WholesalerStockRowDto'];
 export type StockTotals = Schemas['WholesalerStockTotalsDto'];
 export type CabinetMoney = Schemas['WholesalerMoneyDto'];
 
-/** Akt-sverka (BE-33) — bosh sahifada banner va pul bloki; to'liq sahifa FE-24. */
-export type CabinetSettlement = Omit<Schemas['WholesalerSettlementDto'], 'items'>;
-export type CabinetSettlementAct = Omit<Schemas['WholesalerActDto'], 'settlement'> & { settlement: CabinetSettlement };
+/** Akt-sverka (BE-33) — bosh sahifada banner va pul bloki; to'liq sahifa FE-24 («To'lovlar va aktlar»). */
+export type CabinetSettlement = Omit<Schemas['WholesalerSettlementDto'], 'items'> & SettlementPending;
+/** `GET /wholesaler/settlements/:id`: akt qatorlari bilan, qabul va e'tirozlar (BE-46). */
+export type CabinetSettlementAct = Omit<Schemas['WholesalerActDto'], 'settlement'> & {
+  settlement: CabinetSettlement & { items: Schemas['WholesalerSettlementItemDto'][] };
+};
+
+/**
+ * Taklif (fe-24 §3): «Hisobga kirmadi» — davrda yetkazilgan, lekin qaytarish muddati o'tmagan sotuv. Backend bermasa
+ * akt kartasida bu ko'rsatkich chiqmaydi.
+ */
+export interface SettlementPending {
+  pendingAmount?: number | null;
+  pendingQty?: number | null;
+}
 
 export type DocumentKind = Schemas['WholesalerDocumentDto']['kind'];
 /** `reviewedAt` — taklif (FE-23 §2): admin hujjatni ko'rgan vaqt; backend bermasa «Admin ko'rgan» chiqmaydi. */

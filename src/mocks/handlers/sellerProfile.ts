@@ -72,6 +72,12 @@ function profileOf(account: MockAccount): SellerProfile {
   return created;
 }
 
+/** Ro'yxatdan o'tgan vaqt — statistika va balans mocki shu kundan boshlab hisoblaydi (FE-07). */
+export const mockSellerRegisteredAt = (account: MockAccount): string => profileOf(account).registeredAt;
+
+/** JShShIR (o'zini o'zi band qilganlik) tasdiqlangan — balans mockidagi `selfEmployed`. */
+export const mockSellerSelfEmployed = (account: MockAccount): boolean => profileOf(account).selfEmployed.status === 'VERIFIED';
+
 /** Ro'yxat yakunlandi: qabul qilingan versiya va vaqt saqlanadi (sotuvchi-oferta). */
 export function recordMockRegistration(account: MockAccount, offerVersion: string, consentVersion: string): void {
   const at = new Date().toISOString();

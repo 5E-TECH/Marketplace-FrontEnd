@@ -1,0 +1,92 @@
+/*
+ * Ko'p tovarli buyurtma va qo'shimcha taklif (operator-upsell, .holatlar 2–6, 12): blok min 52, ichki 8/8/8/12,
+ * radius 12; taklif — uzuq chiziqli #c9d1e0; qolgan holatlar — sunken; tugma 36 (planshetda 44). Ranglar — E-Tizim.
+ */
+.group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.groupHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.groupTitle { display: block; color: var(--color-text); font-size: 13px; font-weight: 600; line-height: 18px; }
+.groupNote { color: var(--color-text-secondary); font-size: 12px; line-height: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.lineTitle { display: flex; flex-direction: column; min-width: 0; }
+.addedTag { color: var(--color-success); font-size: 12px; font-weight: 600; line-height: 16px; }
+.lineEnd { display: flex; align-items: flex-start; gap: 6px; }
+
+.remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  margin: -6px 0 0;
+  padding: 0;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.remove:hover:not(:disabled) { background: var(--color-sunken); color: var(--color-text); }
+.remove:disabled { opacity: 0.4; cursor: not-allowed; }
+.remove:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 1px; }
+.remove > svg { display: block; width: 18px; height: 18px; }
+
+/* «Qo'shimcha taklif» bloki: taklif, yo'q, yopiq, qoldiq yo'q, mijoz olmadi. */
+.block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 52px;
+  padding: 8px 8px 8px 12px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: var(--color-sunken);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.block[data-kind='offer'] { border: 1px dashed var(--color-border-strong); background: var(--color-surface); color: var(--color-text); }
+.blockText { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.blockText > svg { display: block; flex: 0 0 18px; width: 18px; height: 18px; }
+.block[data-kind='offer'] .blockText > svg { flex-basis: 20px; width: 20px; height: 20px; color: var(--color-action); }
+.blockName { display: flex; flex-direction: column; min-width: 0; color: var(--color-text); }
+.blockName > span:first-child { font-size: 14px; font-weight: 600; line-height: 20px; }
+.blockName > span + span { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.blockName > span[data-tone='danger'] { color: var(--color-danger); font-weight: 600; }
+
+.outline,
+.link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  margin: 0;
+  box-sizing: border-box;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.outline { padding: 0 14px; border: 1px solid var(--color-action); background: var(--color-surface); color: var(--color-action); }
+.outline:hover:not(:disabled) { background: var(--color-action-soft); }
+.link { padding: 0 4px; border: 0; background: transparent; color: var(--color-action); }
+.link:hover:not(:disabled) { text-decoration: underline; }
+.outline:disabled, .link:disabled { opacity: 0.5; cursor: not-allowed; }
+.outline:focus-visible, .link:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 1px; }
+.outline > svg, .link > svg { display: block; width: 16px; height: 16px; }
+
+/* Planshet (768, .holatlar 12): olib tashlash va taklif tugmasi 44 — barmoq uchun. */
+@container content (max-width: 919.98px) {
+  .remove { width: 44px; height: 44px; flex-basis: 44px; margin-top: -12px; }
+  .outline, .link { height: 44px; }
+}

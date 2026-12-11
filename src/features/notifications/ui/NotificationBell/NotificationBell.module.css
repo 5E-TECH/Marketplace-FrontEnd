@@ -1,12 +1,97 @@
-.panel { width: min(360px, calc(100vw - 32px)); }
-.head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--color-border); }
-.head strong { color: var(--color-text); font-size: 14px; }
-.state { margin: var(--space-3) 0 0; color: var(--color-text-secondary); font-size: 13px; }
-.list { display: grid; max-height: min(420px, 60vh); margin: var(--space-2) 0 0; padding: 0; overflow-y: auto; list-style: none; gap: 2px; }
-.item { display: grid; width: 100%; padding: var(--space-2) var(--space-3); color: var(--color-text-secondary); text-align: left; background: transparent; border: 0; border-radius: var(--radius-md); cursor: pointer; gap: 2px; }
-.item:hover, .item:focus-visible { background: var(--color-row-hover); }
-.item strong { color: var(--color-text); font-size: 13px; }
-.item span { font-size: 12px; overflow-wrap: anywhere; }
-.item time { color: var(--color-text-faint); font-size: 12px; line-height: 16px; }
-.unread { position: relative; padding-left: calc(var(--space-3) + 10px); background: var(--color-sunken); }
-.unread::before { content: ''; position: absolute; top: 14px; left: var(--space-2); width: 7px; height: 7px; background: var(--color-action); border-radius: 50%; }
+/* Qo'ng'iroqcha (karkas-E 1.7; umumiy-bildirishnomalar «Qo‘ng‘iroqcha holatlari»): 40 px, planshet va telefonda 44. */
+.root {
+  display: inline-flex;
+  flex: none;
+}
+
+.bell {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 40px;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.bell[data-touch] {
+  flex-basis: 44px;
+  width: 44px;
+  height: 44px;
+}
+
+.bell:hover { background: var(--color-sunken); }
+
+/* Panel ochiq — #f0f3f9 fon, to'q ikonka. */
+.bell[aria-expanded='true'] {
+  background: var(--color-sunken);
+  color: var(--color-text);
+}
+
+.bell:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+.bell > svg {
+  display: block;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+}
+
+/* Qizil son: oq 2 px hoshiya bilan, o'ng yuqori burchakda. */
+.count {
+  position: absolute;
+  top: 3px;
+  right: 2px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border: 2px solid var(--color-surface);
+  border-radius: 999px;
+  background: var(--color-danger);
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Panel yuqori qator (sticky `header`) ostida, 4 px oraliq bilan; o'ngdan desktopda 24, planshet va relsda 12 px
+ * (yuqori qatorning o'ng chekkasi). `header` — eng yaqin joylashgan ajdod.
+ */
+.popover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 5px);
+  right: 24px;
+  display: flex;
+  max-height: calc(100vh - 88px);
+}
+
+.popover[data-layout='tablet'],
+.popover[data-layout='rail'] { right: 12px; }
+
+/* Telefon: to'liq ekran varaq (karkas-E 3.2). */
+.sheetRoot :global(.ant-drawer-section),
+.sheetRoot :global(.ant-drawer-content) { border-radius: 0; }
+
+.sheetRoot :global(.ant-drawer-body) {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}

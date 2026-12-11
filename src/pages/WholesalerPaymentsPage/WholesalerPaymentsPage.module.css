@@ -1,0 +1,199 @@
+/*
+ * «To'lovlar va aktlar» (optovik-tolovlar + .planshet / .mobil / .holatlar): yuqorida bo'lim tablari, «Pul holati» va
+ * «Pul qachon keladi» yonma-yon, «Akt-sverka», «Pul harakatlari» (tablar, qidiruv, Davr va Mahsulot, jadval, sahifalash).
+ * «Akt-sverkalar» va «Bank o'tkazmalari» tablari chizilmagan — shu kartalar uslubida (analogiya). Planshet — 999 px,
+ * telefon — 575 px (`content` konteyneri): kartalar tartibi — pul, akt, jadval; jadval o'rniga kartochkalar.
+ */
+
+/* ── Bo'lim tablari ───────────────────────────────────────────────────── */
+.sections { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.tab {
+  display: inline-flex; flex: none; align-items: center; gap: 8px; height: 40px; margin: 0; padding: 0 16px; box-sizing: border-box;
+  border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: var(--color-text-secondary);
+  font-family: inherit; font-size: 14px; font-weight: 600; line-height: 20px; text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+.tab[data-count] { padding-right: 8px; }
+.tab:hover { border-color: var(--color-border-strong); color: var(--color-text-secondary); }
+.tab[aria-selected='true'], .tab[aria-current='page'] { border-color: var(--color-action-soft); background: var(--color-action-soft); color: var(--color-action); }
+.tab:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.count { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 7px; box-sizing: border-box; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); font-size: 12px; font-weight: 600; line-height: 16px; font-variant-numeric: tabular-nums; }
+.tab[aria-selected='true'] .count, .tab[aria-current='page'] .count { background: var(--color-surface); color: var(--color-action); }
+
+/* ── Pul holati va Pul qachon keladi ──────────────────────────────────── */
+.moneyRow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 20px; min-width: 0; }
+.moneyCol { display: flex; flex: 1 1 600px; flex-direction: column; min-width: 0; }
+.whenCol { display: flex; flex: 1 1 320px; flex-direction: column; min-width: 0; max-width: 400px; }
+.moneyCol > section, .whenCol > section { flex: 1 1 auto; }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
+.headTitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
+.headTitle > h2 { margin: 0; font-size: 16px; font-weight: 700; line-height: 24px; white-space: nowrap; }
+.headTitle > span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.headAside { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.amount { display: flex; flex-direction: column; gap: 2px; }
+.amountLabel { color: var(--color-text-secondary); font-size: 13px; font-weight: 600; line-height: 18px; }
+.amountValue { font-size: 28px; font-weight: 700; line-height: 36px; letter-spacing: -0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.amountValue > span { margin-left: 4px; color: var(--color-text-secondary); font-size: 14px; font-weight: 600; line-height: 20px; letter-spacing: 0; }
+.sub { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.barBlock { display: flex; flex-direction: column; gap: 8px; }
+.bar { display: flex; gap: 2px; min-width: 0; }
+.bar > span { display: block; flex: 1 1 0; min-width: 4px; height: 12px; border-radius: 4px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; }
+.legend > li { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.legend > li > span { display: block; flex: none; width: 10px; height: 10px; border-radius: 3px; }
+[data-part='payable'] { background: var(--color-nav); }
+[data-part='held'] { background: var(--color-text-faint); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; min-width: 0; }
+.stat { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.stat > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.statLabel { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.statValue { font-size: 14px; font-weight: 600; line-height: 20px; font-variant-numeric: tabular-nums; }
+.stat > p { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.written { margin: 0; padding-top: 12px; border-top: 1px solid var(--color-border); font-size: 14px; line-height: 21px; font-variant-numeric: tabular-nums; }
+.written > strong { font-weight: 700; }
+.note { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.bone { display: block; border-radius: 8px; background: var(--color-sunken); animation: payments-pulse 1.2s ease-in-out infinite; }
+.bone[data-size='money'] { width: 200px; height: 36px; }
+.bone[data-size='line'] { width: 60%; height: 14px; }
+@keyframes payments-pulse { 50% { opacity: 0.55; } }
+
+.facts { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; min-width: 0; }
+.facts dt { flex: none; color: var(--color-text-secondary); font-size: 13px; line-height: 20px; }
+.facts dd { min-width: 0; margin: 0; font-size: 14px; font-weight: 600; line-height: 20px; text-align: right; font-variant-numeric: tabular-nums; }
+.tbd { color: var(--color-text-secondary); font-weight: 400; }
+.sunken { padding: 14px 16px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); min-width: 0; }
+
+/* ── Akt-sverka kartasi ───────────────────────────────────────────────── */
+.actRow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 32px; min-width: 0; }
+.actMain { display: flex; flex: 1 1 220px; flex-direction: column; gap: 6px; min-width: 0; }
+.actName { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.actNumber { font-size: 15px; font-weight: 700; line-height: 22px; font-variant-numeric: tabular-nums; }
+.actNumber:is(a) { color: var(--color-text); text-decoration: none; }
+.actNumber:is(a):hover { color: var(--color-text); text-decoration: underline; }
+.actStat { display: flex; flex: 0 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+.actStat > span:nth-child(1) { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.actStat > span:nth-child(2) { font-size: 16px; font-weight: 700; line-height: 24px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.actStat > span:nth-child(3) { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.actFoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding-top: 12px; border-top: 1px solid var(--color-border); }
+.actFoot > span { flex: 1 1 320px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.actButtons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+/* ── Pul harakatlari ──────────────────────────────────────────────────── */
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.search { flex: 0 1 300px; min-width: 0; }
+.clear { display: inline-flex; align-items: center; height: 36px; margin: 0; padding: 0 14px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 10px; background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: 13px; font-weight: 600; line-height: 18px; white-space: nowrap; cursor: pointer; }
+.clear:hover { border-color: var(--color-border-hover); }
+.clear:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.filterButton { display: inline-flex; flex: none; align-items: center; gap: 8px; height: 44px; margin: 0; padding: 0 12px 0 14px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 12px; background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: 14px; font-weight: 600; line-height: 20px; white-space: nowrap; cursor: pointer; }
+.filterButton > svg { display: block; flex: none; width: 18px; height: 18px; }
+.filterButton[data-active] { border-color: var(--color-action); color: var(--color-action); }
+.filterCount { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: var(--color-action); color: var(--color-white); font-size: 12px; font-weight: 700; line-height: 16px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 4px 0 12px; box-sizing: border-box; border: 1px solid var(--color-action); border-radius: 999px; background: var(--color-action-soft); color: var(--color-text); font-size: 13px; font-weight: 600; line-height: 18px; font-variant-numeric: tabular-nums; }
+.chip > button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--color-action); cursor: pointer; }
+.chip > button > svg { width: 16px; height: 16px; }
+.table td { height: 52px; }
+.dayLink { color: var(--color-text); font-weight: 600; text-decoration: none; font-variant-numeric: tabular-nums; }
+.dayLink:hover { color: var(--color-text); text-decoration: underline; }
+.stack { display: flex; flex-direction: column; }
+.stackEnd { display: flex; flex-direction: column; align-items: flex-end; }
+.name { font-size: 14px; font-weight: 500; line-height: 20px; }
+.strong { font-size: 14px; font-weight: 600; line-height: 20px; font-variant-numeric: tabular-nums; }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.foot > span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.loadingRow { display: flex; align-items: center; gap: 8px; padding: 14px 12px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.spinner { display: block; flex: none; width: 14px; height: 14px; box-sizing: border-box; border: 2px solid var(--color-border-strong); border-top-color: var(--color-nav); border-radius: 999px; animation: payments-spin 0.9s linear infinite; }
+@keyframes payments-spin { to { transform: rotate(360deg); } }
+.empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 24px; box-sizing: border-box; text-align: center; }
+.emptyIcon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); }
+.emptyIcon > svg { width: 24px; height: 24px; }
+.empty h3 { margin: 4px 0 0; font-size: 16px; font-weight: 700; line-height: 24px; }
+.empty > p { max-width: 520px; margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.empty > button { margin-top: 8px; }
+.phoneList { margin: 0; padding: 0; list-style: none; }
+.phoneList > li { border-bottom: 1px solid var(--color-border); }
+.phoneList > li:last-child { border-bottom: 0; }
+.phoneItem { display: flex; width: 100%; flex-direction: column; gap: 6px; margin: 0; padding: 14px 16px; box-sizing: border-box; border: 0; background: transparent; color: var(--color-text); font-family: inherit; text-align: left; cursor: pointer; }
+.phoneItem:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--color-action); }
+.phoneTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.phoneDay { font-size: 15px; font-weight: 700; line-height: 22px; font-variant-numeric: tabular-nums; }
+.phoneName { font-size: 15px; font-weight: 600; line-height: 22px; }
+.phoneBottom { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; min-width: 0; }
+.phoneBottom > span:first-child { min-width: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.phoneBottom > span:last-child { flex: none; font-size: 15px; font-weight: 700; line-height: 22px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.phoneCard { overflow: hidden; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.phoneFoot { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 16px 14px; border-top: 1px solid var(--color-border); color: var(--color-text-secondary); font-size: 13px; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* «Filtrlar» varag'i (telefon) */
+.sheet { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sheetField > label { display: block; margin: 0 0 6px; font-size: 13px; font-weight: 600; line-height: 18px; }
+.sheetControl { position: relative; display: flex; align-items: center; height: 44px; box-sizing: border-box; border: 1px solid var(--color-field-border); border-radius: 12px; background: var(--color-surface); }
+.sheetControl:focus-within { border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.sheetControl > select { flex: 1 1 auto; min-width: 0; height: 100%; margin: 0; padding: 0 40px 0 14px; border: 0; outline: 0; appearance: none; background: transparent; color: var(--color-text); font-family: inherit; font-size: 16px; line-height: 24px; cursor: pointer; }
+.sheetControl > svg { position: absolute; top: 12px; right: 14px; width: 18px; height: 18px; color: var(--color-text-secondary); pointer-events: none; }
+.sheetHint { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+/* Yozuv oynasi: buyurtmalar ro'yxati va teskari yozuv bosqichlari. */
+.dialogStack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.orders { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.orders > li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.orders > li > span:first-child { display: flex; flex-direction: column; }
+.orderNumber { color: var(--color-action); font-size: 14px; font-weight: 600; line-height: 20px; font-variant-numeric: tabular-nums; }
+.orderSub { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.ordersMore { margin: 10px 0 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.revSteps { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.revSteps > li { position: relative; display: flex; gap: 12px; min-width: 0; padding-bottom: 16px; }
+.revSteps > li:last-child { padding-bottom: 0; }
+.revSteps > li:not(:last-child)::before { content: ''; position: absolute; top: 32px; bottom: 2px; left: 13px; width: 2px; border-radius: 2px; background: var(--color-border); }
+.revMarker { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; box-sizing: border-box; border: 2px solid var(--color-border-strong); border-radius: 999px; background: var(--color-surface); color: var(--color-text-secondary); font-size: 13px; font-weight: 700; line-height: 18px; }
+.revText { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-top: 4px; }
+.revText > span:first-child { font-size: 14px; font-weight: 600; line-height: 20px; font-variant-numeric: tabular-nums; }
+.revText > span:last-child { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.infoBox { margin: 0; padding: 14px 16px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); font-size: 13px; line-height: 18px; }
+
+/* ── Akt-sverkalar va Bank o'tkazmalari (analogiya) ──────────────────── */
+.listCard { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 20px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.response { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.response[data-tone='warning'] { color: var(--color-warning); font-weight: 600; }
+.compactOnly { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner, .bone { animation: none; }
+}
+
+/* ── Planshet (optovik-tolovlar.planshet) ─────────────────────────────── */
+@container content (max-width: 999px) {
+  /* Planshet: «Pul holati» va «Pul qachon keladi» teng ikki ustun. */
+  .moneyRow { flex-wrap: nowrap; }
+  .moneyCol, .whenCol { flex: 1 1 0; max-width: none; }
+  .sections, .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tab { height: 44px; }
+  .search { flex: 1 1 260px; }
+  .table td { height: 56px; padding: 0 10px; }
+  .table [data-wide] { display: none; }
+  .compactOnly { display: block; }
+}
+
+/* ── Telefon (optovik-tolovlar.mobil): pul → akt → «qachon» → harakatlar ── */
+@container content (max-width: 575px) {
+  .moneyRow { display: contents; }
+  .moneyCol, .whenCol { flex: none; }
+  .moneyCol { order: 1; }
+  .actCard { order: 2; }
+  .whenCol { order: 3; max-width: none; }
+  .movements { order: 4; }
+  .sections { margin: 0 -16px; padding: 0 16px; }
+  .amountValue { font-size: 26px; line-height: 34px; }
+  /* Telefon (mobil): nom to'liq qatorda, ko'rsatkichlar matn kengligida yonma-yon o'raladi. */
+  .actRow { gap: 12px 32px; }
+  .actMain { flex: 1 1 100%; }
+  .actButtons { width: 100%; flex-direction: column; align-items: stretch; }
+  .actButtons > * { width: 100%; }
+  .movements { gap: 12px; margin: 0 -16px; padding: 0 16px; border: 0; border-radius: 0; background: transparent; }
+  .tabs { margin: 0 -16px; padding: 0 16px; }
+  .toolbar { flex-wrap: nowrap; gap: 8px; }
+  .search { flex: 1 1 auto; }
+  .empty { padding: 28px 16px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+  .listCard { padding: 16px; }
+}

@@ -1,5 +1,5 @@
 import {
-  Award, Building2, ChartColumn, CreditCard, Gauge, LayoutTemplate, MessageSquareText, Phone, ShieldCheck,
+  Award, Building2, CreditCard, LayoutTemplate, MessageSquareText, Phone, ShieldCheck,
   Stamp, type LucideIcon,
 } from 'lucide-react';
 import type { UserRole } from '../../auth/model/authTypes';
@@ -41,7 +41,7 @@ export const MENU_PLAN: Record<UserRole, readonly MenuPlanItem[]> = {
   ],
   OPERATOR_LEAD: [m1('nav.operatorWorkspace'), m1('nav.scheduledCalls'), m1('nav.myCalls'), m1('nav.myOrders'), m1('nav.myStatistics')],
   SUPERVISOR: [
-    later('staff.menuItem.dashboard', Gauge), later('staff.menuItem.workspace', Phone, 'TBD'), m1('nav.queue'), m1('nav.leads'),
+    m1('staff.menuItem.dashboard'), later('staff.menuItem.workspace', Phone, 'TBD'), m1('nav.queue'), m1('nav.leads'),
     m1('nav.orders'), m1('nav.operators'), m1('nav.callRecordings'), m1('staff.menuItem.redList'),
   ],
   WAREHOUSE: [
@@ -53,9 +53,9 @@ export const MENU_PLAN: Record<UserRole, readonly MenuPlanItem[]> = {
     later('staff.menuItem.wholesalerAccounts', Building2), later('staff.menuItem.onlinePayments', CreditCard, 'TBD'),
     later('staff.menuItem.operatorBonuses', Award, 'TBD'),
   ],
-  ADMIN: [later('staff.menuItem.dashboard', Gauge), later('staff.menuItem.reports', ChartColumn), ...ADMIN_TAIL],
+  ADMIN: [m1('staff.menuItem.dashboard'), m1('staff.menuItem.reports'), ...ADMIN_TAIL],
   SUPERADMIN: [
-    later('staff.menuItem.dashboard', Gauge), later('staff.menuItem.approvals', Stamp, 'TBD'), later('staff.menuItem.reports', ChartColumn),
+    m1('staff.menuItem.dashboard'), later('staff.menuItem.approvals', Stamp, 'TBD'), m1('staff.menuItem.reports'),
     ...ADMIN_TAIL,
   ],
 };

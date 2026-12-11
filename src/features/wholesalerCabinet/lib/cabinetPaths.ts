@@ -7,3 +7,16 @@ export const proposalPath = (params?: { draft?: string; from?: string; copyDraft
   const query = new URLSearchParams(Object.entries(params ?? {}).filter((entry): entry is [string, string] => Boolean(entry[1])));
   return `/wholesaler/products/new${query.size ? `?${query.toString()}` : ''}`;
 };
+
+/** «To'lovlar va aktlar» (FE-24): uch tab — alohida manzil; akt kartasi — `acts/:id`. */
+export const PAYMENT_SECTIONS = {
+  payments: '/wholesaler/payments',
+  acts: '/wholesaler/payments/acts',
+  transfers: '/wholesaler/payments/transfers',
+} as const;
+export type PaymentSection = keyof typeof PAYMENT_SECTIONS;
+
+export const paymentSectionOf = (pathname: string): PaymentSection =>
+  pathname.replace(/\/+$/, '') === PAYMENT_SECTIONS.acts ? 'acts' : pathname.replace(/\/+$/, '') === PAYMENT_SECTIONS.transfers ? 'transfers' : 'payments';
+
+export const settlementPath = (id: string) => `${PAYMENT_SECTIONS.acts}/${encodeURIComponent(id)}`;

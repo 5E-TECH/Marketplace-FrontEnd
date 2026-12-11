@@ -1,36 +1,68 @@
 import { http } from 'msw';
-import { db } from '../db';
+import { db, type MockNotification } from '../db';
 import { categoryTree } from '../fixtures/adminProducts';
+import { MOCK_STAFF_RECIPIENTS, mockNotifications, outOfStockNotification, publicNotification, sellerOrderNotification, type SellerOrderEvent } from '../fixtures/notifications';
 import { REGION_TREE } from '../fixtures/regions';
 import { API, fail, ok, pageOf } from '../utils';
 import { currentMockUser } from './auth';
 
-const requireUser = (request: Request, cookies: Record<string, string>, roles?: readonly string[]) => {
-  const user = currentMockUser(request, cookies);
-  if (!user) return fail(401, 'UNAUTHENTICATED', 'Sessiya tugagan');
-  if (roles && !roles.includes(user.role)) return fail(403, 'FORBIDDEN', 'Bu bo‘lim sizga ochiq emas');
-  return null;
-};
+let notificationSeq = 200;
+
+/** E2E: xabarlarni qat'iy vaqtga nisbatan qayta qurish (soatga bog'liq bo'lmasin; `resetMockDb` dan keyin). */
+export function resetMockNotifications(now: number): void {
+  notificationSeq = 200;
+  db.notifications = mockNotifications(now);
+}
+
+/**
+ * Backend `order.status.changed` → sotuvchi xabari (BE-47 TC1): faqat shu buyurtma sotuvchisiga. E2E va dev da
+ * «buyurtma yetkazildi» hodisasini takrorlaydi — keyingi so'rovda (polling) qo'ng'iroqchada ko'rinadi.
+ */
+export function pushMockSellerOrderNotification(event: SellerOrderEvent): MockNotification {
+  const item = sellerOrderNotification(String((notificationSeq += 1)), event);
+  db.notifications.push(item);
+  return item;
+}
+
+/**
+ * Offer qoldig'i 0 (backend `stock.depleted` → onStockDepleted): offer yopiladi, admin, superadmin va shu offerda
+ * sahifasi bor sotuvchilarga «Offer qoldig‘i tugadi» (mock sahifalari — Jasur U-0001 niki).
+ */
+export function depleteMockOfferStock(productId: string, at = new Date().toISOString()): void {
+  const offer = db.offers.find((item) => item.productId === productId);
+  if (!offer) return;
+  offer.stock = 0;
+  offer.state = 'OUT_OF_STOCK';
+  const owners = db.streams.some((stream) => stream.productId === productId) ? ['U-0001'] : [];
+  for (const userId of new Set<string>([...MOCK_STAFF_RECIPIENTS, ...owners]))
+    db.notifications.push(outOfStockNotification(String((notificationSeq += 1)), userId, { productId, name: offer.name }, at));
+}
+
+/** Faqat joriy foydalanuvchiniki — boshqasining xabari ro'yxatda ham, `:id/read` da ham yo'q (backend 404). */
+const own = (userId: string) => db.notifications.filter((item) => item.userId === userId);
 
 /** Bildirishnomalar, viloyatlar va kategoriyalar (foydalanuvchilar — `staff.ts`; qoldiq, audit — `admin.ts`). */
 export const commonHandlers = [
   http.get(`${API}/notifications`, ({ request, cookies }) => {
-    const denied = requireUser(request, cookies);
-    if (denied) return denied;
-    const items = [...db.notifications].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const user = currentMockUser(request, cookies);
+    if (!user) return fail(401, 'UNAUTHENTICATED', 'Sessiya tugagan');
+    const items = own(user.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(publicNotification);
     return ok({ ...pageOf(items, new URL(request.url)), unreadCount: items.filter((item) => !item.isRead).length });
   }),
   http.patch(`${API}/notifications/read-all`, ({ request, cookies }) => {
-    const denied = requireUser(request, cookies);
-    if (denied) return denied;
-    db.notifications.forEach((item) => { item.isRead = true; });
-    return ok(null);
+    const user = currentMockUser(request, cookies);
+    if (!user) return fail(401, 'UNAUTHENTICATED', 'Sessiya tugagan');
+    const unread = own(user.id).filter((item) => !item.isRead);
+    unread.forEach((item) => { item.isRead = true; });
+    return ok({ updated: unread.length });
   }),
   http.patch(`${API}/notifications/:id/read`, ({ request, cookies, params }) => {
-    const denied = requireUser(request, cookies);
-    if (denied) return denied;
-    db.notifications.forEach((item) => { if (item.id === params.id) item.isRead = true; });
-    return ok(null);
+    const user = currentMockUser(request, cookies);
+    if (!user) return fail(401, 'UNAUTHENTICATED', 'Sessiya tugagan');
+    const item = own(user.id).find((notification) => notification.id === params.id);
+    if (!item) return fail(404, 'NOT_FOUND', 'Xabarnoma topilmadi');
+    item.isRead = true;
+    return ok(publicNotification(item));
   }),
 
   http.get(`${API}/regions/tree`, () => ok(REGION_TREE)),

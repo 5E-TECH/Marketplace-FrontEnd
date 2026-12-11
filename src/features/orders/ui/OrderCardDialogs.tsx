@@ -5,7 +5,7 @@ import { useAdminLeadQuery } from '../../adminLeads/api/adminLeadsQueries';
 import { useRegionTree } from '../../address/api/regionsQueries';
 import { EMPTY_ADDRESS, type AddressValue } from '../../address/lib/addressValue';
 import { AddressFields } from '../../address/ui/AddressFields';
-import { getApiErrorMessage } from '../../../shared/api/apiError';
+import { getApiErrorMessage, isClientRejection } from '../../../shared/api/apiError';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { dayTime, shortTime } from '../../../shared/lib/dayTime';
 import { useMediaQuery } from '../../../shared/lib/useMediaQuery';
@@ -116,6 +116,8 @@ export function ReturnDialog({ order, onClose }: CardDialogProps) {
   const [tried, setTried] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  // Backend rad etsa (BE-44: muddat o'tgan, holat mos emas) — sababi oynaning o'zida ko'rinadi.
+  const [rejection, setRejection] = useState<string | null>(null);
   const number = numberOf(order);
   const delivered = order.lead?.statusHistory.find((entry) => entry.accepted && entry.toStatus === 'DELIVERED')?.createdAt ?? null;
   const entries = order.money?.entries.length ?? 0;
@@ -138,9 +140,10 @@ export function ReturnDialog({ order, onClose }: CardDialogProps) {
       toast.success(t('ordc.ret.done'), t('ordc.ret.doneText', { id: number }));
       onClose();
     };
+    setRejection(null);
     save.mutate({ id: order.id, reason: 'OTHER', comment: trimmed, items }, {
       onSuccess: () => void finish(),
-      onError: (error) => toast.error(t('ordc.ret.error'), error),
+      onError: (error) => (isClientRejection(error) ? setRejection(getApiErrorMessage(error)) : toast.error(t('ordc.ret.error'), error)),
     });
   };
 
@@ -156,11 +159,20 @@ export function ReturnDialog({ order, onClose }: CardDialogProps) {
       footer={(
         <>
           <DialogCancel onClick={onClose} disabled={save.isPending}>{t('ordc.dlg.cancel')}</DialogCancel>
-          <DialogPrimary onClick={submit} saving={save.isPending} savingLabel={t('ordc.dlg.saving')} shortcut={false} icon={<Undo2 />}>{t('ordc.ret.submit')}</DialogPrimary>
+          <DialogPrimary onClick={submit} disabled={!trimmed} saving={save.isPending} savingLabel={t('ordc.dlg.saving')} shortcut={false} icon={<Undo2 />}>{t('ordc.ret.submit')}</DialogPrimary>
         </>
       )}
     >
       <div className={styles.body}>
+        {rejection ? (
+          <div className={styles.danger} role="alert" data-testid="order-return-rejected">
+            <CircleAlert aria-hidden />
+            <div>
+              <p>{t('arq.rejected.title')}</p>
+              <p>{rejection}</p>
+            </div>
+          </div>
+        ) : null}
         <div className={styles.box}>
           <Facts rows={[
             [t('status.order.DELIVERED'), delivered ? tashkentDateTime(delivered) : '—'],

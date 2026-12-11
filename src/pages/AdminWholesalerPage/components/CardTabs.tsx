@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { useAdminProductsQuery } from '../../../features/adminProducts/api/adminProductsQueries';
 import { getWholesalerContractLink, getWholesalerDocumentLink } from '../../../features/wholesalers/api/wholesalersApi';
 import {
+  useSettlementDisputesQuery,
   useWholesalerActsQuery,
   useWholesalerAuditQuery,
   useWholesalerDocumentsQuery,
@@ -12,7 +13,7 @@ import {
   useWholesalerStockQuery,
 } from '../../../features/wholesalers/api/wholesalersQueries';
 import { displayPhone, hasContract } from '../../../features/wholesalers/lib/wholesalerRules';
-import type { Wholesaler, WholesalerAuditEntry, WholesalerSettlement } from '../../../features/wholesalers/model/wholesalerTypes';
+import type { Wholesaler, WholesalerAuditEntry, WholesalerSettlement, WholesalerSettlementDispute } from '../../../features/wholesalers/model/wholesalerTypes';
 import { getApiErrorMessage } from '../../../shared/api/apiError';
 import { downloadFile } from '../../../shared/api/download';
 import type { TranslationKey } from '../../../shared/i18n/translations';
@@ -195,12 +196,13 @@ const SETTLEMENT_TONE: Record<WholesalerSettlement['status'], BadgeTone> = { REA
 
 /**
  * «Pul va aktlar»: «Umumiy» dagi pul bloki (taklif §7) va hamma akt-sverkalar (BE-33 `GET /admin/finance/settlements`)
- * — davr, holat, o'tkaziladigan, qarzga ushlangan, to'langan, PDF.
+ * — davr, holat, o'tkaziladigan, qarzga ushlangan, to'langan, PDF; optovik e'tirozi (BE-46, FE-24).
  */
 export function MoneyTab({ wholesaler, phone }: TabProps) {
   const { t } = useTranslation();
   const { notification } = App.useApp();
   const settlements = useWholesalerSettlementsQuery(wholesaler.id);
+  const disputes = useSettlementDisputesQuery();
   const pdf = async (item: WholesalerSettlement) => {
     try {
       await downloadFile(`/admin/finance/settlements/${encodeURIComponent(item.id)}/act.pdf`, `${item.number}.pdf`);
@@ -212,6 +214,7 @@ export function MoneyTab({ wholesaler, phone }: TabProps) {
   const sum = (value: number | null | undefined) => (value === null || value === undefined ? '—' : t('whs.money', { amount: num(value) }));
   const badge = (item: WholesalerSettlement) => <Badge tone={SETTLEMENT_TONE[item.status]}>{t(`whk.settle.${item.status}` as TranslationKey)}</Badge>;
   const items = settlements.data ?? [];
+  const response = (item: WholesalerSettlement) => <SettlementResponse disputes={disputes.data} settlement={item} />;
   return (
     <div className={styles.general}>
       <Money wholesaler={wholesaler} phone={phone} tabLink={false} />
@@ -225,6 +228,7 @@ export function MoneyTab({ wholesaler, phone }: TabProps) {
                 <div className={styles.rowLink}>
                   <span className={styles.rowTop}><span className={styles.rowName}>{item.number} · {period(item)}</span>{badge(item)}</span>
                   <span className={styles.rowSub}>{t('whk.settle.phoneLine', { amount: num(item.totalAmount), debt: num(item.debtDeducted) })}</span>
+                  {response(item)}
                   <button type="button" className={styles.pdfButton} onClick={() => void pdf(item)}><FileText aria-hidden />PDF</button>
                 </div>
               </li>
@@ -242,6 +246,7 @@ export function MoneyTab({ wholesaler, phone }: TabProps) {
                   <th scope="col" data-end>{t('whk.settle.col.amount')}</th>
                   <th scope="col" data-end data-wide>{t('whk.settle.col.debt')}</th>
                   <th scope="col" data-wide>{t('whk.settle.col.paid')}</th>
+                  <th scope="col">{t('wp.admin.col.response')}</th>
                   <th scope="col" data-end>{t('whk.settle.col.pdf')}</th>
                 </tr>
               </thead>
@@ -259,6 +264,7 @@ export function MoneyTab({ wholesaler, phone }: TabProps) {
                     <td data-end>{sum(item.totalAmount)}</td>
                     <td data-end data-wide>{sum(item.debtDeducted)}</td>
                     <td data-wide>{item.paidAt ? tashkentDateTime(item.paidAt) : <span className={styles.sub}>{t('whk.settle.notPaid')}</span>}</td>
+                    <td>{response(item)}</td>
                     <td data-end><button type="button" className={styles.pdfButton} onClick={() => void pdf(item)}><FileText aria-hidden />PDF</button></td>
                   </tr>
                 ))}
@@ -270,6 +276,29 @@ export function MoneyTab({ wholesaler, phone }: TabProps) {
       </Card>
     </div>
   );
+}
+
+/**
+ * Optovik javobi (BE-46): ochiq e'tiroz — sariq belgi va matn, javob berilgani — «Javob berildi». Moliya javobni
+ * `POST /admin/finance/act-responses/disputes/{id}/answer` bilan beradi (moliya ekrani — moliya-optovik-akt, chizilmagan).
+ */
+function SettlementResponse({ disputes, settlement }: { disputes: readonly WholesalerSettlementDispute[] | undefined; settlement: WholesalerSettlement }) {
+  const { t } = useTranslation();
+  if (!disputes) return <span className={styles.sub}>{t('wp.admin.response.none')}</span>;
+  const own = disputes.filter((item) => item.settlementId === settlement.id);
+  const open = own.find((item) => item.status === 'OPEN');
+  if (open) {
+    // Matn 2000 belgigacha — jadvalda boshi, to'liq matn `title` da.
+    const comment = open.comment.length > 80 ? `${open.comment.slice(0, 79)}…` : open.comment;
+    return (
+      <span className={styles.stack} data-testid="settlement-response">
+        <Badge tone="warning">{t('wp.admin.response.open')}</Badge>
+        <span className={styles.sub} title={open.comment}>{t('wp.admin.response.comment', { comment, when: tashkentDateTime(open.createdAt) })}</span>
+      </span>
+    );
+  }
+  if (own.length) return <span data-testid="settlement-response"><Badge tone="neutral">{t('wp.admin.response.answered')}</Badge></span>;
+  return <span className={styles.sub}>{t('wp.admin.response.none')}</span>;
 }
 
 /**

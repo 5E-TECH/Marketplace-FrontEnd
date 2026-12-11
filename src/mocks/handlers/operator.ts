@@ -15,9 +15,12 @@ import type {
   DeliveryMode,
   LeadAddressChange,
   LeadCard,
+  LeadItem,
   LeadPrice,
   LeadProductInfo,
   LeadResultAccepted,
+  LeadUpsell,
+  LeadUpsellOffer,
   OperatorAttemptItem,
   OperatorLeadListItem,
   OperatorStateInfo,
@@ -27,7 +30,7 @@ import { addDays } from '../../shared/lib/tashkentTime';
 import { db, MOCK_PRODUCTS } from '../db';
 import { mockPricingParams, TARIFF } from '../fixtures/adminProducts';
 import { REGION_TREE } from '../fixtures/regions';
-import { createOrderFromLead, MOCK_OPERATORS, mockOperatorLoad, mockOperatorOverride } from '../orderStore';
+import { createOrderFromLead, MOCK_OPERATORS, mockOperatorLoad, mockOperatorOverride, type MockOrderExtraItem } from '../orderStore';
 import { checkMockCallResult, getMockCall, hangupMockCall, mockAttemptCall, mockCallEnabled, mockTelephony, resetMockTelephony, startMockCall } from '../telephony';
 import { deliveryView, elchiTariffFor } from '../pricingCalculator';
 import { API, fail, ok, seeded } from '../utils';
@@ -64,17 +67,20 @@ interface MockOffer {
   deliveryMode: DeliveryMode;
   stock: number;
   category: string;
+  /** BE-45: admin belgilagan qo'shimcha taklif juftligi (admin-offer); yo'q — «Bu mahsulotga qo'shimcha taklif yo'q». */
+  upsell?: string;
 }
 
 // Kechiktirib: `db.ts` bu faylni import qiladi (aylana import) — `MOCK_PRODUCTS` modul yuklanganda hali yo'q.
 let offerList: readonly MockOffer[] | null = null;
 const offers = (): readonly MockOffer[] => (offerList ??= [
-  { ...MOCK_PRODUCTS[0], weightGrams: 300, deliveryMode: 'PARTIAL', stock: 120, category: 'Elektronika' },
-  { ...MOCK_PRODUCTS[1], weightGrams: 1_200, deliveryMode: 'PARTIAL', stock: 120, category: 'Uy-ro‘zg‘or' },
+  // FE-29: juftliklar (operator-upsell): quloqchin → oshxona tarozisi (admin-offer namunasi), changyutgich → quloqchin (11-kadr).
+  { ...MOCK_PRODUCTS[0], weightGrams: 300, deliveryMode: 'PARTIAL', stock: 120, category: 'Elektronika', upsell: '502' },
+  { ...MOCK_PRODUCTS[1], weightGrams: 1_200, deliveryMode: 'PARTIAL', stock: 45, category: 'Uy-ro‘zg‘or', upsell: '503' },
   { ...MOCK_PRODUCTS[2], weightGrams: 1_400, deliveryMode: 'PARTIAL', stock: 120, category: 'Uy-ro‘zg‘or' },
-  { id: '520', name: 'Changyutgich', salePrice: 414_000, weightGrams: 5_600, deliveryMode: 'SEPARATE', stock: 14, category: 'Uy-ro‘zg‘or' },
-  { id: '521', name: 'Bolalar termos shishasi', salePrice: 180_000, weightGrams: 450, deliveryMode: 'PARTIAL', stock: 1, category: 'Bolalar uchun' },
-  { id: '522', name: 'Aqlli soat', salePrice: 294_000, weightGrams: 200, deliveryMode: 'FREE', stock: 40, category: 'Elektronika' },
+  { id: '520', name: 'Changyutgich', salePrice: 414_000, weightGrams: 5_600, deliveryMode: 'SEPARATE', stock: 14, category: 'Uy-ro‘zg‘or', upsell: '501' },
+  { id: '521', name: 'Bolalar termos shishasi', salePrice: 180_000, weightGrams: 450, deliveryMode: 'PARTIAL', stock: 1, category: 'Bolalar uchun', upsell: '502' },
+  { id: '522', name: 'Aqlli soat', salePrice: 294_000, weightGrams: 200, deliveryMode: 'FREE', stock: 40, category: 'Elektronika', upsell: '501' },
   { id: '523', name: 'Yoga gilamchasi', salePrice: 159_000, weightGrams: null, deliveryMode: 'PARTIAL', stock: 25, category: 'Sport' },
 ]);
 const offerOf = (productId: string) => offers().find((item) => item.id === productId) ?? offers()[0];
@@ -118,6 +124,42 @@ function priceFor(offer: MockOffer, quantity: number, whereDeliver: WhereDeliver
   };
 }
 
+/**
+ * Ko'p tovarli posilka (BE-34 `parcelPrice`, catalog `combinedDelivery`): Elchi tarifi — jami og'irlik bo'yicha;
+ * mijozga ko'rinadigan yetkazish — eng katta birlik tarifli «bepul emas» qatordan (bir dona ko'rinadigan summa +
+ * tarif farqi); hammasi bepul — 0. Formula va ikkala tur narxi berilmaydi (backend kabi `null`).
+ */
+function parcelPrice(lines: ReadonlyArray<{ productId: string; quantity: number; unitPrice: number }>, whereDeliver: WhereDeliver): LeadPrice | null {
+  const entries = lines.map((line) => ({ offer: offerOf(line.productId), quantity: line.quantity }));
+  if (!entries.length || entries.some(({ offer }) => offer.weightGrams === null)) return null;
+  const address = whereDeliver === 'ADDRESS';
+  const weightGrams = entries.reduce((sum, { offer, quantity }) => sum + (offer.weightGrams ?? 0) * quantity, 0);
+  const tariff = elchiTariffFor(TARIFF, weightGrams, address);
+  const paid = entries
+    .filter(({ offer }) => offer.deliveryMode !== 'FREE')
+    .map(({ offer }) => {
+      const unit = deliveryView(mockPricingParams({ deliveryMode: offer.deliveryMode, deliveryModeSource: 'PRODUCT' }), TARIFF, offer.weightGrams ?? 0);
+      return { mode: offer.deliveryMode, visible: address ? unit.visibleAddress : unit.visibleCenter, unitTariff: address ? unit.tariffAddress : unit.tariffCenter };
+    })
+    .sort((a, b) => b.unitTariff - a.unitTariff);
+  const ref = paid[0];
+  const deliveryFee = ref ? Math.min(tariff, ref.visible + (tariff - ref.unitTariff)) : 0;
+  const subtotal = lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
+  return {
+    unitPrice: lines[0].unitPrice, quantity: lines.reduce((sum, line) => sum + line.quantity, 0), subtotal, whereDeliver, deliveryFee,
+    totalAmount: subtotal + deliveryFee, deliveryMode: ref?.mode ?? 'FREE', weightGrams, deliveryOptions: null, deliveryFormula: null, prepayment: null,
+  };
+}
+
+/**
+ * Kartadagi narx: ko'p tovarli lidda butun posilka (birinchi qator soni — `quantity`), aks holda bitta tovar formulasi.
+ * Backend `lead.card.quote` ham shunday: ko'p tovarda so'ralgan son faqat birinchi qatorniki.
+ */
+function cardPrice(lead: LeadCard, quantity: number, whereDeliver: WhereDeliver): LeadPrice | null {
+  if (lead.items.length > 1) return parcelPrice(lead.items.map((item, index) => (index ? item : { ...item, quantity })), whereDeliver);
+  return priceFor(offerOf(lead.product.id), quantity, whereDeliver, Boolean(lead.blacklistRejections));
+}
+
 const ADDRESSES: ReadonlyArray<Omit<NonNullable<LeadCard['address']>, 'whereDeliver' | 'confirmedAt' | 'editedByOperator'>> = [
   { regionSoato: '1730', regionName: 'Farg‘ona viloyati', districtSoato: '1730412', districtName: 'Qo‘qon shahri', addressLine: 'Turkiston ko‘chasi, 27-uy' },
   { regionSoato: '1726', regionName: 'Toshkent shahri', districtSoato: '1726266', districtName: 'Yunusobod tumani', addressLine: '19-mavze, 4-uy, 27-xonadon' },
@@ -140,14 +182,21 @@ const WHERE_TEXT: Record<WhereDeliver, string> = { CENTER: 'markazgacha', ADDRES
 function script(lead: LeadCard): string {
   const { customerName: name, product, price, address } = lead;
   const fee = price?.deliveryFee ?? null;
+  // FE-29: ko'p tovarli lid (saytdagi savat yoki qo'shimcha tovar) — tovarlar summasi va posilka yetkazishi.
+  const multi = lead.items.length > 1;
+  const goods = multi ? price?.subtotal ?? lead.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0) : product.salePrice;
+  const label = multi ? 'Tovarlar' : 'Narxi';
   const priceLine = fee === null
-    ? `Narxi ${money(product.salePrice)} so‘m. To‘lov tovarni olganingizda.`
+    ? `${label} ${money(goods)} so‘m. To‘lov tovarni olganingizda.`
     : fee === 0
-      ? `Narxi ${money(product.salePrice)} so‘m, yetkazish bepul. To‘lov tovarni olganingizda.`
-      : `Narxi ${money(product.salePrice)} so‘m, yetkazish viloyat va tuman markazigacha ${money(fee)} so‘m, jami ${money(product.salePrice + fee)} so‘m. To‘lov tovarni olganingizda.`;
+      ? `${label} ${money(goods)} so‘m, yetkazish bepul. To‘lov tovarni olganingizda.`
+      : `${label} ${money(goods)} so‘m, yetkazish viloyat va tuman markazigacha ${money(fee)} so‘m, jami ${money(goods + fee)} so‘m. To‘lov tovarni olganingizda.`;
+  const site = lead.source === 'SITE' && multi;
   return [
     `Assalomu alaykum, ${name}! Elchi Market’dan qo‘ng‘iroq qilyapman. Suhbat sifat nazorati uchun yozib olinadi.`,
-    `Siz «${product.name}» uchun ariza qoldirgan edingiz. Buyurtmani rasmiylashtiramizmi?`,
+    site
+      ? `Siz saytimizda ${lead.items.filter((item) => !item.upsell).map((item) => `«${item.name}»`).join(' va ')} uchun buyurtma qoldirgan edingiz. Rasmiylashtiramizmi?`
+      : `Siz «${product.name}» uchun ariza qoldirgan edingiz. Buyurtmani rasmiylashtiramizmi?`,
     priceLine,
     address
       ? `Manzilni tasdiqlaymiz: ${addressText(address)}, yetkazish ${WHERE_TEXT[address.whereDeliver]}. To‘g‘rimi?`
@@ -219,7 +268,39 @@ function makeLead(seed: Seed): LeadCard {
  * namuna skript joriy narx va manzil bilan (o'zgaruvchilarni server qo'yadi).
  */
 function present(lead: LeadCard): LeadCard {
-  return { ...lead, attempts: withCalls(lead.attempts), callScript: db.offerContents[lead.product.id]?.callScript ?? script(lead) };
+  // Backend: `items` faqat 2+ qatorda; birinchi qator soni — lidning o'z soni. Taklif (fe-29 §3): og'irlik va qoldiq.
+  const items: LeadItem[] = lead.items.length > 1
+    ? lead.items.map((item, index) => {
+      const quantity = index ? item.quantity : lead.quantity;
+      return { ...item, quantity, lineTotal: item.unitPrice * quantity, weightGrams: offerOf(item.productId).weightGrams, available: current().stock.get(item.productId) ?? 0 };
+    })
+    : [];
+  return { ...lead, items, attempts: withCalls(lead.attempts), callScript: db.offerContents[lead.product.id]?.callScript ?? script(lead) };
+}
+
+/** Qatorlar o'zgardi (BE-34, BE-45): karta narxi qayta hisoblanadi (manzil — yetkazish turi bo'lmasa narx yo'q). */
+function withLines(lead: LeadCard, items: LeadItem[]): LeadCard {
+  const next = { ...lead, items };
+  return { ...next, price: next.address ? cardPrice(next, next.quantity, next.address.whereDeliver) : null };
+}
+
+/** Lid qatori (mock): `itemId` — store hisoblagichidan. */
+function lineOf(productId: string, name: string, unitPrice: number, quantity: number, upsell: boolean): LeadItem {
+  current().itemSeq += 1;
+  return { itemId: `LI-${current().itemSeq}`, productId, name, quantity, unitPrice, lineTotal: unitPrice * quantity, upsell };
+}
+
+/**
+ * Qo'shimcha tovar faqat bitta bron ichida yashaydi (backend `dropUpsellLines`): lid tasdiqlanmay bronni tark etsa
+ * qo'shimcha qatorlar o'chadi; saytdan bo'lmagan lidda 0-qator ham (bitta tovarli shaklga qaytadi).
+ */
+function dropUpsellLines(lead: LeadCard, reason: string): LeadCard {
+  const upsells = lead.items.filter((item) => item.upsell);
+  current().declined.delete(lead.id);
+  if (!upsells.length) return lead;
+  const note = `Qo‘shimcha tovar olib tashlandi (${reason}): ${upsells.map((item) => `${item.name} × ${item.quantity}`).join(', ')}`;
+  const history = [...lead.history, { at: new Date().toISOString(), fromStatus: lead.status, toStatus: lead.status, actor: 'Tizim', note }];
+  return withLines({ ...lead, history }, lead.source === 'SITE' ? lead.items.filter((item) => !item.upsell) : []);
 }
 
 /** Urinishdagi qo'ng'iroq (BE-15): yozuv holati o'qilganda yangilanadi (suhbatda → kutilmoqda → tayyor). */
@@ -240,6 +321,11 @@ interface OperatorStore {
   raceOnce: Set<string>;
   /** Mijoz sahifada yozgan manzil (operator tuzatsa ham) — buyurtma kartasida «Mijoz yozgani» (FE-26 TC5). */
   originals: Map<string, LeadCard['address']>;
+  /** BE-45: shu bronda «Mijoz olmadi» vaqti (bron tugasa yoki natija kiritilsa tozalanadi). */
+  declined: Map<string, string>;
+  /** 12-qoida oynasi (`UPSELL_WINDOW`); egasi qoidani rad etgan — sukutda `null` (oyna yo'q). */
+  upsellWindow: LeadUpsell['window'];
+  itemSeq: number;
 }
 
 /** Bugungi urinishlar namunasi (operator-bosh jadvalidagidek); «jami» statistika bilan bir xil — 38. */
@@ -301,6 +387,7 @@ function createStore(): OperatorStore {
     leads, owned: new Set(['L-1284', 'L-1255', 'L-1253']), returned: [], stateSince: ago(20), log: seedLog(),
     stock: new Map(offers().map((offer) => [offer.id, offer.stock])), raceOnce: new Set(['L-1233']),
     originals: new Map([...leads.values()].map((lead) => [lead.id, lead.address])),
+    declined: new Map(), upsellWindow: null, itemSeq: 0,
   };
 }
 
@@ -373,11 +460,53 @@ export function releaseMockStock(productId: string, quantity: number): void {
   current().stock.set(productId, (current().stock.get(productId) ?? 0) + quantity);
 }
 
-/** «Buyurtma tasdiqlandi» — lid ma'lumotlari bilan buyurtma (FE-26: ro'yxat va kartada). */
+/** Test va namoyish: ombordagi qoldiqni o'rnatish (FE-29: juftlik tovari tugagan — «Qoldiq tugagan — taklif qilinmaydi»). */
+export function setMockStock(productId: string, quantity: number): void {
+  current().stock.set(productId, quantity);
+}
+
+/**
+ * 12-qoida oynasi (BE-45 `UPSELL_WINDOW`): `null` — qoida yoqilmagan (egasining qarori, sukut); `open: false` —
+ * oynadan tashqari (testlar soatga bog'lanmasin — holat to'g'ridan-to'g'ri beriladi).
+ */
+export function setMockUpsellWindow(window: LeadUpsell['window']): void {
+  current().upsellWindow = window;
+}
+
+/** Saytdagi savatdan lid (operator-lid-kartasi 12-kadr): Toshkent, Olmazor — mijoz yozgan manzil, hali tasdiqlanmagan. */
+const SITE_CART_ADDRESS: NonNullable<LeadCard['address']> = {
+  regionSoato: '1726', regionName: 'Toshkent shahri', districtSoato: '1726280', districtName: 'Olmazor tumani',
+  addressLine: 'Qorasaroy ko‘chasi, 12-uy', whereDeliver: 'CENTER', confirmedAt: null, editedByOperator: false,
+};
+export const MOCK_SITE_CART_LEAD = 'L-1292';
+
+/**
+ * Saytdagi savatdan 2 ta mahsulotli lid (BE-34, SAYT-1): quloqchin × 1 va oshxona tarozisi × 1, bitta posilka.
+ * Sukutdagi navbatga qo'shilmaydi (boshqa testlardagi «Navbatda: 14 ta lid» o'zgarmasin) — test yoki dev chaqiradi.
+ */
+export function seedMockSiteCartLead({ booked = false }: { booked?: boolean } = {}): LeadCard {
+  const lead = makeLead({ id: MOCK_SITE_CART_LEAD, name: 'Laylo', product: '501', address: null, source: 'SITE', createdMinutesAgo: 2 });
+  const items = ['501', '502'].map((id) => {
+    const offer = offerOf(id);
+    return lineOf(offer.id, offer.name, offer.salePrice, 1, false);
+  });
+  const cart = withLines({ ...lead, address: SITE_CART_ADDRESS }, items);
+  current().leads.set(cart.id, cart);
+  current().originals.set(cart.id, SITE_CART_ADDRESS);
+  if (booked) bookMockLead(cart.id);
+  return current().leads.get(cart.id) ?? cart;
+}
+
+/** «Buyurtma tasdiqlandi» — lid ma'lumotlari bilan buyurtma (FE-26: ro'yxat va kartada; FE-29: hamma qatorlar). */
 function confirmOrder(lead: LeadCard, quantity: number, operatorName: string) {
   const offer = offerOf(lead.product.id);
   const address = lead.address;
   const original = current().originals.get(lead.id) ?? null;
+  const extraItems: MockOrderExtraItem[] = lead.items.slice(1).map((item) => ({
+    productId: item.productId, name: item.name, quantity: item.quantity, unitPrice: item.unitPrice, weightGrams: offerOf(item.productId).weightGrams ?? 0, upsell: item.upsell,
+  }));
+  // Ko'p tovarli buyurtma: yetkazish — butun posilka (tasdiqlangan son bilan).
+  const parcel = extraItems.length && address ? cardPrice(lead, quantity, address.whereDeliver) : null;
   return createOrderFromLead({
     leadId: lead.id,
     name: lead.customerName,
@@ -391,11 +520,12 @@ function confirmOrder(lead: LeadCard, quantity: number, operatorName: string) {
     product: { id: offer.id, name: offer.name, weightGrams: offer.weightGrams },
     quantity,
     unitPrice: lead.product.salePrice,
-    deliveryFee: lead.price?.deliveryFee ?? 0,
+    deliveryFee: parcel?.deliveryFee ?? lead.price?.deliveryFee ?? 0,
     deliveryMode: offer.deliveryMode,
     streamCode: mockStreamOf(lead.id),
     leadCreatedAt: lead.createdAt,
     blacklist: Boolean(lead.blacklistRejections),
+    extraItems,
   });
 }
 
@@ -408,6 +538,7 @@ export function bookMockLead(id: string): void {
   if (!lead) throw new Error(`Mock lid topilmadi: ${id}`);
   current().leads.set(id, { ...withStatus(lead, 'BOOKED', OPERATOR, null), bookedUntil: ahead(BOOKING_MINUTES) });
   current().owned.add(id);
+  current().declined.delete(id);
 }
 
 const guard = (request: Request, cookies: Record<string, string>, roles: readonly string[] = ['OPERATOR_LEAD']) => {
@@ -440,7 +571,8 @@ function withStatus(lead: LeadCard, toStatus: LeadStatus, actor: string, note: s
 /** Bron navbatga qaytadi va navbat boshida turadi (5-qoida). */
 function release(lead: LeadCard, note: string) {
   const status: LeadStatus = lead.attemptsCount ? 'CALLBACK' : 'NEW';
-  current().leads.set(lead.id, { ...withStatus(lead, status, 'Tizim', note), bookedUntil: null, nextAttemptAt: status === 'CALLBACK' ? new Date().toISOString() : null });
+  const left = { ...withStatus(lead, status, 'Tizim', note), bookedUntil: null, nextAttemptAt: status === 'CALLBACK' ? new Date().toISOString() : null };
+  current().leads.set(lead.id, dropUpsellLines(left, 'bron muddati tugadi'));
   current().owned.delete(lead.id);
   current().returned = [lead.id, ...current().returned.filter((id) => id !== lead.id)];
 }
@@ -489,6 +621,9 @@ function listItem(lead: LeadCard): OperatorLeadListItem {
     lastOutcome: last?.outcome ?? null,
     lastComment: last?.comment ?? null,
     lastAttemptAt: last?.at ?? null,
+    // Taklif (fe-29 §5): bron kartasida «Sayt · 2 ta mahsulot».
+    source: lead.source,
+    itemsCount: lead.items.length > 1 ? lead.items.length : null,
   };
 }
 
@@ -541,6 +676,50 @@ function validateResult(lead: LeadCard, body: Partial<Schemas['SubmitLeadResultD
   if (outcome === 'DUPLICATE' && !lead.previousLeads.some((item) => item.id === body.duplicateOfLeadId)) return fail(400, 'VALIDATION_ERROR', 'Avvalgi lid tanlanmagan');
   if (outcome === 'CONFIRMED' && !lead.address?.confirmedAt) return fail(400, 'ADDRESS_NOT_CONFIRMED', 'Manzil tasdiqlanmagan');
   return null;
+}
+
+// ── FE-29: qo'shimcha taklif (BE-45) ──
+
+/** Bitta buyurtmada ko'pi bilan qator (backend `MAX_LEAD_LINES`). */
+const MAX_LEAD_LINES = 50;
+
+/** Qo'shish va olib tashlash — faqat bronlagan operator, faol suhbatda (natija kiritilgach yopiq). */
+const bookedLead = (id: string) => mine().find((item) => item.id === id && item.status === 'BOOKED') ?? null;
+
+function withNote(lead: LeadCard, actor: string, note: string): LeadCard {
+  return { ...lead, history: [...lead.history, { at: new Date().toISOString(), fromStatus: lead.status, toStatus: lead.status, actor, note }] };
+}
+
+/** 12-qoida oynasidan tashqari — 400 (backend `assertWindow`). */
+function outsideWindow() {
+  const window = current().upsellWindow;
+  return window && !window.open ? fail(400, 'VALIDATION_ERROR', `Qo‘shimcha taklif faqat ${window.from}–${window.to} (12-qoida)`) : null;
+}
+
+/**
+ * `GET …/upsell` (backend `LeadUpsellService.get`): juftlik — lid tovari uchun admin tanlagani; sabab tartibi — sotuv,
+ * narx, qoldiq (lidga qo'shilgan son bilan), keyin «lidda bor». Taklif (fe-29 §4): `category`.
+ */
+function upsellOf(lead: LeadCard): LeadUpsell {
+  const main = offerOf(lead.product.id);
+  const pairOffer = main.upsell ? offerOf(main.upsell) : null;
+  const inLead = new Map<string, number>([[lead.product.id, lead.quantity], ...lead.items.map((item) => [item.productId, item.quantity] as [string, number])]);
+  let pair: LeadUpsellOffer | null = null;
+  if (pairOffer) {
+    const stock = mockStock(pairOffer.id);
+    const wanted = inLead.get(pairOffer.id) ?? 1;
+    pair = {
+      productId: pairOffer.id, name: pairOffer.name, price: pairOffer.salePrice, stock, weightGrams: pairOffer.weightGrams, image: null,
+      unavailableReason: stock < wanted ? 'OUT_OF_STOCK' : inLead.has(pairOffer.id) ? 'IN_LEAD' : null,
+      category: pairOffer.category,
+    };
+  }
+  return {
+    pair,
+    window: current().upsellWindow,
+    lines: present(lead).items.filter((item) => item.upsell).map(({ itemId, productId, name, quantity, unitPrice, lineTotal }) => ({ itemId, productId, name, quantity, unitPrice, lineTotal })),
+    declinedAt: current().declined.get(lead.id) ?? null,
+  };
 }
 
 export const operatorHandlers = [
@@ -603,6 +782,7 @@ export const operatorHandlers = [
     const booked: LeadCard = { ...withStatus(lead, 'BOOKED', shortName(user?.name), null), bookedUntil: ahead(BOOKING_MINUTES) };
     current().leads.set(lead.id, booked);
     current().owned.add(lead.id);
+    current().declined.delete(lead.id);
     return ok(present(booked));
   }),
 
@@ -640,6 +820,11 @@ export const operatorHandlers = [
     let stockAvailable: number | null = null;
     if (outcome === 'CONFIRMED') {
       const quantity = body.quantity ?? lead.quantity;
+      // BE-45 `checkBeforeConfirm`: qolgan qatorlar qoldig'i yetmasa — 409, operator olib tashlaydi yoki sonini kamaytiradi.
+      const short = lead.items.slice(1).filter((item) => mockStock(item.productId) < item.quantity);
+      const shortText = short.map((item) => (mockStock(item.productId) > 0 ? `${item.name}: omborda ${mockStock(item.productId)} dona` : `${item.name}: qoldiq tugagan`)).join('; ');
+      if (short.some((item) => item.upsell)) return fail(409, 'CONFLICT', `Qo‘shimcha tovarni buyurtmaga qo‘shib bo‘lmaydi (${shortText}). Uni olib tashlang yoki sonini kamaytiring`);
+      if (short.length) return fail(409, 'CONFLICT', `Savatdagi tovar yetmaydi (${shortText}). Sonini kamaytiring`);
       const available = stockOf(lead);
       if (quantity > available) return fail(409, 'OUT_OF_STOCK', `Omborda ${available} dona bor`, undefined, { available });
       if (current().raceOnce.delete(lead.id)) {
@@ -648,6 +833,7 @@ export const operatorHandlers = [
       }
       stockAvailable = available - quantity;
       current().stock.set(lead.product.id, stockAvailable);
+      for (const item of lead.items.slice(1)) current().stock.set(item.productId, mockStock(item.productId) - item.quantity);
     }
     const now = Date.now();
     const operator = shortName(user?.name);
@@ -673,7 +859,7 @@ export const operatorHandlers = [
       }
     }
 
-    current().leads.set(lead.id, {
+    const closed: LeadCard = {
       ...withStatus(lead, status, operator, note),
       attempts,
       attemptsCount: attempts.length,
@@ -682,7 +868,9 @@ export const operatorHandlers = [
       rejectReason: outcome === 'REJECTED' ? body.rejectReason ?? null : lead.rejectReason,
       quantity: body.quantity ?? lead.quantity,
       orderId: outcome === 'CONFIRMED' ? confirmOrder(lead, body.quantity ?? lead.quantity, operator).id : lead.orderId,
-    });
+    };
+    // BE-45: tasdiqlanmagan suhbatdagi qo'shimcha tovar keyingi qo'ng'iroqqa o'tmaydi.
+    current().leads.set(lead.id, outcome === 'CONFIRMED' ? closed : dropUpsellLines(closed, 'natija kiritildi, tasdiqlanmadi'));
     current().log.unshift({
       at: new Date(now).toISOString(), leadId: lead.id, customerName: lead.customerName, productName: lead.product.name, outcome,
       comment, rejectReason: outcome === 'REJECTED' ? body.rejectReason ?? null : null, nextAttemptAt, durationSeconds: call?.durationSeconds ?? null,
@@ -734,7 +922,7 @@ export const operatorHandlers = [
         confirmedAt: at,
         editedByOperator: Boolean(before?.editedByOperator) || (before !== null && changes.length > 0),
       },
-      price: priceFor(offerOf(lead.product.id), lead.quantity, where, Boolean(lead.blacklistRejections)),
+      price: cardPrice(lead, lead.quantity, where),
       // Mijoz manzili birinchi marta kiritilsa (API lidi) — bu tuzatish emas, faqat tasdiq.
       history: [...lead.history, ...(before && changes.length ? [entry('Operator manzilni tuzatdi', changes)] : []), entry('Operator manzilni tasdiqladi', [])],
     };
@@ -752,8 +940,120 @@ export const operatorHandlers = [
     const quantity = Number(body.quantity);
     if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000) return fail(400, 'VALIDATION_ERROR', 'Miqdor 1 dan 1000 gacha butun son');
     const whereDeliver = body.whereDeliver === 'ADDRESS' ? 'ADDRESS' : 'CENTER';
-    const price = priceFor(offerOf(lead.product.id), quantity, whereDeliver, Boolean(lead.blacklistRejections));
+    // BE-34: ko'p tovarli lidda — butun posilka; so'ralgan son faqat birinchi qatorniki.
+    const price = cardPrice(lead, quantity, whereDeliver);
     return price ? ok(price) : fail(400, 'VALIDATION_ERROR', 'Narx hisoblash uchun bazaviy narx va og‘irlik kerak (BE-07)');
+  }),
+
+  // ── FE-29: qo'shimcha taklif (BE-45) va ko'p tovarli lid qatorlari ──
+
+  http.get(`${API}/operator/leads/:id/upsell`, ({ request, cookies, params }) => {
+    const { denied } = guard(request, cookies);
+    if (denied) return denied;
+    sweep();
+    const lead = mine().find((item) => item.id === String(params.id));
+    return lead ? ok(upsellOf(lead)) : fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bu operatorda emas');
+  }),
+
+  http.post(`${API}/operator/leads/:id/items`, async ({ request, cookies, params }) => {
+    const { denied, user } = guard(request, cookies);
+    if (denied) return denied;
+    sweep();
+    const outside = outsideWindow();
+    if (outside) return outside;
+    const body = (await request.json().catch(() => ({}))) as Partial<Schemas['AddLeadItemDto']>;
+    const quantity = Number(body.quantity);
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000) return fail(400, 'VALIDATION_ERROR', 'Soni 1 dan 1000 gacha bo‘lishi kerak');
+    const lead = bookedLead(String(params.id));
+    if (!lead) return fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bu operatorda emas');
+    const productId = String(body.productId ?? '');
+    if (lead.product.id === productId) return fail(409, 'CONFLICT', 'Bu tovar lidda bor — sonini buyurtma formasida o‘zgartiring');
+    const offer = offers().find((item) => item.id === productId);
+    if (!offer) return fail(404, 'NOT_FOUND', 'Mahsulot topilmadi');
+    const stock = mockStock(productId);
+    if (stock < quantity) return fail(400, 'VALIDATION_ERROR', stock > 0 ? `Qoldiq yetarli emas: omborda ${stock} dona` : 'Qoldiq tugagan — taklif qilinmaydi');
+    if (lead.items.some((item) => item.productId === productId)) return fail(409, 'CONFLICT', 'Bu tovar lidda allaqachon bor');
+    if (Math.max(lead.items.length, 1) + 1 > MAX_LEAD_LINES) return fail(400, 'VALIDATION_ERROR', `Bitta buyurtmada ${MAX_LEAD_LINES} tadan ko‘p tovar bo‘lmaydi`);
+    // Bitta tovarli lid: birinchi qo'shishda 0-qator lid tovaridan yaratiladi.
+    const base = lead.items.length ? lead.items : [lineOf(lead.product.id, lead.product.name, lead.product.salePrice, lead.quantity, false)];
+    const note = `Qo‘shimcha tovar qo‘shildi: ${offer.name} × ${quantity}, ${money(offer.salePrice)} so‘m`;
+    const updated = withLines(withNote(lead, shortName(user?.name), note), [...base, lineOf(offer.id, offer.name, offer.salePrice, quantity, true)]);
+    current().leads.set(lead.id, updated);
+    return ok(present(updated), 201);
+  }),
+
+  http.delete(`${API}/operator/leads/:id/items/:itemId`, ({ request, cookies, params }) => {
+    const { denied, user } = guard(request, cookies);
+    if (denied) return denied;
+    sweep();
+    const lead = bookedLead(String(params.id));
+    if (!lead) return fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bu operatorda emas');
+    const item = lead.items.find((line) => line.itemId === String(params.itemId));
+    if (!item) return fail(404, 'NOT_FOUND', 'Qator topilmadi');
+    if (!item.upsell) return fail(400, 'VALIDATION_ERROR', 'Bu qator qo‘shimcha tovar emas — olib tashlanmaydi');
+    const left = lead.items.filter((line) => line.itemId !== item.itemId);
+    // Saytdan bo'lmagan lid: qo'shimcha qolmasa — 0-qator ham (lid bitta tovarli shaklga qaytadi).
+    const items = lead.source !== 'SITE' && !left.some((line) => line.upsell) ? [] : left;
+    const updated = withLines(withNote(lead, shortName(user?.name), `Qo‘shimcha tovar olib tashlandi: ${item.name} × ${item.quantity}`), items);
+    current().leads.set(lead.id, updated);
+    return ok(present(updated));
+  }),
+
+  http.post(`${API}/operator/leads/:id/upsell/decline`, ({ request, cookies, params }) => {
+    const { denied, user } = guard(request, cookies);
+    if (denied) return denied;
+    sweep();
+    const lead = bookedLead(String(params.id));
+    if (!lead) return fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bu operatorda emas');
+    const updated = withNote(lead, shortName(user?.name), 'Qo‘shimcha taklif: mijoz olmadi');
+    current().leads.set(lead.id, updated);
+    current().declined.set(lead.id, new Date().toISOString());
+    return ok(upsellOf(updated), 201);
+  }),
+
+  // Taklif (fe-29 §1): qo'shimcha tovar bilan posilka summasi — lid o'zgarmaydi.
+  http.post(`${API}/operator/leads/:id/items/quote`, async ({ request, cookies, params }) => {
+    const { denied } = guard(request, cookies);
+    if (denied) return denied;
+    const lead = mine().find((item) => item.id === String(params.id));
+    if (!lead) return fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bu operatorda emas');
+    const body = (await request.json().catch(() => ({}))) as { productId?: string; quantity?: number; leadQuantity?: number; whereDeliver?: string };
+    const quantity = Number(body.quantity);
+    const leadQuantity = Number(body.leadQuantity);
+    if (![quantity, leadQuantity].every((value) => Number.isSafeInteger(value) && value >= 1 && value <= 1000)) return fail(400, 'VALIDATION_ERROR', 'Soni 1 dan 1000 gacha bo‘lishi kerak');
+    const offer = offers().find((item) => item.id === String(body.productId ?? ''));
+    if (!offer) return fail(404, 'NOT_FOUND', 'Mahsulot topilmadi');
+    const whereDeliver = body.whereDeliver === 'ADDRESS' ? 'ADDRESS' : 'CENTER';
+    const base = lead.items.length > 1
+      ? lead.items.map((item, index) => (index ? item : { ...item, quantity: leadQuantity }))
+      : [{ productId: lead.product.id, quantity: leadQuantity, unitPrice: lead.product.salePrice }];
+    const lines = base.some((item) => item.productId === offer.id)
+      ? base.map((item) => (item.productId === offer.id ? { ...item, quantity } : item))
+      : [...base, { productId: offer.id, quantity, unitPrice: offer.salePrice }];
+    const price = parcelPrice(lines, whereDeliver);
+    return price ? ok(price) : fail(400, 'VALIDATION_ERROR', 'Narx hisoblash uchun bazaviy narx va og‘irlik kerak (BE-07)');
+  }),
+
+  // Taklif (fe-29 §2): birinchidan boshqa qator soni (saytdagi savat qatori yoki qo'shimcha tovar).
+  http.patch(`${API}/operator/leads/:id/items/:itemId`, async ({ request, cookies, params }) => {
+    const { denied, user } = guard(request, cookies);
+    if (denied) return denied;
+    sweep();
+    const lead = bookedLead(String(params.id));
+    if (!lead) return fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bu operatorda emas');
+    const index = lead.items.findIndex((line) => line.itemId === String(params.itemId));
+    if (index < 0) return fail(404, 'NOT_FOUND', 'Qator topilmadi');
+    if (index === 0) return fail(400, 'VALIDATION_ERROR', 'Birinchi tovar soni buyurtma formasida (quantity) o‘zgaradi');
+    const body = (await request.json().catch(() => ({}))) as { quantity?: number };
+    const quantity = Number(body.quantity);
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000) return fail(400, 'VALIDATION_ERROR', 'Soni 1 dan 1000 gacha bo‘lishi kerak');
+    const item = lead.items[index];
+    const stock = mockStock(item.productId);
+    if (quantity > item.quantity && stock < quantity) return fail(400, 'VALIDATION_ERROR', `Qoldiq yetarli emas: omborda ${stock} dona`);
+    const items = lead.items.map((line, at) => (at === index ? { ...line, quantity, lineTotal: line.unitPrice * quantity } : line));
+    const updated = withLines(withNote(lead, shortName(user?.name), `Soni o‘zgartirildi: ${item.name} × ${item.quantity} → ${quantity}`), items);
+    current().leads.set(lead.id, updated);
+    return ok(present(updated));
   }),
 
   // Taklif (BE-13): «Bugungi urinishlarim · oxirgi 10 tasi, jami N».

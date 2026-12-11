@@ -4,10 +4,13 @@ import { affiliateHandlers } from './handlers/affiliate';
 import { authHandlers } from './handlers/auth';
 import { commonHandlers } from './handlers/common';
 import { financeReconciliationHandlers } from './handlers/financeReconciliation';
+import { financeWithdrawalsHandlers } from './handlers/financeWithdrawals';
 import { fulfillmentHandlers } from './handlers/fulfillment';
 import { leadOrdersHandlers } from './handlers/leadOrders';
+import { metricsHandlers } from './handlers/metrics';
 import { operatorHandlers } from './handlers/operator';
 import { sellerAuthHandlers } from './handlers/sellerAuth';
+import { sellerFinanceHandlers } from './handlers/sellerFinance';
 import { sellerProfileHandlers } from './handlers/sellerProfile';
 import { staffHandlers } from './handlers/staff';
 import { supervisorHandlers } from './handlers/supervisor';
@@ -15,10 +18,12 @@ import { fraudHandlers } from './handlers/fraud';
 import { fraudSettingsHandlers } from './handlers/fraudSettings';
 import { operatorProfileHandlers } from './handlers/operatorProfile';
 import { platformSettingsHandlers } from './handlers/platformSettings';
+import { returnsHandlers } from './handlers/returns';
 import { supervisorTeamHandlers } from './handlers/supervisorTeam';
 import { warehouseHandlers } from './handlers/warehouse';
 import { wholesalerHandlers } from './handlers/wholesalers';
 import { wholesalerCabinetHandlers } from './handlers/wholesalerCabinet';
+import { wholesalerPaymentHandlers } from './handlers/wholesalerPayments';
 import { wholesalerProfileHandlers } from './handlers/wholesalerProfile';
 import { wholesalerShipmentCardHandlers } from './handlers/wholesalerShipmentCard';
 import { wholesalerStockHandlers } from './handlers/wholesalerStock';
@@ -31,7 +36,7 @@ import { API, fail } from './utils';
  */
 // Ombor (FE-16) admin'dan oldin: `admin/inventory/shipments|lots` umumiy `admin/inventory/:kind` dan ustun.
 // Sozlamalar (FE-14) admin'dan oldin: global narx sozlamasi, tariflar va sozlamalar auditi shu yerda.
-export const handlers = [...authHandlers, ...sellerAuthHandlers, ...warehouseHandlers, ...wholesalerHandlers, ...wholesalerStockHandlers, ...wholesalerProfileHandlers, ...wholesalerShipmentCardHandlers, ...wholesalerCabinetHandlers, ...fulfillmentHandlers, ...platformSettingsHandlers, ...financeReconciliationHandlers, ...staffHandlers, ...supervisorTeamHandlers, ...supervisorHandlers, ...operatorProfileHandlers, ...fraudHandlers, ...fraudSettingsHandlers, ...adminHandlers, ...commonHandlers, ...affiliateHandlers, ...sellerProfileHandlers, ...leadOrdersHandlers, ...operatorHandlers];
+export const handlers = [...authHandlers, ...sellerAuthHandlers, ...warehouseHandlers, ...wholesalerHandlers, ...wholesalerStockHandlers, ...wholesalerProfileHandlers, ...wholesalerShipmentCardHandlers, ...wholesalerCabinetHandlers, ...wholesalerPaymentHandlers, ...returnsHandlers, ...fulfillmentHandlers, ...platformSettingsHandlers, ...financeReconciliationHandlers, ...financeWithdrawalsHandlers, ...staffHandlers, ...supervisorTeamHandlers, ...supervisorHandlers, ...operatorProfileHandlers, ...metricsHandlers, ...fraudHandlers, ...fraudSettingsHandlers, ...adminHandlers, ...commonHandlers, ...sellerFinanceHandlers, ...affiliateHandlers, ...sellerProfileHandlers, ...leadOrdersHandlers, ...operatorHandlers];
 
 /**
  * Dev rejimida mock'i yo'q API so'rovi jimgina haqiqiy serverga ketmasin: aniq 501

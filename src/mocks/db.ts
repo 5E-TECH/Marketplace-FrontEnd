@@ -6,10 +6,16 @@ import { mockTwoFactor } from './fixtures/twoFactor';
 import { mockFulfillment } from './fixtures/fulfillment';
 import { mockReconciliation } from './fixtures/financeReconciliation';
 import { mockInbound } from './fixtures/inbound';
+import { mockNotifications } from './fixtures/notifications';
 import { mockOffers } from './fixtures/offers';
 import { resetRegisteredMockAccounts } from './fixtures/users';
+import { resetMockNotifications } from './handlers/common';
 import { resetMockFraud } from './handlers/fraud';
+import { resetMockWithdrawals } from './handlers/financeWithdrawals';
 import { resetMockFraudSettings } from './handlers/fraudSettings';
+import { resetMockMetrics } from './handlers/metrics';
+import { resetMockPaymentFailures } from './handlers/wholesalerPayments';
+import { resetMockPayments } from './fixtures/wholesalerPayments';
 import { resetMockOperator } from './handlers/operator';
 import { resetMockPlatformSettings } from './handlers/platformSettings';
 import { resetMockSupervisor } from './handlers/supervisor';
@@ -17,6 +23,7 @@ import { resetMockOperatorProfile } from './handlers/operatorProfile';
 import { resetMockOrders } from './orderStore';
 import { resetMockOtp } from './handlers/sellerAuth';
 import { resetMockSettings } from './settingsStore';
+import { resetMockSellerFinance } from './handlers/sellerFinance';
 import { resetMockProfiles } from './handlers/sellerProfile';
 import { addDays, seeded, tashkentDate } from './utils';
 
@@ -28,15 +35,7 @@ import { addDays, seeded, tashkentDate } from './utils';
  */
 type Schemas = components['schemas'];
 
-export interface MockNotification {
-  id: string;
-  type: string;
-  title: string;
-  body: string | null;
-  isRead: boolean;
-  data: Record<string, unknown>;
-  createdAt: string;
-}
+export type { MockNotification } from './fixtures/notifications';
 
 const minutesFromNow = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
 
@@ -93,14 +92,6 @@ function operatorLeads(): Schemas['OperatorLeadListItemDto'][] {
   ];
 }
 
-function notifications(): MockNotification[] {
-  return [
-    // Sotuvchi xabarlari (sotuvchi-bosh «Bugungi xabarlar»): `data` — mahsulot, sahifa kodi va haq (taklif, fe-04-sotuvchi.md 5-bo'lim).
-    { id: '1', type: 'lead_confirmed', title: 'Yangi sotuv', body: 'Operator buyurtmani tasdiqladi. Haqingiz 86 250 so‘m — mijoz to‘lagach yoziladi.', isRead: false, data: { productName: 'Simsiz quloqchinlar', streamCode: 'p3v9tx' }, createdAt: minutesFromNow(-30) },
-    { id: '2', type: 'order_delivered', title: 'Yetkazildi', body: 'Ushlab turilgan: odatda 1–2 kunda «mavjud»ga o‘tadi', isRead: true, data: { productName: 'Simsiz quloqchinlar', streamCode: 'k7m2qa', amount: 65_000 }, createdAt: minutesFromNow(-120) },
-  ];
-}
-
 export const MOCK_PRODUCTS = PRODUCTS;
 
 /** Kreativ yuklash (BE-08): policy berilgan, fayl omborga tushganda `uploaded`. */
@@ -145,7 +136,8 @@ function createMockDb() {
       maxBookings: 5,
       leads: operatorLeads(),
     },
-    notifications: notifications(),
+    // Kabinet xabarlari (FE-30): har foydalanuvchiga o'zi (`userId`).
+    notifications: mockNotifications(),
     // Ombor (FE-16): optoviklar, SKU lar, postavkalar va skan jurnali.
     inbound: mockInbound(),
     fulfillment: mockFulfillment(),
@@ -176,8 +168,14 @@ export function resetMockDb(): void {
   resetMockSupervisor();
   resetMockOperatorProfile();
   resetMockOrders();
+  resetMockWithdrawals();
   resetMockFraudSettings();
   resetMockSettings();
   resetMockPlatformSettings();
   resetMockFraud();
+  resetMockSellerFinance();
+  resetMockNotifications(Date.now());
+  resetMockMetrics();
+  resetMockPayments();
+  resetMockPaymentFailures();
 }

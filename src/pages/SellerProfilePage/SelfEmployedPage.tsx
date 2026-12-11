@@ -21,7 +21,7 @@ import { formatMoney } from '../../shared/ui/MoneyText/formatMoney';
 import { PageActionBar } from '../../shared/ui/PageActionBar/PageActionBar';
 import { usePhoneActionBar } from '../../shared/ui/PageActionBar/usePhoneActionBar';
 import { SheetModal } from '../../shared/ui/SheetModal/SheetModal';
-import { useAffiliateBalanceQuery } from '../../features/affiliate/api/affiliateApi';
+import { useSellerBalanceQuery } from '../../features/sellerFinance/api/sellerFinanceQueries';
 import e from './profileE.module.css';
 import styles from './sellerProfile.module.css';
 
@@ -127,7 +127,7 @@ const GUIDE_ITEMS = [
 /** «Soliq — 1%»: misol hozirgi «Mavjud» summa bilan (50 000 dan kam bo'lsa — eng kam summa bilan). */
 function TaxCard() {
   const { t } = useTranslation();
-  const balance = useAffiliateBalanceQuery();
+  const balance = useSellerBalanceQuery();
   const available = balance.data?.available ?? 0;
   const amount = available >= MIN_WITHDRAWAL ? available : MIN_WITHDRAWAL;
   const fee = Math.round((amount * TAX_PERCENT) / 100);
