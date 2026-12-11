@@ -55,12 +55,12 @@ test('TC5: operator tuzatgan manzil — kim va qachon; mijoz yozgani; telefon «
   await expect(customer.getByRole('link', { name: 'Mijoz tarixi' })).toHaveAttribute('href', /\/admin\/leads\?q=/);
 });
 
-test('qaytarish so‘rovi (`?return=1`): sababsiz — maydon xatosi; qayd etilgach «Qaytarish so‘raldi»', async ({ page }) => {
+test('qaytarish so‘rovi (`?return=1`): sababsiz — saqlash yopiq; qayd etilgach «Qaytarish so‘raldi»', async ({ page }) => {
   await openCard(page, 'O-1183', '?return=1');
   const dialog = page.getByTestId('order-return-dialog');
   await expect(dialog).toContainText('L-1183 bo‘yicha qaytarish so‘rovi');
-  await dialog.getByRole('button', { name: 'So‘rovni qayd etish' }).click();
-  await expect(dialog.getByText('Sababni yozing — u holat tarixiga yoziladi')).toBeVisible();
+  // FE-18 TC5: sabab yozilmaguncha tugma yopiq.
+  await expect(dialog.getByRole('button', { name: 'So‘rovni qayd etish' })).toBeDisabled();
   await dialog.getByLabel(/Sabab/).fill('Mijoz rangini yoqtirmadi, tovar ochilmagan');
   await dialog.getByRole('button', { name: 'So‘rovni qayd etish' }).click();
   await expect(toast(page)).toContainText('Qaytarish so‘rovi qayd etildi');

@@ -2,7 +2,7 @@ import { ChevronRight, ReceiptText, TriangleAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useCabinetSettlementQuery } from '../../../features/wholesalerCabinet/api/cabinetQueries';
 import type { CabinetSettlement, CabinetShipment } from '../../../features/wholesalerCabinet/model/cabinetTypes';
-import { shipmentPath } from '../../../features/wholesalerCabinet/lib/cabinetPaths';
+import { settlementPath, shipmentPath } from '../../../features/wholesalerCabinet/lib/cabinetPaths';
 import { incomingFor, periodLabel, ranOut } from '../../../features/wholesalerCabinet/lib/panelStats';
 import cabinet from '../../../features/wholesalerCabinet/ui/cabinet.module.css';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
@@ -27,7 +27,7 @@ export function ActBanner({ settlement }: { settlement: CabinetSettlement | unde
           <p className={cabinet.bannerText}>{amount > 0 ? t('wc.home.act.text', { amount: formatMoney(amount) }) : t('wc.home.act.textZero')}</p>
         </div>
       </div>
-      <Link to="/wholesaler/payments" className={cabinet.bannerAction}>
+      <Link to={settlementPath(settlement.id)} className={cabinet.bannerAction}>
         {t('wc.home.act.open')}
         <ChevronRight aria-hidden />
       </Link>

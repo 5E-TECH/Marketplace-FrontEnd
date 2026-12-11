@@ -152,6 +152,8 @@ export type WholesalerAttention =
 
 /** BE-33 akt-sverka (`WholesalerSettlementDto`) — «Pul va aktlar» yorlig'i. */
 export type WholesalerSettlement = Omit<Schemas['WholesalerSettlementDto'], 'items'>;
+/** BE-46 optovik e'tirozi akt bo'yicha (`SettlementDisputeDto`) — kartadagi «Optovik javobi» ustuni (FE-24). */
+export type WholesalerSettlementDispute = Schemas['SettlementDisputeDto'];
 
 /** Audit yozuvi (`GET /admin/audit?entityType=Wholesaler&entityId=`): kim, qachon, nima (`meta`). */
 export interface WholesalerAuditEntry {

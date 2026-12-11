@@ -23,7 +23,7 @@ const ADMIN_MENU = [
 
 const roleCases = [
   { role: 'AFFILIATE', home: '/affiliate', title: 'Bosh sahifa', menu: ['Bosh sahifa', 'Offerlar', 'Mening sahifalarim', 'Statistika', 'Lidlar', 'Balans', 'Postback va API', 'Profil'] },
-  // Optovik kabineti (FE-23): 8 band; «Buyurtmalar», «Qaytganlar va brak», «To‘lovlar va aktlar» — keyingi kartalarda.
+  // Optovik kabineti (FE-23): 8 band; «To‘lovlar va aktlar» — FE-24; «Buyurtmalar», «Qaytganlar va brak» — keyingi kartalarda.
   { role: 'WHOLESALER', home: '/wholesaler', title: 'Bosh sahifa', menu: ['Bosh sahifa', 'Mahsulotlar', 'Postavkalar', 'Qoldiq', 'Buyurtmalar', 'Qaytganlar va brak', 'To‘lovlar va aktlar', 'Profil'] },
   { role: 'OPERATOR_LEAD', home: '/operator', title: 'Ish joyi', menu: ['Ish joyi', 'Rejalashtirilgan qo‘ng‘iroqlar', 'Mening qo‘ng‘iroqlarim', 'Mening buyurtmalarim', 'Statistikam'] },
   { role: 'SUPERVISOR', home: '/supervisor', title: 'Navbat', menu: ['Boshqaruv paneli', 'Navbat', 'Lidlar', 'Buyurtmalar', 'Operatorlar', 'Qo‘ng‘iroq yozuvlari', 'Qizil ro‘yxat'] },

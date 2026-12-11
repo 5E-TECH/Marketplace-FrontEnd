@@ -1,0 +1,127 @@
+/* Optovikka topshirish (FE-18, ombor-optovikka) */
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; min-width: 0; }
+.tile { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); min-width: 0; }
+.tile > span:first-child { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--color-text-secondary); }
+.tile > span:nth-child(2) { font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; color: var(--color-text); font-variant-numeric: tabular-nums; }
+.tile > span:nth-child(2) > span { margin-left: 4px; font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0; color: var(--color-text-secondary); }
+.tile > span:last-child { font-size: 12px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+
+/* Bosqichlar */
+.steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 16px; min-width: 0; }
+.steps > li { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-start; gap: 10px; }
+.stepDot { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex: none; box-sizing: border-box; border-radius: 999px; border: 2px solid var(--color-border-strong); background: var(--color-surface); color: #fff; }
+.stepDot > svg { width: 14px; height: 14px; }
+.steps > li[data-state='done'] .stepDot { border: 0; background: var(--color-nav); }
+.steps > li[data-state='current'] .stepDot { border: 6px solid var(--color-nav); }
+.stepText { display: flex; flex-direction: column; min-width: 0; }
+.stepText > span:first-child { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--color-text-secondary); }
+.steps > li[data-state='done'] .stepText > span:first-child { font-weight: 600; color: var(--color-text); }
+.steps > li[data-state='current'] .stepText > span:first-child { font-weight: 700; color: var(--color-text); }
+.stepText > span:last-child { font-size: 12px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+
+/* Akt jadvali */
+.table td { height: 56px; }
+.reasonCell { white-space: normal !important; min-width: 240px; }
+.reasonCell > span > span:first-child { font-weight: 500 !important; }
+.narrowOnly { display: none; }
+.table[data-compact] [data-wide] { display: none; }
+.table[data-compact] .narrowOnly { display: inline; }
+.table[data-compact] .wideOnly { display: none; }
+.scan { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; line-height: 20px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-text); }
+.scan[data-full] { color: var(--color-success); }
+.scan > svg { width: 16px; height: 16px; }
+.lineCards { list-style: none; margin: 0 -20px; padding: 0; border-top: 1px solid var(--color-border); }
+.lineCards > li { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-bottom: 1px solid var(--color-border); }
+.lineTop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.lineTop > span:first-child { font-size: 15px; line-height: 22px; font-weight: 700; min-width: 0; }
+.lineTop > span:last-child { flex: none; font-size: 15px; line-height: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lineMeta { font-size: 13px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.lineReason { margin-top: 6px; font-size: 14px; line-height: 20px; font-weight: 600; }
+
+.total { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; padding: 12px 16px; border-radius: 12px; background: var(--color-sunken); }
+.total > span:first-child { font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.total > span:last-child { font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.factsBox { padding: 14px 16px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); min-width: 0; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding-top: 4px; }
+.actions > p { margin: 0; flex: 1 1 200px; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.actions > button[data-wide-phone] { flex: 1 1 100%; }
+.grow { flex: 1 1 auto; min-width: 0; }
+.finishCount { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 8px; box-sizing: border-box; border-radius: 999px; background: rgb(255 255 255 / 18%); font-size: 13px; line-height: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Vakil maydonlari */
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+.fieldLabel { display: block; margin: 0 0 6px; font-size: 13px; line-height: 18px; font-weight: 600; }
+.required { color: var(--color-danger); }
+.input { display: block; width: 100%; height: 44px; margin: 0; padding: 0 14px; box-sizing: border-box; border: 1px solid var(--color-field-border); border-radius: 12px; background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: 16px; line-height: 22px; font-variant-numeric: tabular-nums; }
+.input:focus { outline: none; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.input[aria-invalid='true'] { border-color: var(--color-danger); box-shadow: 0 0 0 1px var(--color-danger); }
+.input::placeholder { color: var(--color-text-faint); }
+.fieldError { margin: 6px 0 0; font-size: 13px; line-height: 18px; color: var(--color-danger); }
+.textarea { display: block; width: 100%; height: 72px; margin: 0; padding: 10px 14px; box-sizing: border-box; border: 1px solid var(--color-field-border); border-radius: 12px; background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: 15px; line-height: 22px; resize: vertical; }
+.textarea:focus { outline: none; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+/* Skan jurnali */
+.journal { list-style: none; margin: 0; padding: 0; }
+.journal > li { display: flex; align-items: flex-start; gap: 12px; min-height: 56px; padding: 10px 0; box-sizing: border-box; border-bottom: 1px solid var(--color-border); }
+.journal > li:last-child { border-bottom: 0; }
+.journal > li > span:first-child { flex: 0 0 40px; font-size: 13px; line-height: 20px; font-weight: 600; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.journal > li > span:nth-child(2) { flex: 1 1 auto; }
+.journal > li > span:last-child { flex: none; font-size: 13px; line-height: 20px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-success); }
+
+/* Pastki kartalar */
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; min-width: 0; align-items: stretch; }
+.bigCount { display: inline-flex; align-items: baseline; gap: 6px; }
+.bigCount > span:first-child { font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.bigCount > span:last-child { font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.nextList { list-style: none; margin: 0; padding: 0; }
+.nextList > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 8px 0; box-sizing: border-box; border-bottom: 1px solid var(--color-border); }
+.nextList > li:last-child { border-bottom: 0; }
+.nextEnd { flex: none; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); white-space: nowrap; }
+.note { margin: 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.emptyRow { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.emptyRow[data-align='start'] { align-items: flex-start; }
+.emptyRow p { margin: 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.emptyRow p:first-child { font-size: 15px; line-height: 22px; font-weight: 700; color: var(--color-text); }
+.iconNote { margin: 0; display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 19px; color: var(--color-text); }
+.iconNote > svg { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--color-text-secondary); }
+
+/* Oynalar */
+.dlgBody { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.choices { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.choices legend { margin: 0 0 8px; padding: 0; font-size: 13px; line-height: 18px; font-weight: 600; }
+.choice { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; box-sizing: border-box; border-radius: 12px; border: 1px solid var(--color-border-strong); background: var(--color-surface); cursor: pointer; min-width: 0; }
+.choice[data-checked] { border-color: var(--color-action); background: var(--color-action-soft); }
+.choiceText { display: flex; flex-direction: column; min-width: 0; }
+.choiceText > span:first-child { font-size: 14px; line-height: 20px; font-weight: 600; }
+.choiceText > span:last-child { font-size: 13px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.signed { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.dlgNote { margin: 0; display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 19px; }
+.dlgNote > svg { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--color-text-secondary); }
+.counters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--color-sunken); }
+.counters > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.counters span { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--color-text-secondary); }
+.counters strong { font-size: 20px; line-height: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.counters strong[data-tone='danger'] { color: var(--color-danger); }
+
+@container content (max-width: 839.98px) {
+  .table [data-wide] { display: none; }
+  .table .narrowOnly { display: inline; }
+  .table .wideOnly { display: none; }
+  .pair { grid-template-columns: minmax(0, 1fr); }
+  .steps > li { gap: 8px; }
+}
+
+@container content (max-width: 575.98px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  /* Telefonda uchinchi ko'rsatkich («Topshirildi») — butun qator. */
+  .tiles > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .lineCards { margin: 0 -16px; }
+  .steps { flex-direction: column; gap: 0; }
+  .steps > li { position: relative; padding-bottom: 14px; }
+  .steps > li:last-child { padding-bottom: 0; }
+  .steps > li:not(:last-child)::after { content: ''; position: absolute; left: 11px; top: 26px; bottom: 2px; width: 2px; background: var(--color-border-strong); }
+  .steps > li[data-state='done']:not(:last-child)::after { background: var(--color-nav); }
+  .fields { grid-template-columns: minmax(0, 1fr); }
+  .actions > p { flex-basis: 100%; text-align: center; }
+  .counters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
