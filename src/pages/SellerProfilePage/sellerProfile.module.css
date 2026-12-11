@@ -277,17 +277,6 @@
   vertical-align: 1px;
 }
 
-.emptyLine {
-  margin: 0;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--color-sunken);
-  color: var(--color-text);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 20px;
-}
-
 /* ── JShShIR sahifasi ───────────────────────────────────────────────────── */
 .statusCard {
   border-width: 1px;
@@ -711,37 +700,13 @@
 .stepper > li[data-state='current'] .stepTitle { font-weight: 700; }
 .stepSub { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
 .stepLink { margin-top: 2px; }
+/* Qadam amali tugma bo'lsa (karta qo'shish oynasi) — havola ko'rinishida. */
+.stepButton { padding: 0; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; }
 
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .rowsTop { margin-top: 4px; }
 .noteTop { margin-top: 8px; }
 .linkRow { display: flex; justify-content: flex-start; padding-top: 4px; }
-
-.cardTile { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: 12px; background: var(--color-sunken); }
-
-.cardBrand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 18px;
-}
-
-.cardBrand > svg { display: block; flex: none; width: 18px; height: 18px; }
-
-.cardNumber {
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 28px;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.cardAdded { color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
-.bodyText { margin: 0; font-size: 14px; line-height: 21px; }
 
 .docRow { display: flex; align-items: flex-start; gap: 12px; }
 

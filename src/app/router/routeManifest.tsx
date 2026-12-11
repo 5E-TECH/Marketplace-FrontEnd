@@ -148,7 +148,7 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/affiliate/pages/:id', load: () => import('../../pages/AffiliatePageSettingsPage/AffiliatePageSettingsPage'), roles: ['AFFILIATE'], label: 'settings.title', section: '/affiliate/pages' },
   { path: '/affiliate/stats', load: () => import('../../pages/AffiliateStatsPage/AffiliateStatsPage'), roles: ['AFFILIATE'], label: 'nav.statistics', navIcon: <ChartColumn /> },
   { path: '/affiliate/leads', load: pending, roles: ['AFFILIATE'], label: 'nav.leads', navIcon: <Inbox /> },
-  { path: '/affiliate/balance', load: pending, roles: ['AFFILIATE'], label: 'nav.balance', navIcon: <Wallet /> },
+  { path: '/affiliate/balance', load: () => import('../../pages/AffiliateBalancePage/AffiliateBalancePage'), roles: ['AFFILIATE'], label: 'nav.balance', navIcon: <Wallet /> },
   { path: '/affiliate/postback', load: pending, roles: ['AFFILIATE'], label: 'nav.postbackApi', navIcon: <Webhook /> },
   { path: '/profile', load: profile, roles: USER_ROLES, label: 'nav.profileShort', navIcon: <UserRound />, navRoles: ['AFFILIATE'] },
   { path: '/profile/self-employed', load: () => import('../../pages/SellerProfilePage/SelfEmployedPage'), roles: ['AFFILIATE'], label: 'selfEmployed.title', section: '/profile' },

@@ -20,6 +20,7 @@ import { resetMockSupervisor } from './handlers/supervisor';
 import { resetMockOperatorProfile } from './handlers/operatorProfile';
 import { resetMockOrders } from './orderStore';
 import { resetMockOtp } from './handlers/sellerAuth';
+import { resetMockSellerFinance } from './handlers/sellerFinance';
 import { resetMockProfiles } from './handlers/sellerProfile';
 import { addDays, seeded, tashkentDate } from './utils';
 
@@ -166,6 +167,7 @@ export function resetMockDb(): void {
   resetMockOrders();
   resetMockFraudSettings();
   resetMockFraud();
+  resetMockSellerFinance();
   resetMockNotifications(Date.now());
   resetMockMetrics();
   resetMockPayments();
