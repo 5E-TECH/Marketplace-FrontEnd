@@ -21,7 +21,8 @@ const date = (value: unknown) => (typeof value === 'string' && !Number.isNaN(Dat
 const pick = <T extends string>(values: readonly T[], value: unknown, fallback: T): T => (values.includes(value as T) ? value as T : fallback);
 const list = (value: unknown, key: string): unknown[] => readItems(value, key) ?? (Array.isArray(value) ? (value as unknown[]) : []);
 
-function parseLive(value: unknown): OperatorLive | null {
+/** `queue-summary` operatori (FE-22 «Hozir» bloki ham shu bilan o'qiydi). */
+export function parseLive(value: unknown): OperatorLive | null {
   const row = asRecord(value);
   const operatorId = readText(row, 'operatorId');
   if (!operatorId) return null;
