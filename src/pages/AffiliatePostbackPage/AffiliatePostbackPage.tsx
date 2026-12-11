@@ -1,5 +1,5 @@
 import { App } from 'antd';
-import { CircleX, Info, Link2, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, CircleX, Info, Link2, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAffiliateStreamsQuery } from '../../features/affiliate/api/affiliateApi';
@@ -77,7 +77,7 @@ export default function AffiliatePostbackPage() {
   } else if (!stream) {
     body = (
       <section className={ui.card} data-testid="stream-not-found">
-        <EmptyState title={t('pb.streamNotFound')} description={t('pb.streamNotFoundText')} actionLabel={t('pb.streamNotFoundAction')} onAction={() => select(items[0])} />
+        <EmptyState title={t('pb.streamNotFound')} description={t('pb.streamNotFoundText')} actionLabel={t('pb.streamNotFoundAction')} actionIcon={<ArrowLeft aria-hidden />} onAction={() => select(items[0])} />
       </section>
     );
   } else {
