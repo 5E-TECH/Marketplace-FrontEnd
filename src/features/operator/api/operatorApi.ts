@@ -10,6 +10,7 @@ import type {
   LeadProductInfo,
   LeadResultAccepted,
   LeadResultInput,
+  LeadUpsell,
   OperatorAttemptsPage,
   OperatorLeadListItem,
   OperatorQueueSummary,
@@ -83,6 +84,67 @@ export async function quoteLeadPrice(id: string, quantity: number, whereDeliver:
   const { data } = await httpClient.post<unknown>(`/operator/leads/${encodeURIComponent(id)}/quote`, body, { timeout: REQUEST_TIMEOUT.action, signal });
   const payload = unwrapApiData(data);
   return payload === null || payload === undefined || payload === '' ? null : readDto<LeadPrice>(payload, ['subtotal', 'deliveryFee', 'totalAmount']);
+}
+
+// ── FE-29: ko'p tovarli buyurtma va qo'shimcha taklif (BE-34, BE-45) ──
+
+const UPSELL_KEYS = ['pair', 'window', 'lines', 'declinedAt'] as const;
+
+/**
+ * Qo'shimcha taklif (BE-45): admin belgilagan juftlik (narx, qoldiq, og'irlik, taklif qilib bo'lmasa sababi),
+ * 12-qoida oynasi (yoqilgan bo'lsa), qo'shilgan qatorlar va shu bronda «Mijoz olmadi».
+ */
+export async function getLeadUpsell(id: string, signal?: AbortSignal): Promise<LeadUpsell> {
+  const { data } = await httpClient.get<unknown>(`/operator/leads/${encodeURIComponent(id)}/upsell`, { signal });
+  return readDto<LeadUpsell>(data, [...UPSELL_KEYS]);
+}
+
+/**
+ * Lidga qo'shimcha tovar (BE-45): narx yuborilmaydi — server tasdiqlangan narxni oladi. Javob — yangilangan karta:
+ * `items` va `price` (butun posilka). Xatolar: 400 qoldiq yetmaydi / narx tasdiqlanmagan / 12-qoida oynasidan tashqari,
+ * 409 lidda bor, 503 katalog yoki ombor javob bermadi.
+ */
+export async function addLeadItem(id: string, input: Schemas['AddLeadItemDto']): Promise<LeadCard> {
+  const { data } = await httpClient.post<unknown>(`/operator/leads/${encodeURIComponent(id)}/items`, input, { timeout: REQUEST_TIMEOUT.action });
+  return readDto<LeadCard>(data, [...LEAD_CARD_KEYS]);
+}
+
+/** Qo'shimcha qatorni olib tashlash (faqat `upsell` qator). Javob — yangilangan karta. */
+export async function removeLeadItem(id: string, itemId: string): Promise<LeadCard> {
+  const { data } = await httpClient.delete<unknown>(`/operator/leads/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}`, { timeout: REQUEST_TIMEOUT.action });
+  return readDto<LeadCard>(data, [...LEAD_CARD_KEYS]);
+}
+
+/** «Mijoz olmadi» — lid tarixiga yoziladi; javob — yangilangan taklif (`declinedAt`). */
+export async function declineLeadUpsell(id: string): Promise<LeadUpsell> {
+  const { data } = await httpClient.post<unknown>(`/operator/leads/${encodeURIComponent(id)}/upsell/decline`, undefined, { timeout: REQUEST_TIMEOUT.action });
+  return readDto<LeadUpsell>(data, [...UPSELL_KEYS]);
+}
+
+/**
+ * Taklif (fe-29 §1): qo'shimcha tovar qo'shilsa posilka qancha bo'ladi — lid o'zgarmaydi. `leadQuantity` va
+ * `whereDeliver` — formadagi joriy qiymatlar (hali saqlanmagan). Bo'sh — hisoblab bo'lmadi.
+ */
+export interface LeadItemQuoteInput {
+  productId: string;
+  quantity: number;
+  leadQuantity: number;
+  whereDeliver: WhereDeliver;
+}
+
+export async function quoteLeadItem(id: string, input: LeadItemQuoteInput, signal?: AbortSignal): Promise<LeadPrice | null> {
+  const { data } = await httpClient.post<unknown>(`/operator/leads/${encodeURIComponent(id)}/items/quote`, input, { timeout: REQUEST_TIMEOUT.action, signal });
+  const payload = unwrapApiData(data);
+  return payload === null || payload === undefined || payload === '' ? null : readDto<LeadPrice>(payload, ['subtotal', 'deliveryFee', 'totalAmount']);
+}
+
+/**
+ * Taklif (fe-29 §2): ko'p tovarli lidda birinchidan boshqa qator sonini o'zgartirish (saytdagi savat qatori yoki
+ * qo'shimcha tovar). Javob — yangilangan karta (`items`, `price`).
+ */
+export async function updateLeadItem(id: string, itemId: string, quantity: number): Promise<LeadCard> {
+  const { data } = await httpClient.patch<unknown>(`/operator/leads/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}`, { quantity }, { timeout: REQUEST_TIMEOUT.action });
+  return readDto<LeadCard>(data, [...LEAD_CARD_KEYS]);
 }
 
 /** Taklif (BE-13): «Bugungi urinishlarim · oxirgi 10 tasi». */

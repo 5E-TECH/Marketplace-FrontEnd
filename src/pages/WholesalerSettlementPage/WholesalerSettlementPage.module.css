@@ -1,0 +1,119 @@
+/*
+ * Akt-sverka sahifasi (optovik-akt — chizilmagan): postavka kartasi (optovik-postavka-karta) uslubida — holat kartasi
+ * va «Akt yo'li», ikki ustun: chapda summa va akt qatorlari, o'ngda javoblar va rekvizitlar. Planshetda (999 px) bitta
+ * ustun va yo'l tik, telefonda (575 px) amallar to'liq kenglikda, qatorlar ro'yxat.
+ */
+.page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+/* ── Holat kartasi ─────────────────────────────────────────────────────── */
+.statusCard { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 20px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.statusHead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 20px; min-width: 0; }
+.statusInfo { display: flex; flex: 1 1 420px; flex-direction: column; gap: 8px; min-width: 0; }
+.badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.summary { margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; font-variant-numeric: tabular-nums; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-left: auto; }
+
+/* «Akt yo'li» (komponentlar-E §16): 4 bosqich, belgi 28 px va chiziq. */
+.steps { display: flex; align-items: flex-start; margin: 0; padding: 0; list-style: none; }
+.steps > li { display: flex; flex: 1 1 0; flex-direction: column; gap: 8px; min-width: 0; }
+.track { display: flex; align-items: center; }
+.marker { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; box-sizing: border-box; border-radius: 999px; }
+.marker > svg { display: block; width: 16px; height: 16px; }
+.marker[data-state='done'] { background: var(--color-nav); color: var(--color-white); }
+.marker[data-state='current'] { border: 4px solid var(--color-nav); background: var(--color-surface); }
+.marker[data-state='todo'] { border: 2px solid var(--color-border-strong); background: var(--color-surface); }
+.marker[data-state='cancelled'] { background: var(--color-danger-soft); color: var(--color-danger); }
+.connector { flex: 1 1 auto; height: 2px; margin: 0 8px; border-radius: 2px; background: var(--color-border-strong); }
+.connector[data-done] { background: var(--color-nav); }
+.stepText { display: flex; flex-direction: column; padding-right: 8px; }
+.stepTitle { color: var(--color-text); font-size: 14px; font-weight: 600; line-height: 20px; }
+.stepTitle[data-muted] { color: var(--color-text-secondary); }
+.stepSub { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+
+/* ── Ustunlar ──────────────────────────────────────────────────────────── */
+.columns { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; min-width: 0; }
+.left { display: flex; flex: 1 1 600px; flex-direction: column; gap: 20px; min-width: 0; }
+.right { display: flex; flex: 1 1 320px; flex-direction: column; gap: 20px; min-width: 0; max-width: 400px; }
+.sectionHead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
+.sectionTitle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
+.sectionTitle > h2 { margin: 0; font-size: 16px; font-weight: 700; line-height: 24px; white-space: nowrap; }
+.sectionTitle > span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.note { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+/* Ma'lumot ro'yxati (dt chapda, dd o'ngda); «O'tkaziladi» — chiziq ustida, qalin. */
+.facts { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; min-width: 0; }
+.facts dt { flex: none; color: var(--color-text-secondary); font-size: 13px; line-height: 20px; }
+.facts dd { min-width: 0; margin: 0; font-size: 14px; font-weight: 600; line-height: 20px; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.facts > .total { padding-top: 10px; border-top: 1px solid var(--color-border); }
+.facts > .total dt { color: var(--color-text); font-size: 14px; font-weight: 700; }
+.facts > .total dd { font-size: 18px; font-weight: 700; line-height: 26px; }
+.code { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Telefon: akt qatorlari ro'yxat. */
+.itemList { margin: 0; padding: 0; list-style: none; }
+.itemList > li { display: flex; flex-direction: column; gap: 2px; padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+.itemTop, .itemTotal { display: flex; justify-content: space-between; gap: 12px; }
+.itemOrder { font-size: 14px; font-weight: 600; line-height: 20px; font-variant-numeric: tabular-nums; }
+.itemAmount { font-size: 14px; font-weight: 600; line-height: 20px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.itemSub { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.itemList > .itemTotal { flex-direction: row; padding-bottom: 0; border-bottom: 0; font-size: 14px; font-weight: 700; line-height: 20px; font-variant-numeric: tabular-nums; }
+
+/* ── Javoblar ──────────────────────────────────────────────────────────── */
+.thread { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.thread > li { display: flex; flex-direction: column; gap: 8px; }
+.message { padding: 12px 14px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); }
+.message[data-tone='warning'] { background: var(--color-warning-soft); }
+.message[data-tone='info'] { background: var(--color-action-soft); }
+.messageMeta { margin: 0; color: var(--color-text-secondary); font-size: 12px; font-weight: 600; line-height: 16px; font-variant-numeric: tabular-nums; }
+.message[data-tone='warning'] .messageMeta { color: var(--color-warning); }
+.messageText { margin: 4px 0 0; font-size: 14px; line-height: 21px; overflow-wrap: anywhere; white-space: pre-line; }
+.accepted { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--color-success); font-size: 14px; font-weight: 600; line-height: 20px; font-variant-numeric: tabular-nums; }
+.accepted > svg { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+
+/* ── Yuklanish, xato, ruxsat yo'q ─────────────────────────────────────── */
+.skeleton { display: flex; flex-direction: column; gap: 16px; padding: 20px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.skelPill { display: block; width: 96px; height: 24px; border-radius: 999px; }
+.skelLine { display: block; width: 70%; height: 14px; border-radius: 6px; }
+.skelSteps { display: flex; gap: 12px; }
+.skelSteps > span { display: block; width: 22%; height: 28px; border-radius: 999px; }
+.loading { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.busySpinner { display: block; flex: none; width: 16px; height: 16px; box-sizing: border-box; border: 2px solid var(--color-border-strong); border-top-color: var(--color-nav); border-radius: 999px; animation: act-spin 0.9s linear infinite; }
+.stateCard { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 32px; padding: 32px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.stateBody { display: flex; flex: 1 1 420px; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; max-width: 640px; }
+.stateIcon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); }
+.stateIcon[data-tone='danger'] { background: var(--color-danger-soft); color: var(--color-danger); }
+.stateIcon > svg { width: 24px; height: 24px; }
+.stateLabel { margin: 8px 0 0; color: var(--color-text-secondary); font-size: 13px; font-weight: 600; line-height: 18px; }
+.stateBody > h2 { margin: 0; font-size: 20px; font-weight: 700; line-height: 28px; letter-spacing: -0.01em; }
+.stateText { max-width: 560px; margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.stateActions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+
+@keyframes act-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .busySpinner { animation: none; }
+}
+
+/* ── Planshet: bitta ustun, yo'l tik ──────────────────────────────────── */
+@container content (max-width: 999px) {
+  .columns { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+  .left, .right { flex: 0 0 auto; max-width: none; }
+  .right { flex-direction: row; flex-wrap: wrap; align-items: stretch; }
+  .right > * { flex: 1 1 300px; }
+  .steps { flex-direction: column; }
+  .steps > li { position: relative; flex: none; flex-direction: row; gap: 12px; padding-bottom: 14px; }
+  .steps > li:last-child { padding-bottom: 0; }
+  .track { display: contents; }
+  .connector { position: absolute; top: 30px; bottom: 0; left: 13px; width: 2px; height: auto; margin: 0; }
+  .stepText { padding: 3px 0 0; }
+  .stepSub { font-size: 13px; line-height: 18px; }
+}
+
+/* ── Telefon: amallar to'liq kenglikda ────────────────────────────────── */
+@container content (max-width: 575px) {
+  .page, .columns, .left, .right { gap: 16px; }
+  .statusCard { padding: 16px; }
+  .actions { width: 100%; flex-direction: column; align-items: stretch; margin-left: 0; }
+  .actions > * { width: 100%; }
+  .stateCard { padding: 24px 20px; }
+}

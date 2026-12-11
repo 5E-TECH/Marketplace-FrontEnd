@@ -28,6 +28,10 @@ import type {
   SelfEmployedDetail,
   SelfEmployedDetailProposed,
 } from '../../features/selfEmployedReview/model/selfEmployedTypes';
+import type { LeadItem, LeadUpsellOffer } from '../../features/operator/model/operatorTypes';
+import type { PayoutCard, PayoutCardInfo, PayoutCardSession, SellerBalance, Withdrawal, WithdrawalPage } from '../../features/sellerFinance/model/sellerFinanceTypes';
+import type { AppNotification, NotificationsPage } from '../../features/notifications/model/notificationTypes';
+import type { GradeInput, ReturnInspection } from '../../features/returns/model/returnTypes';
 
 type Schemas = components['schemas'];
 
@@ -86,6 +90,12 @@ type RemittanceItemProposed = 'productName' | 'deliveryMode' | 'finishedAt' | 's
  */
 type WithdrawalApprovalProposed = 'approvedByName' | 'approvedByRole';
 
+/**
+ * FE-18 taklifi (docs/api-taklif/fe-18-ombor-qaytganlar.md, §3.1): saralash natijasida brak akti raqami va saralagan
+ * omborchi ismi — kelmasa `BA-<ID>` va joriy foydalanuvchi.
+ */
+type ReturnInspectionProposed = 'defectAct' | 'inspectedByName';
+
 // prettier-ignore
 type _Category  = Check<ExpectNoDrift<Category,       Schemas['CategoryTreeDto'], CategoryDerived>>;
 // prettier-ignore
@@ -108,6 +118,34 @@ type _WithdrawalApproval = Check<ExpectNoDrift<WithdrawalApproval, Schemas['With
 type _SelfEmployedApplication = Check<ExpectNoDrift<SelfEmployedApplication, Schemas['SelfEmployedApplicationDto'], SelfEmployedApplicationProposed>>;
 // prettier-ignore
 type _SelfEmployedDetail = Check<ExpectNoDrift<SelfEmployedDetail, Schemas['SelfEmployedDetailDto'], SelfEmployedDetailProposed>>;
+// FE-29 taklifi (docs/api-taklif/fe-29-kop-tovarli-buyurtma.md §3, §4): qator og'irligi va qoldig'i, juftlik toifasi.
+// prettier-ignore
+type _LeadItem = Check<ExpectNoDrift<LeadItem, Schemas['LeadCardItemDto'], 'weightGrams' | 'available'>>;
+// prettier-ignore
+type _LeadUpsellOffer = Check<ExpectNoDrift<LeadUpsellOffer, Schemas['LeadUpsellOfferDto'], 'category'>>;
+// FE-07: sotuvchi balansi, pul yechish so'rovlari (BE-23) va to'lov kartasi (BE-32).
+// prettier-ignore
+type _SellerBalance = Check<ExpectNoDrift<SellerBalance, Schemas['AffiliateBalanceDto']>>;
+// prettier-ignore
+type _Withdrawal = Check<ExpectNoDrift<Withdrawal, Schemas['WithdrawalDto']>>;
+// prettier-ignore
+type _WithdrawalPage = Check<ExpectNoDrift<WithdrawalPage, Schemas['WithdrawalPageDto']>>;
+// prettier-ignore
+type _PayoutCardInfo = Check<ExpectNoDrift<PayoutCardInfo, Schemas['PayoutCardInfoDto']>>;
+// prettier-ignore
+type _PayoutCard = Check<ExpectNoDrift<PayoutCard, Schemas['PayoutCardDto']>>;
+// prettier-ignore
+type _PayoutCardSession = Check<ExpectNoDrift<PayoutCardSession, Schemas['PayoutCardSessionDto']>>;
+// FE-30 (BE-47): kabinet xabari va sahifasi. `data` ichidagi taklif maydonlari (fe-30 §1–§3) — DTO da `Record`.
+// prettier-ignore
+type _Notification = Check<ExpectNoDrift<AppNotification, Schemas['NotificationDto']>>;
+// prettier-ignore
+type _NotificationsPage = Check<ExpectNoDrift<NotificationsPage, Schemas['NotificationsPageDto']>>;
+// So'rov tanasi: `orderId` — yo'l parametri (`/warehouse/returns/{orderId}/grade`), tanada yuborilmaydi.
+// prettier-ignore
+type _GradeReturn = Check<ExpectNoDrift<GradeInput, Schemas['GradeReturnDto'], 'orderId'>>;
+// prettier-ignore
+type _ReturnInspection = Check<ExpectNoDrift<ReturnInspection, Schemas['ReturnInspectionDto'], ReturnInspectionProposed>>;
 
 /**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
@@ -125,4 +163,16 @@ export type ContractGuarded = [
   _WithdrawalApproval,
   _SelfEmployedApplication,
   _SelfEmployedDetail,
+  _LeadItem,
+  _LeadUpsellOffer,
+  _SellerBalance,
+  _Withdrawal,
+  _WithdrawalPage,
+  _PayoutCardInfo,
+  _PayoutCard,
+  _PayoutCardSession,
+  _Notification,
+  _NotificationsPage,
+  _GradeReturn,
+  _ReturnInspection,
 ];

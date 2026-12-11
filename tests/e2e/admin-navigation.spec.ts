@@ -9,7 +9,7 @@ const superadmin = {
 
 /** karkas-E 2.4–2.5: M1 admin menyusi, guruhlar bilan. */
 const ADMIN_GROUPS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [string, string]>]> = [
-  ['Ish', [['Moderatsiya', '/admin/moderation'], ['Lidlar', '/admin/leads'], ['Buyurtmalar', '/admin/orders']]],
+  ['Ish', [['Boshqaruv paneli', '/admin/dashboard'], ['Hisobotlar', '/admin/reports'], ['Moderatsiya', '/admin/moderation'], ['Lidlar', '/admin/leads'], ['Buyurtmalar', '/admin/orders']]],
   ['Katalog', [['Mahsulotlar', '/admin/products'], ['Kategoriyalar', '/admin/categories'], ['Qoldiq', '/admin/inventory']]],
   ['Hamkorlar', [['Sotuvchilar', '/admin/sellers'], ['Optoviklar', '/admin/wholesalers']]],
   ['Nazorat', [['Firibgarlik markazi', '/admin/fraud'], ['Qo‘ng‘iroq yozuvlari', '/admin/recordings'], ['Audit jurnali', '/admin/audit-logs']]],
@@ -21,7 +21,7 @@ const ADMIN_ITEMS = ADMIN_GROUPS.flatMap(([, items]) => items);
 const PAGE_TITLES: Record<string, string> = { Qoldiq: 'Platforma qoldig‘i' };
 
 /** M2 va «?» bandlari M1 build'da chiqmaydi (karkas-E 1.9). */
-const HIDDEN_ITEMS = ['Boshqaruv paneli', 'Hisobotlar', 'Sayt kontenti', 'Murojaatlar', 'Moliya', 'Dashboard'];
+const HIDDEN_ITEMS = ['Sayt kontenti', 'Murojaatlar', 'Moliya', 'Dashboard'];
 
 async function mockAdminEndpoints(page: Page) {
   await page.route('**/api/v1/admin/users**', (route) => route.fulfill({ status: 200, json: { data: { items: [], total: 0, page: 1, limit: 20, totalPages: 1 } } }));

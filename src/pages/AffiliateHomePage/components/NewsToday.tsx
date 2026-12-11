@@ -1,10 +1,10 @@
 import { Skeleton } from 'antd';
-import { CircleCheck, CircleDot, Info, type LucideIcon } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { useNotificationsQuery } from '../../../features/notifications/api/notificationQueries';
+import { describeNotification } from '../../../features/notifications/lib/notificationView';
 import type { AppNotification } from '../../../features/notifications/model/notificationTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { tashkentClock, tashkentDate } from '../../../shared/lib/tashkentTime';
-import { formatMoney } from '../../../shared/ui/MoneyText/formatMoney';
 import styles from '../AffiliateHomePage.module.css';
 
 interface NewsTodayProps {
@@ -15,43 +15,39 @@ interface NewsTodayProps {
 
 const MAX_ITEMS = 5;
 
-/** Xabar turi → belgi (sotuvchi-bosh): yetkazildi — yashil, yangi sotuv — ko'k, qolgani — kulrang. */
-const KIND: Record<string, { tone: 'success' | 'info'; icon: LucideIcon }> = {
-  order_delivered: { tone: 'success', icon: CircleCheck },
-  lead_confirmed: { tone: 'info', icon: CircleDot },
-};
-
 const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null);
-const amount = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
+/**
+ * Xabar qatori — qo'ng'iroqcha paneli bilan bir xil turlar va matnlar (FE-30 `describeNotification`): yetkazildi —
+ * yashil, yangi sotuv — ko'k, rad — qizil, qolgani — kulrang.
+ */
 function NewsItem({ item }: { item: AppNotification }) {
   const { t } = useTranslation();
-  const kind = KIND[item.type];
-  const Icon = kind?.icon;
+  const view = describeNotification(item, 'AFFILIATE', t);
+  const Icon = view.kind?.icon;
   const product = text(item.data.productName);
   const stream = text(item.data.streamCode);
-  const fee = amount(item.data.amount);
   return (
     <li>
       {item.isRead ? <span aria-hidden /> : <span className={styles.unreadDot} role="img" aria-label={t('sellerHome.unread')} />}
       <span className={styles.newsBody}>
         <span className={styles.newsHead}>
-          <span className={styles.chip} data-tone={kind?.tone ?? 'neutral'}>
+          <span className={styles.chip} data-tone={view.kind?.tone ?? 'neutral'}>
             {Icon ? <Icon size={14} aria-hidden /> : null}
-            {item.title}
+            {view.kind ? t(view.kind.label) : item.title}
           </span>
           <time dateTime={item.createdAt} className={styles.newsTime}>{tashkentClock(new Date(item.createdAt))}</time>
         </span>
-        {product ? (
+        {view.heading ? (
           <span className={styles.newsProduct}>
             <span className={styles.newsProductName}>
-              {product}
-              {stream ? <span className={styles.newsStream}> · {stream}</span> : null}
+              {product ?? view.heading}
+              {product && stream ? <span className={styles.newsStream}> · {stream}</span> : null}
             </span>
-            {fee !== null ? <span className={styles.newsAmount}>+{t('affiliateHome.sum', { amount: formatMoney(fee) })}</span> : null}
+            {view.amount ? <span className={styles.newsAmount}>{view.amount}</span> : null}
           </span>
         ) : null}
-        {item.body ? <span className={styles.newsText}>{item.body}</span> : null}
+        {view.text ? <span className={styles.newsText}>{view.text}</span> : null}
       </span>
     </li>
   );

@@ -225,6 +225,8 @@ export function HistorySection({ order, phone }: { order: OrderDetail; phone: bo
   const label = (code: OrderStatus | null) => (code ? t(`status.order.${code}`) : t('ordc.h.created'));
   // Joriy holatga olib kelgan yozuv — halqa; undan keyingi chiziq kulrang (dizayn «Yo'lda → Yetkazildi»).
   const currentIndex = entries.reduce((found, entry, index) => (entry.accepted && entry.toStatus === order.status ? index : found), -1);
+  // BE-44 tarixga «Qaytarish so'rovi #N» yozadi; admin yozgan sabab so'rovda — oxirgi «→ Qaytarish so'raldi» qatoriga qo'shiladi (TC4).
+  const requestIndex = order.returnRequest?.reason ? entries.reduce((found, entry, index) => (entry.accepted && entry.toStatus === 'RETURN_REQUESTED' ? index : found), -1) : -1;
   return (
     <Section title={t('ordc.h.title')} description={t('ordc.h.description')} phone={phone}>
       <ol className={styles.timeline} data-compact>
@@ -237,7 +239,7 @@ export function HistorySection({ order, phone }: { order: OrderDetail; phone: bo
               {last ? null : <span className={styles.timeLine} data-done={(entry.accepted && index < currentIndex) || undefined} />}
               <span className={styles.timeText}>
                 <span>{entry.accepted ? t('ordc.h.step', { from: label(entry.fromStatus), to: label(entry.toStatus) }) : t('ordc.h.rejected', { from: label(entry.fromStatus), to: label(entry.toStatus) })}</span>
-                <span>{historyNote(entry, t)}</span>
+                <span>{historyNote(entry, t, index === requestIndex ? order.returnRequest?.reason : null)}</span>
               </span>
               {entry.accepted ? null : <span className={styles.timeBadge}><Badge tone="danger" icon={TONE_ICON.danger}>{t('ordc.j.REJECTED')}</Badge></span>}
             </li>
@@ -258,10 +260,11 @@ export function HistorySection({ order, phone }: { order: OrderDetail; phone: bo
   );
 }
 
-function historyNote(entry: OrderHistoryEntry, t: T): string {
+function historyNote(entry: OrderHistoryEntry, t: T, requestReason?: string | null): string {
   const who = entry.actorType === 'WEBHOOK' || entry.actorType === 'ELCHI' ? t('ordc.h.webhook') : entry.actorType === 'SYSTEM' ? t('ordc.h.system') : entry.actorName ?? entry.actorRole ?? '—';
   const note = entry.accepted ? entry.note ?? entry.reason : t('ordc.h.rejectedNote');
-  return [who, note].filter(Boolean).join(' · ');
+  const reason = requestReason && requestReason !== note ? `«${requestReason}»` : null;
+  return [who, reason, note].filter(Boolean).join(' · ');
 }
 
 // ── Posilka va Elchi ────────────────────────────────────────────────────────

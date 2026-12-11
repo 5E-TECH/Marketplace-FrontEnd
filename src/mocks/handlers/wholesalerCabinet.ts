@@ -148,7 +148,12 @@ export function cabinetDashboard(wholesaler: MockInboundWholesaler) {
   const keys = ['onHand', 'reserved', 'available', 'inTransit', 'outForDelivery', 'sold', 'returned', 'defective'] as const;
   const stockTotals = Object.fromEntries(keys.map((key) => [key, rows.reduce((sum, row) => sum + row[key], 0)])) as Record<(typeof keys)[number], number>;
   const money = mockWholesalerMoney(wholesaler.id);
-  return { stock: rows, stockTotals, money: { held: money?.held ?? 0, payable: money?.payable ?? 0, paid: money?.paid ?? 0 } };
+  // Taklif fe-24 §2: donalar va formula — admin kartasi (fe-25 §7) bilan bir xil manbadan.
+  return {
+    stock: rows,
+    stockTotals,
+    money: { held: money?.held ?? 0, payable: money?.payable ?? 0, paid: money?.paid ?? 0, heldQty: money?.heldQty ?? 0, payableQty: money?.payableQty ?? 0, formula: money?.formula ?? [] },
+  };
 }
 
 // ── Taklif §7–§8: sotuv, qaytganlar, partiyalar ─────────────────────────────
@@ -249,17 +254,6 @@ function ownShipment(wholesaler: MockInboundWholesaler, id: unknown) {
   const shipment = db.inbound.shipments.find((item) => item.id === String(id));
   if (!shipment || shipment.wholesalerId !== wholesaler.id) return null;
   return shipment;
-}
-
-// ── Akt-sverka (BE-33) ──────────────────────────────────────────────────────
-
-function settlementsOf(wholesaler: MockInboundWholesaler) {
-  const act = mockWholesalerMoney(wholesaler.id)?.lastAct;
-  if (!act) return [];
-  return [{
-    id: act.id, number: act.code, wholesalerId: wholesaler.id, periodStart: act.periodFrom, periodEnd: act.periodTo, returnWindowDays: 10,
-    status: 'READY', totalAmount: act.transfer, exportedTotal: null, debtDeducted: 0, exportedAt: null, itemsCount: 0, createdAt: act.preparedAt, paidAt: null, paidBy: null,
-  }];
 }
 
 export const wholesalerCabinetHandlers = [
@@ -578,25 +572,7 @@ export const wholesalerCabinetHandlers = [
     const document = cabinetDocumentsOf(wholesaler).find((item) => item.id === String(params.id));
     return document ? ok(linkOf(document.fileName)) : fail(404, 'NOT_FOUND', 'Hujjat topilmadi');
   }),
-
-  // ── Akt-sverka (FE-24 sahifasi; bosh sahifa banneri) ──
-  http.get(`${API}/wholesaler/settlements`, ({ request, cookies }) => {
-    const { denied, wholesaler } = guard(request, cookies);
-    if (denied) return denied;
-    const url = new URL(request.url);
-    const status = url.searchParams.get('status');
-    const items = settlementsOf(wholesaler).filter((item) => !status || item.status === status);
-    const page = pageOf(items, url);
-    return ok({ ...page, totalPages: Math.max(1, Math.ceil(page.total / page.limit)) });
-  }),
-
-  http.get(`${API}/wholesaler/settlements/:id`, ({ request, cookies, params }) => {
-    const { denied, wholesaler } = guard(request, cookies);
-    if (denied) return denied;
-    const settlement = settlementsOf(wholesaler).find((item) => item.id === String(params.id));
-    if (!settlement) return fail(404, 'NOT_FOUND', 'Akt topilmadi');
-    return ok({ settlement: { ...settlement, items: [] }, acceptedAt: null, acceptedBy: null, acceptedAmount: null, disputes: [] });
-  }),
+  // Akt-sverka, pul harakatlari — `wholesalerPayments.ts` (FE-24).
 ];
 
 // ── Ro'yxat (OPT-1) ─────────────────────────────────────────────────────────

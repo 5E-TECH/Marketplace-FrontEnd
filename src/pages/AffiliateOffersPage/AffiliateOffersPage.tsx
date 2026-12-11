@@ -16,7 +16,6 @@ import { AdRulesDialog } from '../../features/affiliate/ui/AdRules';
 import { PeriodPill } from '../../features/affiliate/ui/PeriodPill';
 import { StreamReadyPanel } from '../../features/affiliate/ui/StreamReadyPanel';
 import { usePublicCategoriesQuery } from '../../features/categories/api/categoryQueries';
-import { useSellerProfileQuery } from '../../features/sellerProfile/api/sellerProfileApi';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { tashkentClock, tashkentDate } from '../../shared/lib/tashkentTime';
 import { useDebouncedValue } from '../../shared/lib/useDebouncedValue';
@@ -62,7 +61,6 @@ export default function AffiliateOffersPage() {
   const period = parsePeriod(params.get('period'));
   const { from, to } = periodRange(period, today);
   const stats = useAffiliateStatsQuery(from, to);
-  const profile = useSellerProfileQuery();
   const asOf = stats.dataUpdatedAt ? tashkentClock(stats.dataUpdatedAt) : null;
   usePageStatus(t('sellerHome.statusLabel'), asOf);
 
@@ -225,7 +223,7 @@ export default function AffiliateOffersPage() {
   return (
     <div className={styles.page}>
       <PeriodPill today={today} period={period} onChange={(next) => update({ period: next })} />
-      <OffersSummary stats={stats} profile={profile.data} />
+      <OffersSummary stats={stats} />
       <section className={styles.catalog} ref={catalogRef} aria-label={t('offers.catalog')}>
         <OffersToolbar
           value={value}

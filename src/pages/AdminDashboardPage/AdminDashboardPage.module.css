@@ -1,0 +1,56 @@
+/* «Boshqaruv paneli» (FE-22, admin-panel): ustun 20 oraliq, bloklar qatori 24. */
+.page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.topRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; min-width: 0; }
+.topLeft { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; }
+.basisNote { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 24px; min-width: 0; }
+.flowSlot { flex: 999 1 560px; }
+.stockSlot { flex: 999 1 560px; }
+.money { flex: 1 1 380px; }
+
+/* Yangi platforma qadamlari */
+.zeroText { max-width: 340px; margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.steps { margin: 0; padding: 0; list-style: none; }
+.steps > li { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.steps > li:last-child { border-bottom: 0; }
+.stepNumber { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: none; border-radius: 999px; background: var(--color-sunken); font-size: 13px; font-weight: 700; }
+.stepText { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.stepTitle { font-size: 14px; line-height: 20px; font-weight: 600; }
+.stepSub { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+/* Sotuvchilardagi pul */
+.moneyBar { display: flex; gap: 3px; height: 12px; }
+.moneyBar > span { flex-basis: 0; flex-shrink: 1; border-radius: 4px; }
+.moneyBar > [data-tone='held'], .legend[data-tone='held'] { background: var(--color-warning); }
+.moneyBar > [data-tone='available'], .legend[data-tone='available'] { background: var(--color-success); }
+.moneyList { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.moneyList > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; min-width: 0; }
+.moneyList dt { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-secondary); font-size: 13px; line-height: 20px; }
+.moneyList dd { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.legend { display: block; width: 10px; height: 10px; flex: none; border-radius: 3px; }
+
+/* Telefon: offerlar kartalar */
+.offerCards { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.offerCard { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.offerHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.offerName { font-size: 14px; line-height: 20px; font-weight: 700; }
+.offerEpc { flex: none; font-size: 14px; line-height: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.offerHint { margin-top: -6px; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.offerTotal { padding: 12px 16px; border-radius: 16px; background: var(--color-sunken); }
+.offerTotal dl { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.offerTotal dl > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
+.offerTotal dt { color: var(--color-text-secondary); font-size: 13px; line-height: 20px; }
+.offerTotal dd { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.offerMore > a { display: flex; justify-content: space-between; padding: 12px 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); }
+.offerFacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 0; }
+.offerFacts > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.offerFacts dt { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.offerFacts dd { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.offerFacts dd > span { align-items: flex-start; text-align: left; }
+
+@container content (max-width: 600px) {
+  /* Offerlar: sarlavha kartadan tashqarida, har offer alohida karta (admin-panel.mobil). */
+  section.flat { padding: 0; border: 0; background: transparent; }
+  .page { gap: 16px; }
+  .row { gap: 16px; }
+}

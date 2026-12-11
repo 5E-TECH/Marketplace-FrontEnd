@@ -191,38 +191,6 @@ const subjectKey = (body: { leadId?: string; streamId?: string; operatorId?: str
 const incidentSubject = (incident: FraudIncident) =>
   subjectKey({ leadId: incident.leadId ?? undefined, streamId: incident.streamId ?? undefined, operatorId: incident.operatorId ?? undefined, affiliateId: incident.affiliateId ?? undefined });
 
-/** Platforma ko'rsatkichlari (`GET /admin/metrics`) — firibgarlik dalili uchun qatorlar. */
-function metricsRow(key: string, values: Record<string, number | null>) {
-  return {
-    key, clicks: null, leads: null, invalid: null, duplicates: null, validLeads: null, noContact: null, attempts: null, confirmed: 0, delivered: 0, refused: 0,
-    validLeadRate: null, approveRate: null, saleRate: null, lostLeadRate: null, firstCallMedianMinutes: null, averageCheck: null, affiliateIncome: null, epc: null,
-    ...values,
-  };
-}
-
-function metrics(url: URL) {
-  const groupBy = url.searchParams.get('groupBy') ?? 'DAY';
-  const from = url.searchParams.get('from') ?? tashkentDate(mockNow());
-  const to = url.searchParams.get('to') ?? from;
-  if (groupBy === 'AFFILIATE') {
-    const rows = [
-      metricsRow('1103', { leads: 20, validLeads: 17, confirmed: 8, delivered: 0, refused: 0, validLeadRate: 85, approveRate: 47, saleRate: null }),
-      metricsRow('1101', { leads: 64, validLeads: 34, confirmed: 7, delivered: 2, refused: 3, validLeadRate: 53, approveRate: 21, saleRate: 40 }),
-      metricsRow('1102', { leads: 31, validLeads: 26, confirmed: 9, delivered: 4, refused: 2, validLeadRate: 84, approveRate: 35, saleRate: 67 }),
-    ];
-    return { from, to, groupBy, leads: { rows, totals: metricsRow('', { leads: 115, validLeads: 77, confirmed: 24, delivered: 6, refused: 5, validLeadRate: 67, approveRate: 31, saleRate: 55 }) }, finance: null };
-  }
-  if (groupBy === 'OPERATOR') {
-    const rows = [
-      metricsRow('2301', { confirmed: 88, worked: 191, delivered: 11, refused: 8, approveRate: 46, saleRate: 58 }),
-      metricsRow('U-0003', { confirmed: 71, worked: 150, delivered: 40, refused: 12, approveRate: 47, saleRate: 77 }),
-    ];
-    return { from, to, groupBy, leads: { rows, totals: metricsRow('', { confirmed: 412, delivered: 172, refused: 72, approveRate: 44, saleRate: 70 }) }, finance: null };
-  }
-  const totals = metricsRow('', { leads: 412, validLeads: 363, confirmed: 152, delivered: 61, refused: 18, validLeadRate: 88, approveRate: 42, saleRate: 77 });
-  return { from, to, groupBy, leads: { rows: [{ ...totals, key: from }], totals }, finance: null };
-}
-
 function feeHoldItems(url: URL): FeeHold[] {
   const status = url.searchParams.get('status');
   const rule = url.searchParams.get('rule');
@@ -368,11 +336,5 @@ export const fraudHandlers: HttpHandler[] = [
     const name = shortPersonName(actor.name);
     Object.assign(hold, { status: 'CANCELLED', decidedAt: now, decidedBy: actor.id, decidedByName: name, decidedVia: 'CANCEL', decisionReason: reason });
     return ok(hold);
-  }),
-
-  http.get(`${API}/admin/metrics`, ({ request, cookies }) => {
-    const { denied } = guard(request, cookies);
-    if (denied) return denied;
-    return ok(metrics(new URL(request.url)));
   }),
 ];
