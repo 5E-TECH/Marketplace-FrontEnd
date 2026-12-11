@@ -1,8 +1,9 @@
 import { Button, Form, type FormInstance } from 'antd';
 import { CircleAlert, TriangleAlert } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { AccountLock } from '../../../../features/auth/lib/accountLock';
 import { LoginLockCard } from '../../../../features/auth/ui/AccountLock/LoginLockCard';
+import { AuthNotice } from '../../../../shared/ui/AuthLayout/AuthNotice';
 import { PasswordInput } from '../../../../shared/ui/PasswordInput/PasswordInput';
 import { useTranslation } from '../../../../shared/i18n/useTranslation';
 import styles from '../../../../shared/ui/AuthLayout/authForm.module.css';
@@ -34,10 +35,15 @@ interface LoginFormProps {
 }
 
 const PHONE_NUMBER_PATTERN = /^\d{9}$/;
+const PASSWORD_ID = 'staff-login-password';
+const FORGOT_ID = 'staff-login-forgot';
 
 /** Platforma xodimi: telefon raqami va parol (umumiy-kirish §3). */
 export function LoginForm({ form, isSubmitting, notice, onSubmit, onChange, roleSwitch, lock, onOtherAccount }: LoginFormProps) {
   const { t } = useTranslation();
+  // «Parolni unutdingizmi?» (umumiy-kirish 10): o'zi tiklash yo'q — parolni admin yoki nazoratchi yangilaydi,
+  // tugma shuni parol ostida aytadi; ikkinchi bosish yopadi.
+  const [forgotOpen, setForgotOpen] = useState(false);
   if (lock) {
     return (
       <section className={styles.form} aria-labelledby="login-title">
@@ -74,17 +80,33 @@ export function LoginForm({ form, isSubmitting, notice, onSubmit, onChange, role
         <PhoneInput size="large" />
       </Form.Item>
 
-      <Form.Item
-        className={styles.field}
-        label={t('auth.password')}
-        name="password"
-        rules={[
-          { required: true, message: t('auth.passwordRequired') },
-          { max: 128, message: t('auth.passwordMax') },
-        ]}
-      >
-        <PasswordInput className={styles.password} autoComplete="current-password" maxLength={128} spellCheck={false} />
-      </Form.Item>
+      <div>
+        {/* Yorliq qatori: chapda «Parol», o'ngda «Parolni unutdingizmi?» (umumiy-kirish §3). */}
+        <div className={styles.fieldHead}>
+          <label htmlFor={PASSWORD_ID} className={styles.fieldLabel}>{t('auth.password')}</label>
+          <button
+            type="button"
+            className={styles.linkButton}
+            aria-expanded={forgotOpen}
+            aria-controls={forgotOpen ? FORGOT_ID : undefined}
+            onClick={() => setForgotOpen((open) => !open)}
+          >
+            {t('login.forgot')}
+          </button>
+        </div>
+        <Form.Item
+          className={styles.field}
+          name="password"
+          rules={[
+            { required: true, message: t('auth.passwordRequired') },
+            { max: 128, message: t('auth.passwordMax') },
+          ]}
+        >
+          <PasswordInput id={PASSWORD_ID} className={styles.password} autoComplete="current-password" maxLength={128} spellCheck={false} />
+        </Form.Item>
+      </div>
+
+      {forgotOpen ? <AuthNotice id={FORGOT_ID} tone="info" title={t('login.forgot')} text={t('login.forgotText')} /> : null}
 
       {notice ? (
         <div className={notice.tone === 'warning' ? styles.warning : styles.danger} role="alert">

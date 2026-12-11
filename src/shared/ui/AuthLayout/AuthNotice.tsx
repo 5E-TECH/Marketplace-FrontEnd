@@ -13,13 +13,15 @@ interface AuthNoticeProps {
   children?: ReactNode;
   /** Ton ikonkasi o'rniga (umumiy-2fa blok: ✕ doira). */
   icon?: ReactNode;
+  /** Blokni ochuvchi tugmaning `aria-controls` i uchun («Parolni unutdingizmi?»). */
+  id?: string;
 }
 
 /** Kirish va ro'yxat formalaridagi holat bloki (umumiy-kirish, sotuvchi-royxat). */
-export function AuthNotice({ tone, title, text, children, icon }: AuthNoticeProps) {
+export function AuthNotice({ tone, title, text, children, icon, id }: AuthNoticeProps) {
   const Icon = ICONS[tone];
   return (
-    <div className={styles[tone]} role={tone === 'danger' ? 'alert' : 'status'}>
+    <div id={id} className={styles[tone]} role={tone === 'danger' ? 'alert' : 'status'}>
       {icon ?? <Icon aria-hidden />}
       <div className={styles.noticeBody}>
         <p className={styles.noticeTitle}>{title}</p>

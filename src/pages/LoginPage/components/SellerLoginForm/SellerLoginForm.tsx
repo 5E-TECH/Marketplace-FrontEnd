@@ -80,11 +80,16 @@ export function SellerLoginForm({ roleSwitch, initialPhone }: SellerLoginFormPro
       ? t('otp.invalidLogin', { count: state.codeError.attemptsLeft })
       : null;
 
+  // umumiy-kirish 1–5, 8: ikki qator — sotuvchi ro'yxati va optovik arizasi (FE-23, optovik-royxat).
   const footer = (
-    <div className={styles.footer}>
+    <div className={`${styles.footer} ${styles.loginFooter}`}>
       <p>
         {t('sellerLogin.notSeller')}{' '}
         <Link className={styles.link} to="/register">{t('sellerLogin.register')}</Link>
+      </p>
+      <p>
+        {t('sellerLogin.wholesaler')}{' '}
+        <Link className={styles.link} to="/register/wholesaler">{t('sellerLogin.wholesalerApply')}</Link>
       </p>
     </div>
   );

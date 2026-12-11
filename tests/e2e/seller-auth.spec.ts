@@ -177,6 +177,9 @@ test('sotuvchi SMS kod bilan kiradi; 3 xato → kirish 15 daqiqaga yopiladi', as
   await expect(page.getByLabel('Telefon raqami')).toHaveAttribute('readonly', '');
   await expect(page.getByLabel('Telefon raqami')).toHaveValue('90 000 00 01');
   await expect(page.getByText('Kod shu raqamga SMS bilan yuborildi.')).toBeVisible();
+  // Kod bosqichida ham pastda ikki qator (umumiy-kirish 1–4).
+  await expect(page.getByRole('link', { name: 'Ro‘yxatdan o‘tish' })).toHaveAttribute('href', '/register');
+  await expect(page.getByRole('link', { name: 'Optovik arizasi' })).toHaveAttribute('href', '/register/wholesaler');
   await enterCode(page, '000000', 'Kirish');
   await expect(page.getByText('Kod noto‘g‘ri. Yana 2 ta urinish qoldi, keyin kirish 15 daqiqaga yopiladi.')).toBeVisible();
 

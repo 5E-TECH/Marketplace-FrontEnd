@@ -50,6 +50,8 @@ const uz = {
   'sellerLogin.notFoundText': 'Raqamni tekshiring. Sotuvchi bo‘lmoqchi bo‘lsangiz, ro‘yxatdan o‘ting — u ham SMS kod bilan. Platforma xodimlari «Platforma xodimi» orqali parol bilan kiradi.',
   'sellerLogin.notSeller': 'Hali sotuvchi emasmisiz?',
   'sellerLogin.register': 'Ro‘yxatdan o‘tish',
+  'sellerLogin.wholesaler': 'Optovik kompaniyasimisiz?',
+  'sellerLogin.wholesalerApply': 'Optovik arizasi',
 
   'register.pageTitle': 'Ro‘yxatdan o‘tish',
   'register.lead': 'Telefon raqamingizga SMS kod yuboramiz. Kodni kiritib, ofertani qabul qilasiz — ro‘yxat shu bilan tugaydi.',
@@ -172,6 +174,8 @@ const ru: Record<SellerAuthTranslationKey, string> = {
   'sellerLogin.notFoundText': 'Проверьте номер. Чтобы стать продавцом, зарегистрируйтесь — тоже по SMS-коду. Сотрудники платформы входят по паролю через «Сотрудник платформы».',
   'sellerLogin.notSeller': 'Ещё не продавец?',
   'sellerLogin.register': 'Регистрация',
+  'sellerLogin.wholesaler': 'Вы оптовая компания?',
+  'sellerLogin.wholesalerApply': 'Заявка оптовика',
 
   'register.pageTitle': 'Регистрация',
   'register.lead': 'Мы отправим SMS-код на ваш номер. Введите код и примите оферту — на этом регистрация завершится.',
@@ -292,6 +296,8 @@ const en: Record<SellerAuthTranslationKey, string> = {
   'sellerLogin.notFoundText': 'Check the number. To become a seller, register — also with an SMS code. Platform staff sign in with a password under “Platform staff”.',
   'sellerLogin.notSeller': 'Not a seller yet?',
   'sellerLogin.register': 'Register',
+  'sellerLogin.wholesaler': 'A wholesale company?',
+  'sellerLogin.wholesalerApply': 'Wholesaler application',
 
   'register.pageTitle': 'Registration',
   'register.lead': 'We send an SMS code to your number. Enter the code and accept the offer — that completes the registration.',
