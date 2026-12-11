@@ -21,6 +21,13 @@ import type { components } from '../../generated/api-types';
 import type { Category } from '../../features/categories/model/categoryTypes';
 import type { AuthUser, UpdateAuthProfilePayload } from '../../features/auth/model/authTypes';
 import type { ElchiCheckItem, RemittanceDay, RemittanceItem } from '../../features/financeReconciliation/model/reconciliationTypes';
+import type { Withdrawal as FinanceWithdrawal, WithdrawalApproval, WithdrawalProposed } from '../../features/financeWithdrawals/model/withdrawalTypes';
+import type {
+  SelfEmployedApplication,
+  SelfEmployedApplicationProposed,
+  SelfEmployedDetail,
+  SelfEmployedDetailProposed,
+} from '../../features/selfEmployedReview/model/selfEmployedTypes';
 import type { LeadItem, LeadUpsellOffer } from '../../features/operator/model/operatorTypes';
 import type { PayoutCard, PayoutCardInfo, PayoutCardSession, SellerBalance, Withdrawal, WithdrawalPage } from '../../features/sellerFinance/model/sellerFinanceTypes';
 import type { AppNotification, NotificationsPage } from '../../features/notifications/model/notificationTypes';
@@ -77,6 +84,13 @@ type RemittanceDayProposed = 'transferAt' | 'systemCollected' | 'systemElchiFee'
 type RemittanceItemProposed = 'productName' | 'deliveryMode' | 'finishedAt' | 'systemCollected' | 'systemElchiFee' | 'systemRefusalFee' | 'weightGrams' | 'lateDays';
 
 /**
+ * FE-20 taklifi (docs/api-taklif/fe-20-moliya-yechish.md, §2, §6): pul yechish so'rovidagi sotuvchi ismi, JShShIR
+ * maqomi, mavjud balans, karta, «To‘landi» va rad etgan xodim; JShShIR arizasidagi tekshiruvchi ismi va mavjud pul —
+ * kelmasa ism JShShIR ro'yxatidan yoki «Sotuvchi #42», qolgani «—».
+ */
+type WithdrawalApprovalProposed = 'approvedByName' | 'approvedByRole';
+
+/**
  * FE-18 taklifi (docs/api-taklif/fe-18-ombor-qaytganlar.md, §3.1): saralash natijasida brak akti raqami va saralagan
  * omborchi ismi — kelmasa `BA-<ID>` va joriy foydalanuvchi.
  */
@@ -95,6 +109,15 @@ type _RemittanceDay = Check<ExpectNoDrift<RemittanceDay, Schemas['RemittanceDayD
 type _RemittanceItem = Check<ExpectNoDrift<RemittanceItem, Schemas['RemittanceItemDto'], RemittanceItemProposed>>;
 // prettier-ignore
 type _ElchiCheckItem = Check<ExpectNoDrift<ElchiCheckItem, Schemas['ElchiCheckItemDto'], 'productName'>>;
+// Moliya ro'yxatidagi so'rov (FE-20) — sotuvchi `Withdrawal` (FE-07) bilan bir DTO, nomi to'qnashmasin.
+// prettier-ignore
+type _FinanceWithdrawal = Check<ExpectNoDrift<FinanceWithdrawal, Schemas['WithdrawalDto'], WithdrawalProposed>>;
+// prettier-ignore
+type _WithdrawalApproval = Check<ExpectNoDrift<WithdrawalApproval, Schemas['WithdrawalApprovalDto'], WithdrawalApprovalProposed>>;
+// prettier-ignore
+type _SelfEmployedApplication = Check<ExpectNoDrift<SelfEmployedApplication, Schemas['SelfEmployedApplicationDto'], SelfEmployedApplicationProposed>>;
+// prettier-ignore
+type _SelfEmployedDetail = Check<ExpectNoDrift<SelfEmployedDetail, Schemas['SelfEmployedDetailDto'], SelfEmployedDetailProposed>>;
 // FE-29 taklifi (docs/api-taklif/fe-29-kop-tovarli-buyurtma.md §3, §4): qator og'irligi va qoldig'i, juftlik toifasi.
 // prettier-ignore
 type _LeadItem = Check<ExpectNoDrift<LeadItem, Schemas['LeadCardItemDto'], 'weightGrams' | 'available'>>;
@@ -136,6 +159,10 @@ export type ContractGuarded = [
   _RemittanceDay,
   _RemittanceItem,
   _ElchiCheckItem,
+  _FinanceWithdrawal,
+  _WithdrawalApproval,
+  _SelfEmployedApplication,
+  _SelfEmployedDetail,
   _LeadItem,
   _LeadUpsellOffer,
   _SellerBalance,
