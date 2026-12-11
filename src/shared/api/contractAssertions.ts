@@ -21,6 +21,7 @@ import type { components } from '../../generated/api-types';
 import type { Category } from '../../features/categories/model/categoryTypes';
 import type { AuthUser, UpdateAuthProfilePayload } from '../../features/auth/model/authTypes';
 import type { ElchiCheckItem, RemittanceDay, RemittanceItem } from '../../features/financeReconciliation/model/reconciliationTypes';
+import type { ElchiTariffInput, FinanceSettingUpdate, PolicyUpdate, SettingState, SettingValue } from '../../features/platformSettings/model/platformSettingsTypes';
 import type { Withdrawal as FinanceWithdrawal, WithdrawalApproval, WithdrawalProposed } from '../../features/financeWithdrawals/model/withdrawalTypes';
 import type {
   SelfEmployedApplication,
@@ -148,6 +149,23 @@ type _GradeReturn = Check<ExpectNoDrift<GradeInput, Schemas['GradeReturnDto'], '
 type _ReturnInspection = Check<ExpectNoDrift<ReturnInspection, Schemas['ReturnInspectionDto'], ReturnInspectionProposed>>;
 
 /**
+ * FE-14 taklifi (docs/api-taklif/fe-14-sozlamalar.md): narx sozlamasini kelajak vaqtga saqlash (`effectiveFrom`, §1);
+ * sozlama qiymatida ism, izoh va kiritilgan vaqt (§4) — kelmasa tarix audit jurnalidan olinadi.
+ */
+type PolicyUpdateProposed = 'effectiveFrom';
+type SettingValueProposed = 'changedByName' | 'comment' | 'createdAt';
+// prettier-ignore
+type _PolicyUpdate = Check<ExpectNoDrift<PolicyUpdate, Schemas['PricePolicyDto'], PolicyUpdateProposed>>;
+// prettier-ignore
+type _ElchiTariffInput = Check<ExpectNoDrift<ElchiTariffInput, Schemas['ElchiTariffDto']>>;
+// prettier-ignore
+type _FinanceSettingUpdate = Check<ExpectNoDrift<FinanceSettingUpdate, Schemas['UpdateFinanceSettingDto']>>;
+// prettier-ignore
+type _SettingValue = Check<ExpectNoDrift<SettingValue, Schemas['FinanceSettingValueDto'], SettingValueProposed>>;
+// prettier-ignore
+type _SettingState = Check<ExpectNoDrift<SettingState, Schemas['FinanceSettingStateDto']>>;
+
+/**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
  * "ishlatilmagan" deb hisoblanmasligi uchun. Union emas, tuple: hammasi
  * `true` ga aylangani uchun union takrorlanuvchi bo'lib qolardi.
@@ -159,6 +177,11 @@ export type ContractGuarded = [
   _RemittanceDay,
   _RemittanceItem,
   _ElchiCheckItem,
+  _PolicyUpdate,
+  _ElchiTariffInput,
+  _FinanceSettingUpdate,
+  _SettingValue,
+  _SettingState,
   _FinanceWithdrawal,
   _WithdrawalApproval,
   _SelfEmployedApplication,
