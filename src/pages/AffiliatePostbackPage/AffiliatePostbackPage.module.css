@@ -1,0 +1,158 @@
+/* sotuvchi-postback-piksel: «Sahifa» kartasi, ikki ustun (Postback 1.2 / Piksellar va «So‘nggi yuborishlar» 1), saqlash qatori. */
+.loading { min-height: 420px; border-radius: 16px; background: var(--color-sunken); }
+.muted { color: var(--color-text-secondary); }
+
+/* ── Sahifa tanlash ── */
+.streams { display: flex; flex-wrap: wrap; gap: 12px; }
+
+.stream {
+  display: flex;
+  flex: 1 1 250px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stream:hover:not([aria-checked='true']) { border-color: var(--color-border-hover); }
+.stream[aria-checked='true'] { border-color: var(--color-action); background: var(--color-action-soft); }
+.stream:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.streamHead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; }
+.streamCode { font-size: 16px; line-height: 22px; font-weight: 700; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.streamMeta { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+.radio {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  box-sizing: border-box;
+  border: 2px solid var(--color-field-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+}
+
+.radio > span { display: block; width: 10px; height: 10px; border-radius: 999px; background: var(--color-action); }
+.stream[aria-checked='true'] .radio { border-color: var(--color-action); }
+
+.indicators { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.indicator { display: inline-flex; align-items: center; gap: 4px; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+.indicator > svg { width: 14px; height: 14px; }
+.indicator[data-on] { color: var(--color-success); }
+
+.pickerFoot { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.pickerFoot strong { color: var(--color-text); font-weight: 600; }
+.pickerNote { margin: 12px 0 0; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+
+.pickerButton {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  margin: 0;
+  padding: 10px 12px 10px 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-field-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pickerButton > svg { flex: none; width: 20px; height: 20px; color: var(--color-text-secondary); }
+.pickerButtonText { display: flex; flex: 1 1 auto; flex-direction: column; gap: 4px; min-width: 0; }
+.pickerButtonText strong { font-size: 16px; line-height: 22px; font-weight: 700; letter-spacing: 0.02em; }
+.pickerButtonText > span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+/* ── Ikki ustun ── */
+.columns { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; }
+.mainColumn { flex: 1.2 1 520px; min-width: 0; }
+.sideColumn { display: flex; flex: 1 1 400px; flex-direction: column; gap: 20px; min-width: 0; }
+.postbackCard { gap: 18px; }
+
+.groupLabel { margin: 0 0 8px; font-size: 13px; line-height: 18px; font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+.chips li {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--color-sunken);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.eventsHint { margin: 8px 0 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.macros { padding: 0 4px; border-radius: 6px; background: var(--color-sunken); color: var(--color-text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; }
+
+.testRow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.testStatus { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.testText { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.testText strong { color: var(--color-text); font-weight: 600; }
+.testNote { margin: 8px 0 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.testWarn { display: flex; align-items: flex-start; gap: 6px; margin: 8px 0 0; color: var(--color-warning); font-size: 12px; line-height: 16px; font-weight: 600; }
+.testWarn > svg { flex: none; width: 14px; height: 14px; margin-top: 1px; }
+
+/* ── CAPI ── */
+.tokenActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.capiLine { display: flex; align-items: flex-start; gap: 6px; margin: 8px 0 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; }
+.capiLine > svg { flex: none; width: 14px; height: 14px; margin-top: 1px; }
+.capiLine[data-tone='success'] { color: var(--color-success); }
+.capiLine[data-tone='warning'] { color: var(--color-warning); }
+.capiLine[data-tone='danger'] { color: var(--color-danger); }
+.capiAlert { margin-top: 10px; }
+.capiAlert .link,
+.capiAlert a { margin-top: 4px; }
+
+/* ── So'nggi yuborishlar ── */
+.recent { gap: 8px; padding: 18px 22px 12px; }
+/* «Jurnal ›» telefonda ham sarlavha yonida (dizayn .mobil). */
+.recentHead { flex-wrap: nowrap; }
+.recentHead > div { flex: 1 1 auto; }
+.recentList { margin: 0; padding: 0; list-style: none; }
+.recentList li { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 0; }
+.recentList li + li { border-top: 1px solid var(--color-border); }
+.recentTime { flex: 0 0 44px; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.recentWhat { flex: 1 1 auto; min-width: 0; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.recentWhat > span { color: var(--color-text-secondary); }
+.recentCode { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.recentEmpty { margin: 4px 0 8px; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+
+/* ── Saqlash qatori ── */
+.saveBar { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 14px 20px; }
+.saveText { display: flex; flex: 1 1 320px; align-items: flex-start; gap: 8px; min-width: 0; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+.saveText > svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.saveText[data-tone='warning'] { color: var(--color-warning); font-weight: 600; }
+.saveText[data-tone='danger'] { color: var(--color-danger); font-weight: 600; }
+.saveButtons { display: flex; flex-wrap: wrap; gap: 10px; }
+.dialogText { margin: 0; font-size: 14px; line-height: 21px; }
+
+@container content (max-width: 575px) {
+  .columns,
+  .sideColumn { gap: 16px; }
+  .mainColumn,
+  .sideColumn { flex-basis: 100%; }
+  .recent { padding: 16px 16px 8px; }
+  .saveBar { padding: 14px 16px; }
+}

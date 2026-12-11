@@ -1,0 +1,219 @@
+/* sotuvchi-yuborish-jurnali: jurnal kartasi (kanal segmenti, filtr pillari, sanoq va qidiruv, jadval), holatlar kartasi. */
+.journal { gap: 16px; }
+.muted { color: var(--color-text-secondary); }
+.headActions { display: flex; align-items: center; gap: 12px; }
+.asOf { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; min-width: 0; }
+.filterDivider { display: block; width: 1px; height: 28px; margin: 0 4px; background: var(--color-border); }
+
+.segment { display: inline-flex; align-items: center; gap: 2px; height: 44px; padding: 3px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-sunken); }
+
+.segmentItem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.segmentItem[aria-checked='true'] { border-color: var(--color-border-strong); background: var(--color-surface); box-shadow: 0 1px 2px rgba(16, 23, 51, 0.06); color: var(--color-text); font-weight: 600; }
+.segmentItem:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+.filterButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  margin: 0;
+  padding: 0 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-field-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filterButton > svg { width: 18px; height: 18px; }
+.filterCount { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: var(--color-action); color: #fff; font-size: 12px; line-height: 16px; font-weight: 700; }
+
+.summaryRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; }
+.counts { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.counts > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.counts i { display: block; width: 8px; height: 8px; border-radius: 999px; }
+.counts i[data-tone='success'] { background: var(--color-success); }
+.counts i[data-tone='danger'] { background: var(--color-danger); }
+.counts i[data-tone='warning'] { background: var(--color-warning); }
+.counts strong { color: var(--color-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.search { position: relative; flex: 0 1 260px; min-width: 0; }
+.search > svg { position: absolute; top: 11px; left: 14px; width: 18px; height: 18px; color: var(--color-text-secondary); pointer-events: none; }
+
+.search input {
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  padding: 0 16px 0 42px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-field-border);
+  border-radius: 999px;
+  outline: 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.search input:focus { border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.search input::placeholder { color: var(--color-text-secondary); }
+.dropNote { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--color-sunken); color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+
+/* ── Jadval ── */
+.table { min-width: 900px; }
+
+/* Planshet (sotuvchi-yuborish-jurnali.planshet): «Sahifa» va «Urinish» ustunlari yashirin — jadval sig'adi. */
+@container content (max-width: 919.98px) {
+  .table { min-width: 0; }
+  .table [data-wide] { display: none; }
+}
+.time { display: flex; flex-direction: column; }
+.time > span:first-child { font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.time > span + span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.lead { font-weight: 600; font-variant-numeric: tabular-nums; }
+.code[data-bad] { color: var(--color-danger); font-weight: 600; }
+.statusCell { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 0; }
+.statusSub { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.statusError { max-width: 220px; overflow: hidden; color: var(--color-danger); font-size: 12px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.actionCell { width: 60px; text-align: right !important; padding: 0 8px !important; }
+
+.eye {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.eye:hover { background: var(--color-sunken); color: var(--color-text); }
+.eye:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.eye > svg { width: 18px; height: 18px; }
+
+/* ── Telefon kartalari ── */
+.cards { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.cards li + li { border-top: 1px solid var(--color-border); }
+
+.cardButton {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cardTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.cardTop > strong { font-size: 15px; line-height: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cardTop .statusCell { align-items: flex-end; padding: 0; }
+.cardLine { font-size: 14px; line-height: 20px; }
+.cardMeta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.cardMeta [data-bad] { color: var(--color-danger); font-weight: 600; }
+.sheetBody { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+
+/* ── Holatlar va qayta urinish ── */
+.legend { flex-direction: row; flex-wrap: wrap; gap: 20px 40px; }
+.legendPart { display: flex; flex: 1 1 520px; flex-direction: column; gap: 14px; min-width: 0; }
+.legendPart[data-retry] { flex-basis: 420px; }
+/* Ustun ichida sarlavha bloki `cardTitle` ning 280px asosi balandlikka aylanmasin (bo'sh joy qolmasin). */
+.legendPart > * { flex: none; }
+.legendPart h3 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.legendGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.legendGrid > div { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.legendGrid p { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+
+.timeline { display: flex; align-items: flex-start; gap: 6px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.timelineDot { flex: none; padding-top: 20px; }
+
+.timelineDot > span,
+.retryDot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 2px var(--color-nav);
+  color: var(--color-nav);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.timelineGap { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; gap: 6px; min-width: 36px; padding-top: 6px; }
+.timelineGap > span:first-child { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.timelineGap > span + span,
+.timelineTail > span { display: block; width: 100%; height: 2px; background: var(--color-border-strong); }
+.timelineTail { flex: 0 0 20px; padding-top: 33px; }
+.timelineEnd { flex: none; padding-top: 22px; }
+.timelineNote { margin: 10px 0 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+
+/* Telefon: «Qayta urinish» ustun ro'yxat — doira, «N-urinish», o'ngda «+X daq»; doiralar orasida chiziq. */
+.retryList { display: none; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.retryList > li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 36px; padding-bottom: 6px; }
+.retryList > li:not(:last-child)::before { content: ''; position: absolute; top: 32px; bottom: -4px; left: 13px; width: 2px; background: var(--color-border-strong); }
+.retryList > li:last-child { min-height: 28px; padding-bottom: 0; }
+.retryDot { flex: none; }
+.retryName { flex: 1 1 auto; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.retryGap { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.timelineNote[data-phone] { display: none; }
+
+@container content (max-width: 575px) {
+  .journal { gap: 12px; }
+  .headActions { width: 100%; justify-content: space-between; }
+  .segment { flex: 1 1 100%; }
+  .segmentItem { flex: 1 1 0; padding: 0 8px; }
+  .filterButton { flex: none; }
+  .search { flex: 1 1 0; }
+  .legend { gap: 20px; }
+  .legendGrid { grid-template-columns: minmax(0, 1fr); }
+  .legendPart[data-retry] { padding-top: 16px; border-top: 1px solid var(--color-border); }
+  .timeline,
+  .timelineNote[data-wide] { display: none; }
+  .retryList { display: flex; }
+  .timelineNote[data-phone] { display: block; }
+}

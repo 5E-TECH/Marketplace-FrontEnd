@@ -129,17 +129,19 @@ test('TC5: filtr «Tasdiq ≥ 50%» → ro‘yxat qisqardi', async ({ page }) =>
   await expect(page).toHaveURL(/approve=50/);
 });
 
-test('TC6: sozlashda postback URL yo‘q; piksel ID saqlandi → landing javobida shu piksel', async ({ page }) => {
+// FE-28 dan keyin: sozlashda «Postback va piksellar» bo'limi bor (FE-05 TC6 yopildi); piksel saqlash o'zgarmagan.
+test('TC6: sozlashda «Postback va piksellar»; piksel ID saqlandi → landing javobida shu piksel', async ({ page }) => {
   await loginSeller(page);
-  await page.goto('/affiliate/pages/331');
+  await page.goto('/affiliate/pages/332');
   await expect(page.getByRole('heading', { name: 'Sahifani sozlash', level: 1 })).toBeVisible();
-  await expect(page.getByText(/postback url/i)).toHaveCount(0);
-  await expect(page.getByLabel(/postback/i)).toHaveCount(0);
-  await page.getByLabel('Meta piksel ID').fill('1234567890');
-  const saved = page.waitForResponse((response) => response.url().endsWith('/affiliate/streams/331') && response.request().method() === 'PATCH');
+  const section = page.getByTestId('settings-postback');
+  await expect(section.getByRole('heading', { name: 'Postback va piksellar' })).toBeVisible();
+  await expect(section.getByLabel('Postback URL')).toHaveValue('');
+  await section.getByLabel('Meta piksel ID').fill('1234567890');
+  const saved = page.waitForResponse((response) => response.url().endsWith('/affiliate/streams/332') && response.request().method() === 'PATCH');
   await page.getByTestId('changes-card').getByRole('button', { name: 'Saqlash' }).click();
   expect((await saved).request().postDataJSON()).toEqual({ metaPixelId: '1234567890' });
-  const landing = await page.evaluate(async () => (await (await fetch('/api/v1/landing/k7m2qa')).json()) as { data: { metaPixelId: string | null } });
+  const landing = await page.evaluate(async () => (await (await fetch('/api/v1/landing/p3v9tx')).json()) as { data: { metaPixelId: string | null } });
   expect(landing.data.metaPixelId).toBe('1234567890');
 });
 

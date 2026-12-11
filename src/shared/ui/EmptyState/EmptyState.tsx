@@ -8,6 +8,8 @@ interface EmptyStateProps {
   description?: string;
   actionLabel?: string;
   onAction?: () => void;
+  /** Tugma ikonkasi — sukut «+» (qo'shish). Qaytish kabi amallarda boshqasi beriladi. */
+  actionIcon?: ReactNode;
   image?: ReactNode;
   compact?: boolean;
 }
@@ -17,6 +19,7 @@ export function EmptyState({
   description,
   actionLabel,
   onAction,
+  actionIcon,
   image,
   compact = false,
 }: EmptyStateProps) {
@@ -41,7 +44,7 @@ export function EmptyState({
       }
     >
       {onAction ? (
-        <Button type="primary" icon={<PlusOutlined />} onClick={onAction}>
+        <Button type="primary" icon={actionIcon ?? <PlusOutlined />} onClick={onAction}>
           {resolvedActionLabel}
         </Button>
       ) : null}

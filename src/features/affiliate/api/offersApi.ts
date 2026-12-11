@@ -91,9 +91,17 @@ export function useCreateStreamMutation() {
   });
 }
 
-export type StreamPatch = Pick<Schemas['UpdateAffiliateStreamDto'], 'template' | 'salePrice' | 'sub1' | 'sub2' | 'sub3' | 'sub4' | 'sub5' | 'metaPixelId' | 'tiktokPixelId'>;
+/**
+ * Sir va token (`postbackSecret`, `capiToken`) faqat yoziladi — javobda `hasPostbackSecret` / `hasCapiToken` (FE-28).
+ * Postback manzilini o'chirish — `null`: backendda `@IsUrl` bo'sh satrni rad etadi, `null` esa `@IsOptional` dan o'tib
+ * `StreamService.update` da manzilni tozalaydi.
+ */
+export type StreamPatch = Pick<
+  Schemas['UpdateAffiliateStreamDto'],
+  'template' | 'salePrice' | 'sub1' | 'sub2' | 'sub3' | 'sub4' | 'sub5' | 'metaPixelId' | 'tiktokPixelId' | 'postbackSecret' | 'capiToken'
+> & { postbackUrl?: string | null };
 
-/** «Sahifani sozlash»: shablon, narx, sub1–sub5, piksellar. Postback va CAPI — FE-28. */
+/** «Sahifani sozlash» va «Postback va API»: shablon, narx, sub1–sub5, piksellar, postback, sir va CAPI tokeni. */
 export function useUpdateStreamMutation() {
   const client = useQueryClient();
   return useMutation({
