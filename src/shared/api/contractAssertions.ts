@@ -21,6 +21,7 @@ import type { components } from '../../generated/api-types';
 import type { Category } from '../../features/categories/model/categoryTypes';
 import type { AuthUser, UpdateAuthProfilePayload } from '../../features/auth/model/authTypes';
 import type { ElchiCheckItem, RemittanceDay, RemittanceItem } from '../../features/financeReconciliation/model/reconciliationTypes';
+import type { AppNotification, NotificationsPage } from '../../features/notifications/model/notificationTypes';
 import type { GradeInput, ReturnInspection } from '../../features/returns/model/returnTypes';
 
 type Schemas = components['schemas'];
@@ -92,6 +93,11 @@ type _RemittanceDay = Check<ExpectNoDrift<RemittanceDay, Schemas['RemittanceDayD
 type _RemittanceItem = Check<ExpectNoDrift<RemittanceItem, Schemas['RemittanceItemDto'], RemittanceItemProposed>>;
 // prettier-ignore
 type _ElchiCheckItem = Check<ExpectNoDrift<ElchiCheckItem, Schemas['ElchiCheckItemDto'], 'productName'>>;
+// FE-30 (BE-47): kabinet xabari va sahifasi. `data` ichidagi taklif maydonlari (fe-30 §1–§3) — DTO da `Record`.
+// prettier-ignore
+type _Notification = Check<ExpectNoDrift<AppNotification, Schemas['NotificationDto']>>;
+// prettier-ignore
+type _NotificationsPage = Check<ExpectNoDrift<NotificationsPage, Schemas['NotificationsPageDto']>>;
 // So'rov tanasi: `orderId` — yo'l parametri (`/warehouse/returns/{orderId}/grade`), tanada yuborilmaydi.
 // prettier-ignore
 type _GradeReturn = Check<ExpectNoDrift<GradeInput, Schemas['GradeReturnDto'], 'orderId'>>;
@@ -110,6 +116,8 @@ export type ContractGuarded = [
   _RemittanceDay,
   _RemittanceItem,
   _ElchiCheckItem,
+  _Notification,
+  _NotificationsPage,
   _GradeReturn,
   _ReturnInspection,
 ];

@@ -2,7 +2,7 @@ import { shortPersonName } from '../../shared/lib/personName';
 import { App, Drawer } from 'antd';
 import { RefreshCw } from 'lucide-react';
 import { Suspense, useState } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { useAppSelector } from '../../app/store/hooks';
 import { findNavSection, findRoute, getRoleShell } from '../../app/router/routeAccess';
 import { useCurrentUserQuery } from '../../features/auth/api/useCurrentUserQuery';
@@ -44,7 +44,6 @@ const LAYOUT_CLASS: Record<ShellLayout, string | undefined> = {
 export default function AppShell() {
   const { message } = App.useApp();
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const { pathname } = useLocation();
   const user = useAppSelector(selectAuthUser);
   const sessionExpired = useAppSelector(selectSessionExpired);
@@ -123,14 +122,7 @@ export default function AppShell() {
             </>
           )}
           beforeTools={user.role === 'OPERATOR_LEAD' ? (layout === 'desktop' ? <OperatorBookingsClock /> : <OperatorStateSwitch compact />) : user.role === 'WAREHOUSE' ? <WarehouseTopStatus /> : user.role === 'SUPERVISOR' ? <SupervisorTopStatus clock={layout === 'desktop'} /> : undefined}
-          bell={
-            <NotificationBell
-              role={user.role}
-              onNavigate={(path) => void navigate(path)}
-              badgeClassName={styles.bellBadge}
-              buttonClassName={styles.bellButton}
-            />
-          }
+          bell={<NotificationBell role={user.role} layout={layout} />}
           user={
             <UserMenu
               // Yangi sotuvchida ism yo'q (ro'yxat faqat telefon bilan, FE-04) — Profilda kiritadi.

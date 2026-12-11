@@ -1,29 +1,63 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAppSelector } from '../../../app/store/hooks';
+import { useLiveQuery } from '../../../shared/api/liveQuery';
+import type { NotificationsPage } from '../model/notificationTypes';
 import { getNotifications, markAllNotificationsRead, markNotificationRead } from './notificationApi';
 
 const notificationKeys = { all: ['notifications'] as const };
 const LIST = { page: 1, limit: 20 };
+const LIST_KEY = [...notificationKeys.all, LIST] as const;
+/** Yangilanish oralig'i (umumiy-bildirishnomalar holatlari: «60 s da o‘zi urinadi»). */
+export const NOTIFICATIONS_POLL_MS = 60_000;
 
 /**
- * Oxirgi 20 ta bildirishnoma va o'qilmaganlar soni. Sahifa ochiq turganda minutiga bir yangilanadi.
+ * Oxirgi 20 ta bildirishnoma va o'qilmaganlar soni — faqat joriy foydalanuvchiniki (`GET /notifications`, foydalanuvchi
+ * tokendan; ID parametri yo'q). Jonli so'rov (FE-02 `useLiveQuery`): minutiga bir yangilanadi, fon tabda ham.
  * Sessiya tugagan bo'lsa («Sessiya tugadi» oynasi) qayta kirilguncha so'ralmaydi: keyin ochilgan blok (bosh
  * sahifadagi «Bugungi xabarlar») xato holatdagi so'rovni qayta yubormaydi — 401 → refresh aylanishi takrorlanmaydi.
  */
 export const useNotificationsQuery = (enabled: boolean) => {
   const sessionExpired = useAppSelector((state) => state.auth.sessionExpired);
-  return useQuery({
-    queryKey: [...notificationKeys.all, LIST],
+  return useLiveQuery({
+    queryKey: LIST_KEY,
     queryFn: ({ signal }) => getNotifications(LIST, signal),
     enabled: enabled && !sessionExpired,
-    refetchInterval: 60_000,
+    intervalMs: NOTIFICATIONS_POLL_MS,
     refetchOnWindowFocus: true,
   });
 };
 
-const useNotificationMutation = <T,>(mutationFn: (value: T) => Promise<void>) => {
+/** Keshdagi ro'yxatni o'zgartirish: bosilgan xabar darhol o'qilgan, son kamayadi (TC2); xatoda — avvalgi holat. */
+function useOptimisticRead<T>(mutationFn: (value: T) => Promise<void>, apply: (page: NotificationsPage, value: T) => NotificationsPage) {
   const client = useQueryClient();
-  return useMutation({ mutationFn, onSettled: () => client.invalidateQueries({ queryKey: notificationKeys.all }) });
-};
-export const useMarkNotificationReadMutation = () => useNotificationMutation(markNotificationRead);
-export const useMarkAllNotificationsReadMutation = () => useNotificationMutation(markAllNotificationsRead);
+  return useMutation({
+    mutationFn,
+    onMutate: async (value: T) => {
+      await client.cancelQueries({ queryKey: notificationKeys.all });
+      const previous = client.getQueryData<NotificationsPage>(LIST_KEY);
+      if (previous) client.setQueryData<NotificationsPage>(LIST_KEY, apply(previous, value));
+      return { previous };
+    },
+    onError: (_error, _value, context) => {
+      if (context?.previous) client.setQueryData(LIST_KEY, context.previous);
+    },
+    // Hook darajasida: panel yopilib, komponent ketsa ham keyingi so'rov serverdagi sonni oladi.
+    onSettled: () => client.invalidateQueries({ queryKey: notificationKeys.all }),
+  });
+}
+
+export const useMarkNotificationReadMutation = () => useOptimisticRead(markNotificationRead, (page, id: string) => {
+  const target = page.items.find((item) => item.id === id);
+  if (!target || target.isRead) return page;
+  return {
+    ...page,
+    unreadCount: Math.max(0, page.unreadCount - 1),
+    items: page.items.map((item) => (item.id === id ? { ...item, isRead: true } : item)),
+  };
+});
+
+export const useMarkAllNotificationsReadMutation = () => useOptimisticRead(markAllNotificationsRead, (page) => ({
+  ...page,
+  unreadCount: 0,
+  items: page.items.map((item) => (item.isRead ? item : { ...item, isRead: true })),
+}));
