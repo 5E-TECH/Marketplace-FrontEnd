@@ -10,6 +10,7 @@ import {
   getWholesalerActs,
   getWholesalerAudit,
   getWholesalerSettlements,
+  getSettlementDisputes,
   getWholesalerDocuments,
   inviteWholesalerOwner,
   reviewBankChange,
@@ -27,11 +28,17 @@ export const wholesalerKeys = {
   attention: ['wholesalers', 'attention'] as const,
   acts: (id: string) => ['wholesalers', 'acts', id] as const,
   settlements: (id: string) => ['wholesalers', 'settlements', id] as const,
+  disputes: ['wholesalers', 'settlement-disputes'] as const,
   audit: (id: string) => ['wholesalers', 'audit', id] as const,
 };
 
 export function useWholesalerSettlementsQuery(id: string) {
   return useQuery({ queryKey: wholesalerKeys.settlements(id), queryFn: ({ signal }) => getWholesalerSettlements(id, signal), enabled: Boolean(id) });
+}
+
+/** Optovik e'tirozlari (BE-46) — akt-sverkalar jadvalida «Optovik javobi». */
+export function useSettlementDisputesQuery() {
+  return useQuery({ queryKey: wholesalerKeys.disputes, queryFn: ({ signal }) => getSettlementDisputes(signal), staleTime: 60_000 });
 }
 
 export function useWholesalerAuditQuery(id: string) {

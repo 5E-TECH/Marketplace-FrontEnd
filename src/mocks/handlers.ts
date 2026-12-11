@@ -19,6 +19,7 @@ import { supervisorTeamHandlers } from './handlers/supervisorTeam';
 import { warehouseHandlers } from './handlers/warehouse';
 import { wholesalerHandlers } from './handlers/wholesalers';
 import { wholesalerCabinetHandlers } from './handlers/wholesalerCabinet';
+import { wholesalerPaymentHandlers } from './handlers/wholesalerPayments';
 import { wholesalerProfileHandlers } from './handlers/wholesalerProfile';
 import { wholesalerShipmentCardHandlers } from './handlers/wholesalerShipmentCard';
 import { wholesalerStockHandlers } from './handlers/wholesalerStock';
@@ -30,7 +31,7 @@ import { API, fail } from './utils';
  * foydalanadi. M2 bo'limlari (balans, sverka, softfon…) o'z kartasi bilan qo'shiladi.
  */
 // Ombor (FE-16) admin'dan oldin: `admin/inventory/shipments|lots` umumiy `admin/inventory/:kind` dan ustun.
-export const handlers = [...authHandlers, ...sellerAuthHandlers, ...warehouseHandlers, ...wholesalerHandlers, ...wholesalerStockHandlers, ...wholesalerProfileHandlers, ...wholesalerShipmentCardHandlers, ...wholesalerCabinetHandlers, ...returnsHandlers, ...fulfillmentHandlers, ...financeReconciliationHandlers, ...staffHandlers, ...supervisorTeamHandlers, ...supervisorHandlers, ...operatorProfileHandlers, ...fraudHandlers, ...fraudSettingsHandlers, ...adminHandlers, ...commonHandlers, ...affiliateHandlers, ...sellerProfileHandlers, ...leadOrdersHandlers, ...operatorHandlers];
+export const handlers = [...authHandlers, ...sellerAuthHandlers, ...warehouseHandlers, ...wholesalerHandlers, ...wholesalerStockHandlers, ...wholesalerProfileHandlers, ...wholesalerShipmentCardHandlers, ...wholesalerCabinetHandlers, ...wholesalerPaymentHandlers, ...returnsHandlers, ...fulfillmentHandlers, ...financeReconciliationHandlers, ...staffHandlers, ...supervisorTeamHandlers, ...supervisorHandlers, ...operatorProfileHandlers, ...fraudHandlers, ...fraudSettingsHandlers, ...adminHandlers, ...commonHandlers, ...affiliateHandlers, ...sellerProfileHandlers, ...leadOrdersHandlers, ...operatorHandlers];
 
 /**
  * Dev rejimida mock'i yo'q API so'rovi jimgina haqiqiy serverga ketmasin: aniq 501
