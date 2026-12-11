@@ -1,8 +1,9 @@
 import { Dropdown } from 'antd';
-import { CalendarClock, ChevronDown, ChevronUp, CircleAlert, CodeXml, Ellipsis, Lock, PackageX, RotateCcw, Timer } from 'lucide-react';
+import { CalendarClock, ChevronDown, ChevronUp, CircleAlert, CodeXml, Ellipsis, Lock, PackageX, RotateCcw, ShoppingCart, Timer } from 'lucide-react';
 import { useState } from 'react';
 import { clock, dayLabel, mmss, outcomeLabel, rejectLabel, sourceMark, statusLabel, sum } from '../../features/operator/lib/leadFormat';
 import { CALLBACK_GRACE_MINUTES, isNoAnswer, leadKind, scriptSteps } from '../../features/operator/lib/leadRules';
+import { isMultiItem } from '../../features/operator/lib/orderLines';
 import { useNow } from '../../shared/lib/useNow';
 import { useCurrentUserQuery } from '../../features/auth/api/useCurrentUserQuery';
 import { isCallLive } from '../../features/operator/lib/callRules';
@@ -78,6 +79,10 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = 
   const addressText = card.address ? [card.address.regionName, card.address.districtName, card.address.addressLine].join(', ') : null;
   // Joriy qo'ng'iroq natijasi hali saqlanmagan: urinish va tarix qatori ekranda (backend natija bilan yozadi).
   const live = call?.call ? { attempt: liveAttemptText(call, t, lost), history: liveHistoryText(call, t), at: call.call.requestedAt, operator: call.call.operatorName, call: call.call } : null;
+  // FE-29 (BE-34, operator-lid-kartasi 12): saytdagi savatdan bir nechta mahsulot — bitta lid, bitta posilka.
+  const multi = isMultiItem(card);
+  const siteCart = multi && card.source === 'SITE';
+  const fromMark = card.source === 'SITE' ? t('opw.fromSite') : t('opw.fromForm');
 
   return (
     <section className={`${styles.panel} ${styles.card}`} aria-labelledby="lead-card-title" data-testid="lead-card">
@@ -85,7 +90,7 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = 
         <div className={styles.cardTitleRow}>
           <h2 id="lead-card-title" className={styles.cardTitle}>
             {card.customerName}
-            {card.source === 'LANDING' ? null : (
+            {card.source === 'LANDING' || siteCart ? null : (
               <>
                 {card.address ? <span className={styles.cardRegion}> · {card.address.regionName}</span> : null}{' '}
                 <span className={styles.cardSource}>({sourceMark(card, t)})</span>
@@ -125,6 +130,7 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = 
           {kind === 'retry' ? <Badge tone="warning" icon={RotateCcw}>{t('opw.kind.retry', { n: card.attemptsCount + 1 })}</Badge> : null}
           {kind === 'last' ? <Badge tone="danger" icon={CircleAlert}>{t('opw.kind.last', { n: card.attemptsCount + 1 })}</Badge> : null}
           {card.source === 'API' ? <Badge tone="neutral" icon={CodeXml}>{t('opw.apiTitle')}</Badge> : null}
+          {siteCart ? <Badge tone="neutral" icon={ShoppingCart} testId="site-cart">{t('opm.siteCart')}</Badge> : null}
           {card.stockShortage ? <Badge tone="danger" icon={PackageX}>{t('opw.stockTitle')}</Badge> : null}
         </div>
       </div>
@@ -157,6 +163,12 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = 
           <div><strong>{t('opw.apiLead')}</strong><p>{t('opw.apiText')}{card.address ? '' : ` ${t('opw.apiNoAddress')}`}</p></div>
         </div>
       ) : null}
+      {siteCart ? (
+        <div className={styles.notice} data-tone="info" role="note" data-testid="site-cart-notice">
+          <ShoppingCart aria-hidden />
+          <div><strong>{t('opm.siteCartTitle', { count: card.items.length })}</strong><p>{t('opm.siteCartText')}</p></div>
+        </div>
+      ) : null}
       {card.stockShortage ? (
         <div className={styles.notice} data-tone="danger" role="alert">
           <PackageX aria-hidden />
@@ -172,22 +184,37 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = 
             <dt>{t('opw.address')}</dt>
             <dd data-testid="lead-address">
               {addressText}{' '}
-              <span className={styles.formMark}>({card.address.editedByOperator ? t('opo.cardEdited') : t('opw.fromForm')})</span>
+              <span className={styles.formMark}>({card.address.editedByOperator ? t('opo.cardEdited') : fromMark})</span>
             </dd>
             <dt>{t('opw.delivery')}</dt>
             <dd data-testid="lead-delivery">
               {t(`opw.deliver.${card.address.whereDeliver}` as TranslationKey)}{' '}
-              <span className={styles.formMark}>({whereChanged ? t('opo.changed').toLocaleLowerCase() : t('opw.fromForm')})</span>
+              <span className={styles.formMark}>({whereChanged ? t('opo.changed').toLocaleLowerCase() : fromMark})</span>
             </dd>
           </>
         ) : null}
         <dt>{t('opw.source')}</dt>
-        <dd>{t(`opw.source.${card.source}` as TranslationKey)} · {t('opw.requestAt')} <span className={styles.tabular}>{at(card.createdAt)}</span></dd>
+        <dd>{siteCart ? t('opm.sourceCart') : `${t(`opw.source.${card.source}` as TranslationKey)} · ${t('opw.requestAt')}`} <span className={styles.tabular}>{at(card.createdAt)}</span></dd>
         <dt>{t('opw.product')}</dt>
-        <dd>
-          <strong>{card.product.name}{card.quantity > 1 ? ` × ${card.quantity}` : ''}</strong>
-          <button type="button" className={styles.linkButton} onClick={onProductInfo}>{t('opw.productInfo')}</button>
-        </dd>
+        {multi ? (
+          <dd>
+            <ul className={styles.itemList} data-testid="lead-items">
+              {card.items.map((item) => (
+                <li key={item.itemId}>
+                  <span className={styles.itemListName}>{item.name}</span>
+                  <span className={styles.itemListPrice}>{t('opm.itemLine', { qty: item.quantity, price: sum(item.unitPrice) })}</span>
+                  {item.upsell ? <span className={styles.itemListTag}>{t('opm.upsellTag')}</span> : null}
+                </li>
+              ))}
+            </ul>
+            <button type="button" className={`${styles.linkButton} ${styles.itemListLink}`} onClick={onProductInfo}>{t('opw.productInfo')}</button>
+          </dd>
+        ) : (
+          <dd>
+            <strong>{card.product.name}{card.quantity > 1 ? ` × ${card.quantity}` : ''}</strong>
+            <button type="button" className={styles.linkButton} onClick={onProductInfo}>{t('opw.productInfo')}</button>
+          </dd>
+        )}
         <dt>{t('opw.price')}</dt>
         <dd>
           <span className={`${styles.tabular} ${styles.nowrap}`}>{sum(card.price?.subtotal ?? card.product.salePrice)}</span>

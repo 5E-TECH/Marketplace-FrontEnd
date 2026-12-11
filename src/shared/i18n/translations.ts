@@ -2,6 +2,7 @@ import type { Language } from '../../features/preferences/model/preferencesSlice
 import { adminTranslations } from './adminTranslations';
 import { adminPriceTranslations } from './adminPriceTranslations';
 import { operatorOrderTranslations } from './operatorOrderTranslations';
+import { operatorMultiTranslations } from './operatorMultiTranslations';
 import { softphoneTranslations } from './softphoneTranslations';
 import { adminLeadsTranslations } from './adminLeadsTranslations';
 import { ordersTranslations } from './ordersTranslations';
@@ -32,6 +33,7 @@ import { sharedUiTranslations } from './sharedUiTranslations';
 import { fulfillmentTranslations } from './fulfillmentTranslations';
 import { inboundTranslations } from './inboundTranslations';
 import { warehouseTodayTranslations } from './warehouseTodayTranslations';
+import { returnsTranslations } from './returnsTranslations';
 import { wholesalerGateTranslations } from './wholesalerGateTranslations';
 import { wholesalerPanelTranslations } from './wholesalerPanelTranslations';
 import { wholesalerProductsTranslations } from './wholesalerProductsTranslations';
@@ -42,6 +44,8 @@ import { wholesalerShipmentCardTranslations } from './wholesalerShipmentCardTran
 import { wholesalerShipmentTranslations } from './wholesalerShipmentTranslations';
 import { wholesalerStockTranslations } from './wholesalerStockTranslations';
 import { financeReconciliationTranslations } from './financeReconciliationTranslations';
+import { financeWithdrawalsTranslations } from './financeWithdrawalsTranslations';
+import { selfEmployedReviewTranslations } from './selfEmployedReviewTranslations';
 import { supervisorTranslations } from './supervisorTranslations';
 import { redListTranslations } from './redListTranslations';
 import { operatorProfileTranslations } from './operatorProfileTranslations';
@@ -49,6 +53,10 @@ import { fraudTranslations } from './fraudTranslations';
 import { feeHoldTranslations } from './feeHoldTranslations';
 import { fraudSettingsTranslations } from './fraudSettingsTranslations';
 import { integrationTranslations } from './integrationTranslations';
+import { platformSettingsTranslations } from './platformSettingsTranslations';
+import { sellerFinanceTranslations } from './sellerFinanceTranslations';
+import { dashboardTranslations } from './dashboardTranslations';
+import { wholesalerPaymentsTranslations } from './wholesalerPaymentsTranslations';
 
 export const translations = {
   uz: {
@@ -92,6 +100,7 @@ export const translations = {
     ...adminProductsTranslations.uz,
     ...adminPriceTranslations.uz,
     ...operatorOrderTranslations.uz,
+    ...operatorMultiTranslations.uz,
     ...softphoneTranslations.uz,
     ...adminLeadsTranslations.uz,
     ...ordersTranslations.uz,
@@ -108,6 +117,7 @@ export const translations = {
     ...inboundTranslations.uz,
     ...warehouseTodayTranslations.uz,
     ...fulfillmentTranslations.uz,
+    ...returnsTranslations.uz,
     ...wholesalerGateTranslations.uz,
     ...wholesalerPanelTranslations.uz,
     ...wholesalerProductsTranslations.uz,
@@ -118,6 +128,8 @@ export const translations = {
     ...wholesalerStockTranslations.uz,
     ...wholesalerProfileTranslations.uz,
     ...financeReconciliationTranslations.uz,
+    ...financeWithdrawalsTranslations.uz,
+    ...selfEmployedReviewTranslations.uz,
     ...supervisorTranslations.uz,
     ...redListTranslations.uz,
     ...operatorProfileTranslations.uz,
@@ -125,6 +137,10 @@ export const translations = {
     ...feeHoldTranslations.uz,
     ...fraudSettingsTranslations.uz,
     ...integrationTranslations.uz,
+    ...platformSettingsTranslations.uz,
+    ...sellerFinanceTranslations.uz,
+    ...dashboardTranslations.uz,
+    ...wholesalerPaymentsTranslations.uz,
   },
   ru: {
     'common.search': 'Поиск...', 'common.save': 'Сохранить', 'common.cancel': 'Отмена',
@@ -167,6 +183,7 @@ export const translations = {
     ...adminProductsTranslations.ru,
     ...adminPriceTranslations.ru,
     ...operatorOrderTranslations.ru,
+    ...operatorMultiTranslations.ru,
     ...softphoneTranslations.ru,
     ...adminLeadsTranslations.ru,
     ...ordersTranslations.ru,
@@ -183,6 +200,7 @@ export const translations = {
     ...inboundTranslations.ru,
     ...warehouseTodayTranslations.ru,
     ...fulfillmentTranslations.ru,
+    ...returnsTranslations.ru,
     ...wholesalerGateTranslations.ru,
     ...wholesalerPanelTranslations.ru,
     ...wholesalerProductsTranslations.ru,
@@ -193,6 +211,8 @@ export const translations = {
     ...wholesalerStockTranslations.ru,
     ...wholesalerProfileTranslations.ru,
     ...financeReconciliationTranslations.ru,
+    ...financeWithdrawalsTranslations.ru,
+    ...selfEmployedReviewTranslations.ru,
     ...supervisorTranslations.ru,
     ...redListTranslations.ru,
     ...operatorProfileTranslations.ru,
@@ -200,6 +220,10 @@ export const translations = {
     ...feeHoldTranslations.ru,
     ...fraudSettingsTranslations.ru,
     ...integrationTranslations.ru,
+    ...platformSettingsTranslations.ru,
+    ...sellerFinanceTranslations.ru,
+    ...dashboardTranslations.ru,
+    ...wholesalerPaymentsTranslations.ru,
   },
   en: {
     'common.search': 'Search...', 'common.save': 'Save', 'common.cancel': 'Cancel',
@@ -242,6 +266,7 @@ export const translations = {
     ...adminProductsTranslations.en,
     ...adminPriceTranslations.en,
     ...operatorOrderTranslations.en,
+    ...operatorMultiTranslations.en,
     ...softphoneTranslations.en,
     ...adminLeadsTranslations.en,
     ...ordersTranslations.en,
@@ -258,6 +283,7 @@ export const translations = {
     ...inboundTranslations.en,
     ...warehouseTodayTranslations.en,
     ...fulfillmentTranslations.en,
+    ...returnsTranslations.en,
     ...wholesalerGateTranslations.en,
     ...wholesalerPanelTranslations.en,
     ...wholesalerProductsTranslations.en,
@@ -268,6 +294,8 @@ export const translations = {
     ...wholesalerStockTranslations.en,
     ...wholesalerProfileTranslations.en,
     ...financeReconciliationTranslations.en,
+    ...financeWithdrawalsTranslations.en,
+    ...selfEmployedReviewTranslations.en,
     ...supervisorTranslations.en,
     ...redListTranslations.en,
     ...operatorProfileTranslations.en,
@@ -275,6 +303,10 @@ export const translations = {
     ...feeHoldTranslations.en,
     ...fraudSettingsTranslations.en,
     ...integrationTranslations.en,
+    ...platformSettingsTranslations.en,
+    ...sellerFinanceTranslations.en,
+    ...dashboardTranslations.en,
+    ...wholesalerPaymentsTranslations.en,
   },
 } as const satisfies Record<Language, Record<string, string>>;
 

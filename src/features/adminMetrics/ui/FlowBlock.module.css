@@ -1,0 +1,25 @@
+/* Lidlar oqimi (admin-panel «Bugun 193 lidga…»): nom 150–200, chiziq, son 52, foiz 44. */
+.card { flex: 999 1 560px; }
+.taklif { color: var(--color-text-secondary); }
+.list { margin: 0; padding: 0; list-style: none; }
+.row { display: grid; grid-template-columns: minmax(150px, 200px) minmax(0, 1fr) 52px 44px; align-items: center; gap: 16px; padding: 8px 0; }
+.label { display: flex; flex-direction: column; min-width: 0; }
+.name { font-size: 14px; line-height: 20px; font-weight: 600; }
+.sub { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.track { display: block; min-width: 40px; height: 12px; overflow: hidden; border-radius: 999px; background: var(--color-sunken); }
+.bar { display: block; height: 100%; border-radius: 999px; background: var(--color-nav); }
+.bar[data-tone='muted'] { background: var(--color-field-border); }
+.bar[data-tone='success'] { background: var(--color-success); }
+.bar[data-tone='danger'] { background: var(--color-danger); }
+.count { font-size: 16px; line-height: 22px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.rate { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.parcels { margin: 4px 0 -4px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 600; }
+
+/* Tor joyda: nom tepada, chiziq pastida to'liq kenglikda. */
+@container content (max-width: 600px) {
+  .row { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'label count rate' 'track track track'; gap: 6px 12px; }
+  .label { grid-area: label; }
+  .track { grid-area: track; }
+  .count { grid-area: count; }
+  .rate { grid-area: rate; min-width: 36px; }
+}

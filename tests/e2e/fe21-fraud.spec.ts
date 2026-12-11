@@ -158,7 +158,7 @@ test.describe('Firibgarlik markazi — hodisalar', () => {
     await dialog.getByRole('button', { name: 'Sotuvchini bloklash' }).click();
     const alert = page.getByTestId('fraud-decision-alert');
     await expect(alert).toContainText('Qaror yozildi va sahifalar to‘xtatildi, lekin akkaunt bloklanmadi.');
-    await expect(alert.getByRole('link', { name: 'Foydalanuvchilar' })).toHaveAttribute('href', '/admin/users/1103');
+    await expect(alert.getByRole('link', { name: 'Foydalanuvchilar' })).toHaveAttribute('href', '/admin/users/U-0106');
   });
 
   test('bloklash muvaffaqiyatli: toast va tarix', async ({ page }) => {

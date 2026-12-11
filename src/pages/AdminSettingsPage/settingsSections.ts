@@ -2,7 +2,8 @@ import type { TranslationKey } from '../../shared/i18n/translations';
 
 /**
  * Sozlamalar bo'limlari (P-SA1 karkasi, «Bo‘limlar»): 4 guruh, 15 bo'lim. `external` — dizaynda alohida sahifa
- * (↗); hozircha ularning sahifasi yo'q — o'ng ustunda «Bo‘lim tayyorlanmoqda». Hozir qurilgani — `fraud` (FE-21).
+ * (↗). Qurilganlari: `price`, `money`, `delivery`, `lead-rules`, `call-hours` (FE-14), `fraud` (FE-21); qolgani —
+ * o'ng ustunda «Bo‘lim tayyorlanmoqda».
  */
 export interface SettingsSection {
   slug: string;
@@ -61,8 +62,8 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
 
 export const SECTION_COUNT = SETTINGS_GROUPS.reduce((sum, group) => sum + group.sections.length, 0);
 
-/** `/admin/settings` — firibgarlik qoidalari (hozir qurilgan yagona bo'lim). */
-export const DEFAULT_SECTION = 'fraud';
+/** `/admin/settings` — «Narx kalkulyatori» (ro'yxatda birinchi bo'lim, FE-14). */
+export const DEFAULT_SECTION = 'price';
 
 export const sectionPath = (slug: string) => `/admin/settings/${slug}`;
 

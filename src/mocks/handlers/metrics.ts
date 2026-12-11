@@ -1,0 +1,255 @@
+import { http, HttpResponse, type HttpHandler } from 'msw';
+import { findMockUserById } from '../fixtures/users';
+import {
+  AFFILIATE_ROWS, BALANCES, FINANCE, OFFER_RANGE, OFFER_TODAY, OPERATORS_RANGE, OPERATORS_TODAY, RANGE_TOTALS, REFUSALS_501, REGIONS_501,
+  STREAMS, TODAY_TOTALS, VARIANTS, type Counts, type OperatorCounts,
+} from '../fixtures/metrics';
+import { API, addDays, ok, tashkentDate } from '../utils';
+import { guard, invalid } from './staff';
+
+/**
+ * Ko'rsatkichlar (FE-22): BE-46 `GET /admin/metrics` (ADMIN/SUPERADMIN), BE-39 `GET /admin/reports/s1-s3` (+ CSV) va
+ * taklif endpointlari — `/supervisor/metrics`, `/admin/metrics/streams`, `/admin/reports/offers/{id}/refusals|regions`,
+ * `/admin/finance/affiliate-balances` (docs/api-taklif/fe-22-dashboard-hisobotlar.md). Javob shakli — backend DTO.
+ */
+
+/** e2e: sahifa soati (14.01.2027) bilan bir xil «bugun» — Node soati boshqa kunda bo'lishi mumkin. */
+let todayOverride: string | null = null;
+export function setMockMetricsToday(day: string | null): void {
+  todayOverride = day;
+}
+export function resetMockMetrics(): void {
+  todayOverride = null;
+}
+const mockToday = () => todayOverride ?? tashkentDate(Date.now());
+
+const MAX_DAYS = 366;
+const dayIndex = (iso: string) => Math.round(Date.parse(`${iso}T00:00:00Z`) / 86_400_000);
+const percent = (part: number, whole: number | null) => (whole ? Math.round((part * 100) / whole) : null);
+
+type Scope = { kind: 'today' } | { kind: 'day' } | { kind: 'range'; factor: number };
+
+/** Davr: bugun — dizayn sonlari, boshqa kun — bugungi × 0,9, davr — 7 kunlik × kunlar / 7. */
+function scopeOf(from: string, to: string): Scope {
+  const days = dayIndex(to) - dayIndex(from) + 1;
+  if (days === 1) return to === mockToday() ? { kind: 'today' } : { kind: 'day' };
+  return { kind: 'range', factor: days / 7 };
+}
+
+const scaleNum = (value: number, factor: number) => Math.round(value * factor);
+function scale<T extends object>(counts: T, factor: number, keep: readonly string[] = ['firstCall']): T {
+  if (factor === 1) return counts;
+  return Object.fromEntries(Object.entries(counts).map(([key, value]) => [key, typeof value === 'number' && !keep.includes(key) ? scaleNum(value, factor) : value])) as T;
+}
+const factorOf = (scope: Scope) => (scope.kind === 'range' ? scope.factor : scope.kind === 'day' ? 0.9 : 1);
+
+/** BE-46 qatori sanoqlardan (backend `row()` bilan bir xil qoidalar). */
+export function leadRow(key: string, c: Counts, extra: Record<string, unknown> = {}) {
+  return {
+    key, clicks: c.clicks, leads: c.leads, invalid: c.invalid, duplicates: c.duplicates, validLeads: c.validLeads, noContact: c.noContact, attempts: c.attempts,
+    confirmed: c.confirmed, delivered: c.delivered, refused: c.refused,
+    validLeadRate: percent(c.validLeads, c.leads), approveRate: percent(c.confirmed, c.validLeads), saleRate: percent(c.delivered, c.delivered + c.refused),
+    lostLeadRate: percent(c.noContact, c.validLeads), firstCallMedianMinutes: c.firstCall,
+    averageCheck: c.delivered ? Math.round(c.goodsTotal / c.delivered) : null, affiliateIncome: c.income, epc: c.clicks ? Math.round(c.income / c.clicks) : null,
+    // Taklif maydonlari (§2).
+    inTransit: c.inTransit ?? null, inReview: c.inReview ?? null, goodsTotal: c.goodsTotal,
+    ...extra,
+  };
+}
+
+function operatorRow(key: string, c: OperatorCounts, extra: Record<string, unknown> = {}) {
+  return {
+    key, clicks: null, leads: null, invalid: null, duplicates: null, validLeads: null, noContact: null, attempts: c.attempts,
+    confirmed: c.confirmed, delivered: c.delivered, refused: c.refused, validLeadRate: null, approveRate: percent(c.confirmed, c.worked),
+    saleRate: percent(c.delivered, c.delivered + c.refused), lostLeadRate: null, firstCallMedianMinutes: c.firstCall, averageCheck: null,
+    affiliateIncome: null, epc: null, worked: c.worked, ...extra,
+  };
+}
+
+const sum = (list: readonly Counts[]): Counts => list.reduce<Counts>((total, c) => ({
+  clicks: c.clicks === null ? total.clicks : (total.clicks ?? 0) + c.clicks, leads: total.leads + c.leads, invalid: total.invalid + c.invalid,
+  duplicates: total.duplicates + c.duplicates, validLeads: total.validLeads + c.validLeads, noContact: total.noContact + c.noContact,
+  attempts: null, confirmed: total.confirmed + c.confirmed, delivered: total.delivered + c.delivered, refused: total.refused + c.refused,
+  goodsTotal: total.goodsTotal + c.goodsTotal, income: total.income + c.income, firstCall: 5,
+  inTransit: (total.inTransit ?? 0) + (c.inTransit ?? 0), inReview: (total.inReview ?? 0) + (c.inReview ?? 0),
+}), { clicks: 0, leads: 0, invalid: 0, duplicates: 0, validLeads: 0, noContact: 0, attempts: null, confirmed: 0, delivered: 0, refused: 0, goodsTotal: 0, income: 0, firstCall: 5 });
+
+const sumOps = (list: readonly OperatorCounts[]): OperatorCounts => list.reduce<OperatorCounts>((total, c) => ({
+  attempts: total.attempts + c.attempts, confirmed: total.confirmed + c.confirmed, worked: total.worked + c.worked,
+  delivered: total.delivered + c.delivered, refused: total.refused + c.refused, firstCall: 5,
+}), { attempts: 0, confirmed: 0, worked: 0, delivered: 0, refused: 0, firstCall: 5 });
+
+const PRODUCT_PRICE: Record<string, number> = { '501': 262_000, '502': 221_000, '503': 323_000, '504': 180_000 };
+const PRODUCT_NAME: Record<string, string> = { '501': 'Simsiz quloqchinlar', '502': 'Oshxona tarozisi', '503': 'Elektr choynak', '504': 'Bolalar termos shishasi' };
+
+/** BE-46 javobi (`PlatformMetricsDto`). */
+export function platformMetrics(url: URL) {
+  const from = url.searchParams.get('from') ?? '';
+  const to = url.searchParams.get('to') ?? '';
+  const groupBy = url.searchParams.get('groupBy') ?? 'DAY';
+  const scope = scopeOf(from, to);
+  const factor = factorOf(scope);
+  const days = dayIndex(to) - dayIndex(from) + 1;
+
+  if (groupBy === 'AFFILIATE') {
+    const productId = url.searchParams.get('productId');
+    const status = url.searchParams.get('affiliateStatus');
+    const f = scope.kind === 'range' ? scope.factor : scope.kind === 'today' ? 0.48 : 0.43;
+    const rows = Object.entries(AFFILIATE_ROWS)
+      .filter(([, item]) => !productId || item.productId === productId)
+      .filter(([id]) => {
+        if (!status) return true;
+        const sanction = findMockUserById(id)?.seller?.sanction?.kind ?? null;
+        return status === 'ACTIVE' ? !sanction : sanction === status;
+      })
+      .map(([id, item]) => ({ id, item, counts: scale(item.counts, f, ['firstCall', 'inReview']) }));
+    const totals = sum(rows.map((row) => row.counts));
+    return {
+      from, to, groupBy,
+      leads: {
+        rows: rows.map(({ id, item, counts }) => leadRow(id, counts, { productName: item.product, streams: item.streams })),
+        totals: leadRow('TOTAL', totals),
+      },
+      finance: null,
+    };
+  }
+  if (groupBy === 'OFFER') {
+    const source = scope.kind === 'range' ? OFFER_RANGE : OFFER_TODAY;
+    const f = scope.kind === 'range' ? scope.factor : scope.kind === 'day' ? 0.9 : 1;
+    const rows = Object.entries(source).map(([id, counts]) => ({ id, counts: scale(counts, f) }));
+    return {
+      from, to, groupBy,
+      leads: { rows: rows.map(({ id, counts }) => leadRow(id, counts, { name: PRODUCT_NAME[id], price: PRODUCT_PRICE[id] })), totals: leadRow('TOTAL', sum(rows.map((row) => row.counts))) },
+      finance: null,
+    };
+  }
+  if (groupBy === 'OPERATOR') {
+    const source = scope.kind === 'range' ? OPERATORS_RANGE : OPERATORS_TODAY;
+    const rows = Object.entries(source).map(([id, counts]) => ({ id, counts: scope.kind === 'range' ? scale(counts, scope.factor) : scope.kind === 'day' ? scale(counts, 0.9) : counts }));
+    const totals = sumOps(rows.map((row) => row.counts));
+    return {
+      from, to, groupBy,
+      leads: { rows: rows.map(({ id, counts }) => operatorRow(id, counts)), totals: operatorRow('TOTAL', totals) },
+      finance: null,
+    };
+  }
+  // DAY: jami — namuna; kunlar qatori — jami teng bo'lingan (oxirgi kunda qoldiq).
+  // `attempts` — faqat OPERATOR kesimida (BE-46 DTO).
+  const base: Counts = { ...(scope.kind === 'range' ? RANGE_TOTALS : TODAY_TOTALS), attempts: null };
+  const totals = scale(base, factor);
+  const perDay = days > 1 ? scale(totals, 1 / days) : totals;
+  const rows = Array.from({ length: days }, (_, index) => leadRow(addDays(from, index), perDay));
+  const finance = { key: 'TOTAL', ...FINANCE, platformShare: scaleNum(FINANCE.platformShare, factor) };
+  return {
+    from, to, groupBy,
+    leads: { rows, totals: leadRow('TOTAL', totals) },
+    finance: { rows: rows.map((row) => ({ ...finance, key: row.key })), totals: finance },
+  };
+}
+
+function checkRange(url: URL) {
+  const from = url.searchParams.get('from') ?? '';
+  const to = url.searchParams.get('to') ?? '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return invalid('from', 'from va to — YYYY-MM-DD');
+  const days = dayIndex(to) - dayIndex(from) + 1;
+  if (days < 1) return invalid('to', 'to from dan oldin');
+  if (days > MAX_DAYS) return invalid('to', 'Davr 366 kundan oshmasin');
+  const groupBy = url.searchParams.get('groupBy') ?? 'DAY';
+  if (!['DAY', 'AFFILIATE', 'OPERATOR', 'OFFER'].includes(groupBy)) return invalid('groupBy', 'groupBy noto‘g‘ri');
+  return null;
+}
+
+/** Offer bo'yicha: rad sabablari va viloyatlar — Simsiz quloqchinlar namunasidan offer sonlari ulushida. */
+function offerShare(productId: string, url: URL) {
+  const scope = scopeOf(url.searchParams.get('from') ?? '', url.searchParams.get('to') ?? '');
+  const source = scope.kind === 'range' ? OFFER_RANGE : OFFER_TODAY;
+  const base = OFFER_RANGE['501'];
+  const row = source[productId];
+  const factor = scope.kind === 'range' ? scope.factor : 1;
+  return row ? (row.validLeads * factor) / base.validLeads : 0;
+}
+
+export const metricsHandlers: HttpHandler[] = [
+  http.get(`${API}/admin/metrics/streams`, ({ request, cookies }) => {
+    const { denied } = guard(request, cookies);
+    if (denied) return denied;
+    const url = new URL(request.url);
+    const affiliateId = url.searchParams.get('affiliateId') ?? '';
+    const today = mockToday();
+    const own = STREAMS[affiliateId];
+    const seller = AFFILIATE_ROWS[affiliateId];
+    const list = own ?? (seller ? [{ code: findMockUserById(affiliateId)?.seller?.codes[0] ?? affiliateId.toLowerCase(), price: PRODUCT_PRICE[seller.productId] ?? 0, createdDaysAgo: 30, counts: seller.counts }] : []);
+    return ok({
+      rows: list.map((stream) => leadRow(stream.code, stream.counts, {
+        code: stream.code, productName: seller?.product ?? null, price: stream.price,
+        createdAt: stream.createdDaysAgo ? `${addDays(today, -stream.createdDaysAgo)}T09:00:00.000Z` : new Date(Date.now()).toISOString(),
+      })),
+    });
+  }),
+
+  http.get(`${API}/admin/metrics`, ({ request, cookies }) => {
+    const { denied } = guard(request, cookies);
+    if (denied) return denied;
+    const url = new URL(request.url);
+    return checkRange(url) ?? ok(platformMetrics(url));
+  }),
+
+  // Taklif: nazoratchi ko'rsatkichlari — shu jamoaning (namunada hamma operator) DAY va OPERATOR kesimi.
+  http.get(`${API}/supervisor/metrics`, ({ request, cookies }) => {
+    const { denied } = guard(request, cookies, ['SUPERVISOR', 'ADMIN', 'SUPERADMIN']);
+    if (denied) return denied;
+    const url = new URL(request.url);
+    const groupBy = url.searchParams.get('groupBy') ?? 'DAY';
+    if (!['DAY', 'OPERATOR'].includes(groupBy)) return invalid('groupBy', 'Nazoratchiga faqat DAY va OPERATOR');
+    return checkRange(url) ?? ok({ ...platformMetrics(url), finance: null });
+  }),
+
+  http.get(`${API}/admin/reports/offers/:productId/refusals`, ({ request, cookies, params }) => {
+    const { denied } = guard(request, cookies);
+    if (denied) return denied;
+    const share = offerShare(String(params.productId), new URL(request.url));
+    const k = (value: number) => Math.round(value * share);
+    return ok({
+      validLeads: k(REFUSALS_501.validLeads), finished: k(REFUSALS_501.finished),
+      outcomes: { confirmed: k(REFUSALS_501.outcomes.confirmed), refused: k(REFUSALS_501.outcomes.refused), noContact: k(REFUSALS_501.outcomes.noContact), inProgress: k(REFUSALS_501.outcomes.inProgress) },
+      reasons: REFUSALS_501.reasons.map((item) => ({ reason: item.reason, count: k(item.count) })).filter((item) => item.count > 0),
+      notTaken: k(REFUSALS_501.notTaken),
+    });
+  }),
+
+  http.get(`${API}/admin/reports/offers/:productId/regions`, ({ request, cookies, params }) => {
+    const { denied } = guard(request, cookies);
+    if (denied) return denied;
+    const share = offerShare(String(params.productId), new URL(request.url));
+    const k = (value: number) => Math.round(value * share);
+    return ok({ rows: share ? REGIONS_501.map((row) => ({ ...row, leads: k(row.leads), validLeads: k(row.validLeads), confirmed: k(row.confirmed), delivered: k(row.delivered), refused: k(row.refused) })) : [] });
+  }),
+
+  http.get(`${API}/admin/finance/affiliate-balances`, ({ request, cookies }) => {
+    const { denied } = guard(request, cookies);
+    if (denied) return denied;
+    return ok({ ...BALANCES, transferDay: mockToday(), transferReceivedAt: null, generatedAt: new Date(Date.now()).toISOString() });
+  }),
+
+  http.get(`${API}/admin/reports/s1-s3/csv`, ({ request, cookies }) => {
+    const { denied } = guard(request, cookies);
+    if (denied) return denied;
+    const lines = ['Variant;Mahsulot;Tashrif;Ariza;Yaroqli;Tasdiq;Jo‘natilgan;Qabul qilingan;Qaytarilgan;Summa', ...VARIANTS.map((row) => [row.variant.toUpperCase(), 'Simsiz quloqchinlar', row.visits, row.applications, row.valid, row.confirmed, row.shipped, row.accepted, row.returned, row.amount].join(';'))];
+    return new HttpResponse(`\uFEFF${lines.join('\r\n')}\r\n`, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="s1-s3-sinov.csv"' } });
+  }),
+
+  http.get(`${API}/admin/reports/s1-s3`, ({ request, cookies }) => {
+    const { denied } = guard(request, cookies);
+    if (denied) return denied;
+    const url = new URL(request.url);
+    const productId = url.searchParams.get('productId');
+    if (productId && productId !== '501') return ok({ from: url.searchParams.get('from'), to: url.searchParams.get('to'), generatedAt: new Date(Date.now()).toISOString(), rows: [], targetAcceptedPerVariant: 400, targetReached: false, note: '' });
+    const total = VARIANTS.map((row) => ({ ...row, productId: null, productName: 'Hamma mahsulot', targetReached: false }));
+    const perProduct = VARIANTS.map((row) => ({ ...row, productId: '501', productName: 'Simsiz quloqchinlar', targetReached: null }));
+    return ok({
+      from: url.searchParams.get('from'), to: url.searchParams.get('to'), generatedAt: new Date(Date.now()).toISOString(),
+      rows: [...total, ...perProduct], targetAcceptedPerVariant: 400, targetReached: false,
+      note: 'Sinov oldindan belgilangan posilka soniga yetguncha natijaga qarab to‘xtatilmaydi (sinov-s1-s3.md)',
+    });
+  }),
+];

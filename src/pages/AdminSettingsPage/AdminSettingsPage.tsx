@@ -1,51 +1,91 @@
+import type { ReactNode } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { useFraudSettingsQuery } from '../../features/fraudSettings/api/fraudSettingsQueries';
 import { lastChange } from '../../features/fraudSettings/lib/fraudRules';
+import { CALL_SPECS, LEAD_SPECS, MONEY_SPECS, PRICE_SPECS } from '../../features/platformSettings/lib/settingsCatalog';
 import { useShellLayout } from '../../layouts/AppShell/useShellLayout';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
 import { usePageBack } from '../../shared/ui/PageHeader/pageTitle';
 import PlaceholderPage from '../PlaceholderPage/PlaceholderPage';
-import { FraudSection } from './components/FraudSection';
+import { FraudSection, type SettingsLayout } from './components/FraudSection';
 import { SectionAbout, SectionPicker, SettingsNav, type LastChangeInfo } from './components/SettingsNav';
-import { DEFAULT_SECTION, findSection } from './settingsSections';
+import { DeliverySettingsPage } from './platform/DeliverySettingsPage';
+import { PriceSection } from './platform/PriceSection';
+import { RulesSection } from './platform/RulesSection';
+import { usePlatformSettings } from './platform/usePlatformSettings';
+import { DEFAULT_SECTION, findSection, type SettingsGroup, type SettingsSection } from './settingsSections';
 import styles from './AdminSettingsPage.module.css';
 
 /** «Bo‘limlar» 280 + 20 + karta kamida 560 — shundan torroq ekranda ro'yxat o'rniga tanlov tugmasi. */
 const LIST_QUERY = '(min-width: 1180px)';
 
+/** FE-14 bo'limlari: narx kalkulyatori va qoidalar sahifasi (pul, lid, qo'ng'iroq vaqti — bitta sahifada). */
+const RULES = new Set(['money', 'lead-rules', 'call-hours']);
+
 /**
- * Sozlamalar (P-SA1 karkasi, FE-21): `/admin/settings` va `/admin/settings/fraud` — «Firibgarlik qoidalari»;
- * boshqa bo'limlar hali qurilmagan — «Bo‘lim tayyorlanmoqda». Noma'lum bo'lim — sozlamalarning boshiga.
+ * Sozlamalar (P-SA1 karkasi): `/admin/settings` va `/admin/settings/price` — «Narx kalkulyatori» (FE-14);
+ * `money`, `lead-rules`, `call-hours` — qoidalar sahifasi (FE-14); `fraud` — «Firibgarlik qoidalari» (FE-21);
+ * `delivery` — alohida sahifa «Yetkazish ko‘rinishi» (FE-14). Qolganlari — «Bo‘lim tayyorlanmoqda».
+ * Noma'lum bo'lim — sozlamalarning boshiga.
  */
 export default function AdminSettingsPage() {
   const { section: slug } = useParams();
+  const found = findSection(slug ?? DEFAULT_SECTION);
+  if (!found) return <Navigate to="/admin/settings" replace />;
+  const current = found.section.slug;
+  if (current === 'delivery') return <DeliverySettingsPage />;
+  if (current === 'price' || RULES.has(current)) return <PlatformSettingsPage group={found.group} section={found.section} />;
+  return <OtherSettingsPage group={found.group} section={found.section} />;
+}
+
+const layoutOf = (layout: ReturnType<typeof useShellLayout>): SettingsLayout => (layout === 'phone' ? 'phone' : layout === 'desktop' ? 'desktop' : 'tablet');
+
+/** Karkas: desktopda «Bo‘limlar» + bo'lim; torroq ekranda — tanlov tugmasi, bo'lim va «Bo‘lim haqida». */
+function SettingsFrame({ group, section, last, children }: { group: SettingsGroup; section: SettingsSection; last: LastChangeInfo | null; children: ReactNode }) {
   const layout = useShellLayout();
   const list = useMediaQuery(LIST_QUERY) && layout === 'desktop';
-  const found = findSection(slug ?? DEFAULT_SECTION);
-  const fraud = found?.section.slug === 'fraud';
-  const query = useFraudSettingsQuery();
   // «Orqaga» yo'q: bo'limlar shu sahifaning o'zida tanlanadi.
   usePageBack('none');
-
-  if (!found) return <Navigate to="/admin/settings" replace />;
-
-  const latest = fraud ? lastChange(query.data) : null;
-  const last: LastChangeInfo | null = latest ? { at: latest.createdAt, name: latest.changedByName, comment: latest.comment } : null;
-  const content = fraud ? <FraudSection layout={layout === 'phone' ? 'phone' : layout === 'desktop' ? 'desktop' : 'tablet'} /> : <PlaceholderPage />;
-
   if (list) {
     return (
       <div className={styles.page} data-testid="admin-settings">
-        <div className={styles.side}><SettingsNav current={found.section.slug} last={last} /></div>
-        <div className={styles.main}>{content}</div>
+        <div className={styles.side}><SettingsNav current={section.slug} last={last} /></div>
+        <div className={styles.main}>{children}</div>
       </div>
     );
   }
   return (
     <div className={styles.stack} data-layout={layout} data-testid="admin-settings">
-      <SectionPicker group={found.group} section={found.section} phone={layout === 'phone'} />
-      {content}
+      <SectionPicker group={group} section={section} phone={layout === 'phone'} />
+      {children}
       <SectionAbout last={last} />
     </div>
+  );
+}
+
+function PlatformSettingsPage({ group, section }: { group: SettingsGroup; section: SettingsSection }) {
+  const layout = layoutOf(useShellLayout());
+  const data = usePlatformSettings();
+  const price = section.slug === 'price';
+  // «Bu bo‘limda oxirgi o‘zgarish» — shu sahifadagi qiymatlar auditidan (rejalashtirilgani ham o'zgarish).
+  const latest = data.history(price ? PRICE_SPECS : [...MONEY_SPECS, ...LEAD_SPECS, ...CALL_SPECS])[0] ?? null;
+  const last: LastChangeInfo | null = latest ? { at: latest.createdAt, name: latest.actorName, comment: latest.comment } : null;
+  return (
+    <SettingsFrame group={group} section={section} last={last}>
+      {price ? <PriceSection layout={layout} data={data} /> : <RulesSection layout={layout} data={data} slug={section.slug} />}
+    </SettingsFrame>
+  );
+}
+
+function OtherSettingsPage({ group, section }: { group: SettingsGroup; section: SettingsSection }) {
+  const layout = layoutOf(useShellLayout());
+  const fraud = section.slug === 'fraud';
+  const query = useFraudSettingsQuery();
+  const latest = fraud ? lastChange(query.data) : null;
+  const last: LastChangeInfo | null = latest ? { at: latest.createdAt, name: latest.changedByName, comment: latest.comment } : null;
+  return (
+    <SettingsFrame group={group} section={section} last={last}>
+      {fraud ? <FraudSection layout={layout} /> : <PlaceholderPage />}
+    </SettingsFrame>
   );
 }

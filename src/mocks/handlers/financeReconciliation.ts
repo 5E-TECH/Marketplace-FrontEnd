@@ -343,16 +343,7 @@ export const financeReconciliationHandlers: HttpHandler[] = [
     });
   }),
 
-  // Moliya sozlamalari (faqat o'qish) — tarif izohidagi «rad etilgan posilka 20 000 so‘m» (`refusal_fee`).
-  http.get(`${API}/admin/finance/settings`, ({ request, cookies }) => {
-    const { denied } = guard(request, cookies);
-    if (denied) return denied;
-    const since = '2026-11-01T00:00:00.000Z';
-    return ok([
-      { key: 'refusal_fee', current: { value: 20_000, effectiveFrom: since, changedBy: null }, scheduled: [], history: [] },
-      { key: 'withdrawal_min', current: { value: 50_000, effectiveFrom: since, changedBy: null }, scheduled: [], history: [] },
-    ]);
-  }),
+  // Moliya sozlamalari (`GET /admin/finance/settings`, rad to'lovi) — FE-14 `platformSettings` handlerida.
 
   // ── Taklif §3: o'tkazma kutilayotgan kunlar ──
   http.get(`${BASE}/awaiting`, async ({ request, cookies }) => {

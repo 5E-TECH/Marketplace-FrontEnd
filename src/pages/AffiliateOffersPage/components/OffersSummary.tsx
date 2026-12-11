@@ -5,7 +5,6 @@ import type { AffiliateStats } from '../../../features/affiliate/api/affiliateAp
 import { signedMoney } from '../../../features/affiliate/lib/statsPeriod';
 import { statsIncome } from '../../../features/affiliate/lib/statsSummary';
 import { BalanceCard } from '../../../features/affiliate/ui/BalanceCard';
-import type { SellerProfile } from '../../../features/sellerProfile/api/sellerProfileApi';
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { LoadError } from '../../../shared/ui/LoadError/LoadError';
@@ -23,7 +22,7 @@ const KPIS = [
  * 1-qator (sotuvchi-offerlar): davr bo'yicha natija — kliklar › lidlar › tasdiqlangan › yetkazilgan ›
  * daromad (bosh sahifa va «Statistika» bilan bir xil so'rov) va «Mavjud» kartasi.
  */
-export function OffersSummary({ stats, profile }: { stats: UseQueryResult<AffiliateStats>; profile: SellerProfile | undefined }) {
+export function OffersSummary({ stats }: { stats: UseQueryResult<AffiliateStats> }) {
   const { t } = useTranslation();
   const totals = stats.data?.totals;
   const value = (content: string) => (totals ? content : <span className={styles.skeleton} aria-label={t('sellerHome.loading')} />);
@@ -54,7 +53,7 @@ export function OffersSummary({ stats, profile }: { stats: UseQueryResult<Affili
         )}
         <p className={styles.kpiNote}>{t('sellerHome.incomeNote')}</p>
       </section>
-      <BalanceCard profile={profile} />
+      <BalanceCard />
     </div>
   );
 }

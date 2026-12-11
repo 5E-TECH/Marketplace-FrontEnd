@@ -156,7 +156,7 @@ function QualityPanel({ detail, evidence, now }: { detail: FraudIncidentDetail; 
           {rich(t('fr.ev.compare'), {
             valid: <strong>{Math.round(totals.validLeadRate ?? 0)}%</strong>,
             confirm: <strong>{Math.round(totals.approveRate ?? 0)}%</strong>,
-            link: <Link to="/" className={styles.inlineLink}>{t('fr.ev.dashboard')}</Link>,
+            link: <Link to="/admin/dashboard" className={styles.inlineLink}>{t('fr.ev.dashboard')}</Link>,
           })}
         </p>
       ) : null}

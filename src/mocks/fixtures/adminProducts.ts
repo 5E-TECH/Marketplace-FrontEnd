@@ -11,6 +11,7 @@ import type {
 } from '../../features/adminProducts/model/adminProductTypes';
 import { calculatePrice, deliveryView, evaluatePrice, marketCheck, maxSalePriceFor, modesView, recommendedAffiliateFee as calcRecommendedFee, type PricingParams } from '../pricingCalculator';
 import { mockOffers, OFFER_CATEGORIES, type MockOffer } from './offers';
+import { applyDueSettings, LIVE_POLICY, LIVE_TARIFF, POLICY_SEED, SEED_ACTOR, SEED_AT, SEED_COMMENT } from '../settingsStore';
 
 type Schemas = components['schemas'];
 
@@ -50,21 +51,25 @@ export interface MockPolicyAudit {
   createdAt: string;
   actorId: string;
   actorName: string;
-  action: 'pricing.policy.update';
+  /** `pricing.policy.cancel` — taklif (fe-14): rejalashtirilgan global sozlamani bekor qilish. */
+  action: 'pricing.policy.update' | 'pricing.policy.cancel';
   entityType: 'PricePolicy';
   entityId: string;
-  meta: { scope: 'GLOBAL' | 'CATEGORY' | 'PRODUCT'; before: Record<string, unknown> | null; after: Record<string, unknown> };
+  /** FE-14 (global): `comment`, `effectiveFrom` (taklif — rejalashtirilgan), `cancelled` (bekor qilingan). */
+  meta: { scope: 'GLOBAL' | 'CATEGORY' | 'PRODUCT'; before: Record<string, unknown> | null; after: Record<string, unknown> | null; [key: string]: unknown };
 }
 
 export const mockPolicyAudit = (): MockPolicyAudit[] => [{
   id: 'A-P-12-1', createdAt: minutesAgo(3 * 24 * 60 + 200), actorId: '7', actorName: 'Nodira Karimova', action: 'pricing.policy.update', entityType: 'PricePolicy',
   entityId: '12', meta: { scope: 'CATEGORY', before: { visibleAddress: 50_000 }, after: { visibleAddress: 45_000 } },
+}, {
+  // FE-14: global sozlamaning boshlang'ich qiymatlari (sozlamalar ekranidagi «Amalda: 28.11.2026 dan · Akmal S.»).
+  id: 'A-P-GLOBAL-1', createdAt: SEED_AT, actorId: SEED_ACTOR.id, actorName: SEED_ACTOR.name, action: 'pricing.policy.update', entityType: 'PricePolicy',
+  entityId: 'GLOBAL', meta: { scope: 'GLOBAL', before: null, after: { ...POLICY_SEED }, comment: SEED_COMMENT },
 }];
 
-export const GLOBAL_POLICY: Schemas['PricePolicyDto'] = {
-  kSale70: 29_688, kSale100: 15_232, targetMargin: 9_000, taxRate: 0.04, paymentRate: 0.0185, callCenterFee: 12_000, affiliateCoef: 1.29,
-  adCost: 50_420, markupCapPercent: 10, deliveryMode: 'PARTIAL', visibleCenter: 30_000, visibleAddress: 50_000,
-};
+/** Global narx sozlamasi — sozlamalar ekrani (FE-14) o'zgartiradigan jonli obyekt (`../settingsStore`). */
+export const GLOBAL_POLICY: Schemas['PricePolicyDto'] = LIVE_POLICY;
 
 /** Mock ichki maydonlari javobga chiqmaydi (`productResponse`). */
 export interface MockAdminProduct extends AdminProductListItem {
@@ -249,13 +254,15 @@ export function mockProductAudit(): (ProductAuditEntry & { entityId: string })[]
 // ── Narx hisobi (BE-09) ────────────────────────────────────────────────────────
 // Aniq kalkulyator — `../pricingCalculator` (backend `price-calculator.ts` nusxasi). Parametrlar: global → kategoriya
 // qatlami → mahsulot (yetkazish rejimi). Taklif maydonlari (modes, market, maxAffiliateFee) — fe-13 hujjati.
-export const TARIFF = { centerBase: 40_000, baseWeightGrams: 3_000, perExtraKg: 4_000, addressExtra: 20_000 };
+/** Amaldagi Elchi tarifi — FE-14 sozlamasi bilan o'zgaradi (kuchga kirgan qator). */
+export const TARIFF = LIVE_TARIFF;
 
 /** Kategoriya qatlami (null — globaldan). */
 export type MockPolicyLayer = Partial<Record<keyof Schemas['PricePolicyDto'], unknown>>;
 
 /** Mahsulot parametrlari: global sozlama, kategoriya qatlami, mahsulotdagi yetkazish rejimi. */
 export function mockPricingParams(product: Pick<MockAdminProduct, 'deliveryMode' | 'deliveryModeSource'>, layer: MockPolicyLayer = {}): PricingParams & { deliveryModeSource: PolicySource } {
+  applyDueSettings();
   const merged = { ...GLOBAL_POLICY } as Record<string, unknown>;
   Object.entries(layer).forEach(([key, value]) => {
     if (value !== null && value !== undefined) merged[key] = value;

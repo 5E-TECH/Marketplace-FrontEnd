@@ -40,6 +40,8 @@ export function QueueColumn({ bookings, callbacks, max, activeId, queue, stats, 
   const todayCallbacks = callbacks.filter((lead) => lead.callbackAt && tashkentDate(Date.parse(lead.callbackAt)) === today);
   const total = queue ? queue.newLeads + queue.dueCallbacks : null;
   const full = bookings.length >= max;
+  // Taklif (fe-29 §5): saytdagi savatdan bir nechta mahsulot — «Sayt · 2 ta mahsulot» (operator-lid-kartasi 12).
+  const productLabel = (lead: OperatorLead) => (lead.source === 'SITE' && lead.itemsCount && lead.itemsCount > 1 ? t('opm.siteItems', { count: lead.itemsCount }) : lead.productName);
 
   return (
     <section className={`${styles.panel} ${styles.queue}`} aria-label={t('opw.queueLabel')}>
@@ -95,7 +97,7 @@ export function QueueColumn({ bookings, callbacks, max, activeId, queue, stats, 
                 <li key={lead.id}>
                   <button type="button" className={styles.booking} aria-current={active || undefined} onClick={() => onOpen(lead.id)}>
                     <span className={styles.bookingHead}><span>{lead.customerName}</span><span>{leadNumber(lead.id)}</span></span>
-                    <span className={styles.bookingProduct}>{lead.productName}</span>
+                    <span className={styles.bookingProduct}>{productLabel(lead)}</span>
                     <span className={styles.bookingFoot}>
                       <Badge tone={urgent ? 'warning' : 'plain'} icon={Timer}>{t('opw.bookedLeft', { time: mmss(left) })}</Badge>
                       {active ? <span className={styles.bookingActive}>{t('opw.active')}</span> : null}
@@ -131,7 +133,7 @@ export function QueueColumn({ bookings, callbacks, max, activeId, queue, stats, 
                         <span>{lead.customerName}</span>
                         <span data-open={open || undefined}>{open ? t('opw.callbackOpen') : lead.lastOutcome ? outcomeLabel(lead.lastOutcome, t) : ''}</span>
                       </span>
-                      <span className={styles.callbackProduct}>{lead.productName}</span>
+                      <span className={styles.callbackProduct}>{productLabel(lead)}</span>
                     </span>
                   </li>
                 );

@@ -1,4 +1,5 @@
 import type { WholesalerAct, WholesalerMoney } from '../../features/wholesalers/model/wholesalerTypes';
+import { mockAccepted, mockMoneyTotals, mockPayout, settlementsOfWholesaler, type MockSettlement } from './wholesalerPayments';
 
 /**
  * Optovik kartasi (FE-25, admin-optovik-karta) — taklif raqamlari: mahsulot bo'yicha sotuv (Elchi'da yo'lda,
@@ -25,16 +26,27 @@ function nextMonday(now = Date.now()): string {
   return day.toISOString();
 }
 
+/**
+ * Admin kartasi (taklif fe-25 §7): pul — optovik kabineti bilan bir manbadan (`wholesalerPayments`: pul harakatlari
+ * va akt-sverkalar), oxirgi akt holati optovik javobi bilan (qabul, e'tiroz — BE-46).
+ */
 export function mockWholesalerMoney(id: string): WholesalerMoney | null {
   if (id !== '7') return null;
+  const totals = mockMoneyTotals(id);
+  const act = settlementsOfWholesaler(id)[0];
+  const actStatus = (item: MockSettlement): NonNullable<WholesalerMoney['lastAct']>['status'] => {
+    if (item.status === 'PAID') return 'PAID';
+    if (item.disputes.some((dispute) => dispute.status === 'OPEN')) return 'DISPUTED';
+    return mockAccepted(item) ? 'ACCEPTED' : 'READY';
+  };
   return {
-    payable: 20_080_000, payableQty: 168, held: 2_420_000, heldQty: 19, paid: 0, written: 22_500_000, writtenQty: 187,
-    formula: [{ quantity: 141, basePrice: 140_000 }, { quantity: 46, basePrice: 60_000 }],
+    payable: totals.payable, payableQty: totals.payableQty, held: totals.held, heldQty: totals.heldQty, paid: totals.paid, written: totals.written, writtenQty: totals.writtenQty,
+    formula: totals.formula,
     nextActAt: nextMonday(),
-    lastAct: {
-      id: '1', code: 'AS-0001', periodFrom: '2027-01-04', periodTo: '2027-01-10', status: 'READY', preparedAt: '2027-01-11T04:00:00.000Z',
-      counted: 0, notCounted: 17_480_000, transfer: 0,
-    },
+    lastAct: act ? {
+      id: act.id, code: act.number, periodFrom: act.periodStart, periodTo: act.periodEnd, status: actStatus(act), preparedAt: act.createdAt,
+      counted: act.totalAmount, notCounted: act.pendingAmount ?? 0, transfer: mockPayout(act),
+    } : null,
   };
 }
 

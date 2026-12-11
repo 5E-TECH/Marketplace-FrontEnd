@@ -1,5 +1,6 @@
 import { CircleCheck } from 'lucide-react';
 import { clock, dayLabel, sum } from '../../features/operator/lib/leadFormat';
+import { isMultiItem, orderLines } from '../../features/operator/lib/orderLines';
 import { shipDay } from '../../features/operator/lib/orderRules';
 import type { TranslationKey } from '../../shared/i18n/translations';
 import { useTranslation } from '../../shared/i18n/useTranslation';
@@ -12,6 +13,7 @@ import { leadNumber } from '../../shared/lib/leadNumber';
 /**
  * «Buyurtma yaratildi» (operator-buyurtma-formasi 20-kadr): «Natija va buyurtma» paneli o'rnida — buyurtma, tovar,
  * summa, manzil, ombor, jo'natish kuni va mijozga SMS. Qiymatlar tasdiq paytidagi server javobidan.
+ * FE-29 (yangi holat, 20-kadr uslubida): ko'p tovarli buyurtma — «Tovar» va «Ombor»da har qator alohida, bitta summa.
  */
 export function OrderDoneCard({ done }: { done: OrderDone }) {
   const { t } = useTranslation();
@@ -20,6 +22,11 @@ export function OrderDoneCard({ done }: { done: OrderDone }) {
   const ship = shipDay(at);
   const left = result.stockAvailable ?? (done.available != null ? done.available - quantity : null);
   const fee = price ? (price.deliveryFee === 0 ? t('opo.free') : formatMoney(price.deliveryFee)) : null;
+  const lines = isMultiItem(card) ? orderLines(card, quantity) : null;
+  const goods = (name: string, qty: number, upsell: boolean) => {
+    const line = t('opo.doneGoodsValue', { name, qty });
+    return upsell ? t('opm.doneUpsell', { line }) : line;
+  };
 
   return (
     <div className={styles.done} data-testid="order-done">
@@ -34,7 +41,11 @@ export function OrderDoneCard({ done }: { done: OrderDone }) {
         <dt>{t('opo.doneOrder')}</dt>
         <dd><span className={styles.doneOrder}><strong>{leadNumber(card.id)}</strong><StatusBadge family="lead" code={result.status} /></span></dd>
         <dt>{t('opo.doneGoods')}</dt>
-        <dd>{t('opo.doneGoodsValue', { name: card.product.name, qty: quantity })}</dd>
+        {lines ? (
+          <dd data-testid="order-done-goods">{lines.map((line) => <span key={line.key} className={styles.doneLine}>{goods(line.name, line.quantity, line.upsell)}</span>)}</dd>
+        ) : (
+          <dd>{t('opo.doneGoodsValue', { name: card.product.name, qty: quantity })}</dd>
+        )}
         {price ? (
           <>
             <dt>{t('opo.doneSum')}</dt>
@@ -48,7 +59,17 @@ export function OrderDoneCard({ done }: { done: OrderDone }) {
           </>
         ) : null}
         <dt>{t('opo.doneStock')}</dt>
-        <dd>{left !== null ? t('opo.doneStockValue', { name: card.product.name, count: left }) : t('opo.doneStockReserved', { name: card.product.name })}</dd>
+        {lines ? (
+          <dd>
+            {lines.map((line) => (
+              <span key={line.key} className={styles.doneLine}>
+                {line.first && left !== null ? t('opo.doneStockValue', { name: line.name, count: left }) : t('opo.doneStockReserved', { name: line.name })}
+              </span>
+            ))}
+          </dd>
+        ) : (
+          <dd>{left !== null ? t('opo.doneStockValue', { name: card.product.name, count: left }) : t('opo.doneStockReserved', { name: card.product.name })}</dd>
+        )}
         <dt>{t('opo.doneShip')}</dt>
         <dd>{t(ship.today ? 'opo.today' : 'opo.tomorrow', { date: dayLabel(`${ship.date}T12:00:00+05:00`) })}</dd>
         <dt>{t('opo.doneCustomer')}</dt>

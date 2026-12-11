@@ -3,7 +3,7 @@ import type { CreativeType, ModerationSummary, OfferContent, ProductListTab } fr
 import { creativesOf } from '../catalog';
 import { db } from '../db';
 import { categorySlug, SLUG_PATTERN } from '../../features/categories/lib/categorySlug';
-import { categoryTree, GLOBAL_POLICY, MOCK_SHOP, mockApprovalCurrent, mockDelivery, mockMarketCheck, mockPricing, TARIFF, type MockAdminProduct, type MockCategory } from '../fixtures/adminProducts';
+import { categoryTree, GLOBAL_POLICY, MOCK_SHOP, mockApprovalCurrent, mockDelivery, mockMarketCheck, mockPricing, type MockAdminProduct, type MockCategory } from '../fixtures/adminProducts';
 import { MOCK_PRODUCT_SALES } from '../fixtures/wholesalerFinance';
 import { API, fail, ok, pageOf } from '../utils';
 import { currentMockUser } from './auth';
@@ -190,11 +190,8 @@ export const adminHandlers = [
     return ok({ id: params.id, deleted: true });
   }),
 
-  // Narx sozlamasi (BE-09): global — to'liq; kategoriya — qatlam (null — globaldan). O'zgartirish — SUPERADMIN.
-  http.get(`${API}/admin/pricing/policy`, ({ request, cookies }) => {
-    const { denied } = guard(request, cookies);
-    return denied ?? ok({ scope: 'GLOBAL', scopeId: null, ...GLOBAL_POLICY, updatedBy: 'U-0008', updatedAt: '2026-11-01T05:00:00.000Z' });
-  }),
+  // Narx sozlamasi (BE-09): kategoriya — qatlam (null — globaldan). Global sozlama va Elchi tariflari — FE-14
+  // `platformSettings` handlerida (o'zgaradi, rejalashtiriladi). O'zgartirish — SUPERADMIN.
   http.get(`${API}/admin/pricing/policy/categories/:id`, ({ request, cookies, params }) => {
     const { denied } = guard(request, cookies);
     if (denied) return denied;
@@ -218,12 +215,6 @@ export const adminHandlers = [
     });
     return ok({ scope: 'CATEGORY', scopeId: id, ...after });
   }),
-  // Elchi tariflari (NRX-7): tarix, eng yangisi birinchi. Moliya ham o'qiydi — taklif fe-19 §7 (sverka tarif izohi).
-  http.get(`${API}/admin/pricing/elchi-tariffs`, ({ request, cookies }) => {
-    const { denied } = guard(request, cookies, [...ADMIN_ROLES, 'FINANCE']);
-    return denied ?? ok([{ id: '1', ...TARIFF, effectiveFrom: '2026-11-01T00:00:00.000+05:00', isDeleted: false }]);
-  }),
-
   http.get(`${API}/admin/moderation/summary`, ({ request, cookies }) => {
     const { denied } = guard(request, cookies);
     return denied ?? ok(summary());

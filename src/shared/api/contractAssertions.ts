@@ -22,6 +22,18 @@ import type { Category } from '../../features/categories/model/categoryTypes';
 import type { AuthUser, UpdateAuthProfilePayload } from '../../features/auth/model/authTypes';
 import type { ElchiCheckItem, RemittanceDay, RemittanceItem } from '../../features/financeReconciliation/model/reconciliationTypes';
 import type { ApiKey, IntegrationStream, JournalRow } from '../../features/affiliateIntegrations/model/integrationTypes';
+import type { ElchiTariffInput, FinanceSettingUpdate, PolicyUpdate, SettingState, SettingValue } from '../../features/platformSettings/model/platformSettingsTypes';
+import type { Withdrawal as FinanceWithdrawal, WithdrawalApproval, WithdrawalProposed } from '../../features/financeWithdrawals/model/withdrawalTypes';
+import type {
+  SelfEmployedApplication,
+  SelfEmployedApplicationProposed,
+  SelfEmployedDetail,
+  SelfEmployedDetailProposed,
+} from '../../features/selfEmployedReview/model/selfEmployedTypes';
+import type { LeadItem, LeadUpsellOffer } from '../../features/operator/model/operatorTypes';
+import type { PayoutCard, PayoutCardInfo, PayoutCardSession, SellerBalance, Withdrawal, WithdrawalPage } from '../../features/sellerFinance/model/sellerFinanceTypes';
+import type { AppNotification, NotificationsPage } from '../../features/notifications/model/notificationTypes';
+import type { GradeInput, ReturnInspection } from '../../features/returns/model/returnTypes';
 
 type Schemas = components['schemas'];
 
@@ -83,6 +95,19 @@ type PostbackOnlyMissing = JournalDerived | 'lastError' | 'value';
 type ApiKeyProposed = 'name' | 'last4' | 'throttledToday' | 'lastThrottledAt';
 type IntegrationStreamProposed = 'postbackSecretSetAt' | 'capiTokenSetAt';
 
+/**
+ * FE-20 taklifi (docs/api-taklif/fe-20-moliya-yechish.md, §2, §6): pul yechish so'rovidagi sotuvchi ismi, JShShIR
+ * maqomi, mavjud balans, karta, «To‘landi» va rad etgan xodim; JShShIR arizasidagi tekshiruvchi ismi va mavjud pul —
+ * kelmasa ism JShShIR ro'yxatidan yoki «Sotuvchi #42», qolgani «—».
+ */
+type WithdrawalApprovalProposed = 'approvedByName' | 'approvedByRole';
+
+/**
+ * FE-18 taklifi (docs/api-taklif/fe-18-ombor-qaytganlar.md, §3.1): saralash natijasida brak akti raqami va saralagan
+ * omborchi ismi — kelmasa `BA-<ID>` va joriy foydalanuvchi.
+ */
+type ReturnInspectionProposed = 'defectAct' | 'inspectedByName';
+
 // prettier-ignore
 type _Category  = Check<ExpectNoDrift<Category,       Schemas['CategoryTreeDto'], CategoryDerived>>;
 // prettier-ignore
@@ -104,6 +129,60 @@ type _CapiRow = Check<ExpectNoDrift<JournalRow, Schemas['AffiliateCapiDeliveryDt
 type _ApiKey = Check<ExpectNoDrift<ApiKey, Schemas['AffiliateApiKeyDto'], ApiKeyProposed>>;
 // prettier-ignore
 type _IntegrationStream = Check<ExpectNoDrift<IntegrationStream, Schemas['AffiliateStreamDto'], IntegrationStreamProposed>>;
+// Moliya ro'yxatidagi so'rov (FE-20) — sotuvchi `Withdrawal` (FE-07) bilan bir DTO, nomi to'qnashmasin.
+// prettier-ignore
+type _FinanceWithdrawal = Check<ExpectNoDrift<FinanceWithdrawal, Schemas['WithdrawalDto'], WithdrawalProposed>>;
+// prettier-ignore
+type _WithdrawalApproval = Check<ExpectNoDrift<WithdrawalApproval, Schemas['WithdrawalApprovalDto'], WithdrawalApprovalProposed>>;
+// prettier-ignore
+type _SelfEmployedApplication = Check<ExpectNoDrift<SelfEmployedApplication, Schemas['SelfEmployedApplicationDto'], SelfEmployedApplicationProposed>>;
+// prettier-ignore
+type _SelfEmployedDetail = Check<ExpectNoDrift<SelfEmployedDetail, Schemas['SelfEmployedDetailDto'], SelfEmployedDetailProposed>>;
+// FE-29 taklifi (docs/api-taklif/fe-29-kop-tovarli-buyurtma.md §3, §4): qator og'irligi va qoldig'i, juftlik toifasi.
+// prettier-ignore
+type _LeadItem = Check<ExpectNoDrift<LeadItem, Schemas['LeadCardItemDto'], 'weightGrams' | 'available'>>;
+// prettier-ignore
+type _LeadUpsellOffer = Check<ExpectNoDrift<LeadUpsellOffer, Schemas['LeadUpsellOfferDto'], 'category'>>;
+// FE-07: sotuvchi balansi, pul yechish so'rovlari (BE-23) va to'lov kartasi (BE-32).
+// prettier-ignore
+type _SellerBalance = Check<ExpectNoDrift<SellerBalance, Schemas['AffiliateBalanceDto']>>;
+// prettier-ignore
+type _Withdrawal = Check<ExpectNoDrift<Withdrawal, Schemas['WithdrawalDto']>>;
+// prettier-ignore
+type _WithdrawalPage = Check<ExpectNoDrift<WithdrawalPage, Schemas['WithdrawalPageDto']>>;
+// prettier-ignore
+type _PayoutCardInfo = Check<ExpectNoDrift<PayoutCardInfo, Schemas['PayoutCardInfoDto']>>;
+// prettier-ignore
+type _PayoutCard = Check<ExpectNoDrift<PayoutCard, Schemas['PayoutCardDto']>>;
+// prettier-ignore
+type _PayoutCardSession = Check<ExpectNoDrift<PayoutCardSession, Schemas['PayoutCardSessionDto']>>;
+// FE-30 (BE-47): kabinet xabari va sahifasi. `data` ichidagi taklif maydonlari (fe-30 §1–§3) — DTO da `Record`.
+// prettier-ignore
+type _Notification = Check<ExpectNoDrift<AppNotification, Schemas['NotificationDto']>>;
+// prettier-ignore
+type _NotificationsPage = Check<ExpectNoDrift<NotificationsPage, Schemas['NotificationsPageDto']>>;
+// So'rov tanasi: `orderId` — yo'l parametri (`/warehouse/returns/{orderId}/grade`), tanada yuborilmaydi.
+// prettier-ignore
+type _GradeReturn = Check<ExpectNoDrift<GradeInput, Schemas['GradeReturnDto'], 'orderId'>>;
+// prettier-ignore
+type _ReturnInspection = Check<ExpectNoDrift<ReturnInspection, Schemas['ReturnInspectionDto'], ReturnInspectionProposed>>;
+
+/**
+ * FE-14 taklifi (docs/api-taklif/fe-14-sozlamalar.md): narx sozlamasini kelajak vaqtga saqlash (`effectiveFrom`, §1);
+ * sozlama qiymatida ism, izoh va kiritilgan vaqt (§4) — kelmasa tarix audit jurnalidan olinadi.
+ */
+type PolicyUpdateProposed = 'effectiveFrom';
+type SettingValueProposed = 'changedByName' | 'comment' | 'createdAt';
+// prettier-ignore
+type _PolicyUpdate = Check<ExpectNoDrift<PolicyUpdate, Schemas['PricePolicyDto'], PolicyUpdateProposed>>;
+// prettier-ignore
+type _ElchiTariffInput = Check<ExpectNoDrift<ElchiTariffInput, Schemas['ElchiTariffDto']>>;
+// prettier-ignore
+type _FinanceSettingUpdate = Check<ExpectNoDrift<FinanceSettingUpdate, Schemas['UpdateFinanceSettingDto']>>;
+// prettier-ignore
+type _SettingValue = Check<ExpectNoDrift<SettingValue, Schemas['FinanceSettingValueDto'], SettingValueProposed>>;
+// prettier-ignore
+type _SettingState = Check<ExpectNoDrift<SettingState, Schemas['FinanceSettingStateDto']>>;
 
 /**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
@@ -121,4 +200,25 @@ export type ContractGuarded = [
   _CapiRow,
   _ApiKey,
   _IntegrationStream,
+  _PolicyUpdate,
+  _ElchiTariffInput,
+  _FinanceSettingUpdate,
+  _SettingValue,
+  _SettingState,
+  _FinanceWithdrawal,
+  _WithdrawalApproval,
+  _SelfEmployedApplication,
+  _SelfEmployedDetail,
+  _LeadItem,
+  _LeadUpsellOffer,
+  _SellerBalance,
+  _Withdrawal,
+  _WithdrawalPage,
+  _PayoutCardInfo,
+  _PayoutCard,
+  _PayoutCardSession,
+  _Notification,
+  _NotificationsPage,
+  _GradeReturn,
+  _ReturnInspection,
 ];

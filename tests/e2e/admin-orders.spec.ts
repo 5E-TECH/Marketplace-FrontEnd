@@ -3,9 +3,9 @@ import { openStaffLogin } from './support/auth';
 import { installMockApi } from './support/mockApi';
 
 /**
- * FE-26: «Buyurtmalar» (admin-buyurtmalar). Mock (src/mocks/orderStore.ts): 22 ta buyurtma — Tasdiqlandi 5 (L-1266 Murod,
+ * FE-26: «Buyurtmalar» (admin-buyurtmalar). Mock (src/mocks/orderStore.ts): 31 ta buyurtma — Tasdiqlandi 5 (L-1266 Murod,
  * L-1245, L-1250, L-1240, L-1210), Yig'ilmoqda 1, Qadoqlandi 3 (L-1235 Zarina, L-1222 Madina — T-0231 aktida, L-1209),
- * Yo'lda 2 (L-0964, L-1190), qaytish guruhi 5. Hammasi «Sotuvchi sahifasi» manbasidan.
+ * Yo'lda 2 (L-0964, L-1190), qaytish guruhi 13 (FE-18 qaytganlari bilan). Hammasi «Sotuvchi sahifasi» manbasidan.
  */
 test.use({ viewport: { width: 1440, height: 1000 } });
 
@@ -33,14 +33,14 @@ test('bo‘limlar, holat guruhlari, jadval, sahifalash va izoh', async ({ page }
   await openOrders(page);
   await expect(page.getByRole('status').filter({ hasText: 'Har 60 soniyada yangilanadi' })).toBeVisible();
   await expect(section(page, 'Buyurtmalar')).toHaveAttribute('aria-selected', 'true');
-  await expect(section(page, 'Buyurtmalar')).toContainText('22');
-  await expect(section(page, 'Rad va qaytarishlar')).toContainText('5');
+  await expect(section(page, 'Buyurtmalar')).toContainText('31');
+  await expect(section(page, 'Rad va qaytarishlar')).toContainText('13');
   await expect(tab(page, 'Hammasi')).toHaveAttribute('aria-selected', 'true');
   await expect(tab(page, 'Tasdiqlandi')).toContainText('5');
   await expect(tab(page, 'Muammoli')).toBeDisabled();
   await expect(page.getByRole('columnheader', { name: 'Holat · o‘zgardi' })).toHaveAttribute('aria-sort', 'descending');
   await expect(rows(page)).toHaveCount(10);
-  await expect(page.getByText('/ 22 ta buyurtma')).toBeVisible();
+  await expect(page.getByText('/ 31 ta buyurtma')).toBeVisible();
   await expect(page.getByText(/Elchi’da va keyingi holatlarni Elchi webhooki va moliya beradi/)).toBeVisible();
 
   await tab(page, 'Qadoqlandi').click();
@@ -63,7 +63,7 @@ test('qidiruv (lid, telefon, trek), filtrlar URL da, bo‘sh qator va bo‘lim s
 
   await page.goto('/admin/orders?source=SITE');
   await expect(page.getByTestId('orders-empty')).toContainText('Bu filtrlar bo‘yicha buyurtma topilmadi');
-  await expect(section(page, 'Buyurtmalar')).toContainText('22');
+  await expect(section(page, 'Buyurtmalar')).toContainText('31');
   await page.getByTestId('orders-empty').getByRole('button', { name: 'Filtrlarni tozalash' }).click();
   await expect(rows(page)).toHaveCount(10);
   await expect(page).not.toHaveURL(/source=/);
@@ -174,7 +174,7 @@ test.describe('telefon', () => {
   test('kartalar, «Yana 10 ta buyurtma», «Filtrlar» varag‘i va chiplar', async ({ page }) => {
     await openOrders(page);
     await expect(rows(page)).toHaveCount(10);
-    await expect(page.getByText('10 / 22 ta buyurtma ko‘rsatildi')).toBeVisible();
+    await expect(page.getByText('10 / 31 ta buyurtma ko‘rsatildi')).toBeVisible();
     await page.getByRole('button', { name: 'Yana 10 ta buyurtma' }).click();
     await expect(rows(page)).toHaveCount(20);
     await page.getByRole('button', { name: 'Filtrlar' }).click();

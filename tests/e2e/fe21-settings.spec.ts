@@ -35,8 +35,8 @@ const card = (page: Page) => page.getByTestId('fraud-settings');
 
 test('superadmin: ko‘rish → tahrir → xato → darhol saqlash, tarix', async ({ page }) => {
   await signIn(page);
-  await page.goto('/admin/settings');
-  await expect(page).toHaveURL(/\/admin\/settings$/);
+  await page.goto('/admin/settings/fraud');
+  await expect(page).toHaveURL(/\/admin\/settings\/fraud$/);
 
   const nav = page.getByTestId('settings-nav');
   await expect(nav.getByRole('link', { name: /Firibgarlik qoidalari/ })).toHaveAttribute('aria-current', 'page');
@@ -149,7 +149,7 @@ test('superadmin: belgilangan vaqtga rejalashtirish → rejalashtirilgan blok �
 test('saqlash xatosi: oyna ochiq qoladi, kiritilgani joyida', async ({ page, context }) => {
   await scenario(context, 'saveError');
   await signIn(page);
-  await page.goto('/admin/settings');
+  await page.goto('/admin/settings/fraud');
   await card(page).getByRole('button', { name: 'O‘zgartirish' }).click();
   await page.getByLabel('Hisob boshlanadi').fill('60');
   await page.getByTestId('fraud-save').click();
@@ -168,7 +168,7 @@ test('saqlash xatosi: oyna ochiq qoladi, kiritilgani joyida', async ({ page, con
 test('admin: faqat ko‘radi — «O‘zgartirish» va bekor qilish yo‘q, tarix ochiladi', async ({ page, context }) => {
   await scenario(context, 'scheduled');
   await signIn(page, '900000007');
-  await page.goto('/admin/settings');
+  await page.goto('/admin/settings/fraud');
   await expect(page.getByTestId('fraud-read-only')).toHaveText('Faqat superadmin o‘zgartiradi');
   await expect(card(page).getByRole('button', { name: 'O‘zgartirish' })).toHaveCount(0);
   const block = page.getByTestId('fraud-scheduled');
@@ -183,13 +183,13 @@ test('admin: faqat ko‘radi — «O‘zgartirish» va bekor qilish yo‘q, tari
 test('yuklanish, xato va «Qayta urinish»; API yo‘q (404) — kod qiymatlari faqat o‘qish uchun', async ({ page, context }) => {
   await signIn(page);
   await scenario(context, 'slow');
-  await page.goto('/admin/settings');
+  await page.goto('/admin/settings/fraud');
   await expect(card(page).getByRole('status').filter({ hasText: 'Qoidalar yuklanmoqda…' })).toBeVisible();
   await expect(row(page, 'quality_min_leads')).toContainText('Hisob boshlanadi');
   await expect(card(page).getByRole('button', { name: 'O‘zgartirish' })).toHaveCount(0);
 
   await scenario(context, 'error');
-  await page.goto('/admin/settings');
+  await page.goto('/admin/settings/fraud');
   const error = page.getByTestId('fraud-load-error');
   await expect(error).toContainText('Sozlamani yuklab bo‘lmadi', { timeout: 15_000 });
   await expect(error).toContainText('Tizim javob bermadi. Qoidalar o‘zgarmagan — faqat sahifa ochilmadi. Xato raqami: mock-');
@@ -199,7 +199,7 @@ test('yuklanish, xato va «Qayta urinish»; API yo‘q (404) — kod qiymatlari 
   await expect(row(page, 'quality_min_leads')).toContainText('50 lid');
 
   await scenario(context, 'missing');
-  await page.goto('/admin/settings');
+  await page.goto('/admin/settings/fraud');
   await expect(row(page, 'quality_min_valid_percent')).toContainText('60 %');
   await expect(row(page, 'blacklist_rejections')).toContainText('2 marta');
   await expect(row(page, 'fee_hold_max_days')).toContainText('—');
@@ -210,14 +210,15 @@ test('yuklanish, xato va «Qayta urinish»; API yo‘q (404) — kod qiymatlari 
 
 test('bo‘limlar: boshqa bo‘lim — «Bo‘lim tayyorlanmoqda», noma’lum bo‘lim — sozlamalar boshiga', async ({ page }) => {
   await signIn(page);
-  await page.goto('/admin/settings');
+  await page.goto('/admin/settings/fraud');
   await page.getByTestId('settings-nav').getByRole('link', { name: /Telefoniya/ }).click();
   await expect(page).toHaveURL(/\/admin\/settings\/telephony$/);
   await expect(page.getByTestId('placeholder-page')).toBeVisible();
   await expect(page.getByTestId('settings-nav').getByRole('link', { name: /Telefoniya/ })).toHaveAttribute('aria-current', 'page');
   await page.goto('/admin/settings/nomalum');
   await expect(page).toHaveURL(/\/admin\/settings$/);
-  await expect(page.getByTestId('fraud-settings')).toBeVisible();
+  // FE-14: sozlamalar boshi — «Narx kalkulyatori».
+  await expect(page.getByTestId('price-settings')).toBeVisible();
 });
 
 test.describe('planshet 768', () => {
@@ -225,7 +226,7 @@ test.describe('planshet 768', () => {
 
   test('bo‘lim tanlovi: ro‘yxat ochiladi, boshqa bo‘limga o‘tadi; «Bo‘lim haqida»', async ({ page }) => {
     await signIn(page);
-    await page.goto('/admin/settings');
+    await page.goto('/admin/settings/fraud');
     await expect(page.getByTestId('settings-nav')).toHaveCount(0);
     const picker = page.getByTestId('settings-picker');
     await expect(picker).toContainText('Bo‘lim · Lidlar va qo‘ng‘iroqlar');
