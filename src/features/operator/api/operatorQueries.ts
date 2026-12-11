@@ -1,8 +1,12 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { getApiErrorStatus } from '../../../shared/api/apiError';
 import { useLiveQuery } from '../../../shared/api/liveQuery';
 import type { LeadCard, LeadPrice, LeadResultAccepted, LeadResultInput, WhereDeliver } from '../model/operatorTypes';
 import {
+  addLeadItem,
   confirmLeadAddress,
+  declineLeadUpsell,
+  getLeadUpsell,
   getLeadCard,
   getOperatorAttempts,
   getLeadProduct,
@@ -11,10 +15,14 @@ import {
   getOperatorStats,
   getQueueSummary,
   submitLeadResult,
+  quoteLeadItem,
   quoteLeadPrice,
+  removeLeadItem,
   takeNextLead,
+  updateLeadItem,
   updateOperatorState,
   type LeadAddressInput,
+  type LeadItemQuoteInput,
   type OperatorState,
 } from './operatorApi';
 
@@ -24,7 +32,10 @@ export const operatorKeys = {
   leads: ['operator', 'leads'] as const,
   lead: (id: string) => ['operator', 'lead', id] as const,
   product: (id: string) => ['operator', 'lead', id, 'product'] as const,
-  quote: (id: string, quantity: number, whereDeliver: WhereDeliver) => ['operator', 'lead', id, 'quote', quantity, whereDeliver] as const,
+  /** `lines` — ko'p tovarli lid qatorlari (id:son): qator qo'shilsa yoki o'zgarsa summa qayta so'raladi. */
+  quote: (id: string, quantity: number, whereDeliver: WhereDeliver, lines = '') => ['operator', 'lead', id, 'quote', quantity, whereDeliver, lines] as const,
+  upsell: (id: string) => ['operator', 'lead', id, 'upsell'] as const,
+  itemQuote: (id: string, input: LeadItemQuoteInput, lines: string) => ['operator', 'lead', id, 'item-quote', input.productId, input.quantity, input.leadQuantity, input.whereDeliver, lines] as const,
   queue: ['operator', 'queue-summary'] as const,
   stats: (from: string, to: string) => ['operator', 'stats', from, to] as const,
   attempts: (from: string, to: string) => ['operator', 'attempts', from, to] as const,
@@ -53,9 +64,9 @@ export function useOperatorAttemptsQuery(from: string, to: string) {
  * Buyurtma formasi: miqdor yoki yetkazish o'zgarsa — server summasi (BE-09). Xato avtomatik qaytarilmaydi:
  * operator «Qayta hisoblash» ni bosadi; yangi summa kelguncha oldingisi xira ko'rinadi, tasdiqlash yopiq.
  */
-export function useLeadQuoteQuery(id: string, quantity: number, whereDeliver: WhereDeliver, enabled: boolean, initial: LeadPrice | null) {
+export function useLeadQuoteQuery(id: string, quantity: number, whereDeliver: WhereDeliver, enabled: boolean, initial: LeadPrice | null, lines = '') {
   return useQuery({
-    queryKey: operatorKeys.quote(id, quantity, whereDeliver),
+    queryKey: operatorKeys.quote(id, quantity, whereDeliver, lines),
     queryFn: ({ signal }) => quoteLeadPrice(id, quantity, whereDeliver, signal),
     enabled,
     retry: false,
@@ -184,5 +195,87 @@ export function useConfirmOrderMutation() {
       void queryClient.invalidateQueries({ queryKey: ['operator', 'stats'] });
       void queryClient.invalidateQueries({ queryKey: ['operator', 'attempts'] });
     },
+  });
+}
+
+// ── FE-29: ko'p tovarli buyurtma va qo'shimcha taklif (BE-34, BE-45) ──
+
+/** Taklif endpointi backendda hali yo'q (404/405) — ekran o'sha qismni ko'rsatmaydi yoki sababi bilan yopadi. */
+export const isMissingEndpoint = (error: unknown) => {
+  const status = getApiErrorStatus(error);
+  return status === 404 || status === 405;
+};
+
+/**
+ * Qo'shimcha taklif (BE-45). 12-qoida oynasi yoqilgan bo'lsa daqiqada bir yangilanadi — 18:00 o'tganda blok o'zi
+ * yopiladi. Xato avtomatik qaytarilmaydi.
+ */
+export function useLeadUpsellQuery(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: operatorKeys.upsell(id),
+    queryFn: ({ signal }) => getLeadUpsell(id, signal),
+    enabled,
+    retry: false,
+    refetchInterval: (query) => (query.state.data?.window ? 60_000 : false),
+  });
+}
+
+/**
+ * Taklif (fe-29 §1): oynadagi «Buyurtma qayta hisoblanadi» — qo'shimcha tovar bilan posilka summasi (lid
+ * o'zgarmaydi). Yangi summa kelguncha oldingisi ko'rinadi; xato avtomatik qaytarilmaydi.
+ */
+export function useLeadItemQuoteQuery(id: string, input: LeadItemQuoteInput, lines: string, enabled: boolean) {
+  return useQuery({
+    queryKey: operatorKeys.itemQuote(id, input, lines),
+    queryFn: ({ signal }) => quoteLeadItem(id, input, signal),
+    enabled,
+    retry: false,
+    staleTime: 30_000,
+    placeholderData: (previous) => previous,
+  });
+}
+
+/**
+ * Qator amallari: javob — yangilangan karta, darhol keshga (forma qatorlari va summa shundan); taklif qayta
+ * so'raladi (`IN_LEAD`, qo'shilgan qatorlar). Hook darajasida — oyna yopilsa ham karta yangilanadi.
+ */
+function useLeadItemsUpdate(id: string) {
+  const queryClient = useQueryClient();
+  return (card: LeadCard) => {
+    queryClient.setQueryData(operatorKeys.lead(id), card);
+    void queryClient.invalidateQueries({ queryKey: operatorKeys.upsell(id) });
+  };
+}
+
+export function useAddLeadItemMutation(id: string) {
+  const update = useLeadItemsUpdate(id);
+  return useMutation({
+    mutationFn: ({ productId, quantity }: { productId: string; quantity: number }) => addLeadItem(id, { productId, quantity }),
+    onSuccess: update,
+  });
+}
+
+export function useRemoveLeadItemMutation(id: string) {
+  const update = useLeadItemsUpdate(id);
+  return useMutation({
+    mutationFn: (itemId: string) => removeLeadItem(id, itemId),
+    onSuccess: update,
+  });
+}
+
+/** Taklif (fe-29 §2): birinchidan boshqa qator soni. */
+export function useUpdateLeadItemMutation(id: string) {
+  const update = useLeadItemsUpdate(id);
+  return useMutation({
+    mutationFn: ({ itemId, quantity }: { itemId: string; quantity: number }) => updateLeadItem(id, itemId, quantity),
+    onSuccess: update,
+  });
+}
+
+export function useDeclineUpsellMutation(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => declineLeadUpsell(id),
+    onSuccess: (upsell) => queryClient.setQueryData(operatorKeys.upsell(id), upsell),
   });
 }

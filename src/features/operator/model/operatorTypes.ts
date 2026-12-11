@@ -36,11 +36,31 @@ export type LeadHistoryEntry = Schemas['LeadHistoryEntryDto'];
  * yozuvini tinglaydi (TEL-7). Kelmasa — `operatorName` joriy foydalanuvchining qisqa ismi bilan solishtiriladi.
  */
 export type LeadAttempt = Schemas['LeadAttemptDto'] & { operatorId?: string | null };
-export type LeadCard = Omit<Schemas['LeadCardDto'], 'price' | 'history' | 'attempts'> & {
+
+/**
+ * Lid qatori (BE-34: saytdagi savatdan; BE-45: operator qo'shgan qo'shimcha tovar — `upsell`). Ko'p tovarli lidda
+ * birinchi qator — lidning o'z tovari, uning sonini operator formada o'zgartiradi (`quote`/`result` `quantity`).
+ * Taklif (docs/api-taklif/fe-29-kop-tovarli-buyurtma.md §3): `weightGrams` — bir dona og'irligi, `available` — omborda
+ * sotuvga bor dona; kelmasa qatorda «Og'irlik» va «Omborda mavjud» ko'rinmaydi.
+ */
+export type LeadItem = Schemas['LeadCardItemDto'] & { weightGrams?: number | null; available?: number | null };
+
+export type LeadCard = Omit<Schemas['LeadCardDto'], 'price' | 'history' | 'attempts' | 'items'> & {
   price: LeadPrice | null;
   history: LeadHistoryEntry[];
   attempts: LeadAttempt[];
+  /** Bitta tovarli lidda bo'sh; ko'p tovarda `price` — butun posilka (yetkazish bir marta, og'irliklar yig'indisi). */
+  items: LeadItem[];
 };
+
+/**
+ * Qo'shimcha taklif juftligi (BE-45, `GET /operator/leads/{id}/upsell`). `price` — tasdiqlangan narx (ustamasiz).
+ * Taklif (fe-29 §4): `category` — oynadagi «Uy-ro‘zg‘or» izohi; kelmasa ko'rinmaydi.
+ */
+export type LeadUpsellOffer = Schemas['LeadUpsellOfferDto'] & { category?: string | null };
+export type LeadUpsellReason = NonNullable<LeadUpsellOffer['unavailableReason']>;
+/** `window` — 12-qoida (yoqilgan bo'lsa), `declinedAt` — shu bronda «Mijoz olmadi». */
+export type LeadUpsell = Omit<Schemas['LeadUpsellDto'], 'pair'> & { pair: LeadUpsellOffer | null };
 export type LeadAddress = NonNullable<LeadCard['address']>;
 export type LeadStatus = LeadCard['status'];
 export type LeadOutcome = Schemas['SubmitLeadResultDto']['outcome'];
@@ -59,6 +79,9 @@ export type OperatorLeadListItem = Schemas['OperatorLeadListItemDto'] & {
   lastOutcome?: LeadOutcome | null;
   lastComment?: string | null;
   lastAttemptAt?: string | null;
+  /** Taklif (fe-29 §5): saytdagi savatdan kelgan lid — bron kartasida «Sayt · 2 ta mahsulot». Kelmasa — tovar nomi. */
+  source?: LeadCard['source'] | null;
+  itemsCount?: number | null;
 };
 
 /**

@@ -2,6 +2,7 @@ import type { Language } from '../../features/preferences/model/preferencesSlice
 import { adminTranslations } from './adminTranslations';
 import { adminPriceTranslations } from './adminPriceTranslations';
 import { operatorOrderTranslations } from './operatorOrderTranslations';
+import { operatorMultiTranslations } from './operatorMultiTranslations';
 import { softphoneTranslations } from './softphoneTranslations';
 import { adminLeadsTranslations } from './adminLeadsTranslations';
 import { ordersTranslations } from './ordersTranslations';
@@ -95,6 +96,7 @@ export const translations = {
     ...adminProductsTranslations.uz,
     ...adminPriceTranslations.uz,
     ...operatorOrderTranslations.uz,
+    ...operatorMultiTranslations.uz,
     ...softphoneTranslations.uz,
     ...adminLeadsTranslations.uz,
     ...ordersTranslations.uz,
@@ -173,6 +175,7 @@ export const translations = {
     ...adminProductsTranslations.ru,
     ...adminPriceTranslations.ru,
     ...operatorOrderTranslations.ru,
+    ...operatorMultiTranslations.ru,
     ...softphoneTranslations.ru,
     ...adminLeadsTranslations.ru,
     ...ordersTranslations.ru,
@@ -251,6 +254,7 @@ export const translations = {
     ...adminProductsTranslations.en,
     ...adminPriceTranslations.en,
     ...operatorOrderTranslations.en,
+    ...operatorMultiTranslations.en,
     ...softphoneTranslations.en,
     ...adminLeadsTranslations.en,
     ...ordersTranslations.en,

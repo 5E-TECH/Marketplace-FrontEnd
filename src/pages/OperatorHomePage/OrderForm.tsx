@@ -4,13 +4,15 @@ import { useRegionTree } from '../../features/address/api/regionsQueries';
 import type { AddressField, AddressValue } from '../../features/address/lib/addressValue';
 import { AddressFields } from '../../features/address/ui/AddressFields';
 import { dayLabel, sum } from '../../features/operator/lib/leadFormat';
+import type { OrderLine } from '../../features/operator/lib/orderLines';
 import { kgLabel, shipDay } from '../../features/operator/lib/orderRules';
-import type { LeadCard, LeadPrice, LeadProductInfo, WhereDeliver } from '../../features/operator/model/operatorTypes';
+import type { LeadCard, LeadPrice, LeadProductInfo, LeadUpsell, WhereDeliver } from '../../features/operator/model/operatorTypes';
 import { rich } from '../../shared/i18n/richText';
 import type { TranslationKey } from '../../shared/i18n/translations';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { formatMoney } from '../../shared/ui/MoneyText/formatMoney';
 import styles from './OrderForm.module.css';
+import { LineCard, ParcelWeightNote, UpsellGroup } from './OrderLines';
 
 export interface OrderDraft {
   address: AddressValue;
@@ -44,6 +46,20 @@ interface OrderFormProps {
   now: number;
   busy: boolean;
   onChange: (patch: Partial<OrderDraft>) => void;
+  /**
+   * FE-29: buyurtma qatorlari (bitta tovarli lidda — bitta). Ko'p tovarli lidda (saytdagi savat, qo'shimcha tovar)
+   * har qator alohida karta, og'irlik izohi — butun posilka.
+   */
+  lines?: readonly OrderLine[];
+  /** «Qo'shimcha taklif» bloki (holati bo'yicha); `null` — ko'rsatilmaydi (endpoint yo'q yoki taklif yopiq). */
+  upsellBlock?: ReactNode;
+  upsellWindow?: LeadUpsell['window'];
+  /** Qator amali (qo'shish, olib tashlash, son) serverda — qatorlar kutadi. */
+  linesBusy?: boolean;
+  /** Birinchidan boshqa qator sonini server hali o'zgartirmaydi (taklif §2 yo'q). */
+  linesLocked?: boolean;
+  onLineQuantity?: (line: OrderLine, quantity: number) => void;
+  onRemoveLine?: (line: OrderLine) => void;
 }
 
 const OTHER: Record<WhereDeliver, WhereDeliver> = { CENTER: 'ADDRESS', ADDRESS: 'CENTER' };
@@ -51,9 +67,10 @@ const MAX_QUANTITY = 1000;
 
 /**
  * «Buyurtma formasi» (operator-buyurtma-formasi, DZ-12): mijoz yozgan manzil — operator o'qib tasdiqlatadi yoki
- * tuzatadi; yetkazish turi, miqdor va og'irlik bo'yicha summa serverdan (BE-09). Upsell — keyin (FE-29).
+ * tuzatadi; yetkazish turi, miqdor va og'irlik bo'yicha summa serverdan (BE-09). FE-29: ko'p tovarli lid — bir nechta
+ * qator, bitta posilka; «Qo'shimcha taklif» bloki (operator-upsell).
  */
-export function OrderForm({ card, draft, original, originalWhere, price, initial, product, errors, alert, showRequired, now, busy, onChange }: OrderFormProps) {
+export function OrderForm({ card, draft, original, originalWhere, price, initial, product, errors, alert, showRequired, now, busy, onChange, lines = [], upsellBlock = null, upsellWindow, linesBusy = false, linesLocked = false, onLineQuantity, onRemoveLine }: OrderFormProps) {
   const { t } = useTranslation();
   const tree = useRegionTree();
   const district = tree.data?.find((item) => item.satoCode === draft.address.regionSoato)?.districts.find((item) => item.satoCode === draft.address.districtSoato);
@@ -64,6 +81,8 @@ export function OrderForm({ card, draft, original, originalWhere, price, initial
     [draft.whereDeliver]: price?.whereDeliver === draft.whereDeliver ? price.deliveryFee : null,
     [OTHER[draft.whereDeliver]]: draft.quantity === 1 ? product?.deliveryFee?.[OTHER[draft.whereDeliver]] ?? null : null,
   };
+  // Ko'p tovarli posilka (BE-45 `parcelPrice`): boshqa yetkazish turi narxi yo'q — faqat izoh, summa pastki qatorda.
+  const parcelHint = lines.length > 1 && !price?.deliveryOptions;
   const changedWhere = originalWhere !== null && draft.whereDeliver !== originalWhere;
   const weightGrams = price?.weightGrams ?? (product?.weightKg != null ? Math.round(product.weightKg * 1000 * draft.quantity) : null);
   const unitPrice = price?.unitPrice ?? product?.salePrice ?? card.product.salePrice;
@@ -140,7 +159,7 @@ export function OrderForm({ card, draft, original, originalWhere, price, initial
           <span className={styles.srOnly} id="order-delivery-type">{t('opo.deliveryType')}</span>
           <p className={styles.hint} id="order-delivery-note">
             {/* Narx noma'lum (summa hisoblanmadi) — faqat tushuntirish, chiziqchalarsiz. */}
-            {options.CENTER == null && options.ADDRESS == null ? t(`opo.deliveryExplain.${draft.whereDeliver}` as TranslationKey) : rich(t(`opo.deliveryLine.${draft.whereDeliver}` as TranslationKey), {
+            {parcelHint || (options.CENTER == null && options.ADDRESS == null) ? t(`opo.deliveryExplain.${draft.whereDeliver}` as TranslationKey) : rich(t(`opo.deliveryLine.${draft.whereDeliver}` as TranslationKey), {
               center: <span className={styles.num}>{fee(options.CENTER)}</span>,
               address: <span className={styles.num}>{fee(options.ADDRESS)}</span>,
             })}
@@ -160,6 +179,20 @@ export function OrderForm({ card, draft, original, originalWhere, price, initial
         ) : null}
       </div>
 
+      {lines.length > 1 ? (
+        <MultiGoods
+          lines={lines}
+          price={price}
+          initial={initial}
+          busy={busy || linesBusy}
+          locked={linesLocked}
+          upsellBlock={upsellBlock}
+          upsellWindow={upsellWindow}
+          onFirst={setQuantity}
+          onLine={(line, value) => onLineQuantity?.(line, value)}
+          onRemove={onRemoveLine}
+        />
+      ) : (
       <div className={styles.section}>
         <h3 className={styles.sectionTitle}>{t('opo.goods')}</h3>
         <div className={styles.item}>
@@ -202,7 +235,9 @@ export function OrderForm({ card, draft, original, originalWhere, price, initial
           ) : null}
         </div>
         <WeightNote price={price} weightGrams={weightGrams} initial={initial} />
+        {upsellBlock ? <UpsellGroup window={upsellWindow}>{upsellBlock}</UpsellGroup> : null}
       </div>
+      )}
 
       <div className={styles.comment}>
         <div className={styles.labelRow}>
@@ -217,6 +252,54 @@ export function OrderForm({ card, draft, original, originalWhere, price, initial
         <Truck aria-hidden />
         <span>{rich(t(ship.today ? 'opo.shipToday' : 'opo.shipTomorrow'), { day: <strong>{t(ship.today ? 'opo.today' : 'opo.tomorrow', { date: dayLabel(`${ship.date}T12:00:00+05:00`) })}</strong> })}</span>
       </p>
+    </div>
+  );
+}
+
+interface MultiGoodsProps {
+  lines: readonly OrderLine[];
+  price: LeadPrice | null;
+  initial: LeadPrice | null;
+  busy: boolean;
+  locked: boolean;
+  upsellBlock: ReactNode;
+  upsellWindow: LeadUpsell['window'] | undefined;
+  onFirst: (quantity: number) => void;
+  onLine: (line: OrderLine, quantity: number) => void;
+  onRemove?: (line: OrderLine) => void;
+}
+
+/**
+ * Ko'p tovarli buyurtma (SAYT-1, OPR-4; operator-upsell.holatlar 2, operator-lid-kartasi 12): lid qatorlari, ostida
+ * «Qo'shimcha taklif» — qo'shilgan tovar (olib tashlash bilan); posilka og'irligi izohi; juftlik hali qo'shilmagan
+ * bo'lsa — taklif bloki. Birinchi qator soni — forma qoralamasi, qolganlari — serverda.
+ */
+function MultiGoods({ lines, price, initial, busy, locked, upsellBlock, upsellWindow, onFirst, onLine, onRemove }: MultiGoodsProps) {
+  const { t } = useTranslation();
+  const base = lines.filter((line) => !line.upsell);
+  const extra = lines.filter((line) => line.upsell);
+  const card = (line: OrderLine) => {
+    const index = lines.indexOf(line);
+    return (
+      <LineCard
+        key={line.key}
+        line={line}
+        inputId={index ? `order-qty-${index}` : 'order-qty'}
+        availableTestId={index ? `order-available-${index}` : 'order-available'}
+        busy={busy}
+        locked={!line.first && locked}
+        onQuantity={(value) => (line.first ? onFirst(value) : onLine(line, value))}
+        onRemove={line.upsell && onRemove ? () => onRemove(line) : undefined}
+      />
+    );
+  };
+  return (
+    <div className={styles.section} data-testid="order-lines">
+      <h3 className={styles.sectionTitle}>{base.length > 1 ? t('opm.goods') : t('opo.goods')}</h3>
+      {base.map(card)}
+      {extra.length ? <UpsellGroup window={upsellWindow}>{extra.map(card)}</UpsellGroup> : null}
+      <ParcelWeightNote lines={lines} price={price} initial={initial} />
+      {!extra.length && upsellBlock ? <UpsellGroup window={upsellWindow}>{upsellBlock}</UpsellGroup> : null}
     </div>
   );
 }
