@@ -1,0 +1,54 @@
+import { Info, Monitor } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { DotLabel } from '../../../shared/ui/Badge/Badge';
+import { DEFAULT_MAX_BOOKINGS, useOperatorLeadsQuery, useOperatorStateQuery } from '../api/operatorQueries';
+import styles from './OperatorPhoneStub.module.css';
+
+interface OperatorPhoneStubProps {
+  /** Holat kartasidagi qo'shimcha qator: «Bugungi qo‘ng‘iroqlar · 38 ta». */
+  extra?: { label: string; value: string } | null;
+  /** Kartaning pastidagi izoh. */
+  note: string;
+  /** Kartalar ostidagi blok (Statistikam — «Bugun» ko'rsatkichlari). */
+  children?: ReactNode;
+  testId?: string;
+}
+
+/**
+ * Telefonda operator sahifalari ochilmaydi (karkas-E 4.7; operator-qongiroqlarim.mobil, operator-statistikam.mobil):
+ * «Ish joyi faqat kompyuterda», admin ruxsati haqida izoh, holat va bronlar (holat telefondan o'zgarmaydi).
+ */
+export function OperatorPhoneStub({ extra, note, children, testId = 'operator-phone' }: OperatorPhoneStubProps) {
+  const { t } = useTranslation();
+  const stateQuery = useOperatorStateQuery();
+  const leads = useOperatorLeadsQuery();
+  const state = stateQuery.data?.state ?? 'OFFLINE';
+  const max = stateQuery.data?.maxBookings ?? DEFAULT_MAX_BOOKINGS;
+  const bookings = (leads.data ?? []).filter((lead) => lead.status === 'BOOKED').length;
+  return (
+    <div className={styles.page} data-testid={testId}>
+      <section className={styles.card} aria-labelledby="operator-phone-only">
+        <span className={styles.icon} aria-hidden><Monitor /></span>
+        <h2 id="operator-phone-only">{t('oqc.phone.title')}</h2>
+        <p>{t('oqc.phone.text')}</p>
+        <div className={styles.permit}>
+          <Info aria-hidden />
+          <p><strong>{t('oqc.phone.permit')}</strong> {t('oqc.phone.permitText')}</p>
+        </div>
+      </section>
+      <section className={styles.state} aria-label={t('opo.phoneStateLabel')}>
+        <div>
+          <span>{t('opo.phoneState')}</span>
+          <DotLabel tone={state === 'ONLINE' ? 'success' : state === 'BREAK' ? 'warning' : 'neutral'}>
+            {t(state === 'ONLINE' ? 'operator.online' : state === 'BREAK' ? 'operator.break' : 'operator.offline')}
+          </DotLabel>
+        </div>
+        <div><span>{t('opo.phoneBookings')}</span><strong>{bookings}/{max}</strong></div>
+        {extra ? <div><span>{extra.label}</span><strong>{extra.value}</strong></div> : null}
+        <p>{note}</p>
+      </section>
+      {children}
+    </div>
+  );
+}

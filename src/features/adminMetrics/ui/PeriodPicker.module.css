@@ -20,6 +20,15 @@
 .pillLabel { flex: none; margin-right: 6px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; }
 .pillValue { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; line-height: 21px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .chevron { position: absolute; top: 11px; right: 14px; width: 16px; height: 16px; color: var(--color-text-secondary); pointer-events: none; }
+/* Filtr qatori varianti (operator-qongiroqlarim): yorliq oldida 📅; faol davr — ko'k pill, o'ngda 30 px «✕». */
+.pill[data-icon] { padding-left: 14px; }
+.icon { flex: none; width: 16px; height: 16px; margin-right: 8px; color: var(--color-text-secondary); }
+.activeWrap { position: relative; display: inline-flex; max-width: 100%; min-width: 0; }
+.pill[data-active] { padding-right: 38px; border-color: var(--color-action); background: var(--color-action-soft); }
+.clear { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin: 0; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--color-action); cursor: pointer; }
+.clear svg { width: 16px; height: 16px; }
+.clear:hover { background: var(--color-surface); }
+.clear:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
 
 /* Oyna: 500 kenglik, chapda tayyor davrlar (160), o'ngda kalendar (280). */
 .dialog {

@@ -4,7 +4,7 @@ import { ChevronDown, CircleX, Flag } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { AdminLeadCard } from '../../../features/adminLeads/model/adminLeadTypes';
 import { useDisputeCallMutation } from '../../../features/supervisor/api/supervisorQueries';
-import { DISPUTE_KINDS, type DisputeKind } from '../../../features/supervisor/model/supervisorTypes';
+import { DISPUTE_KINDS, type CallRecord, type DisputeKind } from '../../../features/supervisor/model/supervisorTypes';
 import { getApiErrorMessage } from '../../../shared/api/apiError';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { tashkentDateTime, tashkentDay } from '../../../shared/lib/tashkentTime';
@@ -21,6 +21,10 @@ interface DisputeDialogProps {
   view: CallView;
   card: AdminLeadCard | null;
   onClose: () => void;
+  /** Admin (admin-yozuvlar.holatlar): «Yopadi» qatori yo'q — nizoni admin o'zi yopadi. */
+  admin?: boolean;
+  /** Belgilangan yozuv (server javobi) — ro'yxat yangilanguncha pleyerda shu ko'rsatiladi. */
+  onSaved?: (call: CallRecord) => void;
 }
 
 /**
@@ -28,7 +32,7 @@ interface DisputeDialogProps {
  * nizo turi va izoh majburiy; belgilangandan keyin — 90 kun o'rniga 1 yil saqlanadi, nizoni faqat admin yopadi.
  * Taklif `POST /supervisor/calls/{id}/dispute` (audit `call.recording.dispute`); 404/405 — serverda hali yo'q.
  */
-export function DisputeDialog({ view, card, onClose }: DisputeDialogProps) {
+export function DisputeDialog({ view, card, onClose, admin = false, onSaved }: DisputeDialogProps) {
   const { t } = useTranslation();
   const { notification } = App.useApp();
   const phone = useMediaQuery('(max-width: 767.98px)');
@@ -58,8 +62,9 @@ export function DisputeDialog({ view, card, onClose }: DisputeDialogProps) {
     if (!kind || !reason.trim() || mutation.isPending) return;
     mutation.mutate({ callId: call.id, kind, reason: reason.trim() }, {
       onSuccess: (saved) => {
+        onSaved?.(saved);
         const kept = saved.keptUntil ? tashkentDay(saved.keptUntil) : newKept;
-        notification.success({ title: t('nrec.d.toast'), description: t('nrec.d.toastText', { lead: view.lead, date: kept }), placement: phone ? 'top' : 'bottomRight', duration: 5 });
+        notification.success({ title: t('nrec.d.toast'), description: t(admin ? 'arec.d.toastText' : 'nrec.d.toastText', { lead: view.lead, date: kept }), placement: phone ? 'top' : 'bottomRight', duration: 5 });
         onClose();
       },
       onError: (error) => {
@@ -146,7 +151,7 @@ export function DisputeDialog({ view, card, onClose }: DisputeDialogProps) {
             </dd>
           </div>
           <div><dt>{t('nrec.d.sees')}</dt><dd>{t('nrec.d.seesValue')}</dd></div>
-          <div><dt>{t('nrec.d.closes')}</dt><dd>{t('nrec.d.closesValue')}</dd></div>
+          {admin ? null : <div><dt>{t('nrec.d.closes')}</dt><dd>{t('nrec.d.closesValue')}</dd></div>}
         </dl>
       </div>
     </Dialog>
