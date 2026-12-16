@@ -36,7 +36,7 @@ export function StorageCard({ phone = false }: { phone?: boolean }) {
         <h2 id="call-storage-title" className={base.cardTitle}>{t('arec.s.title')}</h2>
         {phone ? null : link}
       </div>
-      <dl className={phone ? `${base.facts} ${styles.stack}` : base.facts}>
+      <dl className={`${base.facts} ${phone ? styles.stack : styles.storage}`}>
         {rows.map(([term, value, sub]) => (
           <div key={term}>
             <dt>{term}</dt>

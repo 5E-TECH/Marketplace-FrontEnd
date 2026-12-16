@@ -1,4 +1,4 @@
-import { Info, Monitor } from 'lucide-react';
+import { Monitor, Smartphone } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { DotLabel } from '../../../shared/ui/Badge/Badge';
@@ -33,7 +33,7 @@ export function OperatorPhoneStub({ extra, note, children, testId = 'operator-ph
         <h2 id="operator-phone-only">{t('oqc.phone.title')}</h2>
         <p>{t('oqc.phone.text')}</p>
         <div className={styles.permit}>
-          <Info aria-hidden />
+          <Smartphone aria-hidden />
           <p><strong>{t('oqc.phone.permit')}</strong> {t('oqc.phone.permitText')}</p>
         </div>
       </section>

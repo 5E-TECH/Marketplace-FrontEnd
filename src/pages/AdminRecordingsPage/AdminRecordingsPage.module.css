@@ -14,6 +14,7 @@
 .bones { display: flex; flex-direction: column; gap: 12px; }
 
 /* ── Saqlash va ruxsat (telefon: qatorlar ustun, havola pastda) ── */
+.storage > div > dt { flex-basis: 120px; }
 .stack > div { flex-direction: column; gap: 2px; }
 .stack dt { flex: none; line-height: 18px; }
 .stack dd { font-size: 15px; line-height: 22px; }

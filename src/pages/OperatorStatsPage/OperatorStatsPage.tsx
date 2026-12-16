@@ -246,7 +246,7 @@ function PhoneView() {
   const rows: Array<[string, ReactNode]> = [
     [t('ost.kpi.attempts'), data ? data.attempts : '—'],
     [t('ost.kpi.confirmed'), data ? data.confirmed : '—'],
-    [t('ost.kpi.approveRate'), rate ? (valid === null ? rate : `${rate} (${String(data?.confirmed ?? 0)} / ${String(valid)})`) : '—'],
+    [t('ost.kpi.approveRate'), rate ? (valid === null ? rate : <>{rate} <span className={styles.phoneMuted}>({data?.confirmed ?? 0} / {valid})</span></>) : '—'],
     [t('ost.phone.firstCall'), data?.firstCallMedianMinutes == null ? '—' : `${String(data.firstCallMedianMinutes)} ${t('ost.unit.min')}`],
     [t('ost.kpi.bonus'), data ? `${formatMoney(data.upsellBonus ?? 0)} ${t('ost.unit.sum')}` : `— ${t('ost.unit.sum')}`],
   ];

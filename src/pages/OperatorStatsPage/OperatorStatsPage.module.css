@@ -107,12 +107,13 @@
 .dialogNote { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
 
 /* Telefon: «Bugun» ro'yxati (operator-statistikam.mobil). */
-.phoneToday { display: flex; flex-direction: column; gap: 4px; padding: 16px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
-.phoneToday h2 { margin: 0 0 4px; font-size: 16px; font-weight: 700; line-height: 24px; }
+.phoneToday { display: flex; flex-direction: column; padding: 14px 16px 6px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.phoneToday h2 { margin: 0 0 6px; font-size: 15px; font-weight: 700; line-height: 22px; }
 .phoneToday dl { margin: 0; }
-.phoneToday dl > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; border-top: 1px solid var(--color-border); }
-.phoneToday dt { color: var(--color-text-secondary); font-size: 15px; line-height: 22px; }
-.phoneToday dd { margin: 0; font-size: 15px; font-weight: 600; line-height: 22px; font-variant-numeric: tabular-nums; }
+.phoneToday dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 7px 0; border-top: 1px solid var(--color-border); }
+.phoneToday dt { min-width: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.phoneToday dd { margin: 0; font-size: 14px; font-weight: 600; line-height: 20px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.phoneMuted { color: var(--color-text-secondary); font-weight: 400; }
 
 /* Planshet (operator-statistikam.planshet): KPI 3 ustun, birinchi ustun yopishqoq. */
 @container content (max-width: 919.98px) {
