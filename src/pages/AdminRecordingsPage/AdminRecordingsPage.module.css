@@ -1,0 +1,38 @@
+/* Admin «Qo‘ng‘iroq yozuvlari» (admin-yozuvlar): FE-11 sahifasi ustiga «Yozuv tarixi», «Saqlash va ruxsat» va oynalar. */
+
+.headText { display: flex; flex: 1 1 200px; flex-direction: column; gap: 2px; min-width: 0; }
+.headSub { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+
+/* ── Yozuv tarixi ── */
+.history { margin: -12px 0; padding: 0; list-style: none; min-width: 0; }
+.history > li { display: flex; gap: 24px; min-width: 0; padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+.history > li:last-child { border-bottom: 0; }
+.historyTime { flex: 0 0 36px; color: var(--color-text-secondary); font-size: 13px; line-height: 20px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.historyBody { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+.historyTitle { font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.historySub { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+.bones { display: flex; flex-direction: column; gap: 12px; }
+
+/* ── Saqlash va ruxsat (telefon: qatorlar ustun, havola pastda) ── */
+.storage > div > dt { flex-basis: 120px; }
+.stack > div { flex-direction: column; gap: 2px; }
+.stack dt { flex: none; line-height: 18px; }
+.stack dd { font-size: 15px; line-height: 22px; }
+.footLink { display: flex; margin: 0 -20px -20px; padding: 14px 20px; border-top: 1px solid var(--color-border); }
+.footLink > a { flex: 1 1 auto; justify-content: space-between; }
+
+/* ── Oynalar ── */
+.hint { margin: 6px 0 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.warnNote { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.warnNote > svg { display: block; flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.warnBox { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border-radius: 12px; background: var(--color-warning-soft); }
+.warnBox > svg { display: block; flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--color-warning); }
+.warnTitle { margin: 0; color: var(--color-warning); font-size: 14px; line-height: 20px; font-weight: 700; }
+.warnText { margin: 2px 0 0; color: var(--color-text); font-size: 14px; line-height: 21px; }
+.errorBox { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border-radius: 12px; background: var(--color-danger-soft); }
+.errorBox > svg { display: block; flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--color-danger); }
+.errorTitle { margin: 0; color: var(--color-danger); font-size: 14px; line-height: 20px; font-weight: 700; }
+.errorText { margin: 2px 0 0; color: var(--color-text); font-size: 14px; line-height: 21px; overflow-wrap: anywhere; }
+
+/* Sarlavha ustunida umumiy `cardTitle` ning `flex-basis` i balandlik bo'lib qolmasin. */
+.headText > * { flex: none; }

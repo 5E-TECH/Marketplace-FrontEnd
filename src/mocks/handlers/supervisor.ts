@@ -12,6 +12,7 @@ import {
 } from '../fixtures/supervisorQueue';
 import { addMockOperatorLoad, MOCK_OPERATORS, setMockOperatorOverride } from '../orderStore';
 import { mockAttemptCall, mockCallOwner } from '../telephony';
+import { mockOperatorCallOwner } from './operatorCalls';
 import { API, fail, ok, tashkentDate } from '../utils';
 import { mockAdminLeadCard, mockAdminLeadExists } from './leadOrders';
 import { mockOperatorState, mockQueueOperator, setMockOwnOperatorState } from './operator';
@@ -213,7 +214,7 @@ function withPositions(leads: readonly QueueLead[], now: number): QueueLead[] {
 
 const waitingMinutes = (since: string, now: number) => Math.max(0, Math.floor((now - Date.parse(since)) / MINUTE));
 
-function auditCall(actor: { id: string; name: string }, action: string, call: Pick<MockCall, 'id' | 'leadId' | 'operatorName'>, meta: Record<string, unknown> = {}) {
+function auditCall(actor: { id: string; name: string; role?: string }, action: string, call: Pick<MockCall, 'id' | 'leadId' | 'operatorName'>, meta: Record<string, unknown> = {}) {
   db.userAudit.unshift({
     id: `CA-${Date.now().toString(36)}-${db.userAudit.length.toString()}`,
     createdAt: new Date().toISOString(),
@@ -222,7 +223,8 @@ function auditCall(actor: { id: string; name: string }, action: string, call: Pi
     action,
     entityType: 'Call',
     entityId: call.id,
-    meta: { ip: '127.0.0.1', leadId: call.leadId, operatorName: call.operatorName, ...meta },
+    // Backend (calls.controller): meta da rol ham bor — admin «Yozuv tarixi» «Rustam Q. · Nazoratchi» deb ko'rsatadi.
+    meta: { ip: '127.0.0.1', leadId: call.leadId, operatorName: call.operatorName, role: actor.role ?? null, ...meta },
   });
 }
 
@@ -562,7 +564,8 @@ export const supervisorHandlers = [
   // TEL-7: tinglash havolasi 10 daqiqa; yuklab olish — faqat admin (nazoratchiga 403, auditda `denied`).
   http.post(`${API}/calls/:id/recording-link`, async ({ request, cookies, params }) => {
     // FE-10: operatorning o'z qo'ng'irog'i (mock telefoniya) — BE-15 `recordingAccess`: operator faqat o'zinikini tinglaydi.
-    const own = mockCallOwner(String(params.id));
+    // «Mening qo‘ng‘iroqlarim» (operator-qongiroqlarim) qo'ng'iroqlari ham shu qoidada.
+    const own = mockCallOwner(String(params.id)) ?? mockOperatorCallOwner(String(params.id));
     const { actor, denied } = guard(request, cookies, own ? ['OPERATOR_LEAD', ...STAFF] : STAFF);
     if (denied) return denied;
     if (own) {
@@ -586,9 +589,11 @@ export const supervisorHandlers = [
     }
     const call = current().calls.find((item) => item.id === params.id);
     if (!call) return fail(404, 'NOT_FOUND', 'Qo‘ng‘iroq topilmadi');
-    const body = (await request.json().catch(() => ({}))) as { mode?: string };
+    const body = (await request.json().catch(() => ({}))) as { mode?: string; reason?: string };
     const mode = body.mode ?? 'LISTEN';
     if (mode !== 'LISTEN' && mode !== 'DOWNLOAD') return invalid('mode', 'mode LISTEN yoki DOWNLOAD');
+    // Taklif (admin-yozuvlar): yuklab olish sababi auditga yoziladi.
+    const reason = typeof body.reason === 'string' && body.reason.trim() ? { reason: body.reason.trim() } : {};
     if (mode === 'DOWNLOAD' && !ADMIN.includes(actor.role)) {
       auditCall(actor, 'call.recording.denied', call, { mode });
       return fail(403, 'FORBIDDEN', 'Yozuvni yuklab olish faqat admin uchun');
@@ -597,7 +602,7 @@ export const supervisorHandlers = [
     const token = `${call.id}-${Date.now().toString(36)}`;
     const expiresAt = Date.now() + 10 * MINUTE;
     current().links.set(token, { callId: call.id, expiresAt });
-    auditCall(actor, mode === 'LISTEN' ? 'call.recording.listen' : 'call.recording.download', call, { mode });
+    auditCall(actor, mode === 'LISTEN' ? 'call.recording.listen' : 'call.recording.download', call, { mode, ...reason });
     return ok({ url: `/api/v1/call-recordings/${token}`, expiresAt: iso(expiresAt) });
   }),
 
@@ -605,7 +610,7 @@ export const supervisorHandlers = [
     const link = current().links.get(String(params.token));
     if (!link || link.expiresAt < Date.now()) return fail(404, 'NOT_FOUND', 'Havola eskirgan');
     const call = current().calls.find((item) => item.id === link.callId);
-    const seconds = call?.audioSeconds ?? Math.min(mockAttemptCall(link.callId)?.durationSeconds ?? 3, 120);
+    const seconds = call?.audioSeconds ?? Math.min(mockAttemptCall(link.callId)?.durationSeconds ?? mockOperatorCallOwner(link.callId)?.seconds ?? 3, 120);
     return new HttpResponse(dialogueWav(seconds), { headers: { 'Content-Type': 'audio/wav' } });
   }),
 
@@ -625,6 +630,22 @@ export const supervisorHandlers = [
     call.dispute = { at: iso(at), by: actor.name, reason, kind };
     call.keptUntil = iso(Date.parse(call.requestedAt) + 365 * 24 * 60 * MINUTE);
     auditCall(actor, 'call.recording.dispute', call, { kind, reason });
+    return ok(publicCall(call));
+  }),
+
+  // Taklif (admin-yozuvlar): nizoni yopish — faqat admin, «qanday hal bo'ldi» majburiy; saqlash 90 kunga qaytadi.
+  http.post(`${API}/calls/:id/dispute/close`, async ({ request, cookies, params }) => {
+    const { actor, denied } = guard(request, cookies, ADMIN);
+    if (denied) return denied;
+    const call = current().calls.find((item) => item.id === params.id);
+    if (!call) return fail(404, 'NOT_FOUND', 'Qo‘ng‘iroq topilmadi');
+    const body = (await request.json().catch(() => ({}))) as { resolution?: string };
+    const resolution = typeof body.resolution === 'string' ? body.resolution.trim() : '';
+    if (resolution.length < 3) return invalid('resolution', 'Nizo qanday hal bo‘lganini yozing');
+    if (!call.dispute) return fail(409, 'NOT_DISPUTED', 'Yozuv nizoli emas');
+    call.dispute = null;
+    call.keptUntil = iso(Date.parse(call.requestedAt) + KEEP_DAYS * 24 * 60 * MINUTE);
+    auditCall(actor, 'call.recording.dispute.close', call, { resolution });
     return ok(publicCall(call));
   }),
 

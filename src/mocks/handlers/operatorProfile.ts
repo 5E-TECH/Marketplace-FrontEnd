@@ -114,7 +114,8 @@ interface MockDay {
   refused: number;
 }
 
-function periodOf(account: MockAccount, from: string, to: string, today: string) {
+/** «Statistikam» (operator-statistikam) ham shu kunlardan: operatorning o'z davri va kunlar jadvali. */
+export function periodOf(account: MockAccount, from: string, to: string, today: string) {
   const days: MockDay[] = [];
   for (let date = to; date >= from; date = addDays(date, -1)) {
     const offset = Math.round((Date.parse(today) - Date.parse(date)) / (24 * 60 * MINUTE));

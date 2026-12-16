@@ -1,4 +1,4 @@
-import { Archive, AudioLines, ChevronRight, CircleX, EllipsisVertical, Flag, History, LoaderCircle, Lock, Pause, PhoneCall, Play, RefreshCw, RotateCcw, RotateCw, ShieldCheck } from 'lucide-react';
+import { Archive, AudioLines, ChevronRight, CircleX, Download, EllipsisVertical, Flag, FlagOff, History, LoaderCircle, Lock, Pause, PhoneCall, Play, RefreshCw, RotateCcw, RotateCw, ShieldCheck } from 'lucide-react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { getApiRequestId } from '../../../shared/api/apiError';
@@ -27,6 +27,17 @@ export interface CallPlayerProps {
   onDispute: (view: CallView) => void;
   onMenu?: (view: CallView) => void;
   leadHref: string;
+  /** Admin (admin-yozuvlar): yuklab olish va nizoni yopish, integratsiya va audit havolalari. */
+  admin?: AdminPlayerActions;
+}
+
+export interface AdminPlayerActions {
+  onDownload: (view: CallView) => void;
+  onCloseDispute: (view: CallView) => void;
+  /** «Yozuv topilmadi» — «Integratsiya jurnalini ochish». */
+  integrationsHref: string;
+  /** «Yozuv o‘chirilgan» — «Audit yozuvini ochish». */
+  auditHref: string;
 }
 
 /**
@@ -34,11 +45,13 @@ export interface CallPlayerProps {
  * −10 s · ijro · +10 s · vaqt · tezlik; pastda audit, saqlash muddati va «Yuklab olish — faqat admin» (TEL-7).
  * Holatlar: yuklanmoqda, ochib bo'lmadi, tayyorlanmoqda, jonli, yozuv yo'q, o'chirilgan, nizoli.
  */
-export function CallPlayer({ view, phone = false, onDispute, onMenu, leadHref }: CallPlayerProps) {
+export function CallPlayer({ view, phone = false, onDispute, onMenu, leadHref, admin }: CallPlayerProps) {
   const { t } = useTranslation();
   const playback = usePlayback();
   const { call } = view;
   const canDispute = view.state === 'READY' && !view.disputed;
+  // Admin: tayyor yozuvni yuklab olish mumkin, nizoli bo'lsa — «Nizoni yopish» (yozuvsiz qo'ng'iroqda amal yo'q).
+  const hasActions = admin ? view.state === 'READY' : canDispute;
   const meta = [
     tashkentDateTime(view.at),
     call.attemptNumber ? t('nrec.p.attempt', { number: call.attemptNumber }) : null,
@@ -47,7 +60,7 @@ export function CallPlayer({ view, phone = false, onDispute, onMenu, leadHref }:
   ].filter(Boolean).join(' · ');
 
   let body: ReactNode;
-  if (view.state === 'READY' && playback) body = <PlaybackView playback={playback} phone={phone} />;
+  if (view.state === 'READY' && playback) body = <PlaybackView playback={playback} phone={phone} admin={Boolean(admin)} />;
   else if (view.state === 'LIVE') {
     body = (
       <StateBox icon={<PhoneCall />} title={t('nrec.p.live', { time: view.seconds === null ? '—' : formatAudioTime(view.seconds) })} text={t('nrec.p.liveText')}>
@@ -58,16 +71,22 @@ export function CallPlayer({ view, phone = false, onDispute, onMenu, leadHref }:
     body = <StateBox icon={<LoaderCircle className={styles.spin} />} title={t('nrec.p.pending')} text={t('nrec.p.pendingText')} />;
   } else if (view.state === 'MISSING') {
     body = (
-      <StateBox tone="danger" icon={<CircleX />} title={t('nrec.p.missing')} text={t('nrec.p.missingText')} alert>
-        <Link to={leadHref} className={styles.textLink}>{t('nrec.p.openLead')}<ChevronRight aria-hidden /></Link>
+      <StateBox tone="danger" icon={<CircleX />} title={t('nrec.p.missing')} text={admin ? t('arec.p.missingText') : t('nrec.p.missingText')} alert>
+        {admin
+          ? <Link to={admin.integrationsHref} className={styles.textLink}>{t('arec.p.openIntegrations')}<ChevronRight aria-hidden /></Link>
+          : <Link to={leadHref} className={styles.textLink}>{t('nrec.p.openLead')}<ChevronRight aria-hidden /></Link>}
       </StateBox>
     );
   } else if (view.state === 'EXPIRED') {
     const date = view.keptUntil === null ? '—' : tashkentDay(view.keptUntil);
     body = (
       <>
-        <StateBox icon={<Archive />} title={t('nrec.p.expired')} text={t('nrec.p.expiredText', { date })} />
-        <ul className={styles.notes}><li><History aria-hidden /><span>{t('nrec.p.expiredAudit', { date })}</span></li></ul>
+        <StateBox icon={<Archive />} title={t('nrec.p.expired')} text={t('nrec.p.expiredText', { date })}>
+          {admin ? <Link to={admin.auditHref} className={styles.textLink}>{t('arec.p.openAudit')}<ChevronRight aria-hidden /></Link> : null}
+        </StateBox>
+        <ul className={styles.notes}>
+          <li><History aria-hidden /><span>{admin ? boldDate(t('arec.p.expiredAudit', { date: '\u0000' }), date) : t('nrec.p.expiredAudit', { date })}</span></li>
+        </ul>
       </>
     );
   } else {
@@ -92,7 +111,7 @@ export function CallPlayer({ view, phone = false, onDispute, onMenu, leadHref }:
           {title}
           {(view.result && view.state !== 'LIVE') || view.disputed ? chips : null}
         </div>
-        {canDispute && onMenu ? (
+        {hasActions && onMenu ? (
           <button type="button" className={styles.menuButton} aria-haspopup="dialog" aria-label={t('nrec.m.actions', { lead: view.lead })} title={t('nrec.m.actions', { lead: view.lead })} onClick={() => onMenu(view)} data-testid="call-menu">
             <EllipsisVertical aria-hidden />
           </button>
@@ -105,7 +124,22 @@ export function CallPlayer({ view, phone = false, onDispute, onMenu, leadHref }:
         {metaLine}
         <div className={styles.titleRow}>{title}{chips}</div>
       </div>
-      {canDispute ? (
+      {admin && hasActions ? (
+        <div className={styles.actions}>
+          <button type="button" className={styles.secondary} aria-haspopup="dialog" onClick={() => admin.onDownload(view)} data-testid="call-download">
+            <Download aria-hidden />{t('arec.p.download')}
+          </button>
+          {view.disputed ? (
+            <button type="button" className={styles.secondary} aria-haspopup="dialog" onClick={() => admin.onCloseDispute(view)} data-testid="call-dispute-close">
+              <FlagOff aria-hidden />{t('arec.p.closeDispute')}
+            </button>
+          ) : (
+            <button type="button" className={styles.secondary} aria-haspopup="dialog" onClick={() => onDispute(view)} data-testid="call-dispute">
+              <Flag aria-hidden />{t('nrec.p.dispute')}
+            </button>
+          )}
+        </div>
+      ) : !admin && canDispute ? (
         <button type="button" className={styles.secondary} aria-haspopup="dialog" onClick={() => onDispute(view)} data-testid="call-dispute">
           <Flag aria-hidden />{t('nrec.p.dispute')}
         </button>
@@ -114,7 +148,7 @@ export function CallPlayer({ view, phone = false, onDispute, onMenu, leadHref }:
   );
 
   return (
-    <section className={styles.player} aria-labelledby="call-player-title" data-testid="call-player" data-state={view.state} data-phone={phone || undefined}>
+    <section className={styles.player} aria-labelledby="call-player-title" data-testid="call-player" data-state={view.state} data-phone={phone || undefined} data-admin={admin ? true : undefined}>
       {head}
       {body}
     </section>
@@ -135,7 +169,7 @@ function StateBox({ icon, title, text, tone, alert = false, children }: { icon: 
 }
 
 /** Tayyor yozuv: to'lqin, boshqaruv va izohlar; ochib bo'lmasa — xato va «Qayta urinish». */
-function PlaybackView({ playback, phone }: { playback: Playback; phone: boolean }) {
+function PlaybackView({ playback, phone, admin }: { playback: Playback; phone: boolean; admin: boolean }) {
   const { t } = useTranslation();
   const { view, current, duration, ready, playing } = playback;
 
@@ -215,11 +249,17 @@ function PlaybackView({ playback, phone }: { playback: Playback; phone: boolean 
             </li>
           ) : null}
           {kept ? <li><Archive aria-hidden /><span>{keptText(t, kept, view.disputed)}</span></li> : null}
-          <li><Lock aria-hidden /><span>{view.disputed ? t('nrec.p.adminCloses') : t('nrec.p.noDownload')}</span></li>
+          <li><Lock aria-hidden /><span>{admin ? t('arec.p.encrypted') : view.disputed ? t('nrec.p.adminCloses') : t('nrec.p.noDownload')}</span></li>
         </ul>
       )}
     </div>
   );
+}
+
+/** «Audit: <b>14.04.2027</b> · Tizim · …» — `\u0000` o'rniga qalin sana. */
+function boldDate(template: string, date: string): ReactNode {
+  const [before, after] = template.split('\u0000');
+  return <>{before}<strong>{date}</strong>{after}</>;
 }
 
 /** «<b>14.04.2027</b> gacha saqlanadi (90 kun)» — sana qalin. */
