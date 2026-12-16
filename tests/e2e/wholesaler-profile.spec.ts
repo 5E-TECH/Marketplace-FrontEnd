@@ -189,7 +189,7 @@ test.describe('kompyuter', () => {
     const rejected = page.getByTestId('profile-bank-rejected');
     await expect(rejected).toContainText('So‘rov rad etildi');
     // Admin oynasi izoh so'ramaydi — sabab o'rnida belgi turadi.
-    await expect(rejected).toContainText('Sabab: [admin izohi]');
+    await expect(rejected).toContainText('Sabab: ko‘rsatilmagan');
     await expect(rejected).toContainText('Hisob o‘zgarmadi');
     await expect(pending).toBeHidden();
     await expect(bank).toContainText('2020 8000 4051 2873 9001');

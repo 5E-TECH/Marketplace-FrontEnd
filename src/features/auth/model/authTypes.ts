@@ -97,7 +97,19 @@ export interface TwoFactorSetup {
   secret: string;
   otpauthUrl: string;
 }
-export interface AuthDeviceSession { id: string; userAgent: string; ipAddress: string; createdAt: string; lastUsedAt: string | null; current: boolean }
+/**
+ * Kirish sessiyasi (`GET /auth/sessions`). Backend hozir faqat `id, createdAt, expiresAt, active` beradi va `current` doim
+ * `false` (taklif: docs/api-taklif/tuzatish-audit-sessiyalar.md — joriy sessiya, qurilma va IP). Taklif maydoni kelmasa — `null`.
+ */
+export interface AuthDeviceSession {
+  id: string;
+  userAgent: string | null;
+  ipAddress: string | null;
+  createdAt: string;
+  expiresAt: string | null;
+  lastUsedAt: string | null;
+  current: boolean;
+}
 
 /** `POST /admin/users/:id/impersonate` natijasi (15 daqiqalik, refresh qilinmaydigan token). */
 export interface ImpersonationGrant {

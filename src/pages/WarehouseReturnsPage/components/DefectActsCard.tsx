@@ -33,7 +33,7 @@ export function DefectActsCard({ acts, onPrint }: { acts: readonly ActRow[]; onP
       <div className={shared.cardHead}>
         <div className={shared.cardTitle}>
           <h2 id="returns-acts">{t('rtn.acts.title')}</h2>
-          <span>{t('rtn.acts.sub')} <span className={styles.placeholder}>{t('rtn.acts.placeTbd')}</span>.</span>
+          <span>{t('rtn.acts.sub')}</span>
         </div>
       </div>
       {phone ? (

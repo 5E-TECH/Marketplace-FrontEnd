@@ -1,6 +1,7 @@
 import { CircleDot, Clock } from 'lucide-react';
 import type { QueueOperator, RedListItem } from '../../../features/supervisor/model/supervisorTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { formatMinutes } from '../../../shared/lib/duration';
 import { leadNumber } from '../../../shared/lib/leadNumber';
 import { Badge } from '../../../shared/ui/Badge/Badge';
 import { CheckBox } from '../../../shared/ui/CheckBox/CheckBox';
@@ -40,7 +41,7 @@ export function RedCards({ rows, total, operators, selecting, selected, onToggle
                 <span>{cardSub(t, row, operators)}</span>
                 <span className={styles.cardWait}>
                   <span>{t('rl.card.waiting')}</span>
-                  <span>{t('rl.minutes', { minutes: row.waitingMinutes })}</span>
+                  <span>{t('rl.minutes', { duration: formatMinutes(t, row.waitingMinutes) })}</span>
                 </span>
               </span>
             </>

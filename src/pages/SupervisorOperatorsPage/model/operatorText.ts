@@ -1,5 +1,6 @@
 import type { QueueOperator } from '../../../features/supervisor/model/supervisorTypes';
 import type { useTranslation } from '../../../shared/i18n/useTranslation';
+import { formatMinutes } from '../../../shared/lib/duration';
 import { tashkentClock } from '../../../shared/lib/tashkentTime';
 import { minutesSince } from '../../SupervisorQueuePage/model/queueFormat';
 import { sinceToday } from './nowRows';
@@ -12,7 +13,7 @@ export function stateSinceText(t: Translate, operator: QueueOperator, now: numbe
   const at = operator.since ? Date.parse(operator.since) : Number.NaN;
   if (Number.isNaN(at)) return null;
   return operator.state === 'BREAK'
-    ? t('so.sinceBreak', { time: tashkentClock(at), minutes: minutesSince(at, now) })
+    ? t('so.sinceBreak', { time: tashkentClock(at), duration: formatMinutes(t, minutesSince(at, now)) })
     : t('so.since', { time: tashkentClock(at) });
 }
 

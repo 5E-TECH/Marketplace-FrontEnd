@@ -242,10 +242,10 @@ export function SuspendDialog({ wholesaler, onClose }: DialogProps) {
   };
   const effects: [string, string][] = [
     [t('whd.suspend.cabinet'), cabinetState(wholesaler) === 'NONE' ? t('whd.suspend.cabinetNone') : t('whd.suspend.cabinetText')],
-    [t('whd.suspend.products', { count: stats?.products.onSale ?? 0 }), `${t('whd.suspend.productsText')} ${t('whd.tbd')}`],
+    [t('whd.suspend.products', { count: stats?.products.onSale ?? 0 }), t('whd.suspend.productsText')],
     [t('whd.suspend.stock', { count: formatMoney(stats?.stock.onHand ?? 0) }), t('whd.suspend.stockText')],
     [t('whd.suspend.transit', { count: formatMoney(stats?.goods?.inTransit ?? 0) }), t('whd.suspend.transitText')],
-    [t('whd.suspend.payable', { amount: formatMoney(stats?.payable.amount ?? 0) }), `${t('whd.suspend.payableText')} ${t('whd.tbd')}`],
+    [t('whd.suspend.payable', { amount: formatMoney(stats?.payable.amount ?? 0) }), t('whd.suspend.payableText')],
   ];
   return (
     <Dialog
@@ -399,7 +399,7 @@ export function SendActDialog({ wholesaler, initialActId = null, onClose }: Dial
             ))}
           </div>
         </div>
-        <p className={styles.note}>{t('whd.act.note')} <span className={styles.tbd}>{t('whd.act.noteTbd')}</span></p>
+        <p className={styles.note}>{t('whd.act.note')}</p>
       </div>
     </Dialog>
   );
@@ -478,7 +478,7 @@ export function BankChangeDialog({ wholesaler, onClose }: DialogProps) {
           <TriangleAlert aria-hidden />
           <div>
             <p>{t('whd.bank.warnTitle')}</p>
-            <p>{t('whd.bank.warnText')} <span className={styles.tbd}>{t('whd.bank.warnTbd')}</span></p>
+            <p>{t('whd.bank.warnText')}</p>
           </div>
         </div>
       </div>

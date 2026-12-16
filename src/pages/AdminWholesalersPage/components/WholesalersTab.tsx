@@ -237,7 +237,7 @@ export function WholesalersTab({ phone, onDeclare, applications = false }: Whole
             <AttentionCard items={attention.data ?? []} />
             <LaunchSteps />
           </div>
-          <p className={styles.note}>{t('whs.note', { term: t('whs.returnTerm') })}</p>
+          <p className={styles.note}>{t('whs.note')}</p>
         </>
       ) : null}
 

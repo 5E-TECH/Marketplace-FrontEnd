@@ -1,6 +1,8 @@
 import { CircleAlert, CircleCheck, CircleX, Clock, Info, Lock, TriangleAlert, Undo2, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Badge } from '../../../shared/ui/Badge/Badge';
+import { lookupOr } from '../../../shared/lib/lookup';
+import { UNKNOWN_STATUS } from '../../../shared/ui/StatusBadge/statusConfig';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { dayTimeOf, durationText, limitLabel, money } from '../../../features/sellerFinance/lib/financeFormat';
 import {
@@ -36,8 +38,8 @@ const MOVEMENT_TONE: Record<BalanceMovementState, { tone: 'warning' | 'success' 
 /** Balans yozuvi holati belgisi (sotuvchi-balans «Holat» ustuni). */
 export function MovementBadge({ state }: { state: BalanceMovementState }) {
   const { t } = useTranslation();
-  const { tone, icon } = MOVEMENT_TONE[state];
-  return <Badge tone={tone} icon={icon}>{t(`sfin.mstate.${state}`)}</Badge>;
+  const { tone, icon } = lookupOr(MOVEMENT_TONE, state, UNKNOWN_STATUS);
+  return <Badge tone={tone} icon={icon}>{t(`sfin.mstate.${state}`) || t('status.unknown')}</Badge>;
 }
 
 /** Izohli quti (komponentlar-E §12): ikonka 18, sarlavha 14/700 rangda, matn 13/19. */

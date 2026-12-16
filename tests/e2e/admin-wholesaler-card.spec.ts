@@ -92,7 +92,7 @@ test('shartnoma oynasi: raqam va sana PATCH bilan saqlanadi; skan yo‘li server
   await dialog.getByLabel(/Imzolangan sana/).press('Enter');
   await dialog.getByRole('button', { name: 'Shartnomani saqlash' }).click();
   expect((await patched).postDataJSON()).toEqual({ contractNumber: 'K-2027/032', contractDate: '2027-01-15' });
-  await expect(toast(page)).toContainText('Skan nusxasini server hali qabul qilmaydi');
+  await expect(toast(page)).toContainText('Skan nusxasini hozircha yuklab bo‘lmaydi');
   await expect(dialog).toHaveCount(0);
   await expect(head(page)).toContainText('Shartnoma imzolangan');
   await expect(head(page).getByRole('button', { name: /Mahsulot qo‘shish/ })).toBeEnabled();

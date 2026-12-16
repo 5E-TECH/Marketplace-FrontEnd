@@ -399,7 +399,7 @@ function OfferForm({ userId, profile, source, draftParam, copyParam, onAdopt }: 
         <div className={styles.left}>
           {isBad ? (
             <OfferBanner tone="warning" icon={TriangleAlert} title={t('wc.offer.bad.title')}>
-              {phone ? t('wc.offer.bad.textShort') : <>{t('wc.offer.bad.text')}<span className={styles.tbd}>{t('wc.offer.tbd')}</span>.</>}
+              {phone ? t('wc.offer.bad.textShort') : t('wc.offer.bad.text')}
             </OfferBanner>
           ) : null}
           <fieldset className={styles.fieldset} disabled={locked} data-locked={locked || undefined}>

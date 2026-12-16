@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import type { TranslationKey } from '../../shared/i18n/translations';
 import { useTranslation } from '../../shared/i18n/useTranslation';
+import { formatMinutes, isLongMinutes } from '../../shared/lib/duration';
 import { tashkentClock } from '../../shared/lib/tashkentTime';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
 import { usePageHeaderSlot } from '../../shared/ui/PageHeader/pageTitle';
@@ -97,8 +98,8 @@ export default function SupervisorDashboardPage() {
         testId="kpi-firstCall"
         stacked
         label={t('dsh.kpi.firstCall')}
-        value={num(totals.firstCallMedianMinutes)}
-        unit={totals.firstCallMedianMinutes === null ? undefined : t('dsh.unit.min')}
+        value={isLongMinutes(totals.firstCallMedianMinutes) ? formatMinutes(t, totals.firstCallMedianMinutes) : num(totals.firstCallMedianMinutes)}
+        unit={totals.firstCallMedianMinutes === null || isLongMinutes(totals.firstCallMedianMinutes) ? undefined : t('dsh.unit.min')}
         sub={sub(t('spn.kpi.firstCallSub'))}
         targets={target(t('spn.target.firstCall6'), t('dsh.target.firstCall'))}
         status={indicatorStatus('firstCall', totals.firstCallMedianMinutes)}
@@ -160,7 +161,7 @@ export default function SupervisorDashboardPage() {
                 <Initials text={nameInitials(nameOf(row))} />
                 <span className={styles.opText}>
                   <Link className={shared.nameLink} to={`/supervisor/operators/${encodeURIComponent(row.key)}`}>{nameOf(row)}</Link>
-                  <span className={styles.opSub}>{t('spn.ops.rowSub', { attempts: num(row.attempts), minutes: typeof row.firstCallMedianMinutes === 'number' ? t('dsh.unit.minutes', { count: num(row.firstCallMedianMinutes) }) : DASH })}</span>
+                  <span className={styles.opSub}>{t('spn.ops.rowSub', { attempts: num(row.attempts), minutes: typeof row.firstCallMedianMinutes === 'number' ? formatMinutes(t, Math.round(row.firstCallMedianMinutes)) : DASH })}</span>
                 </span>
                 <span className={styles.opRate}>{pct(row.approveRate)}</span>
               </li>
@@ -196,14 +197,14 @@ export default function SupervisorDashboardPage() {
                   </td>
                   <td data-num>{num(row.attempts)}</td>
                   <td data-num><RatioCell large rate={row.approveRate} part={typeof row.worked === 'number' ? row.confirmed : null} whole={row.worked} /></td>
-                  <td data-num>{typeof row.firstCallMedianMinutes === 'number' ? t('dsh.unit.minutes', { count: num(row.firstCallMedianMinutes) }) : DASH}</td>
+                  <td data-num>{typeof row.firstCallMedianMinutes === 'number' ? formatMinutes(t, Math.round(row.firstCallMedianMinutes)) : DASH}</td>
                 </tr>
               ))}
               <tr data-total>
                 <td>{t('spn.ops.total', { count: operators.length })}</td>
                 <td data-num>{num(opsData.totals.attempts)}</td>
                 <td data-num><RatioCell large rate={opsData.totals.approveRate} part={typeof opsData.totals.worked === 'number' ? opsData.totals.confirmed : null} whole={opsData.totals.worked} /></td>
-                <td data-num>{typeof opsData.totals.firstCallMedianMinutes === 'number' ? t('dsh.unit.minutes', { count: num(opsData.totals.firstCallMedianMinutes) }) : DASH}</td>
+                <td data-num>{typeof opsData.totals.firstCallMedianMinutes === 'number' ? formatMinutes(t, Math.round(opsData.totals.firstCallMedianMinutes)) : DASH}</td>
               </tr>
             </tbody>
           </table>
@@ -225,8 +226,7 @@ export default function SupervisorDashboardPage() {
       <div className={styles.topRow}>
         {headerSlot ? null : picker}
         <span className={styles.note}>
-          {t('spn.note', { weekday, time })} <span className={shared.taklif}>{t('dsh.note.basisTaklif')}</span>
-          {closed ? <> · <span className={shared.taklif}>{t('spn.noteClosed')}</span></> : null}
+          {t('spn.note', { weekday, time })}
         </span>
         <button type="button" className={styles.bigScreen} onClick={toggleFullscreen} aria-pressed={fullscreen}>
           {fullscreen ? <Minimize aria-hidden /> : <Maximize aria-hidden />}

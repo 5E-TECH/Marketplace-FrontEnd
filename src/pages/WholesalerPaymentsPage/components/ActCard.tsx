@@ -90,7 +90,7 @@ export function ActCard({ settlement, act, loading, error, onRetry, account }: P
 
   const text: ReactNode = (() => {
     switch (view) {
-      case 'READY': return act ? <>{t('wp.act.text.READY')} <span className={styles.tbd}>{t('wp.act.text.taklif')}</span>.</> : t('wp.act.responseLoading');
+      case 'READY': return act ? t('wp.act.text.READY') : t('wp.act.responseLoading');
       case 'DISPUTED': return t('wp.act.text.DISPUTED', { comment: open?.comment ?? '' });
       case 'ANSWERED': return t('wp.act.text.ANSWERED', { answer: answer?.answer ?? '' });
       case 'EXPORTED': return t(act?.acceptedAt ? 'wp.act.text.EXPORTEDaccepted' : 'wp.act.text.EXPORTED');

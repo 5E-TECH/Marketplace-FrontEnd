@@ -14,7 +14,6 @@ const uz = {
   'wc.offer.sourceFailedText': 'Nusxa olib bo‘lmadi — qayta urinib ko‘ring yoki bo‘sh formadan boshlang.',
   'wc.offer.retry': 'Qayta urinish',
   'wc.offer.startEmpty': 'Bo‘sh formadan boshlash',
-  'wc.offer.tbd': '[TZ’da yo‘q]',
 
   'wc.offer.product': 'Mahsulot',
   'wc.offer.name': 'Nomi',
@@ -30,7 +29,7 @@ const uz = {
   'wc.offer.cat.expiry': 'yaroqlilik muddati kuzatiladi',
   'wc.offer.cat.noExpiry': 'yaroqlilik muddati kuzatilmaydi',
   'wc.offer.bad.title': 'Biologik faol qo‘shimcha (BAD)',
-  'wc.offer.bad.text': 'Sahifada «Dori vositasi emas» yozuvi chiqadi; kasallikni davolash va’dasi taqiqlangan. Yaroqlilik muddati postavkada har partiyaga yoziladi — 60 kundan kam qolgani sotuvga chiqmaydi. Sertifikat majburiymi: ',
+  'wc.offer.bad.text': 'Sahifada «Dori vositasi emas» yozuvi chiqadi; kasallikni davolash va’dasi taqiqlangan. Yaroqlilik muddati postavkada har partiyaga yoziladi — 60 kundan kam qolgani sotuvga chiqmaydi.',
   'wc.offer.bad.textShort': 'Sahifada «Dori vositasi emas» chiqadi; davolash va’dasi taqiqlangan; muddati 60 kundan kam qolgan partiya sotuvga chiqmaydi.',
   'wc.offer.claim': 'Belgilangan jumla davolash va’dasi kabi o‘qiladi — admin rad etadi: «{phrase}»',
   'wc.offer.claimRejected': 'Davolash va’dasini olib tashlang — admin shu sabab rad etgan: «{phrase}»',
@@ -192,7 +191,7 @@ const uz = {
   'wc.offer.cert.types': 'PDF, JPEG yoki PNG · 10 MB gacha',
   'wc.offer.cert.chosen': 'Tanlandi',
   'wc.offer.cert.badFile': 'Faqat PDF, JPEG yoki PNG — 10 MB gacha',
-  'wc.offer.cert.note': 'Fayl yopiq joyda saqlanadi: uni faqat siz va admin ko‘rasiz, havola 10 daqiqa amal qiladi. Amal qilish muddati maydoni: ',
+  'wc.offer.cert.note': 'Fayl yopiq joyda saqlanadi: uni faqat siz va admin ko‘rasiz, havola 10 daqiqa amal qiladi.',
   'wc.offer.cert.add': 'Qo‘shish',
 };
 
@@ -210,7 +209,6 @@ const ru: Record<Key, string> = {
   'wc.offer.sourceFailedText': 'Не удалось сделать копию — повторите или начните с пустой формы.',
   'wc.offer.retry': 'Повторить',
   'wc.offer.startEmpty': 'Начать с пустой формы',
-  'wc.offer.tbd': '[нет в ТЗ]',
 
   'wc.offer.product': 'Товар',
   'wc.offer.name': 'Название',
@@ -226,7 +224,7 @@ const ru: Record<Key, string> = {
   'wc.offer.cat.expiry': 'срок годности отслеживается',
   'wc.offer.cat.noExpiry': 'срок годности не отслеживается',
   'wc.offer.bad.title': 'Биологически активная добавка (БАД)',
-  'wc.offer.bad.text': 'На странице выводится «Не является лекарством»; обещание лечения запрещено. Срок годности указывается в поставке для каждой партии — партия с остатком срока меньше 60 дней не продаётся. Обязателен ли сертификат: ',
+  'wc.offer.bad.text': 'На странице выводится «Не является лекарством»; обещание лечения запрещено. Срок годности указывается в поставке для каждой партии — партия с остатком срока меньше 60 дней не продаётся.',
   'wc.offer.bad.textShort': 'На странице — «Не является лекарством»; обещание лечения запрещено; партия со сроком меньше 60 дней не продаётся.',
   'wc.offer.claim': 'Отмеченная фраза читается как обещание лечения — админ отклонит: «{phrase}»',
   'wc.offer.claimRejected': 'Уберите обещание лечения — админ отклонил по этой причине: «{phrase}»',
@@ -388,7 +386,7 @@ const ru: Record<Key, string> = {
   'wc.offer.cert.types': 'PDF, JPEG или PNG · до 10 МБ',
   'wc.offer.cert.chosen': 'Выбран',
   'wc.offer.cert.badFile': 'Только PDF, JPEG или PNG — до 10 МБ',
-  'wc.offer.cert.note': 'Файл хранится закрыто: его видите только вы и админ, ссылка действует 10 минут. Поле срока действия: ',
+  'wc.offer.cert.note': 'Файл хранится закрыто: его видите только вы и админ, ссылка действует 10 минут.',
   'wc.offer.cert.add': 'Добавить',
 };
 
@@ -404,7 +402,6 @@ const en: Record<Key, string> = {
   'wc.offer.sourceFailedText': 'Couldn’t make a copy — try again or start from an empty form.',
   'wc.offer.retry': 'Try again',
   'wc.offer.startEmpty': 'Start from an empty form',
-  'wc.offer.tbd': '[not in spec]',
 
   'wc.offer.product': 'Product',
   'wc.offer.name': 'Name',
@@ -420,7 +417,7 @@ const en: Record<Key, string> = {
   'wc.offer.cat.expiry': 'expiry tracked',
   'wc.offer.cat.noExpiry': 'expiry not tracked',
   'wc.offer.bad.title': 'Dietary supplement',
-  'wc.offer.bad.text': 'The page shows “Not a medicine”; promises to cure disease are forbidden. Expiry is entered for every batch in the shipment — batches with less than 60 days left don’t go on sale. Is a certificate mandatory: ',
+  'wc.offer.bad.text': 'The page shows “Not a medicine”; promises to cure disease are forbidden. Expiry is entered for every batch in the shipment — batches with less than 60 days left don’t go on sale.',
   'wc.offer.bad.textShort': 'The page shows “Not a medicine”; cure promises are forbidden; batches with less than 60 days left don’t go on sale.',
   'wc.offer.claim': 'The marked sentence reads like a cure promise — admin will reject it: “{phrase}”',
   'wc.offer.claimRejected': 'Remove the cure promise — admin rejected it for this reason: “{phrase}”',
@@ -582,7 +579,7 @@ const en: Record<Key, string> = {
   'wc.offer.cert.types': 'PDF, JPEG or PNG · up to 10 MB',
   'wc.offer.cert.chosen': 'Selected',
   'wc.offer.cert.badFile': 'Only PDF, JPEG or PNG — up to 10 MB',
-  'wc.offer.cert.note': 'The file is stored privately: only you and admin can see it, the link is valid for 10 minutes. Validity period field: ',
+  'wc.offer.cert.note': 'The file is stored privately: only you and admin can see it, the link is valid for 10 minutes.',
   'wc.offer.cert.add': 'Add',
 };
 

@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom';
 import { isRedNew, oldestNewLead, waitingMinutes } from '../../../features/supervisor/lib/queueView';
 import type { QueueLead } from '../../../features/supervisor/model/supervisorTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { formatMinutes, isLongMinutes } from '../../../shared/lib/duration';
 import { leadNumber } from '../../../shared/lib/leadNumber';
-import { tashkentClock } from '../../../shared/lib/tashkentTime';
+import { shortTime } from '../../../shared/lib/dayTime';
 import { waitChart } from '../model/queueFormat';
 import { LeadLink } from './LeadLink';
 import styles from '../SupervisorQueuePage.module.css';
@@ -42,12 +43,12 @@ export function OldestLead({ queue, redTotal, now, onOpenLead }: OldestLeadProps
           {oldest ? (
             <>
               <p className={styles.bigNumber}>
-                {waitingMinutes(oldest, now)}
-                <span>&nbsp;{t('nq.oldest.waiting')}</span>
+                {isLongMinutes(waitingMinutes(oldest, now)) ? formatMinutes(t, waitingMinutes(oldest, now)) : waitingMinutes(oldest, now)}
+                <span>&nbsp;{t(isLongMinutes(waitingMinutes(oldest, now)) ? 'nq.oldest.waitingLong' : 'nq.oldest.waiting')}</span>
               </p>
               <p className={styles.oldestWho}>
                 <LeadLink id={oldest.id} onOpen={onOpenLead} /> · <strong>{oldest.customerName}</strong>{' '}
-                <span className={styles.muted}>{t('nq.oldest.applied', { time: tashkentClock(Date.parse(oldest.createdAt)) })}</span>
+                <span className={styles.muted}>{t('nq.oldest.applied', { time: shortTime(oldest.createdAt) })}</span>
               </p>
               {position !== null ? <p className={styles.oldestPosition}>{t(last ? 'nq.oldest.positionLast' : 'nq.oldest.position', { position })}</p> : null}
             </>
@@ -88,9 +89,9 @@ function WaitDots({ leads, now }: { leads: readonly QueueLead[]; now: number }) 
   const chart = waitChart(leads.map((lead) => ({ id: leadNumber(lead.id), minutes: waitingMinutes(lead, now) })));
   const percent = (minutes: number) => `${(Math.min(minutes, chart.max) / chart.max) * 100}%`;
   const red = chart.dots.filter((dot) => dot.red);
-  const list = red.length ? ` — ${red.map((dot) => t('nq.minutes', { count: dot.minutes })).join(', ')}` : '';
+  const list = red.length ? ` — ${red.map((dot) => formatMinutes(t, dot.minutes)).join(', ')}` : '';
   const height = Math.max(92, DOT_BASE + DOT_STEP * chart.height + 28);
-  const wait = (minutes: number) => (minutes ? t('nq.minutes', { count: minutes }) : t('nq.justNow'));
+  const wait = (minutes: number) => (minutes ? formatMinutes(t, minutes) : t('nq.justNow'));
   return (
     <div className={styles.chart}>
       <p className={styles.cardLabel}>{t('nq.chart.title')}</p>

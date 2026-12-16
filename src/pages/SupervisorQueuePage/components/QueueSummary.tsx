@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { bookedOperators, isOverdueCallback, isRedLead, isRedNew, operatorCounts, waitingMinutes, type QueueView } from '../../../features/supervisor/lib/queueView';
 import type { QueueLead, QueueOperator } from '../../../features/supervisor/model/supervisorTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { formatMinutes } from '../../../shared/lib/duration';
 import { leadNumber } from '../../../shared/lib/leadNumber';
 import { tashkentClock } from '../../../shared/lib/tashkentTime';
 import styles from '../SupervisorQueuePage.module.css';
@@ -33,7 +34,7 @@ export function QueueSummary({ view, operators, now, failed, delta, isFresh, pho
   const redNew = fresh.filter((lead) => isRedNew(lead, now)).length;
   const wait = (lead: QueueLead) => {
     const minutes = waitingMinutes(lead, now);
-    return minutes ? t('nq.minutes', { count: minutes }) : t('nq.justNow');
+    return minutes ? formatMinutes(t, minutes) : t('nq.justNow');
   };
 
   return (

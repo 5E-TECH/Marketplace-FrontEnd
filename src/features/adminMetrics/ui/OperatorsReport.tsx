@@ -2,6 +2,7 @@ import { Shield } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { formatMinutes, isLongMinutes } from '../../../shared/lib/duration';
 import { buildCsv, csvFileName } from '../../../shared/lib/csv';
 import { useMediaQuery } from '../../../shared/lib/useMediaQuery';
 import { tashkentClock } from '../../../shared/lib/tashkentTime';
@@ -94,7 +95,7 @@ export function OperatorsReport({ period, today, admin, toolbar }: OperatorsRepo
   const failed = metrics.isError && !raw;
   const stale = metrics.isError && Boolean(raw);
   const labels = [t('rep.o.attempts'), t('rep.kpi.approve'), t('rep.kpi.sale'), isToday ? t('rep.o.online') : t('rep.o.refused'), t('rep.o.firstCall')];
-  const minutes = (value: number | null | undefined) => (typeof value === 'number' ? t('dsh.unit.minutes', { count: num(value) }) : DASH);
+  const minutes = (value: number | null | undefined) => (typeof value === 'number' ? formatMinutes(t, Math.round(value)) : DASH);
   const refusedRate = (row: MetricsRow) => share(row.refused, finishedOf(row));
 
   const nameCell = (row: MetricsRow) => {
@@ -220,7 +221,7 @@ export function OperatorsReport({ period, today, admin, toolbar }: OperatorsRepo
               testId="kpi-approve"
               label={labels[1]}
               value={pct(totals.approveRate)}
-              sub={typeof totals.worked === 'number' ? t('rep.o.approveSub', { confirmed: num(totals.confirmed), worked: num(totals.worked) }) : <>{t('rep.o.approveSubNoWorked', { confirmed: num(totals.confirmed) })} <span className={shared.taklif}>{t('rep.o.workedTaklif')}</span></>}
+              sub={typeof totals.worked === 'number' ? t('rep.o.approveSub', { confirmed: num(totals.confirmed), worked: num(totals.worked) }) : t('rep.o.approveSubNoWorked', { confirmed: num(totals.confirmed) })}
             />
             <KpiCard testId="kpi-sale" label={labels[2]} value={pct(totals.saleRate)} sub={finishedOf(totals) ? t('rep.kpi.saleSub', { delivered: num(totals.delivered), finished: num(finishedOf(totals)) }) : t('rep.o.saleLater')} />
             {isToday ? (
@@ -228,7 +229,7 @@ export function OperatorsReport({ period, today, admin, toolbar }: OperatorsRepo
             ) : (
               <KpiCard testId="kpi-refused" label={labels[3]} value={pct(refusedRate(totals))} sub={t('rep.o.refusedSub', { refused: num(totals.refused), finished: num(finishedOf(totals)) })} />
             )}
-            <KpiCard testId="kpi-firstCall" label={labels[4]} value={num(totals.firstCallMedianMinutes)} unit={totals.firstCallMedianMinutes === null ? undefined : t('dsh.unit.min')} sub={t('rep.o.firstCallSub')} />
+            <KpiCard testId="kpi-firstCall" label={labels[4]} value={isLongMinutes(totals.firstCallMedianMinutes) ? formatMinutes(t, totals.firstCallMedianMinutes) : num(totals.firstCallMedianMinutes)} unit={totals.firstCallMedianMinutes === null || isLongMinutes(totals.firstCallMedianMinutes) ? undefined : t('dsh.unit.min')} sub={t('rep.o.firstCallSub')} />
           </KpiRow>
           <SectionCard id="operators-title" testId="operators-report" title={title} sub={sub} className={phone ? styles.flat : undefined}>
             {!rows.length ? <ReportEmpty /> : phone ? cards : table}

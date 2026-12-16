@@ -449,7 +449,7 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
             {index === 0 ? filterBar : null}
             {teamTable(caption, all, summary)}
             {filters.presence === 'BLOCKED' ? (
-              <p className={styles.note}><Info aria-hidden /><span>{t('staff.ops.blockedNote', { decision: t('staff.ops.blockedDecision') })}</span></p>
+              <p className={styles.note}><Info aria-hidden /><span>{t('staff.ops.blockedNote')}</span></p>
             ) : null}
           </div>
         )}

@@ -218,7 +218,7 @@ test.describe('telefon', () => {
     await page.getByTestId('call-menu').click();
     const sheet = page.getByTestId('call-actions-sheet');
     await expect(sheet.getByRole('menuitem')).toHaveText(['Nizoli deb belgilash']);
-    await expect(sheet).toContainText('Yuklab olish — faqat admin (TEL-7)');
+    await expect(sheet).toContainText('Yuklab olish — faqat admin');
     await sheet.getByRole('button', { name: 'Yopish' }).click();
 
     await page.getByTestId('call-play').click();

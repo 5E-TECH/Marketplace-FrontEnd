@@ -1,6 +1,7 @@
 import { CircleAlert, Info } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { formatMinutes } from '../../../shared/lib/duration';
 import { tashkentClock } from '../../../shared/lib/tashkentTime';
 import { num } from '../lib/format';
 import type { useNowView } from '../model/useNowView';
@@ -104,8 +105,8 @@ export function NowCards({ now, redLink }: NowBlockProps) {
               <Info aria-hidden />
               <span>
                 {view.oldest.position
-                  ? t('spn.oldest', { lead: view.oldest.lead, minutes: view.oldest.minutes, position: view.oldest.position })
-                  : t('spn.oldestNoPos', { lead: view.oldest.lead, minutes: view.oldest.minutes })}
+                  ? t('spn.oldest', { lead: view.oldest.lead, duration: formatMinutes(t, view.oldest.minutes), position: view.oldest.position })
+                  : t('spn.oldestNoPos', { lead: view.oldest.lead, duration: formatMinutes(t, view.oldest.minutes) })}
                 {view.online && view.free === 0 ? t('spn.noFree') : null}
               </span>
             </p>

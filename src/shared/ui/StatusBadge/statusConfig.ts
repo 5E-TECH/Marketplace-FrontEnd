@@ -1,4 +1,4 @@
-import { Archive, Ban, CircleAlert, CircleCheck, CircleDot, CircleMinus, CirclePause, CircleX, Clock, FileCheck, Package, Pencil, TriangleAlert, Undo2, type LucideIcon } from 'lucide-react';
+import { Archive, Ban, CircleAlert, CircleCheck, CircleDot, CircleMinus, CirclePause, CircleQuestionMark, CircleX, Clock, FileCheck, Package, Pencil, TriangleAlert, Undo2, type LucideIcon } from 'lucide-react';
 import type { TranslationKey } from '../../i18n/translations';
 import type { BadgeTone } from '../Badge/Badge';
 
@@ -123,6 +123,19 @@ export const STATUS_FAMILIES = {
 
 export type StatusFamily = keyof typeof STATUS_FAMILIES;
 export type StatusCode<F extends StatusFamily> = keyof (typeof STATUS_FAMILIES)[F] & string;
+
+/** Jadvalda yo'q kod (eski backend: `PAID`, `FULFILLED`; yoki keyin qo'shilgan holat) — neytral belgi. */
+export const UNKNOWN_STATUS: StatusEntry = { tone: 'neutral', icon: CircleQuestionMark };
+
+/** Kod jadvalda bormi — server kodi kutilganlardan biri ekanini tekshirish uchun. */
+export function isKnownStatus<F extends StatusFamily>(family: F, code: unknown): code is StatusCode<F> {
+  return typeof code === 'string' && Object.hasOwn(STATUS_FAMILIES[family], code);
+}
+
+/** Holat ko'rinishi; noma'lum kod — `UNKNOWN_STATUS` (sahifa qulamaydi). */
+export function statusEntry(family: StatusFamily, code: unknown): StatusEntry {
+  return isKnownStatus(family, code) ? (STATUS_FAMILIES[family] as Record<string, StatusEntry>)[code] : UNKNOWN_STATUS;
+}
 
 /** Holat nomi kaliti: `status.lead.NEW` va hokazo (statusTranslations.ts). */
 export function statusKey<F extends StatusFamily>(family: F, code: StatusCode<F>): TranslationKey {

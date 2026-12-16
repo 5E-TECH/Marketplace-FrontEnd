@@ -10,7 +10,7 @@ import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { tashkentClock, tashkentDate, tashkentDateTime, tashkentDay } from '../../../shared/lib/tashkentTime';
 import { Badge, type BadgeTone } from '../../../shared/ui/Badge/Badge';
 import { formatMoney } from '../../../shared/ui/MoneyText/formatMoney';
-import { STATUS_FAMILIES, statusKey } from '../../../shared/ui/StatusBadge/statusConfig';
+import { STATUS_FAMILIES, statusEntry, statusKey } from '../../../shared/ui/StatusBadge/statusConfig';
 import type { CardStock, SalesPeriod } from '../model/cardModel';
 import { periodLabel, periodRange, SALES_PERIODS } from '../model/cardModel';
 import styles from '../WholesalerProductPage.module.css';
@@ -67,7 +67,7 @@ export function PriceSection({ view, approvedAt, maxSalePrice }: { view: PriceVi
   const approved = pricing !== null && pricing.approvedPrice !== null;
   const mode = pricing ? t(`products.mode.${deliveryModeOf(pricing.calculation)}` as TranslationKey) : '';
   const status = pricing?.priceStatus ?? pricing?.evaluation?.status ?? null;
-  const tone = status ? (STATUS_FAMILIES.price[status].tone as BadgeTone) : 'neutral';
+  const tone = status ? statusEntry('price', status).tone : 'neutral';
   const sub = !pricing ? undefined : approved
     ? approvedAt ? t('wc.card.price.approvedSub', { date: tashkentDay(approvedAt), mode }) : t('wc.card.price.approvedSubNoDate', { mode })
     : t('wc.card.price.systemSub');

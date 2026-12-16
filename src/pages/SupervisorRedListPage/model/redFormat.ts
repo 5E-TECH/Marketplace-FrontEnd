@@ -1,10 +1,12 @@
 import { CALLBACK_GRACE_MINUTES, type QueueOperator, type RedListItem } from '../../../features/supervisor/model/supervisorTypes';
 import type { useTranslation } from '../../../shared/i18n/useTranslation';
+import { shortTime } from '../../../shared/lib/dayTime';
 import { tashkentClock } from '../../../shared/lib/tashkentTime';
 
 type Translate = ReturnType<typeof useTranslation>['t'];
 
-const clock = (value: string | null | undefined) => (value ? tashkentClock(Date.parse(value)) : '—');
+// Bugungi vaqt — «13:58», oldingi kun — «11.12, 13:58» (ko'p kun kutgan lid faqat soat bilan chiqmasin).
+const clock = (value: string | null | undefined) => (value ? shortTime(value) : '—');
 
 /** Lid egasining ismi: taklif `operatorName`, aks holda `queue-summary` dan. */
 export const ownerName = (item: RedListItem, operators: ReadonlyMap<string, QueueOperator>) =>

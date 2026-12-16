@@ -16,7 +16,9 @@ import {
 } from '../../../features/supervisor/lib/queueView';
 import { RED_WAIT_MINUTES, type QueueLead, type QueueOperator } from '../../../features/supervisor/model/supervisorTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { formatMinutes } from '../../../shared/lib/duration';
 import { leadNumber } from '../../../shared/lib/leadNumber';
+import { shortTime } from '../../../shared/lib/dayTime';
 import { tashkentClock, tashkentDateTime } from '../../../shared/lib/tashkentTime';
 import { AudioPlayer } from '../../../shared/ui/AudioPlayer/AudioPlayer';
 import { formatAudioTime } from '../../../shared/ui/AudioPlayer/audioTime';
@@ -28,9 +30,10 @@ import styles from './LeadDetail.module.css';
 
 const MINUTE = 60_000;
 type Translate = ReturnType<typeof useTranslation>['t'];
+// Bugungi vaqt — «13:58», boshqa kun — «11.12, 13:58» (ko'p kun kutgan lid yoki ertangi qo'ng'iroq faqat soat bilan chiqmasin).
 const clock = (value: string | number | null | undefined) => {
   const time = typeof value === 'number' ? value : value ? Date.parse(value) : Number.NaN;
-  return Number.isNaN(time) ? '—' : tashkentClock(time);
+  return Number.isNaN(time) ? '—' : shortTime(new Date(time).toISOString());
 };
 
 export interface LeadDetailProps {
@@ -277,7 +280,7 @@ function whyParts(t: Translate, lead: QueueLead, queueSize: number, operators: R
     title: t(lead.status === 'NEW' ? 'nq.d.whyWaiting' : 'nq.d.whyQueue'),
     tiles: (
       <>
-        <Tile label={t('nq.d.waiting')} value={minutes ? t('nq.minutes', { count: minutes }) : t('nq.justNow')} sub={since} tone={red ? 'danger' : null} />
+        <Tile label={t('nq.d.waiting')} value={minutes ? formatMinutes(t, minutes) : t('nq.justNow')} sub={since} tone={red ? 'danger' : null} />
         <Tile label={t('nq.d.position')} value={t('nq.d.positionValue', { position, total: queueSize })} sub={positionSub} />
         {attempts}
       </>

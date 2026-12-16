@@ -22,6 +22,7 @@ import type { RejectReason, ReviewStatus, SelfEmployedApplication } from '../../
 import { getApiErrorMessage } from '../../shared/api/apiError';
 import { rich } from '../../shared/i18n/richText';
 import { useTranslation } from '../../shared/i18n/useTranslation';
+import { loadingCountText } from '../../shared/lib/countText';
 import { shortPersonName } from '../../shared/lib/personName';
 import { tashkentClock } from '../../shared/lib/tashkentTime';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
@@ -299,7 +300,7 @@ function ReviewBoard({ phone, routeId }: { phone: boolean; routeId: string | nul
           data-testid={`review-card-${value}`}
         >
           <span className={styles.countLabel}><span className={styles.dot} data-tone={value === 'PENDING' ? 'warning' : value === 'VERIFIED' ? 'success' : 'danger'} aria-hidden />{t(`jsh.card.${value}`)}</span>
-          <span className={styles.countValue}>{counts ? counts[value] : '…'}</span>
+          <span className={styles.countValue}>{loadingCountText(counts?.[value], queue.isError)}</span>
           <span className={styles.countSub}>{counts ? cardSub(value) : ' '}</span>
         </button>
       ))}
@@ -311,7 +312,7 @@ function ReviewBoard({ phone, routeId }: { phone: boolean; routeId: string | nul
     body = (
       <section className={styles.tableCard} aria-labelledby="review-table-title">
         <div className={styles.tableHead}>
-          <h2 id="review-table-title">{view === 'VERIFIED' ? t('jsh.verified.title', { count: counts?.VERIFIED ?? '…' }) : t('jsh.rejected.title', { count: counts?.REJECTED ?? '…' })}</h2>
+          <h2 id="review-table-title">{view === 'VERIFIED' ? t('jsh.verified.title', { count: loadingCountText(counts?.VERIFIED, queue.isError) }) : t('jsh.rejected.title', { count: loadingCountText(counts?.REJECTED, queue.isError) })}</h2>
           <p>{view === 'VERIFIED' ? t('jsh.verified.sub') : t('jsh.rejected.sub')}</p>
         </div>
         {table.isError && !table.data ? (

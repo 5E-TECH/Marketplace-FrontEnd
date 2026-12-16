@@ -101,7 +101,7 @@ test('TC2: admin sotuvchini bloklaydi → keyingi so‘rovda «Hisobingiz blokla
   await expect(card).toContainText('Asosoferta');
   await expect(card.getByRole('region', { name: 'Pul' })).toContainText('Ushlab turilgan haqbekor qilindi · 0 so‘mMavjud balans0 so‘m');
   await expect(card.getByRole('region', { name: 'Sahifalaringiz' })).toContainText('mijoz «Buyurtma vaqtincha qabul qilinmaydi» sahifasini ko‘radi');
-  await expect(card.getByRole('region', { name: 'Qarorga e’tiroz' })).toContainText('Qayerga murojaat qilinadi: [murojaat kanali — TZ’da yo‘q]');
+  await expect(card.getByRole('region', { name: 'Qarorga e’tiroz' })).toContainText('Qayerga murojaat qilinadi: platforma administratoriga');
   // Menyu va panel yo'q — karkassiz.
   await expect(page.getByRole('navigation', { name: 'Asosiy menyu' })).toHaveCount(0);
 

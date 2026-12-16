@@ -9,14 +9,66 @@ const uz = {
   'auth.passwordMax': 'Parol 128 belgidan oshmasligi kerak',
   'auth.profileLoadError': 'Profil ma’lumotini olib bo‘lmadi. Qayta urinib ko‘ring.',
   'auth.localSessionCleared': 'Server sessiyasi yopilmadi, lokal sessiya tozalandi',
+  // Sozlamalar (/settings) va xodim profili (/profile, /admin/profile) — audit N5, N6.
+  'acs.title': 'Sozlamalar',
+  'acs.description': 'Akkaunt sozlamalarini boshqaring',
+  'acs.security': 'Xavfsizlik va profil',
+  'acs.profileTitle': 'Profil ma’lumotlari',
+  'acs.profileText': 'Ism, telefon, avatar va parol Profil sahifasida boshqariladi.',
+  'acs.editProfile': 'Profilni tahrirlash',
+  'acs.sessions': 'Faol sessiyalar',
+  'acs.sessionsEmpty': 'Faol sessiya yo‘q.',
+  'acs.thisDevice': 'Joriy qurilma',
+  'acs.signedIn': '{time} dagi kirish',
+  'acs.validUntil': 'amal qiladi: {time} gacha',
+  'acs.lastActive': 'oxirgi faollik {time}',
+  'acs.currentUnknown': 'Tizim hozircha qaysi sessiya shu qurilmaniki ekanini ko‘rsatmaydi. Shu qurilmaning sessiyasini yopsangiz, bu yerda ham qayta kirishingiz kerak bo‘ladi.',
+  'acs.close': 'Sessiyani yopish',
+  'acs.closeAria': '{device} sessiyasini yopish',
+  'acs.closeTitle': 'Sessiyani yopasizmi?',
+  'acs.closeText': '{device} — shu qurilmada tizimdan chiqiladi. Qayta kirish uchun parol yoki SMS kod kerak bo‘ladi.',
+  'acs.closed': 'Sessiya yopildi',
+  'prf.title': 'Mening profilim',
+  'prf.description': 'Shaxsiy ma’lumotlar va akkaunt xavfsizligini boshqaring',
+  'prf.notFoundTitle': 'Profil ma’lumoti topilmadi',
+  'prf.notFoundText': 'Sahifani yangilang yoki qayta tizimga kiring.',
+  'prf.edit': 'Tahrirlash',
+  'prf.account': 'Akkaunt ma’lumotlari',
+  'prf.accountSub': 'Ism, telefon va kirish ma’lumotlari',
+  'prf.name': 'Ism',
+  'prf.phone': 'Telefon',
+  'prf.email': 'Email',
+  'prf.avatar': 'Avatar',
+  'prf.avatarSet': 'Yuklangan',
+  'prf.avatarNone': 'Kiritilmagan',
+  'prf.editTitle': 'Profilni tahrirlash',
+  'prf.save': 'Saqlash',
+  'prf.nameRequired': 'Ismni kiriting',
+  'prf.nameMax': 'Ism 255 belgidan oshmasligi kerak',
+  'prf.phoneRequired': 'Telefon raqamini kiriting',
+  'prf.phoneFormat': '+998901234567 formatida kiriting',
+  'prf.newPassword': 'Yangi parol',
+  'prf.newPasswordHint': 'Ixtiyoriy — o‘zgartirmasangiz bo‘sh qoldiring',
+  'prf.confirmPassword': 'Yangi parolni tasdiqlash',
+  'prf.passwordMin': 'Parol kamida 4 ta belgi bo‘lishi kerak',
+  'prf.passwordMismatch': 'Parollar bir xil emas',
+  'prf.passwordChanged': 'Parol yangilandi, qayta tizimga kiring',
+  'prf.nothingChanged': 'O‘zgartirilgan ma’lumot yo‘q',
+  'prf.saved': 'Profil muvaffaqiyatli yangilandi',
 } as const;
 
 type AccountTranslationKey = keyof typeof uz;
 
 const ru: Record<AccountTranslationKey, string> = {
-'auth.loginSuccess': 'Вы успешно вошли в систему','auth.login': 'Войти','auth.phone': 'Номер телефона', 'auth.phoneRequired': 'Введите номер телефона', 'auth.phoneNineDigits': 'Введите 9 цифр номера телефона', 'auth.password': 'Пароль', 'auth.passwordRequired': 'Введите пароль', 'auth.passwordMax': 'Пароль не должен превышать 128 символов','auth.profileLoadError': 'Не удалось получить профиль. Повторите попытку.', 'auth.localSessionCleared': 'Сессия на сервере не завершена, локальная сессия очищена',};
+'auth.loginSuccess': 'Вы успешно вошли в систему','auth.login': 'Войти','auth.phone': 'Номер телефона', 'auth.phoneRequired': 'Введите номер телефона', 'auth.phoneNineDigits': 'Введите 9 цифр номера телефона', 'auth.password': 'Пароль', 'auth.passwordRequired': 'Введите пароль', 'auth.passwordMax': 'Пароль не должен превышать 128 символов','auth.profileLoadError': 'Не удалось получить профиль. Повторите попытку.', 'auth.localSessionCleared': 'Сессия на сервере не завершена, локальная сессия очищена',
+'acs.title': 'Настройки', 'acs.description': 'Управляйте настройками аккаунта', 'acs.security': 'Безопасность и профиль', 'acs.profileTitle': 'Данные профиля', 'acs.profileText': 'Имя, телефон, аватар и пароль меняются на странице профиля.', 'acs.editProfile': 'Редактировать профиль', 'acs.sessions': 'Активные сессии', 'acs.sessionsEmpty': 'Активных сессий нет.', 'acs.thisDevice': 'Это устройство', 'acs.signedIn': 'Вход {time}', 'acs.validUntil': 'действует до {time}', 'acs.lastActive': 'последняя активность {time}', 'acs.currentUnknown': 'Система пока не показывает, какая сессия принадлежит этому устройству. Если закрыть сессию этого устройства, здесь тоже придётся войти заново.', 'acs.close': 'Закрыть сессию', 'acs.closeAria': 'Закрыть сессию: {device}', 'acs.closeTitle': 'Закрыть сессию?', 'acs.closeText': '{device} — на этом устройстве произойдёт выход. Для входа понадобится пароль или SMS-код.', 'acs.closed': 'Сессия закрыта',
+'prf.title': 'Мой профиль', 'prf.description': 'Управляйте личными данными и безопасностью аккаунта', 'prf.notFoundTitle': 'Данные профиля не найдены', 'prf.notFoundText': 'Обновите страницу или войдите снова.', 'prf.edit': 'Редактировать', 'prf.account': 'Данные аккаунта', 'prf.accountSub': 'Имя, телефон и данные для входа', 'prf.name': 'Имя', 'prf.phone': 'Телефон', 'prf.email': 'Email', 'prf.avatar': 'Аватар', 'prf.avatarSet': 'Загружен', 'prf.avatarNone': 'Не указан', 'prf.editTitle': 'Редактировать профиль', 'prf.save': 'Сохранить', 'prf.nameRequired': 'Введите имя', 'prf.nameMax': 'Имя не должно превышать 255 символов', 'prf.phoneRequired': 'Введите номер телефона', 'prf.phoneFormat': 'Введите в формате +998901234567', 'prf.newPassword': 'Новый пароль', 'prf.newPasswordHint': 'Необязательно — оставьте пустым, если не меняете', 'prf.confirmPassword': 'Подтвердите новый пароль', 'prf.passwordMin': 'Пароль должен содержать не менее 4 символов', 'prf.passwordMismatch': 'Пароли не совпадают', 'prf.passwordChanged': 'Пароль обновлён, войдите снова', 'prf.nothingChanged': 'Нет изменений', 'prf.saved': 'Профиль обновлён',
+};
 
 const en: Record<AccountTranslationKey, string> = {
-'auth.loginSuccess': 'Signed in successfully','auth.login': 'Sign in','auth.phone': 'Phone number', 'auth.phoneRequired': 'Enter your phone number', 'auth.phoneNineDigits': 'Enter a 9-digit phone number', 'auth.password': 'Password', 'auth.passwordRequired': 'Enter your password', 'auth.passwordMax': 'Password must not exceed 128 characters','auth.profileLoadError': 'Could not load profile information. Try again.', 'auth.localSessionCleared': 'The server session could not be closed; the local session was cleared',};
+'auth.loginSuccess': 'Signed in successfully','auth.login': 'Sign in','auth.phone': 'Phone number', 'auth.phoneRequired': 'Enter your phone number', 'auth.phoneNineDigits': 'Enter a 9-digit phone number', 'auth.password': 'Password', 'auth.passwordRequired': 'Enter your password', 'auth.passwordMax': 'Password must not exceed 128 characters','auth.profileLoadError': 'Could not load profile information. Try again.', 'auth.localSessionCleared': 'The server session could not be closed; the local session was cleared',
+'acs.title': 'Settings', 'acs.description': 'Manage your account settings', 'acs.security': 'Security and profile', 'acs.profileTitle': 'Profile details', 'acs.profileText': 'Name, phone, avatar and password are managed on the Profile page.', 'acs.editProfile': 'Edit profile', 'acs.sessions': 'Active sessions', 'acs.sessionsEmpty': 'No active sessions.', 'acs.thisDevice': 'This device', 'acs.signedIn': 'Signed in {time}', 'acs.validUntil': 'valid until {time}', 'acs.lastActive': 'last active {time}', 'acs.currentUnknown': 'The system does not yet show which session belongs to this device. If you close this device’s session, you will have to sign in here again too.', 'acs.close': 'Close session', 'acs.closeAria': 'Close session: {device}', 'acs.closeTitle': 'Close the session?', 'acs.closeText': '{device} — this device will be signed out. A password or SMS code is needed to sign in again.', 'acs.closed': 'Session closed',
+'prf.title': 'My profile', 'prf.description': 'Manage personal details and account security', 'prf.notFoundTitle': 'Profile details not found', 'prf.notFoundText': 'Refresh the page or sign in again.', 'prf.edit': 'Edit', 'prf.account': 'Account details', 'prf.accountSub': 'Name, phone and sign-in details', 'prf.name': 'Name', 'prf.phone': 'Phone', 'prf.email': 'Email', 'prf.avatar': 'Avatar', 'prf.avatarSet': 'Uploaded', 'prf.avatarNone': 'Not set', 'prf.editTitle': 'Edit profile', 'prf.save': 'Save', 'prf.nameRequired': 'Enter your name', 'prf.nameMax': 'Name must not exceed 255 characters', 'prf.phoneRequired': 'Enter your phone number', 'prf.phoneFormat': 'Use the +998901234567 format', 'prf.newPassword': 'New password', 'prf.newPasswordHint': 'Optional — leave empty to keep the current one', 'prf.confirmPassword': 'Confirm new password', 'prf.passwordMin': 'Password must be at least 4 characters', 'prf.passwordMismatch': 'Passwords do not match', 'prf.passwordChanged': 'Password updated, sign in again', 'prf.nothingChanged': 'Nothing was changed', 'prf.saved': 'Profile updated',
+};
 
 export const accountTranslations = { uz, ru, en } as const;

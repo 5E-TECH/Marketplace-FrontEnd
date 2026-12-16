@@ -6,6 +6,7 @@ import { useShipmentCounts, useShipmentsQuery } from '../../../features/inbound/
 import { adminShipmentPath, arrivalNote, authorLabel, inboundActPath, shipmentTitle, wholesalerLabel } from '../../../features/inbound/lib/shipmentLabels';
 import { SHIPMENT_STATUSES, type InboundShipment, type InboundWholesaler, type ShipmentStatus } from '../../../features/inbound/model/inboundTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { countText } from '../../../shared/lib/countText';
 import { useMediaQuery } from '../../../shared/lib/useMediaQuery';
 import { addDays, tashkentDate } from '../../../shared/lib/tashkentTime';
 import { DateInput } from '../../../shared/ui/DateInput/DateInput';
@@ -90,7 +91,7 @@ export function ShipmentList({ wholesalers, highlight, onCreate }: ShipmentListP
       {(['', ...SHIPMENT_STATUSES] as const).map((status) => (
         <button key={status || 'ALL'} type="button" role="tab" className={styles.tab} aria-selected={filters.status === status} onClick={() => set({ status })}>
           {status ? t(`status.shipment.${status}`) : t('inb.list.all')}
-          <span className={styles.count}>{counts?.[status || 'ALL'] ?? 0}</span>
+          <span className={styles.count}>{countText(counts?.[status || 'ALL'])}</span>
         </button>
       ))}
     </div>
@@ -271,7 +272,7 @@ export function ShipmentList({ wholesalers, highlight, onCreate }: ShipmentListP
     <section className={styles.section} data-testid="shipment-list">
       <div className={styles.head}>
         <h2>{t('inb.list.title')}</h2>
-        <span className={styles.headSub}>{phone ? t('inb.list.subPhone', { count: counts?.ALL ?? 0 }) : t('inb.list.sub')}</span>
+        <span className={styles.headSub}>{phone ? t('inb.list.subPhone', { count: countText(counts?.ALL) }) : t('inb.list.sub')}</span>
       </div>
       {tabs}
       {phone ? (

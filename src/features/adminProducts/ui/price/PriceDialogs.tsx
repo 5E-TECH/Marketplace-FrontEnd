@@ -234,7 +234,7 @@ export function PriceRejectDialog({ name, basePrice, initialReason, saving, onCo
         />
         {touched && missing ? <p className={styles.fieldError} role="alert">{t('anarx.rejectDialog.error')}</p> : null}
       </div>
-      <p className={styles.dialogNote}>{t('anarx.rejectDialog.note')} <span className={styles.muted}>{t('anarx.rejectDialog.noteTbd')}</span></p>
+      <p className={styles.dialogNote}>{t('anarx.rejectDialog.note')}</p>
     </Dialog>
   );
 }

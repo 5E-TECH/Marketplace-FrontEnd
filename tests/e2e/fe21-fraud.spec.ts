@@ -115,7 +115,7 @@ test.describe('Firibgarlik markazi — hodisalar', () => {
     await openIncident(page, '9');
     await expect(panel.getByRole('heading', { name: 'Temur K.: tasdiqlagan buyurtmalarida rad 42%, jamoada 30%' })).toBeVisible();
     await expect(panel).toContainText('Admin yozgan dalil · 13.01, 18:00');
-    await expect(panel).toContainText('[EQ-04]');
+    await expect(panel).not.toContainText('EQ-04');
     await expect(panel.getByRole('radio')).toHaveCount(1);
     await expect(page.getByTestId('fraud-incident-status')).toHaveText('Ko‘rib chiqilmoqda');
 

@@ -219,11 +219,11 @@ test.describe('holatlar', () => {
     await expect(page.getByTestId('indicators')).toHaveCount(0);
   });
 
-  test('taklif API yo‘q (404): blok joyida qoladi — «API kutilmoqda»', async ({ page }) => {
+  test('taklif API yo‘q (404): blok joyida qoladi — «Hozircha yo‘q»', async ({ page }) => {
     await signIn(page);
     await page.route('**/api/v1/admin/finance/affiliate-balances', (route) => route.fulfill({ status: 404, json: { statusCode: 404, message: 'Cannot GET', errorCode: 'NOT_FOUND' } }));
     await page.goto('/admin/dashboard');
-    await expect(page.getByTestId('money-missing')).toContainText('Sotuvchilar balansi jami API da hali yo‘q');
+    await expect(page.getByTestId('money-missing')).toContainText('Sotuvchilar balansi jami hozircha ko‘rsatilmaydi.');
     await expect(page.getByTestId('money-block').getByRole('heading')).toHaveText('Sotuvchilardagi pul');
   });
 });

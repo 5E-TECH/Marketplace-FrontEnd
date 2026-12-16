@@ -99,7 +99,7 @@ export function SortCard({ parcel, scannedAt, scannedBy, grade, note, photoCount
           {customer ? (
             <div className={styles.check} role="note">
               <PackageSearch aria-hidden />
-              <p><strong>{t('rtn.sort.checkTitle')}</strong>{t('rtn.sort.checkText')} <span className={styles.placeholder}>{t('rtn.sort.checkTbd')}</span></p>
+              <p><strong>{t('rtn.sort.checkTitle')}</strong>{t('rtn.sort.checkText')}</p>
             </div>
           ) : null}
           {grade === 'DEFECTIVE' ? (

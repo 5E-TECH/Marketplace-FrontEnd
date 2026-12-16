@@ -72,9 +72,9 @@ test('ko‘rsatkichlar API si nazoratchiga yopiq (404): «Hozir» ishlaydi, qolg
   await signIn(page);
   await page.route('**/api/v1/supervisor/metrics?*', (route) => route.fulfill(notFound));
   await page.goto('/supervisor/dashboard');
-  await expect(page.getByTestId('supervisor-metrics-missing')).toContainText('[taklif: GET /supervisor/metrics]');
+  await expect(page.getByTestId('supervisor-metrics-missing')).toContainText('nazoratchi uchun hozircha ochilmagan');
   await expect(page.getByTestId('spn-closed')).toBeVisible();
-  await expect(page.getByTestId('supervisor-dashboard')).toContainText('[taklif: ko‘rsatkichlar API si nazoratchiga yopiq]');
+  await expect(page.getByTestId('supervisor-dashboard')).not.toContainText('taklif');
   await expect(page.getByTestId('supervisor-dashboard')).toContainText('Qizil ro‘yxat');
 
   await page.goto('/supervisor/operators?tab=report');

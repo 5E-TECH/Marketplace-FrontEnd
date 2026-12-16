@@ -32,6 +32,10 @@ export interface PlatformSettings {
   canSchedule: (spec: SettingSpec) => boolean;
   /** Audit yuklandi (tarix va «Amalda» shundan). */
   auditReady: boolean;
+  /** Audit so'rovi xato berdi — «Yuklanmoqda…» o'rniga xato holati va «Qayta urinish». */
+  auditError: unknown;
+  auditRetrying: boolean;
+  retryAudit: () => void;
   history: (specs: readonly SettingSpec[]) => SettingHistoryEntry[];
   scheduled: (specs: readonly SettingSpec[], history: readonly SettingHistoryEntry[]) => ScheduledGroup[];
   inEffect: (history: readonly SettingHistoryEntry[]) => SettingHistoryEntry | null;
@@ -86,6 +90,12 @@ export function usePlatformSettings(): PlatformSettings {
       editable: (spec) => superadmin && fromApi(spec),
       canSchedule: (spec) => (spec.source === 'policy' ? Array.isArray(policy?.scheduled) : true),
       auditReady: policyAudit.isSuccess && financeAudit.isSuccess,
+      auditError: (policyAudit.isError ? policyAudit.error : null) ?? (financeAudit.isError ? financeAudit.error : null),
+      auditRetrying: policyAudit.isFetching || financeAudit.isFetching,
+      retryAudit: () => {
+        void policyAudit.refetch();
+        void financeAudit.refetch();
+      },
       history: (specs) => historyFromAudit(records, specs),
       scheduled: (specs, history) => scheduledGroups({
         specs,
@@ -96,5 +106,5 @@ export function usePlatformSettings(): PlatformSettings {
       }),
       inEffect: (history) => inEffectEntry(history),
     };
-  }, [role, superadmin, policy, finance, leads, leadsFromApi, records, policyQuery, financeQuery, leadsQuery, policyAudit.isSuccess, financeAudit.isSuccess]);
+  }, [role, superadmin, policy, finance, leads, leadsFromApi, records, policyQuery, financeQuery, leadsQuery, policyAudit, financeAudit]);
 }

@@ -178,10 +178,32 @@ export async function refreshAccessToken(refreshToken?: string): Promise<LoginRe
   const { data } = await httpClient.post<unknown>('/auth/refresh', refreshToken ? { refreshToken } : {});
   return parseLoginResponse(data);
 }
-function parseSessions(value: unknown): AuthDeviceSession[] {
-  const data = unwrapApiData(value); const list = Array.isArray(data) ? data : data && typeof data === 'object' && 'items' in data && Array.isArray(data.items) ? data.items : null;
+/**
+ * Faqat faol sessiyalar: backend ro'yxatga yopilgan va muddati o'tganlarini ham qo'shadi (`active: false`) — ular
+ * «Faol sessiyalar»da ko'rinmaydi va ularga «Yopish» taklif qilinmaydi. Yangisi tepada.
+ */
+export function parseSessions(value: unknown, now = Date.now()): AuthDeviceSession[] {
+  const data = unwrapApiData(value);
+  const list = Array.isArray(data) ? data : data && typeof data === 'object' && 'items' in data && Array.isArray(data.items) ? data.items : null;
   if (!list) throw new Error('Sessiyalar noto‘g‘ri formatda keldi');
-  return list.map((item: unknown, index) => { const row = item && typeof item === 'object' ? item as Record<string, unknown> : {}; const text = (key: string, fallback = '') => typeof row[key] === 'string' ? row[key] : fallback; return { id: text('id', String(index)), userAgent: text('userAgent', 'Noma’lum qurilma'), ipAddress: text('ipAddress', text('ip', '—')), createdAt: text('createdAt', new Date().toISOString()), lastUsedAt: text('lastUsedAt') || null, current: row.current === true || row.isCurrent === true }; });
+  const sessions = list.flatMap((item: unknown): AuthDeviceSession[] => {
+    const row = item && typeof item === 'object' ? (item as Record<string, unknown>) : null;
+    if (!row || typeof row.id !== 'string' || typeof row.createdAt !== 'string') return [];
+    const text = (key: string) => (typeof row[key] === 'string' && row[key] ? row[key] : null);
+    const expiresAt = text('expiresAt');
+    const expired = expiresAt !== null && Date.parse(expiresAt) <= now;
+    if (row.active === false || row.revokedAt || expired) return [];
+    return [{
+      id: row.id,
+      userAgent: text('userAgent'),
+      ipAddress: text('ipAddress') ?? text('ip'),
+      createdAt: row.createdAt,
+      expiresAt,
+      lastUsedAt: text('lastUsedAt'),
+      current: row.current === true || row.isCurrent === true,
+    }];
+  });
+  return sessions.sort((a, b) => Number(b.current) - Number(a.current) || Date.parse(b.lastUsedAt ?? b.createdAt) - Date.parse(a.lastUsedAt ?? a.createdAt));
 }
 export async function getAuthSessions(signal?: AbortSignal): Promise<AuthDeviceSession[]> { const { data } = await httpClient.get<unknown>('/auth/sessions', { signal }); return parseSessions(data); }
 export async function revokeAuthSession(id: string): Promise<void> { await httpClient.delete(`/auth/sessions/${encodeURIComponent(id)}`); }

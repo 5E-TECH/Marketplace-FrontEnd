@@ -49,7 +49,7 @@ test('superadmin: ko‘rish → tahrir → xato → darhol saqlash, tarix', asyn
   await expect(row(page, 'quality_min_leads')).toContainText('50 lid');
   await expect(row(page, 'spam_ip_window_minutes')).toContainText('10 daqiqa');
   await expect(row(page, 'sellerPhone')).toContainText('avtomatik');
-  await expect(row(page, 'device')).toContainText('[«ko‘p» chegarasi — TZ’da yo‘q]');
+  await expect(row(page, 'device')).toContainText('chegara belgilanmagan');
   await expect(card(page).getByText('Raqami sozlanmaydigan qoidalar')).toBeVisible();
 
   await card(page).getByRole('button', { name: 'O‘zgartirish' }).click();

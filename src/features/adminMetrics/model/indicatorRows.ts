@@ -1,5 +1,6 @@
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import type { useTranslation } from '../../../shared/i18n/useTranslation';
+import { formatMinutes } from '../../../shared/lib/duration';
 import { tashkentClock } from '../../../shared/lib/tashkentTime';
 import { DASH, hoursParts, num, pct, signed } from '../lib/format';
 import { INDICATOR_ORDER, indicatorStatus, indicatorValue, type IndicatorId, type IndicatorStatus } from '../lib/indicators';
@@ -30,7 +31,7 @@ export function indicatorRows(t: T, totals: MetricsRow, finance: FinanceRow | nu
     if (value === null) return DASH;
     switch (id) {
       case 'firstCall':
-        return t('dsh.unit.minutes', { count: num(value) });
+        return formatMinutes(t, Math.round(value));
       case 'averageCheck':
       case 'epc':
       case 'contribution':

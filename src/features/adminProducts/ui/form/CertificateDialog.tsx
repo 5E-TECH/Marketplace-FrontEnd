@@ -121,7 +121,7 @@ export function CertificateDialog({ product, onClose }: { product: AdminProduct;
         <label htmlFor={noteId} className={dialogStyles.label}>{t('apf.certDialog.note')}</label>
         <input id={noteId} className={dialogStyles.input} value={note} placeholder={t('apf.certDialog.notePlaceholder')} maxLength={200} onChange={(event) => setNote(event.target.value)} />
       </div>
-      <p className={dialogStyles.note}>{t('apf.certDialog.text')} <span>{t('whs.tbd')}</span></p>
+      <p className={dialogStyles.note}>{t('apf.certDialog.text')}</p>
     </Dialog>
   );
 }

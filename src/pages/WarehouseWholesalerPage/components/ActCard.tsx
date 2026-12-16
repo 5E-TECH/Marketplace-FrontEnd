@@ -120,7 +120,7 @@ export function ActCard({ act, mode, phone, progress, representative, proxyNo, n
 
       {mode === 'handed' ? (
         <NoticeBox tone="success" icon={<CircleCheck aria-hidden />} title={t('owh.handed.title', { time: act.handedAt ? clock(act.handedAt) : '—' })} role="status">
-          {t('owh.handed.text', { count: totals.quantity })} <Placeholder>{t('owh.handed.channelTbd')}</Placeholder>).
+          {t('owh.handed.text', { count: totals.quantity })}
         </NoticeBox>
       ) : (
         <div className={styles.total}>

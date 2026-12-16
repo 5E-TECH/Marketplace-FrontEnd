@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useTranslation } from '../../shared/i18n/useTranslation';
+import { formatMinutes, isLongMinutes } from '../../shared/lib/duration';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
 import { usePlatformMetricsQuery, useProductNamesQuery } from '../../features/adminMetrics/api/metricsQueries';
 import { num, pct } from '../../features/adminMetrics/lib/format';
@@ -86,8 +87,8 @@ export default function AdminDashboardPage() {
         <KpiCard
           testId="kpi-firstCall"
           label={t('dsh.kpi.firstCall')}
-          value={totals.firstCallMedianMinutes === null ? '—' : num(totals.firstCallMedianMinutes)}
-          unit={totals.firstCallMedianMinutes === null ? undefined : t('dsh.unit.min')}
+          value={totals.firstCallMedianMinutes === null ? '—' : isLongMinutes(totals.firstCallMedianMinutes) ? formatMinutes(t, totals.firstCallMedianMinutes) : num(totals.firstCallMedianMinutes)}
+          unit={totals.firstCallMedianMinutes === null || isLongMinutes(totals.firstCallMedianMinutes) ? undefined : t('dsh.unit.min')}
           sub={totals.firstCallMedianMinutes === null ? t('dsh.kpi.firstCall.zero') : days > 1 ? t('dsh.kpi.firstCall.range', { days }) : t('dsh.kpi.firstCall.day')}
           targets={[{ label: t('dsh.target.12'), value: t('dsh.target.firstCall') }]}
           status={indicatorStatus('firstCall', totals.firstCallMedianMinutes)}
@@ -109,7 +110,7 @@ export default function AdminDashboardPage() {
           <LiveStatus updatedAt={metrics.dataUpdatedAt} stale={stale} />
         </div>
         {phone ? null : (
-          <span className={styles.basisNote}>{t('dsh.note.basis')} <span className={shared.taklif}>{t('dsh.note.basisTaklif')}</span></span>
+          <span className={styles.basisNote}>{t('dsh.note.basis')}</span>
         )}
       </div>
       {stale ? <StaleBanner updatedAt={metrics.dataUpdatedAt} /> : null}

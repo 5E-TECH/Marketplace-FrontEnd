@@ -11,6 +11,7 @@ import cabinet from '../../../features/wholesalerCabinet/ui/cabinet.module.css';
 import { MoneyStateBadge } from '../../../features/wholesalerCabinet/ui/settlement/MoneyStateBadge';
 import { getApiErrorMessage } from '../../../shared/api/apiError';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { loadingCountText } from '../../../shared/lib/countText';
 import { useDebouncedValue } from '../../../shared/lib/useDebouncedValue';
 import { useMediaQuery } from '../../../shared/lib/useMediaQuery';
 import { tashkentClock, tashkentDate, tashkentDay } from '../../../shared/lib/tashkentTime';
@@ -138,7 +139,7 @@ export function MovementsCard({ products, nextAct }: Props) {
       {MONEY_TABS.map((key) => (
         <button key={key} type="button" role="tab" className={styles.tab} data-count aria-selected={tab === key} onClick={() => changeTab(key)} data-testid={`money-tab-${key}`}>
           {tabLabel(key)}
-          <span className={styles.count}>{data ? formatMoney(data.counts[key]) : '…'}</span>
+          <span className={styles.count}>{data ? formatMoney(data.counts[key]) : loadingCountText(null, movements.isError)}</span>
         </button>
       ))}
     </div>

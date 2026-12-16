@@ -420,7 +420,7 @@ function MediaSection({ values, errors, onChange, product, inputId }: ProductFor
         {empty ? [1, 2, 3].map((slot) => <li key={slot} aria-hidden data-slot={slot}><div className={styles.slot} /></li>) : null}
       </ul>
       {err ? <p className={styles.error} id={`${inputId}-h`}><CircleX aria-hidden /><span>{err}</span></p> : null}
-      <p className={styles.note}>{t('apf.media.note')} <span>{t('whs.tbd')}</span></p>
+      <p className={styles.note}>{t('apf.media.note')}</p>
       {dialog ? (
         <ProductMediaDialog
           product={product}

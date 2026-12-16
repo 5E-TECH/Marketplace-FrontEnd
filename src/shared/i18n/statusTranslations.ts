@@ -64,6 +64,8 @@ const uz = {
   'status.task.PICKED': 'Yig‘ildi',
   'status.task.PACKED': 'Qadoqlandi',
   'status.task.HANDED_OVER': 'Elchi’ga topshirildi',
+  /** Jadvalda yo'q kod (eski yoki yangi backend holati) — sahifa qulamaydi, neytral belgi. */
+  'status.unknown': 'Noma’lum holat',
 } as const;
 
 export type StatusTranslationKey = keyof typeof uz;
@@ -131,6 +133,7 @@ const ru: Record<StatusTranslationKey, string> = {
   'status.task.PICKED': 'Собрано',
   'status.task.PACKED': 'Упаковано',
   'status.task.HANDED_OVER': 'Передано Elchi',
+  'status.unknown': 'Неизвестный статус',
 };
 
 const en: Record<StatusTranslationKey, string> = {
@@ -196,6 +199,7 @@ const en: Record<StatusTranslationKey, string> = {
   'status.task.PICKED': 'Picked',
   'status.task.PACKED': 'Packed',
   'status.task.HANDED_OVER': 'Handed to Elchi',
+  'status.unknown': 'Unknown status',
 };
 
 export const statusTranslations = { uz, ru, en } as const;

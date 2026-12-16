@@ -11,6 +11,7 @@ import {
 } from '../../../features/supervisor/lib/queueView';
 import type { QueueLead, QueueOperator } from '../../../features/supervisor/model/supervisorTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { formatMinutes } from '../../../shared/lib/duration';
 import { tashkentClock } from '../../../shared/lib/tashkentTime';
 import { StatusBadge } from '../../../shared/ui/StatusBadge/StatusBadge';
 import { countdown, countdownTone, minutesSince } from '../model/queueFormat';
@@ -34,8 +35,8 @@ function Position({ lead, fresh }: { lead: QueueLead; fresh: boolean }) {
 function Waiting({ lead, now }: { lead: QueueLead; now: number }) {
   const { t } = useTranslation();
   const minutes = waitingMinutes(lead, now);
-  if (isRedLead(lead, now)) return <span className={styles.alert} data-tone="danger"><ClockAlert aria-hidden />{t('nq.minutes', { count: minutes })}</span>;
-  return minutes ? <>{t('nq.minutes', { count: minutes })}</> : <span className={styles.muted}>{t('nq.justNow')}</span>;
+  if (isRedLead(lead, now)) return <span className={styles.alert} data-tone="danger"><ClockAlert aria-hidden />{formatMinutes(t, minutes)}</span>;
+  return minutes ? <>{formatMinutes(t, minutes)}</> : <span className={styles.muted}>{t('nq.justNow')}</span>;
 }
 
 /** Ikki qatorli katak: qalin yuqori qator va kichik kulrang izoh. */

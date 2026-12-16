@@ -6,6 +6,7 @@ import { withinDays } from '../../../features/adminLeads/lib/leadRows';
 import type { AdminLeadCard } from '../../../features/adminLeads/model/adminLeadTypes';
 import { rich } from '../../../shared/i18n/richText';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { formatMinutes } from '../../../shared/lib/duration';
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { tashkentClock, tashkentDateTime, tashkentDay } from '../../../shared/lib/tashkentTime';
 import { Badge } from '../../../shared/ui/Badge/Badge';
@@ -147,9 +148,9 @@ export function LeadNow({ lead, admin, phone, now, orderHref, leadHref, onAction
     case 'NEW':
     default: {
       const minutes = Math.max(1, Math.round((now - Date.parse(lead.createdAt)) / 60_000));
-      title = lead.queuePosition ? t('alk.now.NEW', { position: lead.queuePosition, minutes }) : t('alk.now.NEWnoPos', { minutes });
+      title = lead.queuePosition ? t('alk.now.NEW', { position: lead.queuePosition, duration: formatMinutes(t, minutes) }) : t('alk.now.NEWnoPos', { duration: formatMinutes(t, minutes) });
       metrics = [
-        { label: t('alk.m.arrived'), value: relativeDay(lead.createdAt, t, now), note: t('alk.m.waiting', { minutes }) },
+        { label: t('alk.m.arrived'), value: relativeDay(lead.createdAt, t, now), note: t('alk.m.waiting', { duration: formatMinutes(t, minutes) }) },
         { label: t('alk.m.attempts'), value: attemptsValue, note: t('alk.m.attemptsRule') },
         { label: t('alk.m.operator'), value: t('alk.m.queueOperator') },
         autoClose,

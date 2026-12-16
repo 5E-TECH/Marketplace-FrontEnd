@@ -516,8 +516,7 @@ function ShipmentForm({ choices, company, onFailure }: { choices: readonly Choic
         <p>
           <MapPin aria-hidden />
           <span>
-            <strong>{t('wc.shipNew.where')}</strong> <span className={styles.tbd}>{t('wc.shipNew.whereTbd')}</span> {t('wc.shipNew.whereTime')}{' '}
-            <span className={styles.tbd}>{t('wc.shipNew.whereTimeTbd')}</span>
+            <strong>{t('wc.shipNew.where')}</strong> <span className={styles.tbd}>{t('wc.shipNew.whereTbd')}</span>
           </span>
         </p>
         <p><FileText aria-hidden /><span>{t('wc.shipNew.actNote')}</span></p>

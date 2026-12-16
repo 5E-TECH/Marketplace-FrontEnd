@@ -68,7 +68,7 @@ describe('pul xabarlari (xabar-pul)', () => {
       text: 'Humo ···· 8825 · so‘rov 14.01.2027, 12:47. Sabab: karta bloklangan. Summa balansingizga qaytdi — kartani tekshirib, qayta so‘rov yuboring. SMS ham yuborildi.',
     });
     const rejected = notification({ type: 'withdrawal_rejected', data: { amount: 50_000, cardMask: '8600 **** **** 7731', requestedAt: '2027-01-14T07:47:00.000Z' } });
-    expect(view(rejected)).toMatchObject({ label: 'Rad etildi', heading: 'Pul yechish so‘rovi rad etildi', text: 'So‘rov 14.01.2027, 12:47 · Uzcard ···· 7731. Sabab: [sabab — provayder javobi, EQ-08]. Summa balansingizda qoldi.' });
+    expect(view(rejected)).toMatchObject({ label: 'Rad etildi', heading: 'Pul yechish so‘rovi rad etildi', text: 'So‘rov 14.01.2027, 12:47 · Uzcard ···· 7731. Sabab: sabab ko‘rsatilmagan. Summa balansingizda qoldi.' });
   });
 
   it('karta yorlig‘i: brend taklifdan yoki raqam boshidan; 4 raqamdan kam — yo‘q', () => {

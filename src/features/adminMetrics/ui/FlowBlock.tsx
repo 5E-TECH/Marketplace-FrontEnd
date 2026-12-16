@@ -44,8 +44,8 @@ export function FlowBlock({ totals, period, today, waiting, id }: FlowBlockProps
       ? t('dsh.flow.titleDay', { date: ddmmyyyy(period.to), leads: num(leads), confirmed: num(totals.confirmed) })
       : t('dsh.flow.titleRange', { days: periodLength(period.from, period.to), confirmed: num(totals.confirmed), valid: num(valid) });
   const sub = isToday && waiting
-    ? <>{t('dsh.flow.subToday', { queue: waiting.queue, booked: waiting.booked })} <span className={styles.taklif}>{t('dsh.flow.taklif')}</span></>
-    : <>{t('dsh.flow.subRange', { range: rangeText(period.from, period.to) })} <span className={styles.taklif}>{t('dsh.flow.taklif')}</span></>;
+    ? t('dsh.flow.subToday', { queue: waiting.queue, booked: waiting.booked })
+    : t('dsh.flow.subRange', { range: rangeText(period.from, period.to) });
 
   const leadRows: FlowRow[] = [
     { key: 'leads', label: t('dsh.flow.leads'), sub: t(isToday ? 'dsh.flow.leads.today' : 'dsh.flow.leads.range'), count: leads, width: leads > 0 ? 100 : 0, rate: null, tone: 'nav' },

@@ -35,6 +35,7 @@ import type { Withdrawal, WithdrawalFilters } from '../../features/financeWithdr
 import { useSelfEmployedQuery } from '../../features/selfEmployedReview/api/selfEmployedQueries';
 import { rich } from '../../shared/i18n/richText';
 import { useTranslation } from '../../shared/i18n/useTranslation';
+import { UNKNOWN_COUNT } from '../../shared/lib/countText';
 import { tashkentClock } from '../../shared/lib/tashkentTime';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
 import { PageActionBar } from '../../shared/ui/PageActionBar/PageActionBar';
@@ -312,7 +313,7 @@ function WithdrawalsBoard({ phone, routeId }: { phone: boolean; routeId: string 
           data-testid={`withdrawal-tab-${value}`}
         >
           {t(`mwd.tab.${value}`)}
-          <span className={styles.tabCount}>{tabCounts ? tabCounts[value] : '…'}</span>
+          <span className={styles.tabCount}>{tabCounts ? tabCounts[value] : counts.isError ? UNKNOWN_COUNT : '…'}</span>
         </button>
       ))}
     </div>
@@ -460,7 +461,7 @@ function WithdrawalsBoard({ phone, routeId }: { phone: boolean; routeId: string 
           </div>
         ) : null}
         <div className={styles.recentArea}>
-          <RecentActions events={events} env={env} loading={!latest.data} />
+          <RecentActions events={events} env={env} loading={latest.isPending} error={latest.isError ? latest.error : null} onRetry={() => void latest.refetch()} />
         </div>
       </div>
       <ReadyRegistry items={readyItems} env={env} decision={decision} />

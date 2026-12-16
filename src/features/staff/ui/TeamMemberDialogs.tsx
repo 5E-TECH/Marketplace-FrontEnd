@@ -262,7 +262,7 @@ export function DeactivateMemberDialog({ member, presence, onClose }: { member: 
       <div className={`${ui.consequences} ${styles.warningBox}`}>
         <ul>
           <li><LogOut aria-hidden /><span>{t('staff.sv.offDlg.login')}</span></li>
-          <li><Inbox aria-hidden /><span>{t('staff.sv.offDlg.queue', { decision: t('staff.ops.blockedDecision') })}</span></li>
+          <li><Inbox aria-hidden /><span>{t('staff.sv.offDlg.queue')}</span></li>
           <li><PhoneOff aria-hidden /><span>{t('staff.sv.offDlg.softphone', { account })}</span></li>
           <li><History aria-hidden /><span>{t('staff.sv.offDlg.history')}</span></li>
         </ul>

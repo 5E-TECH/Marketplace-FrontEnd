@@ -118,8 +118,7 @@ export function LotsSection({ rows, untracked, phone, onOpen }: LotsSectionProps
           </div>
         )}
         <p className={styles.legend}>
-          {[t('wc.stock.lots.note'), untracked > 0 ? t('wc.stock.lots.noteUntracked', { count: untracked }) : null, t('wc.stock.lots.noteNotify')].filter(Boolean).join(' ')}{' '}
-          <span>{t('wc.stock.tbd')}</span>.
+          {[t('wc.stock.lots.note'), untracked > 0 ? t('wc.stock.lots.noteUntracked', { count: untracked }) : null, t('wc.stock.lots.noteNotify')].filter(Boolean).join(' ')}
         </p>
       </div>
     </section>

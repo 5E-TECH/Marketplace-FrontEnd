@@ -47,8 +47,9 @@ export function SessionsSection() {
       ) : (
         <ul className={styles.sessions}>
           {sessions.data.map((session) => {
-            const device = deviceLabel(session.userAgent);
-            const DeviceIcon = MOBILE_UA.test(session.userAgent) ? Smartphone : Monitor;
+            // Backend qurilmani bermasa (taklif) — kirish vaqti nomi bilan; xom User-Agent chiqmaydi.
+            const device = deviceLabel(session.userAgent) ?? t('acs.signedIn', { time: when(session.createdAt) });
+            const DeviceIcon = MOBILE_UA.test(session.userAgent ?? '') ? Smartphone : Monitor;
             return (
               <li key={session.id} data-testid="profile-session">
                 <span className={styles.sessionIcon} aria-hidden><DeviceIcon /></span>
@@ -60,7 +61,9 @@ export function SessionsSection() {
                   <span className={styles.sessionMeta}>
                     {session.current
                       ? t('wc.profile.sessions.current', { time: when(session.createdAt) })
-                      : t('wc.profile.sessions.lastActive', { time: when(session.lastUsedAt ?? session.createdAt) })}
+                      : session.lastUsedAt
+                        ? t('wc.profile.sessions.lastActive', { time: when(session.lastUsedAt) })
+                        : t('acs.validUntil', { time: when(session.expiresAt) })}
                   </span>
                 </div>
                 {session.current ? null : (
@@ -87,7 +90,7 @@ function CloseSessionDialog({ session, onClose }: { session: AuthDeviceSession; 
   const notify = useNotify();
   const phone = useMediaQuery(PHONE_QUERY);
   const revoke = useRevokeAuthSessionMutation();
-  const device = deviceLabel(session.userAgent);
+  const device = deviceLabel(session.userAgent) ?? t('acs.signedIn', { time: when(session.createdAt) });
   const last = when(session.lastUsedAt ?? session.createdAt);
 
   const close = () =>

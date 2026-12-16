@@ -54,7 +54,7 @@ export function CreateActDialog({ group, saving, onClose, onCreate }: { group: W
             );
           })}
         </fieldset>
-        <p className={styles.dlgNote}><Info aria-hidden /><span>{t('owh.create.who')} <span className={shared.muted}>{t('owh.create.whoTbd')}</span>{t('owh.create.whoAdmin')}</span></p>
+        <p className={styles.dlgNote}><Info aria-hidden /><span>{t('owh.create.who')}{t('owh.create.whoAdmin')}</span></p>
       </div>
     </Dialog>
   );

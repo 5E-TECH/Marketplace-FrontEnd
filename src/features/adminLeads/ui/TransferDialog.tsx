@@ -3,6 +3,7 @@ import { ArrowRightLeft, ChevronDown, CircleAlert, Info, Lock, TriangleAlert } f
 import { useId, useState } from 'react';
 import { getApiErrorMessage } from '../../../shared/api/apiError';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { formatMinutes } from '../../../shared/lib/duration';
 import { initials } from '../../../shared/lib/initials';
 import { useMediaQuery } from '../../../shared/lib/useMediaQuery';
 import { tashkentClock } from '../../../shared/lib/tashkentTime';
@@ -88,7 +89,7 @@ export function TransferDialog({ leads, onClose, onDone, cards = false }: Transf
     }
     if (lead.status === 'BOOKED' && lead.operatorName) return t('al.tr.booked', { operator: lead.operatorName });
     const minutes = Math.max(1, Math.round((now - Date.parse(lead.createdAt)) / 60_000));
-    return lead.queuePosition ? t('al.tr.queue', { position: lead.queuePosition, minutes }) : t('al.tr.queueNew', { minutes });
+    return lead.queuePosition ? t('al.tr.queue', { position: lead.queuePosition, duration: formatMinutes(t, minutes) }) : t('al.tr.queueNew', { duration: formatMinutes(t, minutes) });
   };
 
   const unavailable = onBreak.length && offline.length

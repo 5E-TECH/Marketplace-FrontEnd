@@ -12,6 +12,7 @@ import {
 } from '../../../features/supervisor/lib/queueView';
 import type { QueueLead, QueueOperator, QueueTab } from '../../../features/supervisor/model/supervisorTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { formatMinutes } from '../../../shared/lib/duration';
 import { leadNumber } from '../../../shared/lib/leadNumber';
 import { tashkentClock } from '../../../shared/lib/tashkentTime';
 import { StatusBadge } from '../../../shared/ui/StatusBadge/StatusBadge';
@@ -64,7 +65,7 @@ export function QueueCards({ tab, rows, total, operators, bookedCount, now, mess
       const position = lead.queuePosition ?? 0;
       const minutes = waitingMinutes(lead, now);
       const red = isRedLead(lead, now);
-      const wait = minutes ? t('nq.minutes', { count: minutes }) : t('nq.justNow');
+      const wait = minutes ? formatMinutes(t, minutes) : t('nq.justNow');
       const kind = t(lead.status === 'CALLBACK' ? (isOwnedCallback(lead) ? 'nq.kind.scheduled' : 'nq.kind.auto') : 'nq.kind.applied');
       const label = t('nq.m.open', { position, id, name: lead.customerName, status: t(statusKey('lead', lead.status)).toLowerCase(), wait, red: red ? t('nq.m.red') : '' });
       return (

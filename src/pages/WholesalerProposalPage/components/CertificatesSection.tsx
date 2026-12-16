@@ -149,7 +149,7 @@ export function CertificateDialog({ open, productName, onClose, onAdd }: { open:
         ) : null}
         <p className={styles.info}>
           <Lock aria-hidden />
-          <span>{t('wc.offer.cert.note')}<span className={styles.tbd}>{t('wc.offer.tbd')}</span></span>
+          <span>{t('wc.offer.cert.note')}</span>
         </p>
       </div>
     </Dialog>

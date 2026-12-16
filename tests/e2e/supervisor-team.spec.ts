@@ -119,7 +119,7 @@ test('nofaol qilish: suhbatdagi operatorda yopiq; Marjona I. — sabab, nofaol, 
   const dialog = page.getByTestId('member-deactivate-dialog');
   await expect(dialog).toContainText('Marjona I. ni nofaol qilish');
   await expect(dialog).toContainText('Tizimga kira olmaydi — ochiq sessiyasi bo‘lsa, darhol tugaydi.');
-  await expect(dialog).toContainText('[qayerga o‘tadi — 17-qaror]');
+  await expect(dialog).toContainText('Navbatdan lid olmaydi.');
   await expect(dialog).toContainText('Softfon hisobi 1055 to‘xtatiladi');
   await dialog.getByRole('button', { name: 'Nofaol qilish' }).click();
   await expect(dialog).toContainText('Sababni yozing — u xodim tarixiga yoziladi');

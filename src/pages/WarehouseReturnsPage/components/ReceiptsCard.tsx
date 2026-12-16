@@ -69,7 +69,7 @@ export function ReceiptsCard({ day, onPrint }: { day: ReceiptsDay; onPrint: (rec
             const receipt = visits.find((item) => item.id === line.receiptId);
             return (
               <NoticeBox key={`${line.receiptId}-${line.orderId}`} tone="warning" icon={<TriangleAlert aria-hidden />} title={t('rtn.visits.missingTitle', { id: leadNumber(line.orderId) })} role="note">
-                {t('rtn.visits.missingText', { time: receipt ? clock(receipt.arrivedAt) : '—' })} <span className={styles.placeholder}>{t('rtn.visits.missingTbd')}</span>.
+                {t('rtn.visits.missingText', { time: receipt ? clock(receipt.arrivedAt) : '—' })}
               </NoticeBox>
             );
           })}
@@ -196,7 +196,7 @@ function FinishReceiptDialog({ receipt, onClose, onDone }: { receipt: ReturnRece
           <>
             {missing.map((line) => (
               <NoticeBox key={line.orderId} tone="danger" icon={<TriangleAlert aria-hidden />} title={t('rtn.recv.missingTitle', { id: leadNumber(line.orderId), product: line.productName })} role="note">
-                {t('rtn.recv.missingText')} <span className={styles.placeholder}>{t('rtn.recv.missingTbd')}</span>.
+                {t('rtn.recv.missingText')}
               </NoticeBox>
             ))}
             <div>

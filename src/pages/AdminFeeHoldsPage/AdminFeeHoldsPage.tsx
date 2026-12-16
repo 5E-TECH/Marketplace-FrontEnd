@@ -229,7 +229,7 @@ function FeeHoldsList({ routeLead, phone }: { routeLead: string | null; phone: b
   const head = (
     <div className={styles.listHead}>
       <h2 id="fee-list-title">{title}</h2>
-      {data && data.total > 0 ? <span>{t('fh.list.order')}{data.fromActions ? <> {t('fh.list.taklif')}</> : null}</span> : null}
+      {data && data.total > 0 ? <span>{t('fh.list.order')}</span> : null}
     </div>
   );
 

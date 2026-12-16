@@ -44,7 +44,7 @@ export function RefusalsCard({ productId, name, period, periodShort }: OfferDeta
       id="offer-refusals"
       testId="offer-refusals"
       title={t('rep.f.ref.title', { name })}
-      sub={<>{data ? `${t('rep.f.ref.sub', { valid: num(data.validLeads), finished: num(data.finished), period: periodShort })} ` : null}<span className={shared.taklif}>{t('rep.f.ref.taklif')}</span></>}
+      sub={data ? t('rep.f.ref.sub', { valid: num(data.validLeads), finished: num(data.finished), period: periodShort }) : null}
     >
       {query.isPending ? <LoadingLine /> : query.isError ? (
         <p className={shared.muted}>{t('rep.f.ref.error')}</p>
@@ -101,7 +101,7 @@ export function RegionsCard({ productId, name, period, periodShort }: OfferDetai
       id="offer-regions"
       testId="offer-regions"
       title={best && !phone ? t('rep.f.reg.title', { name: best.name }) : t('rep.f.reg.titlePlain')}
-      sub={<>{t('rep.f.reg.sub', { name, period: periodShort })} <span className={shared.taklif}>{t('rep.f.reg.taklif')}</span>{phone ? ` · ${t('rep.f.reg.subRight')}` : null}</>}
+      sub={<>{t('rep.f.reg.sub', { name, period: periodShort })}{phone ? ` · ${t('rep.f.reg.subRight')}` : null}</>}
       className={phone ? reports.flat : undefined}
     >
       {query.isPending ? <LoadingLine /> : query.isError ? (

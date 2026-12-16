@@ -41,7 +41,7 @@ test('to‘lqin, postavkalar, qaytganlar, optovikka brak, muddat va qoldiq — r
   await expect(wave.getByTestId('wave-packed')).toHaveText(/7\s\/\s12\sposilka/);
   await expect(wave).toContainText('Yig‘ilmoqda');
   await expect(wave).toContainText('Navbatda 5');
-  await expect(wave).toContainText('[vaqt — EQ-06]');
+  await expect(wave).toContainText('belgilanmagan');
   await expect(wave).toContainText(`3 posilka · ${addDays(tashkentDate(), 1).split('-').reverse().join('.')}`);
   await expect(wave.getByRole('link', { name: 'Yig‘ishni davom ettirish' })).toHaveAttribute('href', '/warehouse/picking');
   await expect(wave.getByRole('link', { name: 'Elchi’ga topshirish' })).toHaveAttribute('href', '/warehouse/handover');
@@ -59,7 +59,7 @@ test('to‘lqin, postavkalar, qaytganlar, optovikka brak, muddat va qoldiq — r
   const returns = page.getByTestId('today-returns');
   await expect(returns).toContainText('L-1120 · Simsiz quloqchinlar');
   await expect(returns).toContainText('Saralanmagan');
-  await expect(returns).toContainText('Kun oxiri: [soat — TZ’da yo‘q]');
+  await expect(returns).toContainText('Qaytgan kuni saralanadi.');
 
   const wholesaler = page.getByTestId('today-wholesaler');
   await expect(wholesaler).toContainText('4dona');
@@ -93,7 +93,7 @@ test('kechikkan to‘lqin, kelmagan postavka va muddati o‘tgan partiya — qiz
 
   const wave = page.getByTestId('today-wave');
   await expect(wave).toContainText('Kechikmoqda');
-  await expect(wave.getByRole('note')).toContainText('Oldingi kundan 1 posilka qolgan. Elchi olib ketish vaqti — [vaqt — EQ-06]. 5 posilka hali qadoqlanmagan: 0 tasi yig‘ilmoqda, 5 tasi navbatda.');
+  await expect(wave.getByRole('note')).toContainText('Oldingi kundan 1 posilka qolgan. 5 posilka hali qadoqlanmagan: 0 tasi yig‘ilmoqda, 5 tasi navbatda.');
 
   const inbound = page.getByTestId('today-inbound');
   await expect(inbound.getByRole('note')).toContainText('P-0111 kelmadi');

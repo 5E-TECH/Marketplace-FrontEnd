@@ -265,7 +265,7 @@ const uz = {
   'frc.export.privacy': 'Faylda mijoz ismi va telefoni yo‘q — faqat buyurtma raqami, trek va summalar. Fayl tayyorlangani audit jurnaliga yoziladi.',
   'frc.export.download': 'Yuklab olish',
   'frc.export.pick': 'Faylga kamida bitta qism tanlang.',
-  'frc.export.unavailable': 'Kun eksporti hali ishga tushmagan — backendda endpoint yo‘q.',
+  'frc.export.unavailable': 'Kun eksporti hali ishga tushmagan.',
   'frc.export.done': 'Fayl yuklab olindi',
   'frc.export.doneText': '{name}',
 
@@ -548,7 +548,7 @@ const ru: Record<Key, string> = {
   'frc.export.privacy': 'В файле нет имени и телефона клиента — только номер заказа, трек и суммы. Подготовка файла пишется в журнал аудита.',
   'frc.export.download': 'Скачать',
   'frc.export.pick': 'Выберите хотя бы одну часть файла.',
-  'frc.export.unavailable': 'Экспорт дня ещё не запущен — на бэкенде нет эндпоинта.',
+  'frc.export.unavailable': 'Экспорт дня ещё не запущен.',
   'frc.export.done': 'Файл скачан',
   'frc.export.doneText': '{name}',
 
@@ -829,7 +829,7 @@ const en: Record<Key, string> = {
   'frc.export.privacy': 'The file has no customer name or phone — only order number, tracking and amounts. File preparation is written to the audit log.',
   'frc.export.download': 'Download',
   'frc.export.pick': 'Select at least one part of the file.',
-  'frc.export.unavailable': 'Day export is not available yet — the backend has no endpoint.',
+  'frc.export.unavailable': 'Day export is not available yet.',
   'frc.export.done': 'File downloaded',
   'frc.export.doneText': '{name}',
 
