@@ -65,14 +65,18 @@ test('login pastida ikki qator: «Ro‘yxatdan o‘tish» va «Optovik arizasi»
   const apply = page.getByRole('link', { name: 'Optovik arizasi' });
   await expect(apply).toHaveAttribute('href', '/register/wholesaler');
 
-  // Xato holatida ham: xato, izoh, keyin 20 px dan so'ng tugma.
+  // Xato holatida ham: xato, izoh, keyin 20 px dan so'ng tugma. antd xatoni animatsiya bilan ochadi — oraliq
+  // barqarorlashguncha kutiladi (CI da animatsiya o'rtasida 23 px o'lchangan).
   await page.getByLabel('Telefon raqami').fill('90123');
   await page.getByRole('button', { name: 'Kod olish' }).click();
+  const hintText = page.getByText('Shu raqamga 6 xonali SMS kod yuboramiz.');
+  await expect.poll(async () => {
+    const hintAfter = await box(hintText);
+    const submitAfter = await box(page.getByRole('button', { name: 'Kod olish' }));
+    return Math.round(submitAfter.y - (hintAfter.y + hintAfter.height));
+  }).toBe(20);
   const error = await box(page.getByText('Raqamni to‘liq kiriting: 9 ta raqam, masalan 90 123 45 67'));
-  const hintAfter = await box(page.getByText('Shu raqamga 6 xonali SMS kod yuboramiz.'));
-  const submitAfter = await box(page.getByRole('button', { name: 'Kod olish' }));
-  expect(hintAfter.y).toBeGreaterThan(error.y + error.height - 1);
-  expect(Math.round(submitAfter.y - (hintAfter.y + hintAfter.height))).toBe(20);
+  expect((await box(hintText)).y).toBeGreaterThan(error.y + error.height - 1);
 
   await apply.click();
   await expect(page).toHaveURL(/\/register\/wholesaler$/);
