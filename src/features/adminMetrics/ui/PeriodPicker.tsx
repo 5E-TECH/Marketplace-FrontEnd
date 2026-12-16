@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { TranslationKey } from '../../../shared/i18n/translations';
@@ -18,6 +18,13 @@ interface PeriodPickerProps {
   period: Period;
   today: string;
   onChange: (period: Period) => void;
+  /** Pill matni o'rniga («Bugun, 14.01.2027» — operator-qongiroqlarim filtri); berilmasa «Bugun (14.01.2027)». */
+  valueText?: string;
+  /** Yorliq oldidagi belgi (filtr qatori: 📅 «Davr:»). */
+  icon?: LucideIcon;
+  /** Berilsa — pill faol (ko'k) va chevron o'rnida «✕» (komponentlar-E §4 faol filtr); `clearLabel` — tugma nomi. */
+  onClear?: () => void;
+  clearLabel?: string;
 }
 
 /**
@@ -25,29 +32,42 @@ interface PeriodPickerProps {
  * (oraliq), pastda «08.01 – 14.01.2027 · 7 kun», «Bekor qilish» / «Qo‘llash». Kelajak kunlar yopiq, ko'pi bilan 366 kun.
  * Oyna `body` ga chiziladi (sarlavha qatorida ham kesilmasin); telefonda pastki varaq.
  */
-export function PeriodPicker({ period, today, onChange }: PeriodPickerProps) {
+export function PeriodPicker({ period, today, onChange, valueText, icon: Icon, onClear, clearLabel }: PeriodPickerProps) {
   const { t } = useTranslation();
-  const label = usePeriodLabel(period);
+  const periodLabel = usePeriodLabel(period);
+  const label = valueText ?? periodLabel;
   const [open, setOpen] = useState(false);
   const pillRef = useRef<HTMLButtonElement>(null);
   const dialogId = useId();
 
+  const pill = (
+    <button
+      ref={pillRef}
+      type="button"
+      className={styles.pill}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-controls={open ? dialogId : undefined}
+      data-testid="period-pill"
+      data-icon={Icon ? true : undefined}
+      data-active={onClear ? true : undefined}
+      onClick={() => setOpen((value) => !value)}
+    >
+      {Icon ? <Icon className={styles.icon} aria-hidden /> : null}
+      <span className={styles.pillLabel}>{t('dsh.period.label')}</span>
+      <span className={styles.pillValue}>{label}</span>
+      {onClear ? null : <ChevronDown className={styles.chevron} aria-hidden />}
+    </button>
+  );
+
   return (
     <>
-      <button
-        ref={pillRef}
-        type="button"
-        className={styles.pill}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={open ? dialogId : undefined}
-        data-testid="period-pill"
-        onClick={() => setOpen((value) => !value)}
-      >
-        <span className={styles.pillLabel}>{t('dsh.period.label')}</span>
-        <span className={styles.pillValue}>{label}</span>
-        <ChevronDown className={styles.chevron} aria-hidden />
-      </button>
+      {onClear ? (
+        <span className={styles.activeWrap}>
+          {pill}
+          <button type="button" className={styles.clear} aria-label={clearLabel} title={clearLabel} onClick={onClear}><X aria-hidden /></button>
+        </span>
+      ) : pill}
       {open ? (
         <PeriodDialog
           id={dialogId}

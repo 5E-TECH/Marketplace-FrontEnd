@@ -2,6 +2,7 @@ import { AudioLines } from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAdminLeadQuery } from '../../features/adminLeads/api/adminLeadsQueries';
+import { useOperatorNamesQuery } from '../../features/adminMetrics/api/metricsQueries';
 import { useOperatorsStatsQuery } from '../../features/staff/api/staffQueries';
 import { useCallDownloadAttemptQuery, useCallsQuery, useQueueOperatorsQuery } from '../../features/supervisor/api/supervisorQueries';
 import type { CallRecord } from '../../features/supervisor/model/supervisorTypes';
@@ -10,7 +11,10 @@ import { tashkentDate } from '../../shared/lib/tashkentTime';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
 import { useNow } from '../../shared/lib/useNow';
 import { usePageBack, usePageTitle } from '../../shared/ui/PageHeader/pageTitle';
-import { CallPlayer } from './components/CallPlayer';
+import { HistoryCard, StorageCard } from '../AdminRecordingsPage/components/AdminCards';
+import { AUDIT_HREF } from '../AdminRecordingsPage/model/historyRows';
+import { CloseDisputeDialog, DownloadDialog } from '../AdminRecordingsPage/components/AdminDialogs';
+import { CallPlayer, type AdminPlayerActions } from './components/CallPlayer';
 import { CallsList } from './components/CallsList';
 import { DisputeDialog } from './components/DisputeDialog';
 import { DisputeFacts, DownloadDenied } from './components/DisputePanels';
@@ -35,6 +39,15 @@ const MAX_PHONE_ROWS = 100;
  * buyurtma, lid tarixi, operatorning bugungi ko'rsatkichlari va sifat bahosi (2-bosqich).
  */
 export default function SupervisorRecordingsPage() {
+  return <RecordingsScreen />;
+}
+
+/**
+ * Yozuvlar ekrani — nazoratchi va admin (admin-yozuvlar) uchun umumiy. Admin: operatorlar xodimlar ro'yxatidan
+ * (`queue-summary` adminga yopiq), pleyerda «Yuklab olish» va «Nizoni yopish», operator va sifat kartalari o'rnida —
+ * «Saqlash va ruxsat» hamda «Yozuv tarixi» (audit jurnalidan).
+ */
+export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
   const { t } = useTranslation();
   const phone = useMediaQuery('(max-width: 767.98px)');
   const narrow = useMediaQuery('(max-width: 1023.98px)');
@@ -53,7 +66,8 @@ export default function SupervisorRecordingsPage() {
   const allCount = useCallsQuery({ ...query, tab: 'all', page: 1, limit: 1 }, params.tab !== 'all');
   const missing = useCallsQuery({ tab: 'missing', operatorId: params.operatorId ?? undefined, ...range, page: 1, limit: 1 });
   const operatorMissing = useCallsQuery({ tab: 'missing', operatorId: params.operatorId ?? undefined, from: today, to: today, page: 1, limit: 1 }, Boolean(params.operatorId));
-  const live = useQueueOperatorsQuery();
+  const live = useQueueOperatorsQuery(!admin);
+  const roster = useOperatorNamesQuery(admin, true);
   const statsPeriod = params.period === 'week' ? 'week' : 'today';
   const stats = useOperatorsStatsQuery(statsPeriod);
   const todayStats = useOperatorsStatsQuery('today', Boolean(params.operatorId));
@@ -62,7 +76,7 @@ export default function SupervisorRecordingsPage() {
     setSearch(recordingsSearch({ ...parseRecordingsParams(new URLSearchParams(window.location.search)), ...patch }), { replace: true });
   }, [setSearch]);
   const hrefOf = (callId: string) => `?${recordingsSearch({ ...params, callId, download: false, player: phone }).toString()}`;
-  const listHref = `/supervisor/recordings?${recordingsSearch({ ...params, player: false }).toString()}`;
+  const listHref = `${admin ? '/admin' : '/supervisor'}/recordings?${recordingsSearch({ ...params, player: false }).toString()}`;
   const playerHref = `?${recordingsSearch({ ...params, player: true }).toString()}`;
 
   // Tanlangan qo'ng'iroq: URL dagi (ro'yxatda bo'lmasa — oxirgi ko'rilgani) yoki ro'yxatdagi birinchi tayyor yozuv
@@ -71,21 +85,37 @@ export default function SupervisorRecordingsPage() {
   const found = params.callId ? items?.find((item) => item.id === params.callId) ?? null : null;
   const [remembered, setRemembered] = useState<CallRecord | null>(null);
   if (found && found !== remembered) setRemembered(found);
-  const selectedCall = params.callId
+  const listed = params.callId
     ? found ?? (remembered?.id === params.callId ? remembered : null)
     : phone ? null : items?.find((item) => item.recording === 'READY') ?? null;
+  // Admin: nizo yopilgan/belgilangan yozuv — ro'yxat yangilanguncha (nizoli tabdan chiqsa — doim) server javobidagisi.
+  const [patched, setPatched] = useState<{ call: CallRecord; at: number } | null>(null);
+  const fresher = patched && listed?.id === patched.call.id && !(found && calls.dataUpdatedAt > patched.at);
+  const selectedCall = fresher ? patched.call : listed;
+  const onSaved = (call: CallRecord) => setPatched({ call, at: Date.now() });
   const view: CallView | null = selectedCall ? callViewOf(selectedCall, now) : null;
   const leadQuery = useAdminLeadQuery(view?.call.leadId ?? '');
-  const leadHref = view ? `/supervisor/leads/${encodeURIComponent(view.call.leadId)}` : '/supervisor/leads';
+  const area = admin ? '/admin' : '/supervisor';
+  const leadHref = view ? `${area}/leads/${encodeURIComponent(view.call.leadId)}` : `${area}/leads`;
   const [disputing, setDisputing] = useState<CallView | null>(null);
   const [menu, setMenu] = useState<CallView | null>(null);
-  const downloadAttempt = useCallDownloadAttemptQuery(params.download ? params.callId : null);
+  const downloadAttempt = useCallDownloadAttemptQuery(!admin && params.download ? params.callId : null);
+  // Admin: yuklab olish (havola bilan kelsa — oyna darhol ochiladi) va nizoni yopish oynalari.
+  const [downloading, setDownloading] = useState<CallView | null>(null);
+  const [closing, setClosing] = useState<CallView | null>(null);
+  const downloadView = downloading ?? (admin && params.download && view?.state === 'READY' ? view : null);
+  const adminActions: AdminPlayerActions | undefined = admin
+    ? { onDownload: setDownloading, onCloseDispute: setClosing, integrationsHref: '/admin/integrations', auditHref: AUDIT_HREF }
+    : undefined;
+  const phoneNote = admin ? t('arec.l.phone') : undefined;
 
   const statsMap = useMemo(() => new Map((stats.data ?? []).map((row) => [row.operatorId, row])), [stats.data]);
   const countable = params.period === 'today' || params.period === 'week';
-  const operators: OperatorOption[] = useMemo(() => (live.data ?? [])
+  const operators: OperatorOption[] = useMemo(() => (admin
+    ? [...(roster.data?.names ?? new Map<string, string>())].map(([operatorId, name]) => ({ operatorId, name }))
+    : live.data ?? [])
     .map((item) => ({ id: item.operatorId, name: item.name, count: countable && stats.data ? statsMap.get(item.operatorId)?.attempts ?? 0 : null }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'uz')), [live.data, statsMap, stats.data, countable]);
+    .sort((a, b) => a.name.localeCompare(b.name, 'uz')), [admin, roster.data, live.data, statsMap, stats.data, countable]);
   const operatorsTotal = countable && stats.data ? stats.data.reduce((sum, row) => sum + row.attempts, 0) : null;
   const operatorName = params.operatorId
     ? operators.find((item) => item.id === params.operatorId)?.name ?? items?.find((item) => item.operatorId === params.operatorId)?.operatorName ?? null
@@ -122,7 +152,7 @@ export default function SupervisorRecordingsPage() {
   const card = leadQuery.data ?? null;
   const playerCard = view ? (
     <>
-      <CallPlayer view={view} onDispute={setDisputing} leadHref={leadHref} />
+      <CallPlayer view={view} onDispute={setDisputing} leadHref={leadHref} admin={adminActions} />
       {view.call.dispute ? <DisputeFacts view={view} dispute={view.call.dispute} card={card} leadHref={leadHref} /> : null}
     </>
   ) : calls.data ? (
@@ -138,11 +168,12 @@ export default function SupervisorRecordingsPage() {
   ) : null;
   const leadCards = view ? (
     <div className={styles.pair}>
-      <div className={styles.pairMain}><LeadOrderCard view={view} card={card} loading={leadQuery.isPending} failed={leadQuery.isError} leadHref={leadHref} /></div>
+      <div className={styles.pairMain}><LeadOrderCard view={view} card={card} loading={leadQuery.isPending} failed={leadQuery.isError} leadHref={leadHref} phoneNote={phoneNote} /></div>
       <div className={styles.pairSide}><LeadHistoryCard view={view} card={card} loading={leadQuery.isPending} failed={leadQuery.isError} /></div>
     </div>
   ) : null;
-  const operatorCard = params.operatorId ? (
+  const historyCard = admin && view ? <HistoryCard view={view} now={now} /> : null;
+  const operatorCard = !admin && params.operatorId ? (
     <OperatorTodayCard
       operatorId={params.operatorId}
       name={operatorName ?? params.operatorId}
@@ -154,7 +185,7 @@ export default function SupervisorRecordingsPage() {
   ) : null;
 
   // TEL-7: yuklab olish havolasi — nazoratchiga 403, urinish audit jurnalida; yozuvni shu sahifada tinglash mumkin.
-  if (params.download && params.callId) {
+  if (!admin && params.download && params.callId) {
     const callId = params.callId;
     return (
       <div className={styles.page} data-layout={layout} data-testid="supervisor-recordings">
@@ -171,24 +202,37 @@ export default function SupervisorRecordingsPage() {
     );
   }
 
-  const dialog = disputing ? <DisputeDialog view={disputing} card={card} onClose={() => setDisputing(null)} /> : null;
+  const closeDownload = () => {
+    setDownloading(null);
+    if (params.download) onChange({ download: false });
+  };
+  const dialog = (
+    <>
+      {disputing ? <DisputeDialog view={disputing} card={card} admin={admin} onSaved={admin ? onSaved : undefined} onClose={() => setDisputing(null)} /> : null}
+      {downloadView ? <DownloadDialog view={downloadView} onClose={closeDownload} /> : null}
+      {/* Nizoli tabda yopilgan yozuv ro'yxatdan chiqadi — pleyer yangilangan yozuv bilan qoladi. */}
+      {closing ? <CloseDisputeDialog view={closing} onClose={() => setClosing(null)} onClosed={onSaved} /> : null}
+    </>
+  );
+  const sideCard = admin ? null : <QualityCard />;
 
   if (layout === 'phone') {
     return (
       <PlaybackScope key={view?.id ?? 'none'} view={view} open={Boolean(params.callId)}>
         {params.player && view ? (
           <PhonePlayerPage title={view.lead} backHref={listHref}>
-            <CallPlayer view={view} phone onDispute={setDisputing} onMenu={setMenu} leadHref={leadHref} />
+            <CallPlayer view={view} phone onDispute={setDisputing} onMenu={setMenu} leadHref={leadHref} admin={adminActions} />
             {view.call.dispute ? <DisputeFacts view={view} dispute={view.call.dispute} card={card} leadHref={leadHref} /> : null}
-            <LeadOrderCard view={view} card={card} loading={leadQuery.isPending} failed={leadQuery.isError} leadHref={leadHref} />
+            <LeadOrderCard view={view} card={card} loading={leadQuery.isPending} failed={leadQuery.isError} leadHref={leadHref} phoneNote={phoneNote} />
             <LeadHistoryCard view={view} card={card} loading={leadQuery.isPending} failed={leadQuery.isError} />
+            {historyCard}
           </PhonePlayerPage>
         ) : (
           <div className={styles.page} data-layout={layout} data-testid="supervisor-recordings">
             {banner}
             {list}
             {operatorCard}
-            <QualityCard />
+            {admin ? <StorageCard phone /> : sideCard}
             <MiniPlayer href={playerHref} />
           </div>
         )}
@@ -200,6 +244,16 @@ export default function SupervisorRecordingsPage() {
               setMenu(null);
               setDisputing(menu);
             }}
+            admin={admin ? {
+              onDownload: () => {
+                setMenu(null);
+                setDownloading(menu);
+              },
+              onCloseDispute: () => {
+                setMenu(null);
+                setClosing(menu);
+              },
+            } : undefined}
           />
         ) : null}
         {dialog}
@@ -215,10 +269,17 @@ export default function SupervisorRecordingsPage() {
           {playerCard}
           {list}
           {leadCards}
-          <div className={styles.pair}>
-            {operatorCard ? <div className={styles.pairMain}>{operatorCard}</div> : null}
-            <div className={styles.pairMain}><QualityCard /></div>
-          </div>
+          {admin ? (
+            <>
+              {historyCard}
+              <StorageCard />
+            </>
+          ) : (
+            <div className={styles.pair}>
+              {operatorCard ? <div className={styles.pairMain}>{operatorCard}</div> : null}
+              <div className={styles.pairMain}>{sideCard}</div>
+            </div>
+          )}
           {dialog}
         </div>
       </PlaybackScope>
@@ -233,11 +294,12 @@ export default function SupervisorRecordingsPage() {
           <div className={styles.left}>
             {list}
             {operatorCard}
+            {admin ? <StorageCard /> : null}
           </div>
           <div className={styles.right}>
             {playerCard}
             {leadCards}
-            <QualityCard />
+            {admin ? historyCard : sideCard}
           </div>
         </div>
         {dialog}
