@@ -115,7 +115,13 @@ export default function AppShell() {
           title={title}
           back={back}
           onMenuOpen={usesDrawer ? () => setDrawerPath(pathname) : undefined}
-          afterTitle={user.role === 'OPERATOR_LEAD' ? (layout === 'desktop' ? <OperatorStateSwitch /> : undefined) : (
+          afterTitle={user.role === 'OPERATOR_LEAD' ? (layout === 'desktop' ? (
+            <>
+              <OperatorStateSwitch />
+              {/* Operator sahifasi boshqaruvi (Statistikam «Davr:» — operator-statistikam, karkas-E 3.2). */}
+              <span ref={setHeaderSlot} className={styles.headerSlot} />
+            </>
+          ) : undefined) : (
             <>
               {/* Sahifa boshqaruvi (desktop): «Davr:» pilli va hokazo — `usePageHeaderSlot`. */}
               {layout === 'desktop' ? <span ref={setHeaderSlot} className={styles.headerSlot} /> : null}

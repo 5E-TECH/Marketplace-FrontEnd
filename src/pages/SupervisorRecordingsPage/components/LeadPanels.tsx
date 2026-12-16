@@ -40,7 +40,7 @@ function Skeleton() {
  * sotuvchi), mahsulot, shu qo'ng'iroq natijasi, manzil, izoh va mijozga aytiladigan summa — operator to'g'ri summa
  * aytganini yozuvdan tekshirish uchun.
  */
-export function LeadOrderCard({ view, card, loading, failed, leadHref }: LeadPanelProps) {
+export function LeadOrderCard({ view, card, loading, failed, leadHref, phoneNote }: LeadPanelProps & { phoneNote?: string }) {
   const { t } = useTranslation();
   const { call } = view;
   const attempt = attemptOf(card, call.id);
@@ -53,7 +53,7 @@ export function LeadOrderCard({ view, card, loading, failed, leadHref }: LeadPan
 
   const rows: Array<[string, ReactNode, ReactNode?]> = card ? [
     [t('nrec.l.customer'), [card.customerName || call.customerName, address?.regionName].filter(Boolean).join(' · '), t('nrec.l.fromForm')],
-    [t('nrec.l.phone'), <span className={styles.hidden}><Lock aria-hidden />{t('nrec.l.phoneHidden')}</span>],
+    [t('nrec.l.phone'), <span className={styles.hidden}><Lock aria-hidden />{phoneNote ?? t('nrec.l.phoneHidden')}</span>],
     [
       t('nrec.l.source'),
       <span className={styles.withCode}>{t(`nrec.l.source.${card.source}`)}{code ? <span className={styles.code}>{code}</span> : null}</span>,

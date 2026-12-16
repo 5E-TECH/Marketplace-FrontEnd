@@ -9,6 +9,10 @@ interface PlaybackScopeProps {
   view: CallView | null;
   /** Yozuv darhol ochiladi (tanlangan yoki havola bilan kelgan); aks holda ▶ bosilganda — TEL-7 audit. */
   open: boolean;
+  /** Stereo to'lqin chiziladimi (nazoratchi va admin pleyeri); operatorning oddiy pleyerida — yo'q (fayl qayta o'qilmaydi). */
+  wave?: boolean;
+  /** Yozuv tayyor bo'lgach ijro o'zi boshlansin (operator qatordagi ▶ ni bosdi). */
+  autoPlay?: boolean;
   children: ReactNode;
 }
 
@@ -16,18 +20,18 @@ interface PlaybackScopeProps {
  * Tayyor yozuvni ijro etish: `POST /calls/{id}/recording-link` (audit `call.recording.listen`) → fayl → stereo
  * to'lqin → `audio`. Qo'ng'iroq almashsa — sahifa `key` bilan yangi holat ochadi.
  */
-export function PlaybackScope({ view, open, children }: PlaybackScopeProps) {
+export function PlaybackScope({ view, open, wave = true, autoPlay = false, children }: PlaybackScopeProps) {
   if (!view || view.state !== 'READY') return <>{children}</>;
-  return <ReadyScope view={view} open={open}>{children}</ReadyScope>;
+  return <ReadyScope view={view} open={open} withWave={wave} autoPlay={autoPlay}>{children}</ReadyScope>;
 }
 
-function ReadyScope({ view, open, children }: { view: CallView; open: boolean; children: ReactNode }) {
+function ReadyScope({ view, open, withWave, autoPlay, children }: { view: CallView; open: boolean; withWave: boolean; autoPlay: boolean; children: ReactNode }) {
   const { call } = view;
   const [requested, setRequested] = useState(open);
-  const [playWhenReady, setPlayWhenReady] = useState(false);
+  const [playWhenReady, setPlayWhenReady] = useState(autoPlay);
   const recording = useCallRecordingQuery(requested ? call.id : null);
   const url = recording.data ?? null;
-  const wave = useQuery({ queryKey: ['call-wave', url], queryFn: ({ signal }) => decodeStereoWave(String(url), signal), enabled: Boolean(url), staleTime: Infinity, gcTime: 0, retry: false });
+  const wave = useQuery({ queryKey: ['call-wave', url], queryFn: ({ signal }) => decodeStereoWave(String(url), signal), enabled: Boolean(url) && withWave, staleTime: Infinity, gcTime: 0, retry: false });
   const audio = useRef<HTMLAudioElement>(null);
   const [current, setCurrent] = useState(0);
   const [audioDuration, setAudioDuration] = useState(0);
@@ -35,7 +39,7 @@ function ReadyScope({ view, open, children }: { view: CallView; open: boolean; c
   const [speed, setSpeed] = useState('1');
   const [audioFailed, setAudioFailed] = useState(false);
   const duration = wave.data?.duration || audioDuration || call.durationSeconds || 0;
-  const ready = Boolean(url) && !wave.isPending && !audioFailed;
+  const ready = Boolean(url) && (!withWave || !wave.isPending) && !audioFailed;
 
   // Tanlangan qatorga yangi qo'ng'iroq bosilsa (telefon: ro'yxatdan qayta ochilsa) yozuv darhol ochiladi.
   if (open && !requested) setRequested(true);

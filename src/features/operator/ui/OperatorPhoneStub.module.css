@@ -1,0 +1,32 @@
+/* Telefon: ish joyi faqat kompyuterda (operator-qongiroqlarim.mobil, operator-statistikam.mobil). */
+.page { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+  text-align: center;
+}
+
+.card h2 { margin: 4px 0 0; font-size: 18px; font-weight: 700; line-height: 26px; }
+.card > p { margin: 0; color: var(--color-text-secondary); font-size: 15px; line-height: 23px; }
+.icon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); }
+.icon svg { width: 24px; height: 24px; }
+
+.permit { display: flex; align-items: flex-start; gap: 10px; width: 100%; margin-top: 6px; padding: 12px 14px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); text-align: left; }
+.permit > svg { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--color-text-secondary); }
+.permit p { margin: 0; font-size: 14px; line-height: 21px; }
+.permit strong { font-weight: 600; }
+
+.state { display: flex; flex-direction: column; padding: 4px 16px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.state > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--color-border); }
+.state > div > span:first-child { color: var(--color-text-secondary); font-size: 15px; line-height: 22px; }
+.state > div > span:last-child { font-size: 15px; font-weight: 600; line-height: 22px; }
+.state strong { font-size: 15px; font-weight: 600; line-height: 22px; font-variant-numeric: tabular-nums; }
+.state > p { margin: 0; padding: 12px 0; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
