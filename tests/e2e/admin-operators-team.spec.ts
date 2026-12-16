@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { db } from '../../src/mocks/db';
 import { findMockUserById } from '../../src/mocks/fixtures/users';
 import { openStaffLogin } from './support/auth';
+import { fixClock } from './support/clock';
 import { installMockApi } from './support/mockApi';
 import { pageTitle } from './support/shell';
 
@@ -11,6 +12,9 @@ import { pageTitle } from './support/shell';
  * jamoaga biriktirish, jamoa yaratish. Mock: Rustam Q. jamoasi, 13 operator (6 onlayn, Kamron D. bloklangan).
  */
 test.use({ viewport: { width: 1440, height: 1000 } });
+
+// Mock vaqtlari «hozirdan N soat oldin»: brauzer va mock soati Toshkent 12:00 da — tunda ham «bugun» (support/clock.ts).
+fixClock();
 
 test.beforeEach(async ({ context }) => {
   await installMockApi(context);

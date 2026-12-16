@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openStaffLogin } from './support/auth';
+import { fixClock } from './support/clock';
 import { installMockApi } from './support/mockApi';
 
 /**
@@ -8,6 +9,9 @@ import { installMockApi } from './support/mockApi';
  * Yo'lda 2 (L-0964, L-1190), qaytish guruhi 13 (FE-18 qaytganlari bilan). Hammasi «Sotuvchi sahifasi» manbasidan.
  */
 test.use({ viewport: { width: 1440, height: 1000 } });
+
+// Mock vaqtlari «hozirdan N soat oldin»: brauzer va mock soati Toshkent 12:00 da — tunda ham «bugun» (support/clock.ts).
+fixClock();
 
 test.beforeEach(async ({ context }) => {
   await installMockApi(context);

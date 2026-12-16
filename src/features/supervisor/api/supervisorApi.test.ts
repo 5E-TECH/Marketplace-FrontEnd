@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../../mocks/db';
 import { mockTokenFor, mockUserByRole } from '../../../mocks/fixtures/users';
 import { addMockSupervisorQueueLead, setMockSupervisorOperatorState } from '../../../mocks/handlers/supervisor';
@@ -87,7 +87,16 @@ describe('operatorlar', () => {
 });
 
 describe('qo‘ng‘iroq yozuvlari', () => {
-  const today = tashkentDate();
+  // Namuna qo'ng'iroqlari «hozirdan 4–330 daqiqa oldin»: Toshkent 00:00–05:30 da ular kechaga tushib, «bugun» bo'sh
+  // qolardi. Soat — 16.12.2026, 12:00 Toshkent (faqat `Date`; taymerlar haqiqiy).
+  const NOON = Date.parse('2026-12-16T12:00:00+05:00');
+  const today = tashkentDate(NOON);
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOON, toFake: ['Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('Shohruh M. bugun: 41 ta, yangisi tepada, 1 tasi yozuvsiz; «Yozuvsiz» tabi — recording=MISSING', async () => {
     as('SUPERVISOR');
