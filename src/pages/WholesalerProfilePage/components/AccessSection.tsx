@@ -51,7 +51,8 @@ export function AccessSection({ profile }: { profile: WholesalerProfile }) {
         <Row
           label={t('wc.profile.access.cabinet')}
           value={t('wc.profile.access.cabinetValue', { time: tashkentDateTime(since) })}
-          sub={cabinet ? t('wc.profile.access.invited', { time: tashkentDateTime(cabinet.invitedAt) }) : t('wc.profile.access.selfRegistered', { time: tashkentDateTime(profile.createdAt) })}
+          // `invitedAt` — o'zi ro'yxatdan o'tgan optovikda null (kabinet bor, taklif yo'q).
+          sub={cabinet?.invitedAt ? t('wc.profile.access.invited', { time: tashkentDateTime(cabinet.invitedAt) }) : t('wc.profile.access.selfRegistered', { time: tashkentDateTime(profile.createdAt) })}
         />
       </dl>
       {open ? <PhoneChangeDialog name={profile.name} current={phone} onClose={() => setOpen(false)} /> : null}

@@ -20,7 +20,14 @@
 import type { components } from '../../generated/api-types';
 import type { Category } from '../../features/categories/model/categoryTypes';
 import type { AuthUser, UpdateAuthProfilePayload } from '../../features/auth/model/authTypes';
-import type { ElchiCheckItem, RemittanceDay, RemittanceItem } from '../../features/financeReconciliation/model/reconciliationTypes';
+import type {
+  AwaitingDay,
+  ElchiCheckItem,
+  LateSummary,
+  RemittanceDay,
+  RemittanceItem,
+  RemittanceItemPage,
+} from '../../features/financeReconciliation/model/reconciliationTypes';
 import type { ApiKey, IntegrationStream, JournalRow } from '../../features/affiliateIntegrations/model/integrationTypes';
 import type { ElchiTariffInput, FinanceSettingUpdate, PolicyUpdate, SettingState, SettingValue } from '../../features/platformSettings/model/platformSettingsTypes';
 import type { Withdrawal as FinanceWithdrawal, WithdrawalApproval, WithdrawalProposed } from '../../features/financeWithdrawals/model/withdrawalTypes';
@@ -34,6 +41,22 @@ import type { LeadItem, LeadUpsellOffer } from '../../features/operator/model/op
 import type { PayoutCard, PayoutCardInfo, PayoutCardSession, SellerBalance, Withdrawal, WithdrawalPage } from '../../features/sellerFinance/model/sellerFinanceTypes';
 import type { AppNotification, NotificationsPage } from '../../features/notifications/model/notificationTypes';
 import type { GradeInput, ReturnInspection } from '../../features/returns/model/returnTypes';
+import type { CabinetDocument, ProductReturn, ProductReturns, ProductSales, StockLot, WholesalerProfile } from '../../features/wholesalerCabinet/model/cabinetTypes';
+import type {
+  LotReturnRequest,
+  LotReturnRequestResult,
+  StockDefect,
+  StockDefects,
+  StockInProgress,
+  StockMovement,
+  StockMovementPage,
+  StockReturnAct,
+} from '../../features/wholesalerCabinet/model/stockTypes';
+import type { BankChangeInput, BankChangeView, CodeChallenge, RequisitesChangeInput, RequisitesChangeView } from '../../features/wholesalerCabinet/model/profileTypes';
+import type { confirmPhoneChange, requestPhoneChange } from '../../features/wholesalerCabinet/api/profileApi';
+import type { ShipmentDispute, ShipmentDisputeAnswer } from '../../features/wholesalerCabinet/api/shipmentCardApi';
+import type { BankChangeRequest, Wholesaler, WholesalerCabinet } from '../../features/wholesalers/model/wholesalerTypes';
+import type { reviewBankChange, reviewWholesaler } from '../../features/wholesalers/api/wholesalersApi';
 
 type Schemas = components['schemas'];
 
@@ -60,6 +83,16 @@ type ExpectNoDrift<App, Dto, Derived extends keyof App = never> = [
 type Check<T extends true> = T;
 
 /**
+ * Qiymat turi ham mos: backend qiymati (`Dto`) model tipiga sig'adi — masalan backend `null` qaytara olsa, model tipi
+ * ham `null` ni qabul qiladi; so'rovda — frontend yuboradigan qiymat backend qabul qiladiganlar ichida.
+ */
+type ExpectAssignable<From, To> = [From] extends [To]
+  ? true
+  : { XATO: 'Qiymat turi mos emas — model tipi backend DTO sidan tor yoki keng'; qiymat: From; kutilgan: To };
+
+type ItemDtoNull<K extends keyof Schemas['RemittanceItemDto']> = Schemas['RemittanceItemDto'][K];
+
+/**
  * `AuthUser.isBlocked` — `AuthUserDto` da yo'q. Foydalanuvchi jadvalida
  * `is_blocked` ustuni bor (identity migratsiyasi), lekin DTO uni oshkor
  * qilmaydi; frontend yo'q bo'lsa `false` deb hisoblaydi.
@@ -77,13 +110,6 @@ type AuthUserProposed = 'roleChange' | 'team';
  * belgilari — backend qo'shguncha ixtiyoriy, kelmasa ota kategoriyadan yoki sukut.
  */
 type CategoryDerived = 'isBad' | 'expiryTracked';
-
-/**
- * FE-19 taklifi (docs/api-taklif/fe-19-moliya-sverka.md, §2, §5): Elchi sverkasi kunidagi tizim hisobi bo'linishi,
- * qisman/kechikkan sonlari va posilka qatoridagi mahsulot, yetkazish turi, og'irlik — kelmasa kataklar «—».
- */
-type RemittanceDayProposed = 'transferAt' | 'systemCollected' | 'systemElchiFee' | 'systemRefusalFee' | 'partialCount' | 'partialRemaining' | 'lateCount' | 'lateAmount' | 'releasedCount';
-type RemittanceItemProposed = 'productName' | 'deliveryMode' | 'finishedAt' | 'systemCollected' | 'systemElchiFee' | 'systemRefusalFee' | 'weightGrams' | 'lateDays';
 
 /**
  * FE-28: jurnal qatori postback va CAPI uchun bitta tip — `kind` frontendda qo'yiladi; postback qatorida CAPI maydonlari
@@ -115,12 +141,26 @@ type _AuthUser  = Check<ExpectNoDrift<AuthUser,       Schemas['AuthUserDto'], Au
 // So'rov tanasi: `UpdateProfileDto` da yo'q maydon (masalan `email`) yuborilmasin.
 // prettier-ignore
 type _UpdateProfile = Check<ExpectNoDrift<UpdateAuthProfilePayload, Schemas['UpdateProfileDto']>>;
+// FE-19 (BE-46, backend dev be908a7): sverka kuni, posilka, kutilayotgan kun, kechikkanlar — taklif istisnolarisiz.
 // prettier-ignore
-type _RemittanceDay = Check<ExpectNoDrift<RemittanceDay, Schemas['RemittanceDayDto'], RemittanceDayProposed>>;
+type _RemittanceDay = Check<ExpectNoDrift<RemittanceDay, Schemas['RemittanceDayDto']>>;
 // prettier-ignore
-type _RemittanceItem = Check<ExpectNoDrift<RemittanceItem, Schemas['RemittanceItemDto'], RemittanceItemProposed>>;
+type _RemittanceItem = Check<ExpectNoDrift<RemittanceItem, Schemas['RemittanceItemDto']>>;
 // prettier-ignore
-type _ElchiCheckItem = Check<ExpectNoDrift<ElchiCheckItem, Schemas['ElchiCheckItemDto'], 'productName'>>;
+type _RemittanceItemPage = Check<ExpectNoDrift<RemittanceItemPage, Schemas['RemittanceItemPageDto']>>;
+// prettier-ignore
+type _AwaitingDay = Check<ExpectNoDrift<AwaitingDay, Schemas['AwaitingDayDto']>>;
+// prettier-ignore
+type _LateSummary = Check<ExpectNoDrift<LateSummary, Schemas['LateSummaryDto']>>;
+// prettier-ignore
+type _ElchiCheckItem = Check<ExpectNoDrift<ElchiCheckItem, Schemas['ElchiCheckItemDto']>>;
+// `null` bo'la oladigan maydonlar (`elchiStatus`, `receivedAt`, kutilayotgan kunning `collected`/`elchiFee`) model tipida
+// ham `null` qabul qiladi — UI «—» chizishga majbur (tor tip backend `null` ini yashirib qo'ymasin).
+// prettier-ignore
+type _NullableRecon = Check<ExpectAssignable<
+  [ItemDtoNull<'elchiStatus'>, ItemDtoNull<'receivedAt'>, Schemas['AwaitingDayDto']['collected'], Schemas['AwaitingDayDto']['elchiFee']],
+  [RemittanceItem['elchiStatus'], RemittanceItem['receivedAt'], AwaitingDay['collected'], AwaitingDay['elchiFee']]
+>>;
 // prettier-ignore
 type _PostbackRow = Check<ExpectNoDrift<JournalRow, Schemas['AffiliatePostbackDto'], PostbackOnlyMissing>>;
 // prettier-ignore
@@ -185,6 +225,94 @@ type _SettingValue = Check<ExpectNoDrift<SettingValue, Schemas['FinanceSettingVa
 type _SettingState = Check<ExpectNoDrift<SettingState, Schemas['FinanceSettingStateDto']>>;
 
 /**
+ * FE-23 / FE-25 (BE-25, backend dev be908a7): optovik kabineti — partiyalar, harakatlar, brak, jarayondagi tovar,
+ * partiyani qaytarib olish, mahsulot sotuvi va qaytganlari, akt e'tirozi, profil o'zgarishi so'rovlari; admin kartasi —
+ * optovik yozuvi, kabinet va bank so'rovi. Ilgari taklif edi (contract/pending-endpoints.json), endi backend sxemasida.
+ */
+/** Admin kartasining taklif maydonlari (docs/api-taklif/fe-25-admin-optovik.md §1, §3): kim kiritgani, yig'ma raqamlar, shartnoma skani. */
+type WholesalerProposed = 'createdBy' | 'stats' | 'contractFile';
+// prettier-ignore
+type _WholesalerProfile = Check<ExpectNoDrift<WholesalerProfile, Schemas['WholesalerProfileDto']>>;
+// prettier-ignore
+type _CabinetDocument = Check<ExpectNoDrift<CabinetDocument, Schemas['WholesalerDocumentDto']>>;
+// prettier-ignore
+type _StockLot = Check<ExpectNoDrift<StockLot, Schemas['WholesalerStockLotDto']>>;
+// prettier-ignore
+type _StockMovement = Check<ExpectNoDrift<StockMovement, Schemas['WholesalerStockMovementDto']>>;
+// prettier-ignore
+type _StockMovementSource = Check<ExpectNoDrift<StockMovement['source'], Schemas['WholesalerMovementSourceDto']>>;
+// prettier-ignore
+type _StockMovementAct = Check<ExpectNoDrift<NonNullable<StockMovement['act']>, Schemas['WholesalerMovementActDto']>>;
+// prettier-ignore
+type _StockMovementPage = Check<ExpectNoDrift<StockMovementPage, Schemas['WholesalerStockMovementsDto']>>;
+// prettier-ignore
+type _StockHandover = Check<ExpectNoDrift<NonNullable<StockMovementPage['handover']>, Schemas['WholesalerStockHandoverDto']>>;
+// prettier-ignore
+type _StockHandoverLast = Check<ExpectNoDrift<NonNullable<NonNullable<StockMovementPage['handover']>['last']>, Schemas['WholesalerHandoverLastDto']>>;
+// prettier-ignore
+type _StockDefect = Check<ExpectNoDrift<StockDefect, Schemas['WholesalerStockDefectDto']>>;
+// prettier-ignore
+type _StockDefectAct = Check<ExpectNoDrift<NonNullable<StockDefect['act']>, Schemas['WholesalerStockActRefDto']>>;
+// prettier-ignore
+type _StockDefects = Check<ExpectNoDrift<StockDefects, Schemas['WholesalerStockDefectsDto']>>;
+// prettier-ignore
+type _StockReturnAct = Check<ExpectNoDrift<StockReturnAct, Schemas['WholesalerStockReturnActDto']>>;
+// prettier-ignore
+type _StockInProgress = Check<ExpectNoDrift<StockInProgress, Schemas['WholesalerStockInProgressDto']>>;
+// prettier-ignore
+type _StockReturning = Check<ExpectNoDrift<StockInProgress['returning'][number], Schemas['WholesalerStockReturningDto']>>;
+// prettier-ignore
+type _StockReceiving = Check<ExpectNoDrift<StockInProgress['receiving'][number], Schemas['WholesalerStockReceivingDto']>>;
+// prettier-ignore
+type _StockReserved = Check<ExpectNoDrift<StockInProgress['reservedOrders'][number], Schemas['WholesalerStockReservedOrdersDto']>>;
+// So'rov tanasi: `lotId` — yo'l parametri (`/wholesaler/stock/lots/{id}/return-request`), tanada yuborilmaydi.
+// prettier-ignore
+type _LotReturnRequest = Check<ExpectNoDrift<LotReturnRequest, Schemas['WholesalerLotReturnRequestDto'], 'lotId'>>;
+// prettier-ignore
+type _LotReturnRequestResult = Check<ExpectNoDrift<LotReturnRequestResult, Schemas['WholesalerLotReturnRequestResultDto']>>;
+// prettier-ignore
+type _ProductSales = Check<ExpectNoDrift<ProductSales, Schemas['WholesalerProductSalesDto']>>;
+// prettier-ignore
+type _ProductSalesCredited = Check<ExpectNoDrift<ProductSales['credited'], Schemas['WholesalerSalesCreditedDto']>>;
+// prettier-ignore
+type _ProductReturns = Check<ExpectNoDrift<ProductReturns, Schemas['WholesalerProductReturnsDto']>>;
+// prettier-ignore
+type _ProductReturn = Check<ExpectNoDrift<ProductReturn, Schemas['WholesalerProductReturnDto']>>;
+// prettier-ignore
+type _ShipmentDispute = Check<ExpectNoDrift<ShipmentDispute, Schemas['ShipmentDisputeDto']>>;
+// prettier-ignore
+type _ShipmentDisputeAnswer = Check<ExpectNoDrift<ShipmentDisputeAnswer, Schemas['ShipmentDisputeAnswerDto']>>;
+// prettier-ignore
+type _RequisitesChangeInput = Check<ExpectNoDrift<RequisitesChangeInput, Schemas['WholesalerRequisitesChangeDto']>>;
+// prettier-ignore
+type _RequisitesChangeView = Check<ExpectNoDrift<RequisitesChangeView, Schemas['WholesalerRequisitesChangeViewDto']>>;
+// prettier-ignore
+type _BankChangeInput = Check<ExpectNoDrift<BankChangeInput, Schemas['WholesalerBankChangeDto']>>;
+// prettier-ignore
+type _BankChangeView = Check<ExpectNoDrift<BankChangeView, Schemas['WholesalerBankChangeViewDto']>>;
+// prettier-ignore
+type _CodeChallenge = Check<ExpectNoDrift<CodeChallenge, Schemas['WholesalerChangeChallengeDto']>>;
+// prettier-ignore
+type _PhoneChangeInput = Check<ExpectNoDrift<Parameters<typeof requestPhoneChange>[0], Schemas['WholesalerPhoneChangeDto']>>;
+// So'rov tanasi faqat `code`; `requestId` — yo'l parametri.
+// prettier-ignore
+type _PhoneChangeConfirm = Check<ExpectNoDrift<Parameters<typeof confirmPhoneChange>[0], Schemas['WholesalerChangeCodeDto'], 'requestId'>>;
+// prettier-ignore
+type _PhoneChangeResult = Check<ExpectNoDrift<Awaited<ReturnType<typeof confirmPhoneChange>>, Schemas['WholesalerPhoneChangeResultDto']>>;
+// prettier-ignore
+type _Wholesaler = Check<ExpectNoDrift<Wholesaler, Schemas['WholesalerDto'], WholesalerProposed>>;
+// prettier-ignore
+type _WholesalerCabinet = Check<ExpectNoDrift<WholesalerCabinet, Schemas['WholesalerCabinetDto']>>;
+// prettier-ignore
+type _BankChangeRequest = Check<ExpectNoDrift<BankChangeRequest, Schemas['WholesalerBankChangeViewDto']>>;
+// So'rov qiymatlari: frontend yuboradigan qaror backend qabul qiladiganlar ichida (`REQUEST_DOCUMENTS` — UI da hali yo'q).
+// prettier-ignore
+type _ReviewDecisions = Check<ExpectAssignable<
+  [Parameters<typeof reviewWholesaler>[0]['decision'], Parameters<typeof reviewBankChange>[0]['decision']],
+  [Schemas['ReviewWholesalerDto']['decision'], Schemas['ReviewWholesalerChangeDto']['decision']]
+>>;
+
+/**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
  * "ishlatilmagan" deb hisoblanmasligi uchun. Union emas, tuple: hammasi
  * `true` ga aylangani uchun union takrorlanuvchi bo'lib qolardi.
@@ -221,4 +349,45 @@ export type ContractGuarded = [
   _NotificationsPage,
   _GradeReturn,
   _ReturnInspection,
+  _RemittanceItemPage,
+  _AwaitingDay,
+  _LateSummary,
+  _NullableRecon,
+  _WholesalerProfile,
+  _CabinetDocument,
+  _StockLot,
+  _StockMovement,
+  _StockMovementSource,
+  _StockMovementAct,
+  _StockMovementPage,
+  _StockHandover,
+  _StockHandoverLast,
+  _StockDefect,
+  _StockDefectAct,
+  _StockDefects,
+  _StockReturnAct,
+  _StockInProgress,
+  _StockReturning,
+  _StockReceiving,
+  _StockReserved,
+  _LotReturnRequest,
+  _LotReturnRequestResult,
+  _ProductSales,
+  _ProductSalesCredited,
+  _ProductReturns,
+  _ProductReturn,
+  _ShipmentDispute,
+  _ShipmentDisputeAnswer,
+  _RequisitesChangeInput,
+  _RequisitesChangeView,
+  _BankChangeInput,
+  _BankChangeView,
+  _CodeChallenge,
+  _PhoneChangeInput,
+  _PhoneChangeConfirm,
+  _PhoneChangeResult,
+  _Wholesaler,
+  _WholesalerCabinet,
+  _BankChangeRequest,
+  _ReviewDecisions,
 ];

@@ -229,7 +229,8 @@ function partialDay(day: string): MockRemittance[] {
   const l1108 = rows.find((item) => item.orderId === '1108');
   const l1110 = rows.find((item) => item.orderId === '1110');
   if (l1108) Object.assign(l1108, { id: '6200', marketPaid: 123_000, match: 'PARTIAL' as const, elchiStatus: 'partly_paid' });
-  if (l1110) Object.assign(l1110, { id: '6199', marketPaid: 0, match: 'PENDING' as const, elchiStatus: 'sold' });
+  // O'tkazmaga kirmagan posilka — backend kabi Elchi holati va kelgan vaqti yo'q (null).
+  if (l1110) Object.assign(l1110, { id: '6199', marketPaid: 0, match: 'PENDING' as const, elchiStatus: null, receivedAt: '' });
   return rows;
 }
 

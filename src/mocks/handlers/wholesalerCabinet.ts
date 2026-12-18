@@ -1,4 +1,5 @@
 import { http } from 'msw';
+import type { components } from '../../generated/api-types';
 import { hasContract } from '../../features/wholesalers/lib/wholesalerRules';
 import { db, type MockCabinetDocument } from '../db';
 import { mockDelivery, mockPricing, type MockAdminProduct } from '../fixtures/adminProducts';
@@ -7,7 +8,7 @@ import type { MockAccount } from '../fixtures/users';
 import { profileExtras } from '../fixtures/wholesalerProfile';
 import { MOCK_PRODUCT_SALES, MOCK_SALES_STATS, mockProductReturns, mockWholesalerMoney } from '../fixtures/wholesalerFinance';
 import { samplePdf } from '../samplePdf';
-import { API, fail, ok, pageOf, tashkentDate } from '../utils';
+import { API, fail, ok, pageOf, periodError, tashkentDate } from '../utils';
 import { currentMockUser } from './auth';
 import { skuOf, warehouseStockRows } from './warehouse';
 import { mockShipmentTimes } from './wholesalerShipmentCard';
@@ -42,7 +43,7 @@ export function guard(request: Request, cookies: Record<string, string>, options
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const linkOf = (name: string) => ({ url: `https://files.elchi.example/signed/${name}`, expiresAt: new Date(Date.now() + 10 * 60_000).toISOString() });
 
-/** `WholesalerProfileDto` + taklif maydonlari (rahbar, kabinet, holat sababi, bank so'rovi, hujjat so'rovi). */
+/** `WholesalerProfileDto` (rahbar, kabinet, holat sababi, hujjat, rekvizit va bank so'rovlari) + taklif `contractFile`. */
 export function cabinetProfile(item: MockInboundWholesaler) {
   return {
     id: item.id, name: item.name, slug: `${item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${item.id}`, status: item.status,
@@ -50,10 +51,10 @@ export function cabinetProfile(item: MockInboundWholesaler) {
     contractNumber: item.contractNumber, contractDate: item.contractDate, phone: item.phone, address: item.address, description: item.description,
     ownerUserId: item.ownerUserId, contractVersion: item.contractVersion, contractAcceptedAt: item.contractAcceptedAt, moderationNote: item.moderationNote,
     createdAt: item.createdAt, directorName: item.directorName, cabinet: item.cabinet, statusChangedAt: item.statusChangedAt, statusChangedBy: item.statusChangedBy,
-    suspendReason: item.suspendReason, bankChangeRequest: item.bankChangeRequest, documentRequest: item.documentRequest ?? null,
-    // Profil takliflari (optovik-profil): shartnoma fayli va rekvizit o'zgartirish so'rovi.
+    suspendReason: item.suspendReason, documentRequest: item.documentRequest ?? null,
+    // Shartnoma fayli (taklif), rekvizit va bank so'rovlari — kabinet ko'rinishi.
     ...profileExtras(item),
-  };
+  } satisfies components['schemas']['WholesalerProfileDto'] & { contractFile: unknown };
 }
 
 // ── Mahsulotlar ─────────────────────────────────────────────────────────────
@@ -171,7 +172,7 @@ export function cabinetLots(wholesaler: MockInboundWholesaler, productId?: strin
     return {
       id: `${shipment.id}-${line.productId}`, number: shipment.number, shipmentId: shipment.id, productId: line.productId, productName: line.productName,
       receivedAt: shipment.receivedAt ?? shipment.createdAt, declared: line.declaredQty, received: line.receivedQty ?? line.declaredQty, defective: line.defectiveQty ?? 0,
-      onHand, status: onHand > 0 ? 'ON_SALE' : 'EMPTY', expiryDate: line.expiryDate, daysLeft: null, saleUntil: null, cell: line.cell,
+      onHand, status: onHand > 0 ? ('ON_SALE' as const) : ('EMPTY' as const), expiryDate: line.expiryDate, daysLeft: null, saleUntil: null, cell: line.cell,
     };
   })).filter((lot) => !productId || lot.productId === productId);
 }
@@ -387,31 +388,25 @@ export const wholesalerCabinetHandlers = [
     return ok(productView(created), 201);
   }),
 
-  // Taklif §7: mahsulot bo'yicha sotuv (davr) va qaytganlar.
+  // §7 (BE-25): mahsulot bo'yicha sotuv (davr: haqiqiy sana, from ≤ to, 366 kungacha) va qaytganlar.
   http.get(`${API}/wholesaler/products/:id/sales`, ({ request, cookies, params }) => {
     const { denied, wholesaler } = guard(request, cookies);
     if (denied) return denied;
+    const url = new URL(request.url);
+    const problem = periodError(url.searchParams.get('from'), url.searchParams.get('to'), 366);
+    if (problem) return problem;
     const { error, product } = ownProduct(wholesaler, params.id);
     if (error) return error;
-    const url = new URL(request.url);
-    const from = url.searchParams.get('from') ?? '';
-    const to = url.searchParams.get('to') ?? '';
-    if (!DAY.test(from) || !DAY.test(to) || from > to) return fail(400, 'VALIDATION_ERROR', 'from va to — YYYY-MM-DD, from ≤ to');
-    return ok(salesOf(product, from, to));
+    return ok(salesOf(product, url.searchParams.get('from') ?? '', url.searchParams.get('to') ?? '') satisfies components['schemas']['WholesalerProductSalesDto']);
   }),
   http.get(`${API}/wholesaler/products/:id/returns`, ({ request, cookies, params }) => {
     const { denied, wholesaler } = guard(request, cookies);
     if (denied) return denied;
     const { error, product } = ownProduct(wholesaler, params.id);
     if (error) return error;
-    return ok(product.status === 'ACTIVE' ? mockProductReturns(product.id) : { items: [], defective: 0 });
+    return ok((product.status === 'ACTIVE' ? mockProductReturns(product.id) : { items: [], defective: 0 }) satisfies components['schemas']['WholesalerProductReturnsDto']);
   }),
-  // Taklif §8: partiyalar (postavka bo'yicha qoldiq va yaroqlilik muddati).
-  http.get(`${API}/wholesaler/stock/lots`, ({ request, cookies }) => {
-    const { denied, wholesaler } = guard(request, cookies);
-    if (denied) return denied;
-    return ok({ items: cabinetLots(wholesaler, new URL(request.url).searchParams.get('productId')) });
-  }),
+  // §8: partiyalar — `wholesalerStockHandlers` da (dizayn holatlari va ochiq qaytarib olish so'rovi bilan).
   http.get(`${API}/wholesaler/products/:id/pricing`, ({ request, cookies, params }) => {
     const { denied, wholesaler } = guard(request, cookies);
     if (denied) return denied;
@@ -560,7 +555,7 @@ export const wholesalerCabinetHandlers = [
     const document: MockCabinetDocument = {
       id: String(9000 + db.cabinetDocuments.length + 1), wholesalerId: wholesaler.id, kind: body.kind === 'CERTIFICATE' ? 'CERTIFICATE' : 'KYC',
       productId: body.kind === 'CERTIFICATE' ? String(body.productId) : null, fileName: text(body.fileName) || 'hujjat.pdf',
-      contentType: upload.contentType as MockCabinetDocument['contentType'], size: upload.size, createdAt: new Date().toISOString(),
+      contentType: upload.contentType as MockCabinetDocument['contentType'], size: upload.size, createdAt: new Date().toISOString(), reviewedAt: null,
     };
     db.cabinetDocuments.push(document);
     return ok(document, 201);
@@ -626,7 +621,9 @@ export function saveSelfWholesaler(user: MockAccount, body: Record<string, unkno
 function cabinetDocumentsOf(wholesaler: MockInboundWholesaler) {
   const certificates = db.adminProducts.filter((product) => product.shopId === wholesaler.id && product.certificate).map((product) => ({
     id: `C-${product.id}`, wholesalerId: wholesaler.id, kind: 'CERTIFICATE' as const, productId: product.id, fileName: product.certificate?.name ?? '',
-    contentType: 'application/pdf' as const, size: 240_000, createdAt: product.certificate?.uploadedAt ?? wholesaler.createdAt,
+    contentType: 'application/pdf' as const, size: 240_000, createdAt: product.certificate?.uploadedAt ?? wholesaler.createdAt, reviewedAt: null,
   }));
-  return [...db.cabinetDocuments.filter((item) => item.wholesalerId === wholesaler.id).reverse(), ...certificates];
+  // `WholesalerDocumentDto.reviewedAt` — admin hali ko'rmagan bo'lsa null (maydon doim bor).
+  const own = db.cabinetDocuments.filter((item) => item.wholesalerId === wholesaler.id).reverse().map((item) => ({ ...item, reviewedAt: item.reviewedAt ?? null }));
+  return [...own, ...certificates] satisfies components['schemas']['WholesalerDocumentDto'][];
 }

@@ -30,12 +30,14 @@ const NBSP = '\u00a0';
 const day = (patch: Partial<RemittanceDay> = {}): RemittanceDay => ({
   day: '2027-01-13', state: 'MATCHED', orders: 16, diffCount: 0, resolvedCount: 0, matchedCount: 16, pendingCount: 0,
   collected: 3_303_000, elchiFee: 504_000, refusalFee: 80_000, elchiTotal: 2_719_000, systemTotal: 2_719_000, openDiff: 0,
+  transferAt: null, systemCollected: null, systemElchiFee: null, systemRefusalFee: 80_000, notIncludedCount: 0, notIncludedCollected: null,
+  notIncludedElchiFee: null, notIncludedExpected: 0, partialCount: 0, partialRemaining: 0, lateCount: 0, lateAmount: 0, releasedCount: 0,
   ...patch,
 });
 
 const awaitingDay = (patch: Partial<AwaitingDay> = {}): AwaitingDay => ({
   day: '2027-01-14', finishedOn: '2027-01-13', orders: 11, delivered: 8, refused: 3,
-  collected: 2_279_000, elchiFee: 320_000, refusalFee: 60_000, expectedTotal: 1_899_000, missed: false,
+  collected: 2_279_000, elchiFee: 320_000, refusalFee: 60_000, expectedTotal: 1_899_000, missed: false, lateCount: 0, lateAmount: 0,
   ...patch,
 });
 
@@ -43,11 +45,13 @@ const item = (patch: Partial<RemittanceItem> = {}): RemittanceItem => ({
   id: '1', orderId: '1049', orderNumber: 'L-1049', shipmentId: 'E-1049', elchiStatus: 'paid', kind: 'DELIVERED',
   collectedFromCustomer: 292_000, elchiFee: 40_000, marketPaidAmount: 252_000, refusalFee: null, expectedAmount: 252_000,
   diff: 0, matchState: 'MATCHED', state: 'MATCHED', receivedAt: '2027-01-13T11:05:00.000Z', resolution: null,
+  productName: null, deliveryMode: null, finishedAt: null, systemCollected: null, systemElchiFee: null, systemRefusalFee: null,
+  weightGrams: null, lateDays: null,
   ...patch,
 });
 
 const checkItem = (patch: Partial<ElchiCheckItem> = {}): ElchiCheckItem => ({
-  id: '9', runId: '41', orderId: '1081', orderNumber: 'L-1081', shipmentId: 'E-59081', state: 'DIFF', reasons: [],
+  id: '9', runId: '41', orderId: '1081', orderNumber: 'L-1081', shipmentId: 'E-59081', productName: null, state: 'DIFF', reasons: [],
   orderStatus: 'DELIVERED', elchiStatus: 'sold', codAmount: 210_000, elchiCollected: null, elchiFee: null, elchiMarketPaid: null,
   elchiExtraCost: null, recordedCollected: null, recordedFee: null, recordedMarketPaid: null, recordedRefusalFee: null,
   error: null, resolution: null, checkedAt: '2027-01-14T05:00:00.000Z',
@@ -104,6 +108,17 @@ describe('kunlar ustuni', () => {
     expect(transferTime(day({ transferAt: '2027-01-13T11:05:00.000Z' }), [])).toBe('2027-01-13T11:05:00.000Z');
     expect(transferTime(day(), [item({ receivedAt: '2027-01-13T09:00:00.000Z' }), item({ receivedAt: '2027-01-13T11:20:00.000Z' })])).toBe('2027-01-13T11:20:00.000Z');
     expect(transferTime(day(), [])).toBeNull();
+  });
+
+  it('QA 12-16: o‘tkazmaga kirmagan posilka — `receivedAt`, `elchiStatus` null bo‘lsa vaqt va holat bo‘sh («—»), yiqilmaydi', () => {
+    const awaiting = item({
+      id: 'awaiting-1110', elchiStatus: null, receivedAt: null, marketPaidAmount: null, diff: null, matchState: 'PENDING', state: 'PENDING',
+    });
+    expect(transferTime(day(), [awaiting])).toBeNull();
+    expect(transferTime(day(), [awaiting, item({ receivedAt: '2027-01-13T11:20:00.000Z' })])).toBe('2027-01-13T11:20:00.000Z');
+    expect(elchiStatusKey(awaiting.elchiStatus)).toBeNull();
+    expect(itemTransfer(awaiting)).toBeNull();
+    expect(itemSverka(awaiting)).toBe('pending');
   });
 });
 

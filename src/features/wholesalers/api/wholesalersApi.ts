@@ -132,7 +132,7 @@ export async function sendWholesalerAct({ id, actId, channels }: { id: string; a
   return unwrapApiData(data);
 }
 
-/** Taklif §8: kabinetdan so'ralgan bank rekviziti o'zgarishini tasdiqlash yoki rad etish. */
+/** fe-25 §8 (BE-25): kabinetdan so'ralgan bank rekviziti o'zgarishini tasdiqlash yoki rad etish (javob — `WholesalerDto`). */
 export async function reviewBankChange({ id, requestId, decision }: { id: string; requestId: string; decision: 'APPROVE' | 'REJECT' }): Promise<Wholesaler> {
   const { data } = await httpClient.post<unknown>(`/admin/wholesalers/${encodeURIComponent(id)}/bank-change/${encodeURIComponent(requestId)}/review`, { decision }, { timeout: REQUEST_TIMEOUT.action });
   return readDto<Wholesaler>(data, REQUIRED);
