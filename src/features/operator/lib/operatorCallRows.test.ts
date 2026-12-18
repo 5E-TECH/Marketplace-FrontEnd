@@ -32,6 +32,19 @@ describe('Mening qo‘ng‘iroqlarim — qator (operator-qongiroqlarim)', () => 
     expect(enrichCalls([call()], undefined)[0].productName).toBeUndefined();
   });
 
+  it('bir urinishga bog‘langan ikkinchi qo‘ng‘iroq — urinishda ko‘ringan qo‘ng‘iroqning attemptId si orqali to‘ldiriladi', () => {
+    // Real backend: bir bronda 2 ta qo'ng'iroq, natija bitta (INVALID) — ikkalasida `attemptId`, urinishda faqat oxirgisi.
+    const [shown, earlier, other] = enrichCalls(
+      [call({ id: '35', attemptId: '9005' }), call({ id: '34', attemptId: '9005' }), call({ id: '33', attemptId: '9006' })],
+      [attempt({ outcome: 'INVALID', productName: 'Simsiz quloqchin', call: { id: '35', startedAt: at(0), answered: true, durationSeconds: 8, recording: 'READY' } })],
+    );
+    expect(shown.outcome).toBe('INVALID');
+    expect(earlier.outcome).toBe('INVALID');
+    expect(earlier.productName).toBe('Simsiz quloqchin');
+    // Boshqa urinish (ko'ringan qo'ng'irog'i ro'yxatda yo'q) — natija o'ylab topilmaydi.
+    expect(other.outcome).toBeUndefined();
+  });
+
   it('Javob: javob berdi; javob bermadi, band, o‘chiq — TEL-4 tizim aniqlagan', () => {
     expect(callAnswerOf(call())).toBe('ANSWERED');
     const missed = call({ answeredAt: null, endReason: 'NO_ANSWER', suggestedOutcome: 'NO_ANSWER', recording: 'NONE', durationSeconds: null });
