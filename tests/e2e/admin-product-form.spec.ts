@@ -50,7 +50,7 @@ async function fillRequired(page: Page, name: string) {
   await field(page, 'Nomi').fill(name);
   await page.getByRole('combobox', { name: 'Kategoriya' }).selectOption({ label: 'Elektronika' });
   await field(page, 'Tavsif').fill('Bluetooth kolonka: 12 soat quvvat, suvdan himoyalangan korpus.');
-  await page.getByLabel('Rasm yoki video').setInputFiles(IMAGE);
+  await page.getByLabel('Rasm', { exact: true }).setInputFiles(IMAGE);
   const media = page.getByTestId('media-dialog');
   await expect(media.getByRole('status')).toHaveText('Yuklandi');
   await media.getByRole('button', { name: 'Qo‘shish', exact: true }).click();
@@ -195,8 +195,10 @@ test('TC3: shartnomasiz optovik — xato, kartaga havola, yuborish yopiq, qorala
 });
 
 test('backend qoralamani bilmasa (400 «property draft should not exist») — ogohlantirish, maydonlarda soxta xato yo‘q', async ({ page }) => {
-  const unknown = ['expiryTracked', 'draft'];
-  await page.route('**/api/v1/admin/products', (route) => (route.request().method() === 'POST'
+  // QA 12-16: tanada faqat `draft` taklif maydoni — `expiryTracked` endi yuborilmaydi; qayta so'rov yo'q.
+  const unknown = ['draft'];
+  let posts = 0;
+  await page.route('**/api/v1/admin/products', (route) => (route.request().method() === 'POST' && ++posts
     ? route.fulfill({ status: 400, json: { statusCode: 400, errorCode: 'VALIDATION_ERROR', message: unknown.map((name) => `property ${name} should not exist`), details: unknown.map((name) => ({ field: name, error: `property ${name} should not exist` })) } })
     : route.fallback()));
   await signIn(page);
@@ -205,6 +207,7 @@ test('backend qoralamani bilmasa (400 «property draft should not exist») — o
   await field(page, 'Og‘irlik').fill('0.3');
   await status(page).getByRole('button', { name: 'Qoralamani saqlash' }).click();
   await expect(toast(page)).toContainText('Server qoralamani hali qabul qilmaydi');
+  expect(posts).toBe(1);
   await expect(page).toHaveURL(/\/admin\/products\/new/);
   await expect(page.getByTestId('product-form-errors')).toHaveCount(0);
   await expect(field(page, 'Slug')).not.toHaveAttribute('aria-invalid', 'true');

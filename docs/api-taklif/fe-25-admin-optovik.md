@@ -38,7 +38,7 @@ sanani mavjud `PATCH /admin/wholesalers/{id}` bilan saqlaydi (mahsulot va postav
 
 | Maydon | Nima uchun | Backend rad etsa |
 |---|---|---|
-| `directorName` (create, PATCH, javob) | «Rahbar (F.I.Sh.)» — rekvizitlar kartasi va forma | **hozir formada yo'q** (QA 2026-11-27: yozilgan qiymat jimgina yo'qolardi) — backend qo'shgach maydon qaytariladi; kartada «—» |
+| `directorName` (create, PATCH, javob) | «Rahbar (F.I.Sh.)» — rekvizitlar kartasi va forma | **backendda bor (BE-25, be908a7)** — QA 12-16 da formaga qaytdi (yangi optovik va tahrir; bo'sh — `""` bilan o'chiriladi); kartada «—» agar kiritilmagan |
 
 ## 3. Komissiya shartnomasi — qog'oz nusxa (skan)
 
@@ -113,7 +113,7 @@ transfer}`. Akt PDF — mavjud `GET /admin/finance/settlements/{id}/act.pdf`.
 
 | Maydon / yo'l | Nima uchun |
 |---|---|
-| PATCH `reason` (status `SUSPENDED` bilan) | «To'xtatish» oynasida sabab majburiy (audit); backend rad etsa — sababsiz saqlanadi |
+| PATCH `reason` (status `SUSPENDED` bilan) | «To'xtatish» oynasida sabab majburiy (audit). **Backendda majburiy (be908a7, sababsiz — 400 `details[reason]`)**: frontend doim `status` + `reason` ni bitta PATCH bilan yuboradi, sababsiz so'rov ketmaydi (QA 12-16: sababsiz qayta so'rov zaxirasi olib tashlandi) |
 | javob: `statusChangedAt`, `statusChangedBy`, `suspendReason` | «To'xtatilgan · 12.01.2027, 16:40 · Nodira K. Sabab: «…»» banneri |
 | javob: `bankChangeRequest {id, requestedAt, bankName, bankMfo, bankAccount, file}` | kabinetdan so'ralgan yangi hisob (M2) |
 | `POST /admin/wholesalers/{id}/bank-change/{requestId}/review {decision: APPROVE|REJECT}` | bank xati bilan solishtirib tasdiqlash; tasdiqlanguncha o'tkazma eski hisobga ([?] kim tasdiqlaydi — 37-savol) |
@@ -129,11 +129,11 @@ qadoq kodi majburiy — BE-41). Frontend og'irlikni kg, o'lchamni sm da oladi va
 |---|---|---|
 | tanada `slug` (create va PATCH) | «Slug» maydoni: nomdan avtomatik, qo'lda o'zgartiriladi; takror — 409 `details: [{field: 'slug'}]` va `conflictWith {id, name}` («Bu slug band: «Simsiz quloqchinlar» mahsulotida») | **hozir yuborilmaydi**: maydon faqat o'qish uchun — backend nomdan yasaydi (`uniqueSlug`: band bo'lsa `-2`, nom o'zgarsa yangilanadi), forma shuni oldindan ko'rsatadi |
 | tanada `subtitle` | «Qisqa tavsif» — nom ostidagi bir qator (fe-12 §1 bilan bir xil) | **hozir formada yo'q** (QA 2026-11-27) — backend qo'shgach maydon qaytariladi |
-| tanada `expiryTracked` | «Yaroqlilik muddati kuzatiladi» — mahsulotning o'zida belgilash (kategoriyadan meros o'rniga); javobdagi `expiryTracked` hozir samarali qiymat | maydonsiz qayta yuboriladi |
-| create tanasida `videos: string[]` | yangi mahsulot videolari — kreativlar kutubxonasiga (BE-08) birga tushadi | maydonsiz qayta yuboriladi; video keyin «Kreativlar» yorlig'idan |
+| tanada `expiryTracked` | «Yaroqlilik muddati kuzatiladi» — mahsulotning o'zida belgilash (kategoriyadan meros o'rniga); javobdagi `expiryTracked` — samarali qiymat | **yuborilmaydi** (QA 12-16): `AdminCreateProductDto`/`AdminUpdateProductDto` da yo'q, muddat kategoriyadan keladi — formada faqat ko'rsatiladi («kategoriya sozlamasida o'zgartiriladi») |
+| create tanasida `videos: string[]` | yangi mahsulot videolari | **yuborilmaydi** (QA 12-16): DTO da yo'q; yangi mahsulotga video tanlanmaydi — saqlangach «Kreativlar» orqali (BE-08) |
 | create tanasida `draft: true` | «Qoralamani saqlash» — holat `DRAFT`, moderatsiya navbatiga tushmaydi | **qayta yuborilmaydi**: so'rov rad etiladi, mahsulot jimgina moderatsiyaga ketmaydi |
 | javobda `createdByName` | «Kiritgan: Nodira K. · 06.01.2027, 10:05» (Optovik bo'limi) | qator ko'rsatilmaydi |
-| `POST /admin/products/media` (multipart `file`) → `{url, type: IMAGE\|VIDEO, fileName}` | yangi mahsulot hali yo'q — rasm/video saqlashdan oldin yuklanadi (BE-07 create `images[]` URL kutadi). JPG, PNG, WEBP rasm (10 MB gacha), MP4, MOV video (100 MB gacha) — [TZ'da rasm hajmi yo'q] | yuklash xatosi ko'rsatiladi; mahsulot rasmsiz saqlanmaydi |
+| `POST /admin/products/media` (multipart `file`) → `{url, type: IMAGE, fileName, contentType, size}` | **backendda bor (be908a7)**: yangi mahsulot rasmi saqlashdan oldin yuklanadi — faqat JPEG, PNG, WEBP, 10 MB gacha; video — 400 `FILE_TYPE_INVALID` («Video mahsulot saqlangach «Kreativlar» bo‘limidan yuklanadi»), katta — 413 `FILE_TOO_LARGE`. Frontend (QA 12-16): yangi mahsulotda faqat rasm tanlanadi, video so'rovsiz rad etiladi, ostida «Video — saqlangach «Kreativlar» orqali»; mock ham backenddagidek | yuklash xatosi ko'rsatiladi; mahsulot rasmsiz saqlanmaydi |
 | `POST /admin/products/{id}/submit` | qoralamani yoki tuzatilgan rad etilgan mahsulotni moderatsiyaga yuborish → `PENDING_REVIEW` (`DRAFT`, `REJECTED` dan; boshqa holat — 409) | «Moderatsiyaga yuborish» xatosi ko'rsatiladi |
 
 Rad etilgan mahsulotda «Qayta yuborish» tuzatish saqlangach yonadi: `updatedAt > statusChangedAt` (fe-12 §1 taklifi);
@@ -145,7 +145,8 @@ Rad etilgan mahsulotda «Qayta yuborish» tuzatish saqlangach yonadi: `updatedAt
 yuklandi, noto'g'ri tur, katta hajm). Saqlangan mahsulotda mavjud BE-08 oqimi: `POST …/creatives/upload` (imzolangan POST) →
 fayl → «Qo'shish» bosilganda har biri `POST …/creatives {objectKey}`. Cheklov BE-08 sozlamasidan: rasm JPG/PNG/WebP 10 MB,
 video MP4/WebM 100 MB. «Yuklangan rasmni asosiy qilish» — mavjud BE-07 `PATCH /admin/products/{id} {imageUrl, images}` (yangi
-rasm birinchi). Yangi mahsulotda — §9 `POST /admin/products/media`, URL lar `images`/`videos` bilan yaratishda yuboriladi.
+rasm birinchi). Yangi mahsulotda — faqat rasm: §9 `POST /admin/products/media`, URL lar `images` bilan yaratishda yuboriladi;
+video — saqlangach shu kreativ oqimi bilan (QA 12-16).
 
 | Yo'l | Nima uchun | Backend bilmasa |
 |---|---|---|

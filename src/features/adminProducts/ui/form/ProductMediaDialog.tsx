@@ -7,7 +7,7 @@ import { useMediaQuery } from '../../../../shared/lib/useMediaQuery';
 import { Dialog, DialogCancel, DialogPrimary } from '../../../../shared/ui/Dialog/Dialog';
 import { requestCreativeUpload, uploadCreativeFile, uploadProductMedia } from '../../api/adminProductsApi';
 import { useConfirmCreativeMutation, useSetMainImageMutation } from '../../api/adminProductsQueries';
-import { checkMediaFile, MEDIA_ACCEPT } from '../../lib/creativeLimits';
+import { checkMediaFile, mediaAccept, type MediaCheck } from '../../lib/creativeLimits';
 import type { AdminProduct, CreativeType } from '../../model/adminProductTypes';
 import dialogStyles from '../CreativeDialogs.module.css';
 
@@ -23,7 +23,10 @@ type Item =
   | { id: string; file: File; type: CreativeType; status: 'failed'; message: string };
 
 interface Props {
-  /** `null` — yangi mahsulot: fayl taklif §9 `POST /admin/products/media` ga, URL formaga qo'shiladi. */
+  /**
+   * `null` — yangi mahsulot: faqat rasm, `POST /admin/products/media` ga (backend videoni 400 bilan rad etadi), URL
+   * formaga qo'shiladi; video — mahsulot saqlangach «Kreativlar» orqali.
+   */
   product: AdminProduct | null;
   productName: string;
   counts: { videos: number; images: number };
@@ -43,7 +46,8 @@ const nextId = () => {
 /**
  * «Rasm va video qo'shish» (admin-mahsulot-karta.holatlar 4; Ph7): bir nechta fayl, har biri — yuklanmoqda (foiz,
  * to'xtatish), yuklandi, noto'g'ri tur, katta hajm. Saqlangan mahsulotda — BE-08 kreativ (imzolangan POST + tasdiq),
- * «Yuklangan rasmni asosiy qilish» — BE-07 PATCH `imageUrl`. Telefonda sudrash yo'q — «Fayl tanlash».
+ * «Yuklangan rasmni asosiy qilish» — BE-07 PATCH `imageUrl`. Yangi mahsulotda — faqat rasm: video qatori so'rovsiz
+ * «saqlangach Kreativlar orqali» xabari bilan rad etiladi (QA 12-16). Telefonda sudrash yo'q — «Fayl tanlash».
  */
 export function ProductMediaDialog({ product, productName, counts, initialFiles, onAdded, onClose }: Props) {
   const { t } = useTranslation();
@@ -82,11 +86,16 @@ export function ProductMediaDialog({ product, productName, counts, initialFiles,
     }
   };
 
+  const invalidText = (check: Exclude<MediaCheck, { ok: true }>) => {
+    if (check.reason === 'video') return t('apf.mediaDialog.videoLater');
+    return check.reason === 'type' ? t('upload.badType') : t('upload.tooBig', { limit: `${check.limitMb} MB` });
+  };
+
   const addFiles = (files: readonly File[]) => {
     const fresh: Item[] = files.map((file) => {
-      const check = checkMediaFile(file);
+      const check = checkMediaFile(file, { allowVideo: Boolean(product) });
       const id = nextId();
-      if (!check.ok) return { id, file, status: 'invalid', message: check.reason === 'type' ? t('upload.badType') : t('upload.tooBig', { limit: `${check.limitMb} MB` }) };
+      if (!check.ok) return { id, file, status: 'invalid', message: invalidText(check) };
       return { id, file, type: check.type, status: 'uploading', percent: 0 };
     });
     setItems((current) => [...current, ...fresh]);
@@ -113,6 +122,7 @@ export function ProductMediaDialog({ product, productName, counts, initialFiles,
     onClose();
   };
 
+  const limits = t(product ? 'apf.mediaDialog.limits' : 'apf.mediaDialog.limitsNew');
   const uploaded = items.filter((item): item is Extract<Item, { status: 'uploaded' }> => item.status === 'uploaded');
   const busy = items.some((item) => item.status === 'uploading');
   const hasImage = uploaded.some((item) => item.type === 'IMAGE');
@@ -152,7 +162,7 @@ export function ProductMediaDialog({ product, productName, counts, initialFiles,
   return (
     <Dialog
       open
-      title={t('apf.media.add')}
+      title={t(product ? 'apf.media.add' : 'apf.media.addImages')}
       description={t('apf.mediaDialog.subtitle', { name: productName, videos: counts.videos, images: counts.images })}
       icon={<ImagePlus />}
       tone="neutral"
@@ -183,14 +193,14 @@ export function ProductMediaDialog({ product, productName, counts, initialFiles,
           >
             <span className={dialogStyles.dropIcon} aria-hidden><Upload /></span>
             <span>{t('upload.drop')} <strong>{t('upload.choose')}</strong></span>
-            <span className={dialogStyles.limits}>{t('apf.mediaDialog.limits')}</span>
+            <span className={dialogStyles.limits}>{limits}</span>
           </label>
         )}
         <input
           id={inputId}
           type="file"
           multiple
-          accept={MEDIA_ACCEPT}
+          accept={mediaAccept(Boolean(product))}
           className={dialogStyles.visuallyHidden}
           aria-label={t('apf.mediaDialog.pick')}
           onChange={(event) => {
@@ -199,13 +209,13 @@ export function ProductMediaDialog({ product, productName, counts, initialFiles,
           }}
         />
       </div>
-      {phone ? <span className={dialogStyles.limits}>{t('apf.mediaDialog.limits')}</span> : null}
+      {phone ? <span className={dialogStyles.limits}>{limits}</span> : null}
 
       {items.length ? (
         <ul className={dialogStyles.fileList}>
           {items.map((item) => (
             <li key={item.id} className={dialogStyles.fileRow} data-state={item.status}>
-              <span className={dialogStyles.fileIcon} aria-hidden>{item.status !== 'invalid' && item.type === 'VIDEO' ? <Video /> : <ImageIcon />}</span>
+              <span className={dialogStyles.fileIcon} aria-hidden>{(item.status === 'invalid' ? item.file.type.startsWith('video/') : item.type === 'VIDEO') ? <Video /> : <ImageIcon />}</span>
               <span className={dialogStyles.fileMain}>
                 <span className={dialogStyles.fileName}>
                   <span>{item.file.name}</span>
@@ -248,7 +258,7 @@ export function ProductMediaDialog({ product, productName, counts, initialFiles,
           {t('apf.mediaDialog.makeMain')}
         </label>
       ) : null}
-      <p className={dialogStyles.note}>{t('apf.mediaDialog.note')}</p>
+      <p className={dialogStyles.note}>{t(product ? 'apf.mediaDialog.note' : 'apf.mediaDialog.noteNew')}</p>
     </Dialog>
   );
 }
