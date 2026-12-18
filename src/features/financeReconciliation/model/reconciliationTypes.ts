@@ -35,6 +35,24 @@ export interface RemittanceDay extends DayDto {
   releasedCount?: number;
 }
 
+/**
+ * BE-25 14-tur: kunga qo'shilgan, lekin Elchi o'tkazmasiga kirmagan yetkazilgan posilkalar (`awaiting-<id>` qatorlari).
+ * Shu kundan `system*` faqat o'tkazmadagi posilkalar bo'yicha; `systemTotal` = o'tkazmadagi tizim + `notIncludedExpected`.
+ * Kontrakt yangilangach `RemittanceDayDto` ning o'zida keladi; ungacha ixtiyoriy (kelmasa — 0).
+ */
+export interface DayNotIncluded {
+  notIncludedCount?: number;
+  /** Σ COD; biror posilkada fakt bo'lmasa — null. */
+  notIncludedCollected?: number | null;
+  /** Σ Elchi tarifi; fakt yetishmasa — null. */
+  notIncludedElchiFee?: number | null;
+  /** Σ kutilgan o'tkazma (`systemTotal` ga kiradi). */
+  notIncludedExpected?: number;
+}
+
+/** Kunlar ustunidagi o'tkazma kuni: API kuni + o'tkazmaga kirmaganlar. */
+export type BoardDay = RemittanceDay & DayNotIncluded;
+
 export interface RemittanceResolution extends ResolutionDto {
   /** Taklif: kim yopgani — ism (API `by` — foydalanuvchi ID si). */
   byName?: string | null;
@@ -86,8 +104,10 @@ export interface AwaitingDay {
   orders: number;
   delivered: number;
   refused: number;
-  collected: number;
-  elchiFee: number;
+  /** Σ COD (yetkazilganlar); biror buyurtmada fakt bo'lmasa — null («—»). */
+  collected: number | null;
+  /** Σ Elchi tarifi; fakt yetishmasa — null («—»). */
+  elchiFee: number | null;
   refusalFee: number;
   expectedTotal: number;
   /** Kun o'tdi, o'tkazma kelmadi. */
@@ -101,7 +121,7 @@ export interface LateSummary {
 }
 
 /** Kunlar ustunidagi bitta qator: o'tkazma kelgan kun yoki kutilayotgan kun. */
-export type DayEntry = { kind: 'remittance'; day: string; data: RemittanceDay } | { kind: 'awaiting'; day: string; data: AwaitingDay };
+export type DayEntry = { kind: 'remittance'; day: string; data: BoardDay } | { kind: 'awaiting'; day: string; data: AwaitingDay };
 
 export type ElchiCheckRun = Schemas['ElchiCheckRunDto'];
 export type ElchiCheckReason = Schemas['ElchiCheckItemDto']['reasons'][number];

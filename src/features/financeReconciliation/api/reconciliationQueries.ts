@@ -1,4 +1,5 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ITEMS_PAGE, nextItemsPage } from '../lib/reconView';
 import type { ElchiCheckItemQuery, ItemFilter, RemittanceItemQuery } from '../model/reconciliationTypes';
 import {
   downloadDayExport,
@@ -17,6 +18,8 @@ import {
 } from './reconciliationApi';
 
 type Range = { from: string; to: string };
+/** Telefon ro'yxati so'rovi: sahifa va hajmni hook o'zi qo'yadi (`ITEMS_PAGE`). */
+type PagedQuery = Omit<RemittanceItemQuery, 'page' | 'limit'>;
 
 export const reconKeys = {
   all: ['finance-recon'] as const,
@@ -24,6 +27,8 @@ export const reconKeys = {
   items: (query: RemittanceItemQuery) => ['finance-recon', 'items', query] as const,
   awaitingDays: (range: Range) => ['finance-recon', 'awaiting', range] as const,
   awaitingItems: (query: Omit<RemittanceItemQuery, 'state'>) => ['finance-recon', 'awaiting-items', query] as const,
+  itemPages: (query: PagedQuery) => ['finance-recon', 'item-pages', query] as const,
+  awaitingItemPages: (query: Omit<PagedQuery, 'state'>) => ['finance-recon', 'awaiting-item-pages', query] as const,
   late: ['finance-recon', 'late'] as const,
   cod: (date: string) => ['finance-recon', 'cod', date] as const,
   check: ['finance-recon', 'check'] as const,
@@ -43,6 +48,32 @@ export function useReconciliationDaysQuery(range: Range) {
 
 export function useReconciliationItemsQuery(query: RemittanceItemQuery, enabled = true) {
   return useQuery({ queryKey: reconKeys.items(query), queryFn: ({ signal }) => getReconciliationItems(query, signal), enabled, placeholderData: keepPreviousData });
+}
+
+/**
+ * Telefon «Yana 10 ta posilka» (BE-25: `limit` ≤ 100, aks holda 400): har bosishda keyingi sahifa `ITEMS_PAGE` dan —
+ * 100 dan ortiq posilkali kunda ham `limit` o'smaydi.
+ */
+export function useReconciliationItemPages(query: PagedQuery, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: reconKeys.itemPages(query),
+    queryFn: ({ pageParam, signal }) => getReconciliationItems({ ...query, page: pageParam, limit: ITEMS_PAGE }, signal),
+    initialPageParam: 1,
+    getNextPageParam: (_last, pages) => nextItemsPage(pages),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useAwaitingItemPages(query: Omit<PagedQuery, 'state'>, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: reconKeys.awaitingItemPages(query),
+    queryFn: ({ pageParam, signal }) => getAwaitingItems({ ...query, page: pageParam, limit: ITEMS_PAGE }, signal),
+    initialPageParam: 1,
+    getNextPageParam: (_last, pages) => nextItemsPage(pages),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
 }
 
 /**

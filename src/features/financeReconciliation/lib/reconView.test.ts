@@ -1,20 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import type { AwaitingDay, ElchiCheckItem, RemittanceDay, RemittanceItem } from '../model/reconciliationTypes';
+import type { AwaitingDay, BoardDay, ElchiCheckItem, RemittanceDay, RemittanceItem } from '../model/reconciliationTypes';
 import {
+  allOpenLate,
   dayChip,
+  dayTotals,
   dayEntries,
   defaultDay,
   elchiStatusKey,
   elchiSub,
   feeDiffers,
   fullDay,
+  itemCollected,
   itemExpected,
+  itemFee,
   itemLeft,
+  ITEMS_PAGE,
   itemSverka,
   itemTransfer,
   kilograms,
+  lateCoversOpen,
+  lateWarning,
+  minusFormula,
   money,
+  moneyOrDash,
+  nextItemsPage,
+  openDiffFormula,
   oursSub,
+  panelKind,
   panelReason,
   reasonValues,
   resolverName,
@@ -23,6 +35,7 @@ import {
   sortReasons,
   tariffExtra,
   transferTime,
+  waitingFormula,
 } from './reconView';
 
 const NBSP = '\u00a0';
@@ -190,5 +203,175 @@ describe('tarif izohi', () => {
     expect(kilograms(300)).toBe('0.3');
     expect(kilograms(3_000)).toBe('3');
     expect(kilograms(1_250)).toBe('1.3');
+  });
+});
+
+/**
+ * QA 12-16 (BE-25 14-tur): aralash kun — o'tkazmaga kirmagan posilka (a), MISMATCH (b), kechikkan qisman (c).
+ * Raqamlar mock `mixed` ssenariysi (src/mocks/fixtures/financeReconciliation.ts → mixedDay) bilan bir xil.
+ */
+const mixed = (patch: Partial<BoardDay> = {}): BoardDay => ({
+  day: '2027-01-13', state: 'DIFF', orders: 7, diffCount: 1, resolvedCount: 0, matchedCount: 4, pendingCount: 1,
+  collected: 1_316_000, elchiFee: 224_000, refusalFee: 20_000, elchiTotal: 992_000, systemTotal: 1_328_000, openDiff: -4_000,
+  systemCollected: 1_316_000, systemElchiFee: 220_000, systemRefusalFee: 20_000,
+  notIncludedCount: 1, notIncludedCollected: 292_000, notIncludedElchiFee: 40_000, notIncludedExpected: 252_000,
+  partialCount: 1, partialRemaining: 332_000, lateCount: 1, lateAmount: 80_000, releasedCount: 3,
+  ...patch,
+});
+const entryOf = (data: BoardDay) => ({ kind: 'remittance' as const, day: data.day, data });
+const adds = (cells: ReadonlyArray<number | null>) => (cells[0] ?? 0) - (cells[1] ?? 0) - (cells[2] ?? 0) === cells[3];
+
+describe('QA 12-16: aralash kun (kechikkan + farq yoki kechikmagan posilka)', () => {
+  it('hamma ochiq posilka kechikkan — panel faqat ogohlantirish, «Qisman»/«Kutilmoqda» tablari yashirin', () => {
+    const late = mixed({ diffCount: 0, openDiff: 0, partialCount: 1, pendingCount: 1, lateCount: 2 });
+    expect(allOpenLate(late)).toBe(true);
+    expect(lateCoversOpen(late)).toBe(true);
+    expect(panelKind(entryOf(late))).toBe('late');
+    expect(lateWarning(entryOf(late))).toBe(false);
+  });
+
+  it('farq bor + kechikkan — kun paneli (farq) va ogohlantirish birga; kechikmagan bor — tablar ko‘rinadi', () => {
+    const day = mixed();
+    expect(dayChip(entryOf(day))).toBe('late'); // kunlar ustunida — «Kechikkan»
+    expect(panelKind(entryOf(day))).toBe('diff');
+    expect(lateWarning(entryOf(day))).toBe(true);
+    expect(lateCoversOpen(day)).toBe(false); // 1 + 1 ≠ 1
+  });
+
+  it('farq bor, ochiqlarning hammasi kechikkan — panel farq bilan, tablar yashirin', () => {
+    const day = mixed({ partialCount: 1, pendingCount: 1, lateCount: 2 });
+    expect(panelKind(entryOf(day))).toBe('diff');
+    expect(lateWarning(entryOf(day))).toBe(true);
+    expect(lateCoversOpen(day)).toBe(true);
+  });
+
+  it('farqsiz aralash kun — qisman/kutilmoqda paneli va ogohlantirish', () => {
+    const day = mixed({ diffCount: 0, openDiff: 0, partialCount: 1, pendingCount: 1, lateCount: 1 });
+    expect(panelKind(entryOf(day))).toBe('partial');
+    expect(lateWarning(entryOf(day))).toBe(true);
+    expect(panelKind(entryOf(mixed({ diffCount: 0, partialCount: 0, pendingCount: 2, lateCount: 1 })))).toBe('pending');
+  });
+
+  it('kechikkan yo‘q — ogohlantirish yo‘q, holat o‘zgarmaydi', () => {
+    const day = mixed({ lateCount: 0, lateAmount: 0 });
+    expect(panelKind(entryOf(day))).toBe('diff');
+    expect(lateWarning(entryOf(day))).toBe(false);
+    expect(lateCoversOpen(day)).toBe(false);
+  });
+});
+
+describe('QA 12-16: «Kun jami» (TC3) — o‘tkazmaga kirmaganlar alohida', () => {
+  it('Tizim O‘tkazma = systemTotal − notIncludedExpected; har tizim qatori yig‘iladi; Farq = Elchi − o‘tkazmadagi tizim', () => {
+    const totals = dayTotals(mixed());
+    expect(totals.system).toEqual([1_316_000, 220_000, 20_000, 1_076_000]);
+    expect(totals.notIncluded).toEqual({ count: 1, cells: [292_000, 40_000, 0, 252_000] });
+    expect(totals.elchi).toEqual([1_316_000, 224_000, 20_000, 992_000]);
+    expect(totals.diff).toEqual([0, 4_000, 0, -84_000]);
+    expect(adds(totals.system)).toBe(true);
+    expect(adds(totals.notIncluded!.cells)).toBe(true);
+    expect(totals.system[3]! + totals.notIncluded!.cells[3]!).toBe(1_328_000); // = systemTotal
+    // Elchi qatori qisman o'tkazilgan qoldiq (80 000) qadar kam — bu farqqa emas, «Kechikkan» ga tegishli.
+    expect(totals.elchi[0]! - totals.elchi[1]! - totals.elchi[2]! - totals.elchi[3]!).toBe(80_000);
+    expect(totals.transferPending).toBe(false); // farq bor — qizil
+  });
+
+  it('backend integratsiya namunasi (14.01): qisman + kirmagan, farq yo‘q — O‘tkazma farqi «kutilmoqda»', () => {
+    const totals = dayTotals(mixed({
+      orders: 2, diffCount: 0, matchedCount: 0, pendingCount: 1, collected: 291_000, elchiFee: 40_000, refusalFee: 0, elchiTotal: 123_000,
+      systemTotal: 502_000, openDiff: 0, systemCollected: 291_000, systemElchiFee: 40_000, systemRefusalFee: 0,
+      notIncludedCount: 1, notIncludedCollected: 291_000, notIncludedElchiFee: 40_000, notIncludedExpected: 251_000, partialCount: 1,
+    }));
+    expect(totals.system).toEqual([291_000, 40_000, 0, 251_000]);
+    expect(totals.notIncluded?.cells).toEqual([291_000, 40_000, 0, 251_000]);
+    expect(totals.diff).toEqual([0, 0, 0, -128_000]);
+    expect(totals.transferPending).toBe(true);
+  });
+
+  it('faqat kirmaganlar kutilmoqda — o‘tkazma farqi yo‘q (kirmaganlar farq emas)', () => {
+    const totals = dayTotals(mixed({ diffCount: 0, openDiff: 0, partialCount: 0, pendingCount: 1, elchiFee: 220_000, elchiTotal: 1_076_000 }));
+    expect(totals.diff[3]).toBe(0);
+    expect(totals.transferPending).toBe(false);
+  });
+
+  it('kirmaganlar maydonlari kelmasa — qator yo‘q, tizim O‘tkazma = systemTotal; fakt yo‘q — «—»', () => {
+    const old: BoardDay = { ...mixed(), notIncludedCount: undefined, notIncludedCollected: undefined, notIncludedElchiFee: undefined, notIncludedExpected: undefined };
+    expect(dayTotals(old).notIncluded).toBeNull();
+    expect(dayTotals(old).system[3]).toBe(1_328_000);
+    const noFact = dayTotals(mixed({ systemCollected: null, notIncludedCollected: null }));
+    expect(noFact.system[0]).toBeNull();
+    expect(noFact.diff[0]).toBeNull();
+    expect(noFact.notIncluded?.cells[0]).toBeNull();
+  });
+});
+
+describe('QA 12-16: «Ochiq farq» formulasi — faqat MISMATCH qatorlari', () => {
+  const mismatch = item({ id: '7100', orderNumber: 'L-1121', elchiFee: 44_000, marketPaidAmount: 248_000, expectedAmount: 252_000, diff: -4_000, matchState: 'MISMATCH', state: 'DIFF' });
+  const partial = item({ id: '7099', marketPaidAmount: 90_000, expectedAmount: 170_000, diff: -80_000, matchState: 'PARTIAL', state: 'DIFF' });
+  const awaiting = item({ id: 'awaiting-1123', elchiStatus: undefined, collectedFromCustomer: null, elchiFee: null, marketPaidAmount: null, expectedAmount: 252_000, diff: null, matchState: 'PENDING', state: 'PENDING', receivedAt: null, systemCollected: 292_000, systemElchiFee: 40_000 });
+
+  it('formula = openDiff; o‘tkazmaga kirmagan va qisman posilkalar kirmaydi', () => {
+    const formula = openDiffFormula(mixed(), [mismatch, partial, awaiting]);
+    expect(formula).toEqual({ elchi: 248_000, system: 252_000 });
+    expect(formula!.elchi - formula!.system).toBe(mixed().openDiff);
+    expect(minusFormula(formula!.elchi, formula!.system)).toBe(`248${NBSP}000 − 252${NBSP}000`);
+  });
+
+  it('ro‘yxat to‘liq emas yoki yig‘indi openDiff ga teng emas — formula yo‘q', () => {
+    expect(openDiffFormula(mixed({ diffCount: 2 }), [mismatch])).toBeNull();
+    expect(openDiffFormula(mixed({ openDiff: -5_000 }), [mismatch])).toBeNull();
+    expect(openDiffFormula(mixed(), [])).toBeNull();
+  });
+
+  it('rad etilgan farq: Elchi ko‘p ushlagan — manfiylar qavsda', () => {
+    const refused = item({ kind: 'REFUSED', collectedFromCustomer: 0, elchiFee: null, marketPaidAmount: null, refusalFee: 25_000, expectedAmount: 20_000, diff: -5_000, matchState: 'MISMATCH', state: 'DIFF' });
+    expect(openDiffFormula(mixed({ openDiff: -5_000 }), [refused])).toEqual({ elchi: -25_000, system: -20_000 });
+    expect(minusFormula(-25_000, -20_000)).toBe(`−25${NBSP}000 − (−20${NBSP}000)`);
+  });
+
+  it('«Keyingi o‘tkazmada» formulasi qoldiqqa teng bo‘lsagina', () => {
+    expect(waitingFormula(mixed({ systemTotal: 1_899_000, elchiTotal: 1_600_000 }), 299_000)).toEqual({ system: 1_899_000, elchi: 1_600_000 });
+    expect(waitingFormula(mixed({ systemTotal: 1_899_000, elchiTotal: 1_611_000 }), 299_000)).toBeNull();
+  });
+});
+
+describe('QA 12-16: null summalar va o‘tkazmaga kirmagan qator', () => {
+  it('null — «—», 0 emas', () => {
+    expect(moneyOrDash(null)).toBe('—');
+    expect(moneyOrDash(undefined)).toBe('—');
+    expect(moneyOrDash(0)).toBe('0');
+    expect(moneyOrDash(-20_000)).toBe(`−20${NBSP}000`);
+  });
+
+  it('o‘tkazmaga kirmagan posilka: Yig‘ilgan va Elchi haqi — tizim kutgani; boshqa qatorda null — null', () => {
+    const awaiting = item({ id: 'awaiting-1123', collectedFromCustomer: null, elchiFee: null, systemCollected: 292_000, systemElchiFee: 40_000 });
+    expect(itemCollected(awaiting)).toBe(292_000);
+    expect(itemFee(awaiting)).toBe(40_000);
+    const remitted = item({ collectedFromCustomer: null, elchiFee: null, systemCollected: 292_000, systemElchiFee: 40_000 });
+    expect(itemCollected(remitted)).toBeNull();
+    expect(itemFee(remitted)).toBeNull();
+    expect(itemCollected(item())).toBe(292_000);
+  });
+});
+
+describe('QA 12-16: telefon «Yana 10 ta posilka» — limit 100 dan oshmaydi', () => {
+  it('125 posilka: 13 sahifa, har biri `limit` = 10; oxirida tugma yo‘q', () => {
+    expect(ITEMS_PAGE).toBeLessThanOrEqual(100);
+    const total = 125;
+    const pages: Array<{ items: number[]; total: number }> = [];
+    let next: number | undefined = 1;
+    while (next !== undefined) {
+      const start = (next - 1) * ITEMS_PAGE;
+      pages.push({ items: Array.from({ length: Math.max(0, Math.min(ITEMS_PAGE, total - start)) }, (_, index) => start + index), total });
+      next = nextItemsPage(pages);
+    }
+    expect(pages).toHaveLength(13);
+    expect(pages.flatMap((page) => page.items)).toHaveLength(125);
+  });
+
+  it('bo‘sh sahifa yoki jami kamaygan — to‘xtaydi', () => {
+    expect(nextItemsPage([])).toBeUndefined();
+    expect(nextItemsPage([{ items: [], total: 30 }])).toBeUndefined();
+    expect(nextItemsPage([{ items: [1, 2], total: 2 }])).toBeUndefined();
+    expect(nextItemsPage([{ items: Array.from({ length: 10 }, (_, index) => index), total: 11 }])).toBe(2);
   });
 });

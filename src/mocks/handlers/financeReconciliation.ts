@@ -18,10 +18,13 @@ import { currentMockUser } from './auth';
  * Elchi sverkasi (FE-19): BE-46 qoidalari — kunlar (faqat o'tkazma kelgan, yangisi birinchi, davr ≤ 366 kun),
  * posilkalar (farqlilari tepada, keyin id kamayishi), farqni izoh bilan yopish (3–1000 belgi; 409 — farq yo'q yoki
  * yopilgan), Elchi bilan tekshiruv (oxirgi; ro'yxat — oxirgi TUGAGAN tekshiruvdan; ishlayotganda 409).
- * Taklif (docs/api-taklif/fe-19-moliya-sverka.md): kun va qatordagi qo'shimcha maydonlar, `state=PARTIAL|LATE`,
- * kutilayotgan kunlar, kechikkanlar, kun eksporti. Taklif rejimida qisman o'tkazilganlar `diffCount` ga kirmaydi.
+ * BE-25 (14-tur): kun va qatordagi qo'shimcha maydonlar, `state=PARTIAL|LATE`, kutilayotgan kunlar, kechikkanlar, kun
+ * eksporti. Kun tarkibi backend kabi: o'tkazmaga kirmagan yetkazilgan posilka kunga `awaiting-<id>` qatori bo'lib
+ * qo'shiladi (Elchi ustunlari null); `system*` — faqat o'tkazmadagi posilkalar, `notIncluded*` — kirmaganlar,
+ * `systemTotal` — ikkalasi; `diffCount`/`openDiff` — faqat ochiq MISMATCH. `page`/`limit` — backend DTO kabi
+ * (`limit` 1–100, aks holda 400).
  *
- * Dizayn holatlari: `mockReconScenario` = `partial` | `late` | `empty` | `error` | `slow`;
+ * Dizayn holatlari: `mockReconScenario` = `partial` | `late` | `mixed` | `many` | `empty` | `error` | `slow`;
  * `mockElchiCheck` = `running` | `none` | `failed` | `truncated` | `unread` | `clean` | `error`.
  */
 const BASE = `${API}/admin/finance/reconciliation`;
@@ -38,7 +41,7 @@ function guard(request: Request, cookies: Record<string, string>, roles = VIEW) 
   return { denied: null, user };
 }
 
-const RECON: readonly ReconScenario[] = ['partial', 'late', 'empty'];
+const RECON: readonly ReconScenario[] = ['partial', 'late', 'mixed', 'many', 'empty'];
 const CHECK: readonly CheckScenario[] = ['running', 'none', 'failed', 'truncated', 'unread', 'clean'];
 const reconOf = (cookies: Record<string, string>) => RECON.find((item) => item === cookies.mockReconScenario) ?? null;
 const checkOf = (cookies: Record<string, string>) => CHECK.find((item) => item === cookies.mockElchiCheck) ?? null;
@@ -82,26 +85,34 @@ function diffOf(row: MockRemittance): number | null {
 }
 const elchiTransfer = (row: MockRemittance) => (row.kind === 'REFUSED' ? -(row.refusalFee ?? 0) : row.marketPaid ?? 0);
 const systemTransfer = (row: MockRemittance) => (row.kind === 'REFUSED' ? -row.expected : row.expected);
-/** Kechikkan qoldiq: qisman — kelmagan qismi, kirmagan — kutilgan o'tkazma. */
-const lateRemaining = (row: MockRemittance) => (row.match === 'PARTIAL' ? -(diffOf(row) ?? 0) : systemTransfer(row));
+/**
+ * Qoldiq (backend `remaining`): ochiq qisman yoki kutilayotgan YETKAZILGAN qatorda kutilgan − o'tkazilgan (≥ 0);
+ * `partialRemaining` va kechikkanlar summasi shundan.
+ */
+function remainingOf(row: MockRemittance): number {
+  const waiting = row.kind === 'DELIVERED' && ((open(row) && row.match === 'PARTIAL') || stateOf(row) === 'PENDING');
+  return waiting ? Math.max(0, row.expected - (row.marketPaid ?? 0)) : 0;
+}
 
 function itemView(row: MockRemittance) {
+  // BE-25: o'tkazmaga kirmagan posilka (`awaiting-<id>`) — Elchi ustunlari, holati va vaqti yo'q.
+  const elchi = !row.notIncluded;
   return {
-    id: row.id,
+    id: elchi ? row.id : `awaiting-${row.orderId}`,
     orderId: row.orderId,
     orderNumber: `L-${row.orderId}`,
     shipmentId: row.shipmentId,
-    elchiStatus: row.elchiStatus,
+    elchiStatus: elchi ? row.elchiStatus : null,
     kind: row.kind,
-    collectedFromCustomer: row.collected,
-    elchiFee: row.elchiFee,
-    marketPaidAmount: row.marketPaid,
-    refusalFee: row.refusalFee,
+    collectedFromCustomer: elchi ? row.collected : null,
+    elchiFee: elchi ? row.elchiFee : null,
+    marketPaidAmount: elchi ? row.marketPaid : null,
+    refusalFee: elchi ? row.refusalFee : null,
     expectedAmount: row.expected,
-    diff: diffOf(row),
+    diff: elchi ? diffOf(row) : null,
     matchState: row.match,
     state: stateOf(row),
-    receivedAt: row.receivedAt || null,
+    receivedAt: elchi ? row.receivedAt || null : null,
     resolution: row.resolution ? { comment: row.resolution.comment, by: row.resolution.by, at: row.resolution.at, byName: row.resolution.byName } : null,
     // Taklif §2
     productName: row.productName,
@@ -115,15 +126,37 @@ function itemView(row: MockRemittance) {
   };
 }
 
-const sum = (rows: readonly MockRemittance[], pick: (row: MockRemittance) => number | null) => rows.reduce((total, row) => total + (pick(row) ?? 0), 0);
+/** Kutilayotgan kun posilkasi (backend `toAwaitingItem`): `awaiting-<id>`, Elchi ustunlari o'rnida tizim kutgani. */
+function awaitingItemView(row: MockRemittance) {
+  const item = itemView({ ...row, notIncluded: true });
+  return {
+    ...item,
+    collectedFromCustomer: row.sysCollected,
+    elchiFee: row.sysFee,
+    refusalFee: row.sysRefusal,
+    matchState: 'PENDING',
+    state: 'PENDING',
+    resolution: null,
+  };
+}
 
+const sum = (rows: readonly MockRemittance[], pick: (row: MockRemittance) => number | null) => rows.reduce((total, row) => total + (pick(row) ?? 0), 0);
+const isLate = (row: MockRemittance) => Boolean(row.lateDays) && remainingOf(row) > 0;
+/** Yig'indi; biror yetkazilgan posilkada fakt yo'q (null) bo'lsa — null (backend: «fakt yetishmasa null»). */
+const sumOrNull = (rows: readonly MockRemittance[], pick: (row: MockRemittance) => number | null) =>
+  rows.some((row) => row.kind === 'DELIVERED' && pick(row) === null) ? null : sum(rows, pick);
+
+/** Kun (backend `daysIn`): Elchi ustunlari va `system*` — o'tkazmadagi (R) qatorlar, `notIncluded*` — kirmaganlar (U). */
 function dayView(day: string, rows: MockRemittance[]) {
+  const reported = rows.filter((row) => !row.notIncluded);
+  const extra = rows.filter((row) => row.notIncluded);
   const mismatch = rows.filter((row) => open(row) && row.match === 'MISMATCH');
   const partial = rows.filter((row) => open(row) && row.match === 'PARTIAL');
-  const late = rows.filter((row) => row.lateDays && (open(row) || stateOf(row) === 'PENDING'));
+  const late = rows.filter(isLate);
   const count = (state: string) => rows.filter((row) => stateOf(row) === state).length;
   const anyOpen = mismatch.length + partial.length > 0;
   const state = anyOpen ? 'DIFF' : count('PENDING') ? 'PENDING' : count('RESOLVED') ? 'RESOLVED' : 'MATCHED';
+  const paid = reported.filter((row) => row.elchiStatus === 'paid' || row.elchiStatus === 'partly_paid').map((row) => row.receivedAt).sort();
   return {
     day,
     state,
@@ -132,30 +165,45 @@ function dayView(day: string, rows: MockRemittance[]) {
     resolvedCount: count('RESOLVED'),
     matchedCount: count('MATCHED'),
     pendingCount: count('PENDING'),
-    collected: sum(rows, (row) => row.collected),
-    elchiFee: sum(rows, (row) => row.elchiFee),
-    refusalFee: sum(rows, (row) => row.refusalFee),
-    elchiTotal: sum(rows, elchiTransfer),
+    collected: sum(reported, (row) => row.collected),
+    elchiFee: sum(reported, (row) => row.elchiFee),
+    refusalFee: sum(reported, (row) => row.refusalFee),
+    elchiTotal: sum(reported, elchiTransfer),
     systemTotal: sum(rows, systemTransfer),
     openDiff: sum(mismatch, diffOf),
-    // Taklif §2
-    transferAt: rows.map((row) => row.receivedAt).sort().at(-1) ?? null,
-    systemCollected: sum(rows, (row) => row.sysCollected),
-    systemElchiFee: sum(rows, (row) => row.sysFee),
-    systemRefusalFee: sum(rows, (row) => row.sysRefusal),
+    transferAt: paid.at(-1) ?? null,
+    systemCollected: sumOrNull(reported, (row) => row.sysCollected),
+    systemElchiFee: sumOrNull(reported, (row) => row.sysFee),
+    systemRefusalFee: sum(reported, (row) => row.sysRefusal),
+    notIncludedCount: extra.length,
+    notIncludedCollected: sumOrNull(extra, (row) => row.sysCollected),
+    notIncludedElchiFee: sumOrNull(extra, (row) => row.sysFee),
+    notIncludedExpected: sum(extra, systemTransfer),
     partialCount: partial.length,
-    partialRemaining: sum(partial, (row) => -(diffOf(row) ?? 0)),
+    partialRemaining: sum(rows, remainingOf),
     lateCount: late.length,
-    lateAmount: sum(late, lateRemaining),
-    releasedCount: rows.filter((row) => row.kind === 'DELIVERED' && (row.match === 'MATCHED' || row.match === 'MISMATCH')).length,
+    lateAmount: sum(late, remainingOf),
+    releasedCount: reported.filter((row) => row.kind === 'DELIVERED' && row.match === 'MATCHED').length,
   };
+}
+
+/** Backend DTO: `page` ≥ 1, `limit` 1–100 (`@Max(100)`) — aks holda 400 (mock kesib qo'ymaydi). */
+function badPaging(url: URL) {
+  for (const [key, max] of [['page', Number.MAX_SAFE_INTEGER], ['limit', 100]] as const) {
+    const raw = url.searchParams.get(key);
+    if (raw === null) continue;
+    const value = Number(raw);
+    if (!Number.isInteger(value) || value < 1) return fail(400, 'VALIDATION_ERROR', `${key} must not be less than 1`);
+    if (value > max) return fail(400, 'VALIDATION_ERROR', `${key} must not be greater than ${max}`);
+  }
+  return null;
 }
 
 function matchesFilter(row: MockRemittance, state: string | null) {
   if (!state) return true;
   if (state === 'DIFF') return open(row) && row.match === 'MISMATCH';
   if (state === 'PARTIAL') return open(row) && row.match === 'PARTIAL';
-  if (state === 'LATE') return Boolean(row.lateDays) && (open(row) || stateOf(row) === 'PENDING');
+  if (state === 'LATE') return isLate(row);
   return stateOf(row) === state;
 }
 
@@ -232,9 +280,12 @@ export const financeReconciliationHandlers: HttpHandler[] = [
     const search = text(url.searchParams.get('search'));
     if (day !== null && !DAY.test(day)) return fail(400, 'VALIDATION_ERROR', 'day: YYYY-MM-DD');
     if (state && !['DIFF', 'RESOLVED', 'MATCHED', 'PENDING', 'PARTIAL', 'LATE'].includes(state)) return fail(400, 'VALIDATION_ERROR', 'state noto‘g‘ri');
+    const paging = badPaging(url);
+    if (paging) return paging;
+    // Kunsiz — faqat o'tkazma qatorlari; tartib: ochiq farq, o'tkazmaga kirmaganlar, keyin yangisi (backend kabi).
     const rows = storeOf(cookies).remittances
-      .filter((row) => (!day || row.day === day) && matchesFilter(row, state) && (!search || sameOrder(search)(row.orderId)))
-      .sort((a, b) => Number(stateOf(b) === 'DIFF') - Number(stateOf(a) === 'DIFF') || Number(b.id) - Number(a.id));
+      .filter((row) => (day ? row.day === day : !row.notIncluded) && matchesFilter(row, state) && (!search || sameOrder(search)(row.orderId, [row.shipmentId])))
+      .sort((a, b) => Number(stateOf(b) === 'DIFF') - Number(stateOf(a) === 'DIFF') || Number(Boolean(b.notIncluded)) - Number(Boolean(a.notIncluded)) || Number(b.id) - Number(a.id));
     const page = pageOf(rows.map(itemView), url, 10);
     return ok({ ...page, totalPages: Math.ceil(rows.length / page.limit) });
   }),
@@ -244,7 +295,7 @@ export const financeReconciliationHandlers: HttpHandler[] = [
     if (denied) return denied;
     const comment = await commentOf(request);
     if (comment.length < 3 || comment.length > 1000) return fail(400, 'VALIDATION_ERROR', 'Izoh majburiy (3–1000 belgi)');
-    const row = storeOf(cookies).remittances.find((item) => item.id === String(params.id));
+    const row = storeOf(cookies).remittances.find((item) => item.id === String(params.id) && !item.notIncluded);
     if (!row) return fail(404, 'NOT_FOUND', 'O‘tkazma qatori topilmadi');
     if (!isProblem(row)) return fail(409, 'CONFLICT', 'Bu qatorda farq yo‘q');
     if (row.resolution) return fail(409, 'CONFLICT', 'Farq allaqachon hal qilingan');
@@ -326,7 +377,7 @@ export const financeReconciliationHandlers: HttpHandler[] = [
     const today = tashkentDate();
     const date = new URL(request.url).searchParams.get('date') ?? addDays(today, -1);
     if (!DAY.test(date)) return fail(400, 'VALIDATION_ERROR', 'date: YYYY-MM-DD');
-    const rows = storeOf(cookies).remittances.filter((row) => row.day === date);
+    const rows = storeOf(cookies).remittances.filter((row) => row.day === date && !row.notIncluded);
     if (date >= today || !rows.length) return fail(404, 'NOT_FOUND', 'Kunlik sverka hali hisoblanmagan');
     const mismatches = rows.filter((row) => row.match === 'MISMATCH');
     return ok({
@@ -355,18 +406,24 @@ export const financeReconciliationHandlers: HttpHandler[] = [
     const from = url.searchParams.get('from') ?? '';
     const to = url.searchParams.get('to') ?? '';
     if (!DAY.test(from) || !DAY.test(to) || from > to) return fail(400, 'VALIDATION_ERROR', 'from va to: YYYY-MM-DD, from ≤ to');
-    return ok(storeOf(cookies).awaiting.filter((entry) => entry.day >= from && entry.day <= to).map((entry) => ({
-      day: entry.day,
-      finishedOn: entry.finishedOn,
-      missed: entry.missed,
-      orders: entry.items.length,
-      delivered: entry.items.filter((row) => row.kind === 'DELIVERED').length,
-      refused: entry.items.filter((row) => row.kind === 'REFUSED').length,
-      collected: sum(entry.items, (row) => row.sysCollected),
-      elchiFee: sum(entry.items, (row) => row.sysFee),
-      refusalFee: sum(entry.items, (row) => row.sysRefusal),
-      expectedTotal: sum(entry.items, systemTransfer),
-    })));
+    return ok(storeOf(cookies).awaiting.filter((entry) => entry.day >= from && entry.day <= to).map((entry) => {
+      const delivered = entry.items.filter((row) => row.kind === 'DELIVERED');
+      const late = entry.items.filter(isLate);
+      return {
+        day: entry.day,
+        finishedOn: entry.finishedOn,
+        missed: entry.missed,
+        orders: entry.items.length,
+        delivered: delivered.length,
+        refused: entry.items.filter((row) => row.kind === 'REFUSED').length,
+        collected: sumOrNull(delivered, (row) => row.sysCollected),
+        elchiFee: sumOrNull(delivered, (row) => row.sysFee),
+        refusalFee: sum(entry.items, (row) => row.sysRefusal),
+        expectedTotal: sum(entry.items, systemTransfer),
+        lateCount: late.length,
+        lateAmount: sum(late, remainingOf),
+      };
+    }));
   }),
 
   http.get(`${BASE}/awaiting/items`, ({ request, cookies }) => {
@@ -375,11 +432,14 @@ export const financeReconciliationHandlers: HttpHandler[] = [
     const url = new URL(request.url);
     const day = url.searchParams.get('day') ?? '';
     const search = text(url.searchParams.get('search'));
+    if (!DAY.test(day)) return fail(400, 'VALIDATION_ERROR', 'day must match /^\\d{4}-\\d{2}-\\d{2}$/ regular expression');
+    const paging = badPaging(url);
+    if (paging) return paging;
     const entry = storeOf(cookies).awaiting.find((item) => item.day === day);
     const rows = (entry?.items ?? [])
       .filter((row) => !search || sameOrder(search)(row.orderId, [row.shipmentId]))
       .sort((a, b) => a.finishedAt.localeCompare(b.finishedAt));
-    const page = pageOf(rows.map(itemView), url, 10);
+    const page = pageOf(rows.map(awaitingItemView), url, 10);
     return ok({ ...page, totalPages: Math.ceil(rows.length / page.limit) });
   }),
 
@@ -387,8 +447,10 @@ export const financeReconciliationHandlers: HttpHandler[] = [
   http.get(`${BASE}/late`, ({ request, cookies }) => {
     const { denied } = guard(request, cookies);
     if (denied) return denied;
-    const late = storeOf(cookies).remittances.filter((row) => matchesFilter(row, 'LATE'));
-    return ok({ count: late.length, amount: sum(late, lateRemaining) });
+    // Hamma kun: o'tkazma kunlari va kutilayotgan kunlar (backend `/late`).
+    const store = storeOf(cookies);
+    const late = [...store.remittances, ...store.awaiting.flatMap((entry) => entry.items)].filter(isLate);
+    return ok({ count: late.length, amount: sum(late, remainingOf) });
   }),
 
   // ── Taklif §6: kun eksporti ──
