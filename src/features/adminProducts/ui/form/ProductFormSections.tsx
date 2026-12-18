@@ -1,5 +1,5 @@
 import { App, Dropdown } from 'antd';
-import { ArrowRight, Check, ChevronDown, CircleCheck, CircleX, FileText, ImageIcon, ImagePlus, MoreHorizontal, Play, Trash2, Upload } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, CircleCheck, CircleX, FileText, ImageIcon, ImagePlus, MoreHorizontal, Play, Trash2, Upload, Video } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCategoryPoliciesQuery, useGlobalPolicyQuery } from '../../../categories/api/categoryPolicyApi';
@@ -18,7 +18,7 @@ import { formatMoney } from '../../../../shared/ui/MoneyText/formatMoney';
 import { SafeImage } from '../../../../shared/ui/SafeImage/SafeImage';
 import { StatusBadge } from '../../../../shared/ui/StatusBadge/StatusBadge';
 import { useCreativesQuery, useDeleteCertificateMutation, usePriceDecisionsQuery, useProductPricingQuery, useSetMainImageMutation } from '../../api/adminProductsQueries';
-import { MEDIA_ACCEPT } from '../../lib/creativeLimits';
+import { mediaAccept } from '../../lib/creativeLimits';
 import type { AdminProduct, Creative } from '../../model/adminProductTypes';
 import { DeleteCreativeDialog } from '../CreativeDialogs';
 import { CertificateDialog } from './CertificateDialog';
@@ -228,7 +228,8 @@ export function ProductFormSections(props: ProductFormSectionsProps) {
           </ul>
           <div className={styles.grid2} data-tight>
             <FlagTile label={t('apf.flag.bad')} flag={values.isBad} inherited={effectiveFlag(product, tree, values.categoryId, 'isBad')} onChange={(isBad) => onChange({ isBad })} />
-            <FlagTile label={t('apf.flag.expiry')} flag={values.expiryTracked} inherited={effectiveFlag(product, tree, values.categoryId, 'expiryTracked')} onChange={(expiryTracked) => onChange({ expiryTracked })} expiry />
+            {/* Muddat — faqat kategoriyadan: backend so'rov DTO sida `expiryTracked` yo'q (QA 12-16), o'zida belgilanmaydi. */}
+            <FlagTile label={t('apf.flag.expiry')} flag={null} inherited={effectiveFlag(product, tree, values.categoryId, 'expiryTracked')} expiry />
             <FieldShell id={ids.mxik} field="mxikCode" label={t('apf.field.mxikCode')} error={err('mxikCode')} hint={t('apf.cert.mxikHint')}>
               {input('mxikCode', ids.mxik, { placeholder: '03304001001000000', inputMode: 'numeric', onValue: (value) => onChange({ mxikCode: value.replace(/\D/g, '').slice(0, 17) }) })}
             </FieldShell>
@@ -281,7 +282,8 @@ function InheritBox({ categories, categoryId }: { categories: readonly Category[
   );
 }
 
-function FlagTile({ label, flag, inherited, onChange, expiry = false }: { label: string; flag: boolean | null; inherited: { value: boolean; from: string | null }; onChange: (value: boolean | null) => void; expiry?: boolean }) {
+/** `onChange` yo'q — faqat kategoriyadan (o'zida belgilash tugmasi yo'q). */
+function FlagTile({ label, flag, inherited, onChange, expiry = false }: { label: string; flag: boolean | null; inherited: { value: boolean; from: string | null }; onChange?: (value: boolean | null) => void; expiry?: boolean }) {
   const { t } = useTranslation();
   const own = flag !== null;
   const source = inherited.from ? t('apf.flag.fromParent', { name: inherited.from }) : t('apf.flag.fromCategory');
@@ -290,14 +292,16 @@ function FlagTile({ label, flag, inherited, onChange, expiry = false }: { label:
     <div className={styles.flag}>
       <label className={styles.check}>
         <span className={styles.box}>
-          <input type="checkbox" checked={flag ?? inherited.value} disabled={!own} onChange={(event) => onChange(event.target.checked)} />
+          <input type="checkbox" checked={flag ?? inherited.value} disabled={!own || !onChange} onChange={(event) => onChange?.(event.target.checked)} />
           <Check aria-hidden />
         </span>
         <span>{label}</span>
       </label>
       <p>
         {own ? `${t('apf.flag.own')} · ` : `${source}: ${inheritedText} · `}
-        <button type="button" className={styles.linkButton} onClick={() => onChange(own ? null : inherited.value)}>{t(own ? 'apf.flag.reset' : 'apf.flag.override')}</button>
+        {onChange
+          ? <button type="button" className={styles.linkButton} onClick={() => onChange(own ? null : inherited.value)}>{t(own ? 'apf.flag.reset' : 'apf.flag.override')}</button>
+          : t('apf.flag.categoryOnly')}
       </p>
     </div>
   );
@@ -307,9 +311,10 @@ interface MediaItem { key: string; video: boolean; url: string; caption: string 
 type MediaDialog = { files: File[] } | null;
 
 /**
- * «Rasm va video»: yangi mahsulotda — oldindan yuklash (taklif §9), kamida bitta rasm; saqlangan mahsulotda — kreativlar
- * kutubxonasi (BE-08). Qo'shish — «Rasm va video qo'shish» oynasi (kataklardagi «Qo'shish» tanlangan fayllar bilan ochadi).
- * Sotuvchi sahifasida 4:5 ramka, birinchi rasm — asosiy.
+ * «Rasm va video»: yangi mahsulotda — faqat rasm, oldindan yuklash (`POST /admin/products/media`: JPEG, PNG, WEBP), kamida
+ * bitta; video — saqlangach «Kreativlar» orqali (ostida izoh; QA 12-16). Saqlangan mahsulotda — kreativlar kutubxonasi
+ * (BE-08: rasm va video). Qo'shish — «Rasm va video qo'shish» oynasi (kataklardagi «Qo'shish» tanlangan fayllar bilan
+ * ochadi). Sotuvchi sahifasida 4:5 ramka, birinchi rasm — asosiy.
  */
 function MediaSection({ values, errors, onChange, product, inputId }: ProductFormSectionsProps & { inputId: string }) {
   const { t } = useTranslation();
@@ -323,7 +328,7 @@ function MediaSection({ values, errors, onChange, product, inputId }: ProductFor
 
   const items: MediaItem[] = product
     ? (creatives ?? []).map((creative) => ({ key: creative.id, video: creative.type === 'VIDEO', url: creative.url, caption: creative.caption ?? null, creative }))
-    : [...values.videos.map((url) => ({ key: url, video: true, url, caption: null, creative: null })), ...values.images.map((url) => ({ key: url, video: false, url, caption: null, creative: null }))];
+    : values.images.map((url) => ({ key: url, video: false, url, caption: null, creative: null }));
   const imageCount = items.filter((item) => !item.video).length;
   const videoCount = items.length - imageCount;
   const empty = !items.length;
@@ -335,10 +340,10 @@ function MediaSection({ values, errors, onChange, product, inputId }: ProductFor
     return { label: t('apf.media.image', { index: order, total: imageCount }), caption: item.caption ?? (order === 1 ? t('apf.media.main') : '') };
   });
 
+  // Yangi mahsulot: oyna faqat rasm qaytaradi (video so'rovsiz rad etiladi).
   const added = (media: AddedMedia[], makeMain: boolean) => {
     const images = media.filter((item) => item.type === 'IMAGE').map((item) => item.url);
-    const videos = media.filter((item) => item.type === 'VIDEO').map((item) => item.url);
-    onChange({ images: makeMain ? [...images, ...values.images] : [...values.images, ...images], videos: [...values.videos, ...videos] });
+    onChange({ images: makeMain ? [...images, ...values.images] : [...values.images, ...images] });
   };
 
   const makeMain = (url: string) => {
@@ -369,7 +374,7 @@ function MediaSection({ values, errors, onChange, product, inputId }: ProductFor
             if (key === 'library') void navigate('?tab=creatives');
             if (key === 'main') makeMain(item.url);
             if (key === 'remove' && item.creative) setDeleting(item.creative);
-            if (key === 'remove' && !product) onChange({ images: values.images.filter((url) => url !== item.url), videos: values.videos.filter((url) => url !== item.url) });
+            if (key === 'remove' && !product) onChange({ images: values.images.filter((url) => url !== item.url) });
           },
         }}
       >
@@ -383,7 +388,7 @@ function MediaSection({ values, errors, onChange, product, inputId }: ProductFor
       id="apf-media"
       title={t('apf.media.title')}
       description={items.length ? t('apf.media.count', { videos: videoCount, images: imageCount }) : t('apf.media.text')}
-      action={<button type="button" className={styles.smallButton} onClick={() => setDialog({ files: [] })}><Upload aria-hidden />{t('apf.media.add')}</button>}
+      action={<button type="button" className={styles.smallButton} onClick={() => setDialog({ files: [] })}><Upload aria-hidden />{t(product ? 'apf.media.add' : 'apf.media.addImages')}</button>}
     >
       <ul className={styles.media} data-testid="product-media">
         {items.map((item, index) => (
@@ -401,12 +406,12 @@ function MediaSection({ values, errors, onChange, product, inputId }: ProductFor
         ))}
         <li>
           <div className={styles.addWrap} data-field="images">
-            <label htmlFor={inputId} className={styles.addTile} data-invalid={err ? true : undefined}><ImagePlus aria-hidden />{t(empty ? 'apf.media.addFirst' : 'apf.media.addShort')}</label>
+            <label htmlFor={inputId} className={styles.addTile} data-invalid={err ? true : undefined}><ImagePlus aria-hidden />{t(!empty ? 'apf.media.addShort' : product ? 'apf.media.addFirst' : 'apf.media.addFirstImage')}</label>
             <input
               id={inputId}
               type="file"
               multiple
-              accept={MEDIA_ACCEPT}
+              accept={mediaAccept(Boolean(product))}
               aria-invalid={err ? true : undefined}
               aria-describedby={err ? `${inputId}-h` : undefined}
               onChange={(event) => {
@@ -420,7 +425,8 @@ function MediaSection({ values, errors, onChange, product, inputId }: ProductFor
         {empty ? [1, 2, 3].map((slot) => <li key={slot} aria-hidden data-slot={slot}><div className={styles.slot} /></li>) : null}
       </ul>
       {err ? <p className={styles.error} id={`${inputId}-h`}><CircleX aria-hidden /><span>{err}</span></p> : null}
-      <p className={styles.note}>{t('apf.media.note')}</p>
+      {product ? null : <p className={styles.mediaHint} data-testid="media-video-hint"><Video aria-hidden /><span>{t('apf.media.videoLater')}</span></p>}
+      <p className={styles.note}>{t(product ? 'apf.media.note' : 'apf.media.noteNew')}</p>
       {dialog ? (
         <ProductMediaDialog
           product={product}

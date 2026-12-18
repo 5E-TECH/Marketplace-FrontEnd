@@ -51,6 +51,9 @@
 .error { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--color-danger); }
 .error > svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
 .section > .error { margin: 0; }
+/* Yangi mahsulot: «Video — saqlangach «Kreativlar» orqali» (dizayndagi xato qatori o'lchamida, ikonka bilan). */
+.mediaHint { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--color-text); }
+.mediaHint > svg { width: 16px; height: 16px; flex: none; margin-top: 1px; color: var(--color-text-secondary); }
 .note { margin: 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
 .note > span { color: var(--color-text-secondary); }
 .caption { margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-text-secondary); }

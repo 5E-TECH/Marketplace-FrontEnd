@@ -19,7 +19,7 @@ import {
   useWholesalerActsQuery,
 } from '../api/wholesalersQueries';
 import type { ActChannel } from '../api/wholesalersApi';
-import { cabinetState, checkContractFile, displayPhone, type ContractFileError } from '../lib/wholesalerRules';
+import { cabinetState, checkContractFile, displayPhone, SUSPEND_REASON_MAX, suspendBody, type ContractFileError } from '../lib/wholesalerRules';
 import type { Wholesaler, WholesalerAct } from '../model/wholesalerTypes';
 import { ContractFile } from './ContractFile';
 import styles from './WholesalerUi.module.css';
@@ -218,7 +218,8 @@ export function InviteOwnerDialog({ wholesaler, onClose }: DialogProps) {
 
 /**
  * «Optovikni to'xtatish» — xavfli tasdiq (holatlar §5): oqibatlar (kabinet, sotuvdagi mahsulotlar, ombor, yo'lda,
- * to'lanadigan) va sabab majburiy (audit). BE-07 PATCH `status: SUSPENDED`; `reason` — taklif §1.
+ * to'lanadigan) va sabab majburiy (audit). BE-07 PATCH `status: SUSPENDED` + `reason` (BE-25; backend sababsiz 400) —
+ * sabab yozilmaguncha so'rov ketmaydi, bitta PATCH.
  */
 export function SuspendDialog({ wholesaler, onClose }: DialogProps) {
   const { t } = useTranslation();
@@ -231,8 +232,9 @@ export function SuspendDialog({ wholesaler, onClose }: DialogProps) {
   const stats = wholesaler.stats;
   const submit = () => {
     setTouched(true);
-    if (!reason.trim() || update.isPending) return;
-    update.mutate({ id: wholesaler.id, changes: { status: 'SUSPENDED', reason: reason.trim() } }, {
+    const body = suspendBody(reason);
+    if (!body || update.isPending) return;
+    update.mutate({ id: wholesaler.id, changes: body }, {
       onSuccess: () => {
         toast.success(t('whd.suspend.toast', { name: wholesaler.name }), t('whd.suspend.toastText'));
         onClose();
@@ -276,8 +278,9 @@ export function SuspendDialog({ wholesaler, onClose }: DialogProps) {
             id={reasonId}
             className={styles.textarea}
             value={reason}
-            maxLength={500}
+            maxLength={SUSPEND_REASON_MAX}
             placeholder={t('whd.suspend.reasonPlaceholder')}
+            required
             aria-invalid={missing || undefined}
             onChange={(event) => setReason(event.target.value)}
           />

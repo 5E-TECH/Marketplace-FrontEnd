@@ -106,6 +106,13 @@ const warehouseView = (item: MockInboundWholesaler) => ({
 
 interface Problem { field: string; message: string }
 
+/** `CreateWholesalerDto` maydonlari; PATCH (`UpdateWholesalerDto`) — + `status`, `reason`. Boshqasi — 400 (`forbidNonWhitelisted`). */
+const CREATE_FIELDS = ['name', 'directorName', 'legalType', 'tin', 'bankName', 'bankAccount', 'bankMfo', 'contractNumber', 'contractDate', 'phone', 'address', 'description'];
+const UPDATE_FIELDS = [...CREATE_FIELDS, 'status', 'reason'];
+const unknownProblems = (body: Record<string, unknown>, allowed: readonly string[]): Problem[] => Object.keys(body)
+  .filter((key) => !allowed.includes(key))
+  .map((field) => ({ field, message: `property ${field} should not exist` }));
+
 /** `CreateWholesalerDto` tekshiruvi (class-validator xabarlari bilan); `partial` — PATCH. */
 function validate(body: Record<string, unknown>, partial: boolean): Problem[] {
   const problems: Problem[] = [];
@@ -123,6 +130,10 @@ function validate(body: Record<string, unknown>, partial: boolean): Problem[] {
   // BE-07: yaratishda shartnoma raqami va sanasi majburiy (taklif §2 — ixtiyoriy qilish — qabul qilinmagan); PATCH da — berilsa.
   check('contractDate', /^\d{4}-\d{2}-\d{2}$/.test(text(body.contractDate)), 'contractDate YYYY-MM-DD bo‘lishi kerak');
   check('contractNumber', text(body.contractNumber).length > 0, 'contractNumber bo‘sh bo‘lmasligi kerak');
+  // BE-25: rahbar F.I.Sh. — ixtiyoriy satr, 255 belgigacha (bo'sh — yo'q / tahrirda o'chiradi).
+  if ('directorName' in body) check('directorName', typeof body.directorName === 'string' && text(body.directorName).length <= 255, 'directorName must be shorter than or equal to 255 characters');
+  // `UpdateWholesalerDto.reason`: berilsa — 1–500 belgi (bo'sh satr ham 400).
+  if ('reason' in body) check('reason', typeof body.reason === 'string' && text(body.reason).length >= 1 && text(body.reason).length <= 500, 'reason must be longer than or equal to 1 characters');
   return problems;
 }
 
@@ -196,7 +207,7 @@ export const wholesalerHandlers = [
     const { denied, user } = guard(request, cookies);
     if (denied) return denied;
     const body = (await request.json()) as Record<string, unknown>;
-    const problems = validate(body, false);
+    const problems = [...unknownProblems(body, CREATE_FIELDS), ...validate(body, false)];
     if (problems.length) return invalid(problems);
     if (duplicateTin(text(body.tin))) return fail(409, 'CONFLICT', 'Bu STIR bilan optovik allaqachon bor');
     const item: MockInboundWholesaler = {
@@ -220,14 +231,14 @@ export const wholesalerHandlers = [
     const item = find(params.id);
     if (!item) return fail(404, 'NOT_FOUND', 'Optovik topilmadi');
     const body = (await request.json()) as Record<string, unknown>;
-    const problems = validate(body, true);
+    const problems = [...unknownProblems(body, UPDATE_FIELDS), ...validate(body, true)];
     if (problems.length) return invalid(problems);
     if ('tin' in body && duplicateTin(text(body.tin), item.id)) return fail(409, 'CONFLICT', 'Bu STIR bilan optovik allaqachon bor');
     if ('status' in body) {
       if (body.status !== 'ACTIVE' && body.status !== 'SUSPENDED') return invalid([{ field: 'status', message: 'status noto‘g‘ri' }]);
       if (item.status !== 'ACTIVE' && item.status !== 'SUSPENDED') return fail(409, 'CONFLICT', `${item.status} holatidagi yozuvni bu yerda o‘zgartirib bo‘lmaydi`);
-      // Taklif §1: to'xtatish sababi majburiy (backend `reason` ni bilmasa — u yuborilmaydi).
-      if (body.status === 'SUSPENDED' && item.status !== 'SUSPENDED' && 'reason' in body && !text(body.reason)) return invalid([{ field: 'reason', message: 'Sabab majburiy' }]);
+      // BE-25 (`wholesaler.service` `apply`): `SUSPENDED` ga o'tishda sabab majburiy — sababsiz so'rov 400.
+      if (body.status === 'SUSPENDED' && item.status !== 'SUSPENDED' && !text(body.reason)) return invalid([{ field: 'reason', message: 'To‘xtatish sababi majburiy' }]);
       if (item.status !== body.status) {
         item.statusChangedAt = new Date().toISOString();
         item.statusChangedBy = user.name;

@@ -73,4 +73,6 @@
   .pair > [aria-hidden] { display: none; }
   .control > input { font-size: 16px; }
   .radios > div { flex-direction: column; }
+  /* Ustunda `flex-basis: 220px` balandlikka aylanadi — kartochka dizayndagidek ixcham (64px) qoladi. */
+  .radio { flex: none; }
 }

@@ -59,7 +59,7 @@ export default function AdminProductNewPage() {
   const save = (draft: boolean) => {
     if (create.isPending) return;
     if (!form.validate({ isNew: true, requireCodes: false }, block ? { wholesalerId: WHOLESALER_BLOCK_ERRORS[block] } : {})) return;
-    create.mutate({ wholesalerId: form.values.wholesalerId, body: productBody(form.values), images: form.values.images, videos: form.values.videos, draft }, {
+    create.mutate({ wholesalerId: form.values.wholesalerId, body: productBody(form.values), images: form.values.images, draft }, {
       onSuccess: (saved) => {
         notification.success({ title: t(draft ? 'apf.createdDraft' : 'apf.created', { name: saved.name }), placement: phone ? 'top' : 'bottomRight', duration: 4 });
         form.commit(form.values);

@@ -73,9 +73,8 @@ export function newProductConditions(values: ProductFormValues, wholesaler: { na
       ? { ok: false, pending: true, title: t('apf.cond.fields'), hint: missing.join(', ') }
       : { ok: true, title: t('apf.cond.fields'), hint: t('apf.cond.fieldsDone') },
     { ok: false, pending: true, title: t('apf.cond.moderation'), hint: t('apf.cond.afterSubmit') },
-    values.videos.length
-      ? { ok: true, title: t('apf.cond.video'), hint: t('sellerView.media', { videos: values.videos.length, images: values.images.length }) }
-      : { ok: false, pending: true, title: t('apf.cond.video'), hint: t('apf.cond.videoForOffer') },
+    // Video yangi mahsulotga qo'shilmaydi — saqlangach «Kreativlar» orqali (QA 12-16), shuning uchun hali kutilmoqda.
+    { ok: false, pending: true, title: t('apf.cond.video'), hint: t('apf.cond.videoForOffer') },
     { ok: false, pending: true, title: t('apf.cond.stock'), hint: t('apf.cond.afterInbound') },
   ];
 }
