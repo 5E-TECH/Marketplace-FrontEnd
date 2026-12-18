@@ -443,7 +443,7 @@ function WithdrawalsBoard({ phone, routeId }: { phone: boolean; routeId: string 
 
   return (
     <div className={styles.page} data-layout={phone ? 'phone' : undefined}>
-      <SverkaBanner now={now} canOpen={env.role === 'FINANCE'} />
+      <SverkaBanner now={now} canOpen={env.role === 'FINANCE' || env.role === 'SUPERADMIN'} />
       {head}
       {tabs}
       {overdueAlert}

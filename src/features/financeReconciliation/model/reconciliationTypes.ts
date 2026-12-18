@@ -1,64 +1,36 @@
 import type { components } from '../../../generated/api-types';
 
 /**
- * Elchi sverkasi (FE-19, BE-46): kunlar, posilkalar, Elchi bilan avtomatik tekshiruv. Asos — backend DTO lari
- * (`generated/api-types`); ixtiyoriy maydonlar — taklif (docs/api-taklif/fe-19-moliya-sverka.md): backendda hali yo'q,
- * kelmasa tegishli qism yashiriladi yoki «—».
+ * Elchi sverkasi (FE-19, BE-46): kunlar, posilkalar, kutilayotgan kunlar, kechikkanlar va Elchi bilan avtomatik
+ * tekshiruv. Asos — backend DTO lari (`generated/api-types`, backend dev be908a7): tipi shu DTO ning o'zi, faqat
+ * `kind` frontendda torroq. Backendda `null` bo'la oladigan maydon UI da «—» bo'lib chiqadi.
  */
 type Schemas = components['schemas'];
 type DayDto = Schemas['RemittanceDayDto'];
-type ResolutionDto = Schemas['RemittanceResolutionDto'];
-type CheckItemDto = Schemas['ElchiCheckItemDto'];
+type ItemDto = Schemas['RemittanceItemDto'];
 
 export type DayState = Schemas['RemittanceDayDto']['state'];
-export type DeliveryMode = 'CENTER' | 'DOOR';
+export type DeliveryMode = NonNullable<ItemDto['deliveryMode']>;
 /** O'tkazma qatorining Elchi bilan mosligi (BE-22): PARTIAL — qisman o'tkazildi, MISMATCH — summa boshqa. */
 export type MatchState = 'PENDING' | 'MATCHED' | 'PARTIAL' | 'MISMATCH';
-/** Posilkalar tabi. `PARTIAL`, `LATE` — taklif §2 (kunda `partialCount`, `lateCount` kelganda chiqadi). */
+/** Posilkalar tabi — `GET /admin/finance/reconciliation/items?state=` (PARTIAL, LATE ham). */
 export type ItemFilter = DayState | 'PARTIAL' | 'LATE';
 
-/** Kun qatori: API maydonlari + taklif §2. */
-export interface RemittanceDay extends DayDto {
-  /** Taklif: Elchi o'tkazmasi kelgan vaqt (kunning oxirgi o'tkazmasi). Bo'lmasa — posilkalardagi `receivedAt` dan. */
-  transferAt?: string | null;
-  /** Taklif: tizim hisobining bo'linishi (buyurtmaga muhrlangan narx va tarif). Kelmasa — «Tizim hisobi» faqat o'tkazma. */
-  systemCollected?: number | null;
-  systemElchiFee?: number | null;
-  systemRefusalFee?: number | null;
-  /** Taklif: qisman o'tkazilgan posilkalar (Elchi `partly_paid`) va ularning qoldig'i. API ularni `diffCount` ga qo'shadi. */
-  partialCount?: number;
-  partialRemaining?: number;
-  /** Taklif: yetkazilganiga 2 kundan oshgan, puli kelmagan posilkalar. */
-  lateCount?: number;
-  lateAmount?: number;
-  /** Taklif: o'tkazma kelib, ulushi «ushlab turilgan»dan «mavjud»ga o'tgan buyurtmalar. */
-  releasedCount?: number;
-}
+/**
+ * Kun qatori (`RemittanceDayDto`): Elchi va tizim hisobi, qisman/kechikkan sonlari, o'tkazmaga kirmagan
+ * yetkazilganlar (`notIncluded*`). `transferAt`, `systemCollected`, `systemElchiFee` — `null` bo'lishi mumkin.
+ */
+export type RemittanceDay = DayDto;
 
-export interface RemittanceResolution extends ResolutionDto {
-  /** Taklif: kim yopgani — ism (API `by` — foydalanuvchi ID si). */
-  byName?: string | null;
-}
+/** Farqni kim yopgani: `by` — foydalanuvchi ID si, `byName` — ism (backend bersa). */
+export type RemittanceResolution = Schemas['RemittanceResolutionDto'];
 
-/** Posilka qatori: API maydonlari + taklif §2. */
-export interface RemittanceItem extends Omit<Schemas['RemittanceItemDto'], 'resolution' | 'kind' | 'receivedAt'> {
+/**
+ * Posilka qatori (`RemittanceItemDto`). O'tkazmaga kirmagan (kutilayotgan) posilkada `id` — `awaiting-<orderId>`,
+ * `elchiStatus`, `receivedAt`, `marketPaidAmount`, `diff` — `null`.
+ */
+export interface RemittanceItem extends Omit<ItemDto, 'kind'> {
   kind: 'DELIVERED' | 'REFUSED' | null;
-  /** Kutilayotgan kunning qatorida (taklif §3) — `null`: o'tkazma hali kelmagan. */
-  receivedAt: string | null;
-  resolution: RemittanceResolution | null;
-  /** Taklif: «Simsiz quloqchinlar · markazgacha». */
-  productName?: string | null;
-  deliveryMode?: DeliveryMode | null;
-  /** Taklif: Elchi «Yetkazildi» yoki «Rad etildi» xabari vaqti. */
-  finishedAt?: string | null;
-  /** Taklif: tizim hisobi — «tizimda 40 000» va «Nima farq qildi». */
-  systemCollected?: number | null;
-  systemElchiFee?: number | null;
-  systemRefusalFee?: number | null;
-  /** Taklif: buyurtmadagi og'irlik (gramm) — tarif izohi. */
-  weightGrams?: number | null;
-  /** Taklif: kechikkan posilka — yetkazilganidan beri kun. */
-  lateDays?: number | null;
 }
 
 export interface RemittanceItemPage {
@@ -77,28 +49,14 @@ export interface RemittanceItemQuery {
   limit: number;
 }
 
-/** Taklif §3: o'tkazma kutilayotgan kun — posilkalar yakunlangan, Elchi puli hali kelmagan. */
-export interface AwaitingDay {
-  /** O'tkazma kutilgan kun. */
-  day: string;
-  /** Posilkalar yakunlangan kun. */
-  finishedOn: string;
-  orders: number;
-  delivered: number;
-  refused: number;
-  collected: number;
-  elchiFee: number;
-  refusalFee: number;
-  expectedTotal: number;
-  /** Kun o'tdi, o'tkazma kelmadi. */
-  missed: boolean;
-}
+/**
+ * O'tkazma kutilayotgan kun (`AwaitingDayDto`) — posilkalar yakunlangan, Elchi puli hali kelmagan. `collected` va
+ * `elchiFee` — biror yetkazilganda fakt bo'lmasa `null`.
+ */
+export type AwaitingDay = Schemas['AwaitingDayDto'];
 
-/** Taklif §4: kechikkan posilkalar jami («Kechikkan: N posilka»). */
-export interface LateSummary {
-  count: number;
-  amount: number;
-}
+/** Kechikkan posilkalar jami («Kechikkan: N posilka») — `LateSummaryDto`. */
+export type LateSummary = Schemas['LateSummaryDto'];
 
 /** Kunlar ustunidagi bitta qator: o'tkazma kelgan kun yoki kutilayotgan kun. */
 export type DayEntry = { kind: 'remittance'; day: string; data: RemittanceDay } | { kind: 'awaiting'; day: string; data: AwaitingDay };
@@ -107,11 +65,8 @@ export type ElchiCheckRun = Schemas['ElchiCheckRunDto'];
 export type ElchiCheckReason = Schemas['ElchiCheckItemDto']['reasons'][number];
 export type ElchiCheckItemState = Schemas['ElchiCheckItemDto']['state'];
 
-export interface ElchiCheckItem extends CheckItemDto {
-  /** Taklif §5: mahsulot nomi. */
-  productName?: string | null;
-  resolution: (Schemas['ElchiCheckResolutionDto'] & { byName?: string | null }) | null;
-}
+/** Tekshiruv qatori (`ElchiCheckItemDto`): mahsulot nomi va farqni yopgan xodim ismi bilan. */
+export type ElchiCheckItem = Schemas['ElchiCheckItemDto'];
 
 export interface ElchiCheckItemPage {
   run: ElchiCheckRun | null;
@@ -141,6 +96,6 @@ export interface TariffNote {
   refusalFee: number | null;
 }
 
-/** Taklif §6: kun eksporti. */
+/** Kun eksporti (`GET /admin/finance/reconciliation/days/{day}/export`). */
 export type ExportFormat = 'csv' | 'pdf';
 export type ExportPart = 'items' | 'totals' | 'diffs';

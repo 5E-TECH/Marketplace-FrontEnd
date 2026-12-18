@@ -130,7 +130,10 @@ export interface ShipmentDisputeRequest {
   files: File[];
 }
 
-/** Taklif: qabul aktiga e'tiroz — matn (1…1000) va 0…5 ta rasm yoki PDF (har biri 10 MB gacha), `multipart/form-data`. */
+/**
+ * Qabul aktiga e'tiroz (BE-25, FE-23 §6.5) — matn (1…1000) va 0…5 ta rasm yoki PDF (har biri 10 MB gacha),
+ * `multipart/form-data`. Javob — `ShipmentDisputeDto` (ilovalar nomi `name` dan o'qiladi).
+ */
 export async function sendShipmentDispute({ id, text, files }: ShipmentDisputeRequest): Promise<ShipmentDispute> {
   const form = new FormData();
   form.append('text', text);

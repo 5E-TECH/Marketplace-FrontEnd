@@ -22,9 +22,10 @@ import type {
 } from '../model/reconciliationTypes';
 
 /**
- * Elchi sverkasi (FE-19): BE-46 `admin/finance/reconciliation/*`, BE-21 kunlik COD sverkasi, moliya sozlamalari va
- * taklif endpointlari (docs/api-taklif/fe-19-moliya-sverka.md). Taklif endpointi 404 qaytarsa — `null`: ekran o'sha
- * qismni yashiradi, qolgani ishlayveradi.
+ * Elchi sverkasi (FE-19): BE-46/BE-25 `admin/finance/reconciliation/*` (kunlar, posilkalar, kutilayotgan kunlar,
+ * kechikkanlar, kun eksporti — backend dev be908a7 da bor), BE-21 kunlik COD sverkasi va moliya sozlamalari.
+ * Qo'shimcha qism (kutilayotgan kunlar, kechikkanlar, COD sverkasi) 404 qaytarsa — `null`: ekran o'sha qismni
+ * yashiradi, qolgani ishlayveradi.
  */
 
 const notFound = (error: unknown) => httpStatus(error) === 404;
@@ -98,9 +99,9 @@ export function getCodDailyCheck(date: string, signal?: AbortSignal): Promise<Co
   });
 }
 
-// ── Taklif §3–§4 ──
+// ── Kutilayotgan kunlar, kechikkanlar, kun eksporti (BE-25) ──
 
-/** Taklif §3: `GET …/awaiting?from&to` — o'tkazma kutilayotgan kunlar. */
+/** `GET …/awaiting?from&to` — o'tkazma kutilayotgan kunlar. */
 export function getAwaitingDays(range: { from: string; to: string }, signal?: AbortSignal): Promise<AwaitingDay[] | null> {
   return orNull(async () => {
     const { data } = await httpClient.get<unknown>('/admin/finance/reconciliation/awaiting', { params: range, signal });
@@ -108,13 +109,13 @@ export function getAwaitingDays(range: { from: string; to: string }, signal?: Ab
   });
 }
 
-/** Taklif §3: `GET …/awaiting/items?day&search&page&limit` — tizim kutgan posilkalar (yakunlangan vaqti bo'yicha). */
+/** `GET …/awaiting/items?day&search&page&limit` — tizim kutgan posilkalar (yakunlangan vaqti bo'yicha). */
 export async function getAwaitingItems(query: Omit<RemittanceItemQuery, 'state'>, signal?: AbortSignal): Promise<RemittanceItemPage> {
   const { data } = await httpClient.get<unknown>('/admin/finance/reconciliation/awaiting/items', { params: clean({ ...query }), signal });
   return readItemPage(data);
 }
 
-/** Taklif §4: `GET …/late` — yetkazilganiga 2 kundan oshgan, puli kelmagan posilkalar jami. */
+/** `GET …/late` — yetkazilganiga 2 kundan oshgan, puli kelmagan posilkalar jami. */
 export function getLateSummary(signal?: AbortSignal): Promise<LateSummary | null> {
   return orNull(async () => {
     const { data } = await httpClient.get<unknown>('/admin/finance/reconciliation/late', { signal });
@@ -122,7 +123,7 @@ export function getLateSummary(signal?: AbortSignal): Promise<LateSummary | null
   });
 }
 
-/** Taklif §6: `GET …/days/{day}/export?format&parts` — buxgalteriya va Elchi bilan akt uchun fayl. */
+/** `GET …/days/{day}/export?format&parts` (kelajak kun — 400) — buxgalteriya va Elchi bilan akt uchun fayl. */
 export function downloadDayExport({ day, format, parts }: { day: string; format: ExportFormat; parts: readonly ExportPart[] }): Promise<DownloadedFile> {
   return downloadFile(`/admin/finance/reconciliation/days/${encodeURIComponent(day)}/export`, `sverka_${day}.${format}`, { params: { format, parts: parts.join(',') } });
 }
@@ -136,8 +137,8 @@ const asList = (data: unknown): Record<string, unknown>[] => {
 };
 
 /**
- * Tizim hisobi izohi: Elchi tarifi (`GET /admin/pricing/elchi-tariffs` — hozir faqat admin; taklif §7: moliyaga
- * ham o'qish) va rad to'lovi (`GET /admin/finance/settings`, `refusal_fee`). Ikkalasi ham ixtiyoriy: kelmaganlari `null`.
+ * Tizim hisobi izohi: Elchi tarifi (`GET /admin/pricing/elchi-tariffs` — ADMIN, FINANCE, SUPERADMIN o'qiydi) va
+ * rad to'lovi (`GET /admin/finance/settings`, `refusal_fee`). Ikkalasi ham ixtiyoriy: kelmaganlari `null`.
  */
 export async function getTariffNote(signal?: AbortSignal): Promise<TariffNote> {
   const [tariffs, settings] = await Promise.allSettled([

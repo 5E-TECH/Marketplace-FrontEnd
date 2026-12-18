@@ -15,7 +15,7 @@ const WINDOW_DAYS = 31;
 /**
  * Sverka banneri (moliya-yechish): Elchi o'tkazmasida ochiq farq bo'lsa — pul yechishdan oldin ko'rinadi. Ma'lumot
  * FE-19 so'rovlaridan (kunlar va farqli posilka); farq bitta bo'lsa — buyurtma va Elchi haqi bilan, ko'p bo'lsa —
- * kunlar va jami. «Sverkani ochish» — moliya xodimiga (sverka sahifasi faqat moliyada).
+ * kunlar va jami. «Sverkani ochish» — sverka sahifasi ochiq rollarga (moliya va superadmin, `/finance` marshruti kabi).
  */
 export function SverkaBanner({ now, canOpen }: { now: number; canOpen: boolean }) {
   const { t } = useTranslation();

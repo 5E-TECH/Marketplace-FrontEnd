@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ElchiTariffRow, SettingsAuditRecord } from '../model/platformSettingsTypes';
 import { checkVisible, splitTariffs, tariffFor, tariffHistory } from './deliveryRules';
-import { inputOf, MONEY_SPECS, parseSettingInput, plainValue, PRICE_SPECS, specOf, valueText } from './settingsCatalog';
+import { CALL_SPECS, callWindowErrors, inputOf, MONEY_SPECS, parseSettingInput, plainValue, PRICE_SPECS, specOf, valueText } from './settingsCatalog';
 
 const spec = (key: string) => {
   const found = specOf(key);
@@ -37,11 +37,27 @@ describe('sozlamalar katalogi: kiritish va ko‘rinish', () => {
   it('lid qoidalari va vaqt: daqiqa chegarasi, «09:00» ko‘rinishi', () => {
     expect(parseSettingInput(spec('booking_minutes'), '15')).toEqual({ value: 15, error: null });
     expect(parseSettingInput(spec('booking_minutes'), '121')).toEqual({ value: null, error: 'range' });
-    expect(parseSettingInput(spec('upsell_window_end'), '18:00')).toEqual({ value: 1_080, error: null });
-    expect(parseSettingInput(spec('upsell_window_end'), '9:00')).toEqual({ value: null, error: 'clock' });
+    expect(parseSettingInput(spec('call_window_end'), '21:00')).toEqual({ value: 1_260, error: null });
+    expect(parseSettingInput(spec('call_window_end'), '9:00')).toEqual({ value: null, error: 'clock' });
     expect(valueText(spec('booking_minutes'), 10, t as never)).toBe('10 daq');
     expect(valueText(spec('retry_next_day_at'), 600, t as never)).toBe('10:00');
     expect(valueText(spec('deliveryMode'), 2, t as never)).toBe('Qisman');
+  });
+
+  it('QA 12-16: qo‘ng‘iroq vaqti — faqat qo‘ng‘iroqlar oralig‘i; qo‘shimcha taklif oynasi sozlanmaydi (ega qarori)', () => {
+    expect(CALL_SPECS.map((item) => item.key)).toEqual(['call_window_start', 'call_window_end']);
+    expect(specOf('upsell_window_start')).toBeUndefined();
+    expect(specOf('upsell_window_end')).toBeUndefined();
+  });
+
+  it('QA 12-16: tekshiruv — faqat «tugash boshlanishdan keyin»; 09:00–18:00 chegarasi yo‘q', () => {
+    expect(callWindowErrors({ call_window_start: 540, call_window_end: 1_260 })).toEqual({});
+    expect(callWindowErrors({ call_window_start: 540, call_window_end: 540 })).toEqual({ call_window_end: 'order' });
+    expect(callWindowErrors({ call_window_start: 600, call_window_end: 480 })).toEqual({ call_window_end: 'order' });
+    // Qo'ng'iroqlar 18:00 dan keyin ham tugashi mumkin; eski qo'shimcha taklif qiymatlari (19:00, 07:00) tekshirilmaydi.
+    expect(callWindowErrors({ call_window_start: 540, call_window_end: 1_320, upsell_window_start: 420, upsell_window_end: 1_140 })).toEqual({});
+    // Bitta qiymat noto'g'ri o'qilgan bo'lsa (yo'q) — kesishgan tekshiruv o'tkazilmaydi, maydon xatosi o'zi chiqadi.
+    expect(callWindowErrors({ call_window_end: 300 })).toEqual({});
   });
 
   it('ADM-2 guruhlari: narx kalkulyatori 6 ta, pul qoidalari 5 ta qiymat', () => {

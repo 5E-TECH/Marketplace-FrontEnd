@@ -118,7 +118,7 @@ export function mockExpiryLots(today: string, warning: boolean) {
     return {
       id: `120-${suffix}`, number: `P-0120-${suffix}`, shipmentId: '120', productId: '511', productName: NAMES['511'],
       receivedAt: tashkentIso(addDays(today, -receivedDays), '10:00'), declared: onHand, received: onHand, defective: 0, onHand,
-      status: days < 60 ? 'WITHDRAWN' : 'ON_SALE', expiryDate, daysLeft: days, saleUntil, cell: 'D-01-2',
+      status: days < 60 ? ('WITHDRAWN' as const) : ('ON_SALE' as const), expiryDate, daysLeft: days, saleUntil, cell: 'D-01-2',
       expiryWarning: days >= 60 && saleUntil <= addDays(today, 14),
     };
   };

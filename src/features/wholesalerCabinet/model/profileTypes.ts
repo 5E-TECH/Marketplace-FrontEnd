@@ -1,9 +1,10 @@
 import type { WholesalerProfile } from './cabinetTypes';
 
 /**
- * Optovik profili (FE-23, optovik-profil): rekvizit va bank o'zgarishi so'rovi, kirish raqamini almashtirish.
- * BE-30 da yo'q — taklif (docs/api-taklif/fe-23-optovik-kabineti.md): optovik o'z rekvizitini o'zgartira olmaydi
- * (BE-30 «Qamrovda yo'q», 4-savol) — kabinetdan so'rov yuboradi, admin tasdiqlaydi; tasdiqlanguncha eskisi amal qiladi.
+ * Optovik profili (FE-23, optovik-profil): rekvizit va bank o'zgarishi so'rovi, kirish raqamini almashtirish
+ * (BE-25, `/wholesaler/profile/*-change`). Optovik o'z rekvizitini o'zgartira olmaydi — kabinetdan so'rov yuboradi,
+ * admin tasdiqlaydi; tasdiqlanguncha eskisi amal qiladi. Ko'rinish tiplari `profileModel.ts` dagi o'quvchilardan
+ * (backend `WholesalerBankChangeViewDto` / `WholesalerRequisitesChangeViewDto`, `file.fileName` ham o'qiladi).
  */
 export type ChangeRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
@@ -31,7 +32,7 @@ export interface RequisitesChangeView {
   note: string | null;
 }
 
-/** Profil javobidagi taklif maydonlari: shartnomaning qog'oz nusxasi (fe-25 §3 bilan bir xil) va rekvizit so'rovi. */
+/** Profil javobidagi taklif maydoni: shartnomaning qog'oz nusxasi (fe-25 §3 bilan bir xil) — backendda hali yo'q. */
 export interface ProfileContractFile {
   fileName: string;
   uploadedAt: string;
@@ -40,7 +41,6 @@ export interface ProfileContractFile {
 
 export type CabinetProfileView = WholesalerProfile & {
   contractFile?: ProfileContractFile | null;
-  requisitesChangeRequest?: unknown;
 };
 
 /** SMS kod so'raldi: so'rov ID si, kod yuborilgan raqam va muddat (bank o'zgarishi, kirish raqami). */

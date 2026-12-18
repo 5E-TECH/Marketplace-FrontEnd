@@ -4,7 +4,9 @@ import { addDays, seeded, tashkentDate } from '../utils';
  * Elchi sverkasi (FE-19) namunasi — dizayn `moliya-sverka` raqamlari bugungi kunga nisbatan: T — bugun (kutilmoqda),
  * T−1 — farq bor (L-1049, −4 000; kun jami 3 303 000 / 504 000 / 80 000 / 2 719 000), T−2 — mos (2 451 000),
  * T−3 — hal qilingan farq, undan oldingi kunlar — mos. Ssenariylar (`mockReconScenario` cookie): `partial`, `late`,
- * `empty`; tekshiruv (`mockElchiCheck`): `running`, `none`, `failed`, `truncated`, `unread`, `clean`.
+ * `mixed` (BE-25 aralash kun: o'tkazmaga kirmagan + farq + kechikkan), `many` (125 posilkali kun), `empty`;
+ * tekshiruv (`mockElchiCheck`): `running`, `none`, `failed`, `truncated`, `unread`, `clean`.
+ * Kun tarkibi BE-25 (14-tur) kabi: `notIncluded` — Elchi o'tkazmasiga kirmagan yetkazilgan posilka (`awaiting-<id>`).
  */
 
 export type MockMatch = 'MATCHED' | 'PARTIAL' | 'MISMATCH' | 'PENDING';
@@ -35,14 +37,17 @@ export interface MockRemittance {
   elchiFee: number | null;
   refusalFee: number | null;
   marketPaid: number | null;
-  // Tizim hisobi (buyurtmaga muhrlangan narx va tarif)
-  sysCollected: number;
+  // Tizim hisobi (buyurtmaga muhrlangan narx va tarif); buyurtma fakti yo'q bo'lsa — null (backend kabi)
+  sysCollected: number | null;
   sysFee: number | null;
   sysRefusal: number | null;
   /** Yetkazilgan — kutilgan o'tkazma; rad etilgan — kutilgan rad to'lovi (BE-22 `expected_amount`). */
   expected: number;
   match: MockMatch;
   resolution: MockResolution | null;
+  /** BE-25: o'tkazma kuniga qo'shilgan, Elchi o'tkazmasiga kirmagan yetkazilgan posilka — Elchi ustunlari yo'q. */
+  notIncluded?: boolean;
+  /** Kechikkan — `markLate` (backend qoidasi) qo'yadi. */
   lateDays?: number;
 }
 
@@ -220,7 +225,10 @@ function awaitingParcels(day: string): MockRemittance[] {
   }));
 }
 
-/** 14.01 o'tkazmasi keldi (partly_paid): 1 600 000 — L-1108 qisman (123 000 / 252 000), L-1110 kirmadi. */
+/**
+ * 14.01 o'tkazmasi keldi (partly_paid): 1 600 000 — L-1108 qisman (123 000 / 252 000), L-1110 o'tkazmaga kirmadi
+ * (BE-25: kunga `awaiting-1110` qatori bo'lib qo'shiladi, tizim hisobi alohida).
+ */
 function partialDay(day: string): MockRemittance[] {
   const rows = awaitingParcels(day).map((item, index) => ({
     ...item, id: String(6100 - index), receivedAt: at(day, '16:20'), elchiStatus: item.kind === 'REFUSED' ? 'cancelled' : 'paid',
@@ -229,8 +237,53 @@ function partialDay(day: string): MockRemittance[] {
   const l1108 = rows.find((item) => item.orderId === '1108');
   const l1110 = rows.find((item) => item.orderId === '1110');
   if (l1108) Object.assign(l1108, { id: '6200', marketPaid: 123_000, match: 'PARTIAL' as const, elchiStatus: 'partly_paid' });
-  if (l1110) Object.assign(l1110, { id: '6199', marketPaid: 0, match: 'PENDING' as const, elchiStatus: 'sold' });
+  // O'tkazmaga kirmagan posilka (`awaiting-1110`) — backend kabi Elchi holati, kelgan vaqti va summalari yo'q (`itemView` da null).
+  if (l1110) Object.assign(l1110, { id: '6199', marketPaid: null, match: 'PENDING' as const, notIncluded: true, receivedAt: '' });
   return rows;
+}
+
+/**
+ * Aralash kun (QA 12-16, BE-25): (a) L-1123 — kecha yetkazilgan, o'tkazmaga kirmagan; (b) L-1121 — Elchi 4 000
+ * ortiqcha haq ushlagan (MISMATCH); (c) L-1122 — 4 kun oldin yetkazilgan, qisman to'langan (90 000 / 170 000) —
+ * kechikkan; qolgan 4 tasi mos (bittasi rad).
+ * Tizim (o'tkazmadagi): 1 316 000 − 220 000 − 20 000 = 1 076 000; kirmagan (1 ta): 292 000 − 40 000 − 0 = 252 000;
+ * Elchi: 1 316 000 / 224 000 / 20 000 / 992 000; farq: 0 / +4 000 / 0 / −84 000; ochiq farq −4 000.
+ */
+function mixedDay(day: string): MockRemittance[] {
+  const previous = addDays(day, -1);
+  const list: Array<[Parcel, string]> = [
+    [['L-1121', QUL, 'CENTER', 292_000], '10:12'], [['L-1122', TERMOS, 'CENTER', 210_000], '11:30'], [['L-1123', QUL, 'CENTER', 292_000], '12:05'],
+    [['L-1124', QUL, 'CENTER', 292_000], '12:44'], [['L-1125', TERMOS, 'CENTER', 210_000], '13:25'], [['L-1126', QUL, 'DOOR', 312_000], '14:05'],
+    [['L-1127', QUL, 'REFUSED', 0], '15:15'],
+  ];
+  const rows = list.map(([item, clock], index) => parcel(day, 7100 - index, item, previous, clock, '16:10'));
+  const [mismatch, partial, notIncluded] = rows;
+  Object.assign(mismatch, { elchiFee: 44_000, marketPaid: 248_000, match: 'MISMATCH' as const });
+  Object.assign(partial, { marketPaid: 90_000, match: 'PARTIAL' as const, elchiStatus: 'partly_paid', finishedAt: at(addDays(day, -3), '11:30') });
+  Object.assign(notIncluded, { marketPaid: null, match: 'PENDING' as const, notIncluded: true });
+  return rows;
+}
+
+/** 125 posilkali kun (telefon «Yana 10 ta posilka» — 100 dan oshganda ham `limit` ≤ 100). */
+function manyDay(day: string): MockRemittance[] {
+  const finishedOn = addDays(day, -1);
+  return Array.from({ length: 125 }, (_, index) => parcel(day, 8000 - index, [`L-${2000 + index}`, index % 3 ? QUL : TERMOS, 'CENTER', index % 3 ? 292_000 : 210_000], finishedOn, CLOCKS[index % CLOCKS.length]));
+}
+
+/** Toshkent kunlari orasidagi kalendar kunlar. */
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+
+/**
+ * Backend kechikish qoidasi (BE-25 §5): yetkazilgan; ochiq qisman yoki kutilmoqda (o'tkazmaga kirmagan ham); qoldiq
+ * > 0; yakunlanganidan beri 2 kalendar kundan ko'p. Farq (MISMATCH), hal qilingan, mos va rad etilgan — kechikmaydi.
+ */
+export function markLate(rows: readonly MockRemittance[], today: string): void {
+  for (const row of rows) {
+    const waiting = row.kind === 'DELIVERED' && !row.resolution && (row.match === 'PARTIAL' || row.match === 'PENDING');
+    const remaining = row.expected - (row.marketPaid ?? 0);
+    const days = daysBetween(tashkentDate(Date.parse(row.finishedAt)), today);
+    row.lateDays = waiting && remaining > 0 && days > 2 ? days : undefined;
+  }
 }
 
 function checkItems(runId: string, today: string, unread: boolean): MockCheckItem[] {
@@ -268,7 +321,7 @@ function checkDay(now: number): string {
   return Date.parse(at(today, '10:00')) <= now ? today : addDays(today, -1);
 }
 
-export type ReconScenario = 'partial' | 'late' | 'empty';
+export type ReconScenario = 'partial' | 'late' | 'mixed' | 'many' | 'empty';
 export type CheckScenario = 'running' | 'none' | 'failed' | 'truncated' | 'unread' | 'clean';
 
 export function mockReconciliation(scenario: ReconScenario | null = null, check: CheckScenario | null = null, now = Date.now()): MockReconciliation {
@@ -283,18 +336,24 @@ export function mockReconciliation(scenario: ReconScenario | null = null, check:
     remittances = [...partialDay(today), ...diff, ...matchedDay(day(2), 4000), ...resolvedDay(day(3), 3000)];
   } else if (scenario === 'late') {
     // 16.01: bugun kutilmoqda, kecha o'tkazma kelmadi, 14.01 da qolgan 2 posilka — kechikkan (3 kun).
-    const late = partialDay(day(2));
-    for (const item of late) if (item.match !== 'MATCHED') item.lateDays = 3;
-    remittances = [...late, ...diffDay(day(3)).map((item) => ({ ...item, resolution: item.match === 'MISMATCH' ? { comment: 'Elchi xatoni tan oldi.', by: FINANCE_USER.id, byName: FINANCE_USER.name, at: at(day(2), '14:38') } : null }))];
+    remittances = [...partialDay(day(2)), ...diffDay(day(3)).map((item) => ({ ...item, resolution: item.match === 'MISMATCH' ? { comment: 'Elchi xatoni tan oldi.', by: FINANCE_USER.id, byName: FINANCE_USER.name, at: at(day(2), '14:38') } : null }))];
     awaiting = [
       { day: today, finishedOn: day(1), missed: false, items: [] },
       { day: day(1), finishedOn: day(2), missed: true, items: awaitingParcels(day(1)).slice(0, 7) },
     ];
+  } else if (scenario === 'mixed') {
+    remittances = [...mixedDay(day(1)), ...matchedDay(day(2), 4000), ...resolvedDay(day(3), 3000)];
+    awaiting = [{ day: today, finishedOn: day(1), missed: false, items: awaitingParcels(today) }];
+  } else if (scenario === 'many') {
+    remittances = [...manyDay(day(1)), ...matchedDay(day(2), 4000)];
   } else if (scenario !== 'empty') {
     remittances = [...diffDay(day(1)), ...matchedDay(day(2), 4000), ...resolvedDay(day(3), 3000)];
     for (let offset = 4; offset <= 40; offset += 1) remittances.push(...olderDay(day(offset), 2900 - offset * 40));
     awaiting = [{ day: today, finishedOn: day(1), missed: false, items: awaitingParcels(today) }];
   }
+
+  markLate(remittances, today);
+  for (const entry of awaiting) markLate(entry.items, today);
 
   const runDay = checkDay(now);
   const runs: MockCheckRun[] = [];

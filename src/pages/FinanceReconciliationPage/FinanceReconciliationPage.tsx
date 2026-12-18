@@ -16,7 +16,7 @@ import {
   useStartCheckMutation,
   useTariffNoteQuery,
 } from '../../features/financeReconciliation/api/reconciliationQueries';
-import { dayChip, dayEntries, defaultDay, transferTime } from '../../features/financeReconciliation/lib/reconView';
+import { dayEntries, defaultDay, panelKind, transferTime } from '../../features/financeReconciliation/lib/reconView';
 import type { ItemFilter, RemittanceItem } from '../../features/financeReconciliation/model/reconciliationTypes';
 import { httpStatus } from '../../features/wholesalerCabinet/lib/httpStatus';
 import { getApiErrorMessage } from '../../shared/api/apiError';
@@ -94,11 +94,16 @@ export default function FinanceReconciliationPage() {
   const shownEntries = entries.slice(0, Math.max(visible, selectedIndex + 1));
   const canShowOlder = entries.length > shownEntries.length || windowDays < MAX_WINDOW_DAYS;
 
-  const kind = selected ? dayChip(selected) : null;
+  // Panel holati: aralash kunda (kechikkan + farq yoki kechikmagan posilka) — kunning o'z holati, ogohlantirish alohida.
+  const kind = selected ? panelKind(selected) : null;
   const remittance = selected?.kind === 'remittance';
+  const lateCount = selected?.kind === 'remittance' ? selected.data.lateCount ?? 0 : 0;
   const firstState: ItemFilter = kind === 'resolved' ? 'RESOLVED' : kind === 'partial' ? 'PARTIAL' : kind === 'pending' ? 'PENDING' : kind === 'late' ? 'LATE' : 'DIFF';
-  const firstProblems = useDayProblemsQuery(selected?.day ?? '', firstState, remittance && kind !== 'matched');
+  const firstProblems = useDayProblemsQuery(selected?.day ?? '', firstState, remittance && kind !== 'matched' && kind !== 'late');
   const secondProblems = useDayProblemsQuery(selected?.day ?? '', 'PENDING', remittance && kind === 'partial');
+  // Kechikkanlarning eng katta kuni — ogohlantirish matni uchun (faqat kechikkan bo'lsa ham, aralash kunda ham).
+  const lateProblems = useDayProblemsQuery(selected?.day ?? '', 'LATE', remittance && lateCount > 0);
+  const lateDays = (lateProblems.data?.items ?? []).reduce((max, item) => Math.max(max, item.lateDays ?? 0), 0) || null;
   const problems = [...(firstProblems.data?.items ?? []), ...(kind === 'partial' ? secondProblems.data?.items ?? [] : [])];
   const cod = useCodDailyCheckQuery(selected?.day ?? '', remittance);
   const showSkeleton = useDelayed(days.isPending);
@@ -182,7 +187,7 @@ export default function FinanceReconciliationPage() {
                 cod={cod.data}
                 problems={problems}
                 pageItems={pageItems}
-                lateDays={kind === 'late' ? (firstProblems.data?.items ?? []).reduce((max, item) => Math.max(max, item.lateDays ?? 0), 0) || null : null}
+                lateDays={lateDays}
                 onExport={() => setDialog('export')}
                 onActions={() => setDialog('sheet')}
               />
