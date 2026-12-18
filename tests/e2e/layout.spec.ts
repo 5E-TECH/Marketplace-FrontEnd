@@ -14,9 +14,10 @@ test('TC1: menyu bandi route va yuqori qatordagi h1 ni yangilaydi, faol band bel
 
   await mainNav(page).getByRole('link', { name: 'Lidlar' }).click();
   await expect(page).toHaveURL(/\/affiliate\/leads$/);
-  await expect(pageTitle(page)).toHaveText('Lidlar');
+  // FE-33: «Lidlar» sahifasi qurildi — sarlavha dizayndagidek «Lidlar va buyurtmalar» (sotuvchi-lidlar).
+  await expect(pageTitle(page)).toHaveText('Lidlar va buyurtmalar');
   await expect(mainNav(page).getByRole('link', { name: 'Lidlar' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByTestId('placeholder-page')).toBeVisible();
+  await expect(page.getByRole('search', { name: 'Lidlar filtrlari' })).toBeVisible();
 });
 
 test('TC3: 375 px da overflow yo‘q, 56 px yuqori qator va chap panel navigatsiyasi', async ({ page }) => {
