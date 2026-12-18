@@ -68,8 +68,16 @@ Backend ichida hisoblaydi, lekin javobga chiqarmaydi:
 | `delivered` | mijoz olgan buyurtmalar |
 | `refused` | mijoz olmagan (qaytgan) buyurtmalar |
 | `upsellBonusCancellations[]` | `{orderId, confirmedAt, cancelledAt, reason: RETURNED/FAKE_CONFIRM, decidedBy, amount}` — «Qaytarib olindi» oynasi |
+| `salesBonus` | BE-51 (14-qoida) sotuv bonusi, so‘m: davrda tasdiqlagan operatorga (`lead.confirmed_by`) — «Bonus» katagi |
 
 `upsellBonusCancelled > 0` bo'lsa «Qaytarib olindi: N so‘m» va «Batafsil» — ro'yxat kelmasa oynada umumiy summa va izoh.
+
+FE-31: «Bonus» katagi — `salesBonus`; maydon kelmaguncha «— so‘m» va «hali hisoblanmaydi» (taxta). Upsell bonusi
+(`upsellBonus`, `upsellBonusCount` — tovar soni) Upsell katagi izohida: «bonus 20 000 so‘m · 2 ta tovar».
+
+Tasdiq foizi izohidagi maxraj («9 / 22 yaroqli lid») faqat `Math.round(confirmed * 100 / maxraj) === approveRate`
+bo'lsa ko'rsatiladi — sahifa urinishlardan hisoblagan yaroqli lid backend `worked` dan farq qilsa izohda boshqa son
+chiqmaydi. `validLeads` (= `worked`) javobga qo'shilsa izoh doim aniq bo'ladi.
 
 ## 4. Admin yozuvlari — taklif
 

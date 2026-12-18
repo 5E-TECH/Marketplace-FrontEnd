@@ -144,5 +144,5 @@ export function teamTotals(rows: readonly NowRow[]): TeamTotals {
   };
 }
 
-/** Foiz: «41%» (maxraj 0 — null). */
-export const percent = (part: number | null | undefined, whole: number | null | undefined) => (part != null && whole ? Math.round((part / whole) * 100) : null);
+/** Foiz: «41%» (maxraj 0 — null). Backend formulasi (`Math.round(part * 100 / whole)`) — «Statistikam» bilan bir xil yaxlitlash. */
+export const percent = (part: number | null | undefined, whole: number | null | undefined) => (part != null && whole ? Math.round((part * 100) / whole) : null);

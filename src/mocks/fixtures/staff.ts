@@ -218,7 +218,7 @@ export function mockOperatorStats(id: string, week: boolean) {
   const sold = shipped === null ? null : shipped - (median + 3);
   // Taklif (fe-11): suhbat bo'lgan urinishlar (qolgani — javobsiz, band, o'chiq).
   const answered = Math.round(row.attempts * 0.66);
-  return { operatorId: id, ...row, approveRate: row.valid ? Math.round((row.confirmed / row.valid) * 100) : null, sold, shipped, answered };
+  return { operatorId: id, ...row, approveRate: row.valid ? Math.round((row.confirmed * 100) / row.valid) : null, sold, shipped, answered };
 }
 
 /** Brauzer va tizim — `User-Agent` dan (kirishlar tarixi, sessiya qatori). */

@@ -50,6 +50,8 @@ describe('nazoratchi «Hozir» qatorlari', () => {
     expect(totals).toMatchObject({ bookings: 2, scheduled: 4, attempts: 68, confirmed: 16, valid: 37, firstCallMedian: 5, sold: null });
     expect(percent(totals.confirmed, totals.valid)).toBe(43);
     expect(percent(1, 0)).toBeNull();
+    // Backend bilan bir xil yaxlitlash: 29 / 200 — 15 (suzuvchi `29 / 200 * 100` — 14).
+    expect(percent(29, 200)).toBe(15);
     expect(median([5, 1, 9])).toBe(5);
     expect(median([])).toBeNull();
   });

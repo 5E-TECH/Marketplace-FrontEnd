@@ -1,9 +1,10 @@
 import { Archive, CircleX, Headphones, LoaderCircle, Pause, Play, RefreshCw, RotateCcw, RotateCw, ShieldCheck } from 'lucide-react';
 import type { KeyboardEvent, ReactNode } from 'react';
+import { getApiErrorMessage, getApiErrorStatus } from '../../../shared/api/apiError';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { formatAudioTime } from '../../../shared/ui/AudioPlayer/audioTime';
 import { PillSelect } from '../../../shared/ui/PillSelect/PillSelect';
-import type { Playback } from '../../SupervisorRecordingsPage/model/playback';
+import { failedBeforeLink, type Playback } from '../../SupervisorRecordingsPage/model/playback';
 import audio from '../../../shared/ui/AudioPlayer/AudioPlayer.module.css';
 import styles from '../OperatorCallsPage.module.css';
 
@@ -21,20 +22,31 @@ interface InlinePlayerProps {
 /**
  * Qator ostidagi pleyer (operator-qongiroqlarim; komponentlar-E §22 aynan): sarlavha, tezlik, joy chizig'i, −10 s ·
  * ijro · +10 s, vaqt; pastda «Tinglash audit jurnaliga yoziladi» va saqlash muddati. Probel — pauza, ← / → — 10 s.
- * Holatlar: yuklanmoqda (ijro o'chiq, spinner), ochib bo'lmadi («Qayta urinish»).
+ * Holatlar: yuklanmoqda (ijro o'chiq, spinner), ochib bo'lmadi («Qayta urinish»). Havola rad etilsa — server sababi:
+ * 403 (boshqa operator yozuvi — qayta urinish foydasiz, tugma yo'q), 404 (yozuv hali tayyor emas).
  */
 export function InlinePlayer({ playback, title, subtitle, kept }: InlinePlayerProps) {
   const { t } = useTranslation();
   const { current, duration, ready, playing, loading } = playback;
 
   if (playback.failed) {
+    const status = failedBeforeLink(playback.error) ? getApiErrorStatus(playback.error) : null;
+    const reason = status === 403 || status === 404 ? getApiErrorMessage(playback.error) : null;
     return (
       <div className={audio.player} role="group" aria-label={t('oqc.player.label', { title })} data-testid="call-inline-player" data-state="failed">
         <div className={audio.problem} data-tone="danger" role="alert">
           <span className={audio.problemIcon} aria-hidden><CircleX /></span>
-          <span className={audio.problemText}>{t('audio.failed')}</span>
-          <button type="button" className={audio.retry} onClick={playback.retry}><RefreshCw aria-hidden />{t('audio.retry')}</button>
+          <span className={audio.problemText}>
+            {t('audio.failed')}
+            {reason ? <span className={styles.failReason} data-testid="call-player-reason">{reason}</span> : null}
+          </span>
+          {status === 403 ? null : <button type="button" className={audio.retry} onClick={playback.retry}><RefreshCw aria-hidden />{t('audio.retry')}</button>}
         </div>
+        {playback.failedAfterLink ? (
+          <ul className={audio.notes}>
+            <li data-testid="call-audit-note"><ShieldCheck aria-hidden /><span>{t('nrec.p.failedAudited')}</span></li>
+          </ul>
+        ) : null}
       </div>
     );
   }

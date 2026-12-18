@@ -2,7 +2,7 @@ import { Info } from 'lucide-react';
 import { useId } from 'react';
 import { ddmmyyyy, isSingleDay, periodLength, rangeText, type Period } from '../../../features/adminMetrics/lib/period';
 import { DAYS_MAX } from '../../../features/operator/api/operatorStatsApi';
-import { isOffDay, percentText, periodTotals, shareText } from '../../../features/operator/lib/operatorStatsView';
+import { consistentBase, isOffDay, percentText, periodTotals, shareText } from '../../../features/operator/lib/operatorStatsView';
 import type { OperatorStatsDay, OperatorStatsDays, OperatorStatsView } from '../../../features/operator/model/operatorStatsTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { tashkentClock } from '../../../shared/lib/tashkentTime';
@@ -38,7 +38,8 @@ export function PeriodCard({ period, today, now, stats, statsError, onStatsRetry
   const list = days?.days ?? [];
   const totals = list.length ? periodTotals(list, today) : null;
   const confirmed = stats?.confirmed ?? totals?.confirmed ?? null;
-  const valid = stats?.validLeads ?? totals?.valid ?? null;
+  // Izohdagi maxraj backend foizi bilan mos kelsagina.
+  const valid = stats ? consistentBase(stats.confirmed, stats.validLeads ?? totals?.valid, stats.approveRate) : null;
   const received = stats?.delivered ?? totals?.received ?? null;
   const refused = stats?.refused ?? totals?.refused ?? null;
   const open = confirmed === null || received === null || refused === null ? null : Math.max(0, confirmed - received - refused);
