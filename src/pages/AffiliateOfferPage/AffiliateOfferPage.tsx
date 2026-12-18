@@ -4,7 +4,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useAffiliateStreamsQuery } from '../../features/affiliate/api/affiliateApi';
 import { useAffiliateOfferQuery, useCreateStreamMutation } from '../../features/affiliate/api/offersApi';
 import type { OfferCreative, StreamTemplate } from '../../features/affiliate/model/offerTypes';
-import { AdRulesDialog } from '../../features/affiliate/ui/AdRules';
 import { TemplatePreviewDialog } from '../../features/affiliate/ui/TemplatePreviewDialog';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { tashkentClock, tashkentDateTime } from '../../shared/lib/tashkentTime';
@@ -22,8 +21,7 @@ type OpenDialog =
   | { kind: 'video'; creative: OfferCreative }
   | { kind: 'images'; startId: string }
   | { kind: 'download' }
-  | { kind: 'preview'; template: StreamTemplate }
-  | { kind: 'rules' };
+  | { kind: 'preview'; template: StreamTemplate };
 
 const BANNERS = {
   OUT_OF_STOCK: { tone: 'warning', icon: Package, title: 'offer.bannerStock', text: 'offer.bannerStockText' },
@@ -91,7 +89,7 @@ export default function AffiliateOfferPage() {
           <ProductCard
             offer={data}
             onImages={() => setDialog({ kind: 'images', startId: data.creatives.find((creative) => creative.type === 'IMAGE')?.id ?? '' })}
-            onBadRules={() => setDialog({ kind: 'rules' })}
+            onBadRules={() => void navigate('/affiliate/offers/rules?toifa=bad')}
           />
           <ResultsCard offer={data} streams={streams} asOf={asOf} sum={sum} />
           <CreativesCard
@@ -123,7 +121,6 @@ export default function AffiliateOfferPage() {
           doorFee={data.addressDeliveryFee}
         />
       ) : null}
-      <AdRulesDialog open={dialog?.kind === 'rules'} onClose={close} />
     </div>
   );
 }

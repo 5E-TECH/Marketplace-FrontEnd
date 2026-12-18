@@ -10,6 +10,7 @@ import { addMockOperatorLoad, affiliateOfStream, districtOf, listItem, MOCK_AFFI
 import { samplePdf } from '../samplePdf';
 import { API, fail, ok, seeded } from '../utils';
 import { currentMockUser } from './auth';
+import { mockBlacklistHolds } from './moderationLists';
 import { mockOfferOf, mockOperatorLeads, mockOperatorState, mockOwnedByMe, mockQueueOperator, mockStreamOf, releaseMockStock, updateMockOperatorLead } from './operator';
 
 /**
@@ -97,6 +98,29 @@ function fromOrder(order: MockOrder): AdminLeadListItem {
   };
 }
 
+/**
+ * Yangi kelgan lidlar (FE-45 taklifi: qora ro'yxat qabulda). Qo'lda qo'shilgan faol yozuv (telefon / IP / qurilma) bo'lsa — lid
+ * «Tekshiruvda», aks holda oddiy navbatga tushadi. Avtomatik yozuv (2 marta rad) hozirgi backenddagidek faqat belgi beradi.
+ */
+const receivedLeads: AdminLeadListItem[] = [];
+const receivedPhones = new Map<string, string>();
+
+/** e2e: ommaviy qabul (`POST /leads`) o'rniga — shu raqam/IP/qurilmadan yangi lid keldi. */
+export function receiveMockLead({ name, phone, ip = null, deviceId = null }: { name: string; phone: string; ip?: string | null; deviceId?: string | null }): AdminLeadListItem {
+  const id = `L-${2001 + receivedLeads.length}`;
+  const digits = phone.replace(/\D/g, '');
+  const held = mockBlacklistHolds({ phone: `+${digits}`, ip, deviceId });
+  const lead: AdminLeadListItem = {
+    id, createdAt: new Date().toISOString(), status: 'NEW', source: 'LANDING', customerName: name,
+    phoneMasked: `+998 ${digits.slice(3, 5)} *** ** ${digits.slice(-2)}`, productName: MOCK_PRODUCTS[0].name, affiliateName: affiliateOfStream('h2q7vz').name,
+    operatorName: null, orderId: null, productId: MOCK_PRODUCTS[0].id, regionName: null, streamCode: 'h2q7vz', salePrice: 262_000,
+    attemptsCount: 0, operatorId: null, closedNote: null, callbackAt: null, inReview: Boolean(held), statusAt: new Date().toISOString(),
+  };
+  receivedLeads.push(lead);
+  receivedPhones.set(id, `+998 ${digits.slice(3, 5)} ${digits.slice(5, 8)} ${digits.slice(8, 10)} ${digits.slice(10, 12)}`);
+  return lead;
+}
+
 /** Admin amallari (qayta ochish, o'tkazish) tarixiy lidlarni ham o'zgartiradi. */
 const extraState = new Map<string, Partial<AdminLeadListItem> & { history?: LeadCard['history'] }>();
 
@@ -124,6 +148,7 @@ function allLeads(): AdminLeadListItem[] {
     seen.add(order.leadId);
     rows.push(fromOrder(order));
   }
+  for (const lead of receivedLeads) rows.push({ ...lead, ...extraState.get(lead.id) });
   rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   // Taklif `queuePosition`: navbat tartibi — eng yangi lid birinchi (7-qoida), tekshiruvdagilar navbatda emas.
   const queue = rows.filter((row) => row.status === 'NEW' && !row.inReview);
@@ -164,7 +189,7 @@ const SORTS: Record<string, (a: AdminLeadListItem, b: AdminLeadListItem) => numb
 };
 
 /** Mock: lidning to'liq raqami (admin kartasi va telefon bo'yicha qidiruv uchun). */
-const mockFullPhone = (id: string) => `+998 90 ${id.slice(2, 5)} ${id.slice(-2)} ${seeded(id, 10, 99)}`;
+const mockFullPhone = (id: string) => receivedPhones.get(id) ?? `+998 90 ${id.slice(2, 5)} ${id.slice(-2)} ${seeded(id, 10, 99)}`;
 
 /** Nazoratchi yozuvlari (FE-11): lid kartasiga shu lid qo'ng'iroqlari (`attempts[].call`) qo'shiladi. */
 export const mockAdminLeadCard = (id: string, admin: boolean) => leadCard(id, admin);
@@ -236,6 +261,8 @@ const reopenedLeads = new Map<string, { at: string; by: string; reason: string }
 onMockOrdersReset(() => {
   extraState.clear();
   reopenedLeads.clear();
+  receivedLeads.length = 0;
+  receivedPhones.clear();
 });
 
 /** Suhbat bo'lgan natijalar — yozuv bor (javob bermadi, band, o'chiq — yozuvsiz). */
