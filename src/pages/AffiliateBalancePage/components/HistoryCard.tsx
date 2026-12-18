@@ -15,10 +15,12 @@ export type HistoryTab = 'movements' | 'withdrawals';
  * «Tarix» (sotuvchi-balans, sotuvchi-yechish-tarixi): ikki tab — «Balans harakatlari» va «Pul yechish so‘rovlari»,
  * yonida soni. Tab URL da (`?tab=`), «Hamma so‘rovlar» va toastdagi «So‘rovni ko‘rish» shu yerga olib keladi.
  */
-export function HistoryCard({ tab, onTab, withdrawals, withdrawalsPage, onWithdrawalsPage, phone, now, taxPercent, twoApprovalAbove, minAmount, available, delivered, confirmed, onWithdraw }: {
+export function HistoryCard({ tab, onTab, withdrawals, highlightWithdrawal, withdrawalsPage, onWithdrawalsPage, phone, now, taxPercent, twoApprovalAbove, minAmount, available, delivered, confirmed, onWithdraw }: {
   tab: HistoryTab;
   onTab: (tab: HistoryTab) => void;
   withdrawals: { data: WithdrawalPage | undefined; isError: boolean; error: unknown; refetch: () => unknown };
+  /** Bildirishnomadan ochilgan so'rov (`?withdrawal=`) — ro'yxatda ajratiladi. */
+  highlightWithdrawal: string | null;
   withdrawalsPage: number;
   onWithdrawalsPage: (page: number) => void;
   phone: boolean;
@@ -102,6 +104,7 @@ export function HistoryCard({ tab, onTab, withdrawals, withdrawalsPage, onWithdr
         ) : (
           <WithdrawalsTab
             query={withdrawals}
+            highlightId={highlightWithdrawal}
             page={withdrawalsPage}
             onPage={onWithdrawalsPage}
             phone={phone}
