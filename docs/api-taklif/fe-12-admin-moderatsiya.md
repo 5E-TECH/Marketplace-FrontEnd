@@ -157,7 +157,10 @@ Kategoriya javobiga (`CategoryTreeDto`) va `POST/PATCH /admin/categories` ga uch
 
 - Moderatsiyadagi «Kreativ» va «Landing» tablari, «Kreativ pleyer», kreativni rad etish — karta olib tashlagan.
 - «Narx» tabi mazmuni va narx kalkulyatori — FE-13. Mahsulot qo‘shish/tahrirlash formasi — FE-25.
-- «Upsell juftligi» — FE-29 (M2). Skript versiyalari, ruscha skript, landing e’lon qilish oqimi — kartada yo‘q.
+- Skript versiyalari, ruscha skript, landing e’lon qilish oqimi — kartada yo‘q.
+- «Upsell juftligi» (Offer tabi) — FE-29 da qurildi: `PUT /admin/products/{id}/upsell-pair {productId}` (olib tashlash —
+  `productId: null`, tasdiq bilan), joriy juftlik — `ProductDto.upsellProductId`, operator bonusi — `GET /admin/operator-bonus`.
+  Batafsil — `fe-29-kop-tovarli-buyurtma.md`, 0-bo‘lim.
 - Sukut shablon tanlovi («Standart»/«Video») — 12-savol qarori kutilmoqda.
 - Kategoriyalar: «sayt: [sayt domeni — EQ-05]/katalog/…» qatori (domen qarori kutilmoqda), rejalashtirilgan
   «Kuchga kirish» sanasi (backendda versiya yo‘q). Global sukut qatoridagi ⚙ — «Sozlamalar» sahifasiga olib boradi

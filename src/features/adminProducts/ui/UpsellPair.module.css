@@ -1,0 +1,70 @@
+/* admin-offer «Upsell juftligi»: blok (tanlanmagan / tanlangandan keyin) va «mahsulot tanlash» oynasi (holatlar, Ph4). */
+
+/* Tanlanmagan: kulrang doira ichida belgi, sarlavha va izoh; ostida «Juftlik qo'shish» (to'liq kenglik). */
+.empty { display: flex; align-items: flex-start; gap: 12px; }
+.emptyIcon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: none; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); }
+.emptyIcon > svg { width: 20px; height: 20px; }
+.emptyTitle { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
+.emptyText { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.addButton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; margin: 0; padding: 0 14px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 10px; background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.addButton > svg { width: 16px; height: 16px; flex: none; }
+
+/* Tanlangandan keyin: rasm 44, nom va turi, o'ngda tahrirlash va olib tashlash (36). */
+.pair { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.thumb { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: none; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-sunken); color: var(--color-text-secondary); overflow: hidden; }
+.thumb > svg { width: 18px; height: 18px; }
+.thumb > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pairText { display: flex; flex-direction: column; min-width: 0; }
+.pairName { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--color-text); overflow-wrap: anywhere; }
+.pairKind { font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.pairActions { display: flex; gap: 4px; margin-left: auto; flex: none; }
+.iconButton { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex: none; margin: 0; padding: 0; box-sizing: border-box; border: 0; border-radius: 10px; background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.iconButton > svg { width: 18px; height: 18px; }
+.iconButton:hover { background: var(--color-sunken); color: var(--color-text); }
+
+/* Juftlik hozir taklif qilinmaydi (qoldiq 0, narx yo'q, sotuvda emas) — sababi bilan. */
+.warn { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--color-warning-soft); color: var(--color-text); font-size: 13px; line-height: 18px; }
+.warn > svg { width: 16px; height: 16px; flex: none; margin-top: 1px; color: var(--color-warning); }
+
+.state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.skeleton { display: flex; align-items: center; gap: 12px; }
+.skeleton > span { display: block; height: 44px; border-radius: 10px; background: var(--color-sunken); }
+.skeleton > span:first-child { width: 44px; flex: none; }
+.skeleton > span:last-child { flex: 1 1 auto; height: 20px; border-radius: 6px; }
+.textButton { display: inline-flex; align-items: center; gap: 6px; height: 32px; margin: 0; padding: 0 6px; border: 0; background: transparent; color: var(--color-action); font-family: inherit; font-size: 13px; line-height: 18px; font-weight: 600; cursor: pointer; }
+.textButton > svg { width: 16px; height: 16px; }
+
+/* Oyna: «Turi» segmenti (bitta tur — boshqa tovar), mahsulot tanlovi, qatorlar, izoh. */
+.label { display: block; margin: 0 0 6px; font-size: 13px; line-height: 18px; font-weight: 600; }
+.segment { display: inline-flex; align-items: center; gap: 2px; height: 44px; padding: 3px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-sunken); }
+.segment > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; margin: 0; padding: 0 14px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 9px; background: var(--color-surface); box-shadow: 0 1px 2px rgba(16, 23, 51, 0.06); color: var(--color-text); font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; cursor: default; }
+.hint { margin: 6px 0 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.rows { margin: 0; display: flex; flex-direction: column; }
+.rows > div { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--color-border); }
+.rows > div:last-child { border-bottom: 0; }
+.rows dt { flex: 0 0 auto; max-width: 50%; font-size: 14px; line-height: 21px; color: var(--color-text-secondary); }
+.rows dd { margin: 0; display: flex; flex-direction: column; align-items: flex-end; font-size: 14px; line-height: 21px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.sub { display: block; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--color-text-secondary); }
+.note { margin: 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+.dialogText { margin: 0; font-size: 14px; line-height: 21px; }
+
+/* Saqlanmadi — oyna yopilmaydi, backend xabari bilan (holatlar «Haq saqlanmadi» namunasi). */
+.alert { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; box-sizing: border-box; border-radius: 12px; background: var(--color-danger-soft); }
+.alert > svg { width: 20px; height: 20px; flex: none; margin-top: 1px; color: var(--color-danger); }
+.alert p { margin: 0; font-size: 14px; line-height: 21px; color: var(--color-text); }
+.alert p.alertTitle { font-weight: 700; line-height: 20px; color: var(--color-danger); }
+.alert p + p { margin-top: 2px; }
+.alert .textButton { height: 28px; margin-top: 4px; padding: 0; }
+
+/* Planshet va telefon (admin-offer.planshet, .mobil): tugma 44. */
+@container content (max-width: 919.98px) {
+  .addButton { height: 44px; padding: 0 18px; border-radius: 12px; font-size: 14px; line-height: 20px; }
+  .iconButton { width: 44px; height: 44px; border-radius: 12px; }
+}
+
+/* Telefon (holatlar Ph4): oyna — pastdan varaq, «Turi» radio qatorlarda. */
+@media (max-width: 767.98px) {
+  .segment { display: flex; flex-direction: column; align-items: stretch; height: auto; padding: 0; border: 0; background: none; }
+  .segment > button { justify-content: flex-start; gap: 10px; height: 44px; padding: 0; border: 0; background: none; box-shadow: none; font-size: 15px; font-weight: 400; }
+  .segment > button::before { content: ''; width: 20px; height: 20px; flex: none; box-sizing: border-box; border: 1.5px solid var(--color-action); border-radius: 999px; background: var(--color-action); box-shadow: inset 0 0 0 3.5px var(--color-surface); }
+}

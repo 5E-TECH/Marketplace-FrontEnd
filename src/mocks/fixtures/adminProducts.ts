@@ -106,13 +106,18 @@ function base(id: string, name: string, slug: string): Omit<MockAdminProduct, 's
     createdAt: daysAgo(30), updatedAt: daysAgo(1), shop: MOCK_SHOP, subtitle: null, submittedAt: null, statusChangedAt: null,
     blockReason: null, statusChangedBy: null, createdByName: 'Nodira Karimova', createdByRole: 'ADMIN', expiryTracked: false, certificate: null, deliveryMode: 'PARTIAL', deliveryModeSource: 'GLOBAL', fixedMaxSalePrice: null,
     marketSource: null, marketCheckedAt: null, priceQueuedAt: null,
-    stock: null, results: null, hasVideo: false,
+    stock: null, results: null, hasVideo: false, upsellProductId: null,
   };
 }
 
 const SLUGS: Record<string, string> = {
   '501': 'simsiz-quloqchinlar', '502': 'oshxona-tarozisi', '503': 'elektr-choynak', '504': 'bolalar-termos-shishasi', '505': 'aqlli-soat',
 };
+/**
+ * BE-45 upsell juftliklari (admin-offer): quloqchin → oshxona tarozisi (dizayn namunasi), tarozi → elektr choynak.
+ * Operator mocki (`handlers/operator.ts`) juftlikni shu yerdan o'qiydi — admin o'zgartirsa, operator ekrani ham.
+ */
+const UPSELL_PAIRS: Record<string, string> = { '501': '502', '502': '503' };
 const DIMENSIONS: Record<string, [number, number, number]> = {
   '501': [120, 80, 50], '502': [240, 200, 40], '503': [230, 170, 250], '504': [90, 90, 230], '505': [110, 90, 60],
 };
@@ -135,6 +140,7 @@ function fromOffer(offer: MockOffer, onSaleDays: number): MockAdminProduct {
       refused: results.refused, inTransit: Math.max(0, results.confirmed - results.delivered - results.refused), revenue: results.revenue,
     },
     hasVideo: offer.hasVideo,
+    upsellProductId: UPSELL_PAIRS[offer.productId] ?? null,
   };
 }
 

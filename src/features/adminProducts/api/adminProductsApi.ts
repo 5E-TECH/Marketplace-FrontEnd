@@ -1,4 +1,5 @@
 import axios from 'axios';
+import type { components } from '../../../generated/api-types';
 import { unwrapApiData } from '../../../shared/api/apiResponse';
 import { httpClient } from '../../../shared/api/httpClient';
 import { readDto, readDtoList } from '../../../shared/api/readDto';
@@ -6,6 +7,8 @@ import { REQUEST_TIMEOUT } from '../../../shared/api/requestOptions';
 import { asRecord, readItems, readText } from '../../../shared/api/responseFields';
 import type { AdminProduct, AdminProductListItem, AdminProductsPage, Creative, CreativeType, CreativeUploadPolicy, DeliveryMode, MarketCheckResult, ModerationSummary, OfferContent, PriceDecision, PriceQueueItem, ProductAuditEntry, ProductListField, ProductListTab, ProductPricing } from '../model/adminProductTypes';
 import type { ProductBody } from '../model/productForm';
+
+type Schemas = components['schemas'];
 
 /**
  * Admin: mahsulotlar, moderatsiya va offer sozlash (FE-12). BE-07/BE-09/BE-11 dagi endpointlar va
@@ -29,6 +32,7 @@ function readProduct(value: unknown): AdminProductListItem {
     id: String(raw.id),
     shopId: String(raw.shopId),
     categoryId: idOrNull(record.categoryId),
+    upsellProductId: idOrNull(record.upsellProductId),
     description: textOrNull(record.description),
     imageUrl: textOrNull(record.imageUrl),
     oldPrice: typeof record.oldPrice === 'number' ? record.oldPrice : null,
@@ -197,6 +201,38 @@ export async function uploadProductCertificate({ id, file, note }: { id: string;
 export async function deleteProductCertificate(id: string): Promise<AdminProduct> {
   const { data } = await httpClient.delete<unknown>(`/admin/products/${encodeURIComponent(id)}/certificate`);
   return readProduct(data);
+}
+
+/**
+ * BE-45 upsell juftligi (admin-offer): `productId` — operator taklif qiladigan mahsulot, `null` — olib tashlash.
+ * O'zi bilan — 400, arxivdagi / rad etilgan / CPA o'chirilgan — 409, topilmasa — 404 (xabar oynada ko'rsatiladi).
+ */
+export async function setUpsellPair({ id, productId }: { id: string; productId: string | null }): Promise<AdminProduct> {
+  const body: Schemas['SetUpsellPairDto'] = { productId };
+  const { data } = await httpClient.put<unknown>(`/admin/products/${encodeURIComponent(id)}/upsell-pair`, body, { timeout: REQUEST_TIMEOUT.action });
+  return readProduct(data);
+}
+
+/**
+ * Juftlik oynasidagi tanlov: sotuvdagi (faol, to'xtatilmagan) CPA mahsulotlari — boshqalarini backend juftlik qilmaydi
+ * (409) yoki operator taklif qilmaydi. Hammasi, 100 tadan sahifalab; qidiruv ro'yxat ichida. Ehtiyot chegarasi — 50 sahifa.
+ */
+export async function getUpsellCandidates(signal?: AbortSignal): Promise<AdminProductListItem[]> {
+  const items: AdminProductListItem[] = [];
+  for (let page = 1; page <= 50; page += 1) {
+    const result = await getAdminProducts({ tab: 'ACTIVE', search: '', page, limit: ALL_PAGE, cpaEnabled: true }, signal);
+    items.push(...result.items);
+    if (!result.items.length || items.length >= result.total) break;
+  }
+  return items;
+}
+
+export type OperatorBonusSettings = Schemas['OperatorBonusSettingsDto'];
+
+/** BE-45 TC6: operatorning upsell bonusi — superadmin sozlamasi (o'qish ADMIN va SUPERADMIN ga ochiq); 0 — hisoblanmaydi. */
+export async function getOperatorBonusSettings(signal?: AbortSignal): Promise<OperatorBonusSettings> {
+  const { data } = await httpClient.get<unknown>('/admin/operator-bonus', { signal });
+  return readDto<OperatorBonusSettings>(data, ['upsellBonus']);
 }
 
 /** Taklif §10: arxivlash — `ARCHIVED`; qoldig'i yoki ochiq buyurtmasi bor, sotuvdagi mahsulot — 409 (avval to'xtatiladi). */
