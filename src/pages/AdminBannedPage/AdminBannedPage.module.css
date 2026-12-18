@@ -131,6 +131,8 @@
   .table [data-col='added'] { display: none; }
   .table { min-width: 680px; }
   .table[data-size='rules'] { min-width: 640px; }
+  .table[data-size='banned'] th:nth-child(2) { width: 38%; }
+  .table[data-size='banned'] th:nth-child(3) { width: auto; }
 }
 
 /* ── Inline tahrir qatori (holatlar 2.1) ── */
