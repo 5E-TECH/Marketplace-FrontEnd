@@ -83,7 +83,7 @@ export function BlockDialog({ user, onClose }: { user: UserAccount; onClose: () 
       <div className={styles.consequences}>
         <ul>
           <li><LogOut aria-hidden /><span>{rich(t('staff.block.session'), { strong: <strong>{t('staff.block.sessionStrong')}</strong> })}</span></li>
-          {operator ? <li><PhoneCall aria-hidden /><span>{t('staff.block.softphone')}</span></li> : null}
+          {operator ? <li><PhoneCall aria-hidden /><span>{t('staff.block.callPhone')}</span></li> : null}
           {seller ? <li><CirclePause aria-hidden /><span>{t('staff.block.pages')}</span></li> : null}
           {live ? (
             <li>

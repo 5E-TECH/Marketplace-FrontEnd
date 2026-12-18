@@ -3,10 +3,13 @@ import {
   advanceMockCall,
   checkMockCallResult,
   configureMockTelephony,
+  deleteMockOperatorPhone,
   getMockCall,
   hangupMockCall,
   mockCallEnabled,
+  mockOperatorPhone,
   resetMockTelephony,
+  setMockOperatorPhone,
   startMockCall,
 } from './telephony';
 
@@ -22,7 +25,7 @@ describe('mock telefoniya (BE-15 call.service bilan bir xil qoidalar)', () => {
 
   it('provayder ulanmagan — 503, callEnabled false', () => {
     configureMockTelephony({ configured: false });
-    expect(mockCallEnabled()).toBe(false);
+    expect(mockCallEnabled('U-0003')).toBe(false);
     expect(startMockCall(lead)).toMatchObject({ status: 503, errorCode: 'TELEPHONY_NOT_CONFIGURED' });
   });
 
@@ -76,7 +79,23 @@ describe('mock telefoniya (BE-15 call.service bilan bir xil qoidalar)', () => {
   it('provayder boshlamadi — 502; telefon biriktirilmagan — 409', () => {
     configureMockTelephony({ scenario: 'START_FAILED' });
     expect(startMockCall(lead)).toMatchObject({ status: 502, errorCode: 'TELEPHONY_FAILED' });
-    configureMockTelephony({ scenario: 'ANSWERED', phone: null });
+    configureMockTelephony({ scenario: 'ANSWERED' });
+    expect(deleteMockOperatorPhone('U-0003')).toBe(true);
+    expect(mockCallEnabled('U-0003')).toBe(false);
     expect(startMockCall(lead)).toMatchObject({ status: 409, errorCode: 'OPERATOR_PHONE_MISSING' });
+  });
+
+  it('FE-105: telefon har operatorniki — biriktirilsa callEnabled, mobil — ko‘prik kanali; bitta raqam — bitta operator', () => {
+    expect(mockOperatorPhone('U-1055')).toBeNull();
+    expect(mockCallEnabled('U-1055')).toBe(false);
+    expect(setMockOperatorPhone('U-1055', 'EXTENSION', '1003', 'U-0001')).toBeNull();
+    expect(setMockOperatorPhone('U-1055', 'MOBILE', '+998901112233', 'U-0001')).toMatchObject({ operatorId: 'U-1055', kind: 'MOBILE', updatedBy: 'U-0001' });
+    expect(mockCallEnabled('U-1055')).toBe(true);
+    const started = startMockCall({ ...lead, leadId: 'L-1290', operatorId: 'U-1055' });
+    if ('errorCode' in started) throw new Error(started.message);
+    expect(started.channel).toBe('APP_BRIDGE');
+    expect(startMockCall(lead)).toMatchObject({ channel: 'OFFICE' });
+    // O'z raqamini qayta saqlash — band emas.
+    expect(setMockOperatorPhone('U-0003', 'EXTENSION', '1003', 'U-0001')).toMatchObject({ value: '1003' });
   });
 });

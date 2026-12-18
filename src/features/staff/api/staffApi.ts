@@ -184,9 +184,8 @@ export async function createStaff(input: CreateStaffInput): Promise<CreateStaffR
     {
       name: `${firstName} ${lastName}`.trim(), phone: input.phone, role: input.role, firstName, lastName,
       teamId: input.role === 'OPERATOR_LEAD' && input.teamId ? input.teamId : undefined,
-      workspace: input.role === 'OPERATOR_LEAD' && input.workspace ? input.workspace : undefined,
     },
-    ['firstName', 'lastName', 'teamId', 'workspace'],
+    ['firstName', 'lastName', 'teamId'],
   );
   const { temporaryPassword, smsSent, ...user } = asRecord(unwrapApiData(data));
   return {

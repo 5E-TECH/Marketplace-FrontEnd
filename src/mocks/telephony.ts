@@ -22,8 +22,6 @@ export type MockCallScenario = 'ANSWERED' | 'NO_ANSWER' | 'BUSY' | 'UNREACHABLE'
 export interface MockTelephonyConfig {
   /** Provayder ulangan (`TELEPHONY_API_URL`): yo'q bo'lsa `callEnabled: false`, qo'ng'iroq — 503. */
   configured: boolean;
-  /** Operatorga biriktirilgan telefon (admin): EXTENSION — softfon yoki stol telefoni, MOBILE — ko'prik; null — yo'q. */
-  phone: 'EXTENSION' | 'MOBILE' | null;
   /** Taklif: brauzer softfoni beriladi (`GET /operator/softphone`); false — faqat stol telefoni. */
   softphone: boolean;
   scenario: MockCallScenario;
@@ -44,7 +42,6 @@ export interface MockTelephonyConfig {
 
 const DEFAULTS: MockTelephonyConfig = {
   configured: false,
-  phone: 'EXTENSION',
   softphone: true,
   scenario: 'ANSWERED',
   auto: true,
@@ -99,6 +96,49 @@ let config: MockTelephonyConfig = { ...DEFAULTS };
 let rows: MockCallRow[] = [];
 let sequence = 0;
 
+/**
+ * Operatorga biriktirilgan telefon (BE-15 `lead.operator_phone`; admin `PUT|DELETE /admin/operators/{id}/phone`):
+ * EXTENSION — ichki raqam (softfon yoki stol telefoni, ofis), MOBILE — mobil (ko'prik). Bitta raqam — bitta operator.
+ */
+export interface MockOperatorPhone {
+  operatorId: string;
+  kind: 'EXTENSION' | 'MOBILE';
+  value: string;
+  updatedBy: string;
+  updatedAt: string;
+}
+
+/** Namuna: ish joyidagi operator (U-0003) — 1003 (brauzer softfoni shu raqam bilan); jamoa — ichki raqamlar, Temur K. —
+ * mobil (masofadan); hali kirmagan Marjona I. va Ravshan T. — telefonsiz («Qo‘ng‘iroq» chiqmaydi). */
+const SEED_PHONES: ReadonlyArray<readonly [operatorId: string, kind: MockOperatorPhone['kind'], value: string]> = [
+  ['U-0003', 'EXTENSION', '1003'],
+  ['U-1053', 'EXTENSION', '1053'],
+  ['U-1054', 'EXTENSION', '1054'],
+  ['U-1057', 'EXTENSION', '1057'],
+  ['U-1058', 'EXTENSION', '1058'],
+  ['U-1059', 'EXTENSION', '1059'],
+  ['U-1060', 'EXTENSION', '1060'],
+  ['U-1061', 'EXTENSION', '1061'],
+  ['U-1062', 'MOBILE', '+998901231062'],
+  ['U-1066', 'EXTENSION', '1066'],
+  ['U-1078', 'EXTENSION', '1078'],
+];
+const SEED_AT = '2026-11-20T05:00:00.000Z';
+const seedPhones = () => new Map(SEED_PHONES.map(([operatorId, kind, value]) => [operatorId, { operatorId, kind, value, updatedBy: 'U-0001', updatedAt: SEED_AT }]));
+let phones: Map<string, MockOperatorPhone> = seedPhones();
+
+export const mockOperatorPhone = (operatorId: string): MockOperatorPhone | null => phones.get(operatorId) ?? null;
+
+/** Backend `setPhone`: raqam boshqa operatorda bo'lsa — `null` (409, `uq_lead_operator_phone_value`). */
+export function setMockOperatorPhone(operatorId: string, kind: MockOperatorPhone['kind'], value: string, actorId: string): MockOperatorPhone | null {
+  if ([...phones.values()].some((phone) => phone.value === value && phone.operatorId !== operatorId)) return null;
+  const phone = { operatorId, kind, value, updatedBy: actorId, updatedAt: new Date().toISOString() };
+  phones.set(operatorId, phone);
+  return phone;
+}
+
+export const deleteMockOperatorPhone = (operatorId: string): boolean => phones.delete(operatorId);
+
 export function configureMockTelephony(patch: Partial<MockTelephonyConfig>): void {
   config = { ...config, ...patch };
 }
@@ -109,10 +149,11 @@ export function resetMockTelephony(): void {
   config = { ...DEFAULTS };
   rows = [];
   sequence = 0;
+  phones = seedPhones();
 }
 
-/** `GET /operator/state.callEnabled`: provayder ulangan va operatorga telefon biriktirilgan. */
-export const mockCallEnabled = () => config.configured && config.phone !== null;
+/** `GET /operator/state.callEnabled` (backend `enabledFor`): provayder ulangan va shu operatorga telefon biriktirilgan. */
+export const mockCallEnabled = (operatorId: string) => config.configured && phones.has(operatorId);
 
 const iso = (at: number | null) => (at === null ? null : new Date(at).toISOString());
 
@@ -190,7 +231,8 @@ export function startMockCall(input: { leadId: string; operatorId: string; opera
   if (rows.some((row) => row.leadId === input.leadId && row.operatorId !== input.operatorId && active(row))) {
     return { status: 409, errorCode: 'CALL_ACTIVE', message: 'Bu mijoz bilan hozir boshqa operator gaplashmoqda' };
   }
-  if (!config.phone) {
+  const phone = phones.get(input.operatorId);
+  if (!phone) {
     return { status: 409, errorCode: 'OPERATOR_PHONE_MISSING', message: 'Sizga telefon biriktirilmagan — admin ichki raqam yoki mobil raqam kiritadi' };
   }
   if (rows.some((row) => row.operatorId === input.operatorId && active(row))) {
@@ -203,7 +245,7 @@ export function startMockCall(input: { leadId: string; operatorId: string; opera
   const row: MockCallRow = {
     ...input,
     id: String(90_000 + sequence),
-    channel: config.phone === 'MOBILE' ? 'APP_BRIDGE' : 'OFFICE',
+    channel: phone.kind === 'MOBILE' ? 'APP_BRIDGE' : 'OFFICE',
     scenario: config.scenario,
     requestedAt: Date.now(),
     status: 'REQUESTED',
@@ -263,7 +305,7 @@ export function checkMockCallResult(leadId: string, operatorId: string, outcome:
     calls.forEach((row) => { row.attemptId = attemptId; });
     return shown ? mockAttemptCall(shown.id) : null;
   };
-  if (!MOCK_SERVER_OUTCOMES.includes(outcome) || !mockCallEnabled()) return { error: null, link };
+  if (!MOCK_SERVER_OUTCOMES.includes(outcome) || !mockCallEnabled(operatorId)) return { error: null, link };
   if (calls.some((row) => row.endedAt === null)) return { error: { status: 409, errorCode: 'CALL_ACTIVE', message: 'Qo‘ng‘iroq hali tugamagan' }, link };
   const [latest] = reached;
   if (!latest) {
