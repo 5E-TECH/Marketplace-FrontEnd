@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { db } from '../../src/mocks/db';
 import { updateMockOperatorLead } from '../../src/mocks/handlers/operator';
-import { advanceMockCall, configureMockTelephony, hangupMockCall, startMockCall } from '../../src/mocks/telephony';
+import { advanceMockCall, configureMockTelephony, hangupMockCall, setMockOperatorPhone, startMockCall } from '../../src/mocks/telephony';
 import { openStaffLogin } from './support/auth';
 import { installMockApi } from './support/mockApi';
 
@@ -267,7 +267,8 @@ test('TC4: operator o‘z yozuvini tinglaydi — lid kartasida va «Bugungi urin
 });
 
 test('TEL-7: boshqa operatorning yozuvi operatorga ochilmaydi — kartada ▶ yo‘q, API 403, rad auditda', async ({ page }) => {
-  // Feruza Y. (boshqa operator) qo‘ng‘irog‘i: mijoz javob bergan, yozuv tayyor.
+  // Feruza Y. (boshqa operator) qo‘ng‘irog‘i: mijoz javob bergan, yozuv tayyor. Telefon har operatorniki (FE-105).
+  setMockOperatorPhone('U-0042', 'EXTENSION', '1042', 'U-0007');
   const other = startMockCall({ leadId: 'L-1275', operatorId: 'U-0042', operatorName: 'Feruza Y.', customerName: 'Sarvar' });
   if (!('id' in other)) throw new Error(other.message);
   advanceMockCall('CONNECTED');

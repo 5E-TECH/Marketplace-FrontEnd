@@ -34,6 +34,7 @@ import type { LeadItem, LeadUpsellOffer } from '../../features/operator/model/op
 import type { PayoutCard, PayoutCardInfo, PayoutCardSession, SellerBalance, Withdrawal, WithdrawalPage } from '../../features/sellerFinance/model/sellerFinanceTypes';
 import type { AppNotification, NotificationsPage } from '../../features/notifications/model/notificationTypes';
 import type { GradeInput, ReturnInspection } from '../../features/returns/model/returnTypes';
+import type { OperatorPhone, OperatorPhoneInput } from '../../features/staff/model/operatorPhone';
 
 type Schemas = components['schemas'];
 
@@ -166,6 +167,11 @@ type _NotificationsPage = Check<ExpectNoDrift<NotificationsPage, Schemas['Notifi
 type _GradeReturn = Check<ExpectNoDrift<GradeInput, Schemas['GradeReturnDto'], 'orderId'>>;
 // prettier-ignore
 type _ReturnInspection = Check<ExpectNoDrift<ReturnInspection, Schemas['ReturnInspectionDto'], ReturnInspectionProposed>>;
+// FE-105: operator telefoni (`GET|PUT /admin/operators/{id}/phone`); so'rov tanasida `id` — yo'l parametri.
+// prettier-ignore
+type _OperatorPhone = Check<ExpectNoDrift<OperatorPhone, Schemas['OperatorPhoneDto']>>;
+// prettier-ignore
+type _OperatorPhoneInput = Check<ExpectNoDrift<OperatorPhoneInput, Schemas['SetOperatorPhoneDto']>>;
 
 /**
  * FE-14 taklifi (docs/api-taklif/fe-14-sozlamalar.md): narx sozlamasini kelajak vaqtga saqlash (`effectiveFrom`, §1);
@@ -221,4 +227,6 @@ export type ContractGuarded = [
   _NotificationsPage,
   _GradeReturn,
   _ReturnInspection,
+  _OperatorPhone,
+  _OperatorPhoneInput,
 ];

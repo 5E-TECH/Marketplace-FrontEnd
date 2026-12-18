@@ -79,8 +79,8 @@
 .blockedCell { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .linkButton { display: inline-flex; align-items: center; height: 20px; margin: 0; padding: 0; border: 0; background: transparent; color: var(--color-action); font-family: inherit; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .linkButton:hover { text-decoration: underline; }
-.softphoneStack { display: flex; flex-direction: column; gap: 2px; }
-.softphone { display: flex; align-items: center; gap: 10px; }
+.phoneStack { display: flex; flex-direction: column; gap: 2px; }
+.phoneLine { display: flex; align-items: center; gap: 10px; }
 .account { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; box-sizing: border-box; border-radius: 999px; background: var(--color-sunken); color: var(--color-text); font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .stack { display: flex; flex-direction: column; }
 .main { font-size: 14px; line-height: 20px; font-weight: 500; }

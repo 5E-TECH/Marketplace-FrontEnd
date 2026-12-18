@@ -2,22 +2,21 @@ import { Dropdown } from 'antd';
 import { Ban, Ellipsis, Headset, KeyRound, ShieldCheck, UserRound, UsersRound } from 'lucide-react';
 import { useState } from 'react';
 import { presenceParts, statsText } from '../../../features/staff/lib/operatorFormat';
-import type { Softphone } from '../../../features/staff/model/operatorTypes';
+import { phonePlace, phoneText } from '../../../features/staff/model/operatorPhone';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { Badge } from '../../../shared/ui/Badge/Badge';
 import rowMenu from '../../../shared/ui/RowMenu/RowMenu.module.css';
 import type { OperatorRow, Presence } from '../model/operatorTeam';
 import styles from './OperatorsTab.module.css';
 
-export type OperatorAction = 'softphone' | 'team' | 'card' | 'password' | 'block' | 'unblock';
+export type OperatorAction = 'phone' | 'team' | 'card' | 'password' | 'block' | 'unblock';
 
-/** Nuqta + so'z (Onlayn, Tanaffus, Oflayn; Ro‘yxatda, Ulanmagan, O‘chirilgan). */
+/** Nuqta + so'z (Onlayn, Tanaffus, Oflayn; ichki raqam, mobil, Biriktirilmagan). */
 export function Dot({ tone, children }: { tone: 'success' | 'warning' | 'muted' | 'danger'; children: string }) {
   return <span className={styles.dot} data-tone={tone}>{children}</span>;
 }
 
 const PRESENCE_TONE: Record<Exclude<Presence, 'BLOCKED'>, 'success' | 'warning' | 'muted'> = { ONLINE: 'success', BREAK: 'warning', OFFLINE: 'muted' };
-const SOFTPHONE_TONE: Record<Softphone['status'], 'success' | 'muted' | 'danger'> = { REGISTERED: 'success', UNREGISTERED: 'muted', DISABLED: 'danger' };
 
 /** «Hozir»: holat va qachondan; bloklangan — belgi va «Blokdan chiqarish». `split` — planshetda ikki qator. */
 export function PresenceCell({ row, split = false, onUnblock }: { row: OperatorRow; split?: boolean; onUnblock?: () => void }) {
@@ -41,31 +40,36 @@ export function PresenceCell({ row, split = false, onUnblock }: { row: OperatorR
   );
 }
 
-export function SoftphoneCell({ row, withWorkspace = false }: { row: OperatorRow; withWorkspace?: boolean }) {
+/**
+ * «Telefon» (dizayndagi «Softfon hisobi» ustuni o'rnida, BE-15): raqam chipi va tur; biriktirilmagan — qizil nuqta
+ * («Qo‘ng‘iroq» tugmasi chiqmaydi). `withPlace` — planshetda ish joyi shu ustun ostida.
+ */
+export function PhoneCell({ row, withPlace = false }: { row: OperatorRow; withPlace?: boolean }) {
   const { t } = useTranslation();
-  const phone = row.softphone;
-  if (!phone) return <span className={styles.muted}>—</span>;
+  const { phone } = row;
+  if (phone === undefined) return <span className={styles.muted}>—</span>;
+  if (phone === null) return <Dot tone="danger">{t('oph.none')}</Dot>;
   return (
-    <span className={styles.softphoneStack}>
-      <span className={styles.softphone}>
-        <span className={styles.account}>{phone.account}</span>
-        <Dot tone={SOFTPHONE_TONE[phone.status]}>{t(`staff.ops.sp.${phone.status}`)}</Dot>
+    <span className={styles.phoneStack}>
+      <span className={styles.phoneLine}>
+        <span className={styles.account}>{phoneText(phone)}</span>
+        <Dot tone="success">{t(`oph.kindLower.${phone.kind}`)}</Dot>
       </span>
-      {withWorkspace ? <span className={styles.sub}>{row.user.isBlocked ? '—' : t(`staff.ops.ws.${phone.workspace}`)}</span> : null}
+      {withPlace ? <span className={styles.sub}>{row.user.isBlocked ? '—' : t(`oph.place.${phonePlace(phone.kind)}`)}</span> : null}
     </span>
   );
 }
 
-export function WorkspaceCell({ row }: { row: OperatorRow }) {
+/** «Ish joyi»: telefon turidan — ofis (ichki raqam: SIP telefon yoki softfon) yoki masofadan (mobil). */
+export function PlaceCell({ row }: { row: OperatorRow }) {
   const { t } = useTranslation();
-  const phone = row.softphone;
+  const { phone } = row;
   if (!phone || row.user.isBlocked) return <span className={styles.muted}>—</span>;
+  const place = phonePlace(phone.kind);
   return (
     <span className={styles.stack}>
-      <span className={styles.main}>{t(`staff.ops.ws.${phone.workspace}`)}</span>
-      <span className={styles.sub}>
-        {phone.pendingWorkspace ? t('staff.ops.wsPending', { workspace: t(`staff.ops.ws.${phone.pendingWorkspace}`) }) : t(`staff.ops.wsSub.${phone.workspace}`)}
-      </span>
+      <span className={styles.main}>{t(`oph.place.${place}`)}</span>
+      <span className={styles.sub}>{t(`oph.placeSub.${place}`)}</span>
     </span>
   );
 }
@@ -82,12 +86,12 @@ export function StatsCell({ row }: { row: OperatorRow }) {
   );
 }
 
-/** Qator menyusi (admin-operatorlar-jamoasi.holatlar «Qator menyusi»): softfon, jamoa, karta, parol; bloklash — oxirida. */
+/** Qator menyusi (admin-operatorlar-jamoasi.holatlar «Qator menyusi»): telefon, jamoa, karta, parol; bloklash — oxirida. */
 export function OperatorRowMenu({ label, blocked, onAction }: { label: string; blocked: boolean; onAction: (action: OperatorAction) => void }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const items = [
-    { key: 'softphone', icon: <Headset aria-hidden />, label: t('staff.ops.menu.softphone') },
+    { key: 'phone', icon: <Headset aria-hidden />, label: t('oph.menu') },
     { key: 'team', icon: <UsersRound aria-hidden />, label: t('staff.ops.menu.team') },
     { key: 'card', icon: <UserRound aria-hidden />, label: t('staff.ops.menu.card') },
     { key: 'password', icon: <KeyRound aria-hidden />, label: t('staff.menu.password') },

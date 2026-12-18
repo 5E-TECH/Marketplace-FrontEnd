@@ -9,12 +9,12 @@ import { useMediaQuery } from '../../../shared/lib/useMediaQuery';
 import { Dialog, DialogCancel, DialogPrimary } from '../../../shared/ui/Dialog/Dialog';
 import { PhoneInput } from '../../../shared/ui/PhoneInput/PhoneInput';
 import { existingUserOf } from '../api/staffApi';
-import { useCreateStaffMutation } from '../api/staffQueries';
-import { softphoneAccountOf } from '../lib/operatorFormat';
+import { useCreateStaffMutation, useSetOperatorPhoneMutation } from '../api/staffQueries';
 import { displayName } from '../lib/staffFormat';
-import { WORKSPACES, type Workspace } from '../model/operatorTypes';
+import { phoneFormValues, phonePayload, phoneText, type PhoneFormValues } from '../model/operatorPhone';
 import { userCode } from '../model/staffRules';
-import type { Team } from '../model/staffTypes';
+import type { CreateStaffResult, Team } from '../model/staffTypes';
+import { OperatorPhoneFields } from './OperatorPhoneFields';
 import styles from './operatorDialogs.module.css';
 import ui from './staffUi.module.css';
 
@@ -30,21 +30,23 @@ interface AddOperatorDialogProps {
 }
 
 /**
- * «Operator qo‘shish» (admin-operatorlar-jamoasi.holatlar «Oynalar»): ism, familiya, telefon, jamoa, ish joyi (brauzer
- * softfoni yoki stol telefoni; mobil ilova — 2-bosqich), softfon hisobi ID dan. Backend: `POST /admin/team` rol
- * OPERATOR_LEAD; jamoa va ish joyi — taklif (fe-15 §2, §13).
+ * «Operator qo‘shish» (admin-operatorlar-jamoasi.holatlar «Oynalar»): ism, familiya, telefon, jamoa va qo'ng'iroq telefoni
+ * (dizayndagi «Ish joyi» + «Softfon hisobi» o'rnida — BE-15 turi va raqami, ixtiyoriy). Backend: `POST /admin/team` rol
+ * OPERATOR_LEAD (jamoa — taklif, fe-15 §2), keyin raqam kiritilgan bo'lsa `PUT /admin/operators/{id}/phone` (FE-105).
+ * Raqamni backend rad etsa operator baribir qo'shilgan — ogohlantirish, telefon kartada qayta biriktiriladi.
  */
 export function AddOperatorDialog({ teams, defaultTeamId, onClose, onPassword }: AddOperatorDialogProps) {
   const { t } = useTranslation();
   const { notification } = App.useApp();
   const phoneLayout = useMediaQuery('(max-width: 767.98px)');
   const create = useCreateStaffMutation();
+  const savePhone = useSetOperatorPhoneMutation();
   const formId = useId();
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
   const [teamId, setTeamId] = useState(defaultTeamId ?? teams[0]?.id ?? '');
-  const [workspace, setWorkspace] = useState<Exclude<Workspace, 'APP'>>('BROWSER');
+  const [callPhone, setCallPhone] = useState<PhoneFormValues>(() => phoneFormValues(null));
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [taken, setTaken] = useState<{ phone: string; text: string } | null>(null);
   const placement = phoneLayout ? 'top' : 'bottomRight';
@@ -55,26 +57,42 @@ export function AddOperatorDialog({ teams, defaultTeamId, onClose, onPassword }:
     phone: !phone ? t('staff.form.phoneRequired') : !isUzMobileNumber(phone) ? t('staff.form.phoneInvalid') : taken?.phone === phone ? taken.text : undefined,
   };
   const shown = (field: Field) => (touched[field] ? errors[field] : undefined);
+  const pending = create.isPending || savePhone.isPending;
 
   const submit = () => {
     setTouched({ firstName: true, lastName: true, phone: true });
-    if (errors.firstName || errors.lastName || errors.phone || create.isPending) return;
+    if (errors.firstName || errors.lastName || errors.phone || pending) return;
     const team = teams.find((item) => item.id === teamId) ?? null;
-    create.mutate({ firstName, lastName, phone: `+998${phone}`, role: 'OPERATOR_LEAD', teamId: team?.id ?? null, workspace }, {
+    const callInput = phonePayload(callPhone);
+    // Hisob ochilgach telefon alohida so'rov bilan biriktiriladi (`POST /admin/team` telefonni qabul qilmaydi).
+    const finish = async (result: CreateStaffResult) => {
+      const name = displayName(result.user);
+      const shownPassword = !result.smsSent && result.temporaryPassword;
+      let phoneLine = t('oph.add.noPhone');
+      if (callInput) {
+        try {
+          const saved = (await savePhone.mutateAsync({ id: result.user.id, ...callInput })) ?? callInput;
+          phoneLine = t('oph.add.phone', { kind: t(`oph.kindLower.${saved.kind}`), phone: phoneText(saved) });
+        } catch (failure) {
+          phoneLine = '';
+          notification.warning({ title: t('oph.add.phoneFailed', { name }), description: t('oph.add.phoneFailedText', { message: getApiErrorMessage(failure) }), placement, duration: 0 });
+        }
+      }
+      const base = shownPassword
+        ? t('oph.add.shown')
+        : team ? t('oph.add.team', { team: shortPersonName(team.supervisor.name) }) : t('oph.add.noTeam');
+      notification.success({
+        title: t('staff.ops.toast.added', { name }),
+        description: [base, phoneLine].filter(Boolean).join(' '),
+        placement,
+        duration: 5,
+      });
+      onClose();
+      if (shownPassword && result.temporaryPassword) onPassword({ name, code: result.user.code, password: result.temporaryPassword });
+    };
+    create.mutate({ firstName, lastName, phone: `+998${phone}`, role: 'OPERATOR_LEAD', teamId: team?.id ?? null }, {
       onSuccess: (result) => {
-        const name = displayName(result.user);
-        const account = softphoneAccountOf(result.user.code);
-        const shownPassword = !result.smsSent && result.temporaryPassword;
-        notification.success({
-          title: t('staff.ops.toast.added', { name }),
-          description: shownPassword
-            ? t('staff.ops.toast.addedShown', { account })
-            : team ? t('staff.ops.toast.addedTeam', { team: shortPersonName(team.supervisor.name), account }) : t('staff.ops.toast.addedNoTeam', { account }),
-          placement,
-          duration: 5,
-        });
-        onClose();
-        if (shownPassword && result.temporaryPassword) onPassword({ name, code: result.user.code, password: result.temporaryPassword });
+        void finish(result);
       },
       onError: (error) => {
         const owner = existingUserOf(error);
@@ -103,16 +121,16 @@ export function AddOperatorDialog({ teams, defaultTeamId, onClose, onPassword }:
     <Dialog
       open
       title={t('staff.ops.add')}
-      description={t('staff.ops.addDlg.sub')}
+      description={t('oph.add.sub')}
       icon={<UserPlus />}
       width={480}
-      locked={create.isPending}
+      locked={pending}
       onClose={onClose}
       testId="add-operator-dialog"
       footer={(
         <>
-          <DialogCancel onClick={onClose} disabled={create.isPending}>{t('staff.cancel')}</DialogCancel>
-          <DialogPrimary onClick={submit} saving={create.isPending} savingLabel={t('staff.form.saving')} shortcut={false} icon={<UserPlus />}>{t('staff.ops.addDlg.submit')}</DialogPrimary>
+          <DialogCancel onClick={onClose} disabled={pending}>{t('staff.cancel')}</DialogCancel>
+          <DialogPrimary onClick={submit} saving={pending} savingLabel={t('staff.form.saving')} shortcut={false} icon={<UserPlus />}>{t('staff.ops.addDlg.submit')}</DialogPrimary>
         </>
       )}
     >
@@ -138,37 +156,8 @@ export function AddOperatorDialog({ teams, defaultTeamId, onClose, onPassword }:
             <ChevronDown aria-hidden />
           </div>
         </div>
-        <fieldset className={ui.fieldset}>
-          <legend className={ui.legend}>{t('staff.ops.addDlg.workspace')}</legend>
-          <div className={ui.options}>
-            {WORKSPACES.map((value) => {
-              const disabled = value === 'APP';
-              const selected = workspace === value;
-              const id = `${formId}-ws-${value}`;
-              return (
-                <div key={value} className={ui.option} data-selected={selected || undefined} data-disabled={disabled || undefined}>
-                  <div className={ui.optionRow}>
-                    <label htmlFor={id} className={ui.optionLabel}>
-                      <span className={ui.radio}>
-                        <input type="radio" id={id} name={`${formId}-ws`} checked={selected} disabled={disabled} aria-describedby={selected ? `${id}-d` : undefined} onChange={() => { if (value !== 'APP') setWorkspace(value); }} />
-                        <span />
-                      </span>
-                      <span className={ui.optionName}>{t(value === 'SIP' ? 'staff.ops.wsChoice.SIP' : `staff.ops.ws.${value}`)}</span>
-                    </label>
-                    {disabled ? <span className={styles.stage}>{t('staff.stage.M2')}</span> : null}
-                  </div>
-                  {selected ? <p id={`${id}-d`} className={ui.optionText}>{t(`staff.ops.addDlg.wsHint.${value}`)}</p> : null}
-                </div>
-              );
-            })}
-          </div>
-        </fieldset>
-        <div className={styles.field}>
-          <div className={ui.labelRow}><label htmlFor={`${formId}-sf`}>{t('staff.ops.addDlg.softphone')}</label></div>
-          <input id={`${formId}-sf`} className={styles.input} value={t('staff.ops.addDlg.softphoneValue')} disabled aria-describedby={`${formId}-sf-hint`} />
-          <p id={`${formId}-sf-hint`} className={ui.hint}>{t('staff.ops.addDlg.softphoneHint')}</p>
-        </div>
-        <p className={styles.info}>{t('staff.ops.addDlg.footnote')}</p>
+        <OperatorPhoneFields idPrefix={formId} values={callPhone} onChange={setCallPhone} error={null} disabled={pending} optional hint={t('oph.add.hint')} />
+        <p className={styles.info}>{t('oph.add.footnote')}</p>
       </div>
     </Dialog>
   );
