@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { orderStore } from '../../src/mocks/orderStore';
 import { openStaffLogin } from './support/auth';
+import { fixClock } from './support/clock';
 import { installMockApi } from './support/mockApi';
 
 /**
@@ -8,6 +9,9 @@ import { installMockApi } from './support/mockApi';
  * manzil (Urganch → Xonqa), R-29 L-1176 bekor qilish (posilka Elchi'ga topshirilgan — kech qolgan). Nazoratchi — Rustam Q.
  */
 test.use({ viewport: { width: 1440, height: 1000 } });
+
+// Mock vaqtlari «hozirdan N soat oldin»: brauzer va mock soati Toshkent 12:00 da — tunda ham «bugun» (support/clock.ts).
+fixClock();
 
 test.beforeEach(async ({ context }) => {
   await installMockApi(context);

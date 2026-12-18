@@ -5,14 +5,19 @@ import { createMockStaff } from '../../src/mocks/fixtures/users';
 import { setMockSupervisorOperatorState } from '../../src/mocks/handlers/supervisor';
 import { addDays, tashkentDate } from '../../src/shared/lib/tashkentTime';
 import { openStaffLogin } from './support/auth';
+import { fixClock } from './support/clock';
 import { installMockApi } from './support/mockApi';
 
 /**
  * FE-21 «Operator profili» (nazoratchi-operator-profili): Dilnoza R. (U-0003) — to'ldirilgan; Temur K. (U-1062) — soxta
  * tasdiq shubhasi; Sanjar B. (U-1058) — bonus qaytarilgan; yangi operator — «Ma’lumot kam». Nazoratchi — Rustam Q.
- * Mock qo'ng'iroqlar «hozirdan 4–325 daqiqa oldin»: Toshkent 00:00–00:04 da bugungi yozuv bo'lmaydi (tinglash testi).
+ * Mock qo'ng'iroqlar «hozirdan 4–325 daqiqa oldin»: Toshkent 00:00–00:04 da bugungi yozuv bo'lmasdi (tinglash testi) —
+ * shuning uchun soat 12:00 ga qotirilgan (`fixClock`).
  */
 test.use({ viewport: { width: 1440, height: 1000 } });
+
+// Mock vaqtlari «hozirdan N soat oldin»: brauzer va mock soati Toshkent 12:00 da — tunda ham «bugun» (support/clock.ts).
+fixClock();
 
 test.beforeEach(async ({ context }) => {
   test.setTimeout(60_000);

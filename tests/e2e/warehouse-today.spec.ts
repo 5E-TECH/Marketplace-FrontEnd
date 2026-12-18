@@ -4,6 +4,7 @@ import { seedLot } from '../../src/mocks/handlers/warehouse';
 import { orderStore } from '../../src/mocks/orderStore';
 import { addDays, tashkentDate } from '../../src/shared/lib/tashkentTime';
 import { openStaffLogin } from './support/auth';
+import { fixClock } from './support/clock';
 import { installMockApi } from './support/mockApi';
 
 /**
@@ -11,6 +12,10 @@ import { installMockApi } from './support/mockApi';
  * postavkalar, saralanmagan qaytganlar (`/warehouse/returns`), optovikka qaytariladigan brak, yaroqlilik muddati va
  * qoldiq. Menyuda birinchi band; uy sahifa — «Postavka qabuli» (`/warehouse`).
  */
+
+// Mock vaqtlari «hozirdan N soat oldin»: brauzer va mock soati Toshkent 12:00 da — tunda ham «bugun» (support/clock.ts).
+fixClock();
+
 test.beforeEach(async ({ context }) => {
   await installMockApi(context);
 });
