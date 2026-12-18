@@ -21,8 +21,8 @@ interface DayExportDialogProps {
 }
 
 /**
- * «Kun eksporti — 13.01» [taklif §6]: CSV yoki PDF, kun, faylga qismlar; mijoz ismi va telefoni yo'q, fayl audit
- * jurnaliga yoziladi. Backendda endpoint yo'q (404) — oynada «hali ishga tushmagan» xabari.
+ * «Kun eksporti — 13.01» (`GET …/days/{day}/export`): CSV yoki PDF, kun, faylga qismlar; mijoz ismi va
+ * telefoni yo'q, fayl audit jurnaliga yoziladi. Endpoint 404 qaytarsa (eski backend) — oynada «hali ishga tushmagan» xabari.
  */
 export function DayExportDialog({ day: initialDay, days, onClose }: DayExportDialogProps) {
   const { t } = useTranslation();

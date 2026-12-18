@@ -1,5 +1,22 @@
 import { CircleAlert, CircleCheck, Coins, Download, EllipsisVertical, Hourglass, Info } from 'lucide-react';
-import { dayChip, fullDay, kilograms, latest, money, panelReason, shortDay, signed, transferTime } from '../../../features/financeReconciliation/lib/reconView';
+import {
+  dayTotals,
+  fullDay,
+  kilograms,
+  latest,
+  lateWarning,
+  minusFormula,
+  money,
+  moneyOrDash,
+  openDiffFormula,
+  panelKind,
+  panelReason,
+  shortDay,
+  signed,
+  transferTime,
+  waitingFormula,
+  type TotalsCells,
+} from '../../../features/financeReconciliation/lib/reconView';
 import type { CodDailyCheck, DayEntry, RemittanceDay, RemittanceItem, TariffNote } from '../../../features/financeReconciliation/model/reconciliationTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { tashkentClock, tashkentDateTime } from '../../../shared/lib/tashkentTime';
@@ -16,7 +33,7 @@ interface DayPanelProps {
   cod: CodDailyCheck | null | undefined;
   /** Qutidagi buyurtmalar: farqli (yoki hal qilingan, qisman, kutilmoqda) posilkalar. */
   problems: readonly RemittanceItem[];
-  /** Joriy sahifadagi posilkalar — o'tkazma vaqti taklifi kelmasa shulardan. */
+  /** Joriy sahifadagi posilkalar — kun `transferAt` i `null` bo'lsa o'tkazma vaqti shulardan. */
   pageItems: readonly RemittanceItem[];
   /** Kechikkan posilkalarning eng kattasi (kun). */
   lateDays: number | null;
@@ -34,30 +51,25 @@ const joinList = (items: readonly string[], locale: string) => {
 
 /**
  * Tanlangan kun (moliya-sverka №3): sarlavha (farq sababi bilan), meta, «Kun eksporti», «Ochiq farq» /
- * «Kutilmoqda» / «Keyingi o'tkazmada» qutisi, «Kun jami» (tizim, Elchi, farq) va izohlar.
+ * «Kutilmoqda» / «Keyingi o'tkazmada» qutisi, «Kun jami» (tizim, o'tkazmaga kirmaganlar, Elchi, farq) va izohlar.
+ * Hamma ochiq posilka kechikkan kunda — faqat kechikkan ogohlantirishi (holatlar №5); aralash kunda (farq yoki
+ * kechikmagan posilka ham bor) ogohlantirish kun paneli bilan birga chiqadi.
  */
 export function DayPanel({ entry, phone, tariff, cod, problems, pageItems, lateDays, onExport, onActions }: DayPanelProps) {
   const { t, locale } = useTranslation();
-  const kind = dayChip(entry);
+  const kind = panelKind(entry);
   const orders = problems.map(orderLabel);
 
   if (kind === 'late' && entry.kind === 'remittance') {
-    const day = entry.data;
     return (
       <section className={styles.daySection} aria-labelledby="frc-panel-h">
         <div className={styles.panelHead}>
           <div className={styles.panelTitle}>
-            <h2 id="frc-panel-h">{t('frc.panel.late', { amount: money(day.lateAmount ?? 0) })}</h2>
+            <h2 id="frc-panel-h">{t('frc.panel.late', { amount: money(entry.data.lateAmount ?? 0) })}</h2>
           </div>
           {phone ? <ActionsButton onClick={onActions} /> : null}
         </div>
-        <div className={styles.note} data-tone="danger" role="alert">
-          <CircleAlert aria-hidden />
-          <div>
-            <p>{t('frc.meta.late', { count: day.lateCount ?? 0, days: lateDays ?? 2, amount: money(day.lateAmount ?? 0) })}</p>
-            <p>{t('frc.meta.lateAction')}</p>
-          </div>
-        </div>
+        <LateNote day={entry.data} lateDays={lateDays} />
       </section>
     );
   }
@@ -80,8 +92,8 @@ export function DayPanel({ entry, phone, tariff, cod, problems, pageItems, lateD
       tone: 'warning',
       label: t('frc.box.awaiting'),
       amount: day.expectedTotal,
-      // `collected`/`elchiFee` — backendda fakt bo'lmasa null: «—».
-      formula: `${plain(day.collected).value} − ${plain(day.elchiFee).value} − ${money(day.refusalFee)}`,
+      // Fakt yetishmasa backend `collected`/`elchiFee` ni null beradi — «—» (0 emas).
+      formula: `${moneyOrDash(day.collected)} − ${moneyOrDash(day.elchiFee)} − ${money(day.refusalFee)}`,
       orders: t('frc.box.parcels', { count: day.orders, orders: shortDay(day.finishedOn) }),
     };
     notes.push({ key: 'held', icon: 'wait', text: t('frc.note.held', { count: day.delivered }) });
@@ -110,10 +122,12 @@ export function DayPanel({ entry, phone, tariff, cod, problems, pageItems, lateD
     ].filter((part): part is string => Boolean(part));
 
     if (kind === 'diff') {
+      // Formula faqat ochiq MISMATCH qatorlaridan (BE-25): o'tkazmaga kirmagan va qisman posilkalar `openDiff` ga kirmaydi.
+      const formula = openDiffFormula(day, problems);
       box = {
         label: t('frc.box.open'),
         amount: day.openDiff,
-        formula: `${money(day.elchiTotal)} − ${money(day.systemTotal)}`,
+        formula: formula ? minusFormula(formula.elchi, formula.system) : '',
         orders: orders.length ? t('frc.box.parcels', { count: day.diffCount, orders: orders.join(', ') }) : t('frc.box.parcelsCount', { count: day.diffCount }),
       };
     } else if (kind === 'resolved') {
@@ -128,11 +142,12 @@ export function DayPanel({ entry, phone, tariff, cod, problems, pageItems, lateD
     } else if (waiting) {
       const remaining = day.partialRemaining ?? Math.max(0, day.systemTotal - day.elchiTotal);
       const count = (day.partialCount ?? 0) + day.pendingCount;
+      const formula = waitingFormula(day, remaining);
       box = {
         tone: 'warning',
         label: t('frc.box.next'),
         amount: remaining,
-        formula: `${money(day.systemTotal)} − ${money(day.elchiTotal)}`,
+        formula: formula ? minusFormula(formula.system, formula.elchi) : '',
         orders: orders.length ? t('frc.box.parcels', { count, orders: orders.join(', ') }) : t('frc.box.parcelsCount', { count }),
       };
     }
@@ -161,6 +176,7 @@ export function DayPanel({ entry, phone, tariff, cod, problems, pageItems, lateD
           </div>
         )}
       </div>
+      {lateWarning(entry) && entry.kind === 'remittance' ? <LateNote day={entry.data} lateDays={lateDays} /> : null}
       <div className={styles.summary}>
         {box ? (
           <div className={styles.box} data-tone={box.tone}>
@@ -183,6 +199,20 @@ export function DayPanel({ entry, phone, tariff, cod, problems, pageItems, lateD
   );
 }
 
+/** Kechikkan ogohlantirishi (holatlar №5): «N posilka puli K kundan beri kelmagan — summa» va keyingi qadam. */
+function LateNote({ day, lateDays }: { day: RemittanceDay; lateDays: number | null }) {
+  const { t } = useTranslation();
+  return (
+    <div className={styles.note} data-tone="danger" role="alert">
+      <CircleAlert aria-hidden />
+      <div>
+        <p>{t('frc.meta.late', { count: day.lateCount ?? 0, days: lateDays ?? 2, amount: money(day.lateAmount ?? 0) })}</p>
+        <p>{t('frc.meta.lateAction')}</p>
+      </div>
+    </div>
+  );
+}
+
 function ActionsButton({ onClick }: { onClick: () => void }) {
   const { t } = useTranslation();
   return (
@@ -197,11 +227,8 @@ type TotalRow = { key: string; title: string; sub: string; cells: [Cell, Cell, C
 
 const dash: Cell = { value: '—' };
 const plain = (value: number | null | undefined): Cell => (value === null || value === undefined ? dash : { value: money(value) });
-const delta = (elchi: number, system: number | null | undefined): Cell => {
-  if (system === null || system === undefined) return dash;
-  const diff = elchi - system;
-  return diff === 0 ? { value: '0' } : { value: signed(diff), tone: 'danger' };
-};
+const delta = (value: number | null): Cell => (value === null ? dash : value === 0 ? { value: '0' } : { value: signed(value), tone: 'danger' });
+const cells = (values: TotalsCells): [Cell, Cell, Cell, Cell] => [plain(values[0]), plain(values[1]), plain(values[2]), plain(values[3])];
 
 /** «Kun jami, so‘m» (TC3): tizim hisobi, Elchi hisobi va farq (Elchi − tizim). */
 function DayTotals({ entry, phone, transferAt }: { entry: DayEntry; phone: boolean; transferAt: string | null }) {
@@ -280,29 +307,36 @@ function DayTotals({ entry, phone, transferAt }: { entry: DayEntry; phone: boole
 }
 
 function remittanceRows(day: RemittanceDay, transferAt: string | null, t: ReturnType<typeof useTranslation>['t']): TotalRow[] {
-  const waiting = (day.partialCount ?? 0) > 0 || day.pendingCount > 0;
-  const transferDiff = day.elchiTotal - day.systemTotal;
-  const transfer: Cell = transferDiff === 0
-    ? { value: '0' }
-    : waiting && day.diffCount === 0 ? { value: signed(transferDiff), sub: t('frc.totals.pendingMark') } : { value: signed(transferDiff), tone: 'danger' };
+  const totals = dayTotals(day);
+  const transferDiff = totals.diff[3];
+  // O'tkazma farqi faqat kutilayotgan qismdan bo'lsa (qisman, ochiq farq yo'q) — qizil emas, «kutilmoqda».
+  const transfer: Cell = transferDiff !== null && transferDiff !== 0 && totals.transferPending
+    ? { value: signed(transferDiff), sub: t('frc.totals.pendingMark') }
+    : delta(transferDiff);
   return [
     {
       key: 'system',
       title: t('frc.totals.system'),
-      sub: t('frc.totals.systemSub'),
-      cells: [plain(day.systemCollected), plain(day.systemElchiFee), plain(day.systemRefusalFee), plain(day.systemTotal)],
+      sub: t(totals.notIncluded ? 'frc.totals.systemSubIncluded' : 'frc.totals.systemSub'),
+      cells: cells(totals.system),
     },
+    ...(totals.notIncluded ? [{
+      key: 'notIncluded',
+      title: t('frc.totals.notIncluded', { count: totals.notIncluded.count }),
+      sub: t('frc.totals.notIncludedSub'),
+      cells: cells(totals.notIncluded.cells),
+    }] : []),
     {
       key: 'elchi',
       title: t('frc.totals.elchi'),
       sub: transferAt ? t('frc.totals.elchiSub', { time: dayClock(transferAt) }) : fullDay(day.day),
-      cells: [plain(day.collected), plain(day.elchiFee), plain(day.refusalFee), plain(day.elchiTotal)],
+      cells: cells(totals.elchi),
     },
     {
       key: 'diff',
       title: t('frc.totals.diff'),
       sub: t('frc.totals.diffSub'),
-      cells: [delta(day.collected, day.systemCollected), delta(day.elchiFee, day.systemElchiFee), delta(day.refusalFee, day.systemRefusalFee), transfer],
+      cells: [delta(totals.diff[0]), delta(totals.diff[1]), delta(totals.diff[2]), transfer],
     },
   ];
 }

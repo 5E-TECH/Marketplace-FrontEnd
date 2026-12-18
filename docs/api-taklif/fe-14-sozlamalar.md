@@ -101,8 +101,12 @@ POST /admin/pricing/elchi-tariffs/{id}/cancel  (SUPERADMIN)
 
 ## 4. Lid qoidalari va qo'ng'iroq vaqti (taklif, BE-27 naqshi)
 
-TZ 5-bo'lim raqamlari backend kodida (`QUEUE_RULES`, `LEAD_RULES`, `UPSELL_WINDOW` env). Taklif — moliya
-sozlamalari shakli.
+TZ 5-bo'lim raqamlari backend kodida (`QUEUE_RULES`, `LEAD_RULES`). Taklif — moliya sozlamalari shakli.
+
+**12-qoida (qo'shimcha taklif faqat 09:00–18:00) qo'llanmaydi** — ega qarori EQ-14 (2026-11-28); backendda
+`UPSELL_WINDOW` sukutda bo'sh, qoida o'chiq (lead-upsell.service.ts). Shuning uchun `upsell_window_start/end`
+kalitlari taklifdan chiqarildi: ekranda «Qo‘shimcha tovar taklifi — istalgan vaqtda», tahrirda bu oyna yo'q va
+09:00–18:00 tekshiruvi qo'llanmaydi (QA 2026-12-16).
 
 ```
 GET  /admin/settings/leads                 (ADMIN, SUPERADMIN) → SettingStateDto[]
@@ -127,9 +131,13 @@ audit: lead.setting.update / lead.setting.cancel, entity LeadSetting/{key}, meta
 | `rejected_reopen_days` | 10 | kun | 3 | 1–90 |
 | `no_answer_sms_attempt` | 13 | urinish | backendda yo'q | 1–20 |
 | `call_window_start`, `call_window_end` | 3 | daqiqa | 540, 1260 | tugash > boshlanish |
-| `upsell_window_start`, `upsell_window_end` | 12 | daqiqa | 540, 1080 | 09:00–18:00 ichida |
 
-**404 bo'lsa:** kod qiymatlari «faqat ko‘rish» belgisi bilan, «O‘zgartirish» yo'q.
+**404 bo'lsa (hozirgi backend, BE-48 kutilmoqda):** «Lid qoidalari» va «Qo‘ng‘iroq vaqti» kartalari tizimdagi
+(backend kodidagi) qiymatlarni ko'rsatadi, sarlavhada «Faqat ko‘rish» belgisi (superadmin uchun ham), karta
+boshida izoh «Bu qiymatlarni hozircha paneldan o‘zgartirib bo‘lmaydi…», «O‘zgartirish» va «Tarix» yo'q. Bron
+muddati (TC7) haqiqiy backendda kodda — 10 daqiqa; ekran saqlash imkonini bermaydi, muvaffaqiyat ko'rsatmaydi.
+Boshqa xato (5xx, tarmoq) — karta ichida «Qayta urinish»; birinchi javobgacha «Yuklanmoqda…».
+BE-48 tayyor bo'lgach qiymatlar faqat API dan olinadi (FE kodidagi nusxa 404 uchungina).
 
 ## 5. Moliya sozlamalarining yangi kalitlari (taklif)
 

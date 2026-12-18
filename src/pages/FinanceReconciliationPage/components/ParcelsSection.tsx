@@ -1,15 +1,27 @@
 import { App } from 'antd';
 import { ChevronDown, ChevronUp, Scale, Search } from 'lucide-react';
-import { Fragment, useEffect, useId, useState, type ReactNode } from 'react';
-import { useAwaitingItemsQuery, useReconciliationItemsQuery, useResolveItemMutation } from '../../../features/financeReconciliation/api/reconciliationQueries';
+import { Fragment, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import {
+  useAwaitingItemPages,
+  useAwaitingItemsQuery,
+  useReconciliationItemPages,
+  useReconciliationItemsQuery,
+  useResolveItemMutation,
+} from '../../../features/financeReconciliation/api/reconciliationQueries';
+import {
+  allOpenLate,
   canResolveItem,
   feeDiffers,
+  itemCollected,
   itemExpected,
+  itemFee,
+  ITEMS_PAGE,
   itemSverka,
   itemTransfer,
   kilograms,
+  lateCoversOpen,
   money,
+  moneyOrDash,
   shortDay,
   tariffExtra,
   type ItemSverka,
@@ -26,7 +38,7 @@ import styles from '../FinanceReconciliationPage.module.css';
 import { itemDescription, orderLabel } from './reconFormat';
 import { Facts, ItemResult, ResolutionLine, ResolveForm } from './reconParts';
 
-const LIMIT = 10;
+const LIMIT = ITEMS_PAGE;
 type Tab = ItemFilter | 'ALL';
 
 interface ParcelsSectionProps {
@@ -35,13 +47,13 @@ interface ParcelsSectionProps {
   canAct: boolean;
   me: { id: string; name: string } | undefined;
   tariff: TariffNote | null | undefined;
-  /** Sahifadagi posilkalar — kun paneli o'tkazma vaqtini shulardan oladi (taklif `transferAt` kelmasa). */
+  /** Sahifadagi posilkalar — kun paneli o'tkazma vaqtini shulardan oladi (kun `transferAt` i `null` bo'lsa). */
   onItems: (items: RemittanceItem[]) => void;
 }
 
 /**
  * «Posilkalar» (moliya-sverka №3, TC1–TC2): holat tablari, qidiruv, jadval (telefonda kartalar), farq qatori qizil;
- * qator bosilsa «Nima farq qildi» va izoh formasi ochiladi. Kutilayotgan kunda — tizim kutgan summalar (taklif §3).
+ * qator bosilsa «Nima farq qildi» va izoh formasi ochiladi. Kutilayotgan kunda — tizim kutgan summalar (`/awaiting/items`).
  */
 export function ParcelsSection({ entry, phone, canAct, me, tariff, onItems }: ParcelsSectionProps) {
   const { t } = useTranslation();
@@ -49,21 +61,35 @@ export function ParcelsSection({ entry, phone, canAct, me, tariff, onItems }: Pa
   const searchId = useId();
   const awaiting = entry.kind === 'awaiting';
   const day = entry.kind === 'remittance' ? entry.data : null;
-  const [tab, setTab] = useState<Tab>(day && (day.lateCount ?? 0) > 0 ? 'LATE' : 'ALL');
+  // Hamma ochiq posilka kechikkan kunda — «Kechikkan» tabi ochiq (holatlar №5); aralash kunda — «Hammasi»: farq qatori
+  // tepada va ochiq turadi (TC1–TC2).
+  const [tab, setTab] = useState<Tab>(day && allOpenLate(day) ? 'LATE' : 'ALL');
   const [search, setSearch] = useState('');
   const query = useDebouncedValue(search.trim(), 300);
   const [page, setPage] = useState(1);
-  const [shown, setShown] = useState(LIMIT);
   // `undefined` — foydalanuvchi hali tanlamagan: farqli kunda birinchi farq qatori ochiq turadi (dizayn: «Nima farq
   // qildi» va izoh formasi ko'rinadi).
   const [expanded, setExpanded] = useState<string | null | undefined>(undefined);
   const [serverError, setServerError] = useState<string | null>(null);
   const resolve = useResolveItemMutation();
 
-  const request = { day: entry.day, search: query || undefined, page: phone ? 1 : page, limit: phone ? shown : LIMIT };
-  const items = useReconciliationItemsQuery({ ...request, state: tab === 'ALL' ? undefined : tab }, !awaiting);
-  const waiting = useAwaitingItemsQuery(request, awaiting);
-  const current = awaiting ? waiting : items;
+  // Kompyuter — sahifalar (Pager); telefon — «Yana 10 ta posilka» keyingi sahifani qo'shadi: `limit` doim 10
+  // (backend `@Max(100)` — 100 dan ortiq posilkali kunda ham 400 bo'lmaydi).
+  const filter = { day: entry.day, search: query || undefined };
+  const state = tab === 'ALL' ? undefined : tab;
+  const items = useReconciliationItemsQuery({ ...filter, page, limit: LIMIT, state }, !awaiting && !phone);
+  const waiting = useAwaitingItemsQuery({ ...filter, page, limit: LIMIT }, awaiting && !phone);
+  const itemPages = useReconciliationItemPages({ ...filter, state }, !awaiting && phone);
+  const awaitingPages = useAwaitingItemPages(filter, awaiting && phone);
+  const paged = awaiting ? awaitingPages : itemPages;
+  const pagedData = useMemo(() => {
+    const pages = paged.data?.pages;
+    return pages ? { items: pages.flatMap((one) => one.items), total: pages.at(-1)?.total ?? 0 } : undefined;
+  }, [paged.data]);
+  const single = awaiting ? waiting : items;
+  const current = phone
+    ? { data: pagedData, isFetching: paged.isFetching, isError: paged.isError, error: paged.error, refetch: paged.refetch }
+    : single;
   const rows = current.data?.items ?? [];
   const total = current.data?.total ?? 0;
 
@@ -76,7 +102,6 @@ export function ParcelsSection({ entry, phone, canAct, me, tariff, onItems }: Pa
   const changeTab = (next: Tab) => {
     setTab(next);
     setPage(1);
-    setShown(LIMIT);
   };
 
   const tabs: Array<{ key: Tab; label: string; count: number }> = [];
@@ -87,11 +112,10 @@ export function ParcelsSection({ entry, phone, canAct, me, tariff, onItems }: Pa
     if (day.diffCount + day.resolvedCount > 0) {
       tabs.push({ key: 'DIFF', label: t('frc.state.DIFF'), count: day.diffCount }, { key: 'RESOLVED', label: t('frc.state.RESOLVED'), count: day.resolvedCount });
     }
-    // Kun posilkalari bir kunda yetkazilgan: kechikkan bo'lsa, qisman va kutilayotganlarning hammasi kechikkan —
-    // «Kechikkan» tabi ularni o'z ichiga oladi (dizayn holatlar №5).
-    if ((day.lateCount ?? 0) > 0) {
-      tabs.push({ key: 'LATE', label: t('frc.state.LATE'), count: day.lateCount ?? 0 });
-    } else {
+    if ((day.lateCount ?? 0) > 0) tabs.push({ key: 'LATE', label: t('frc.state.LATE'), count: day.lateCount ?? 0 });
+    // «Qisman» va «Kutilmoqda» faqat «Kechikkan» ularning hammasini qamrasa yashiriladi (holatlar №5:
+    // partialCount + pendingCount === lateCount); aralash kunda kechikmagan qisman/kutilayotganlar o'z tabida.
+    if (!lateCoversOpen(day)) {
       if ((day.partialCount ?? 0) > 0) tabs.push({ key: 'PARTIAL', label: t('frc.state.PARTIAL_TAB'), count: day.partialCount ?? 0 });
       if (day.pendingCount > 0) tabs.push({ key: 'PENDING', label: t('frc.state.PENDING'), count: day.pendingCount });
     }
@@ -153,7 +177,6 @@ export function ParcelsSection({ entry, phone, canAct, me, tariff, onItems }: Pa
         onChange={(event) => {
           setSearch(event.target.value);
           setPage(1);
-          setShown(LIMIT);
         }}
       />
     </div>
@@ -237,7 +260,7 @@ export function ParcelsSection({ entry, phone, canAct, me, tariff, onItems }: Pa
         {current.data && total > 0 ? (
           <div className={styles.moreBox}>
             {more > 0 ? (
-              <button type="button" className={`${styles.button} ${styles.wide}`} onClick={() => setShown((value) => value + LIMIT)} disabled={current.isFetching}>
+              <button type="button" className={`${styles.button} ${styles.wide}`} onClick={() => void paged.fetchNextPage()} disabled={current.isFetching}>
                 <ChevronDown aria-hidden />{t('frc.items.more', { count: more })}
               </button>
             ) : null}
@@ -303,7 +326,7 @@ export function ParcelsSection({ entry, phone, canAct, me, tariff, onItems }: Pa
                         </span>
                       </span>
                     </td>
-                    <td className={styles.right}>{item.collectedFromCustomer === null ? '—' : money(item.collectedFromCustomer)}</td>
+                    <td className={styles.right}>{moneyOrDash(itemCollected(item))}</td>
                     <td className={`${styles.right} ${styles.colWide}`}>{refused ? '—' : <Fee item={item} kind={kind} />}</td>
                     <td className={`${styles.right} ${styles.colWide}`}>{refused && item.refusalFee !== null ? money(item.refusalFee) : '—'}</td>
                     <td className={`${styles.right} ${styles.colNarrow}`}>{refused ? (item.refusalFee === null ? '—' : t('frc.items.rad', { amount: money(item.refusalFee) })) : <Fee item={item} kind={kind} />}</td>
@@ -340,7 +363,7 @@ export function ParcelsSection({ entry, phone, canAct, me, tariff, onItems }: Pa
 /** Elchi haqi: tizimdagidan farq qilsa — «tizimda 40 000»; ochiq farqda qizil, hal qilinganda oddiy (holatlar №6). */
 function Fee({ item, kind }: { item: RemittanceItem; kind: ItemSverka }) {
   const { t } = useTranslation();
-  if (item.elchiFee === null) return <>—</>;
+  if (item.elchiFee === null) return <>{moneyOrDash(itemFee(item))}</>;
   if (!feeDiffers(item)) return <>{money(item.elchiFee)}</>;
   return (
     <span className={styles.stackEnd}>
@@ -401,10 +424,10 @@ function AmountGrid({ item, kind, awaiting }: { item: RemittanceItem; kind: Item
   );
   return (
     <span className={styles.grid} data-cols="3">
-      {cell(t('frc.totals.collected'), item.collectedFromCustomer === null ? '—' : money(item.collectedFromCustomer))}
+      {cell(t('frc.totals.collected'), moneyOrDash(itemCollected(item)))}
       {refused
         ? cell(t('frc.totals.refusal'), item.refusalFee === null ? '—' : money(item.refusalFee))
-        : cell(t('frc.totals.fee'), item.elchiFee === null ? '—' : money(item.elchiFee), feeDiffers(item) ? t('frc.items.system', { amount: money(item.systemElchiFee ?? 0) }) : null, feeDiffers(item) && kind === 'diff')}
+        : cell(t('frc.totals.fee'), moneyOrDash(itemFee(item)), feeDiffers(item) ? t('frc.items.system', { amount: money(item.systemElchiFee ?? 0) }) : null, feeDiffers(item) && kind === 'diff')}
       {cell(
         t('frc.totals.transfer'),
         transfer === null ? '—' : money(transfer),

@@ -24,6 +24,11 @@ export interface PlatformSettings {
   leadsQuery: ReturnType<typeof useLeadSettingsQuery>;
   /** Lid qoidalari API si javob berdi (taklif endpointi bor). */
   leadsFromApi: boolean;
+  /**
+   * Lid qoidalari va qo'ng'iroq vaqti manbasi: `api` — sozlama API dan (tahrir bor); `code` — API hali yo'q (404),
+   * qiymatlar tizimda belgilangan, paneldan o'zgartirilmaydi; `loading` — birinchi javob kutilmoqda; `error` — xato.
+   */
+  leadsState: LeadsState;
   valueOf: (spec: SettingSpec) => number | null;
   /** Qiymat API dan keladi (taklif kaliti yoki 404 emas). */
   fromApi: (spec: SettingSpec) => boolean;
@@ -41,6 +46,8 @@ export interface PlatformSettings {
   inEffect: (history: readonly SettingHistoryEntry[]) => SettingHistoryEntry | null;
 }
 
+export type LeadsState = 'loading' | 'error' | 'code' | 'api';
+
 const stateOf = (states: readonly SettingState[] | undefined, key: string) => states?.find((state) => state.key === key);
 
 export function usePlatformSettings(): PlatformSettings {
@@ -56,6 +63,8 @@ export function usePlatformSettings(): PlatformSettings {
   const finance = financeQuery.data;
   const leads = leadsQuery.data;
   const superadmin = role === 'SUPERADMIN';
+  // Oldingi javob bo'lsa (qayta so'rov xato bergan) — shu javob bo'yicha; yo'q bo'lsa — yuklanmoqda yoki xato.
+  const leadsState: LeadsState = leads ? leads.source : leadsQuery.isError ? 'error' : 'loading';
 
   const records = useMemo(
     () => [...(policyAudit.data ?? []), ...(financeAudit.data ?? []), ...(leadsFromApi ? (leadAudit.data ?? []) : [])],
@@ -85,6 +94,7 @@ export function usePlatformSettings(): PlatformSettings {
       financeQuery,
       leadsQuery,
       leadsFromApi,
+      leadsState,
       valueOf,
       fromApi,
       editable: (spec) => superadmin && fromApi(spec),
@@ -106,5 +116,5 @@ export function usePlatformSettings(): PlatformSettings {
       }),
       inEffect: (history) => inEffectEntry(history),
     };
-  }, [role, superadmin, policy, finance, leads, leadsFromApi, records, policyQuery, financeQuery, leadsQuery, policyAudit, financeAudit]);
+  }, [role, superadmin, policy, finance, leads, leadsFromApi, leadsState, records, policyQuery, financeQuery, leadsQuery, policyAudit, financeAudit]);
 }

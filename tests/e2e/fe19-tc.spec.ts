@@ -103,7 +103,8 @@ test('TC3: kun bo‘yicha jami — Elchi hisobi tizim hisobi bilan, farq qatori 
   await expect(diff.getByRole('cell')).toHaveText(['0', '+4 000', '0', '−4 000']);
 
   await expect(page.getByText('Ochiq farq')).toBeVisible();
-  await expect(page.getByText('2 719 000 − 2 723 000')).toBeVisible();
+  // QA 12-16: formula faqat ochiq MISMATCH qatorlaridan (L-1049: Elchi o‘tkazdi − tizim kutgan) = −4 000.
+  await expect(page.getByText('248 000 − 252 000')).toBeVisible();
 
   // Kunlar ustunida — Elchi o'tkazmasi summasi va holat.
   const selected = page.locator('button[aria-current="true"]');
@@ -163,7 +164,7 @@ for (const state of CHECK_STATES) {
 test('qisman o‘tkazilgan kun: «Keyingi o‘tkazmada», FIFO izohi, «Qisman» va «Kutilmoqda» tablari', async ({ page, context }) => {
   await scenario(context, { mockReconScenario: 'partial' });
   await signInFinance(page);
-  await expect(page.getByRole('heading', { name: /o‘tkazmasi: 129 000 so‘m keyingi o‘tkazmada kutilmoqda/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /o‘tkazmasi: 299 000 so‘m keyingi o‘tkazmada kutilmoqda/ })).toBeVisible();
   await expect(page.getByText('Keyingi o‘tkazmada', { exact: true })).toBeVisible();
   await expect(page.getByText(/eng eskisidan boshlab taqsimlaydi/)).toBeVisible();
   await expect(page.getByText(/Tizim hisobi — buyurtmaga muhrlangan narx va Elchi tarifi/)).toHaveCount(0);

@@ -80,13 +80,24 @@ export const LEAD_SPECS: readonly SettingSpec[] = [
   { ...lead('no_answer_sms_attempt', 'pst.lr.sms', 'count', 1, 20, 2), codeDefault: null },
 ];
 
-/** «Qo‘ng‘iroq vaqti»: 3-qoida (09:00–21:00, kodda) va 12-qoida (`UPSELL_WINDOW` env, 09:00–18:00). */
+/**
+ * «Qo‘ng‘iroq vaqti»: faqat 3-qoida (09:00–21:00, kodda `QUEUE_RULES`). Qo'shimcha tovar taklifi uchun alohida
+ * vaqt oynasi yo'q — 12-qoida qo'llanmaydi (ega qarori 2026-11-28; backend `UPSELL_WINDOW` bo'sh — qoida o'chiq),
+ * shuning uchun u sozlanadigan qiymat ham, tahrir tekshiruvi ham emas.
+ */
 export const CALL_SPECS: readonly SettingSpec[] = [
   lead('call_window_start', 'pst.ch.callStart', 'clock', 0, 1_439, 540),
   lead('call_window_end', 'pst.ch.callEnd', 'clock', 0, 1_440, 1_260),
-  lead('upsell_window_start', 'pst.ch.upsellStart', 'clock', 0, 1_439, 540),
-  lead('upsell_window_end', 'pst.ch.upsellEnd', 'clock', 0, 1_440, 1_080),
 ];
+
+/**
+ * Qo'ng'iroq vaqti kartasining tekshiruvi: tugash boshlanishdan keyin bo'lsin (3-qoida). Boshqa kalitlar (masalan,
+ * eski `upsell_window_*`) tekshirilmaydi — qo'shimcha taklif istalgan vaqtda.
+ */
+export function callWindowErrors(values: Readonly<Record<string, number | undefined>>): { call_window_end?: 'order' } {
+  const { call_window_start: start, call_window_end: end } = values;
+  return start !== undefined && end !== undefined && end <= start ? { call_window_end: 'order' } : {};
+}
 
 /** «Yetkazish ko‘rinishi» (admin-yetkazish): global rejim va ko'rinadigan summa — tarix yozuvlari uchun nomlar. */
 export const DELIVERY_SPECS: readonly SettingSpec[] = [
@@ -105,10 +116,6 @@ export const TARIFF_SPECS: readonly SettingSpec[] = [
 export const ALL_SPECS: readonly SettingSpec[] = [...PRICE_SPECS, ...MONEY_SPECS, ...LEAD_SPECS, ...CALL_SPECS, ...DELIVERY_SPECS];
 
 export const specOf = (key: string): SettingSpec | undefined => ALL_SPECS.find((spec) => spec.key === key);
-
-/** Qo'ng'iroq oynasi: reklama qo'ng'irog'i 18:00 dan keyin va 09:00 dan oldin taqiqlangan (TZ 8). */
-export const UPSELL_LATEST = 18 * 60;
-export const UPSELL_EARLIEST = 9 * 60;
 
 /** Rejim — tarix va o'zgarishlar ro'yxatida son kodi bilan (oldin → keyin bir xil yo'l bilan chiqadi). */
 export const MODE_CODE: Record<DeliveryMode, number> = { SEPARATE: 1, PARTIAL: 2, FREE: 3 };

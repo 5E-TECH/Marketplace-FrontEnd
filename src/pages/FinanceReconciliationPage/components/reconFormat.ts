@@ -14,7 +14,7 @@ export const orderLabel = (item: { orderNumber: string | null; orderId: string }
 export const dayClock = (iso: string) => `${shortDay(tashkentDate(Date.parse(iso)))}, ${tashkentClock(Date.parse(iso))}`;
 
 /**
- * Posilka tavsifi: mahsulot (taklif `productName`) va «markazgacha» / «eshikkacha» / «rad etildi, mijoz olmadi»;
+ * Posilka tavsifi: mahsulot (`productName`) va «markazgacha» / «eshikkacha» / «rad etildi, mijoz olmadi»;
  * `extra` — kutilayotgan kunda yakunlangan soat, kechikkanda yakunlangan kun.
  */
 export function itemDescription(item: RemittanceItem, t: (key: TranslationKey) => string, extra?: string | null) {
