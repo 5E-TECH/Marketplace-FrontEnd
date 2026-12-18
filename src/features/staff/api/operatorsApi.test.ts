@@ -2,8 +2,9 @@ import axios from 'axios';
 import { afterEach, describe, expect, it } from 'vitest';
 import { db } from '../../../mocks/db';
 import { findMockUserById, mockTokenFor, mockUserByRole } from '../../../mocks/fixtures/users';
+import { getApiErrorFields, getApiErrorMessage } from '../../../shared/api/apiError';
 import { httpClient } from '../../../shared/api/httpClient';
-import { assignTeam, changeTeamSupervisor, createTeam, getOperatorsLive, getOperatorsStats, getSoftphones, statsRange, updateSoftphone } from './operatorsApi';
+import { assignTeam, changeTeamSupervisor, createTeam, deleteOperatorPhone, getOperatorPhone, getOperatorsLive, getOperatorsStats, setOperatorPhone, statsRange } from './operatorsApi';
 import { createStaff } from './staffApi';
 
 /** FE-15 «Operatorlar jamoasi»: queue-summary (BE-13/BE-25) va taklif endpointlari (§13) — mock orqali. */
@@ -33,22 +34,34 @@ describe('operatorlar jamoasi', () => {
     expect(live.find((item) => item.operatorId === 'U-1066')?.state).toBe('BREAK');
   });
 
-  it('softfon hisoblari: ID dan raqam, ro‘yxatda / ulanmagan / bloklanganda o‘chirilgan; stol telefoni', async () => {
+  it('telefon (FE-105): GET — biriktirilgan raqam, biriktirilmagan — null (backend 404)', async () => {
     as('ADMIN');
-    const phones = await getSoftphones();
-    const byId = new Map((phones ?? []).map((item) => [item.operatorId, item]));
-    expect(byId.get('U-1059')).toMatchObject({ account: '1059', status: 'REGISTERED', workspace: 'BROWSER' });
-    expect(byId.get('U-1078')).toMatchObject({ account: '1078', status: 'DISABLED' });
-    expect(byId.get('U-1055')).toMatchObject({ status: 'UNREGISTERED' });
-    expect(byId.get('U-1057')?.workspace).toBe('SIP');
+    expect(await getOperatorPhone('U-1059')).toMatchObject({ operatorId: 'U-1059', kind: 'EXTENSION', value: '1059' });
+    expect(await getOperatorPhone('U-1062')).toMatchObject({ kind: 'MOBILE', value: '+998901231062' });
+    expect(await getOperatorPhone('U-1055')).toBeNull();
   });
 
-  it('ish joyi: suhbatda bo‘lsa — suhbat tugagach (pendingWorkspace), bo‘sh bo‘lsa — darhol; mobil ilova — 400', async () => {
+  it('telefon: PUT — raqam tozalanadi, audit operator.phone.set; band raqam — 409; noto‘g‘ri format — backend xabari', async () => {
     as('ADMIN');
-    expect(await updateSoftphone({ id: 'U-1059', workspace: 'SIP' })).toMatchObject({ workspace: 'BROWSER', pendingWorkspace: 'SIP' });
-    expect(await updateSoftphone({ id: 'U-1055', workspace: 'SIP' })).toMatchObject({ workspace: 'SIP', pendingWorkspace: null });
-    expect(db.userAudit[0]).toMatchObject({ action: 'operator.softphone.update', entityId: 'U-1055', meta: { before: { workspace: 'BROWSER' }, after: { workspace: 'SIP' } } });
-    expect(await statusOf(updateSoftphone({ id: 'U-1055', workspace: 'APP' }))).toBe(400);
+    expect(await setOperatorPhone({ id: 'U-1055', kind: 'MOBILE', value: '+998 (90) 555-10-55' })).toMatchObject({ operatorId: 'U-1055', kind: 'MOBILE', value: '+998905551055' });
+    expect(db.userAudit[0]).toMatchObject({ action: 'operator.phone.set', entityType: 'Operator', entityId: 'U-1055', meta: { before: null, after: { kind: 'MOBILE', value: '+998905551055' } } });
+    expect(await statusOf(setOperatorPhone({ id: 'U-1055', kind: 'EXTENSION', value: '1059' }))).toBe(409);
+    const invalid = await setOperatorPhone({ id: 'U-1055', kind: 'EXTENSION', value: '1' }).catch((error: unknown) => error);
+    expect(getApiErrorMessage(invalid)).toBe('Ichki raqam 2–10 ta raqam bo‘lishi kerak');
+    const long = await setOperatorPhone({ id: 'U-1055', kind: 'EXTENSION', value: '1'.repeat(21) }).catch((error: unknown) => error);
+    expect(getApiErrorFields(long)).toEqual(['value']);
+    // Telefon faqat operator / nazoratchi / superadminga — moliya xodimiga 400.
+    expect(await statusOf(setOperatorPhone({ id: 'U-0006', kind: 'EXTENSION', value: '6006' }))).toBe(400);
+  });
+
+  it('telefon: DELETE — o‘chirildi true, keyin false; faqat ADMIN va SUPERADMIN', async () => {
+    as('SUPERADMIN');
+    expect(await deleteOperatorPhone({ id: 'U-1059' })).toBe(true);
+    expect(db.userAudit[0]).toMatchObject({ action: 'operator.phone.delete', entityId: 'U-1059', meta: { before: { kind: 'EXTENSION', value: '1059' } } });
+    expect(await deleteOperatorPhone({ id: 'U-1059' })).toBe(false);
+    as('SUPERVISOR');
+    expect(await statusOf(getOperatorPhone('U-1057'))).toBe(403);
+    expect(await statusOf(setOperatorPhone({ id: 'U-1057', kind: 'EXTENSION', value: '1057' }))).toBe(403);
   });
 
   it('ko‘rsatkichlar: bugun va oxirgi 7 kun (Toshkent sanasi), yaroqli lidlar bilan', async () => {
@@ -61,10 +74,10 @@ describe('operatorlar jamoasi', () => {
     expect(week?.find((row) => row.operatorId === 'U-0003')).toMatchObject({ attempts: 391, confirmed: 94, valid: 216, approveRate: 44, sold: 18, shipped: 25 });
   });
 
-  it('jamoa: yangi operator ish joyi bilan, jamoaga biriktirish; band nazoratchi — 409; nazoratchi bo‘lmagan — 400', async () => {
+  it('jamoa: yangi operator, jamoaga biriktirish; band nazoratchi — 409; nazoratchi bo‘lmagan — 400', async () => {
     as('ADMIN');
-    const created = await createStaff({ firstName: 'Bahrom', lastName: 'Olimov', phone: '+998912457013', role: 'OPERATOR_LEAD', teamId: null, workspace: 'SIP' });
-    expect(findMockUserById(created.user.id)?.staff).toMatchObject({ workspace: 'SIP', teamId: null, softphoneConnected: false });
+    const created = await createStaff({ firstName: 'Bahrom', lastName: 'Olimov', phone: '+998912457013', role: 'OPERATOR_LEAD', teamId: null });
+    expect(findMockUserById(created.user.id)?.staff).toMatchObject({ teamId: null });
     await assignTeam({ id: created.user.id, teamId: 'T-1' });
     expect(findMockUserById(created.user.id)?.staff?.teamId).toBe('T-1');
     expect(db.userAudit[0]).toMatchObject({ action: 'user.team.update', meta: { before: { teamId: null }, after: { teamId: 'T-1' } } });

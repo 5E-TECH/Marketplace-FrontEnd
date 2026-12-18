@@ -53,6 +53,7 @@ import { operatorProfileTranslations } from './operatorProfileTranslations';
 import { callsPagesTranslations } from './callsPagesTranslations';
 import { fraudTranslations } from './fraudTranslations';
 import { feeHoldTranslations } from './feeHoldTranslations';
+import { operatorPhoneTranslations } from './operatorPhoneTranslations';
 import { fraudSettingsTranslations } from './fraudSettingsTranslations';
 import { integrationTranslations } from './integrationTranslations';
 import { platformSettingsTranslations } from './platformSettingsTranslations';
@@ -60,6 +61,7 @@ import { priceLevelsTranslations } from './priceLevelsTranslations';
 import { sellerFinanceTranslations } from './sellerFinanceTranslations';
 import { dashboardTranslations } from './dashboardTranslations';
 import { wholesalerPaymentsTranslations } from './wholesalerPaymentsTranslations';
+import { sellerLeadsTranslations } from './sellerLeadsTranslations';
 
 export const translations = {
   uz: {
@@ -140,6 +142,7 @@ export const translations = {
     ...callsPagesTranslations.uz,
     ...fraudTranslations.uz,
     ...feeHoldTranslations.uz,
+    ...operatorPhoneTranslations.uz,
     ...fraudSettingsTranslations.uz,
     ...integrationTranslations.uz,
     ...platformSettingsTranslations.uz,
@@ -147,6 +150,7 @@ export const translations = {
     ...sellerFinanceTranslations.uz,
     ...dashboardTranslations.uz,
     ...wholesalerPaymentsTranslations.uz,
+    ...sellerLeadsTranslations.uz,
   },
   ru: {
     'common.search': 'Поиск...', 'common.save': 'Сохранить', 'common.cancel': 'Отмена',
@@ -226,6 +230,7 @@ export const translations = {
     ...callsPagesTranslations.ru,
     ...fraudTranslations.ru,
     ...feeHoldTranslations.ru,
+    ...operatorPhoneTranslations.ru,
     ...fraudSettingsTranslations.ru,
     ...integrationTranslations.ru,
     ...platformSettingsTranslations.ru,
@@ -233,6 +238,7 @@ export const translations = {
     ...sellerFinanceTranslations.ru,
     ...dashboardTranslations.ru,
     ...wholesalerPaymentsTranslations.ru,
+    ...sellerLeadsTranslations.ru,
   },
   en: {
     'common.search': 'Search...', 'common.save': 'Save', 'common.cancel': 'Cancel',
@@ -312,6 +318,7 @@ export const translations = {
     ...callsPagesTranslations.en,
     ...fraudTranslations.en,
     ...feeHoldTranslations.en,
+    ...operatorPhoneTranslations.en,
     ...fraudSettingsTranslations.en,
     ...integrationTranslations.en,
     ...platformSettingsTranslations.en,
@@ -319,6 +326,7 @@ export const translations = {
     ...sellerFinanceTranslations.en,
     ...dashboardTranslations.en,
     ...wholesalerPaymentsTranslations.en,
+    ...sellerLeadsTranslations.en,
   },
 } as const satisfies Record<Language, Record<string, string>>;
 

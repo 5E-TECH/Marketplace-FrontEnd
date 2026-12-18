@@ -60,6 +60,8 @@ export interface AffiliateLeadsParams {
   page: number;
   limit: number;
   streamId?: string;
+  /** Lid holati (backend `LeadStatus`, 8 holat) — server filtri. */
+  status?: AffiliateLeadStatus;
 }
 
 export async function getAffiliateLeads(params: AffiliateLeadsParams, signal?: AbortSignal): Promise<Schemas['AffiliateLeadsPageDto']> {
@@ -84,7 +86,7 @@ export const LEADS_EXPORT_MAX_PAGES = 50;
  * `****4567` bo'lib keladi — to'liq raqam frontendga umuman kelmaydi (SOT-4).
  */
 export async function fetchAllAffiliateLeads(
-  params: { from: string; to: string; streamId?: string },
+  params: { from: string; to: string; streamId?: string; status?: AffiliateLeadStatus },
   signal?: AbortSignal,
 ): Promise<{ items: AffiliateLead[]; total: number; truncated: boolean }> {
   const items: AffiliateLead[] = [];

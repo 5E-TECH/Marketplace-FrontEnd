@@ -91,38 +91,278 @@ const COMMISSION_BY_ORDER: Record<OrderStatus, Schemas['AffiliateLeadRowDto']['c
   RETURNED_GRADED: 'REVERSED', REFUSED: 'NONE', RETURNING: 'NONE', CANCELLED: 'NONE',
 };
 
+/**
+ * Lid qatori: backend `AffiliateLeadRowDto` (BE-28) + taklif maydonlari (docs/api-taklif/fe-33-sotuvchi-lidlar.md §2):
+ * manba, holat vaqti, keyingi qo'ng'iroq, urinishlar, buyurtma holati vaqti, `underReview`. Taklif maydonlari javobga
+ * faqat `mockSellerLeads=taklif` cookie bilan qo'shiladi — sukut bo'yicha mock backenddagidek faqat DTO maydonlarini
+ * beradi (`toDto`).
+ */
+type MockLeadRow = Schemas['AffiliateLeadRowDto'] & {
+  source: 'LANDING' | 'API';
+  statusAt: string | null;
+  nextCallAt: string | null;
+  attempts: number | null;
+  orderStatusAt: string | null;
+  underReview: boolean;
+};
+
+const DTO_KEYS = ['id', 'createdAt', 'streamCode', 'sub1', 'sub2', 'sub3', 'sub4', 'sub5', 'phoneLast4', 'status', 'orderStatus', 'commission', 'commissionState'] as const;
+/** Backend javobidagi qator — faqat `AffiliateLeadRowDto` maydonlari (ism, manzil, to'liq raqam, variant yo'q). */
+const toDto = (row: MockLeadRow): Schemas['AffiliateLeadRowDto'] =>
+  Object.fromEntries(DTO_KEYS.map((key) => [key, row[key]])) as Schemas['AffiliateLeadRowDto'];
+
+/** `mockSellerLeads` cookie: vergul bilan `review` (tekshiruvdagi arizalar), `taklif` (taklif maydonlari va tafsilot). */
+const leadMockFlags = (cookies: Record<string, string>) => new Set((cookies.mockSellerLeads ?? '').split(',').map((flag) => flag.trim()).filter(Boolean));
+
+/** Lid holati bo'yicha haq yozilmaydi (backend `NO_COMMISSION_LEAD`): «Yozilmaydi». */
+const NO_COMMISSION_LEAD: readonly LeadStatus[] = ['REJECTED', 'INVALID', 'MERGED', 'NO_CONTACT'];
+
+/** Buyurtma bosqichi qancha vaqtdan keyin (soat, lid kelganidan): bugungilari hozirgacha siqiladi. */
+const ORDER_HOURS: Partial<Record<OrderStatus, number>> = {
+  CONFIRMED: 0.3, PICKING: 1, PACKED: 3, HANDED_TO_ELCHI: 18, IN_TRANSIT: 26, DELIVERED: 50, REFUSED: 50, CANCELLED: 2,
+  RETURN_REQUESTED: 70, RETURNING: 72, REMITTED: 75, SETTLED: 96, RETURNED_GRADED: 98,
+};
+const minutes = (count: number) => count * 60_000;
+const capped = (at: number, now: number) => new Date(Math.min(at, now - 30_000)).toISOString();
+
+/** Lidlar mocki «hozir»i (buyurtma bosqichi lid yoshidan): e2e brauzer soati bilan bir xil qotiradi; `null` — haqiqiy vaqt. */
+let leadsNowOverride: number | null = null;
+export function setMockSellerLeadsNow(value: number | null): void {
+  leadsNowOverride = value;
+}
+const leadsNow = () => leadsNowOverride ?? Date.now();
+
+/**
+ * Lid ID si — backenddagidek faqat raqam (`lead.lead.id`, bigint): kun tartibi (01.01.2024 dan) + sotuvchi (1 yoki 2) +
+ * kun ichidagi tartib, masalan `1109101`. Ikki sotuvchining lidlari hech qachon bir xil emas (FE-33 TC4); tafsilot
+ * mocki kunni shundan oladi (`leadDayOf`).
+ */
+const LEAD_ID_EPOCH = '2024-01-01';
+const leadIdOf = (day: string, seller: '1' | '2', index: number) =>
+  `${Math.round((Date.parse(day) - Date.parse(LEAD_ID_EPOCH)) / 86_400_000)}${seller}${String(index).padStart(2, '0')}`;
+const leadDayOf = (id: string): string | null => {
+  const match = /^(\d{1,5})[12]\d{2}$/.exec(id);
+  return match ? addDays(LEAD_ID_EPOCH, Number(match[1])) : null;
+};
+const sellerDigit = (user: MockAccount): '1' | '2' => (user.id === SECOND_SELLER_ID ? '2' : '1');
+
 /** Kun qatoridagi lidlar: tasdiqlangan va yaroqsiz soni statistikadagidek, qolgani — urug'li tasodif. */
-function leadsOfDay(day: Schemas['AffiliateStatsRowDto'], today: string): Schemas['AffiliateLeadRowDto'][] {
-  const perStream = splitByStream(day, Math.max(db.streams.length, 1));
-  const codes = perStream.flatMap((part, index) => Array.from({ length: part.leads }, () => db.streams[index]?.code ?? 'k7m2qa'));
+function leadsOfDay(day: Schemas['AffiliateStatsRowDto'], today: string, user: MockAccount): MockLeadRow[] {
+  const streams = streamsOf(user);
+  const perStream = splitByStream(day, Math.max(streams.length, 1));
+  const codes = perStream.flatMap((part, index) => Array.from({ length: part.leads }, () => streams[index]?.code ?? 'k7m2qa'));
   const invalid = day.leads - day.validLeads;
-  const now = Date.now();
+  const now = leadsNow();
+  const seller = sellerDigit(user);
   // Bugungi lidlar hozirgacha bo'lgan soatlarga, o'tgan kunlarniki — kun bo'ylab.
   const dayStart = Date.parse(`${day.key}T00:00:00+05:00`);
   const span = day.key === today ? Math.max(60_000, now - dayStart - 60_000) : 24 * 3_600_000 - 60_000;
   const age = Math.max(0, Math.round((Date.parse(`${today}T00:00:00+05:00`) - dayStart) / 86_400_000));
   return codes.map((streamCode, index) => {
+    const seed = `${seller}:${day.key}:${index}`;
     const leadStatus: LeadStatus = index < day.confirmed
       ? 'CONFIRMED'
       : index < day.confirmed + invalid
         ? 'INVALID'
-        : OPEN_STATUSES[seeded(`${day.key}:${index}:s`, 0, OPEN_STATUSES.length - 1)];
+        : OPEN_STATUSES[seeded(`${seed}:s`, 0, OPEN_STATUSES.length - 1)];
     const confirmed = leadStatus === 'CONFIRMED';
     const choices = ORDER_BY_AGE[Math.min(age, ORDER_BY_AGE.length - 1)];
-    const orderStatus = confirmed ? choices[seeded(`${day.key}:${index}:o`, 0, choices.length - 1)] : null;
-    const commissionState = orderStatus ? COMMISSION_BY_ORDER[orderStatus] : leadStatus === 'MERGED' ? 'NONE' : null;
+    const orderStatus = confirmed ? choices[seeded(`${seed}:o`, 0, choices.length - 1)] : null;
+    // Backend `commissionOf`: buyurtma bo'lsa — uning holati; rad, yaroqsiz, dublikat, aloqa bo'lmadi — «Yozilmaydi»; qolgani — bo'sh.
+    const commissionState = orderStatus ? COMMISSION_BY_ORDER[orderStatus] : NO_COMMISSION_LEAD.includes(leadStatus) ? 'NONE' : null;
+    const created = dayStart + Math.round((span * (index + 1)) / (codes.length + 1));
+    const statusAt = leadStatus === 'NEW' ? null : capped(created + minutes(leadStatus === 'BOOKED' ? 1 : seeded(`${seed}:t`, 4, 40)), now);
+    const attempts = leadStatus === 'CALLBACK' ? seeded(`${seed}:a`, 1, 3) : leadStatus === 'NO_CONTACT' ? 6 : null;
     return {
-      id: `L-${day.key.replaceAll('-', '').slice(2)}${String(index + 1).padStart(2, '0')}`,
-      createdAt: new Date(dayStart + Math.round((span * (index + 1)) / (codes.length + 1))).toISOString(),
+      id: leadIdOf(day.key, seller, index + 1),
+      createdAt: new Date(created).toISOString(),
       streamCode,
       sub1: SUB1_SPLIT[index % SUB1_SPLIT.length][0] || null, sub2: null, sub3: null, sub4: null, sub5: null,
-      phoneLast4: String(seeded(`${day.key}:${index}:p`, 1000, 9999)),
+      // Backend: faqat oxirgi 4 raqam — `****4567` (SOT-4).
+      phoneLast4: `****${seeded(`${seed}:p`, 1000, 9999)}`,
       status: leadStatus,
       orderStatus,
       commission: orderStatus && commissionState !== 'NONE' ? 65_000 : null,
       commissionState,
+      source: seeded(`${seed}:src`, 0, 8) === 0 ? 'API' : 'LANDING',
+      statusAt,
+      nextCallAt: leadStatus === 'CALLBACK' ? new Date(created + minutes(seeded(`${seed}:n`, 60, 300))).toISOString() : null,
+      attempts,
+      orderStatusAt: orderStatus ? capped(created + (ORDER_HOURS[orderStatus] ?? 1) * 3_600_000, now) : null,
+      underReview: false,
     };
   });
+}
+
+/**
+ * Namuna «tekshiruvda» (`mockSellerLeads=review`): bugun 12:31–12:40 da ikkinchi sahifadan 7 ta ariza (LID-5 —
+ * bir IP dan ko'p ariza). Backend raqam o'rniga faqat «****» beradi.
+ */
+function reviewRows(today: string, user: MockAccount): MockLeadRow[] {
+  const streams = streamsOf(user);
+  const code = streams[1]?.code ?? streams[0]?.code ?? 'k7m2qa';
+  return Array.from({ length: 7 }, (_, index) => ({
+    id: leadIdOf(today, sellerDigit(user), 91 + index),
+    createdAt: new Date(Date.parse(`${today}T12:31:00+05:00`) + minutes(Math.round((index * 9) / 6))).toISOString(),
+    streamCode: code,
+    sub1: null, sub2: null, sub3: null, sub4: null, sub5: null,
+    phoneLast4: '****',
+    status: 'NEW',
+    orderStatus: null,
+    commission: null,
+    commissionState: null,
+    source: 'LANDING',
+    statusAt: null,
+    nextCallAt: null,
+    attempts: null,
+    orderStatusAt: null,
+    underReview: true,
+  }));
+}
+
+/**
+ * Sotuvchi sahifasi formasidan kelgan arizalar (backend `POST /leads`, BE-12): bazada to'liq raqam va manzil, sotuvchiga
+ * esa faqat `****4567` (`toLandingRow`). e2e: `pushMockLandingLead` (FE-33 TC5); `resetMockDb` bilan tozalanmaydi —
+ * `resetMockLandingLeads`.
+ */
+interface LandingLead { id: string; createdAt: string; streamCode: string; phone: string; name: string; addressLine: string; sub1: string | null }
+const landingLeads: LandingLead[] = [];
+
+export function pushMockLandingLead(input: { code: string; phone: string; name?: string; addressLine?: string; sub1?: string | null; at: number }): string {
+  // Sahifa egasi: birinchi sotuvchi (`db.streams`) yoki ikkinchisi (`db.otherStreams`).
+  const owner = db.streams.some((stream) => stream.code === input.code) ? '1' : '2';
+  const day = tashkentDate(new Date(input.at));
+  const id = leadIdOf(day, owner, 80 + landingLeads.filter((lead) => tashkentDate(new Date(lead.createdAt)) === day).length);
+  landingLeads.push({
+    id,
+    createdAt: new Date(input.at).toISOString(),
+    streamCode: input.code,
+    phone: input.phone,
+    name: input.name ?? 'Aziza',
+    addressLine: input.addressLine ?? 'Turkiston ko‘chasi, 27-uy',
+    sub1: input.sub1 ?? null,
+  });
+  return id;
+}
+
+export function resetMockLandingLeads(): void {
+  landingLeads.length = 0;
+}
+
+const toLandingRow = (lead: LandingLead): MockLeadRow => ({
+  id: lead.id,
+  createdAt: lead.createdAt,
+  streamCode: lead.streamCode,
+  sub1: lead.sub1, sub2: null, sub3: null, sub4: null, sub5: null,
+  // Backend `affiliateLeads`: `****${phone.slice(-4)}` — ism, manzil va to'liq raqam javobga chiqmaydi.
+  phoneLast4: `****${lead.phone.slice(-4)}`,
+  status: 'NEW',
+  orderStatus: null,
+  commission: null,
+  commissionState: null,
+  source: 'LANDING',
+  statusAt: null,
+  nextCallAt: null,
+  attempts: null,
+  orderStatusAt: null,
+  underReview: false,
+});
+
+/** Sotuvchining davrdagi lidlari — statistika bilan bir manbadan (`sellerStatsDaily`) + formadan kelganlar, eng yangisi tepada. */
+function sellerLeadRows(user: MockAccount, cookies: Record<string, string>, from: string, to: string): MockLeadRow[] {
+  const today = tashkentDate(new Date(leadsNow()));
+  const rows = sellerStatsDaily(user, cookies, from, to).flatMap((day) => leadsOfDay(day, today, user));
+  const review = leadMockFlags(cookies).has('review') && from <= today && today <= to ? reviewRows(today, user) : [];
+  const codes = new Set(streamsOf(user).map((stream) => stream.code));
+  const fromForm = landingLeads
+    .filter((lead) => codes.has(lead.streamCode))
+    .filter((lead) => {
+      const day = tashkentDate(new Date(lead.createdAt));
+      return from <= day && day <= to;
+    })
+    .map(toLandingRow);
+  return [...rows, ...review, ...fromForm].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+}
+
+/** Backend ValidationPipe xatosi (`forbidNonWhitelisted`, class-validator): `message` — massiv, `details` — maydonlar. */
+const validationError = (details: { field: string; error: string }[]) =>
+  fail(400, 'VALIDATION_ERROR', details[0]?.error ?? 'Validation failed', undefined, { message: details.map((item) => item.error), details });
+
+const LEAD_QUERY_KEYS = new Set(['from', 'to', 'page', 'limit', 'streamId', 'status']);
+const LEAD_STATUS_LIST = 'NEW, BOOKED, CALLBACK, CONFIRMED, REJECTED, INVALID, MERGED, NO_CONTACT';
+
+/**
+ * `AffiliateLeadsQueryDto` tekshiruvi — backend matnlari aynan (real javobdan, be908a7): boshqa parametr — «property …
+ * should not exist», `limit` ≤ 100, `page` ≥ 1, `status` — 8 holatdan biri, sana — `YYYY-MM-DD`, `from` ≤ `to`.
+ */
+function leadsQueryProblem(url: URL) {
+  const details: { field: string; error: string }[] = [];
+  for (const key of new Set(url.searchParams.keys())) {
+    if (!LEAD_QUERY_KEYS.has(key)) details.push({ field: key, error: `property ${key} should not exist` });
+  }
+  const param = (name: string) => url.searchParams.get(name);
+  for (const name of ['from', 'to'] as const) {
+    const value = param(name);
+    if (!value || Number.isNaN(Date.parse(value))) details.push({ field: name, error: `${name} must be a valid ISO 8601 date string` });
+  }
+  for (const name of ['page', 'limit'] as const) {
+    const raw = param(name);
+    if (raw === null) continue;
+    const value = Number(raw);
+    if (!(value >= 1)) details.push({ field: name, error: `${name} must not be less than 1` });
+    if (name === 'limit' && value > 100) details.push({ field: name, error: 'limit must not be greater than 100' });
+    if (!Number.isInteger(value)) details.push({ field: name, error: `${name} must be an integer number` });
+  }
+  const streamId = param('streamId');
+  if (streamId !== null && !/^[1-9]\d{0,18}$/.test(streamId)) details.push({ field: 'streamId', error: 'streamId musbat son bo‘lishi kerak' });
+  const status = param('status');
+  if (status !== null && !LEAD_STATUS_LIST.split(', ').includes(status)) details.push({ field: 'status', error: `status must be one of the following values: ${LEAD_STATUS_LIST}` });
+  if (details.length) return validationError(details);
+  // Servis tekshiruvi (lead-stats.service `period`): faqat `YYYY-MM-DD`, `from` ≤ `to`.
+  const from = param('from') ?? '';
+  const to = param('to') ?? '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return fail(400, 'VALIDATION_ERROR', 'from: YYYY-MM-DD sana kerak');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(to)) return fail(400, 'VALIDATION_ERROR', 'to: YYYY-MM-DD sana kerak');
+  if (from > to) return fail(400, 'VALIDATION_ERROR', 'from to dan katta');
+  return null;
+}
+
+const DELIVERED_ORDERS: readonly string[] = ['DELIVERED', 'REMITTED', 'SETTLED', 'RETURN_REQUESTED'];
+
+/** Lid yo'li hodisalari (taklif fe-33 §3): holatlar vaqti va postback natijasi — qator maydonlaridan. */
+function leadEvents(row: MockLeadRow) {
+  const events: { type: string; at: string; postback?: { event: string; httpStatus: number; attempt: number; maxAttempts: number; ok: boolean } }[] = [
+    { type: 'CREATED', at: row.createdAt, postback: { event: 'lead', httpStatus: 200, attempt: 1, maxAttempts: 5, ok: true } },
+  ];
+  if (row.statusAt && row.status !== 'NEW') {
+    const failed = row.status === 'REJECTED';
+    events.push({
+      type: row.status,
+      at: row.statusAt,
+      ...(row.status === 'CONFIRMED' || failed ? { postback: { event: failed ? 'rejected' : 'confirmed', httpStatus: failed ? 500 : 200, attempt: failed ? 5 : 1, maxAttempts: 5, ok: !failed } } : {}),
+    });
+  }
+  if (row.orderStatus && row.orderStatusAt) {
+    const created = Date.parse(row.createdAt);
+    const end = Date.parse(row.orderStatusAt);
+    const path: OrderStatus[] = ['PICKING', 'PACKED', 'HANDED_TO_ELCHI', 'IN_TRANSIT'];
+    const stage = row.orderStatus as OrderStatus;
+    const target = ORDER_HOURS[stage] ?? 0;
+    for (const step of path) {
+      const hours = ORDER_HOURS[step] ?? 0;
+      if (step === stage || hours >= target) break;
+      events.push({ type: `ORDER_${step}`, at: new Date(Math.min(created + hours * 3_600_000, end)).toISOString() });
+    }
+    if (DELIVERED_ORDERS.includes(stage) || stage === 'RETURNED_GRADED') {
+      const delivered = new Date(Math.min(created + (ORDER_HOURS.DELIVERED ?? 50) * 3_600_000, end)).toISOString();
+      events.push({ type: 'ORDER_DELIVERED', at: delivered, postback: { event: 'delivered', httpStatus: 200, attempt: 1, maxAttempts: 5, ok: true } });
+      events.push({ type: 'FEE_HOLD', at: delivered });
+    }
+    if (stage !== 'CONFIRMED' && stage !== 'DELIVERED') events.push({ type: `ORDER_${stage}`, at: row.orderStatusAt });
+    if (stage === 'REMITTED' || stage === 'SETTLED') events.push({ type: 'FEE_AVAILABLE', at: row.orderStatusAt });
+    if (stage === 'RETURNED_GRADED') events.push({ type: 'FEE_REVERSED', at: row.orderStatusAt });
+  }
+  return events;
 }
 
 const SUB_KEYS = ['sub1', 'sub2', 'sub3', 'sub4', 'sub5'] as const;
@@ -208,16 +448,18 @@ export const affiliateHandlers = [
     }
     const groupBy = url.searchParams.get('groupBy') ?? 'DAY';
     const streamId = url.searchParams.get('streamId');
-    // Yangi sotuvchi (dev'da ro'yxatdan o'tgan): sahifasi yo'q — hamma son 0.
+    // Yangi sotuvchi (dev'da ro'yxatdan o'tgan): sahifasi yo'q — hamma son 0. Ikkinchi sotuvchi — o'z sahifalari.
     const user = currentMockUser(request, cookies);
-    const fresh = isNewMockAccount(user ?? { phone: '' });
     const allDaily = user ? sellerStatsDaily(user, cookies, from, to) : statsRows(from, to);
-    const streams = fresh ? [] : db.streams;
+    const streams = streamsOf(user);
     const byStream = allDaily.map((row) => splitByStream(row, Math.max(streams.length, 1)));
-    // Sahifa filtri (`streamId`): faqat o'sha sahifaning ulushi — kun va sub kesimi ham shu bo'yicha.
+    // Sahifa filtri (`streamId`): faqat o'sha sahifaning ulushi — kun va sub kesimi ham shu bo'yicha. Boshqa
+    // sotuvchining sahifasi — backenddagidek xato emas, hamma son 0 (so'rov `affiliate_id` va `stream_id` bo'yicha).
     const streamIndex = streamId ? streams.findIndex((stream) => stream.id === streamId) : -1;
-    if (streamId && streamIndex < 0) return fail(404, 'NOT_FOUND', 'Sahifa topilmadi');
-    const daily = streamIndex >= 0 ? byStream.map((parts, day) => ({ ...parts[streamIndex], key: allDaily[day].key })) : allDaily;
+    const foreign = Boolean(streamId) && streamIndex < 0;
+    const daily = foreign
+      ? allDaily.map((row) => ({ ...row, ...emptyCounts }))
+      : streamIndex >= 0 ? byStream.map((parts, day) => ({ ...parts[streamIndex], key: allDaily[day].key })) : allDaily;
     const all = totals(daily);
     const rows = groupBy === 'DAY'
       ? daily
@@ -225,7 +467,7 @@ export const affiliateHandlers = [
         ? splitByWeights(all, SUB1_SPLIT.map(([, weight]) => weight)).map((row, index) => ({ ...row, key: SUB1_SPLIT[index][0] })).filter((row) => row.clicks + row.leads > 0)
         : streams
             .map((stream, index) => ({ ...totals(byStream.map((parts) => parts[index])), key: stream.code }))
-            .filter((_, index) => streamIndex < 0 || index === streamIndex);
+            .filter((_, index) => !foreign && (streamIndex < 0 || index === streamIndex));
     const body: Schemas['AffiliateStatsDto'] = { rows, totals: all };
     return ok(body);
   }),
@@ -362,25 +604,63 @@ export const affiliateHandlers = [
     return ok(body);
   }),
 
+  /**
+   * BE-28 `GET /affiliate/leads`: sotuvchi tokendan (`sub`), boshqa sotuvchining sahifasi (`streamId`) — bo'sh ro'yxat;
+   * filtr faqat davr, sahifa va lid holati; yangisi tepada; `totalPages = ceil(total / limit)` (bo'sh — 0).
+   */
   http.get(`${API}/affiliate/leads`, ({ request, cookies }) => {
     const denied = guard(request, cookies);
     if (denied) return denied;
+    const user = currentMockUser(request, cookies);
+    if (!user) return fail(401, 'UNAUTHENTICATED', 'Sessiya tugagan');
     const url = new URL(request.url);
-    const today = tashkentDate();
-    const from = url.searchParams.get('from') ?? today;
-    const to = url.searchParams.get('to') ?? today;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) {
-      return fail(400, 'VALIDATION_ERROR', 'from va to sanasi kerak (YYYY-MM-DD)');
-    }
-    const fresh = isNewMockAccount(currentMockUser(request, cookies) ?? { phone: '' });
+    const problem = leadsQueryProblem(url);
+    if (problem) return problem;
+    const from = url.searchParams.get('from') ?? '';
+    const to = url.searchParams.get('to') ?? '';
     const status = url.searchParams.get('status');
-    const streamCode = db.streams.find((stream) => stream.id === url.searchParams.get('streamId'))?.code;
-    // Lidlar statistika bilan bir xil: kun va sahifa bo'yicha soni `/affiliate/stats` dagidek.
-    const rows = (fresh ? [] : statsRows(from, to).flatMap((day) => leadsOfDay(day, today)))
-      .filter((row) => !status || row.status === status)
-      .filter((row) => !streamCode || row.streamCode === streamCode)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    const page: Schemas['AffiliateLeadsPageDto'] = pageOf(rows, url);
-    return ok(page);
+    const streamId = url.searchParams.get('streamId');
+    const stream = streamId ? streamsOf(user).find((item) => item.id === streamId) : null;
+    const rows = streamId && !stream
+      ? []
+      : sellerLeadRows(user, cookies, from, to)
+        .filter((row) => !status || row.status === status)
+        .filter((row) => !stream || row.streamCode === stream.code);
+    const page = Number(url.searchParams.get('page') ?? 1);
+    const limit = Number(url.searchParams.get('limit') ?? 20);
+    const taklif = leadMockFlags(cookies).has('taklif');
+    const body = {
+      items: rows.slice((page - 1) * limit, page * limit).map((row) => (taklif ? row : toDto(row))),
+      total: rows.length,
+      page,
+      limit,
+      totalPages: Math.ceil(rows.length / limit),
+    } satisfies Schemas['AffiliateLeadsPageDto'];
+    return ok(body);
+  }),
+
+  /**
+   * Taklif (fe-33 §3): lid tafsiloti — qator + mahsulot, narx, hodisalar. Backendda bu yo'l yo'q — sukut bo'yicha
+   * backenddagidek 404 («Cannot GET …»); `mockSellerLeads=taklif` bilan — taklif javobi. Boshqa sotuvchining lidi — 404.
+   */
+  http.get(`${API}/affiliate/leads/:leadId`, ({ request, cookies, params }) => {
+    const denied = guard(request, cookies);
+    if (denied) return denied;
+    const user = currentMockUser(request, cookies);
+    if (!user) return fail(401, 'UNAUTHENTICATED', 'Sessiya tugagan');
+    const id = String(params.leadId);
+    if (!leadMockFlags(cookies).has('taklif')) return fail(404, 'NOT_FOUND', `Cannot GET /api/v1/affiliate/leads/${id}`);
+    const day = leadDayOf(id);
+    const row = day ? sellerLeadRows(user, cookies, day, day).find((item) => item.id === id) : undefined;
+    if (!row) return fail(404, 'NOT_FOUND', 'Lid topilmadi');
+    const stream = streamsOf(user).find((item) => item.code === row.streamCode);
+    return ok({
+      ...row,
+      productName: stream?.productName ?? null,
+      salePrice: stream?.salePrice ?? null,
+      deliveryFee: 30_000,
+      balance: row.commissionState === 'REVERSED' ? -65_000 : null,
+      events: row.underReview ? [] : leadEvents(row),
+    });
   }),
 ];

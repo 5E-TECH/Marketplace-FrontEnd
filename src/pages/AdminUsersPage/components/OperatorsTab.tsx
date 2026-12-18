@@ -2,12 +2,12 @@ import { Dropdown } from 'antd';
 import { ArrowDown, ChevronDown, ChevronsUpDown, EllipsisVertical, FolderPlus, Info, ListFilter, Search, SearchX, UserCog, UserPlus, X } from 'lucide-react';
 import { Fragment, useId, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useOperatorsLiveQuery, useOperatorsStatsQuery, useSoftphonesQuery, useTeamsQuery } from '../../../features/staff/api/staffQueries';
+import { useOperatorPhonesQuery, useOperatorsLiveQuery, useOperatorsStatsQuery, useTeamsQuery } from '../../../features/staff/api/staffQueries';
 import { presenceLine, supervisorPresence } from '../../../features/staff/lib/operatorFormat';
+import { phonePlace, phoneText } from '../../../features/staff/model/operatorPhone';
 import { displayName, lastLoginText } from '../../../features/staff/lib/staffFormat';
 import type { Team, UserAccount } from '../../../features/staff/model/staffTypes';
 import { AssignTeamDialog } from '../../../features/staff/ui/AssignTeamDialog';
-import { SoftphoneDialog } from '../../../features/staff/ui/SoftphoneDialog';
 import { Avatar } from '../../../features/staff/ui/StaffBadges';
 import type { StaffDialogState } from '../../../features/staff/ui/StaffDialogs';
 import { TeamSupervisorDialog } from '../../../features/staff/ui/TeamSupervisorDialog';
@@ -21,16 +21,15 @@ import { PageActionBar } from '../../../shared/ui/PageActionBar/PageActionBar';
 import { PillSelect, type PillOption } from '../../../shared/ui/PillSelect/PillSelect';
 import rowMenu from '../../../shared/ui/RowMenu/RowMenu.module.css';
 import {
-  bookingsValue, buildRows, FILTER_WORKSPACES, matchesRow, parseTeamFilters, PRESENCES, sortRows, teamSummary,
+  bookingsValue, buildRows, matchesRow, parseTeamFilters, PHONE_FILTERS, PRESENCES, sortRows, teamSummary,
   type OperatorRow, type TeamSummary,
 } from '../model/operatorTeam';
-import { Dot, OperatorRowMenu, PresenceCell, SoftphoneCell, StatsCell, WorkspaceCell, type OperatorAction } from './OperatorParts';
+import { Dot, OperatorRowMenu, PhoneCell, PlaceCell, PresenceCell, StatsCell, type OperatorAction } from './OperatorParts';
 import styles from './OperatorsTab.module.css';
 
 export type OperatorsLayout = 'desktop' | 'tablet' | 'phone';
 
 type LocalDialog =
-  | { kind: 'softphone'; row: OperatorRow }
   | { kind: 'assign'; user: UserAccount }
   | { kind: 'team'; mode: 'create' | 'change'; team?: Team };
 
@@ -49,9 +48,10 @@ const BAR_TONES = ['ONLINE', 'BREAK', 'OFFLINE', 'BLOCKED'] as const;
 
 /**
  * «Operatorlar jamoasi» (admin-operatorlar-jamoasi + .planshet/.mobil/.holatlar): jamoa kartasi (nazoratchi, ko'rsatkichlar,
- * holat chizig'i), operatorlar — hozirgi holat, softfon hisobi, ish joyi, davr ko'rsatkichlari, bronlar. Jamoa bo'lmasa —
- * «Hali jamoa yo‘q» va jamoasiz operatorlar. Jonli holat — `queue-summary` (har 15 s); softfon, ko'rsatkichlar, jamoa —
- * taklif (fe-15 §13).
+ * holat chizig'i), operatorlar — hozirgi holat, qo'ng'iroq telefoni va ish joyi (dizayndagi «Softfon hisobi» o'rnida —
+ * BE-15 telefoni, FE-105), davr ko'rsatkichlari, bronlar. Jamoa bo'lmasa — «Hali jamoa yo‘q» va jamoasiz operatorlar.
+ * Jonli holat — `queue-summary` (har 15 s); telefon — har operatorga `GET /admin/operators/{id}/phone`; ko'rsatkichlar
+ * va jamoa — taklif (fe-15 §13).
  */
 export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onOpenCard, onAdd }: OperatorsTabProps) {
   const { t } = useTranslation();
@@ -62,8 +62,10 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
   const searchId = useId();
   const teams = useTeamsQuery();
   const live = useOperatorsLiveQuery();
-  const softphones = useSoftphonesQuery();
   const stats = useOperatorsStatsQuery(filters.period);
+  // Telefonlar (BE-15): backendda ro'yxat yo'q — har operatorga alohida so'rov, kesh 5 daqiqa.
+  const operatorIds = (staff ?? []).filter((user) => user.role === 'OPERATOR_LEAD').map((user) => user.id);
+  const phones = useOperatorPhonesQuery(operatorIds);
   const unblock = useUnblockUser((user) => onDialog({ kind: 'password', user }));
   const phone = layout === 'phone';
 
@@ -79,7 +81,8 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
   if (staffError) return <LoadError error={staffError} onRetry={onRetry} variant="page" context={t('staff.tab.teams')} text={t('staff.ops.loadError')} />;
 
   const users = staff ?? [];
-  const rows = buildRows(users.filter((user) => user.role === 'OPERATOR_LEAD'), live.data, softphones.data, stats.data);
+  const operators = users.filter((user) => user.role === 'OPERATOR_LEAD');
+  const rows = buildRows(operators, live.data, phones, stats.data);
   const teamList = teams.data ?? [];
   const teamIds = new Set(teamList.map((team) => team.id));
   const rowsOf = (team: Team) => rows.filter((row) => row.user.team?.id === team.id);
@@ -89,7 +92,7 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
   const onlineByTeam = Object.fromEntries(teamList.map((team) => [team.id, rowsOf(team).filter((row) => row.presence === 'ONLINE').length]));
 
   const act = (row: OperatorRow, action: OperatorAction) => {
-    if (action === 'softphone') setDialog({ kind: 'softphone', row });
+    if (action === 'phone') onDialog({ kind: 'phone', user: row.user });
     else if (action === 'team') setDialog({ kind: 'assign', user: row.user });
     else if (action === 'card') onOpenCard(row.user);
     else if (action === 'unblock') unblock.run(row.user);
@@ -99,12 +102,10 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
   const periodLabel = t(filters.period === 'week' ? 'staff.ops.kpi.week' : 'staff.ops.kpi.today');
   const statsHeader = t(filters.period === 'week' ? 'staff.ops.col.week' : 'staff.ops.col.today');
   const stateLabel = (value: string) => t(`staff.ops.state.${value}` as TranslationKey);
-  const wsLabel = (value: string) => t(`staff.ops.ws.${value}` as TranslationKey);
-  const spLabel = (value: string) => t(`staff.ops.sp.${value}` as TranslationKey);
+  const phoneLabel = (value: string) => t(value === 'NONE' ? 'oph.filter.NONE' : `oph.field.${value}` as TranslationKey);
   const options = (values: readonly string[], label: (value: string) => string): PillOption[] => [{ value: '', label: t('staff.filter.all') }, ...values.map((value) => ({ value, label: label(value) }))];
   const stateOptions = options(PRESENCES, stateLabel);
-  const wsOptions = options(FILTER_WORKSPACES, wsLabel);
-  const spOptions = options(['REGISTERED', 'UNREGISTERED', 'DISABLED'], spLabel);
+  const phoneOptions = options(PHONE_FILTERS, phoneLabel);
 
   /* ── Jamoa kartasi ── */
   const teamCard = (team: Team, summary: TeamSummary) => {
@@ -192,7 +193,7 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
       <input type="search" aria-label={t('staff.ops.searchAria')} value={filters.search} placeholder={t('staff.search.placeholder')} onChange={(event) => update({ q: event.target.value || null })} />
     </span>
   );
-  const filterCount = [filters.presence, filters.workspace, filters.softphone].filter(Boolean).length;
+  const filterCount = [filters.presence, filters.phone].filter(Boolean).length;
   const filterBar = phone ? (
     <>
       <div className={styles.phoneFilters} role="search" aria-label={t('staff.ops.filters')}>
@@ -203,7 +204,7 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
       </div>
       {filterCount ? (
         <div className={styles.chips}>
-          {([['state', filters.presence, stateLabel], ['ws', filters.workspace, wsLabel], ['sp', filters.softphone, spLabel]] as const).map(([key, value, label]) => (value ? (
+          {([['state', filters.presence, stateLabel], ['phone', filters.phone, phoneLabel]] as const).map(([key, value, label]) => (value ? (
             <span key={key} className={styles.chip}>
               {label(value)}
               <button type="button" aria-label={t('staff.ops.filter.remove', { name: label(value) })} onClick={() => update({ [key]: null })}><X aria-hidden /></button>
@@ -217,8 +218,7 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
     <div className={styles.filters} role="search" aria-label={t('staff.ops.filters')}>
       {searchBox}
       <PillSelect label={t('staff.ops.filter.state')} value={filters.presence} options={stateOptions} onChange={(value) => update({ state: value || null })} onClear={() => update({ state: null })} clearLabel={t('staff.ops.filter.stateClear')} />
-      <PillSelect label={t('staff.ops.filter.workspace')} value={filters.workspace} options={wsOptions} onChange={(value) => update({ ws: value || null })} onClear={() => update({ ws: null })} clearLabel={t('staff.ops.filter.workspaceClear')} />
-      <PillSelect label={t('staff.ops.filter.softphone')} value={filters.softphone} options={spOptions} onChange={(value) => update({ sp: value || null })} onClear={() => update({ sp: null })} clearLabel={t('staff.ops.filter.softphoneClear')} />
+      <PillSelect label={t('oph.filter')} value={filters.phone} options={phoneOptions} onChange={(value) => update({ phone: value || null })} onClear={() => update({ phone: null })} clearLabel={t('oph.filterClear')} />
       {periodSwitch}
     </div>
   );
@@ -227,7 +227,7 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
     <div className={styles.empty}>
       <span className={styles.emptyIcon} aria-hidden><SearchX /></span>
       <span className={styles.emptyTitle}>{t(none ? 'staff.ops.emptyNone' : 'staff.ops.empty')}</span>
-      {none ? null : <button type="button" className={styles.ghost} onClick={() => update({ q: null, state: null, ws: null, sp: null })}>{t('staff.filter.reset')}</button>}
+      {none ? null : <button type="button" className={styles.ghost} onClick={() => update({ q: null, state: null, phone: null })}>{t('staff.filter.reset')}</button>}
     </div>
   );
 
@@ -272,7 +272,7 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
                   <span className={styles.cardWho}>
                     <span className={styles.cardName}>{displayName(row.user)}</span>
                     <span className={styles.cardLine}>
-                      {[row.user.code, row.softphone && !row.user.isBlocked ? wsLabel(row.softphone.workspace) : null].filter(Boolean).join(' · ')}
+                      {[row.user.code, row.phone && !row.user.isBlocked ? t(`oph.place.${phonePlace(row.phone.kind)}`) : null].filter(Boolean).join(' · ')}
                     </span>
                   </span>
                   <span className={styles.cardState}>
@@ -281,7 +281,7 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
                 </span>
                 {cardPresence(row) ? <span className={styles.cardIndent}>{cardPresence(row)}</span> : null}
                 <span className={`${styles.cardIndent} ${styles.cardBottom}`}>
-                  <span>{row.softphone ? t('staff.ops.cardSoftphone', { account: row.softphone.account, status: t(`staff.ops.spLower.${row.softphone.status}`) }) : null}</span>
+                  <span>{row.phone ? t('oph.cardLine', { phone: phoneText(row.phone), kind: t(`oph.kindLower.${row.phone.kind}`) }) : row.phone === null ? t('oph.cardNone') : null}</span>
                   {row.stats && !row.user.isBlocked ? (
                     <span className={styles.cardStats}>
                       <span className={styles.cardStatsLabel}>{t(`staff.ops.periodShort.${filters.period}`)} </span>
@@ -308,7 +308,7 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
             <tr>
               <th scope="col">{t('staff.ops.col.operator')}</th>
               <th scope="col">{t('staff.ops.col.now')}</th>
-              <th scope="col">{t('staff.ops.col.softphone')}</th>
+              <th scope="col">{t('oph.col')}</th>
               {desktop ? <th scope="col">{t('staff.ops.col.workspace')}</th> : null}
               <th scope="col" aria-sort={filters.sort === 'attempts' ? 'descending' : undefined}>{sortHeader}</th>
               {desktop ? <th scope="col">{t('staff.ops.col.bookings')}</th> : null}
@@ -320,8 +320,8 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
               <tr key={row.user.id} data-testid={`operator-row-${row.user.code}`}>
                 <td>{operatorCell(row)}</td>
                 <td className={styles.presenceCell}><PresenceCell row={row} split={!desktop} onUnblock={() => unblock.run(row.user)} /></td>
-                <td><SoftphoneCell row={row} withWorkspace={!desktop} /></td>
-                {desktop ? <td><WorkspaceCell row={row} /></td> : null}
+                <td><PhoneCell row={row} withPlace={!desktop} /></td>
+                {desktop ? <td><PlaceCell row={row} /></td> : null}
                 <td><StatsCell row={row} /></td>
                 {desktop ? <td className={styles.numeric}>{bookingsValue(row)}</td> : null}
                 <td className={styles.menuCol}>{menuCell(row)}</td>
@@ -339,8 +339,8 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
                     <span className={styles.footSub}>{t('staff.ops.foot.rest', { break: summary.counts.BREAK, offline: summary.counts.OFFLINE, blocked: summary.counts.BLOCKED })}</span>
                   </span>
                 </td>
-                <td>{summary.hasSoftphones ? t('staff.ops.foot.accounts', { count: summary.activeAccounts }) : '—'}</td>
-                <td>{summary.hasSoftphones ? t('staff.ops.foot.workspaces', { browser: summary.browser, sip: summary.sip }) : '—'}</td>
+                <td>{summary.hasPhones ? t('oph.foot.assigned', { count: summary.assigned }) : '—'}</td>
+                <td>{summary.hasPhones ? t('oph.foot.places', { office: summary.office, remote: summary.remote }) : '—'}</td>
                 <td>
                   {summary.hasStats ? (
                     <span className={styles.stack}>
@@ -384,7 +384,7 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
                   <Avatar name={row.user.name || row.user.phone} size={36} />
                   <span className={styles.cardBody}>
                     <span className={styles.cardName}>{displayName(row.user)}</span>
-                    <span className={styles.cardLine}>{[row.user.code, row.softphone ? wsLabel(row.softphone.workspace) : null].filter(Boolean).join(' · ')}</span>
+                    <span className={styles.cardLine}>{[row.user.code, row.phone ? t(`oph.place.${phonePlace(row.phone.kind)}`) : null].filter(Boolean).join(' · ')}</span>
                   </span>
                   {assignButton(row)}
                 </div>
@@ -398,7 +398,7 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
               <thead>
                 <tr>
                   <th scope="col">{t('staff.ops.col.operator')}</th>
-                  <th scope="col">{t('staff.ops.col.softphone')}</th>
+                  <th scope="col">{t('oph.col')}</th>
                   <th scope="col">{t('staff.ops.col.workspace')}</th>
                   <th scope="col">{t('staff.ops.col.team')}</th>
                   <th scope="col" className={styles.menuCol}><span className={styles.visuallyHidden}>{t('staff.col.actions')}</span></th>
@@ -408,8 +408,8 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
                 {sortRows(unassigned, 'name').map((row) => (
                   <tr key={row.user.id}>
                     <td>{operatorCell(row)}</td>
-                    <td><SoftphoneCell row={row} /></td>
-                    <td><WorkspaceCell row={row} /></td>
+                    <td><PhoneCell row={row} /></td>
+                    <td><PlaceCell row={row} /></td>
                     <td><span className={styles.teamless}><span className={styles.muted}>{t('staff.ops.unassigned.value')}</span>{assignButton(row)}</span></td>
                     <td className={styles.menuCol}>{menuCell(row)}</td>
                   </tr>
@@ -475,7 +475,7 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
       {noTeam}
       {body}
       {unassignedSection()}
-      {!phone && teamList.length ? <p className={styles.legendNote}>{t('staff.ops.legendNote')}</p> : null}
+      {!phone && teamList.length ? <p className={styles.legendNote}>{t('oph.legendNote')}</p> : null}
       {phone ? <PageActionBar><button type="button" className={styles.primaryWide} onClick={() => onAdd(teamList[0]?.id ?? null)}><UserPlus aria-hidden />{t('staff.ops.add')}</button></PageActionBar> : null}
 
       <Dialog
@@ -485,19 +485,15 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
         icon={<ListFilter />}
         footer={(
           <>
-            <DialogCancel onClick={() => update({ state: null, ws: null, sp: null })}>{t('staff.filters.clear')}</DialogCancel>
+            <DialogCancel onClick={() => update({ state: null, phone: null })}>{t('staff.filters.clear')}</DialogCancel>
             <button type="button" className={styles.sheetPrimary} onClick={() => setSheetOpen(false)}>{t('staff.ops.filtersShow', { count: filteredCount })}</button>
           </>
         )}
       >
         {sheetField(t('staff.ops.filter.state'), filters.presence, stateOptions, 'state')}
-        {sheetField(t('staff.ops.filter.workspace'), filters.workspace, wsOptions, 'ws')}
-        {sheetField(t('staff.ops.filter.softphone'), filters.softphone, spOptions, 'sp')}
+        {sheetField(t('oph.filter'), filters.phone, phoneOptions, 'phone')}
       </Dialog>
 
-      {dialog?.kind === 'softphone' ? (
-        <SoftphoneDialog user={dialog.row.user} softphone={dialog.row.softphone ?? null} live={dialog.row.live} onClose={() => setDialog(null)} />
-      ) : null}
       {dialog?.kind === 'assign' ? (
         <AssignTeamDialog user={dialog.user} teams={teamList} onlineByTeam={onlineByTeam} onClose={() => setDialog(null)} onCreateTeam={() => setDialog({ kind: 'team', mode: 'create' })} />
       ) : null}
