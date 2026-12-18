@@ -93,3 +93,37 @@ Faqat ADMIN/SUPERADMIN. `dispute` → `null`, `keptUntil` → `requestedAt + 90 
 
 «Yozuv tarixi» uchun `call.recording.dispute` va `call.recording.dispute.close` ham `entityType: Call` bilan yozilsin;
 muddati tugab o'chirilgan yozuv — `call.recording.expire` (tizim, `actorName: null`).
+
+## 5. FE-34 — admin yozuvlari karta bo'yicha: backend (dev be908a7) va taklif
+
+Lokal real backend (dev be908a7, soxta telefoniya provayderi bilan haqiqiy qo'ng'iroqlar) da 2026-12-18 tekshirildi. Kartadagi har talab:
+
+| Karta talabi | Backendda | Frontend |
+|---|---|---|
+| Filtr: operator | `GET /calls?operatorId` | xodimlar ro'yxatidan (`GET /admin/users?roles=OPERATOR_LEAD`) |
+| Filtr: sana | `from`, `to` (Toshkent kuni) | «Davr»: bugun, kecha, 7 kun, 30 kun, barchasi |
+| Filtr: lid | `leadId` (musbat son; «L-83» — 400) | qidiruvga «L-1276» yoki «1276» yozilsa — `leadId=1276`; topilmasa «Filtrlarni tozalash» (operator va davr) |
+| Filtr: «yozuvsiz» | `recording=MISSING` (TEL-3: suhbat bo'lgan, yozuv kutish muddatidan keyin ham kelmagan yoki hodisa umuman kelmagan) | «Yozuvsiz» tabi; qator qizil (xato qatori) |
+| Filtr: natija, ism bo'yicha qidiruv | **yo'q** — `result`, `search` → 400 «property … should not exist» | ro'yxat bo'sh va «serverda hali yoqilmagan» izohi (filtrsiz ro'yxat filtrlangandek ko'rsatilmaydi) |
+| Tinglash | `POST /calls/{id}/recording-link {}` → audit `call.recording.listen`; fayl so'rovi → `call.recording.play` (`meta.mode: LISTEN`) | har tanlangan yozuv — yangi havola; «Yozuv tarixi» da bitta «Tingladi» |
+| Yuklab olish | `{mode: DOWNLOAD}` — faqat ADMIN, SUPERADMIN → audit `call.recording.download` (+ fayl so'rovi `call.recording.play`, `meta.mode: DOWNLOAD`); SUPERVISOR, OPERATOR — 403 «Yozuvni yuklab olish faqat admin uchun» va `call.recording.denied` (`DOWNLOAD_FORBIDDEN`) | tugma faqat admin sahifasida; «Yozuv tarixi» da `play` (DOWNLOAD) «Tingladi» deb ko'rsatilmaydi |
+| Yuklab olish sababi | **yo'q** — `reason` → 400 | so'rov sababsiz qayta yuboriladi, fayl yuklanadi; xabarda «sabab saqlanmadi» deyiladi (§4.1) |
+| Nizo belgisi va izohi | **yo'q** — `POST /calls/{id}/dispute` → 404 «Cannot POST» (BE-52, EQ-02 to'sig'i) | oyna ochiladi, saqlashda «Nizoli belgisi serverda hali yoqilmagan»; muddat 90 kunligicha qoladi (soxta 1 yil ko'rsatilmaydi) |
+| Saqlash muddati | **yo'q** — `LeadCallDto` da muddat maydoni yo'q | qo'ng'iroq vaqti + 90 kun («14.04.2027 gacha saqlanadi (90 kun)») |
+
+### 5.1. BE-52 uchun aniq shakl (frontend shu bilan ishlaydi, mock — `src/mocks/handlers/supervisor.ts`)
+
+1. `LeadCallDto` ga: `keptUntil: string | null` (ISO; BE-52 dagi `retain_until`; frontend `retainUntil` nomini ham
+   o'qiydi), `dispute: {at, by, reason, kind} | null` (`by` — to'liq ism). Yozuvsiz qo'ng'iroqda `keptUntil: null`.
+2. `POST /calls/{id}/dispute {kind, reason}` — ADMIN, SUPERADMIN (BE-52 «nizo qo'yish (ADMIN)»; nazoratchi ham
+   belgilasinmi — FE-11 §6, egasi qarori; ruxsat bo'lmasa 403 — oynada server xabari). `kind`:
+   `CUSTOMER_COMPLAINT | FRAUD_CHECK | WRONG_INFO | CONDUCT | OTHER`, `reason` 3–500 belgi. `keptUntil` =
+   `requestedAt + 1 yil`. Yozuv tayyor emas — 409 `RECORDING_NOT_READY`. Audit `call.recording.dispute`
+   `{kind, reason, keptUntil}`. Javob — yangilangan `LeadCallDto`.
+3. `POST /calls/{id}/dispute/close {resolution}` — ADMIN, SUPERADMIN; `dispute: null`, `keptUntil` =
+   `requestedAt + recording_retention_days`; 409 `NOT_DISPUTED`; audit `call.recording.dispute.close` (§4.2).
+4. `GET /calls?disputed=true` va sahifa javobida `disputedCount` — «Nizoli» tabi va soni.
+5. Muddat sozlamasi (`recording_retention_days`, sukut 90) o'zgarsa — «Saqlash va ruxsat» kartasidagi «90 kun» matni
+   sozlamadan o'qilishi uchun `GET /admin/settings/telephony` javobida `recordingRetentionDays` bo'lsin.
+6. Muddati o'tib o'chirilgan yozuv — audit `call.recording.expire` (tizim, `actorName: null`), qo'ng'iroq ro'yxatda
+   qoladi («O‘chirilgan»).

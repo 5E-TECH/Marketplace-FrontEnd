@@ -248,6 +248,7 @@ const uz = {
   'arec.dl.saving': 'Yuklanmoqda…',
   'arec.dl.toast': 'Yozuv yuklab olindi',
   'arec.dl.toastText': '{record}. Audit jurnaliga yozildi.',
+  'arec.dl.toastNoReason': '{record}. Yuklab olish audit jurnaliga yozildi, sabab esa saqlanmadi — server hozircha sabab maydonini qabul qilmaydi.',
   'arec.dl.denied': 'Yuklab olishga ruxsat yo‘q',
   'arec.dl.deniedText': 'Yozuvni yuklab olish faqat admin uchun. Urinish audit jurnaliga yozildi: kim, qachon, qaysi yozuv.',
   'arec.dl.notReady': 'Yozuv yo‘q yoki hali tayyor emas',
@@ -265,7 +266,7 @@ const uz = {
   'arec.c.toast': 'Nizo yopildi',
   'arec.c.toastText': '{lead} · yozuv {date} da o‘chiriladi.',
   'arec.c.failed': 'Nizo yopilmadi',
-  'arec.c.notReady': 'Nizoni yopish serverda hali yo‘q (taklif). Belgi turibdi — backend qo‘shgach shu yerdan yopiladi.',
+  'arec.c.notReady': 'Nizoni yopish serverda hali yo‘q. Belgi turibdi — server bu amalni qo‘shgach shu yerdan yopiladi.',
 };
 
 const ru: Record<keyof typeof uz, string> = {
@@ -512,6 +513,7 @@ const ru: Record<keyof typeof uz, string> = {
   'arec.dl.saving': 'Скачивается…',
   'arec.dl.toast': 'Запись скачана',
   'arec.dl.toastText': '{record}. Записано в журнал аудита.',
+  'arec.dl.toastNoReason': '{record}. Скачивание записано в журнал аудита, но причина не сохранена — сервер пока не принимает поле причины.',
   'arec.dl.denied': 'Нет доступа к скачиванию',
   'arec.dl.deniedText': 'Скачивать записи может только админ. Попытка записана в журнал аудита: кто, когда, какая запись.',
   'arec.dl.notReady': 'Записи нет или она ещё не готова',
@@ -529,7 +531,7 @@ const ru: Record<keyof typeof uz, string> = {
   'arec.c.toast': 'Спор закрыт',
   'arec.c.toastText': '{lead} · запись удалится {date}.',
   'arec.c.failed': 'Спор не закрылся',
-  'arec.c.notReady': 'Закрытия спора на сервере ещё нет (предложение). Отметка остаётся — закроется отсюда, когда бэкенд добавит.',
+  'arec.c.notReady': 'Закрытия спора на сервере ещё нет. Отметка остаётся — закроется отсюда, когда сервер добавит это действие.',
 };
 
 const en: Record<keyof typeof uz, string> = {
@@ -776,6 +778,7 @@ const en: Record<keyof typeof uz, string> = {
   'arec.dl.saving': 'Downloading…',
   'arec.dl.toast': 'Recording downloaded',
   'arec.dl.toastText': '{record}. Logged in the audit journal.',
+  'arec.dl.toastNoReason': '{record}. The download was logged in the audit journal, but the reason was not saved — the server does not accept the reason field yet.',
   'arec.dl.denied': 'No permission to download',
   'arec.dl.deniedText': 'Only an admin can download recordings. The attempt was logged in the audit journal: who, when, which recording.',
   'arec.dl.notReady': 'No recording or not ready yet',
@@ -793,7 +796,7 @@ const en: Record<keyof typeof uz, string> = {
   'arec.c.toast': 'Dispute closed',
   'arec.c.toastText': '{lead} · recording will be deleted on {date}.',
   'arec.c.failed': 'Dispute was not closed',
-  'arec.c.notReady': 'Closing a dispute is not on the server yet (proposal). The mark stays — it closes from here once the backend adds it.',
+  'arec.c.notReady': 'Closing a dispute is not on the server yet. The mark stays — it can be closed here once the server supports it.',
 };
 
 export const callsPagesTranslations = { uz, ru, en } as const;

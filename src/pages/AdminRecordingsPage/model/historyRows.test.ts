@@ -14,7 +14,7 @@ const call: CallRecord = {
   requestedAt: '2027-01-14T08:51:00.000Z', answeredAt: '2027-01-14T08:51:12.000Z', endedAt: '2027-01-14T08:54:36.000Z', durationSeconds: 204,
   endReason: 'ANSWERED', suggestedOutcome: null, recording: 'READY', attemptId: '7011',
 };
-const entry = (id: string, at: string, action: string, actorId: string | null, actorName: string | null, role: string | null, reason: string | null = null): CallAuditEntry => ({ id, at, action, actorId, actorName, role, reason });
+const entry = (id: string, at: string, action: string, actorId: string | null, actorName: string | null, role: string | null, reason: string | null = null, mode: string | null = null): CallAuditEntry => ({ id, at, action, actorId, actorName, role, reason, mode });
 
 describe('admin «Yozuv tarixi»', () => {
   const view = callViewOf(call, NOW);
@@ -34,6 +34,16 @@ describe('admin «Yozuv tarixi»', () => {
     const rows = historyRowsOf(t, view, [...entries, entry('4', '2027-01-14T09:40:00.000Z', 'call.recording.download', 'U-0007', 'Nodira Karimova', 'ADMIN', 'Elchi bilan nizo')], 'U-0007', true);
     expect(rows[2]).toMatchObject({ title: 'Tinglamoqda' });
     expect(rows[3]).toMatchObject({ title: 'Yuklab oldi', sub: 'Nodira K. · Admin (siz) · «Elchi bilan nizo»' });
+  });
+
+  it('yuklab olingan fayl so‘rovi (`play`, mode DOWNLOAD) — «Tingladi» emas, faqat «Yuklab oldi» (real backend shunday yozadi)', () => {
+    const rows = historyRowsOf(t, view, [
+      entry('6', '2027-01-15T09:00:01.000Z', 'call.recording.play', 'U-0007', 'Nodira Karimova', null, null, 'DOWNLOAD'),
+      entry('5', '2027-01-15T09:00:00.000Z', 'call.recording.download', 'U-0007', 'Nodira Karimova', 'ADMIN'),
+      // Havoladan 10 daqiqa keyin qayta ijro (o'sha havola) — alohida tinglash.
+      entry('7', '2027-01-15T09:30:00.000Z', 'call.recording.play', 'U-0004', 'Rustam Qodirov', null, null, 'LISTEN'),
+    ], 'U-0007', false);
+    expect(rows.map((row) => row.title)).toEqual(['Yozuv saqlandi — ikki kanal, 03:24, shifrlangan', 'Yuklab oldi', 'Tingladi']);
   });
 
   it('yozuvsiz qo‘ng‘iroqda «saqlandi» qatori yo‘q; noma’lum amal — kod emas, «Audit yozuvi»', () => {

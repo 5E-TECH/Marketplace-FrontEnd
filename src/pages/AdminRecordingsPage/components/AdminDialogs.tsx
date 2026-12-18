@@ -67,8 +67,10 @@ export function DownloadDialog({ view, onClose }: { view: CallView; onClose: () 
     setTouched(true);
     if (!reason.trim() || mutation.isPending) return;
     mutation.mutate({ callId: call.id, reason: reason.trim() }, {
-      onSuccess: () => {
-        notification.success({ title: t('arec.dl.toast'), description: t('arec.dl.toastText', { record: [view.lead, view.call.attemptNumber ? t('nrec.p.attempt', { number: view.call.attemptNumber }) : null].filter(Boolean).join(' · ') }), placement: phone ? 'top' : 'bottomRight', duration: 5 });
+      onSuccess: ({ reasonSaved }) => {
+        // Sabab maydonini server hali bilmasa (400 → sababsiz qayta yuborildi) — fayl yuklandi, lekin sabab auditda yo'q.
+        const record = [view.lead, view.call.attemptNumber ? t('nrec.p.attempt', { number: view.call.attemptNumber }) : null].filter(Boolean).join(' · ');
+        notification.success({ title: t('arec.dl.toast'), description: t(reasonSaved ? 'arec.dl.toastText' : 'arec.dl.toastNoReason', { record }), placement: phone ? 'top' : 'bottomRight', duration: reasonSaved ? 5 : 8 });
         onClose();
       },
     });
