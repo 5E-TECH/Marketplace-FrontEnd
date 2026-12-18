@@ -16,6 +16,7 @@ import { CreativeLibrary, UploadButton } from '../../../features/adminProducts/u
 import { FeeChangeDialog } from '../../../features/adminProducts/ui/FeeChangeDialog';
 import { LandingPreviewDialog, type LandingVariant } from '../../../features/adminProducts/ui/LandingPreviewDialog';
 import { ConditionList, InfoRows, SideCard } from '../../../features/adminProducts/ui/SideCard';
+import { UpsellPairCard } from '../../../features/adminProducts/ui/UpsellPairCard';
 import { getApiErrorMessage } from '../../../shared/api/apiError';
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
@@ -42,8 +43,8 @@ interface OfferTabProps {
 /**
  * «Offer» yorlig'i (admin-offer): offer holati va ochilish shartlari (narx, video, qoldiq — SOT-9),
  * «Qayerda sotiladi», kreativlar kutubxonasi (admin yuklaydi, moderatsiyasiz), landing ko'rinishi va
- * S1/S3 oldindan ko'rish (TC4); o'ngda — sotuvchi haqi, sotuvchi ko'radigan narx, offer natijalari.
- * Upsell juftligi — FE-29 (M2).
+ * S1/S3 oldindan ko'rish (TC4); o'ngda — sotuvchi haqi, sotuvchi ko'radigan narx, upsell juftligi (BE-45) va
+ * offer natijalari.
  */
 export function OfferTab({ product, stock, onStop, onResume }: OfferTabProps) {
   const { t } = useTranslation();
@@ -269,6 +270,8 @@ export function OfferTab({ product, stock, onStop, onResume }: OfferTabProps) {
               },
             ] : [{ label: t('aoffer.customer'), value: '—', sub: t('card.notApprovedPrice') }]} />
           </SideCard>
+
+          <UpsellPairCard product={product} />
 
           <SideCard title={t('aoffer.results')} hint={t('aoffer.resultsHint')} testId="offer-results">
             {results ? (
