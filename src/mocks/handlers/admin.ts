@@ -777,7 +777,8 @@ export const adminHandlers = [
     if (action === 'pricing.policy.update') return ok(pageOf(db.policyAudit, url, 20));
     // Foydalanuvchi yozuvlari (FE-15, BE-27): rol, blok, tiklash; xodim kartasida — `actorId` (oxirgi amallari).
     // Qo'ng'iroq yozuvi tarixi (admin-yozuvlar): `entityType=Call&entityId=` — tinglash, yuklab olish, nizo.
-    if (actorId || entityType === 'User' || entityType === 'Call' || (!entityId && !entityType)) {
+    // Firibgarlik chegaralari (taklif fe-46 §5): `entityType=FraudSetting` — `fraud.setting.update` / `.cancel`.
+    if (actorId || entityType === 'User' || entityType === 'Call' || entityType === 'FraudSetting' || (!entityId && !entityType)) {
       const rows = db.userAudit.filter((entry) => (!actorId || entry.actorId === actorId) && (!entityType || entry.entityType === entityType)
         && (!entityId || entry.entityId === entityId) && (!action || entry.action === action));
       return ok(pageOf(rows, url, 50));
