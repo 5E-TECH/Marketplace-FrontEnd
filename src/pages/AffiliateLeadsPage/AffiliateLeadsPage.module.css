@@ -1,0 +1,223 @@
+/*
+ * «Lidlar va buyurtmalar» (sotuvchi-lidlar): «Lidlaringiz taqdiri», filtrlar, jadval (planshetda — 5 ustun,
+ * container `content` < 920), telefonda kartalar (`data-layout='phone'`), tafsilot — o'ngdan 480 px panel.
+ */
+.page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.page[data-layout='phone'] { gap: 16px; }
+
+.card { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 20px 24px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+
+/* ── Lidlaringiz taqdiri ── */
+.fateHead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
+.fateHead > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fateHead h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.fateHead span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.link { display: inline-flex; align-items: center; gap: 2px; color: var(--color-action); font-size: 13px; line-height: 18px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.link:hover { color: var(--color-action-hover); }
+.link > svg { width: 16px; height: 16px; }
+
+.fateBody { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px 28px; }
+.fateMain { display: flex; flex: 3 1 640px; flex-direction: column; gap: 14px; min-width: 0; }
+.bar { display: flex; gap: 2px; height: 14px; overflow: hidden; border-radius: 6px; background: var(--color-sunken); }
+.bar > span { min-width: 0; }
+
+.legend { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 16px; margin: 0; padding: 0; list-style: none; }
+.legend li { display: flex; gap: 8px; min-width: 0; }
+.swatch { flex: none; width: 10px; height: 10px; margin-top: 6px; border-radius: 3px; }
+.legend li > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.legendTop { display: flex; align-items: baseline; gap: 8px; }
+.legendTop strong { font-size: 20px; line-height: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.legendTop span { font-size: 13px; line-height: 18px; font-weight: 600; }
+.legendSub { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+
+.money { display: flex; flex: 0 1 282px; flex-direction: column; gap: 4px; padding: 14px 16px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); }
+.moneyFlow { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 600; }
+.moneyValue { font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.moneyValue span { margin-left: 4px; color: var(--color-text-secondary); font-size: 14px; font-weight: 600; letter-spacing: 0; }
+.moneySub { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.fateError { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+/* ── Filtrlar ── */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; min-width: 0; }
+.search { position: relative; display: flex; flex: 1 1 180px; align-items: center; max-width: 240px; }
+.search > svg { position: absolute; left: 14px; width: 18px; height: 18px; color: var(--color-text-secondary); pointer-events: none; }
+.search input { width: 100%; height: 40px; margin: 0; padding: 0 16px 0 42px; box-sizing: border-box; border: 1px solid var(--color-field-border); border-radius: 999px; background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: 14px; line-height: 21px; }
+.search input::placeholder { color: var(--color-text-faint); }
+.search input:focus-visible { outline: 0; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.pill { max-width: 100%; }
+
+.phoneFilters { display: flex; gap: 8px; min-width: 0; }
+/* Telefon: faol filtrlar «Lid holati: Qayta qo‘ng‘iroq ✕» — qidiruv qatori ostida (sotuvchi-lidlar.mobil). */
+.activeFilters { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.phoneFilters .search { flex: 1 1 auto; max-width: none; }
+.phoneFilters .search input { height: 44px; border-radius: 12px; font-size: 16px; }
+.filterButton { display: inline-flex; flex: none; align-items: center; gap: 8px; height: 44px; margin: 0; padding: 0 12px 0 14px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 12px; background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 14px; line-height: 20px; font-weight: 600; cursor: pointer; }
+.filterButton > svg { width: 18px; height: 18px; }
+.filterButton[data-active] { border-color: var(--color-action); background: var(--color-action-soft); color: var(--color-action); }
+.filterCount { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: var(--color-action); color: var(--color-white); font-size: 12px; line-height: 16px; font-weight: 700; }
+.sheetBody { display: flex; flex-direction: column; gap: 14px; }
+.sheetField { display: flex; flex-direction: column; gap: 6px; }
+.sheetField label { font-size: 13px; line-height: 18px; font-weight: 600; }
+.sheetSelect { position: relative; display: flex; align-items: center; }
+.sheetSelect select { width: 100%; height: 44px; margin: 0; padding: 0 40px 0 14px; box-sizing: border-box; appearance: none; border: 1px solid var(--color-field-border); border-radius: 12px; background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: 16px; }
+.sheetSelect > svg { position: absolute; right: 14px; width: 18px; height: 18px; color: var(--color-text-secondary); pointer-events: none; }
+.sheetHint { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 17px; }
+.sheetPeriod { margin: -8px 0 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+/* ── Tekshiruvdagi arizalar ── */
+.review { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-radius: 12px; background: var(--color-warning-soft); }
+.review > svg { flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--color-warning); }
+.review p { margin: 0; font-size: 14px; line-height: 21px; }
+.review strong { color: var(--color-warning); font-weight: 700; }
+
+/* ── Ro'yxat ── */
+.list { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 20px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.page[data-layout='phone'] .list { gap: 0; padding: 0; overflow: hidden; }
+.tableWrap { position: relative; overflow-x: auto; min-width: 0; }
+.table { width: 100%; min-width: 1000px; border-collapse: separate; border-spacing: 0; }
+.table caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.table th { height: 44px; padding: 0 14px; background: var(--color-sunken); color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: 0.04em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+.table th:first-child { border-radius: 12px 0 0 12px; }
+.table th:last-child { width: 52px; border-radius: 0 12px 12px 0; }
+.table th[data-align='right'], .table td[data-align='right'] { text-align: right; }
+.table td { height: 60px; padding: 0 14px; border-bottom: 1px solid var(--color-border); font-size: 14px; line-height: 21px; text-align: left; vertical-align: middle; transition: background-color 0.4s ease; }
+.table td:last-child { padding: 0 8px 0 4px; text-align: right; }
+.table tbody tr { cursor: pointer; }
+.table tbody tr:hover td { background: var(--color-row-hover); }
+.table tbody tr[data-fresh] td { background: var(--color-success-soft); }
+.table tbody tr[data-review] { cursor: default; }
+.table tbody tr[data-review]:hover td { background: none; }
+.table tbody tr[aria-selected='true'] td { background: var(--color-action-soft); }
+
+.stack { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+.when { display: flex; flex-direction: column; }
+.when strong { font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.muted { color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.note { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.leadLink { padding: 0; border: 0; background: none; color: var(--color-text); font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; }
+.leadLink:hover { color: var(--color-action); text-decoration: underline; }
+.leadLink:focus-visible { outline: 0; border-radius: 4px; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.chip { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; box-sizing: border-box; border-radius: 999px; background: var(--color-sunken); color: var(--color-text); font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; }
+.sub { font-weight: 500; }
+.dash { color: var(--color-text-secondary); }
+.phone { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.apiMark { display: inline-flex; align-items: center; height: 20px; margin-left: 6px; padding: 0 6px; box-sizing: border-box; border-radius: 6px; background: var(--color-info-soft); color: var(--color-info); font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: 0.04em; vertical-align: middle; }
+
+.fee { display: flex; flex-direction: column; align-items: flex-end; }
+.feeAmount { font-size: 14px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fee[data-state='HOLD'] .feeAmount, .fee[data-state='AVAILABLE'] .feeAmount { font-weight: 600; }
+.fee[data-state='REVERSED'] .feeAmount { color: var(--color-danger); font-weight: 600; }
+.feeLabel { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+.fee[data-state='HOLD'] .feeLabel { color: var(--color-warning); }
+.fee[data-state='AVAILABLE'] .feeLabel { color: var(--color-success); }
+.fee[data-state='REVERSED'] .feeLabel { color: var(--color-danger); }
+
+.open { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.open:hover { background: var(--color-sunken); color: var(--color-text); }
+.open:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.open > svg { width: 20px; height: 20px; }
+
+/* Planshet: «Lid» ichida vaqt, «Sahifa» ichida sub1; Keldi, sub1, Mijoz ustunlari yashirin. */
+.tabletOnly { display: none; }
+
+@container content (max-width: 919.98px) {
+  .table { min-width: 0; }
+  .table [data-col='came'], .table [data-col='sub1'], .table [data-col='customer'] { display: none; }
+  .table th, .table td { padding: 0 10px; }
+  .table td { height: 68px; }
+  .tabletOnly { display: block; }
+  .fateMain, .money { flex-basis: 100%; }
+  /* sotuvchi-lidlar.planshet: chapda oqim va mavjud · ushlab turilgan, o'ngda summa. */
+  .money { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; }
+  .money .moneyFlow { grid-area: 1 / 1; }
+  .money .moneySub { grid-area: 2 / 1; }
+  .money .moneyValue { grid-area: 1 / 2 / 3 / 3; }
+  .legend { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .search { max-width: 260px; }
+}
+
+/* ── Telefon kartalari ── */
+.cards { margin: 0; padding: 0; list-style: none; }
+.cards > li + li { border-top: 1px solid var(--color-border); }
+.cardLink { display: flex; flex-direction: column; gap: 6px; width: 100%; margin: 0; padding: 14px 16px; box-sizing: border-box; border: 0; background: none; color: var(--color-text); font: inherit; text-align: left; cursor: pointer; transition: background-color 0.4s ease; }
+.cardLink[data-fresh] { background: var(--color-success-soft); }
+.cardLink[data-review] { cursor: default; }
+.cardTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cardTop strong { font-size: 15px; line-height: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cardNote { font-size: 14px; line-height: 20px; }
+.cardOrder { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.cardFoot { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.cardFoot .fee .feeAmount { color: var(--color-text); font-size: 15px; line-height: 22px; font-weight: 700; }
+.cardFoot .fee[data-state='REVERSED'] .feeAmount { color: var(--color-danger); }
+.cardFoot > span:first-child { min-width: 0; }
+.more { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-top: 1px solid var(--color-border); }
+.moreButton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 44px; margin: 0; padding: 0 18px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 12px; background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 14px; line-height: 20px; font-weight: 600; cursor: pointer; }
+.moreButton > svg { width: 18px; height: 18px; }
+.moreCount { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; text-align: center; }
+
+.foot { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.foot > svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.page[data-layout='phone'] .foot { padding: 0 4px; }
+.localNote { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 17px; }
+
+/* ── Holatlar (jadval ichida) ── */
+.stateRow { display: flex; align-items: center; gap: 14px; padding: 16px 14px; border-bottom: 1px solid var(--color-border); }
+.page[data-layout='phone'] .stateRow { flex-wrap: wrap; padding: 16px; border-bottom: 0; }
+.stateIcon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); }
+.stateIcon > svg { width: 20px; height: 20px; }
+.stateText { display: flex; flex: 1 1 240px; flex-direction: column; gap: 2px; min-width: 0; }
+.stateText strong { font-size: 15px; line-height: 22px; font-weight: 700; }
+.stateText span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.btn { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; height: 40px; margin: 0; padding: 0 16px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 12px; background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 14px; line-height: 20px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.btn:hover { border-color: var(--color-field-border); }
+.btn:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.btn > svg { width: 18px; height: 18px; }
+.primary { border-color: var(--color-action); background: var(--color-action); color: var(--color-white); }
+.primary:hover { border-color: var(--color-action-hover); background: var(--color-action-hover); color: var(--color-white); }
+
+.empty { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 360px; margin: 0 auto; padding: 48px 16px; text-align: center; }
+.empty .stateIcon { width: 48px; height: 48px; margin-bottom: 4px; }
+.empty h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.empty p { margin: 0 0 8px; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+
+.skeleton { display: flex; flex-direction: column; gap: 14px; padding: 8px 4px; }
+.skeleton > span { display: block; height: 14px; border-radius: 6px; background: linear-gradient(90deg, var(--color-sunken) 25%, var(--color-border) 50%, var(--color-sunken) 75%); background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; }
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton > span { animation: none; } }
+
+/* ── Telefon ── */
+.page[data-layout='phone'] .card { padding: 16px; }
+.page[data-layout='phone'] .fateBody { flex-direction: column; gap: 14px; }
+.page[data-layout='phone'] .fateMain, .page[data-layout='phone'] .money { flex-basis: auto; width: 100%; }
+.page[data-layout='phone'] .money { display: flex; flex-direction: column; align-items: flex-start; }
+.page[data-layout='phone'] .money .moneyValue { order: 0; }
+.page[data-layout='phone'] .legend { grid-template-columns: 1fr; gap: 0; }
+.page[data-layout='phone'] .legend li { align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.page[data-layout='phone'] .legend li:last-child { border-bottom: 0; }
+.page[data-layout='phone'] .legend li > span:last-child { flex: 1 1 auto; }
+.page[data-layout='phone'] .legendTop { justify-content: space-between; }
+.page[data-layout='phone'] .legendTop strong { order: 2; font-size: 18px; line-height: 24px; }
+.page[data-layout='phone'] .legendTop span { font-size: 14px; line-height: 20px; }
+.page[data-layout='phone'] .fateHead { flex-direction: column; }
+/* Telefon (sotuvchi-lidlar.mobil): «📅 Oxirgi 7 kun (…)» butun kenglikda, 44 balandlik; «Davr» yorlig'i faqat ekran o'quvchida. */
+.periodRow { display: flex; min-width: 0; }
+.periodRow > span { flex: 1 1 auto; height: 44px; border-color: var(--color-border-strong); }
+.periodRow label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Planshet: «Davr» va CSV bir qatorda (desktopda ikkalasi yuqori qatorda — sarlavha yonida). */
+.topRow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; min-width: 0; }
+
+/* «CSV» — FE-06 «Eksport» tugmasi bilan bir xil ko'rinish (44, radius 12). */
+.csvButton { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; height: 40px; margin: 0; padding: 0 16px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 999px; background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: 14px; font-weight: 600; line-height: 20px; white-space: nowrap; cursor: pointer; }
+.csvButton:hover { border-color: var(--color-border-hover); }
+.csvButton:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.csvButton:disabled { cursor: progress; opacity: 0.7; }
+.csvButton > svg { display: block; flex: none; width: 18px; height: 18px; }
+.csvButton[data-compact] { width: 44px; height: 44px; padding: 0; border-radius: 12px; }
+.spin { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+/* «Manba» pill: backend manba bermasa va sotuvchida lid API kaliti bo'lgan — yopiq (izoh `title` da). */
+.pillWrap { display: inline-flex; max-width: 100%; }
+.visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
