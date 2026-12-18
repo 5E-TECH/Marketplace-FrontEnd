@@ -1,5 +1,5 @@
 import { Banknote, ChevronRight, CreditCard } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { LoadError } from '../../../shared/ui/LoadError/LoadError';
 import { Pager } from '../../../shared/ui/Pager/Pager';
@@ -19,9 +19,13 @@ const subDanger = (withdrawal: Withdrawal, tone?: 'danger') => tone === 'danger'
 /**
  * «Pul yechish so‘rovlari» tabi (sotuvchi-yechish-tarixi): jadval (planshetda soliq, kartaga va karta ustunlari
  * yashirin — «kartaga» summa ostida), telefonda kartalar; qator bosilsa — tafsilot oynasi.
+ * `highlightId` (bildirishnomadan, `?withdrawal=`) — shu so'rov ajratiladi (moliya-yechish «so‘rov tanlangan» foni,
+ * `aria-current`) va bir marta ko'rinadigan joyga suriladi. Yuklangan sahifada bo'lmasa — ro'yxat odatdagidek (sotuvchi
+ * uchun so'rovni ID bilan olish endpointi yo'q).
  */
-export function WithdrawalsTab({ query, page, onPage, phone, now, taxPercent, twoApprovalAbove, minAmount, onWithdraw }: {
+export function WithdrawalsTab({ query, highlightId, page, onPage, phone, now, taxPercent, twoApprovalAbove, minAmount, onWithdraw }: {
   query: { data: WithdrawalPage | undefined; isError: boolean; error: unknown; refetch: () => unknown };
+  highlightId: string | null;
   page: number;
   onPage: (page: number) => void;
   phone: boolean;
@@ -37,6 +41,21 @@ export function WithdrawalsTab({ query, page, onPage, phone, now, taxPercent, tw
   const total = query.data?.total ?? 0;
   const opened = items.find((item) => item.id === openId) ?? null;
   const som = (value: number) => t('sfin.money', { amount: money(value) });
+  const targetId = highlightId && items.some((item) => String(item.id) === highlightId) ? highlightId : null;
+
+  // Ajratilgan qator: bir marta (shu ID uchun) markazga suriladi, fokus — qatordagi tugmaga (klaviatura va ekran o'quvchi
+  // shu yerdan davom etadi). Ma'lumot yangilansa qayta surilmaydi — sahifa sakramaydi.
+  const targetRef = useRef<HTMLElement | null>(null);
+  const setTarget = useCallback((node: HTMLElement | null) => { targetRef.current = node; }, []);
+  const scrolledFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!highlightId) scrolledFor.current = null;
+    const node = targetRef.current;
+    if (!targetId || !node || scrolledFor.current === targetId) return;
+    scrolledFor.current = targetId;
+    node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    node.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+  }, [highlightId, targetId]);
 
   if (query.isError && !query.data) {
     return <LoadError variant="row" title={t('sfin.movements.error')} error={query.error} onRetry={() => void query.refetch()} />;
@@ -77,9 +96,10 @@ export function WithdrawalsTab({ query, page, onPage, phone, now, taxPercent, tw
             const sub = stageSub(item, now, t);
             const deadline = deadlineOf(item, now, t);
             const card = withdrawalCardLabel(item);
+            const selected = String(item.id) === targetId;
             return (
-              <li key={item.id}>
-                <button type="button" className={styles.mobileCard} onClick={() => setOpenId(item.id)} data-testid="withdrawal-row">
+              <li key={item.id} ref={selected ? setTarget : undefined} data-selected={selected || undefined}>
+                <button type="button" className={styles.mobileCard} onClick={() => setOpenId(item.id)} data-testid="withdrawal-row" data-id={item.id} aria-current={selected ? 'true' : undefined}>
                   <span className={styles.mobileTop}><strong>{som(item.amount)}</strong><StageBadge withdrawal={item} /></span>
                   <span className={styles.mobileLine}><strong>{t('sfin.mobile.net', { net: money(item.netAmount) })}</strong>{card ? ` · ${card}` : ''}</span>
                   <span className={styles.mobileMeta}>{t('sfin.mobile.requested', { time: dayTimeOf(item.createdAt) })}</span>
@@ -127,8 +147,19 @@ export function WithdrawalsTab({ query, page, onPage, phone, now, taxPercent, tw
               const deadline = deadlineOf(item, now, t);
               const card = withdrawalCardLabel(item);
               const label = t('sfin.withdrawals.rowLabel', { time: dayTimeOf(item.createdAt) });
+              const selected = String(item.id) === targetId;
               return (
-                <tr key={item.id} className={styles.clickRow} onClick={() => setOpenId(item.id)} data-testid="withdrawal-row" data-stage={withdrawalStage(item)}>
+                <tr
+                  key={item.id}
+                  ref={selected ? setTarget : undefined}
+                  className={styles.clickRow}
+                  onClick={() => setOpenId(item.id)}
+                  data-testid="withdrawal-row"
+                  data-id={item.id}
+                  data-stage={withdrawalStage(item)}
+                  data-selected={selected || undefined}
+                  aria-current={selected ? 'true' : undefined}
+                >
                   <td><span className={styles.cellStack}><strong>{dayOf(item.createdAt)}</strong><span>{clockOf(item.createdAt)}</span></span></td>
                   <td data-num>
                     <span className={styles.cellStack} data-end>

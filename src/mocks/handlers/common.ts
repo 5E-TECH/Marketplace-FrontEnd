@@ -1,7 +1,16 @@
 import { http } from 'msw';
 import { db, type MockNotification } from '../db';
 import { categoryTree } from '../fixtures/adminProducts';
-import { MOCK_STAFF_RECIPIENTS, mockNotifications, outOfStockNotification, publicNotification, sellerOrderNotification, type SellerOrderEvent } from '../fixtures/notifications';
+import {
+  MOCK_STAFF_RECIPIENTS,
+  mockNotifications,
+  outOfStockNotification,
+  publicNotification,
+  sellerOrderNotification,
+  withdrawalNotification,
+  type SellerOrderEvent,
+  type WithdrawalResultEvent,
+} from '../fixtures/notifications';
 import { REGION_TREE } from '../fixtures/regions';
 import { API, fail, ok, pageOf } from '../utils';
 import { currentMockUser } from './auth';
@@ -20,6 +29,16 @@ export function resetMockNotifications(now: number): void {
  */
 export function pushMockSellerOrderNotification(event: SellerOrderEvent): MockNotification {
   const item = sellerOrderNotification(String((notificationSeq += 1)), event);
+  db.notifications.push(item);
+  return item;
+}
+
+/**
+ * Backend `finance.withdrawal.paid` / `finance.withdrawal.failed` → sotuvchiga «Pul o‘tkazildi» / «Pul kartaga o‘tmadi»
+ * (SMS va kabinet; `data: { withdrawalId }`). E2E: so'rov — sotuvchi moliyasi mockidagi so'rov ID si.
+ */
+export function pushMockWithdrawalNotification(result: 'PAID' | 'FAILED', event: WithdrawalResultEvent): MockNotification {
+  const item = withdrawalNotification(String((notificationSeq += 1)), result, event);
   db.notifications.push(item);
   return item;
 }

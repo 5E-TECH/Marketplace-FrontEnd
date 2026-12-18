@@ -28,17 +28,23 @@ Turlar (backend `apps/notification-service`):
 
 | `type` | Kimga | Belgi | Bosilsa |
 |---|---|---|---|
-| `seller_new_sale` | sotuvchi (buyurtma egasi) | «Yangi sotuv», ko‘k | Lidlar `?lead={leadId}` |
+| `seller_new_sale` | sotuvchi (buyurtma egasi) | «Yangi sotuv», ko‘k | Lidlar `/affiliate/leads` (backend `leadId` yubormaydi; kelsa — `?lead={leadId}`, §2) |
 | `seller_delivered` | sotuvchi | «Yetkazildi», yashil | Balans `?order={orderId}` |
-| `seller_refused` | sotuvchi | «Rad etildi», qizil | Lidlar `?lead={leadId}` |
-| `withdrawal_paid` | sotuvchi | «Pul o‘tkazildi», yashil | Balans `?withdrawal={withdrawalId}` |
-| `withdrawal_failed` | sotuvchi | «To‘lov o‘tmadi», qizil | Balans `?withdrawal={withdrawalId}` |
-| `withdrawal_rejected` | sotuvchi | «Rad etildi», qizil | Balans `?withdrawal={withdrawalId}` — **taklif** (§4) |
+| `seller_refused` | sotuvchi | «Rad etildi», qizil | Lidlar `/affiliate/leads` (kelsa — `?lead={leadId}`) |
+| `withdrawal_paid` | sotuvchi | «Pul o‘tkazildi», yashil | Balans `?tab=withdrawals&withdrawal={withdrawalId}` — «Pul yechish so‘rovlari», shu so‘rov ajratilgan |
+| `withdrawal_failed` | sotuvchi | «To‘lov o‘tmadi», qizil | Balans `?tab=withdrawals&withdrawal={withdrawalId}` |
+| `withdrawal_rejected` | sotuvchi | «Rad etildi», qizil | Balans `?tab=withdrawals&withdrawal={withdrawalId}` — **taklif** (§4) |
 | `offer_out_of_stock` | sotuvchi (sahifasi bor), admin, superadmin | «Qoldiq tugadi», kulrang | sotuvchi — offer kartasi `/affiliate/offers/{productId}`; admin — «Qoldiq» `/admin/inventory` |
 
+Pul xabarlarida `data` — faqat `{withdrawalId}` (`order-sms.controller.ts` onWithdrawalPaid, onWithdrawalFailed).
+Balans sahifasi `withdrawal` ni o‘qiydi: «Pul yechish so‘rovlari» tabi ochiladi, so‘rov birinchi sahifada bo‘lsa —
+qatori ajratiladi (`aria-current`, moliya-yechish «so‘rov tanlangan» foni) va ko‘rinadigan joyga suriladi. ID kelmasa
+— tab baribir ochiladi. So‘rov birinchi sahifada bo‘lmasa — ro‘yxat odatdagidek (sotuvchi uchun so‘rovni ID bilan
+olish endpointi yo‘q: `GET /affiliate/withdrawals` faqat `page`, `limit`, `status`).
+
 Boshqa turlar (optovik, ombor, moliya — o‘z kartalarida) belgisiz chiqadi: sarlavha — `title`, matn — `body`;
-bosilganda faqat o‘qiladi. Lidlar va Balans sahifalari o‘z kartalarida (FE-06, FE-07) — `?lead=`, `?order=`,
-`?withdrawal=` ni ular o‘qiydi.
+bosilganda faqat o‘qiladi. `?order=` (Balans harakatlari) — harakatlar endpointi (fe-07 taklifi) kelganda o‘qiladi;
+hozir backendda yo‘q, tab «hali ulanmagan» izohini ko‘rsatadi, hamyon (ushlab turilgan) ishlaydi.
 
 ## 2. Sotuvchi buyurtma xabarlari — `data` ga (taklif)
 
@@ -46,7 +52,7 @@ Backend hozir: `{orderId, orderNumber, status}`.
 
 | Maydon | Turi | Nima uchun | Kelmasa |
 |---|---|---|---|
-| `leadId` | string | «Yangi sotuv» / «Rad etildi» → Lidlar, shu lid | `/affiliate/leads` (filtrsiz) |
+| `leadId` | string | «Yangi sotuv» / «Rad etildi» → Lidlar, shu lid (Lidlar ro‘yxatida buyurtma ID si yo‘q — `AffiliateLeadRowDto`) | `/affiliate/leads` (filtrsiz) — hozirgi holat; mock ham yubormaydi |
 | `productId` | string | (keyin) offer kartasi | — |
 | `productName` | string | sarlavha «Simsiz quloqchinlar · k7m2qa» | sarlavha = `body` («L-1183 · Simsiz quloqchinlar ×1. Sotuvchi haqi: 65 000 so‘m») |
 | `streamCode` | string \| null | sarlavhadagi sahifa kodi, «Hammasi o‘qildi» oynasi ro‘yxati | mahsulot nomi yoki buyurtma raqami |

@@ -3,9 +3,11 @@
  * xabarlarini beradi (backend `recipient.userId`), boshqa foydalanuvchi ID si so'rovda yo'q.
  *
  * Turlar, sarlavha va `body` — backend matni (`apps/notification-service`: `order-sms.ts` SELLER_MESSAGES va
- * `sellerMessageBody`, `cabinet-messages.controller.ts` onStockDepleted). `data` dagi `leadId`, `productName`,
- * `streamCode`, `fee`, `markup`, `wholesalerName` — taklif (docs/api-taklif/fe-30-bildirishnomalar.md §1–§2): backend
- * hozir faqat `orderId`, `orderNumber`, `status` (buyurtma) va `productId` (qoldiq) yuboradi.
+ * `sellerMessageBody`, `cabinet-messages.controller.ts` onStockDepleted, `order-sms.controller.ts` onWithdrawalPaid va
+ * onWithdrawalFailed). `data` dagi `productName`, `streamCode`, `fee`, `markup`, `wholesalerName` — faqat ko'rinish
+ * uchun taklif (docs/api-taklif/fe-30-bildirishnomalar.md §2–§3): backend hozir `orderId`, `orderNumber`, `status`
+ * (buyurtma), `productId` (qoldiq) va `withdrawalId` (pul) yuboradi. Havola maydonlari backenddagidek: `leadId` yo'q,
+ * pul xabarida faqat `withdrawalId`.
  *
  * ID — raqam (backend `ParseLeadIdPipe`: raqam bo'lmasa 400).
  * Namuna — umumiy-bildirishnomalar (Jasur T., «2 ta yangi») va xabar-xodim (admin «Qoldiq tugadi»).
@@ -68,8 +70,7 @@ export function sellerOrderNotification(id: string, event: SellerOrderEvent): Mo
       orderId: event.orderId,
       orderNumber: event.orderNumber,
       status: event.status,
-      // taklif (fe-30 §1)
-      leadId: event.orderNumber,
+      // ko'rinish uchun taklif (fe-30 §2); `leadId` backendda yo'q — mockda ham yo'q (havola Lidlar ro'yxatiga)
       productId: event.productId ?? '501',
       productName: event.productName,
       streamCode: event.streamCode,
@@ -92,6 +93,39 @@ export function outOfStockNotification(id: string, userId: string, product: { pr
     // `productName`, `wholesalerName` — taklif (fe-30 §2)
     data: { productId: product.productId, productName: product.name, wholesalerName: WHOLESALER_NAME },
     createdAt,
+  };
+}
+
+export interface WithdrawalResultEvent {
+  userId?: string;
+  /** Sotuvchining so'rovi (`GET /affiliate/withdrawals` dagi `id`); backend hodisasida doim bor. */
+  withdrawalId: string;
+  /** So'ralgan summa, so'm. */
+  amount: number;
+  /** Kartaga (soliqdan keyin), so'm. */
+  net: number;
+  cardMask?: string | null;
+  createdAt: string;
+  isRead?: boolean;
+}
+
+/**
+ * Backend onWithdrawalPaid (`finance.withdrawal.paid`) va onWithdrawalFailed (`finance.withdrawal.failed`): sarlavha,
+ * `withdrawalPaidText` / `withdrawalFailedText` matni va `data: { withdrawalId }` — aynan shu, boshqa maydon yo'q.
+ */
+export function withdrawalNotification(id: string, result: 'PAID' | 'FAILED', event: WithdrawalResultEvent): MockNotification {
+  const card = event.cardMask ? ` (karta *${event.cardMask.slice(-4)})` : '';
+  return {
+    id,
+    userId: event.userId ?? SELLER,
+    type: result === 'PAID' ? 'withdrawal_paid' : 'withdrawal_failed',
+    title: result === 'PAID' ? 'Pul o‘tkazildi' : 'Pul kartaga o‘tmadi',
+    body: result === 'PAID'
+      ? `Pul kartangizga o‘tkazildi: ${money(event.net)} so‘m. So‘rov ${money(event.amount)} so‘m, 1% soliq ${money(event.amount - event.net)} so‘m.`
+      : `${money(event.net)} so‘m kartangizga${card} o‘tmadi. Pul balansingizda qoldi — kartani tekshirib, yangi so‘rov yuboring.`,
+    isRead: event.isRead ?? false,
+    data: { withdrawalId: event.withdrawalId },
+    createdAt: event.createdAt,
   };
 }
 

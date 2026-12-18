@@ -406,6 +406,8 @@
 .stateCell { height: 64px; padding-top: 8px; padding-bottom: 8px; }
 .clickRow { cursor: pointer; }
 .clickRow:hover td { background: var(--color-row-hover); }
+/* Bildirishnomadan ochilgan so'rov — moliya-yechish «so‘rov tanlangan» qatori foni (#e8edfd); hover ham shu fon */
+.table tbody tr[data-selected] td { background: var(--color-action-soft); }
 .cellStack { display: flex; flex-direction: column; }
 .cellStack[data-end] { align-items: flex-end; }
 .cellStack > strong { font-size: 14px; line-height: 20px; font-weight: 600; }
@@ -451,6 +453,7 @@
 /* Telefon kartalari (R5) */
 .cardList { display: flex; flex-direction: column; margin: 0 -16px; padding: 0; list-style: none; border-top: 1px solid var(--color-border); }
 .cardList > li { border-bottom: 1px solid var(--color-border); }
+.cardList > li[data-selected] { background: var(--color-action-soft); }
 
 .mobileCard {
   display: flex;
