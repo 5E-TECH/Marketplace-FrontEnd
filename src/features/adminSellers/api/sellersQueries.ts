@@ -1,0 +1,109 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import axios from 'axios';
+import { useCallback } from 'react';
+import { useLiveQuery } from '../../../shared/api/liveQuery';
+import { METRICS_LIVE_MS } from '../../adminMetrics/api/metricsQueries';
+import type { SellersQuery, StreamsQuery } from '../model/sellerTypes';
+import {
+  type SellersBaseCache,
+  getSellerIntegrations,
+  getSellerLedger,
+  getSellerProfile,
+  getSellersPage,
+  getStreams,
+  holdSellerFee,
+  pauseStream,
+  releaseSellerFee,
+  resumeStream,
+  revokeSellerKey,
+  SellerNotFoundError,
+  unblockSeller,
+  warnSeller,
+} from './sellersApi';
+
+export const sellersKeys = {
+  all: ['admin-sellers'] as const,
+  list: (query: SellersQuery) => ['admin-sellers', 'list', query] as const,
+  profile: (id: string) => ['admin-sellers', 'profile', id] as const,
+  ledger: (id: string, limit: number) => ['admin-sellers', 'ledger', id, limit] as const,
+  streams: (query: StreamsQuery) => ['admin-sellers', 'streams', query] as const,
+  keys: (id: string) => ['admin-sellers', 'keys', id] as const,
+};
+
+/**
+ * Server ro'yxatni bermaganda yig'ish uchun xom ma'lumot keshi: qidiruv, tab va saralash almashganda hisoblar,
+ * statistika va choralar qayta so'ralmaydi (bir daqiqa; amaldan keyin `admin-sellers` bilan birga yangilanadi).
+ */
+export function useSellersBaseCache(): SellersBaseCache {
+  const client = useQueryClient();
+  return useCallback<SellersBaseCache>((scope, load) => client.fetchQuery({
+    queryKey: [...sellersKeys.all, 'base', scope.from, scope.to, scope.productId ?? ''],
+    queryFn: ({ signal }) => load(signal),
+    staleTime: METRICS_LIVE_MS,
+  }), [client]);
+}
+
+/** Ro'yxat: statistika har soatda yangilanadi — sahifa ochiq turganda daqiqada bir so'raladi (FE-22 bilan bir xil). */
+export function useSellersQuery(query: SellersQuery) {
+  const cache = useSellersBaseCache();
+  return useLiveQuery({
+    queryKey: sellersKeys.list(query),
+    queryFn: ({ signal }) => getSellersPage(query, signal, cache),
+    intervalMs: METRICS_LIVE_MS,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export const useSellerProfileQuery = (id: string) => useQuery({
+  queryKey: sellersKeys.profile(id),
+  queryFn: ({ signal }) => getSellerProfile(id, signal),
+  enabled: Boolean(id),
+  retry: (count, error) => !(error instanceof SellerNotFoundError) && !(axios.isAxiosError(error) && error.response?.status === 403) && count < 2,
+});
+
+export const useSellerLedgerQuery = (id: string, limit: number) => useQuery({
+  queryKey: sellersKeys.ledger(id, limit),
+  queryFn: ({ signal }) => getSellerLedger(id, limit, signal),
+  enabled: Boolean(id),
+  placeholderData: keepPreviousData,
+  retry: 1,
+});
+
+export const useStreamsQuery = (query: StreamsQuery, enabled = true) => useQuery({
+  queryKey: sellersKeys.streams(query),
+  queryFn: ({ signal }) => getStreams(query, signal),
+  enabled,
+  placeholderData: keepPreviousData,
+  retry: 1,
+});
+
+export const useSellerIntegrationsQuery = (id: string) => useQuery({
+  queryKey: sellersKeys.keys(id),
+  queryFn: ({ signal }) => getSellerIntegrations(id, signal),
+  enabled: Boolean(id),
+  retry: 1,
+});
+
+/** Har amaldan keyin: «Sotuvchilar», choralar tarixi, foydalanuvchilar va audit qayta so'raladi. */
+function useSellerMutation<TVariables, TResult>(mutationFn: (variables: TVariables) => Promise<TResult>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (variables: TVariables) => mutationFn(variables),
+    onSuccess: () => {
+      void Promise.all([
+        client.invalidateQueries({ queryKey: sellersKeys.all }),
+        client.invalidateQueries({ queryKey: ['admin-fraud'] }),
+        client.invalidateQueries({ queryKey: ['staff'] }),
+        client.invalidateQueries({ queryKey: ['admin-audit'] }),
+      ]);
+    },
+  });
+}
+
+export const useWarnSellerMutation = () => useSellerMutation(warnSeller);
+export const useHoldFeeMutation = () => useSellerMutation(holdSellerFee);
+export const useReleaseFeeMutation = () => useSellerMutation(releaseSellerFee);
+export const useUnblockSellerMutation = () => useSellerMutation(unblockSeller);
+export const usePauseStreamMutation = () => useSellerMutation(pauseStream);
+export const useResumeStreamMutation = () => useSellerMutation(resumeStream);
+export const useRevokeKeyMutation = () => useSellerMutation(revokeSellerKey);

@@ -475,6 +475,12 @@ export const financeWithdrawalsHandlers: HttpHandler[] = [
 ];
 
 /** e2e: yangi id (kelajakdagi so'rovlar uchun). */
+/** FE-35: sotuvchining oxirgi JShShIR arizasi (admin «Sotuvchilar» mock'i — FE-20 bilan bir manba). */
+export function mockSelfEmployedOf(affiliateId: string) {
+  const item = latestApplication(affiliateId);
+  return item ? { id: item.id, status: item.status, submittedAt: item.submittedAt, pinflLast4: item.pinfl.slice(-4), activity: 'SMM va internet-marketing', checkedAt: item.checkedAt } : null;
+}
+
 export function addMockWithdrawal(affiliateId: string, amount: number, minutesAgo = 5): string {
   nextId += 1;
   const id = String(nextId);

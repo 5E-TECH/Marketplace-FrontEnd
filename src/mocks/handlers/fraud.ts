@@ -100,6 +100,16 @@ function record(value: Omit<FraudAction, 'id' | 'createdAt' | 'affiliateName' | 
   return action;
 }
 
+/** FE-35: sotuvchi choralari — admin «Sotuvchilar» mock'i holatni (ogohlantirilgan) shu tarixdan chiqaradi. */
+export const mockFraudActionsOf = (affiliateId: string): readonly FraudAction[] => store.actions.filter((action) => action.affiliateId === affiliateId);
+
+/** FE-35: sotuvchi kartasidagi qaror (haqni ushlash, sahifani to'xtatish) choralar tarixiga yoziladi. */
+export function addMockFraudAction(value: Omit<FraudAction, 'id' | 'createdAt' | 'affiliateName' | 'actorName' | 'streamCode'>, streamCode: string | null = null): FraudAction {
+  const action = record(value, new Date(mockNow()).toISOString());
+  if (streamCode) action.streamCode = streamCode;
+  return action;
+}
+
 const NOT_APPLICABLE = 'FRAUD_ACTION_NOT_APPLICABLE';
 const DECISIONS: readonly FraudDecisionAction[] = ['WARN', 'STOP_STREAM', 'HOLD_FEE', 'RELEASE_FEE', 'BLOCK_AFFILIATE', 'REVOKE_BONUS', 'DISMISS'];
 
