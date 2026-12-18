@@ -30,7 +30,7 @@ describe('buildLeadsCsv (hujjat-statistika-csv, 2-fayl; FE-06 TC2)', () => {
     expect(out[0]).toBe('Keldi;Lid;Sahifa;sub1;Mijoz;Lid holati;Buyurtma;Haq;Haq holati');
     expect(out[1]).toBe('14.01.2027 13:20;L-1272;k7m2qa;fb-reels-2;****2087;Qayta qo‘ng‘iroq;;;');
     expect(out[2]).toBe('14.01.2027 12:10;L-1265;k7m2qa;;****7708;Dublikat;;;Yozilmaydi');
-    expect(out[3]).toBe('13.01.2027 12:25;L-1183;k7m2qa;fb-reels-1;****6619;Tasdiqlangan;Yetkazildi;65000;Ushlab turilgan');
+    expect(out[3]).toBe('13.01.2027 12:25;L-1183;k7m2qa;fb-reels-1;****6619;Tasdiqlandi;Yetkazildi;65000;Ushlab turilgan');
     expect(fileName).toBe('lidlar_08.01-14.01.2027.csv');
     expect(rows).toBe(3);
   });

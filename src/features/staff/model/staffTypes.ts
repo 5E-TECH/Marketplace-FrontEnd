@@ -98,8 +98,6 @@ export interface CreateStaffInput {
   phone: string;
   role: StaffRole;
   teamId?: string | null;
-  /** Taklif (fe-15 §13): operatorning ish joyi — softfon hisobi shu bilan ochiladi. */
-  workspace?: 'BROWSER' | 'SIP' | null;
 }
 
 /**

@@ -53,6 +53,9 @@
 .ddHint { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--color-text-secondary); }
 .muted { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 500; }
 .facts .muted { font-size: inherit; line-height: inherit; }
+/* FE-105: «Qo‘ng‘iroq telefoni» qatori — biriktirilmagan (qizil) va «Biriktirish / O‘zgartirish» havolasi qiymat ostida. */
+.danger { color: var(--color-danger); }
+.ddAction { display: block; margin-top: 4px; }
 
 .roleText { display: flex; flex-direction: column; gap: 4px; }
 .roleText p { margin: 0; }

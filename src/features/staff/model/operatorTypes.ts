@@ -27,6 +27,10 @@ export const WORKSPACES: readonly Workspace[] = ['BROWSER', 'SIP', 'APP'];
 export type SoftphoneStatus = 'REGISTERED' | 'UNREGISTERED' | 'DISABLED';
 export const SOFTPHONE_STATUSES: readonly SoftphoneStatus[] = ['REGISTERED', 'UNREGISTERED', 'DISABLED'];
 
+/**
+ * Softfon hisobi — faqat nazoratchi jamoasi taklifida (§14, `GET /supervisor/team`). Admin panelida backendda bor
+ * operator telefoni ishlatiladi (FE-105, `operatorPhone.ts`).
+ */
 export interface Softphone {
   operatorId: string;
   /** SIP hisob — operator ID sidan («2088»). */

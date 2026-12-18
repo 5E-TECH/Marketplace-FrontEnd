@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { db } from '../../src/mocks/db';
 import { findMockUserById } from '../../src/mocks/fixtures/users';
+import { mockOperatorPhone } from '../../src/mocks/telephony';
 import { openStaffLogin } from './support/auth';
 import { fixClock } from './support/clock';
 import { installMockApi } from './support/mockApi';
@@ -8,8 +9,9 @@ import { pageTitle } from './support/shell';
 
 /**
  * FE-15 «Operatorlar jamoasi» (admin-operatorlar-jamoasi + .planshet/.mobil/.holatlar): jamoa kartasi, jonli holat
- * (queue-summary), softfon hisobi, ish joyi, ko'rsatkichlar davri, bronlar; oynalar — operator qo'shish, softfon,
- * jamoaga biriktirish, jamoa yaratish. Mock: Rustam Q. jamoasi, 13 operator (6 onlayn, Kamron D. bloklangan).
+ * (queue-summary), qo'ng'iroq telefoni va ish joyi (FE-105, `GET /admin/operators/{id}/phone`), ko'rsatkichlar davri,
+ * bronlar; oynalar — operator qo'shish, qo'ng'iroq telefoni, jamoaga biriktirish, jamoa yaratish. Mock: Rustam Q.
+ * jamoasi, 13 operator (6 onlayn, Kamron D. bloklangan; 11 tasida telefon, Marjona I. va Ravshan T. da yo'q).
  */
 test.use({ viewport: { width: 1440, height: 1000 } });
 
@@ -38,7 +40,7 @@ async function openTeam(page: Page, query = '') {
 const table = (page: Page) => page.getByTestId('operators-table');
 const row = (page: Page, code: string) => page.getByTestId(`operator-row-${code}`);
 
-test('jamoa kartasi va jadval: jonli holat, softfon, ish joyi, bugungi ko‘rsatkichlar, bronlar, jami', async ({ page }) => {
+test('jamoa kartasi va jadval: jonli holat, telefon, ish joyi, bugungi ko‘rsatkichlar, bronlar, jami', async ({ page }) => {
   await openTeam(page);
   const card = page.getByTestId('team-card-T-1');
   await expect(card.getByRole('heading', { name: 'Rustam Q. jamoasi' })).toBeVisible();
@@ -52,37 +54,42 @@ test('jamoa kartasi va jadval: jonli holat, softfon, ish joyi, bugungi ko‘rsat
 
   await expect(table(page).locator('tbody tr')).toHaveCount(13);
   await expect(row(page, 'U-1059')).toContainText(/Onlayn\d{2}:\d{2} dan · suhbatda \d{2}:\d{2} · L-1249/);
-  await expect(row(page, 'U-1059')).toContainText('1059Ro‘yxatda');
-  await expect(row(page, 'U-1059')).toContainText('Brauzer softfoniWebRTC · ofis');
+  await expect(row(page, 'U-1059')).toContainText('1059ichki raqam');
+  await expect(row(page, 'U-1059')).toContainText('OfisSIP telefon yoki softfon');
   await expect(row(page, 'U-1059')).toContainText('41 · 46%tasdiq 11 / 24 · 5 daq');
   await expect(row(page, 'U-1059')).toContainText('2/5 · +4');
-  await expect(row(page, 'U-1057')).toContainText('Stol telefoniSIP · ofis');
+  await expect(row(page, 'U-1062')).toContainText('+998 90 123 10 62mobil');
+  await expect(row(page, 'U-1062')).toContainText('Masofadanmobil raqam orqali');
+  await expect(row(page, 'U-1055')).toContainText('Biriktirilmagan');
   await expect(row(page, 'U-1066')).toContainText(/Tanaffus\d{2}:\d{2} dan · 22 daq/);
   await expect(row(page, 'U-1078')).toContainText('Bloklangan');
-  await expect(row(page, 'U-1078')).toContainText('1078O‘chirilgan');
+  await expect(row(page, 'U-1078')).toContainText('1078ichki raqam');
   await expect(row(page, 'U-1078').getByRole('button', { name: 'Blokdan chiqarish' })).toBeVisible();
   // «bugun kirmagan» kun vaqtiga bog'liq (mock — nisbiy vaqt) — unit testda (operatorFormat.test.ts).
   await expect(row(page, 'U-1055')).toContainText('Oflayn');
   const foot = table(page).locator('tfoot');
   await expect(foot).toContainText('Jamoa · 13 operator');
   await expect(foot).toContainText('6 onlayn2 tanaffusda, 4 oflayn, 1 bloklangan');
-  await expect(foot).toContainText('12 hisob faol');
-  await expect(foot).toContainText('10 brauzer · 2 stol telefoni');
+  await expect(foot).toContainText('11 ta telefon biriktirilgan');
+  await expect(foot).toContainText('9 ofis · 1 masofadan');
   await expect(foot).toContainText('312 · 42%tasdiq 72 / 170 · 5 daq');
   await expect(page.getByText('Hozir — operator holati va qachondan (real vaqtda).')).toBeVisible();
 });
 
-test('filtrlar: holat «Bloklangan» (17-qaror izohi), ish joyi, davr «Oxirgi 7 kun» va urinishlar bo‘yicha saralash', async ({ page }) => {
+test('filtrlar: holat «Bloklangan» (17-qaror izohi), telefon, davr «Oxirgi 7 kun» va urinishlar bo‘yicha saralash', async ({ page }) => {
   await openTeam(page);
   await page.getByLabel('Holat:').selectOption({ label: 'Bloklangan' });
   await expect(page).toHaveURL(/state=BLOCKED/);
   await expect(table(page).locator('tbody tr')).toHaveCount(1);
-  await expect(page.getByText('Bloklanganda sessiyasi tugadi va softfon hisobi o‘chdi.')).toBeVisible();
+  await expect(page.getByText('Bloklanganda sessiyasi tugadi — qo‘ng‘iroq qila olmaydi. Qo‘ng‘iroq telefoni biriktirilgan qoladi va raqam bo‘shamaydi; kerak bo‘lsa, menyudagi «Qo‘ng‘iroq telefoni» orqali olib tashlang.')).toBeVisible();
   await page.getByLabel('Holat:').selectOption({ label: 'Barchasi' });
 
-  await page.getByLabel('Ish joyi:').selectOption({ label: 'Stol telefoni' });
+  await page.getByLabel('Telefon:').selectOption({ label: 'Biriktirilmagan' });
+  await expect(page).toHaveURL(/phone=NONE/);
   await expect(table(page).locator('tbody tr')).toHaveCount(2);
-  await page.getByLabel('Ish joyi:').selectOption({ label: 'Barchasi' });
+  await page.getByLabel('Telefon:').selectOption({ label: 'Mobil raqam' });
+  await expect(table(page).locator('tbody tr')).toHaveCount(1);
+  await page.getByLabel('Telefon:').selectOption({ label: 'Barchasi' });
 
   await page.getByRole('radio', { name: 'Oxirgi 7 kun' }).click();
   await expect(page).toHaveURL(/period=week/);
@@ -98,45 +105,48 @@ test('filtrlar: holat «Bloklangan» (17-qaror izohi), ish joyi, davr «Oxirgi 7
   await expect(table(page)).toContainText('Filtr bo‘yicha operator topilmadi');
 });
 
-test('operator qo‘shish: telefon majburiy; Rustam Q. jamoasiga, stol telefoni — toast va yangi qator', async ({ page }) => {
+test('operator qo‘shish: telefon majburiy; Rustam Q. jamoasiga, qo‘ng‘iroq telefoni ixtiyoriy — toast va yangi qator', async ({ page }) => {
   await openTeam(page);
   await page.getByRole('button', { name: 'Operator qo‘shish' }).click();
   const dialog = page.getByTestId('add-operator-dialog');
-  await expect(dialog).toContainText('Rol — Operator. Hisob, softfon va jamoa birdan ochiladi.');
+  await expect(dialog).toContainText('Rol — Operator. Hisob, jamoa va qo‘ng‘iroq telefoni bir oynada.');
   await dialog.getByLabel('Ism').fill('Bahrom');
   await dialog.getByLabel('Familiya').fill('Olimov');
   await dialog.getByRole('button', { name: 'Operatorni qo‘shish' }).click();
   await expect(dialog).toContainText('Telefon raqamini kiriting — vaqtinchalik parol shunga boradi');
   await expect(dialog.getByLabel('Jamoa')).toHaveValue('T-1');
-  await expect(dialog.getByRole('radio', { name: 'Mobil ilova' })).toBeDisabled();
-  await dialog.getByRole('radio', { name: 'Stol telefoni (SIP)' }).check();
+  await expect(dialog.getByRole('radio', { name: 'Ichki raqam (ofis)' })).toBeChecked();
   await dialog.getByLabel('Telefon raqami').fill('912457013');
+  await dialog.getByRole('textbox', { name: 'Ichki raqam' }).fill('2088');
   await dialog.getByRole('button', { name: 'Operatorni qo‘shish' }).click();
 
   await expect(page.getByText('Bahrom O. qo‘shildi')).toBeVisible();
-  await expect(page.getByText('Rustam Q. jamoasiga. Softfon 2088, vaqtinchalik parol SMS bilan yuborildi.')).toBeVisible();
+  await expect(page.getByText('Rustam Q. jamoasiga, vaqtinchalik parol SMS bilan yuborildi. Telefon: ichki raqam 2088.')).toBeVisible();
   await expect(table(page).locator('tbody tr')).toHaveCount(14);
-  await expect(row(page, 'U-2088')).toContainText('2088Ulanmagan');
-  await expect(row(page, 'U-2088')).toContainText('Stol telefoni');
-  expect(findMockUserById('U-2088')?.staff).toMatchObject({ teamId: 'T-1', workspace: 'SIP' });
+  await expect(row(page, 'U-2088')).toContainText('2088ichki raqam');
+  await expect(row(page, 'U-2088')).toContainText('Ofis');
+  expect(findMockUserById('U-2088')?.staff?.teamId).toBe('T-1');
+  expect(mockOperatorPhone('U-2088')).toMatchObject({ kind: 'EXTENSION', value: '2088' });
 });
 
-test('softfon hisobi: operator suhbatda — sozlama suhbat tugagach; ish joyi ustunida kutilayotgan o‘zgarish', async ({ page }) => {
+test('qo‘ng‘iroq telefoni: operator suhbatda — ogohlantirish; mobil raqamga almashtirish, ustunda yangi raqam', async ({ page }) => {
   await openTeam(page);
   await row(page, 'U-1059').getByRole('button', { name: 'Shohruh M. amallari' }).click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Softfon hisobi', 'Jamoaga biriktirish', 'Xodim kartasi', 'Parolni tiklash', 'Bloklash']);
-  await page.getByRole('menuitem', { name: 'Softfon hisobi' }).click();
-  const dialog = page.getByTestId('softphone-dialog');
-  await expect(dialog).toContainText(/Ro‘yxatda · brauzer, \d{2}:\d{2} dan/);
+  await expect(page.getByRole('menuitem')).toHaveText(['Qo‘ng‘iroq telefoni', 'Jamoaga biriktirish', 'Xodim kartasi', 'Parolni tiklash', 'Bloklash']);
+  await page.getByRole('menuitem', { name: 'Qo‘ng‘iroq telefoni' }).click();
+  const dialog = page.getByTestId('operator-phone-dialog');
+  await expect(dialog.getByTestId('operator-phone-current')).toContainText('1059');
   await expect(dialog).not.toContainText('EQ-02');
   await expect(dialog).toContainText('Shohruh M. hozir suhbatda');
-  await expect(dialog.getByLabel('Ko‘prik raqami')).toBeDisabled();
   await expect(dialog.getByRole('button', { name: 'Saqlash' })).toBeDisabled();
-  await dialog.getByRole('radio', { name: 'Stol telefoni (SIP)' }).check();
+  await dialog.getByRole('radio', { name: 'Mobil raqam (masofadan)' }).check();
+  await dialog.getByRole('textbox', { name: 'Mobil raqam' }).fill('901231059');
   await dialog.getByRole('button', { name: 'Saqlash' }).click();
-  await expect(page.getByText('Softfon sozlamasi saqlandi')).toBeVisible();
-  await expect(page.getByText('Shohruh M. · suhbat tugagach kuchga kiradi.')).toBeVisible();
-  await expect(row(page, 'U-1059')).toContainText('suhbatdan keyin: Stol telefoni');
+  await expect(page.getByText('Telefon biriktirildi')).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expect(row(page, 'U-1059')).toContainText('+998 90 123 10 59mobil');
+  await expect(row(page, 'U-1059')).toContainText('Masofadan');
+  expect(db.userAudit[0]).toMatchObject({ action: 'operator.phone.set', entityType: 'Operator', entityId: 'U-1059', meta: { before: { kind: 'EXTENSION', value: '1059' }, after: { kind: 'MOBILE', value: '+998901231059' } } });
 });
 
 test('jamoasiz operator → «Jamoaga biriktirish»; «Jamoa yaratish» — bo‘sh nazoratchi yo‘q', async ({ page }) => {
@@ -148,7 +158,7 @@ test('jamoasiz operator → «Jamoaga biriktirish»; «Jamoa yaratish» — bo�
   await add.getByLabel('Telefon raqami').fill('912457013');
   await add.getByLabel('Jamoa').selectOption({ label: 'Jamoasiz' });
   await add.getByRole('button', { name: 'Operatorni qo‘shish' }).click();
-  await expect(page.getByText('Jamoasiz. Softfon 2088, vaqtinchalik parol SMS bilan yuborildi.')).toBeVisible();
+  await expect(page.getByText('Jamoasiz, vaqtinchalik parol SMS bilan yuborildi. Telefon biriktirilmagan.')).toBeVisible();
 
   const unassigned = page.getByTestId('operators-unassigned');
   await expect(unassigned).toContainText('Jamoasiz operatorlar — 1');
@@ -171,13 +181,13 @@ test('jamoasiz operator → «Jamoaga biriktirish»; «Jamoa yaratish» — bo�
   await expect(team.getByRole('link', { name: 'Xodimlar tabi' })).toHaveAttribute('href', '/admin/users?role=SUPERVISOR');
 });
 
-test('bloklash oynasida operator holati va bronlar; xodim kartasida softfon va ish joyi', async ({ page }) => {
+test('bloklash oynasida operator holati va bronlar; xodim kartasida qo‘ng‘iroq telefoni va ish joyi', async ({ page }) => {
   await openTeam(page);
   await row(page, 'U-1053').getByRole('button', { name: 'Jamshid E. amallari' }).click();
   await page.getByRole('menuitem', { name: 'Bloklash' }).click();
   const block = page.getByTestId('staff-block-dialog');
   await expect(block).toContainText(/Operator · U-1053 · tanaffusda \d{2}:\d{2} dan/);
-  await expect(block).toContainText('Softfon hisobi o‘chiriladi — qo‘ng‘iroq qila olmaydi.');
+  await expect(block).toContainText('Qo‘ng‘iroq qila olmaydi. Qo‘ng‘iroq telefoni o‘zgarmaydi — biriktirilgan raqam bo‘shamaydi.');
   await expect(block).toContainText('Bronlar: 0 · rejalashtirilgan qo‘ng‘iroq yo‘q.');
   await block.getByRole('button', { name: 'Bekor qilish' }).click();
 
@@ -185,18 +195,19 @@ test('bloklash oynasida operator holati va bronlar; xodim kartasida softfon va i
   await page.getByRole('menuitem', { name: 'Xodim kartasi' }).click();
   await expect(page).toHaveURL(/\/admin\/users\/U-1053$/);
   const card = page.getByTestId('staff-card');
-  await expect(card).toContainText('Softfon hisobi1053ro‘yxatda');
-  await expect(card).toContainText('Ish joyiBrauzer softfoni');
+  await expect(card.getByTestId('staff-card-phone')).toContainText('Qo‘ng‘iroq telefoni1053ichki raqam');
+  await expect(card).toContainText('Ish joyiOfis');
   expect(db.teams).toHaveLength(1);
 });
 
 test.describe('planshet', () => {
   test.use({ viewport: { width: 768, height: 1000 } });
 
-  test('5 ustun: ish joyi softfon ostida, onlayn — ikki qator', async ({ page }) => {
+  test('5 ustun: ish joyi telefon ostida, onlayn — ikki qator', async ({ page }) => {
     await openTeam(page);
-    await expect(table(page).getByRole('columnheader')).toHaveText(['Operator', 'Hozir', 'Softfon hisobi', 'Bugun', 'Amallar']);
-    await expect(row(page, 'U-1057')).toContainText('1057Ro‘yxatdaStol telefoni');
+    await expect(table(page).getByRole('columnheader')).toHaveText(['Operator', 'Hozir', 'Telefon', 'Bugun', 'Amallar']);
+    await expect(row(page, 'U-1057')).toContainText('1057ichki raqamOfis');
+    await expect(row(page, 'U-1062')).toContainText('+998 90 123 10 62mobilMasofadan');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 });
@@ -208,10 +219,11 @@ test.describe('telefon', () => {
     await openTeam(page);
     const cards = page.getByTestId('operators-cards');
     const shohruh = cards.getByRole('link', { name: 'Shohruh M., Onlayn — xodim kartasi' });
-    await expect(shohruh).toContainText('U-1059 · Brauzer softfoni');
-    await expect(shohruh).toContainText('Softfon 1059 · ro‘yxatda');
+    await expect(shohruh).toContainText('U-1059 · Ofis');
+    await expect(shohruh).toContainText('Telefon 1059 · ichki raqam');
     await expect(shohruh).toContainText('bugun 41 · 46%');
-    await expect(cards.getByRole('link', { name: 'Kamron D., Bloklangan — xodim kartasi' })).toContainText('Softfon 1078 · o‘chirilgan');
+    await expect(cards.getByRole('link', { name: 'Kamron D., Bloklangan — xodim kartasi' })).toContainText('Telefon 1078 · ichki raqam');
+    await expect(cards.getByRole('link', { name: /^Marjona I\., / })).toContainText('Telefon biriktirilmagan');
 
     await page.getByRole('button', { name: 'Jamoa amallari' }).click();
     await expect(page.getByRole('menuitem')).toHaveText(['Nazoratchini almashtirish', 'Jamoa yaratish']);

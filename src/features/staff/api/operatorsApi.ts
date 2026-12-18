@@ -7,13 +7,15 @@ import {
   SOFTPHONE_STATUSES, WORKSPACES, type ActivityKind, type OperatorLive, type OperatorStatsRow, type Softphone, type SoftphoneStatus,
   type StatsPeriod, type Workspace, type WorkState,
 } from '../model/operatorTypes';
+import { OPERATOR_PHONE_KINDS, type OperatorPhone, type OperatorPhoneInput } from '../model/operatorPhone';
 import type { Team } from '../model/staffTypes';
 import { unlessMissing } from './staffApi';
 
 /**
  * «Operatorlar jamoasi» (FE-15). Backend: `GET /operator/queue-summary` (BE-13/BE-25: holat, bronlar, rejalashtirilgan
- * qo'ng'iroqlar, telefoniya bosqichi). Taklif (§13): holat qachondan, softfon hisoblari, operator ko'rsatkichlari,
- * jamoaga biriktirish, jamoa yaratish va nazoratchini almashtirish — backendda yo'q bo'lsa (404) ekran ishlayveradi.
+ * qo'ng'iroqlar, telefoniya bosqichi), operator telefoni `GET|PUT|DELETE /admin/operators/{id}/phone` (BE-15, FE-105).
+ * Taklif (§13): holat qachondan, operator ko'rsatkichlari, jamoaga biriktirish, jamoa yaratish va nazoratchini
+ * almashtirish — backendda yo'q bo'lsa (404) ekran ishlayveradi.
  */
 const STATES: readonly WorkState[] = ['ONLINE', 'BREAK', 'OFFLINE'];
 const ACTIVITIES: readonly ActivityKind[] = ['CONNECTING', 'RINGING', 'IN_CALL', 'WRAP_UP', 'IDLE'];
@@ -45,6 +47,7 @@ export async function getOperatorsLive(signal?: AbortSignal): Promise<OperatorLi
   return list(asRecord(unwrapApiData(data)).operators, 'operators').map(parseLive).filter((item): item is OperatorLive => item !== null);
 }
 
+/** Nazoratchi jamoasi taklifidagi (fe-15 §14, `GET /supervisor/team`) operator `softphone` maydoni. */
 export function parseSoftphone(value: unknown): Softphone | null {
   const row: UnknownRecord = asRecord(value);
   const operatorId = readText(row, 'operatorId');
@@ -60,18 +63,37 @@ export function parseSoftphone(value: unknown): Softphone | null {
   };
 }
 
-/** Taklif: hamma operator softfon hisoblari; backendda yo'q — `null` («Softfon hisobi» ustunida «—»). */
-export function getSoftphones(signal?: AbortSignal): Promise<Softphone[] | null> {
+/** Backend `OperatorPhoneDto`; tanilmagan tur yoki bo'sh qiymat — null. */
+export function parseOperatorPhone(value: unknown): OperatorPhone | null {
+  const row = asRecord(value);
+  const operatorId = readText(row, 'operatorId');
+  const phone = readText(row, 'value');
+  const kind = OPERATOR_PHONE_KINDS.find((item) => item === row.kind);
+  if (!operatorId || !phone || !kind) return null;
+  return { operatorId, kind, value: phone, updatedBy: readText(row, 'updatedBy'), updatedAt: readText(row, 'updatedAt') };
+}
+
+/** BE-15: operator telefoni. Biriktirilmagan — backend 404 («Telefon biriktirilmagan») → `null`. */
+export function getOperatorPhone(id: string, signal?: AbortSignal): Promise<OperatorPhone | null> {
   return unlessMissing(async () => {
-    const { data } = await httpClient.get<unknown>('/admin/operators/softphones', { signal });
-    return list(unwrapApiData(data), 'items').map(parseSoftphone).filter((item): item is Softphone => item !== null);
+    const { data } = await httpClient.get<unknown>(`/admin/operators/${encodeURIComponent(id)}/phone`, { signal });
+    return parseOperatorPhone(unwrapApiData(data));
   });
 }
 
-/** Taklif: ish joyini almashtirish; operator suhbatda bo'lsa — suhbat tugagach kuchga kiradi (`pendingWorkspace`). */
-export async function updateSoftphone({ id, workspace }: { id: string; workspace: Workspace }): Promise<Softphone | null> {
-  const { data } = await httpClient.patch<unknown>(`/admin/operators/${encodeURIComponent(id)}/softphone`, { workspace }, { timeout: REQUEST_TIMEOUT.action });
-  return parseSoftphone(unwrapApiData(data));
+/**
+ * BE-15: telefon biriktirish yoki almashtirish (`{kind, value}`). Backend raqamni tozalaydi va tekshiradi: 400 — raqam
+ * qoidasi yoki foydalanuvchi operator emas, 409 — raqam boshqa operatorda. Audit: `operator.phone.set`.
+ */
+export async function setOperatorPhone({ id, kind, value }: { id: string } & OperatorPhoneInput): Promise<OperatorPhone | null> {
+  const { data } = await httpClient.put<unknown>(`/admin/operators/${encodeURIComponent(id)}/phone`, { kind, value }, { timeout: REQUEST_TIMEOUT.action });
+  return parseOperatorPhone(unwrapApiData(data));
+}
+
+/** BE-15: telefonni olib tashlash — operatorda «Qo‘ng‘iroq» o'chadi. `deleted: false` — telefon allaqachon yo'q edi. */
+export async function deleteOperatorPhone({ id }: { id: string }): Promise<boolean> {
+  const { data } = await httpClient.delete<unknown>(`/admin/operators/${encodeURIComponent(id)}/phone`, { timeout: REQUEST_TIMEOUT.action });
+  return asRecord(unwrapApiData(data)).deleted === true;
 }
 
 /** Ko'rsatkichlar davri (Toshkent sanasi): bugun yoki oxirgi 7 kun (bugun bilan). */

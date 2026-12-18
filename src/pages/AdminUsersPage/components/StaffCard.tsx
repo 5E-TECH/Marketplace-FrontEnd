@@ -5,10 +5,11 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { UserRole } from '../../../features/auth/model/authTypes';
 import { ROLE_LABEL_KEYS } from '../../../features/auth/lib/roleLabels';
-import { useResendWelcomeSmsMutation, useSoftphonesQuery, useUserAccountQuery, useUserActionsQuery, useUserLoginsQuery, useUserSessionsQuery } from '../../../features/staff/api/staffQueries';
+import { useOperatorPhoneQuery, useResendWelcomeSmsMutation, useUserAccountQuery, useUserActionsQuery, useUserLoginsQuery, useUserSessionsQuery } from '../../../features/staff/api/staffQueries';
 import { auditText } from '../../../features/staff/lib/auditText';
 import { roleMenuKeys } from '../../../features/staff/lib/roleMenu';
 import { dayText, displayName, lastLoginText, momentText } from '../../../features/staff/lib/staffFormat';
+import { canManageOperatorPhone, needsCallPhone, phonePlace, phoneText } from '../../../features/staff/model/operatorPhone';
 import { LOGIN_METHOD_KEYS, roleInfo } from '../../../features/staff/model/roleCatalog';
 import { accountStatus, staffPermissions, twoFactorState, usesTwoFactor } from '../../../features/staff/model/staffRules';
 import type { UserAccount } from '../../../features/staff/model/staffTypes';
@@ -100,13 +101,14 @@ function CardBody({ user, viewer, variant, onClose, onDialog }: { user: UserAcco
   const self = viewer.id === user.id;
   const blocked = user.isBlocked;
   const superView = user.role === 'SUPERADMIN' && viewer.role !== 'SUPERADMIN';
-  const operator = user.role === 'OPERATOR_LEAD';
+  const operator = needsCallPhone(user.role);
   const sessions = useUserSessionsQuery(user.id);
   const logins = useUserLoginsQuery(user.id, status !== 'NEVER_LOGGED_IN');
   const actions = useUserActionsQuery(user.id, status !== 'NEVER_LOGGED_IN');
-  // Operator softfon hisobi va ish joyi (taklif §13): backendda yo'q bo'lsa — qatorlar chiqmaydi.
-  const softphones = useSoftphonesQuery(operator);
-  const softphone = softphones.data?.find((item) => item.operatorId === user.id);
+  // Operatorning qo'ng'iroq telefoni (BE-15): biriktirish va o'zgartirish — admin va superadmin, bloklanmagan operatorda.
+  const phoneQuery = useOperatorPhoneQuery(user.id, operator);
+  const phone = phoneQuery.data;
+  const editPhone = operator && !blocked && canManageOperatorPhone(viewer.role);
   const resend = useResendWelcomeSmsMutation();
   const unblock = useUnblockUser((target) => onDialog({ kind: 'password', user: target }));
   const name = displayName(user);
@@ -196,18 +198,30 @@ function CardBody({ user, viewer, variant, onClose, onDialog }: { user: UserAcco
     <Section title={t('staff.card.workplace')} action={<Link to="/admin/users?tab=teams" className={styles.link}>{t('staff.toTeams')}<ChevronRight aria-hidden /></Link>}>
       <dl className={styles.facts}>
         <div><dt>{t('staff.card.team')}</dt><dd>{user.team ? t('staff.card.teamValue', { name: shortPersonName(user.team.supervisorName) }) : <span className={styles.muted}>{t('staff.card.noTeam')}</span>}</dd></div>
-        {softphone ? (
-          <div>
-            <dt>{t('staff.card.softphone')}</dt>
-            <dd>
-              <span className={styles.chips}>
-                <span className={styles.chip}>{softphone.account}</span>
-                <span className={styles.muted}>{softphone.neverConnected && softphone.status === 'UNREGISTERED' ? t('staff.ops.spFirst') : t(`staff.ops.spLower.${softphone.status}`)}</span>
+        <div data-testid="staff-card-phone">
+          <dt>{t('oph.title')}</dt>
+          <dd>
+            {phoneQuery.isPending ? <span className={styles.muted}>{t('oph.loading')}</span>
+              : phoneQuery.isError ? <LoadError error={phoneQuery.error} onRetry={() => void phoneQuery.refetch()} variant="row" />
+                : phone ? (
+                  <span className={styles.chips}>
+                    <span className={styles.chip}>{phoneText(phone)}</span>
+                    <span className={styles.muted}>{t(`oph.kindLower.${phone.kind}`)}</span>
+                  </span>
+                ) : (
+                  <>
+                    <span className={styles.danger}>{t('oph.none')}</span>
+                    <span className={styles.ddHint}>{t('oph.noneHint')}</span>
+                  </>
+                )}
+            {editPhone && !phoneQuery.isPending && !phoneQuery.isError ? (
+              <span className={styles.ddAction}>
+                <button type="button" className={styles.linkButton} onClick={() => onDialog({ kind: 'phone', user })}>{t(phone ? 'oph.change' : 'oph.assign')}</button>
               </span>
-            </dd>
-          </div>
-        ) : null}
-        {softphone && !blocked ? <div><dt>{t('staff.card.workspace')}</dt><dd>{t(`staff.ops.ws.${softphone.workspace}`)}</dd></div> : null}
+            ) : null}
+          </dd>
+        </div>
+        {phone && !blocked ? <div><dt>{t('staff.card.workspace')}</dt><dd>{t(`oph.place.${phonePlace(phone.kind)}`)}</dd></div> : null}
       </dl>
     </Section>
   ) : null;

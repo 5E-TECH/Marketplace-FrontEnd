@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { db } from '../../src/mocks/db';
 import { findMockUserById } from '../../src/mocks/fixtures/users';
+import { mockOperatorPhone } from '../../src/mocks/telephony';
 import { openStaffLogin } from './support/auth';
 import { fixClock } from './support/clock';
 import { installMockApi } from './support/mockApi';
@@ -163,15 +164,17 @@ test('bloklash: sabab majburiy, oqibatlar, toast; blokdan chiqarish — «Paroln
   const dialog = page.getByTestId('staff-block-dialog');
   await expect(dialog).toContainText('Jamshid E. ni bloklash');
   await expect(dialog).toContainText('Sessiyasi darhol tugaydi, tizimga qayta kira olmaydi.');
-  await expect(dialog).toContainText('Softfon hisobi o‘chiriladi — qo‘ng‘iroq qila olmaydi.');
+  await expect(dialog).toContainText('Qo‘ng‘iroq qila olmaydi. Qo‘ng‘iroq telefoni o‘zgarmaydi — biriktirilgan raqam bo‘shamaydi.');
   await dialog.getByRole('button', { name: 'Bloklash' }).click();
   await expect(dialog).toContainText('Sababni yozing — u audit jurnaliga yoziladi');
   await dialog.getByLabel('Sabab').fill('Mehnat shartnomasi tugadi');
   await dialog.getByRole('button', { name: 'Bloklash' }).click();
   await expect(page.getByText('Jamshid E. bloklandi')).toBeVisible();
-  await expect(page.getByText('Sessiyasi tugadi, softfon hisobi o‘chirildi. Audit jurnaliga yozildi.')).toBeVisible();
+  await expect(page.getByText('Sessiyasi tugadi — tizimga kira olmaydi va qo‘ng‘iroq qilmaydi. Qo‘ng‘iroq telefoni o‘zgarmadi. Audit jurnaliga yozildi.')).toBeVisible();
   await expect(row(page, 'U-1053')).toContainText('BloklanganBlokdan chiqarish');
   expect(findMockUserById('U-1053')?.staff?.block).toMatchObject({ by: 'Nodira Karimova', reason: 'Mehnat shartnomasi tugadi' });
+  // Backend bloklashda operator telefoniga tegmaydi (FE-105): raqam biriktirilgan qoladi.
+  expect(mockOperatorPhone('U-1053')).toMatchObject({ kind: 'EXTENSION', value: '1053' });
 
   await row(page, 'U-1078').getByRole('button', { name: 'Blokdan chiqarish' }).click();
   await expect(page.getByText('Kamron D. blokdan chiqarildi')).toBeVisible();
