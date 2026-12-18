@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import styles from './SectionTabs.module.css';
 
-export type FraudSection = 'incidents' | 'fees';
+export type FraudSection = 'incidents' | 'blacklist' | 'fees';
 
 interface SectionTabsProps {
   current: FraudSection;
@@ -10,13 +10,15 @@ interface SectionTabsProps {
   incidents: number | null;
   /** Ushlab turilgan haqlar soni. */
   fees: number | null;
+  /** Qora ro'yxatdagi faol yozuvlar (faqat shu sahifada ma'lum; boshqa sahifalarda son ko'rsatilmaydi). */
+  blacklist?: number | null;
 }
 
 /**
  * «Hodisalar · Qora ro‘yxat · Ushlab turilgan haqlar» (admin-firibgarlik va admin-ushlangan-haqlar). Qora ro‘yxat
- * sahifasi (№175) chizilmagan — tab ko'rinadi, lekin ochilmaydi [savol].
+ * (FE-45, №175 chizilmagan) — shu taxtalar naqshida `/admin/fraud/blacklist`.
  */
-export function SectionTabs({ current, incidents, fees }: SectionTabsProps) {
+export function SectionTabs({ current, incidents, fees, blacklist = null }: SectionTabsProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const count = (value: number | null) => (value === null ? null : <span className={styles.count}>{value}</span>);
@@ -26,8 +28,9 @@ export function SectionTabs({ current, incidents, fees }: SectionTabsProps) {
         {t('fr.tab.incidents')}
         {count(incidents)}
       </button>
-      <button type="button" role="tab" aria-selected={false} aria-disabled className={styles.tab} title={t('fr.tab.blacklistSoon')}>
+      <button type="button" role="tab" aria-selected={current === 'blacklist'} className={styles.tab} onClick={() => { if (current !== 'blacklist') void navigate('/admin/fraud/blacklist'); }}>
         {t('fr.tab.blacklist')}
+        {count(blacklist)}
       </button>
       <button type="button" role="tab" aria-selected={current === 'fees'} className={styles.tab} onClick={() => { if (current !== 'fees') void navigate('/admin/fraud/fees'); }}>
         {t('fr.tab.fees')}

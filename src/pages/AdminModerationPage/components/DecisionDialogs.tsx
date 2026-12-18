@@ -2,7 +2,7 @@ import { CircleCheck, CircleX, History, Info, ShieldCheck, XCircle } from 'lucid
 import { useEffect, useId, useState } from 'react';
 import type { OfferReadiness } from '../../../features/adminProducts/lib/offerReadiness';
 import type { AdminProduct } from '../../../features/adminProducts/model/adminProductTypes';
-import { REJECT_REASON_MAX, type ModerationRule } from '../../../features/adminProducts/ui/adminProductModerationConfig';
+import { REJECT_REASON_MAX } from '../../../features/adminProducts/ui/adminProductModerationConfig';
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { Dialog, DialogCancel, DialogPrimary } from '../../../shared/ui/Dialog/Dialog';
@@ -81,7 +81,8 @@ export function ApproveDialog({ open, product, total, readiness, who, date, savi
 interface RejectDialogProps {
   open: boolean;
   product: AdminProduct;
-  unchecked: readonly ModerationRule[];
+  /** Belgilanmagan bandlar (ro'yxatlardan; matn tayyor). */
+  unchecked: readonly { key: string; title: string }[];
   initialReason: string;
   saving: boolean;
   onConfirm: (reason: string) => void;
@@ -127,7 +128,7 @@ export function RejectDialog({ open, product, unchecked, initialReason, saving, 
         <div>
           <p className={styles.dialogLabel}>{t('moderation.unchecked')}</p>
           <ul className={styles.unchecked}>
-            {unchecked.map((rule) => <li key={rule.key}><CircleX aria-hidden />{t(rule.title)}</li>)}
+            {unchecked.map((rule) => <li key={rule.key}><CircleX aria-hidden />{rule.title}</li>)}
           </ul>
         </div>
       ) : null}
