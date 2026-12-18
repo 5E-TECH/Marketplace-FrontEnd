@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { depleteMockOfferStock, pushMockSellerOrderNotification, resetMockNotifications } from '../../src/mocks/handlers/common';
+import { depleteMockOfferStock, pushMockSellerOrderNotification, pushMockWithdrawalNotification, resetMockNotifications } from '../../src/mocks/handlers/common';
 import { MOCK_OTP_CODE } from '../../src/mocks/handlers/sellerAuth';
+import { setMockSellerFinanceNow } from '../../src/mocks/handlers/sellerFinance';
 import { openStaffLogin } from './support/auth';
 import { installMockApi } from './support/mockApi';
 
@@ -111,11 +112,12 @@ test('TC2: xabar bosilsa tegishli sahifa ochiladi va o‘qilmaganlar kamayadi', 
   await expect(panel(page)).toHaveCount(0);
   await expect(bell(page)).toHaveAccessibleName('Bildirishnomalar: 1');
 
-  // Yangi sotuv (o'qilgan) → Lidlar, shu lid; son o'zgarmaydi, PATCH yo'q.
+  // Yangi sotuv (o'qilgan) → Lidlar; backend `leadId` yubormaydi (`{orderId, orderNumber, status}`) — filtrsiz ro'yxat.
+  // Son o'zgarmaydi, PATCH yo'q.
   await bell(page).click();
   await expect(item(page, 'L-1183')).not.toHaveAttribute('data-unread');
   await item(page, 'Operator buyurtmani tasdiqladi').getByRole('link').click();
-  await expect(page).toHaveURL(/\/affiliate\/leads\?lead=L-1201$/);
+  await expect(page).toHaveURL(/\/affiliate\/leads$/);
   await expect(bell(page)).toHaveAccessibleName('Bildirishnomalar: 1');
 });
 
@@ -248,4 +250,159 @@ test('admin: «Hammasi o‘qildi» oynasi ro‘yxatni ko‘rsatadi, bekor qilins
   // Tashqariga bosish — panel yopiladi.
   await page.mouse.click(400, 500);
   await expect(panel(page)).toHaveCount(0);
+});
+
+/**
+ * QA 12-16 (TC2): «Pul o‘tkazildi» va «To‘lov o‘tmadi» → Balans, «Pul yechish so‘rovlari» tabi, shu so'rov ajratilgan.
+ * Xabar backenddagidek: `data: { withdrawalId }` (order-sms.controller.ts onWithdrawalPaid/onWithdrawalFailed).
+ * Sotuvchi moliyasi namunasi «statuses»: 7 ta so'rov — wd-4004 To‘landi (650 000), wd-4002 To‘lov o‘tmadi (130 000).
+ */
+test.describe('QA 12-16: pul xabari «Pul yechish so‘rovlari» tabini ochadi', () => {
+  test.beforeEach(async ({ context }) => {
+    await context.addCookies([{ name: 'mockSellerFinance', value: 'statuses', url: test.info().project.use.baseURL }]);
+    setMockSellerFinanceNow(NOW);
+  });
+
+  const paid = (createdAt = new Date(NOW - 60_000).toISOString()) =>
+    pushMockWithdrawalNotification('PAID', { withdrawalId: 'wd-4004', amount: 650_000, net: 643_500, cardMask: '9860 **** **** 5130', createdAt });
+  const failed = (createdAt = new Date(NOW - 120_000).toISOString()) =>
+    pushMockWithdrawalNotification('FAILED', { withdrawalId: 'wd-4002', amount: 130_000, net: 128_700, cardMask: '9860 **** **** 8825', createdAt });
+  const moneyItem = (page: Page, type: 'withdrawal_paid' | 'withdrawal_failed') => panel(page).locator(`[data-testid="notification-item"][data-type="${type}"]`);
+  const history = (page: Page) => page.getByTestId('history');
+  const withdrawalRow = (page: Page, id: string) => history(page).locator(`[data-testid="withdrawal-row"][data-id="${id}"]`);
+
+  /** «Pul yechish so‘rovlari» tabi tanlangan, 7 ta so'rov; `id` bo'lsa — faqat u ajratilgan (fon, aria-current, ko'rinadi). */
+  async function expectWithdrawalsTab(page: Page, id: string | null) {
+    await expect(history(page).getByRole('tab', { name: /Pul yechish so‘rovlari/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(history(page).getByRole('tab', { name: /Balans harakatlari/ })).toHaveAttribute('aria-selected', 'false');
+    await expect(page.getByTestId('movements-unavailable')).toHaveCount(0);
+    await expect(history(page).getByTestId('withdrawal-row')).toHaveCount(7);
+    if (!id) {
+      await expect(history(page).locator('[aria-current]')).toHaveCount(0);
+      await expect(history(page).locator('[data-selected]')).toHaveCount(0);
+      return;
+    }
+    await expect(history(page).locator('[aria-current="true"]')).toHaveCount(1);
+    await expect(withdrawalRow(page, id)).toHaveAttribute('aria-current', 'true');
+    await expect(withdrawalRow(page, id)).toBeInViewport();
+  }
+
+  test('QA 12-16: «Pul o‘tkazildi» bosilsa — URL tab=withdrawals&withdrawal=<id>, tab ochiq, shu so‘rov ajratilgan', async ({ page }) => {
+    paid();
+    await startClock(page);
+    await loginSeller(page);
+    await expect(bell(page)).toHaveAccessibleName('Bildirishnomalar: 3');
+    await bell(page).click();
+    const row = moneyItem(page, 'withdrawal_paid');
+    await expect(row).toContainText('Pul o‘tkazildi');
+    await expect(row).toContainText('Pul kartangizga o‘tkazildi: 643 500 so‘m. So‘rov 650 000 so‘m, 1% soliq 6 500 so‘m.');
+    await expect(row.getByRole('link')).toHaveAttribute('href', '/affiliate/balance?tab=withdrawals&withdrawal=wd-4004');
+    const read = page.waitForRequest((request) => request.method() === 'PATCH' && /\/api\/v1\/notifications\/\d+\/read$/.test(new URL(request.url()).pathname));
+    await row.getByRole('link').click();
+    await read;
+    await expect(page).toHaveURL(/\/affiliate\/balance\?tab=withdrawals&withdrawal=wd-4004$/);
+    await expect(panel(page)).toHaveCount(0);
+    await expect(bell(page)).toHaveAccessibleName('Bildirishnomalar: 2');
+    await expectWithdrawalsTab(page, 'wd-4004');
+    const selected = withdrawalRow(page, 'wd-4004');
+    await expect(selected).toHaveAttribute('data-stage', 'PAID');
+    await expect(selected).toContainText('650 000 so‘m');
+    await expect(selected).toHaveAttribute('data-selected', 'true');
+    // Dizayn (moliya-yechish «so‘rov tanlangan»): qator foni #e8edfd; boshqa qator — oq.
+    await expect(selected.locator('td').first()).toHaveCSS('background-color', 'rgb(232, 237, 253)');
+    await expect(withdrawalRow(page, 'wd-4008').locator('td').first()).not.toHaveCSS('background-color', 'rgb(232, 237, 253)');
+    // Klaviatura shu so'rovdan davom etadi: qatordagi «tafsilot» tugmasi fokusda.
+    await expect(selected.getByRole('button')).toBeFocused();
+    // Qator bosilsa — tafsilot oynasi (FE-07) o'sha so'rov bilan.
+    await selected.click();
+    await expect(page.getByTestId('withdrawal-detail')).toContainText('To‘landi');
+    await expect(page.getByTestId('withdrawal-detail')).toContainText('650 000 so‘m');
+  });
+
+  test('QA 12-16: «To‘lov o‘tmadi» bosilsa — shu tab va so‘rov; sahifada turganda boshqa xabar — ajratish o‘tadi', async ({ page }) => {
+    paid();
+    failed();
+    await startClock(page);
+    await loginSeller(page);
+    // Balans ochiq, «Balans harakatlari» tabida turibdi.
+    await page.goto('/affiliate/balance');
+    await expect(history(page).getByRole('tab', { name: /Balans harakatlari/ })).toHaveAttribute('aria-selected', 'true');
+
+    await bell(page).click();
+    const row = moneyItem(page, 'withdrawal_failed');
+    await expect(row).toContainText('To‘lov o‘tmadi');
+    await expect(row).toContainText('128 700 so‘m kartangizga (karta *8825) o‘tmadi. Pul balansingizda qoldi — kartani tekshirib, yangi so‘rov yuboring.');
+    await row.getByRole('link').click();
+    await expect(page).toHaveURL(/\/affiliate\/balance\?tab=withdrawals&withdrawal=wd-4002$/);
+    await expectWithdrawalsTab(page, 'wd-4002');
+    await expect(withdrawalRow(page, 'wd-4002')).toHaveAttribute('data-stage', 'FAILED');
+    await expect(withdrawalRow(page, 'wd-4002')).toContainText('130 000 so‘m');
+
+    // Shu sahifada «Pul o‘tkazildi» — ajratish wd-4004 ga o'tadi, wd-4002 endi oddiy.
+    await bell(page).click();
+    await moneyItem(page, 'withdrawal_paid').getByRole('link').click();
+    await expect(page).toHaveURL(/\/affiliate\/balance\?tab=withdrawals&withdrawal=wd-4004$/);
+    await expectWithdrawalsTab(page, 'wd-4004');
+    await expect(withdrawalRow(page, 'wd-4002')).not.toHaveAttribute('aria-current');
+
+    // «Balans harakatlari» tabiga o'tilsa — ajratish URL dan tushadi; qaytilganda hech narsa ajratilmagan.
+    await history(page).getByRole('tab', { name: /Balans harakatlari/ }).click();
+    await expect(page).toHaveURL(/\/affiliate\/balance$/);
+    await history(page).getByRole('tab', { name: /Pul yechish so‘rovlari/ }).click();
+    await expect(page).toHaveURL(/\/affiliate\/balance\?tab=withdrawals$/);
+    await expectWithdrawalsTab(page, null);
+  });
+
+  test('QA 12-16: xabarda so‘rov ID si yo‘q — baribir «Pul yechish so‘rovlari» tabi ochiladi', async ({ page }) => {
+    const notification = paid();
+    notification.data = {};
+    await startClock(page);
+    await loginSeller(page);
+    await bell(page).click();
+    await expect(moneyItem(page, 'withdrawal_paid').getByRole('link')).toHaveAttribute('href', '/affiliate/balance?tab=withdrawals');
+    await moneyItem(page, 'withdrawal_paid').getByRole('link').click();
+    await expect(page).toHaveURL(/\/affiliate\/balance\?tab=withdrawals$/);
+    await expectWithdrawalsTab(page, null);
+  });
+
+  test('QA 12-16: so‘rov yuklangan sahifada yo‘q — ro‘yxat odatdagidek, xato va qayta so‘rov sikli yo‘q', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    let listCalls = 0;
+    page.on('request', (request) => { if (new URL(request.url()).pathname === '/api/v1/affiliate/withdrawals') listCalls += 1; });
+    pushMockWithdrawalNotification('PAID', { withdrawalId: 'wd-9999', amount: 80_000, net: 79_200, createdAt: new Date(NOW - 60_000).toISOString() });
+    await startClock(page);
+    await loginSeller(page);
+    await bell(page).click();
+    await moneyItem(page, 'withdrawal_paid').getByRole('link').click();
+    await expect(page).toHaveURL(/\/affiliate\/balance\?tab=withdrawals&withdrawal=wd-9999$/);
+    await expectWithdrawalsTab(page, null);
+    await expect(history(page)).toContainText('7 ta so‘rov');
+    // Sikl yo'q: ro'yxat qayta-qayta so'ralmaydi (birinchi sahifa va «to‘langanlar» jami — bir martadan).
+    await page.waitForLoadState('networkidle');
+    const settled = listCalls;
+    await page.clock.runFor(2_000);
+    await page.waitForLoadState('networkidle');
+    expect(listCalls).toBe(settled);
+    expect(errors).toEqual([]);
+  });
+
+  test('QA 12-16: telefonda (390 px) — varaqdan bosilsa so‘rov kartasi ajratilgan', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    paid();
+    await startClock(page);
+    await loginSeller(page);
+    await bell(page).click();
+    await expect(panel(page)).toHaveAttribute('data-variant', 'sheet');
+    await moneyItem(page, 'withdrawal_paid').getByRole('link').click();
+    await expect(page).toHaveURL(/\/affiliate\/balance\?tab=withdrawals&withdrawal=wd-4004$/);
+    await expect(history(page).getByTestId('withdrawals-list')).toBeVisible();
+    await expectWithdrawalsTab(page, 'wd-4004');
+    // Varaq (oyna) yopilganda fokusni qo'ng'iroqchaga qaytaradi (umumiy-bildirishnomalar qoidasi) — telefonda karta
+    // fokusda emas, lekin ajratilgan va ko'rinadigan joyda qoladi.
+    await expect(history(page).locator('li[data-selected]')).toHaveCount(1);
+    await expect(history(page).locator('li[data-selected]')).toHaveCSS('background-color', 'rgb(232, 237, 253)');
+    await expect(history(page).locator('li[data-selected]')).toContainText('650 000 so‘m');
+    await expect(withdrawalRow(page, 'wd-4004')).toBeInViewport();
+  });
 });
