@@ -123,15 +123,17 @@ export async function getQueueLeads(signal?: AbortSignal): Promise<QueueLeadsRes
 const CALL_OPTIONAL = ['disputed', 'result', 'search'] as const;
 
 /**
- * Qo'ng'iroqlar (BE-41 `GET /calls`, yangisi tepada). «Yozuvsiz» — backend `recording=MISSING`; «Nizoli», natija va
- * qidiruv — taklif: backend parametrni rad etsa (400), ro'yxat bo'sh qaytadi va `dropped` da qaysi filtr serverda yo'qligi
- * aytiladi — filtrsiz ro'yxatni filtrlangandek ko'rsatib bo'lmaydi (real backend 6dd628d: uchalasi ham 400).
+ * Qo'ng'iroqlar (BE-41 `GET /calls`, yangisi tepada). Backend filtrlari: operator, davr, lid (`leadId`) va «Yozuvsiz»
+ * (`recording=MISSING`). «Nizoli», natija va ism bo'yicha qidiruv — taklif: backend parametrni rad etsa (400), ro'yxat
+ * bo'sh qaytadi va `dropped` da qaysi filtr serverda yo'qligi aytiladi — filtrsiz ro'yxatni filtrlangandek ko'rsatib
+ * bo'lmaydi (real backend be908a7: uchalasi ham 400 «property … should not exist»).
  */
 export async function getCalls(query: CallsQuery, signal?: AbortSignal): Promise<CallsPage> {
   const params = {
     from: query.from,
     to: query.to,
     operatorId: query.operatorId,
+    leadId: query.leadId,
     recording: query.tab === 'missing' ? 'MISSING' : undefined,
     disputed: query.tab === 'disputed' ? 'true' : undefined,
     result: query.result,

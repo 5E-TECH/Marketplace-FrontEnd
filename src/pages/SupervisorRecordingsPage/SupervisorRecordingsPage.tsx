@@ -1,7 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { AudioLines } from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAdminLeadQuery } from '../../features/adminLeads/api/adminLeadsQueries';
+import { adminRecordingsKeys } from '../../features/adminRecordings/api/adminRecordingsQueries';
 import { useOperatorNamesQuery } from '../../features/adminMetrics/api/metricsQueries';
 import { useOperatorsStatsQuery } from '../../features/staff/api/staffQueries';
 import { useCallDownloadAttemptQuery, useCallsQuery, useQueueOperatorsQuery } from '../../features/supervisor/api/supervisorQueries';
@@ -92,7 +94,12 @@ export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
   const [patched, setPatched] = useState<{ call: CallRecord; at: number } | null>(null);
   const fresher = patched && listed?.id === patched.call.id && !(found && calls.dataUpdatedAt > patched.at);
   const selectedCall = fresher ? patched.call : listed;
-  const onSaved = (call: CallRecord) => setPatched({ call, at: Date.now() });
+  const queryClient = useQueryClient();
+  // Nizo belgilandi yoki yopildi — «Yozuv tarixi» (audit) ham yangilanadi.
+  const onSaved = (call: CallRecord) => {
+    setPatched({ call, at: Date.now() });
+    void queryClient.invalidateQueries({ queryKey: adminRecordingsKeys.audit(call.id) });
+  };
   const view: CallView | null = selectedCall ? callViewOf(selectedCall, now) : null;
   const leadQuery = useAdminLeadQuery(view?.call.leadId ?? '');
   const area = admin ? '/admin' : '/supervisor';

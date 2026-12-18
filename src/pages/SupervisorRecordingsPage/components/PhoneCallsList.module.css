@@ -30,6 +30,9 @@
 .row { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; color: var(--color-text); text-decoration: none; }
 .row:hover { color: var(--color-text); }
 .row[aria-current='true'] { background: var(--color-action-soft); }
+/* Yozuvsiz qo'ng'iroq (TEL-3) — hisobotdagi xato: qizil qator. */
+.row[data-state='MISSING'] { background: var(--color-danger-soft); box-shadow: inset 3px 0 0 var(--color-danger); }
+.row[data-state='MISSING'][aria-current='true'] { background: var(--color-action-soft); }
 .row:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--color-focus-ring); }
 .line { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .line[data-baseline] { align-items: baseline; }

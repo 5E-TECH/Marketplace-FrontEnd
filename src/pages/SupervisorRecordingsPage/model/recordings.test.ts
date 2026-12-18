@@ -40,9 +40,17 @@ describe('yozuvlar URL holati', () => {
     const search = 'tab=missing&operator=U-1059&period=week&result=CONFIRMED&q=L-12&page=2&call=9003&download=1&player=1';
     const params = parseRecordingsParams(new URLSearchParams(search));
     expect(recordingsSearch(params).toString()).toBe(search);
+    // Qidiruvdagi lid raqami — backend `leadId` filtri («search» taklifi emas).
     expect(callsQueryOf(params, '2027-01-14')).toEqual({
-      tab: 'missing', operatorId: 'U-1059', from: '2027-01-08', to: '2027-01-14', result: 'CONFIRMED', search: 'L-12', page: 2, limit: 10,
+      tab: 'missing', operatorId: 'U-1059', from: '2027-01-08', to: '2027-01-14', leadId: '12', result: 'CONFIRMED', page: 2, limit: 10,
     });
+  });
+
+  it('qidiruv: lid raqami → `leadId`, mijoz ismi → `search` (taklif)', () => {
+    const query = (q: string) => callsQueryOf(parseRecordingsParams(new URLSearchParams({ q })), '2027-01-14');
+    expect(query('1276')).toMatchObject({ leadId: '1276', search: undefined });
+    expect(query('l-1276')).toMatchObject({ leadId: '1276', search: undefined });
+    expect(query('Rustam')).toMatchObject({ leadId: undefined, search: 'Rustam' });
   });
 
   it('davr — Toshkent kunlari', () => {

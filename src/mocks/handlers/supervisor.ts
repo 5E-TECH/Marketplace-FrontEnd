@@ -272,7 +272,8 @@ function filterCalls(url: URL): { rows: MockCall[]; missing: number; disputed: n
     if (from && day < from) return false;
     if (to && day > to) return false;
     if (p.get('operatorId') && call.operatorId !== p.get('operatorId')) return false;
-    if (p.get('leadId') && call.leadId !== p.get('leadId')) return false;
+    // Backend `leadId` — raqam («1276»); mock lidlari «L-1276» ko'rinishida.
+    if (p.get('leadId') && call.leadId.replace(/^L-/, '') !== p.get('leadId')) return false;
     if (search && !call.leadId.toLowerCase().replace(/^l-?/, '').includes(search) && !call.customerName.toLowerCase().includes(search)) return false;
     if (result && resultOf(call.outcome) !== result) return false;
     return true;
@@ -559,6 +560,13 @@ export const supervisorHandlers = [
     const { denied } = guard(request, cookies, STAFF);
     if (denied) return denied;
     const url = new URL(request.url);
+    // Backend CallListQueryDto: `leadId` — musbat butun son, `limit` ≤ 100, `from` ≤ `to` (aks holda 400).
+    const leadId = url.searchParams.get('leadId');
+    if (leadId !== null && !/^[1-9]\d{0,18}$/.test(leadId)) return invalid('leadId', 'leadId musbat son bo‘lishi kerak');
+    if (Number(url.searchParams.get('limit')) > 100) return invalid('limit', 'limit must not be greater than 100');
+    const from = url.searchParams.get('from');
+    const to = url.searchParams.get('to');
+    if (from && to && from > to) return fail(400, 'VALIDATION_ERROR', 'from to dan katta');
     const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 20));
     const { rows, missing, disputed } = filterCalls(url);
@@ -606,7 +614,8 @@ export const supervisorHandlers = [
 
   http.get(`${API}/call-recordings/:token`, ({ params }) => {
     const link = current().links.get(String(params.token));
-    if (!link || link.expiresAt < Date.now()) return fail(404, 'NOT_FOUND', 'Havola eskirgan');
+    // Backend (call-recordings.controller): imzosiz yoki muddati o'tgan havola — 403.
+    if (!link || link.expiresAt < Date.now()) return fail(403, 'FORBIDDEN', 'Havola imzosiz yoki muddati o‘tgan');
     const call = current().calls.find((item) => item.id === link.callId);
     const seconds = call?.audioSeconds ?? Math.min(mockAttemptCall(link.callId)?.durationSeconds ?? mockOperatorCallOwner(link.callId)?.seconds ?? 3, 120);
     return new HttpResponse(dialogueWav(seconds), { headers: { 'Content-Type': 'audio/wav' } });

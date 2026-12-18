@@ -1,4 +1,5 @@
 import { CALL_RESULTS, CALL_TABS, type CallResult, type CallsQuery, type CallTab } from '../../../features/supervisor/model/supervisorTypes';
+import { leadIdFromText } from '../../../shared/lib/leadNumber';
 import { addDays } from '../../../shared/lib/tashkentTime';
 
 /**
@@ -69,13 +70,16 @@ export function periodRange(period: CallPeriod, today: string): { from?: string;
   }
 }
 
+/** Qidiruvdagi lid raqami («L-1276», «1276») — backend `leadId` filtri; boshqa matn (mijoz ismi) — `search` (taklif). */
 export function callsQueryOf(params: RecordingsParams, today: string): CallsQuery {
+  const leadId = leadIdFromText(params.search);
   return {
     tab: params.tab,
     operatorId: params.operatorId ?? undefined,
     ...periodRange(params.period, today),
+    leadId: leadId ?? undefined,
     result: params.result ?? undefined,
-    search: params.search.trim() || undefined,
+    search: leadId ? undefined : params.search.trim() || undefined,
     page: params.page,
     limit: CALLS_PAGE_SIZE,
   };

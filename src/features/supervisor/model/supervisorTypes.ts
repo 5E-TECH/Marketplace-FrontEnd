@@ -139,6 +139,8 @@ export type CallRecord = Schemas['LeadCallDto'] & {
   attemptNumber?: number | null;
   endedBy?: 'OPERATOR' | 'CUSTOMER' | 'SYSTEM' | null;
   keptUntil?: string | null;
+  /** BE-52 kartasidagi nom (`retain_until`) — backend shu nom bilan bersa ham o'qiladi. */
+  retainUntil?: string | null;
   notice?: CallNotice | null;
   dispute?: CallDispute | null;
 };
@@ -156,7 +158,9 @@ export interface CallsQuery {
   /** Toshkent kunlari, YYYY-MM-DD. */
   from?: string;
   to?: string;
-  /** Taklif: natija va qidiruv (lid raqami yoki mijoz ismi). */
+  /** Lid raqami (backend `leadId`) — qidiruvga «L-1276» yoki «1276» yozilsa. */
+  leadId?: string;
+  /** Taklif: natija va qidiruv (mijoz ismi). */
   result?: CallResult;
   search?: string;
   page: number;

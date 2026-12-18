@@ -34,7 +34,7 @@ const parse = (value: string | null | undefined) => {
 };
 
 export function keptUntilOf(call: CallRecord): number | null {
-  const kept = parse(call.keptUntil);
+  const kept = parse(call.keptUntil ?? call.retainUntil);
   if (kept !== null) return kept;
   const at = parse(call.requestedAt);
   return at === null || call.recording === 'NONE' ? null : at + KEEP_DAYS * DAY;
