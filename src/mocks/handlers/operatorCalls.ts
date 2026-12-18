@@ -2,9 +2,9 @@ import { http } from 'msw';
 import { callResultOf } from '../../features/supervisor/lib/callResult';
 import type { CallRecord } from '../../features/supervisor/model/supervisorTypes';
 import type { LeadOutcome, LeadRejectReason } from '../../features/operator/model/operatorTypes';
+import { mockPercent, periodOf } from '../fixtures/operatorDays';
 import { findMockUserById } from '../fixtures/users';
 import { API, ok, tashkentDate } from '../utils';
-import { periodOf } from './operatorProfile';
 import { guard, invalid } from './staff';
 
 /**
@@ -160,6 +160,8 @@ interface Store {
   fresh: boolean;
   /** Bugun bekor qilingan (qaytarib olingan) upsell bonusi (statistikam holatlar 2). */
   bonusCancelled: { amount: number; withList: boolean } | null;
+  /** E2E: lahzadan keyin tasdiqlangan lidlar (FE-31 TC1/TC3) — «Bugun» va davr sanoqlariga qo'shiladi. */
+  added: { confirmed: number; upsold: number };
 }
 
 let store: Store | null = null;
@@ -167,7 +169,7 @@ let pinnedMoment: number | null = null;
 const current = (): Store => {
   if (store) return store;
   const moment = pinnedMoment ?? Date.now();
-  store = { moment, calls: callsFrom(moment), fresh: false, bonusCancelled: null };
+  store = { moment, calls: callsFrom(moment), fresh: false, bonusCancelled: null, added: { confirmed: 0, upsold: 0 } };
   return store;
 };
 
@@ -205,6 +207,62 @@ export function setMockOperatorBonusCancelled(amount: number, withList = true): 
   current().bonusCancelled = { amount, withList };
 }
 
+const ADDED_NAMES = ['Sevara', 'Bobur', 'Charos', 'Diyor', 'Gulchehra'];
+
+/**
+ * E2E (FE-31 TC1/TC3): operator hozirgina `count` ta yangi lidni tasdiqladi, `upsell` tasi qo'shimcha tovar bilan.
+ * Qo'ng'iroqlar ro'yxati, urinishlar va `/operator/stats` («Bugun» va bugunni o'z ichiga olgan davr) backend formulasi
+ * bilan qayta hisoblanadi. Qaytaradi — yangi lid id lari.
+ */
+export function addMockOperatorConfirmations(count: number, upsell = 0): string[] {
+  const state = current();
+  const base = state.added.confirmed;
+  const added = Array.from({ length: count }, (_, index): MockOperatorCall => {
+    const number = base + index;
+    const leadId = `L-${(1290 + number).toString()}`;
+    const endedAt = state.moment - (count - index) * 10_000;
+    const seconds = 61 + number * 7;
+    const product = ROTATION[number % ROTATION.length];
+    return {
+      id: mockOperatorCallId(leadId),
+      leadId,
+      ...OPERATOR,
+      customerName: ADDED_NAMES[number % ADDED_NAMES.length],
+      channel: 'OFFICE',
+      status: 'ENDED',
+      requestedAt: new Date(endedAt - seconds * 1000 - 9_000).toISOString(),
+      answeredAt: new Date(endedAt - seconds * 1000).toISOString(),
+      endedAt: new Date(endedAt).toISOString(),
+      durationSeconds: seconds,
+      endReason: 'ANSWERED',
+      suggestedOutcome: null,
+      recording: 'READY',
+      attemptId: `A-${mockOperatorCallId(leadId)}`,
+      productId: product.productId,
+      productName: product.productName,
+      outcome: 'CONFIRMED',
+      attemptNumber: 1,
+      rejectReason: null,
+      nextAttemptAt: null,
+      keptUntil: null,
+      dispute: null,
+    };
+  });
+  state.calls = [...added.reverse(), ...state.calls];
+  state.added = { confirmed: base + count, upsold: state.added.upsold + Math.min(upsell, count) };
+  return added.map((call) => call.leadId);
+}
+
+/** E2E (FE-31 TC5): bugun faqat eng so'nggi `count` ta qo'ng'iroq qoladi. */
+export function keepMockOperatorCalls(count: number): void {
+  const state = current();
+  const today = tashkentDate(state.moment);
+  state.calls = state.calls
+    .filter((call) => call.recording !== 'LIVE' && tashkentDate(Date.parse(call.requestedAt)) === today)
+    .sort((a, b) => Date.parse(b.requestedAt) - Date.parse(a.requestedAt))
+    .slice(0, count);
+}
+
 /** Yozuv havolasi (`POST /calls/{id}/recording-link`): shu qo'ng'iroq egasi. */
 export function mockOperatorCallOwner(callId: string) {
   const call = current().calls.find((item) => item.id === callId);
@@ -218,6 +276,10 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Bugungi «Bugun» ko'rsatkichlari — operator.ts dagi `/operator/stats` bilan bir xil (operator-bosh e2e). */
 const TODAY_STATS = { attempts: 38, confirmed: 9, approveRate: 41, saleRate: 72, firstCallMedianMinutes: 4, upsellRate: 15, upsellBonus: 20_000, upsellBonusCount: 2, upsellBonusCancelled: 0 };
+/** «Bugun» sanoqlari: 26 lid, 22 yaroqli (9 / 22 = 41%), qo'shimcha tovarli tasdiq — 1. */
+const TODAY_COUNTS = { leads: 26, validLeads: 22, upsold: 1 };
+/** Bitta upsell tovari bonusi (mock; real summa — admin sozlamasi). */
+const UPSELL_ITEM_BONUS = 10_000;
 const FIXTURE_OPERATOR = OPERATOR.operatorId;
 
 /** Davrdagi urinishlar (qo'ng'iroqlardan): «Mening qo‘ng‘iroqlarim» qatorlari va «Statistikam» taqsimoti uchun. */
@@ -244,7 +306,8 @@ function attemptsOf(from: string | null, to: string | null) {
 }
 
 const ZERO_STATS = { attempts: 0, confirmed: 0, approveRate: null, saleRate: null, firstCallMedianMinutes: null, upsellRate: null, upsellBonus: 0, upsellBonusCount: 0, upsellBonusCancelled: 0 };
-const rate = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : null);
+/** Backend foizi (`Math.round(part * 100 / whole)`). */
+const rate = mockPercent;
 
 export const operatorCallsHandlers = [
   /*
@@ -279,13 +342,31 @@ export const operatorCallsHandlers = [
       upsellBonusCancelled: cancelled.amount,
       ...(cancelled.withList ? { upsellBonusCancellations: [{ orderId: 'L-1219', confirmedAt: new Date(Date.now() - 3 * DAY).toISOString(), cancelledAt: new Date(Date.now() - 40 * MINUTE).toISOString(), reason: 'FAKE_CONFIRM', decidedBy: 'Nodira Karimova', amount: cancelled.amount }] } : {}),
     } : {};
+    const added = actor.id === FIXTURE_OPERATOR && from <= today && today <= to ? current().added : { confirmed: 0, upsold: 0 };
     if (from === today && to === today) {
       if (actor.id !== FIXTURE_OPERATOR) return undefined;
-      return ok({ ...TODAY_STATS, leads: 26, validLeads: 22, delivered: 0, refused: 0, ...extra });
+      if (!added.confirmed) return ok({ ...TODAY_STATS, leads: TODAY_COUNTS.leads, validLeads: TODAY_COUNTS.validLeads, delivered: 0, refused: 0, ...extra });
+      // Yangi tasdiqlar (TC1/TC3): backend formulasi — tasdiq / yaroqli lid, qo'shimcha tovarli / tasdiq.
+      const confirmed = TODAY_STATS.confirmed + added.confirmed;
+      const validLeads = TODAY_COUNTS.validLeads + added.confirmed;
+      return ok({
+        ...TODAY_STATS,
+        attempts: TODAY_STATS.attempts + added.confirmed,
+        confirmed,
+        approveRate: rate(confirmed, validLeads),
+        upsellRate: rate(TODAY_COUNTS.upsold + added.upsold, confirmed),
+        upsellBonus: TODAY_STATS.upsellBonus + added.upsold * UPSELL_ITEM_BONUS,
+        upsellBonusCount: TODAY_STATS.upsellBonusCount + added.upsold,
+        leads: TODAY_COUNTS.leads + added.confirmed,
+        validLeads,
+        delivered: 0,
+        refused: 0,
+        ...extra,
+      });
     }
     const period = periodOf(account, from, to, today);
-    const { total } = period;
-    const upsold = Math.round(total.confirmed * 0.15);
+    const total = { ...period.total, attempts: period.total.attempts + added.confirmed, confirmed: period.total.confirmed + added.confirmed, valid: period.total.valid + added.confirmed };
+    const upsold = Math.round(period.total.confirmed * 0.15) + added.upsold;
     return ok({
       attempts: total.attempts,
       confirmed: total.confirmed,
@@ -293,7 +374,7 @@ export const operatorCallsHandlers = [
       saleRate: rate(total.received, total.received + total.refused),
       firstCallMedianMinutes: total.attempts ? total.firstCallMedianMinutes : null,
       upsellRate: rate(upsold, total.confirmed),
-      upsellBonus: upsold * 10_000 - (cancelled && to === today ? cancelled.amount : 0),
+      upsellBonus: upsold * UPSELL_ITEM_BONUS - (cancelled && to === today ? cancelled.amount : 0),
       upsellBonusCount: upsold,
       upsellBonusCancelled: 0,
       leads: total.valid + Math.round(total.valid * 0.18),

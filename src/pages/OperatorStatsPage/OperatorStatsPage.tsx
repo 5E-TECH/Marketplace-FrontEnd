@@ -7,7 +7,7 @@ import { usePeriod } from '../../features/adminMetrics/lib/usePeriod';
 import { PeriodPicker } from '../../features/adminMetrics/ui/PeriodPicker';
 import { ATTEMPTS_LIMIT } from '../../features/operator/api/operatorStatsApi';
 import { useOperatorStatsAttemptsQuery, useOperatorStatsDaysQuery, useOperatorStatsViewQuery } from '../../features/operator/api/operatorStatsQueries';
-import { outcomeBreakdown, percentText, shareText, type OutcomeBreakdown } from '../../features/operator/lib/operatorStatsView';
+import { consistentBase, outcomeBreakdown, percentText, type OutcomeBreakdown } from '../../features/operator/lib/operatorStatsView';
 import type { OperatorStatsView } from '../../features/operator/model/operatorStatsTypes';
 import { OperatorPhoneStub } from '../../features/operator/ui/OperatorPhoneStub';
 import type { TranslationKey } from '../../shared/i18n/translations';
@@ -84,7 +84,7 @@ function DesktopView() {
             </div>
           </section>
         ) : (
-          <OutcomeCard t={t} attemptsTotal={attempts.data?.total ?? null} breakdown={breakdown} complete={complete} loading={attempts.isPending} error={attempts.isError && !attempts.data ? attempts.error : null} onRetry={() => void attempts.refetch()} confirmed={stats?.confirmed ?? null} />
+          <OutcomeCard t={t} attemptsTotal={attempts.data?.total ?? null} breakdown={breakdown} complete={complete} loading={attempts.isPending} error={attempts.isError && !attempts.data ? attempts.error : null} onRetry={() => void attempts.refetch()} confirmed={stats?.confirmed ?? null} approveRate={stats?.approveRate ?? null} />
         )}
         <BasisCard t={t} />
       </div>
@@ -124,7 +124,8 @@ interface TodayCardProps {
 function TodayCard({ t, today, now, stats, breakdown, loading, error, updatedAt, onRetry, onBonus }: TodayCardProps) {
   const stale = Boolean(error) && Boolean(stats);
   const leads = stats?.leads ?? breakdown?.leads ?? null;
-  const valid = stats?.validLeads ?? breakdown?.valid ?? null;
+  // «9 / 22 yaroqli lid» — maxraj backend foizi bilan mos kelsagina (aks holda izohda boshqa son chiqmasin).
+  const valid = stats ? consistentBase(stats.confirmed, stats.validLeads ?? breakdown?.valid, stats.approveRate) : null;
   return (
     <section className={styles.card} aria-labelledby="stats-today" aria-busy={loading || undefined} data-testid="operator-stats-today">
       <div className={styles.cardHead}>
@@ -170,16 +171,19 @@ interface OutcomeCardProps {
   breakdown: OutcomeBreakdown | null;
   complete: boolean;
   confirmed: number | null;
+  /** Backend tasdiq foizi — formula qatoridagi natija shu (sahifa o'zi hisoblamaydi). */
+  approveRate: number | null;
   loading: boolean;
   error: unknown;
   onRetry: () => void;
 }
 
 /** «38 urinishdan 9 tasi buyurtma bo‘ldi»: bugungi urinishlar natijasi va yaroqli lid hisobi. */
-function OutcomeCard({ t, attemptsTotal, breakdown, complete, confirmed, loading, error, onRetry }: OutcomeCardProps) {
+function OutcomeCard({ t, attemptsTotal, breakdown, complete, confirmed, approveRate, loading, error, onRetry }: OutcomeCardProps) {
   const headingId = useId();
   const max = Math.max(1, ...(breakdown?.rows.map((row) => row.count) ?? [1]));
   const confirmedCount = confirmed ?? breakdown?.rows[0].count ?? 0;
+  const base = breakdown ? consistentBase(confirmedCount, breakdown.valid, approveRate) : null;
   return (
     <section className={`${styles.card} ${styles.grow}`} aria-labelledby={headingId} data-testid="operator-stats-outcomes">
       <div className={styles.cardHead}>
@@ -206,7 +210,7 @@ function OutcomeCard({ t, attemptsTotal, breakdown, complete, confirmed, loading
           {!complete ? <p className={styles.muted} data-testid="outcomes-partial">{t('ost.outcomes.partial', { limit: ATTEMPTS_LIMIT })}</p> : null}
           <div className={styles.formula}>
             <span>{t('ost.formula.valid', { leads: breakdown.leads, invalid: breakdown.invalid, duplicates: breakdown.duplicates })} <strong>{breakdown.valid}</strong></span>
-            <span>{t('ost.formula.rate', { confirmed: confirmedCount, valid: breakdown.valid })} <strong>{shareText(confirmedCount, breakdown.valid) ?? '—'}</strong></span>
+            {base !== null ? <span data-testid="outcomes-rate">{t('ost.formula.rate', { confirmed: confirmedCount, valid: base })} <strong>{percentText(approveRate)}</strong></span> : null}
           </div>
         </>
       ) : null}
@@ -241,14 +245,15 @@ function PhoneView() {
   const attempts = useOperatorStatsAttemptsQuery(today, today);
   const data = stats.data;
   const breakdown = attempts.data && attempts.data.total <= attempts.data.items.length ? outcomeBreakdown(attempts.data.items) : null;
-  const valid = data?.validLeads ?? breakdown?.valid ?? null;
+  const valid = data ? consistentBase(data.confirmed, data.validLeads ?? breakdown?.valid, data.approveRate) : null;
   const rate = percentText(data?.approveRate);
   const rows: Array<[string, ReactNode]> = [
     [t('ost.kpi.attempts'), data ? data.attempts : '—'],
     [t('ost.kpi.confirmed'), data ? data.confirmed : '—'],
     [t('ost.kpi.approveRate'), rate ? (valid === null ? rate : <>{rate} <span className={styles.phoneMuted}>({data?.confirmed ?? 0} / {valid})</span></>) : '—'],
     [t('ost.phone.firstCall'), data?.firstCallMedianMinutes == null ? '—' : `${String(data.firstCallMedianMinutes)} ${t('ost.unit.min')}`],
-    [t('ost.kpi.bonus'), data ? `${formatMoney(data.upsellBonus ?? 0)} ${t('ost.unit.sum')}` : `— ${t('ost.unit.sum')}`],
+    // Sotuv bonusi hisoblanmaguncha «— so‘m» (operator-statistikam.mobil).
+    [t('ost.kpi.bonus'), typeof data?.salesBonus === 'number' ? `${formatMoney(data.salesBonus)} ${t('ost.unit.sum')}` : `— ${t('ost.unit.sum')}`],
   ];
   return (
     <OperatorPhoneStub note={t('ost.phone.note')} testId="operator-stats-phone">

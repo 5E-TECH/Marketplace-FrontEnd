@@ -14,6 +14,7 @@ import { addMockOperatorLoad, MOCK_OPERATORS, setMockOperatorOverride } from '..
 import { mockAttemptCall, mockCallOwner } from '../telephony';
 import { mockOperatorCallOwner } from './operatorCalls';
 import { API, fail, ok, tashkentDate } from '../utils';
+import { currentMockUser } from './auth';
 import { mockAdminLeadCard, mockAdminLeadExists } from './leadOrders';
 import { mockOperatorState, mockQueueOperator, setMockOwnOperatorState } from './operator';
 import { guard, IN_CALL, invalid, liveOf } from './staff';
@@ -27,6 +28,12 @@ import { guard, IN_CALL, invalid, liveOf } from './staff';
 const MINUTE = 60_000;
 const STAFF = ['SUPERVISOR', 'ADMIN', 'SUPERADMIN'];
 const ADMIN = ['ADMIN', 'SUPERADMIN'];
+/** BE-15 calls.controller `DENIED` — 403 xabarlari aynan. */
+const RECORDING_DENIED = {
+  NOT_OWNER: 'Faqat o‘z qo‘ng‘irog‘ingiz yozuvini tinglay olasiz',
+  DOWNLOAD_FORBIDDEN: 'Yozuvni yuklab olish faqat admin uchun',
+  ROLE: 'Yozuvni tinglash uchun ruxsat yo‘q',
+} as const;
 const GRACE_MINUTES = 15;
 const BOOKING_MINUTES = 10;
 const RED_WAIT_MINUTES = 10;
@@ -561,48 +568,39 @@ export const supervisorHandlers = [
     });
   }),
 
-  // TEL-7: tinglash havolasi 10 daqiqa; yuklab olish — faqat admin (nazoratchiga 403, auditda `denied`).
+  /*
+   * BE-15 `POST /calls/{id}/recording-link` (calls.controller + call.service `recordingAccess`) aynan: rol guard'i yo'q —
+   * ruxsatni server hal qiladi (TEL-7). Tartib: qo'ng'iroq yo'q — 404; operator va nazoratchi/admin/superadmindan boshqa
+   * rol — 403 ROLE; operator boshqaning qo'ng'irog'i — 403 NOT_OWNER; yuklab olish admin emas — 403 DOWNLOAD_FORBIDDEN;
+   * yozuv tayyor emas — 404 RECORDING_NOT_READY. Har rad `call.recording.denied` bilan auditga yoziladi; ruxsat —
+   * `call.recording.listen` / `download`. Tinglash havolasi 10 daqiqa.
+   */
   http.post(`${API}/calls/:id/recording-link`, async ({ request, cookies, params }) => {
-    // FE-10: operatorning o'z qo'ng'irog'i (mock telefoniya) — BE-15 `recordingAccess`: operator faqat o'zinikini tinglaydi.
-    // «Mening qo‘ng‘iroqlarim» (operator-qongiroqlarim) qo'ng'iroqlari ham shu qoidada.
-    const own = mockCallOwner(String(params.id)) ?? mockOperatorCallOwner(String(params.id));
-    const { actor, denied } = guard(request, cookies, own ? ['OPERATOR_LEAD', ...STAFF] : STAFF);
-    if (denied) return denied;
-    if (own) {
-      // Backend (calls.controller): rad ham, tinglash ham audit jurnaliga yoziladi.
-      const body = (await request.json().catch(() => ({}))) as { mode?: string };
-      const mode = body.mode ?? 'LISTEN';
-      if (actor.role === 'OPERATOR_LEAD' && own.operatorId !== actor.id) {
-        auditCall(actor, 'call.recording.denied', own, { mode, reason: 'NOT_OWNER' });
-        return fail(403, 'FORBIDDEN', 'Bu qo‘ng‘iroq yozuvi sizniki emas');
-      }
-      if (mode !== 'LISTEN' && !ADMIN.includes(actor.role)) {
-        auditCall(actor, 'call.recording.denied', own, { mode });
-        return fail(403, 'FORBIDDEN', 'Yozuvni yuklab olish faqat admin uchun');
-      }
-      if (own.recording !== 'READY') return fail(404, 'RECORDING_NOT_READY', 'Yozuv yo‘q yoki hali tayyor emas');
-      const token = `${own.id}-${Date.now().toString(36)}`;
-      const expiresAt = Date.now() + 10 * MINUTE;
-      current().links.set(token, { callId: own.id, expiresAt });
-      auditCall(actor, mode === 'LISTEN' ? 'call.recording.listen' : 'call.recording.download', own, { mode });
-      return ok({ url: `/api/v1/call-recordings/${token}`, expiresAt: iso(expiresAt) });
-    }
-    const call = current().calls.find((item) => item.id === params.id);
-    if (!call) return fail(404, 'NOT_FOUND', 'Qo‘ng‘iroq topilmadi');
+    const actor = currentMockUser(request, cookies);
+    if (!actor) return fail(401, 'UNAUTHENTICATED', 'Token bekor qilingan, qayta tizimga kiring');
     const body = (await request.json().catch(() => ({}))) as { mode?: string; reason?: string };
+    if (body.mode !== undefined && body.mode !== 'LISTEN' && body.mode !== 'DOWNLOAD') return invalid('mode', 'mode must be one of the following values: LISTEN, DOWNLOAD');
     const mode = body.mode ?? 'LISTEN';
-    if (mode !== 'LISTEN' && mode !== 'DOWNLOAD') return invalid('mode', 'mode LISTEN yoki DOWNLOAD');
+    // FE-10 (mock telefoniya) va «Mening qo‘ng‘iroqlarim» qo'ng'iroqlari, keyin nazoratchi/admin ro'yxatidagilar.
+    const own = mockCallOwner(String(params.id)) ?? mockOperatorCallOwner(String(params.id));
+    const call = own ?? current().calls.find((item) => item.id === params.id) ?? null;
+    if (!call) return fail(404, 'NOT_FOUND', 'Qo‘ng‘iroq topilmadi');
+    const all = STAFF.includes(actor.role);
+    const deny = (reason: keyof typeof RECORDING_DENIED) => {
+      auditCall(actor, 'call.recording.denied', call, { operatorId: call.operatorId, mode, reason });
+      return fail(403, 'FORBIDDEN', RECORDING_DENIED[reason]);
+    };
+    if (!all && actor.role !== 'OPERATOR_LEAD') return deny('ROLE');
+    if (!all && call.operatorId !== actor.id) return deny('NOT_OWNER');
+    if (mode === 'DOWNLOAD' && !ADMIN.includes(actor.role)) return deny('DOWNLOAD_FORBIDDEN');
+    if (call.recording !== 'READY') return fail(404, 'RECORDING_NOT_READY', 'Yozuv yo‘q yoki hali tayyor emas');
     // Taklif (admin-yozuvlar): yuklab olish sababi auditga yoziladi.
-    const reason = typeof body.reason === 'string' && body.reason.trim() ? { reason: body.reason.trim() } : {};
-    if (mode === 'DOWNLOAD' && !ADMIN.includes(actor.role)) {
-      auditCall(actor, 'call.recording.denied', call, { mode });
-      return fail(403, 'FORBIDDEN', 'Yozuvni yuklab olish faqat admin uchun');
-    }
-    if (call.recording !== 'READY') return fail(404, 'RECORDING_NOT_READY', 'Yozuv hali tayyor emas');
+    const reason = !own && typeof body.reason === 'string' && body.reason.trim() ? { reason: body.reason.trim() } : {};
     const token = `${call.id}-${Date.now().toString(36)}`;
     const expiresAt = Date.now() + 10 * MINUTE;
     current().links.set(token, { callId: call.id, expiresAt });
-    auditCall(actor, mode === 'LISTEN' ? 'call.recording.listen' : 'call.recording.download', call, { mode, ...reason });
+    // Backend: ruxsat auditida `mode` yo'q (amal nomi o'zi aytadi) — faqat leadId, operatorId, role, ip.
+    auditCall(actor, mode === 'LISTEN' ? 'call.recording.listen' : 'call.recording.download', call, { operatorId: call.operatorId, ...reason });
     return ok({ url: `/api/v1/call-recordings/${token}`, expiresAt: iso(expiresAt) });
   }),
 
