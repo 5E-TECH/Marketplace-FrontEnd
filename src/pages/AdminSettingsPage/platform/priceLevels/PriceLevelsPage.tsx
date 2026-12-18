@@ -19,7 +19,8 @@ import styles from '../Delivery.module.css';
 import { LoadError, LoadingRow } from '../SettingsParts';
 import { LevelAudit } from './LevelAudit';
 import { LevelEditor, type LevelTarget } from './LevelEditor';
-import { LevelTree, rowName } from './LevelTree';
+import { rowName } from './levelText';
+import { LevelTree } from './LevelTree';
 import { buildRows, visibleRows, type LevelRow } from './levelTree';
 
 const NONE: ReadonlySet<string> = new Set();

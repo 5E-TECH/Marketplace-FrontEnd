@@ -37,10 +37,10 @@ export const EMPTY_VALUES: PolicyValues = { markupCapPercent: null, deliveryMode
 export function resolveLevel(global: PolicyValues, category: Partial<PolicyValues> | null, own: Partial<PolicyValues> | null, kind: LevelKind): ResolvedLevel {
   const pick = <K extends LevelKey>(key: K, fallback: NonNullable<PolicyValues[K]>): Resolved<NonNullable<PolicyValues[K]>> => {
     const ownValue = kind === 'GLOBAL' ? null : own?.[key] ?? null;
-    if (ownValue !== null) return { value: ownValue as NonNullable<PolicyValues[K]>, source: 'own' };
+    if (ownValue !== null) return { value: ownValue, source: 'own' };
     const categoryValue = kind === 'PRODUCT' ? category?.[key] ?? null : null;
-    if (categoryValue !== null) return { value: categoryValue as NonNullable<PolicyValues[K]>, source: 'category' };
-    return { value: (global[key] ?? fallback) as NonNullable<PolicyValues[K]>, source: kind === 'GLOBAL' ? 'own' : 'global' };
+    if (categoryValue !== null) return { value: categoryValue, source: 'category' };
+    return { value: global[key] ?? fallback, source: kind === 'GLOBAL' ? 'own' : 'global' };
   };
   return {
     deliveryMode: pick('deliveryMode', 'PARTIAL'),

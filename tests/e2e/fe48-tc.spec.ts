@@ -116,7 +116,8 @@ test('TC1 kategoriya «eshikkacha» 45 000 → shu kategoriyadagi mahsulot sahif
   const audit = page.getByTestId('level-audit-rows').getByRole('row').first();
   await expect(audit).toContainText('14.01.2027 14:37Akmal S.');
   await expect(audit).toContainText('Elektronika');
-  await expect(audit).toContainText('Markazgacha: meros → 25 000 · Eshikkacha: meros → 45 000');
+  // Daraja birinchi marta yozildi (oldin qator yo'q) — «Kiritildi».
+  await expect(audit).toContainText('Kiritildi: markazgacha 25 000 · eshikkacha 45 000');
   await expect(audit).toContainText('Izoh: Elektronika aksiyasi');
   expect(db.policyAudit[0]).toMatchObject({ action: 'pricing.policy.update', entityType: 'PricePolicy', entityId: '11', meta: { scope: 'CATEGORY', comment: 'Elektronika aksiyasi' } });
 
@@ -125,7 +126,8 @@ test('TC1 kategoriya «eshikkacha» 45 000 → shu kategoriyadagi mahsulot sahif
   const level = page.getByTestId('product-level');
   await expect(level.getByTestId('product-level-visible')).toContainText('Eshikkacha — mijoz ko‘radi45 000 so‘m');
   await expect(level.getByTestId('product-level-visible')).toContainText('«Elektronika» kategoriyasidan');
-  await expect(page.getByTestId('price-tab')).toContainText('25 000');
+  // Narx kartasi: mijoz jami = tasdiqlangan narx + markazgacha (262 000 + 25 000).
+  await expect(page.getByTestId('price-tab')).toContainText('mijoz jami 287 000 so‘m');
   await page.goto('/admin/products/501');
   await expect(page.getByText('25 000 · 45 000 so‘m')).toBeVisible();
 
@@ -179,6 +181,7 @@ test('TC3 tarifdan katta summa: maydon xatosi (saqlab bo‘lmaydi) va server xat
 
   // Mahsulot — o'z og'irligi bilan (508 Changyutgich, 6 kg: markazgacha tarifi 52 000).
   await page.getByTestId('level-edit-p:508').click();
+  await expect(editor(page)).toContainText('Changyutgich');
   await page.locator('#level-product-center').fill('53000');
   await expect(editor(page)).toContainText('Elchi tarifi 52 000 so‘m dan oshmasin');
   await page.locator('#level-product-center').fill('52000');
@@ -186,6 +189,7 @@ test('TC3 tarifdan katta summa: maydon xatosi (saqlab bo‘lmaydi) va server xat
 
   // Server: tarif shu orada arzonlashgan (boshqa oynada yangi tarif) — ekran eski tarif bilan o'tkazadi, server 400.
   await page.getByTestId('level-edit-p:501').click();
+  await expect(editor(page)).toContainText('Simsiz quloqchinlar');
   settingsState.tariffs.push({ id: '9', centerBase: 35_000, baseWeightGrams: 3_000, perExtraKg: 4_000, addressExtra: 20_000, effectiveFrom: new Date(NOW - 60_000).toISOString(), createdBy: 'U-0008', createdAt: new Date(NOW - 60_000).toISOString(), isDeleted: false });
   await page.locator('#level-product-center').fill('38000');
   await page.locator('#level-product-address').fill('58000');
@@ -281,7 +285,7 @@ test('kuchga kirish vaqti: ertaga 00:00 dan «Alohida» — belgi, audit «Rejal
   await expect(row(page, 'c:13')).toContainText('15.01 dan: Alohida');
   await expect(row(page, 'c:13')).toContainText('Qisman');
   const audit = page.getByTestId('level-audit-rows').getByRole('row').first();
-  await expect(audit).toContainText('Rejim: meros → Alohida');
+  await expect(audit).toContainText('Kiritildi: rejim Alohida');
   await expect(audit).toContainText(/15\.01\.2027,? 00:00/);
   await expect(audit).toContainText('Rejalashtirilgan');
 
@@ -303,6 +307,7 @@ test('hozirgi backend: rejalashtirish yo‘q (darhol), mahsulot qiymati audit ju
   await expect(page.getByTestId('level-save')).toHaveCount(0);
 
   await page.getByTestId('level-edit-p:502').click();
+  await expect(editor(page)).toContainText('Oshxona tarozisi');
   await expect(page.getByTestId('level-when-later')).toBeDisabled();
   await expect(page.getByTestId('level-no-schedule')).toHaveText('Belgilangan vaqtga saqlash serverda hali yo‘q — o‘zgarish darhol kuchga kiradi.');
   await page.getByRole('radio', { name: 'Bepul' }).click();

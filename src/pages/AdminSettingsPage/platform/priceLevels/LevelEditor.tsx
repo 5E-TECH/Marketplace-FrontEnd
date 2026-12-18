@@ -14,7 +14,6 @@ import {
   resolveLevel,
   type LevelError,
   type LevelKey,
-  type LevelSource,
   type TariffInput,
 } from '../../../../features/priceLevels/lib/levelRules';
 import type { TranslationKey } from '../../../../shared/i18n/translations';
@@ -28,9 +27,11 @@ import { Delta } from '../../components/FraudBits';
 import type { SettingsLayout } from '../../components/FraudSection';
 import { SaveError } from '../../components/FraudSaveDialog';
 import base from '../../components/FraudSection.module.css';
-import { SplitBar, useModeText } from '../DeliverySettingsPage';
+import { SplitBar } from '../DeliverySettingsPage';
+import { useModeText } from '../useModeText';
 import styles from '../Delivery.module.css';
 import { groupInput } from '../settingsText';
+import { sourceText } from './levelText';
 import own from './PriceLevels.module.css';
 
 const MODES: readonly DeliveryMode[] = ['SEPARATE', 'PARTIAL', 'FREE'];
@@ -77,13 +78,6 @@ const parseSum = (raw: string): number | null => {
   return /^\d+$/.test(digits) ? Number(digits) : Number.NaN;
 };
 const parsePercent = (raw: string): number | null => (raw.trim() === '' ? null : Number(raw.replace(',', '.')));
-
-/** «global sukutdan» yoki «Uy-ro‘zg‘or kategoriyasidan». */
-export function sourceText(t: Translate, source: LevelSource, categoryName: string | null): string {
-  if (source === 'own') return t('plv.src.own');
-  if (source === 'category') return t('plv.src.categoryLong', { name: categoryName ?? '—' });
-  return t('plv.src.globalLong');
-}
 
 /**
  * Daraja sozlamasini tahrirlash (admin-yetkazish «Tahrirlash — kategoriya sozlamasi» naqshi): rejim, ko'rinadigan

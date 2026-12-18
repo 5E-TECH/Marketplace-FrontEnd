@@ -13,9 +13,10 @@ import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { Dialog } from '../../../shared/ui/Dialog/Dialog';
 import { formatMoney } from '../../../shared/ui/MoneyText/formatMoney';
 import base from '../../AdminSettingsPage/components/FraudSection.module.css';
-import { useModeText } from '../../AdminSettingsPage/platform/DeliverySettingsPage';
+import { useModeText } from '../../AdminSettingsPage/platform/useModeText';
 import delivery from '../../AdminSettingsPage/platform/Delivery.module.css';
-import { LevelEditor, sourceText } from '../../AdminSettingsPage/platform/priceLevels/LevelEditor';
+import { LevelEditor } from '../../AdminSettingsPage/platform/priceLevels/LevelEditor';
+import { sourceText } from '../../AdminSettingsPage/platform/priceLevels/levelText';
 import own from '../../AdminSettingsPage/platform/priceLevels/PriceLevels.module.css';
 
 const KEYS: readonly LevelKey[] = ['deliveryMode', 'visibleCenter', 'visibleAddress', 'markupCapPercent'];

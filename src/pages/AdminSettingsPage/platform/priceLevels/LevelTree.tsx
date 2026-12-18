@@ -1,6 +1,5 @@
 import { CalendarClock, ChevronDown, Pencil, Search, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { DeliveryMode } from '../../../../features/adminProducts/model/adminProductTypes';
 import type { PolicyScheduledChange } from '../../../../features/categories/api/categoryPolicyApi';
 import type { LevelSource } from '../../../../features/priceLevels/lib/levelRules';
 import type { TranslationKey } from '../../../../shared/i18n/translations';
@@ -9,8 +8,9 @@ import { tashkentDateTime, tashkentDay } from '../../../../shared/lib/tashkentTi
 import { formatMoney } from '../../../../shared/ui/MoneyText/formatMoney';
 import type { SettingsLayout } from '../../components/FraudSection';
 import base from '../../components/FraudSection.module.css';
-import { useModeText } from '../DeliverySettingsPage';
+import { useModeText } from '../useModeText';
 import styles from '../Delivery.module.css';
+import { rowName } from './levelText';
 import type { LevelRow } from './levelTree';
 import own from './PriceLevels.module.css';
 
@@ -18,13 +18,6 @@ type Translate = ReturnType<typeof useTranslation>['t'];
 const OWN_KEYS = ['deliveryMode', 'visibleCenter', 'visibleAddress', 'markupCapPercent'] as const;
 
 const kgText = (grams: number) => String(Math.round(grams / 100) / 10);
-
-/** Qator nomi: global — «Global sukut», guruh — «Kategoriyasiz». */
-export function rowName(t: Translate, row: LevelRow): string {
-  if (row.kind === 'GLOBAL') return t('pst.dv.global');
-  if (row.kind === 'GROUP') return t('plv.uncategorized');
-  return row.name;
-}
 
 /** Qayerdan: «o‘zida» (+ yozilgan maydonlar), «Uy-ro‘zg‘ordan» yoki «globaldan». */
 function sourceOf(t: Translate, row: LevelRow): { text: string; sub: string | null } {
@@ -121,7 +114,15 @@ export function LevelTree({ layout, rows, query, onQuery, collapsed, onToggle, s
 
   const table = (
     <div className={own.tableBox}>
-      <table className={own.table} data-testid="level-tree">
+      <table className={own.table} data-layout={layout} data-testid="level-tree">
+        <colgroup>
+          <col />
+          <col className={own.colMode} />
+          <col className={own.colCenter} />
+          <col className={own.colAddress} />
+          <col className={own.colMarkup} />
+          {layout === 'tablet' ? null : <col className={own.colSource} />}
+        </colgroup>
         <thead>
           <tr>
             <th scope="col">{layout === 'tablet' ? t('plv.col.levelSource') : t('pst.dv.level')}</th>
@@ -130,7 +131,6 @@ export function LevelTree({ layout, rows, query, onQuery, collapsed, onToggle, s
             <th scope="col" className={own.num}>{t('pst.dv.address')}</th>
             <th scope="col" className={own.num}>{t('plv.col.markup')}</th>
             {layout === 'tablet' ? null : <th scope="col">{t('plv.col.source')}</th>}
-            <th scope="col" className={own.editCol}><span className={base.srOnly}>{t('pst.dv.edit')}</span></th>
           </tr>
         </thead>
         <tbody>
@@ -148,13 +148,25 @@ export function LevelTree({ layout, rows, query, onQuery, collapsed, onToggle, s
                   <div className={own.nameCell} style={{ paddingLeft: `${String(row.depth * 22)}px` }}>
                     {row.kind === 'PRODUCT' || row.kind === 'GLOBAL' ? <span className={own.togglePad} aria-hidden /> : toggle(row)}
                     <span className={own.nameText}>
-                      <span className={own.name}>{rowName(t, row)}</span>
+                      {/* Qator nomi — tahrir tugmasi (klaviatura va ekran o'quvchi uchun; dizaynda alohida ustun yo'q). */}
+                      {editable(row) ? (
+                        <button
+                          type="button"
+                          className={`${own.name} ${own.nameButton}`}
+                          data-kind={row.kind}
+                          aria-label={editLabel(row)}
+                          onClick={(event) => { event.stopPropagation(); onSelect(row); }}
+                          data-testid={`level-edit-${row.key}`}
+                        >
+                          {rowName(t, row)}
+                        </button>
+                      ) : <span className={own.name} data-kind={row.kind}>{rowName(t, row)}</span>}
                       {sub(row)}
-                      {layout === 'tablet' && row.kind !== 'GROUP' ? <span className={own.cellSub}>{source.text}{source.sub ? ` · ${source.sub}` : ''}</span> : null}
+                      {layout === 'tablet' && row.kind !== 'GROUP' ? <span className={own.sourceSub}>{source.text}{source.sub ? ` · ${source.sub}` : ''}</span> : null}
                     </span>
                   </div>
                 </td>
-                <td className={cellClass(row.view.mode.source, row.kind)}>{modeText(row.view.mode.value as DeliveryMode)}</td>
+                <td className={cellClass(row.view.mode.source, row.kind)}>{modeText(row.view.mode.value)}</td>
                 <td className={`${own.num} ${cellClass(row.view.center.source, row.kind)}`}>{formatMoney(row.view.center.value)}</td>
                 <td className={`${own.num} ${cellClass(row.view.address.source, row.kind)}`}>
                   {formatMoney(row.view.address.value)}
@@ -164,16 +176,9 @@ export function LevelTree({ layout, rows, query, onQuery, collapsed, onToggle, s
                 {layout === 'tablet' ? null : (
                   <td className={row.kind === 'GLOBAL' || source.sub ? own.own : own.inherited}>
                     {row.kind === 'GROUP' ? t('plv.src.global') : source.text}
-                    {source.sub ? <span className={own.cellSub}>{source.sub}</span> : null}
+                    {source.sub ? <span className={own.sourceSub}>{source.sub}</span> : null}
                   </td>
                 )}
-                <td>
-                  {editable(row) ? (
-                    <button type="button" className={own.edit} aria-label={editLabel(row)} onClick={(event) => { event.stopPropagation(); onSelect(row); }} data-testid={`level-edit-${row.key}`}>
-                      <Pencil aria-hidden />
-                    </button>
-                  ) : null}
-                </td>
               </tr>
             );
           })}
@@ -187,14 +192,15 @@ export function LevelTree({ layout, rows, query, onQuery, collapsed, onToggle, s
       {rows.map((row) => {
         const source = sourceOf(t, row);
         const line = t('plv.phoneLine', {
-          mode: modeText(row.view.mode.value as DeliveryMode),
+          mode: modeText(row.view.mode.value),
           center: formatMoney(row.view.center.value),
           address: formatMoney(row.view.address.value),
           markup: String(row.view.markup.value),
         });
         return (
           <li key={row.key} className={own.item} data-kind={row.kind} data-row={row.key} data-selected={selected === row.key || undefined} style={{ paddingLeft: `${String(16 + row.depth * 12)}px` }}>
-            {row.kind === 'CATEGORY' || row.kind === 'GROUP' ? toggle(row) : null}
+            {/* Mahsulot va global qatorida ham strelka joyi — nom ota daraja nomidan o'ngda (dizayn: telefon ro'yxati). */}
+            {row.kind === 'CATEGORY' || row.kind === 'GROUP' ? toggle(row) : <span className={own.togglePad} aria-hidden />}
             <div className={own.itemBody}>
               <span className={own.name}>{rowName(t, row)}</span>
               <span className={`${own.itemLine} ${source.sub || row.kind === 'GLOBAL' ? own.own : own.inherited}`}>{line}</span>

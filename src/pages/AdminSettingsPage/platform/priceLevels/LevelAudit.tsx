@@ -10,7 +10,7 @@ import { tashkentDateTime } from '../../../../shared/lib/tashkentTime';
 import { formatMoney } from '../../../../shared/ui/MoneyText/formatMoney';
 import type { SettingsLayout } from '../../components/FraudSection';
 import base from '../../components/FraudSection.module.css';
-import { useModeText } from '../DeliverySettingsPage';
+import { useModeText } from '../useModeText';
 import styles from '../Delivery.module.css';
 import { LoadError, LoadingRow } from '../SettingsParts';
 import own from './PriceLevels.module.css';
@@ -101,7 +101,7 @@ export function LevelAudit({ layout, entries, names, loading, error, retrying, o
         <thead>
           <tr>
             <th scope="col" className={styles.w150}>{t('plv.audit.when')}</th>
-            <th scope="col">{t('pst.dv.level')}</th>
+            <th scope="col" className={styles.w150}>{t('pst.dv.level')}</th>
             <th scope="col">{t('pst.dv.change')}</th>
             <th scope="col" className={`${styles.right} ${styles.w160}`}>{t('pst.dv.effective')}</th>
           </tr>

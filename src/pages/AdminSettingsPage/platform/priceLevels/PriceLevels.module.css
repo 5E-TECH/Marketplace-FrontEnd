@@ -23,7 +23,13 @@
 
 /* ── Jadval ── */
 .tableBox { overflow-x: auto; border: 1px solid var(--color-border); border-radius: 12px; min-width: 0; }
-.table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 14px; line-height: 20px; }
+.table { width: 100%; min-width: 600px; table-layout: fixed; border-collapse: collapse; font-size: 14px; line-height: 20px; }
+/* Ustun kengliklari (admin-yetkazish «Kategoriya va mahsulot»: Daraja — qolgan joy; raqamlar — o'ng tomonda). */
+.colMode { width: 84px; }
+.colCenter { width: 104px; }
+.colAddress { width: 112px; }
+.colMarkup { width: 68px; }
+.colSource { width: 128px; }
 .table th {
   height: 44px;
   padding: 0 12px;
@@ -49,7 +55,6 @@
 .table tbody tr[data-selected] td { background: var(--color-info-soft); }
 .table tbody tr[data-kind='GROUP'] { cursor: default; }
 .num { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.editCol { width: 44px; }
 
 .nameCell { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
 .toggle {
@@ -73,13 +78,20 @@
 .toggle[aria-expanded='false'] > svg { transform: rotate(-90deg); }
 .togglePad { display: inline-block; width: 28px; flex: none; }
 .nameText { min-width: 0; }
-.name { display: block; font-weight: 600; color: var(--color-text); overflow-wrap: anywhere; }
+.name { display: block; font-weight: 600; color: var(--color-text); overflow-wrap: break-word; }
+.name[data-kind='PRODUCT'] { font-weight: 500; }
+/* Nom — tahrir tugmasi: matn ko'rinishida, fokus halqasi bilan. */
+.nameButton { max-width: 100%; padding: 0; border: 0; border-radius: 4px; background: none; font: inherit; font-weight: 600; text-align: left; color: inherit; cursor: pointer; }
+.nameButton[data-kind='PRODUCT'] { font-weight: 500; }
+.nameButton:hover { text-decoration: underline; text-underline-offset: 3px; }
+.nameButton:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
 .nameSub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 1px; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
 
 /* Qalin — shu darajada yozilgan; kulrang — yuqoridan. */
 .own { font-weight: 700; color: var(--color-text); }
 .inherited { font-weight: 400; color: var(--color-text-secondary); }
 .cellSub { display: block; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--color-text-secondary); white-space: nowrap; }
+.sourceSub { display: block; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--color-text-secondary); overflow-wrap: break-word; }
 .warn { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--color-warning); white-space: nowrap; }
 .warn > svg { width: 13px; height: 13px; flex: none; }
 
