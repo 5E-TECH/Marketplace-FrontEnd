@@ -56,6 +56,7 @@ import { feeHoldTranslations } from './feeHoldTranslations';
 import { fraudSettingsTranslations } from './fraudSettingsTranslations';
 import { integrationTranslations } from './integrationTranslations';
 import { platformSettingsTranslations } from './platformSettingsTranslations';
+import { priceLevelsTranslations } from './priceLevelsTranslations';
 import { sellerFinanceTranslations } from './sellerFinanceTranslations';
 import { dashboardTranslations } from './dashboardTranslations';
 import { wholesalerPaymentsTranslations } from './wholesalerPaymentsTranslations';
@@ -142,6 +143,7 @@ export const translations = {
     ...fraudSettingsTranslations.uz,
     ...integrationTranslations.uz,
     ...platformSettingsTranslations.uz,
+    ...priceLevelsTranslations.uz,
     ...sellerFinanceTranslations.uz,
     ...dashboardTranslations.uz,
     ...wholesalerPaymentsTranslations.uz,
@@ -227,6 +229,7 @@ export const translations = {
     ...fraudSettingsTranslations.ru,
     ...integrationTranslations.ru,
     ...platformSettingsTranslations.ru,
+    ...priceLevelsTranslations.ru,
     ...sellerFinanceTranslations.ru,
     ...dashboardTranslations.ru,
     ...wholesalerPaymentsTranslations.ru,
@@ -312,6 +315,7 @@ export const translations = {
     ...fraudSettingsTranslations.en,
     ...integrationTranslations.en,
     ...platformSettingsTranslations.en,
+    ...priceLevelsTranslations.en,
     ...sellerFinanceTranslations.en,
     ...dashboardTranslations.en,
     ...wholesalerPaymentsTranslations.en,

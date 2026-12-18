@@ -142,13 +142,13 @@ export function DeliverySettingsPage() {
 
 // ── Global sukut ──
 
-function useModeText() {
+export function useModeText() {
   const { t } = useTranslation();
   return (mode: DeliveryMode) => t(MODE_LABEL[mode]);
 }
 
 /** Ko'rinadigan va yashirilgan qism tasmasi: «ko‘rinadi 30 000 · tovar narxida 10 000 = Elchi tarifi 40 000». */
-function SplitBar({ label, visible, hidden, hiddenLabel }: { label: string; visible: number; hidden: number; hiddenLabel: string }) {
+export function SplitBar({ label, visible, hidden, hiddenLabel }: { label: string; visible: number; hidden: number; hiddenLabel: string }) {
   const { t } = useTranslation();
   const total = visible + hidden;
   return (

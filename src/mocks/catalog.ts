@@ -4,6 +4,7 @@ import type { OfferCreative } from '../features/affiliate/model/offerTypes';
 import { db } from './db';
 import { mockDelivery, mockPricing, type MockAdminProduct } from './fixtures/adminProducts';
 import type { MockOffer } from './fixtures/offers';
+import { layerOf } from './policyLayers';
 
 /**
  * Sotuvchi katalogi admin holatidan (FE-12): tasdiq (ADM-1), to'xtatish, «Faqat sayt», tasdiqlangan narx va
@@ -27,8 +28,9 @@ const toOfferCreative = (creative: Creative): OfferCreative => ({
 
 /** Seed'da yo'q, keyin ochilgan mahsulot (masalan, 509 tasdiqlangach) uchun offer. */
 function offerFromProduct(product: MockAdminProduct): MockOffer {
-  const delivery = mockDelivery(product);
-  const pricing = mockPricing(product);
+  const layer = layerOf(product);
+  const delivery = mockDelivery(product, layer);
+  const pricing = mockPricing(product, {}, layer);
   const stock = product.stock?.available ?? 0;
   return {
     productId: product.id, name: product.name, imageUrl: product.images[0] ?? null, approvedPrice: product.approvedPrice ?? 0,
@@ -49,8 +51,17 @@ export function sellerOffers(): MockOffer[] {
     if (!readinessOf(product).visibleToSellers) return [];
     const offer = db.offers.find((item) => item.productId === product.id) ?? offerFromProduct(product);
     const creatives = creativesOf(product.id).map(toOfferCreative);
+    // Narx chegarasi va ko'rinadigan yetkazish — jonli narx siyosatidan (FE-48: kategoriya/mahsulot darajasi o'zgarsa
+    // sotuvchi sahifasi ham o'zgaradi; backend `offerPricing` kabi). Boshlang'ich holatda — seed qiymatlari.
+    const layer = layerOf(product);
+    const delivery = mockDelivery(product, layer);
+    const live = mockPricing(product, {}, layer);
     return [{
       ...offer,
+      maxSalePrice: live.maxSalePrice ?? offer.maxSalePrice,
+      centerDeliveryFee: delivery.visibleCenter,
+      addressDeliveryFee: delivery.visibleAddress,
+      deliveryMode: live.params.deliveryMode,
       affiliateFee: product.affiliateFee ?? offer.affiliateFee,
       approvedPrice: product.approvedPrice ?? offer.approvedPrice,
       creatives,
