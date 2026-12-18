@@ -510,7 +510,8 @@ export const platformSettingsHandlers: HttpHandler[] = [
     return ok(removed);
   }),
 
-  // Taklif: lid qoidalari va qo'ng'iroq vaqti (BE-27 naqshi; hozir backend kodida — 404).
+  // Taklif: lid qoidalari va qo'ng'iroq vaqti (BE-27 naqshi; hozir backend kodida — 404). Qo'shimcha taklif oynasi
+  // kaliti yo'q (12-qoida qo'llanmaydi, ega qarori 2026-11-28) — noma'lum kalit kabi 404.
   http.get(LEADS, async ({ request, cookies }) => {
     if (realApi(cookies)) return missing('GET /api/v1/admin/settings/leads');
     const { denied } = guard(request, cookies, VIEW_ROLES);
@@ -536,10 +537,6 @@ export const platformSettingsHandlers: HttpHandler[] = [
     const value = body.value;
     if (typeof value !== 'number' || !Number.isInteger(value) || value < spec.min || value > spec.max) {
       return fail(400, 'VALIDATION_ERROR', `Qiymat ${String(spec.min)} dan ${String(spec.max)} gacha butun son bo‘lsin`);
-    }
-    // TZ 8: reklama qo'ng'irog'i 09:00–18:00 dan tashqarida taqiqlangan.
-    if ((key === 'upsell_window_end' && value > 1_080) || (key === 'upsell_window_start' && value < 540)) {
-      return fail(400, 'VALIDATION_ERROR', 'Reklama qo‘ng‘irog‘i 09:00–18:00 oralig‘ida bo‘lsin');
     }
     const note = commentOf(body, false);
     if (note.error) return note.error;

@@ -113,6 +113,7 @@ export interface ElchiTariffInput {
 /**
  * Lid qoidalari va qo'ng'iroq vaqti (taklif `GET /admin/settings/leads`). `*_at`, `*_start`, `*_end` — kun boshidan
  * daqiqa (540 = 09:00); qolgani — nomidagi birlikda (1-qoida: 15 daq → 1 soat → 3 soat, dizayndagidek).
+ * Qo'shimcha taklif oynasi kaliti yo'q — 12-qoida qo'llanmaydi (ega qarori 2026-11-28).
  */
 export type LeadSettingKey =
   | 'retry_1_minutes'
@@ -129,9 +130,7 @@ export type LeadSettingKey =
   | 'rejected_reopen_days'
   | 'no_answer_sms_attempt'
   | 'call_window_start'
-  | 'call_window_end'
-  | 'upsell_window_start'
-  | 'upsell_window_end';
+  | 'call_window_end';
 
 /** `api` — taklif endpointi javob berdi; `code` — 404 (hozirgi backend): qiymatlar kodda, faqat o'qish. */
 export interface LeadSettingsSnapshot {
