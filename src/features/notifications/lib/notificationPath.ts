@@ -8,13 +8,22 @@ const id = (value: unknown): string | null => {
 const withQuery = (path: string, key: string, value: string | null) => (value ? `${path}?${key}=${encodeURIComponent(value)}` : path);
 
 /**
- * Bildirishnoma bosilganda ochiladigan sahifa (umumiy-bildirishnomalar §4 «Bosilsa ochiladi»):
- *  - «Yangi sotuv», «Rad etildi» → Lidlar, shu lid (`?lead=`; `leadId` — taklif, fe-30 §1);
- *  - «Yetkazildi» → Balans, shu buyurtmaning harakat qatori (`?order=`);
- *  - «Pul o‘tkazildi / o‘tmadi / rad etildi» → Balans, «Pul yechish so‘rovlari» (`?withdrawal=`);
- *  - «Offer qoldig‘i tugadi» → sotuvchiga offer kartasi, adminga «Qoldiq».
- * Lidlar va Balans sahifalari o'z kartalarida quriladi (FE-06, FE-07) — so'rov parametrini ular o'qiydi.
- * Sahifasi yo'q tur (boshqa rollar) — null: xabar faqat o'qilgan bo'ladi.
+ * Balans → «Pul yechish so‘rovlari» tabi (`?tab=withdrawals`); so'rov ID si bo'lsa — `&withdrawal=<id>`, Balans sahifasi
+ * shu so'rovni ajratib ko'rsatadi. ID kelmasa ham tab ochiladi (sotuvchi o'z so'rovlarini ko'radi).
+ */
+export const withdrawalsPath = (withdrawalId: string | null): string =>
+  `/affiliate/balance?tab=withdrawals${withdrawalId ? `&withdrawal=${encodeURIComponent(withdrawalId)}` : ''}`;
+
+/**
+ * Bildirishnoma bosilganda ochiladigan sahifa (umumiy-bildirishnomalar §4 «Bosilsa ochiladi»). Maydonlar — backend
+ * `data` si (`apps/notification-service`):
+ *  - «Yangi sotuv», «Rad etildi» (`{orderId, orderNumber, status}`) → Lidlar. Backend `leadId` yubormaydi — filtrsiz
+ *    ro'yxat; `leadId` kelsa (taklif, fe-30 §2) — shu lid (`?lead=`);
+ *  - «Yetkazildi» (`{orderId, orderNumber, status}`) → Balans, shu buyurtmaning harakat qatori (`?order=`);
+ *  - «Pul o‘tkazildi», «To‘lov o‘tmadi» (`{withdrawalId}`) va «rad etildi» (taklif) → Balans, «Pul yechish so‘rovlari»,
+ *    shu so'rov ajratilgan (`?tab=withdrawals&withdrawal=`);
+ *  - «Offer qoldig‘i tugadi» (`{productId}`) → sotuvchiga offer kartasi, adminga «Qoldiq».
+ * Sahifasi yo'q tur (boshqa rollar va kartalar) — null: xabar faqat o'qilgan bo'ladi.
  */
 export function getNotificationPath(notification: AppNotification, role: UserRole | undefined): string | null {
   const { data } = notification;
@@ -29,7 +38,7 @@ export function getNotificationPath(notification: AppNotification, role: UserRol
       case 'withdrawal_paid':
       case 'withdrawal_failed':
       case 'withdrawal_rejected':
-        return withQuery('/affiliate/balance', 'withdrawal', id(data.withdrawalId));
+        return withdrawalsPath(id(data.withdrawalId));
       case 'offer_out_of_stock': {
         const productId = id(data.productId);
         return productId ? `/affiliate/offers/${encodeURIComponent(productId)}` : '/affiliate/offers';

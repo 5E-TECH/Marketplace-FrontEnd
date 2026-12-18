@@ -51,9 +51,18 @@ export default function AffiliateBalancePage() {
   const now = useNow();
   const noteText = useWithdrawNoteText();
   const [params, setParams] = useSearchParams();
-  const tab: HistoryTab = params.get('tab') === 'withdrawals' ? 'withdrawals' : 'movements';
+  // Bildirishnoma («Pul o‘tkazildi», «To‘lov o‘tmadi»): `?tab=withdrawals&withdrawal=<id>` — shu so'rov ajratiladi.
+  // `withdrawal` yolg'iz kelsa ham (eski havola) — so'rovlar tabi.
+  const focusWithdrawal = params.get('withdrawal')?.trim() || null;
+  const tab: HistoryTab = params.get('tab') === 'withdrawals' || focusWithdrawal ? 'withdrawals' : 'movements';
   const [today] = useState(() => tashkentDate());
   const [withdrawalsPage, setWithdrawalsPage] = useState(1);
+  // Sahifa ochiq turganda boshqa pul xabari bosilsa — so'rovlar birinchi sahifadan (yangi so'rov odatda shu yerda).
+  const [focusSeen, setFocusSeen] = useState(focusWithdrawal);
+  if (focusSeen !== focusWithdrawal) {
+    setFocusSeen(focusWithdrawal);
+    if (focusWithdrawal) setWithdrawalsPage(1);
+  }
   const [amount, setAmount] = useState<number | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -81,7 +90,11 @@ export default function AffiliateBalancePage() {
     setParams((current) => {
       const copy = new URLSearchParams(current);
       if (next === 'withdrawals') copy.set('tab', next);
-      else copy.delete('tab');
+      else {
+        copy.delete('tab');
+        // Ajratilgan so'rov faqat o'z tabida — harakatlarga o'tilsa olib tashlanadi.
+        copy.delete('withdrawal');
+      }
       return copy;
     }, { replace: true });
 
@@ -206,6 +219,7 @@ export default function AffiliateBalancePage() {
         tab={tab}
         onTab={(next) => { setTab(next); setWithdrawalsPage(1); }}
         withdrawals={withdrawals}
+        highlightWithdrawal={focusWithdrawal}
         withdrawalsPage={withdrawalsPage}
         onWithdrawalsPage={setWithdrawalsPage}
         phone={phone}
