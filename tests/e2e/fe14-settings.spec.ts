@@ -329,19 +329,130 @@ test('TC7: bron muddati (5-qoida) o‘zgardi — saqlandi va ko‘rinadi', async
   await expect(page.getByTestId('lead-rule-5')).toContainText('15 daqiqa ichida natija kiritilmasa, lid navbatga qaytadi');
 });
 
-test('qo‘ng‘iroq vaqti: qo‘shimcha taklif 18:00 dan keyin bo‘lmaydi', async ({ page }) => {
+// QA 2026-12-16: ega qarori (2026-11-28) — 12-qoida qo'llanmaydi, backend `UPSELL_WINDOW` bo'sh. Qo'shimcha taklif
+// uchun alohida vaqt oynasi yo'q: ko'rishda «istalgan vaqtda», tahrirda oyna ham, 09:00–18:00 tekshiruvi ham yo'q.
+test('QA 12-16: qo‘ng‘iroq vaqti — qo‘shimcha taklif istalgan vaqtda, 09:00–18:00 oynasi yo‘q', async ({ page }) => {
   await signIn(page);
   await page.goto('/admin/settings/call-hours');
   const card = page.getByTestId('call-settings');
-  await expect(page.getByTestId('call-timeline')).toBeVisible();
+  const timeline = page.getByTestId('call-timeline');
+  await expect(timeline).toContainText('Qo‘ng‘iroqlar · 09:00–21:00');
+  await expect(timeline).toHaveAttribute('aria-label', 'Qo‘ng‘iroqlar oralig‘i: 09:00–21:00, hozir 14:37');
+  await expect(timeline).not.toContainText('Qo‘shimcha');
+  await expect(page.getByTestId('call-upsell-any')).toHaveText('Qo‘shimcha tovar taklifi — istalgan vaqtda: alohida vaqt oralig‘i yo‘q.');
+  await expect(card).not.toContainText('09:00–18:00');
+  await expect(card).not.toContainText('Qo‘shimcha tovar taklifi faqat');
+  await expect(card).not.toContainText('12-qoida');
+  // Lid qoidalari kartasidagi izoh ham faqat 3-qoidani «Qo‘ng‘iroq vaqti» ga yo'naltiradi.
+  await expect(page.getByTestId('lead-settings')).toContainText('3-qoida — «Qo‘ng‘iroq vaqti» bo‘limida.');
+  await expect(page.getByTestId('lead-settings')).not.toContainText('12-qoida');
+});
+
+test('QA 12-16: tahrirda qo‘shimcha taklif oynasi yo‘q — tekshiruv saqlashni to‘smaydi', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/admin/settings/call-hours');
+  const card = page.getByTestId('call-settings');
   await page.getByTestId('call-settings-edit').click();
-  await page.getByTestId('pst-field-upsell_window_end').locator('.ant-select').click();
-  // Ro'yxat virtual — 18:00 dan 4 qadam (15 daqiqadan) pastga: 19:00.
+  await expect(card.getByRole('group')).toHaveCount(1);
+  await expect(card.getByRole('group')).toHaveAccessibleName('Qo‘ng‘iroqlar oralig‘i (3-qoida)');
+  await expect(page.getByTestId('pst-field-upsell_window_start')).toHaveCount(0);
+  await expect(page.getByTestId('pst-field-upsell_window_end')).toHaveCount(0);
+  await expect(card).not.toContainText('18:00 dan keyin bo‘lmaydi');
+
+  // Qo'ng'iroqlar tugashi 21:00 → 22:00 (18:00 dan keyin) — xato yo'q, saqlanadi.
+  await page.getByTestId('pst-field-call_window_end').locator('.ant-select').click();
   for (let step = 0; step < 4; step += 1) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('pst-field-upsell_window_end')).toContainText('19:00');
-  await expect(card).toContainText('18:00 dan keyin bo‘lmaydi: 18:00–09:00 da reklama qo‘ng‘irog‘i taqiqlangan');
-  await expect(page.getByTestId('call-settings-save')).toBeDisabled();
+  await expect(page.getByTestId('pst-field-call_window_end')).toContainText('22:00');
+  await expect(card.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByTestId('call-settings-save')).toBeEnabled();
+  await page.getByTestId('call-settings-save').click();
+  const dialog = page.getByTestId('settings-save-dialog');
+  await expect(dialog).toContainText('Qo‘ng‘iroqlar tugashiOldin:21:00Keyin:22:00');
+  await expect(dialog).not.toContainText('Qo‘shimcha');
+  await dialog.getByRole('button', { name: 'Saqlash' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId('call-timeline')).toContainText('Qo‘ng‘iroqlar · 09:00–22:00');
+  await expect(page.getByTestId('call-upsell-any')).toContainText('istalgan vaqtda');
+});
+
+test('QA 12-16: hozirgi backend (404) — lid qoidalari va qo‘ng‘iroq vaqti faqat ko‘rish, izoh bilan, tahrir yo‘q', async ({ page, context }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await realApi(context);
+  await signIn(page);
+  await page.goto('/admin/settings/lead-rules');
+  const NOTE = 'Faqat ko‘rish. Bu qiymatlarni hozircha paneldan o‘zgartirib bo‘lmaydi: ular tizimda belgilangan va ko‘rsatilganidek ishlaydi. O‘zgartirish kerak bo‘lsa, texnik jamoaga yozing.';
+  for (const id of ['lead-settings', 'call-settings']) {
+    await expect(page.getByTestId(`${id}-view-only`)).toHaveText(NOTE);
+    // Superadmin ham o'zgartira olmaydi: belgi «Faqat ko‘rish», «O‘zgartirish» va «Tarix» yo'q, yuklanish qolmagan.
+    await expect(page.getByTestId(`${id}-read-only`)).toHaveText('Faqat ko‘rish');
+    await expect(page.getByTestId(`${id}-edit`)).toHaveCount(0);
+    await expect(page.getByTestId(`${id}-history`)).toHaveCount(0);
+    await expect(page.getByTestId(id).getByRole('status')).toHaveCount(0);
+    await expect(page.getByTestId(id)).not.toContainText('EQ-');
+  }
+  // Tizimdagi qiymatlar (backend kodi): bron 10 daqiqa (TC7), qo'ng'iroqlar 09:00–21:00, qo'shimcha taklif — istalgan vaqtda.
+  await expect(page.getByTestId('lead-rule-5')).toContainText('10 daqiqa ichida natija kiritilmasa, lid navbatga qaytadi');
+  await expect(page.getByTestId('call-timeline')).toContainText('Qo‘ng‘iroqlar · 09:00–21:00');
+  await expect(page.getByTestId('call-upsell-any')).toContainText('istalgan vaqtda');
+  await expect(page.getByTestId('call-settings')).not.toContainText('09:00–18:00');
+  // Pul qoidalari (BE-27) — haqiqiy API: tahrir bor, izoh yo'q.
+  await expect(page.getByTestId('money-settings-edit')).toBeVisible();
+  await expect(page.getByTestId('money-settings-view-only')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('QA 12-16: admin, hozirgi backend — «Faqat superadmin o‘zgartiradi» emas, «Faqat ko‘rish»', async ({ page, context }) => {
+  await realApi(context);
+  await signIn(page, '900000007');
+  await page.goto('/admin/settings/call-hours');
+  await expect(page.getByTestId('call-settings-read-only')).toHaveText('Faqat ko‘rish');
+  await expect(page.getByTestId('lead-settings-read-only')).toHaveText('Faqat ko‘rish');
+  await expect(page.getByTestId('call-settings-view-only')).toBeVisible();
+  await expect(page.getByTestId('money-settings-read-only')).toHaveText('Faqat superadmin o‘zgartiradi');
+});
+
+test('QA 12-16: TC7 bron muddati — backend saqlamasa muvaffaqiyat ko‘rsatilmaydi', async ({ page }) => {
+  await signIn(page);
+  // O'qish taklif API dan (mock), yozish — haqiqiy backenddagidek 404 (yo'l yo'q).
+  await page.route('**/api/v1/admin/settings/leads/booking_minutes', (route) => route.fulfill({
+    status: 404,
+    contentType: 'application/json',
+    body: JSON.stringify({ statusCode: 404, message: 'Cannot PUT /api/v1/admin/settings/leads/booking_minutes', errorCode: 'NOT_FOUND' }),
+  }));
+  await page.goto('/admin/settings/lead-rules');
+  await page.getByTestId('lead-settings-edit').click();
+  await page.getByTestId('pst-field-booking_minutes').fill('15');
+  await page.getByTestId('lead-settings-save').click();
+  const dialog = page.getByTestId('settings-save-dialog');
+  await dialog.getByRole('button', { name: 'Saqlash' }).click();
+  await expect(dialog.getByTestId('fraud-save-error')).toContainText('Saqlanmadi');
+  await expect(dialog.getByTestId('fraud-save-error')).toContainText('Bu amal serverda hali yoqilmagan.');
+  await expect(dialog).toBeVisible();
+  await expect(page.getByText('darhol kuchga kirdi')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Bekor qilish' }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByTestId('lead-settings').getByRole('button', { name: 'Bekor qilish' }).click();
+  await expect(page.getByTestId('lead-rule-5')).toContainText('10 daqiqa ichida natija kiritilmasa, lid navbatga qaytadi');
+});
+
+test('QA 12-16: lid sozlamalari yuklanmasa — xato va «Qayta urinish», cheksiz yuklanish yo‘q', async ({ page }) => {
+  let fail = true;
+  await page.route('**/api/v1/admin/settings/leads', (route) => (fail
+    ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ statusCode: 500, message: 'Internal server error', errorCode: 'INTERNAL_ERROR' }) })
+    : route.fallback()));
+  await signIn(page);
+  await page.goto('/admin/settings/lead-rules');
+  const card = page.getByTestId('lead-settings');
+  await expect(card.getByTestId('settings-load-error')).toBeVisible({ timeout: 15_000 });
+  await expect(card.getByRole('status')).toHaveCount(0);
+  await expect(page.getByTestId('lead-settings-edit')).toHaveCount(0);
+  await expect(page.getByTestId('call-settings').getByTestId('settings-load-error')).toBeVisible();
+  fail = false;
+  await card.getByRole('button', { name: 'Qayta urinish' }).click();
+  await expect(page.getByTestId('lead-rule-5')).toContainText('10 daqiqa');
+  await expect(page.getByTestId('lead-settings-edit')).toBeVisible();
 });
 
 test('admin: hamma bo‘limni ko‘radi, o‘zgartira olmaydi', async ({ page }) => {
@@ -379,7 +490,7 @@ test('hozirgi backend (taklif endpointlari 404): faqat «Darhol», hisob «—»
   await expect(page.getByTestId('delivery-address-value')).toContainText('45 000');
 
   await page.goto('/admin/settings/lead-rules');
-  await expect(page.getByTestId('lead-settings')).toContainText('Qiymatlar hozircha tizimda belgilangan — faqat ko‘rish.');
+  await expect(page.getByTestId('lead-settings-view-only')).toContainText('Bu qiymatlarni hozircha paneldan o‘zgartirib bo‘lmaydi');
   await expect(page.getByTestId('lead-settings-edit')).toHaveCount(0);
   await expect(page.getByTestId('lead-rule-5')).toContainText('10 daqiqa');
 });

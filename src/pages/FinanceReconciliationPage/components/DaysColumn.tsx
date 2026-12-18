@@ -10,7 +10,7 @@ import { Chip } from './reconParts';
 interface DaysColumnProps {
   entries: readonly DayEntry[];
   selected: string | null;
-  /** `null` — taklif §4 yo'q (404): quti chiqmaydi. */
+  /** `null` — `/late` 404 qaytardi: quti chiqmaydi. */
   late: LateSummary | null | undefined;
   canShowOlder: boolean;
   loading: boolean;

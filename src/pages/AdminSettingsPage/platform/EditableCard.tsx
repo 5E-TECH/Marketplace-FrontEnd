@@ -1,4 +1,5 @@
 import { App } from 'antd';
+import { Info } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { plainValue, type SettingSpec } from '../../../features/platformSettings/lib/settingsCatalog';
 import type { ScheduledGroup } from '../../../features/platformSettings/lib/settingsHistory';
@@ -9,15 +10,19 @@ import base from '../components/FraudSection.module.css';
 import { EditFoot } from './PriceSection';
 import { SettingsCardHead } from './SettingsCardHead';
 import { ScheduledNotice, SettingsCancelDialog, SettingsHistoryDrawer, SettingsSaveDialog, type ChangeRow } from './SettingsDialogs';
+import { LoadError, LoadingRow } from './SettingsParts';
 import { useValueText } from './settingsText';
 import type { PlatformSettings } from './usePlatformSettings';
 import { useSettingsEditor, type CrossCheck, type SettingsEditor } from './useSettingsEditor';
+import styles from './PlatformSettings.module.css';
 
 /**
  * «Pul qoidalari», «Lid qoidalari», «Qo‘ng‘iroq vaqti» kartalari (superadmin-sozlama-qoidalar): har biri o'zi
  * tahrirlanadi, saqlanadi (darhol yoki belgilangan vaqtda), rejalashtirilgani bekor qilinadi, tarixi ochiladi.
+ * `fromLeads` — qiymatlar lid sozlamalari API sidan: u hali yo'q bo'lsa (404) karta «Faqat ko‘rish» belgisi va izoh
+ * bilan tizimdagi qiymatlarni ko'rsatadi, «O‘zgartirish» yo'q; yuklanayotganda — «Yuklanmoqda…», xatoda — «Qayta urinish».
  */
-export function EditableCard({ id, testId, title, description, specs, data, layout, cross, view, edit, footIdle, nowHint, extraNote, editNote, cardClass }: {
+export function EditableCard({ id, testId, title, description, specs, data, layout, cross, view, edit, footIdle, nowHint, extraNote, editNote, cardClass, fromLeads = false }: {
   /** Sarlavha va qismlar uchun DOM id (`pul`, `lid`, `vaqt`). */
   id: string;
   testId: string;
@@ -38,6 +43,8 @@ export function EditableCard({ id, testId, title, description, specs, data, layo
   editNote?: ReactNode;
   /** Kartaning o'z oralig'i (pul qoidalari — 10 px). */
   cardClass?: string;
+  /** Qiymatlar lid sozlamalari API sidan (lid qoidalari, qo'ng'iroq vaqti). */
+  fromLeads?: boolean;
 }) {
   const { t } = useTranslation();
   const { notification } = App.useApp();
@@ -50,7 +57,11 @@ export function EditableCard({ id, testId, title, description, specs, data, layo
   const scheduled = useMemo(() => data.scheduled(specs, history), [data, specs, history]);
   const phone = layout === 'phone';
   const placement = phone ? 'top' : 'bottomRight';
-  const canEdit = editor.editableSpecs.length > 0;
+  const leads = fromLeads ? data.leadsState : null;
+  // API hali yo'q: qiymatlar tizimda belgilangan — rolga qaramay faqat ko'rish (superadmin ham o'zgartira olmaydi).
+  const viewOnly = leads === 'code';
+  // «O‘zgartirish» faqat qiymatlar API dan kelganda — 404, yuklanish yoki xatoda tugma yo'q (hech qayerga olib bormaydi).
+  const canEdit = editor.editableSpecs.length > 0 && (leads === null || leads === 'api');
   const check = editor.check;
   const changes = check?.changes ?? [];
   const errorCount = check ? Object.keys(check.errors).length : 0;
@@ -91,9 +102,19 @@ export function EditableCard({ id, testId, title, description, specs, data, layo
         <EditFoot phone={phone} footText={footText} reason={reason} blocked={blocked} onCancel={editor.stop} onSave={() => setSaveOpen(true)} testId={`${testId}-save`} />
       </>
     );
+  } else if (leads === 'loading') {
+    body = <LoadingRow />;
+  } else if (leads === 'error') {
+    body = <LoadError error={data.leadsQuery.error} retrying={data.leadsQuery.isFetching} onRetry={() => void data.leadsQuery.refetch()} />;
   } else {
     body = (
       <>
+        {viewOnly ? (
+          <div className={styles.plainNote} role="note" data-testid={`${testId}-view-only`}>
+            <Info aria-hidden />
+            <p><strong>{t('pst.viewOnly.title')}</strong> {t('pst.viewOnly.text')}</p>
+          </div>
+        ) : null}
         {scheduled.map((group) => (
           <ScheduledNotice
             key={group.effectiveFrom}
@@ -123,6 +144,7 @@ export function EditableCard({ id, testId, title, description, specs, data, layo
         onEdit={canEdit ? editor.start : null}
         editing={editor.editing}
         readOnly={data.readOnly}
+        lockText={viewOnly ? t('pst.viewOnly.badge') : undefined}
       />
       {body}
       {saveOpen && check ? (

@@ -34,6 +34,8 @@ const roleCases = [
 ] as const;
 
 const forbidden = (page: Page) => page.getByTestId('forbidden-page');
+/** Boshqa rolning bosh sahifasi, lekin shu rolga ham ochiq (menyusida yo'q): superadmin — Elchi sverkasi (backend: FINANCE va SUPERADMIN). */
+const sharedHomes: Partial<Record<(typeof roleCases)[number]['role'], readonly string[]>> = { SUPERADMIN: ['/finance'] };
 
 /**
  * Rol sessiyasi. Optovik kabineti darvozasi (FE-23) profil holatiga qaraydi — faol, shartnomali optovik profili
@@ -280,7 +282,7 @@ for (const { role, menu } of roleCases) {
 for (const { role, home } of roleCases) {
   test(`${role}: boshqa rollarning bosh sahifasi URL orqali ham ochilmaydi (403)`, async ({ page }) => {
     await installRoleSession(page, role);
-    const otherHomes = [...new Set(roleCases.map((other) => other.home))].filter((path) => path !== home);
+    const otherHomes = [...new Set(roleCases.map((other) => other.home))].filter((path) => path !== home && !sharedHomes[role]?.includes(path));
     for (const path of otherHomes) {
       await page.goto(path);
       await expect(page).toHaveURL(new RegExp(`${path.replaceAll('/', '\\/')}$`));

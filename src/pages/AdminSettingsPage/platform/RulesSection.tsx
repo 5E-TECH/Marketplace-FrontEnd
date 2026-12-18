@@ -1,12 +1,11 @@
-import { CircleAlert, CircleX, Info, Lock } from 'lucide-react';
+import { CircleX, Gavel, Info, Lock } from 'lucide-react';
 import { Fragment, useEffect, type ReactNode } from 'react';
 import { usePolicyPreviewQuery } from '../../../features/platformSettings/api/platformSettingsQueries';
 import {
   CALL_SPECS,
   LEAD_SPECS,
   MONEY_SPECS,
-  UPSELL_EARLIEST,
-  UPSELL_LATEST,
+  callWindowErrors,
   clockText,
   plainValue,
   specOf,
@@ -346,7 +345,7 @@ function LeadCard({ layout, data }: { layout: SettingsLayout; data: PlatformSett
       id="lid"
       testId="lead-settings"
       title={t('fs.s.leadRules')}
-      description={<>{t('pst.lr.desc')}{data.leadsQuery.data?.source === 'code' ? <span className={styles.codeNote}> {t('pst.lr.codeNote')}</span> : null}</>}
+      description={t('pst.lr.desc')}
       specs={LEAD_SPECS}
       data={data}
       layout={layout}
@@ -356,20 +355,20 @@ function LeadCard({ layout, data }: { layout: SettingsLayout; data: PlatformSett
       nowHint={t('pst.lr.nowHint')}
       extraNote={callNote}
       editNote={callNote}
+      fromLeads
     />
   );
 }
 
 // ── Qo'ng'iroq vaqti ──
 
-/** 3-qoida: boshlanish < tugash; 12-qoida (TZ 8): reklama qo'ng'irog'i faqat 09:00–18:00 ichida. */
+/**
+ * 3-qoida: boshlanish < tugash. Qo'shimcha taklif uchun vaqt oynasi tekshirilmaydi — 12-qoida qo'llanmaydi
+ * (ega qarori 2026-11-28), taklif istalgan vaqtda.
+ */
 const callCross: CrossCheck = (values) => {
   const errors: ReturnType<CrossCheck> = {};
-  const { call_window_start: callStart, call_window_end: callEnd, upsell_window_start: upStart, upsell_window_end: upEnd } = values;
-  if (callStart !== undefined && callEnd !== undefined && callEnd <= callStart) errors.call_window_end = { key: 'pst.err.order' };
-  if (upEnd !== undefined && upEnd > UPSELL_LATEST) errors.upsell_window_end = { key: 'pst.err.upsellLate' };
-  if (upStart !== undefined && upStart < UPSELL_EARLIEST) errors.upsell_window_start = { key: 'pst.err.upsellEarly' };
-  if (upStart !== undefined && upEnd !== undefined && upEnd <= upStart) errors.upsell_window_end ??= { key: 'pst.err.order' };
+  if (callWindowErrors(values).call_window_end) errors.call_window_end = { key: 'pst.err.order' };
   return errors;
 };
 
@@ -380,29 +379,23 @@ function CallCard({ layout, data }: { layout: SettingsLayout; data: PlatformSett
   const value = (key: string) => data.valueOf(spec(key)) ?? 0;
   const callStart = value('call_window_start');
   const callEnd = value('call_window_end');
-  const upStart = value('upsell_window_start');
-  const upEnd = value('upsell_window_end');
   const now = tashkentClock();
   const [hour, minute] = now.split(':').map(Number);
   const nowAt = percentOf(hour * 60 + minute);
   const range = (from: number, to: number) => `${clockText(from)}–${clockText(to)}`;
 
-  const bar = (label: string, from: number, to: number, tone: 'main' | 'muted') => (
-    <div className={styles.barGroup}>
-      <span className={styles.barLabel}>{label} · <span className={styles.barRange}>{range(from, to)}</span></span>
-      <div className={styles.track}>
-        <div className={styles.trackBg} />
-        <div className={tone === 'main' ? styles.trackMain : styles.trackMuted} style={{ left: percentOf(from), width: percentOf(to - from) }} />
-        <div className={styles.trackNow} style={{ left: nowAt }} />
-      </div>
-    </div>
-  );
-
+  // Dizayndagi ikkinchi chiziq («Qo‘shimcha tovar taklifi · 09:00–18:00») yo'q: ega qarori bilan taklif istalgan vaqtda.
   const view = (
     <>
-      <div className={styles.timeline} role="img" aria-label={t('pst.ch.aria', { call: range(callStart, callEnd), upsell: range(upStart, upEnd), now })} data-testid="call-timeline">
-        {bar(t('pst.ch.calls'), callStart, callEnd, 'main')}
-        {bar(t('pst.ch.upsell'), upStart, upEnd, 'muted')}
+      <div className={styles.timeline} role="img" aria-label={t('pst.ch.aria', { call: range(callStart, callEnd), now })} data-testid="call-timeline">
+        <div className={styles.barGroup}>
+          <span className={styles.barLabel}>{t('pst.ch.calls')} · <span className={styles.barRange}>{range(callStart, callEnd)}</span></span>
+          <div className={styles.track}>
+            <div className={styles.trackBg} />
+            <div className={styles.trackMain} style={{ left: percentOf(callStart), width: percentOf(callEnd - callStart) }} />
+            <div className={styles.trackNow} style={{ left: nowAt }} />
+          </div>
+        </div>
         <div className={styles.ticks} aria-hidden>
           {['00:00', '06:00', '12:00', '18:00', '24:00'].map((tick, index) => (
             <span key={tick} className={styles.tick} style={{ left: `${index * 25}%`, transform: index === 0 ? 'none' : index === 4 ? 'translateX(-100%)' : 'translateX(-50%)' }}>{tick}</span>
@@ -412,13 +405,13 @@ function CallCard({ layout, data }: { layout: SettingsLayout; data: PlatformSett
       </div>
       <ul className={styles.callFacts}>
         <li>{t('pst.ch.shift')} <strong>{clockText(callStart)}</strong>{t('pst.ch.shiftTail')}</li>
-        <li>{t('pst.ch.upsellOnly')} <strong>{range(upStart, upEnd)}</strong>.</li>
+        <li data-testid="call-upsell-any">{t('pst.ch.upsellAny')} <strong>{t('pst.ch.upsellAnyTime')}</strong>{t('pst.ch.upsellAnyTail')}</li>
       </ul>
     </>
   );
 
   const group = (editor: SettingsEditor, title: string, keys: [string, string], hint: string) => {
-    // Xato maydonlar ostida, izoh o'rnida (dizayn: «Maydon xatosi — taklif oralig‘i 18:00 dan keyin»).
+    // Xato maydonlar ostida, izoh o'rnida (dizayn holatidagi «Maydon xatosi» naqshi).
     const errors = keys.flatMap((key) => {
       const error = editor.check?.errors[key];
       return error ? [t(error.key, error.values)] : [];
@@ -455,10 +448,10 @@ function CallCard({ layout, data }: { layout: SettingsLayout; data: PlatformSett
     );
   };
 
+  // Tahrirda faqat qo'ng'iroqlar oralig'i: qo'shimcha taklif uchun sozlanadigan oyna yo'q.
   const edit = (editor: SettingsEditor) => (
     <div className={styles.timeGroups} data-layout={layout}>
       {group(editor, t('pst.ch.callsGroup'), ['call_window_start', 'call_window_end'], t('pst.ch.callsHint'))}
-      {group(editor, t('pst.ch.upsellGroup'), ['upsell_window_start', 'upsell_window_end'], t('pst.ch.upsellHint'))}
     </div>
   );
 
@@ -467,7 +460,7 @@ function CallCard({ layout, data }: { layout: SettingsLayout; data: PlatformSett
       id="vaqt"
       testId="call-settings"
       title={t('fs.s.callHours')}
-      description={<>{t('pst.ch.desc')}{data.leadsQuery.data?.source === 'code' ? <span className={styles.codeNote}> {t('pst.lr.codeNote')}</span> : null}</>}
+      description={t('pst.ch.desc')}
       specs={CALL_SPECS}
       data={data}
       layout={layout}
@@ -478,10 +471,11 @@ function CallCard({ layout, data }: { layout: SettingsLayout; data: PlatformSett
       nowHint={t('pst.ch.nowHint')}
       extraNote={(
         <div className={styles.warnNote} role="note">
-          <CircleAlert aria-hidden />
+          <Gavel className={styles.lawyerIcon} aria-hidden />
           <div><p className={styles.warnTitle}>{t('pst.ch.lawyer')}</p><p className={styles.warnText}>{t('pst.ch.lawyerText')} <span className={styles.muted}>{t('pst.ch.lawyerRef')}</span></p></div>
         </div>
       )}
+      fromLeads
     />
   );
 }

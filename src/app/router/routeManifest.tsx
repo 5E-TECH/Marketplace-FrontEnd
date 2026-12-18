@@ -194,9 +194,11 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/warehouse/wholesaler-handover', load: () => import('../../pages/WarehouseWholesalerPage/WarehouseWholesalerPage'), roles: ['WAREHOUSE'], label: 'nav.toWholesaler', navIcon: <Building2 />, railLabel: 'rail.toWholesaler' },
 
   // ── Moliya (2.7) ───────────────────────────────────────────────────────────
-  { path: '/finance', load: () => import('../../pages/FinanceReconciliationPage/FinanceReconciliationPage'), roles: ['FINANCE'], label: 'nav.elchiReconciliation', navIcon: <ArrowLeftRight /> },
+  // Elchi sverkasi (FE-19): superadmin ham — TZ 3: superadmin hamma amalni bajaradi (backend: ko'rish va farqni yopish
+  // FINANCE va SUPERADMIN); menyuda faqat moliya (pul yechish sahifasi kabi).
+  { path: '/finance', load: () => import('../../pages/FinanceReconciliationPage/FinanceReconciliationPage'), roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'nav.elchiReconciliation', navIcon: <ArrowLeftRight /> },
   // «Hisob-kitob» tabi (moliya-elchi-hisobi, DZ-07) — hech bir FE kartasida yo'q; sahifasi o'z kartasi bilan.
-  { path: '/finance/elchi-account', load: pending, roles: ['FINANCE'], label: 'nav.elchiReconciliation', section: '/finance' },
+  { path: '/finance/elchi-account', load: pending, roles: ['FINANCE', 'SUPERADMIN'], label: 'nav.elchiReconciliation', section: '/finance' },
   { path: '/finance/accounts', load: pending, roles: ['FINANCE'], label: 'nav.accounts', navIcon: <Landmark /> },
   // Pul yechish so'rovlari (FE-20): superadmin ham — 5 mln dan katta so'rovning ikkinchi tasdig'i (menyuda faqat moliya).
   { path: '/finance/withdrawals', load: withdrawals, roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'nav.withdrawals', navIcon: <Banknote /> },

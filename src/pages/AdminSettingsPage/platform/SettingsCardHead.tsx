@@ -6,13 +6,15 @@ import { shortOptionalName } from '../../../shared/lib/personName';
 import { tashkentDay } from '../../../shared/lib/tashkentTime';
 import type { SettingsLayout } from '../components/FraudSection';
 import base from '../components/FraudSection.module.css';
+import styles from './PlatformSettings.module.css';
 
 /**
  * Sozlama kartasining sarlavhasi (superadmin-sozlama-narx / -qoidalar): nom, izoh, «Amalda: 28.11.2026 dan ·
  * Akmal S.», «O‘zgarishlar tarixi», «O‘zgartirish» (superadmin) yoki qulf (admin), tahrirda — «Tahrirlanmoqda».
- * Planshet va telefonda amallar sarlavha ostiga tushadi (FE-21 naqshi).
+ * Dizayn bo'yicha: desktop — hammasi o'ngda bir qatorda; planshet — «Amalda» izoh ostida, «Tarix» va «O‘zgartirish»
+ * o'ngda; telefon — «Amalda» qatori, ostida «O‘zgartirish» (yoki qulf) va «Tarix» (.planshet / .mobil taxtalari).
  */
-export function SettingsCardHead({ id, title, description, layout, inEffect, historyLabel, onHistory, onEdit, editing, readOnly, extra, phoneBar = false }: {
+export function SettingsCardHead({ id, title, description, layout, inEffect, historyLabel, onHistory, onEdit, editing, readOnly, lockText, extra, phoneBar = false }: {
   id: string;
   title: string;
   description: ReactNode;
@@ -24,6 +26,8 @@ export function SettingsCardHead({ id, title, description, layout, inEffect, his
   onEdit: (() => void) | null;
   editing: boolean;
   readOnly: boolean;
+  /** Qulf yorlig'i rolga qaramay (qiymatlar paneldan o'zgartirilmaydi): «Faqat ko‘rish». Yo'q bo'lsa — `readOnly` da «Faqat superadmin o‘zgartiradi». */
+  lockText?: string;
   extra?: ReactNode;
   /** Telefonda «Tarix» va «O‘zgartirish» pastki panelda (narx kalkulyatori) — sarlavhada chiqmaydi. */
   phoneBar?: boolean;
@@ -46,15 +50,20 @@ export function SettingsCardHead({ id, title, description, layout, inEffect, his
     </button>
   ) : null;
   const badge = editing ? <span className={base.badgeEdit}><Pencil aria-hidden />{t('fs.editing')}</span> : null;
-  const lock = readOnly ? <span className={base.badgeLock} data-testid={`${id}-read-only`}><Lock aria-hidden />{t('fs.readOnly')}</span> : null;
+  const lock = readOnly || lockText ? <span className={base.badgeLock} data-testid={`${id}-read-only`}><Lock aria-hidden />{lockText ?? t('fs.readOnly')}</span> : null;
 
   let actions: ReactNode = null;
   let meta: ReactNode = null;
   if (layout === 'desktop') actions = editing ? <>{effect}{badge}</> : <>{effect}{history}{edit}{lock}</>;
   else if (layout === 'tablet') {
-    actions = editing ? null : edit;
-    meta = editing ? <>{effect}{badge}</> : <>{effect}{history}{lock}</>;
-  } else meta = editing ? badge : <>{effect}{phoneBar ? null : history}{phoneBar ? null : edit}{lock}</>;
+    actions = editing || (!history && !edit && !lock) ? null : <>{history}{edit}{lock}</>;
+    meta = editing ? <>{effect}{badge}</> : effect;
+  } else if (editing) meta = badge;
+  else {
+    // Narx kalkulyatorida (phoneBar) «Tarix» va «O‘zgartirish» pastki panelda — qatorda faqat qulf qoladi.
+    const buttons = phoneBar ? lock : (edit || lock || history) ? <>{edit}{lock}{history}</> : null;
+    meta = <>{effect}{buttons ? <span className={styles.headButtons}>{buttons}</span> : null}</>;
+  }
 
   return (
     <div className={base.head}>
