@@ -201,3 +201,7 @@
 @container content (max-width: 640px) {
   .chain { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Tasdiq oynasi: ko'rinadigan summa kamayganda yashirilgan qism tovar narxiga qo'shiladi. */
+.hiddenWarn { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--color-warning-soft); color: var(--color-text); font-size: 13px; line-height: 18px; }
+.hiddenWarn > svg { width: 16px; height: 16px; flex: none; margin-top: 1px; color: var(--color-warning); }

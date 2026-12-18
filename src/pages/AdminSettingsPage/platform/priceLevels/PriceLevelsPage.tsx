@@ -100,9 +100,10 @@ export function PriceLevelsPage() {
     ? t('plv.products', { count: row.productCount })
     : [`${kgText(row.weightGrams)} ${t('pst.dv.kg')}`, row.categoryName].filter(Boolean).join(' · '))) : null;
   const canEdit = selected?.kind === 'PRODUCT' ? role === 'ADMIN' || role === 'SUPERADMIN' : role === 'SUPERADMIN';
+  // Kalit — faqat daraja: fon so'rovlari (audit, qatlamlar) yangilanganda kiritilgan qiymatlar o'chib ketmasin; saqlangach panel yopiladi.
   const editor = target && global ? (
     <LevelEditor
-      key={`${target.kind}:${target.id}:${selected?.updatedAt ?? ''}`}
+      key={`${target.kind}:${target.id}`}
       ref={panelRef}
       target={target}
       global={global}

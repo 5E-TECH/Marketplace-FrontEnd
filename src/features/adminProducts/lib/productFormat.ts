@@ -45,10 +45,12 @@ export function auditChange(entry: ProductAuditEntry, t: Translate): string {
     case 'price.market': return t('audit.price.market', { total: money(meta.competitorTotal), verdict: meta.verdict === 'MOS' || meta.verdict === 'QIMMAT' ? t(`audit.price.market${meta.verdict}`) : '—' });
     case 'pricing.policy.update': {
       const after = (meta.after as Record<string, unknown> | undefined) ?? {};
+      const before = (meta.before as Record<string, unknown> | undefined) ?? {};
       const mode = after.deliveryMode;
       const modeText = mode === 'SEPARATE' || mode === 'PARTIAL' || mode === 'FREE' ? t('audit.price.mode', { mode: t(`anarx.modeName.${mode}`) }) : t('audit.price.modeInherit');
-      // FE-48: mahsulot darajasidagi ko'rinadigan summalar ham (bo'sh — yuqoridan).
-      if (typeof after.visibleCenter !== 'number' && typeof after.visibleAddress !== 'number') return modeText;
+      // FE-48: mahsulot darajasidagi ko'rinadigan summalar ham (bo'sh — yuqoridan; merosga qaytarilganda ham ko'rinadi).
+      const amounts = [after.visibleCenter, after.visibleAddress, before.visibleCenter, before.visibleAddress];
+      if (!amounts.some((value) => typeof value === 'number')) return modeText;
       const amount = (value: unknown) => (typeof value === 'number' ? t('audit.price.sum', { value: money(value) }) : t('audit.price.inherit'));
       return `${modeText} · ${t('audit.price.amounts', { center: amount(after.visibleCenter), address: amount(after.visibleAddress) })}`;
     }

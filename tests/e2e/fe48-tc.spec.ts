@@ -150,7 +150,11 @@ test('TC2 mahsulot darajasida 40 000 kategoriyadagi 45 000 ni bekor qiladi (ADMI
   await expect(dialog).toContainText('Qisman rejimda eshikkacha = markazgacha + eshik qo‘shimchasi: 45 000 so‘m');
   await page.locator('#level-product-center').fill('20000');
   await page.locator('#level-product-comment').fill('Raqobatchi narxi');
-  await saveLevel(page);
+  await page.getByTestId('level-save').click();
+  // Ko'rinadigan summa kamaydi — yashirilgan qism tovar narxiga qo'shilishi va tasdiq oqibati ogohlantiriladi.
+  await expect(confirm(page).getByTestId('level-hidden-warn')).toContainText('mahsulot qayta tasdiqlanguncha sotuvchilarga ko‘rinmaydi');
+  await confirm(page).getByRole('button', { name: 'Saqlash' }).click();
+  await expect(confirm(page)).toBeHidden();
   await expect(dialog).toBeHidden();
   await expect(level.getByTestId('product-level-own')).toHaveText('markazgacha 20 000 · eshikkacha 40 000');
   await expect(level.getByTestId('product-level-visible')).toContainText('Eshikkacha — mijoz ko‘radi40 000 so‘m');
@@ -214,7 +218,11 @@ test('TC4 «Merosga qaytarish» → kategoriya qiymati o‘chadi, global sukut i
   await expect(page.locator('#level-category-center')).toHaveValue('');
   await expect(page.locator('#level-category-address')).toHaveValue('');
   await expect(page.getByTestId('level-change')).toContainText('Markazgacha:Oldin:25 000 so‘mKeyin:30 000 so‘m (global sukutdan)');
-  await saveLevel(page);
+  await page.getByTestId('level-save').click();
+  await expect(confirm(page)).toBeVisible();
+  await expect(confirm(page).getByTestId('level-hidden-warn')).toHaveCount(0);
+  await confirm(page).getByRole('button', { name: 'Saqlash' }).click();
+  await expect(confirm(page)).toBeHidden();
   expect(db.categoryPolicies['11']).toMatchObject({ visibleCenter: null, visibleAddress: null, markupCapPercent: null });
   await expect(row(page, 'c:11')).toContainText('30 000');
   await expect(row(page, 'c:11')).toContainText('50 000');
@@ -311,9 +319,15 @@ test('hozirgi backend: rejalashtirish yo‘q (darhol), mahsulot qiymati audit ju
   await expect(page.getByTestId('level-when-later')).toBeDisabled();
   await expect(page.getByTestId('level-no-schedule')).toHaveText('Belgilangan vaqtga saqlash serverda hali yo‘q — o‘zgarish darhol kuchga kiradi.');
   await page.getByRole('radio', { name: 'Bepul' }).click();
+  // Sahifa ochilgandan 2 daqiqa keyin saqlanadi: darhol o'zgarish «Rejalashtirilgan» deb ko'rinmasin (real backendda topilgan).
+  await setNow(page, context, NOW + 120_000);
   await saveLevel(page);
   await expect(row(page, 'p:502')).toContainText('Bepul');
   await expect(row(page, 'p:502')).toContainText('o‘zidarejim');
+  const audit = page.getByTestId('level-audit-rows').getByRole('row').first();
+  await expect(audit).toContainText('Oshxona tarozisi');
+  await expect(audit).toContainText('14.01.2027 14:39');
+  await expect(audit).not.toContainText('Rejalashtirilgan');
   await page.reload();
   await expect(row(page, 'p:502')).toContainText('Bepul');
 });

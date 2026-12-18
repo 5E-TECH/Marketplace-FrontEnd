@@ -2,7 +2,7 @@ import { offerReadiness } from '../features/adminProducts/lib/offerReadiness';
 import type { Creative } from '../features/adminProducts/model/adminProductTypes';
 import type { OfferCreative } from '../features/affiliate/model/offerTypes';
 import { db } from './db';
-import { mockDelivery, mockPricing, type MockAdminProduct } from './fixtures/adminProducts';
+import { mockApprovalCurrent, mockDelivery, mockPricing, type MockAdminProduct } from './fixtures/adminProducts';
 import type { MockOffer } from './fixtures/offers';
 import { layerOf } from './policyLayers';
 
@@ -49,11 +49,14 @@ function offerFromProduct(product: MockAdminProduct): MockOffer {
 export function sellerOffers(): MockOffer[] {
   return db.adminProducts.flatMap((product) => {
     if (!readinessOf(product).visibleToSellers) return [];
+    const layer = layerOf(product);
+    // Backend: tasdiq joriy bo'lmasa (`isApprovalCurrent` — masalan, ko'rinadigan yetkazish kamayib narx qizilga tushdi)
+    // offer snapshotida `approvedPrice` null → `isOfferVisible` false → sotuvchiga ko'rinmaydi (FE-48 real tekshiruvda).
+    if (!mockApprovalCurrent(product, layer)) return [];
     const offer = db.offers.find((item) => item.productId === product.id) ?? offerFromProduct(product);
     const creatives = creativesOf(product.id).map(toOfferCreative);
     // Narx chegarasi va ko'rinadigan yetkazish — jonli narx siyosatidan (FE-48: kategoriya/mahsulot darajasi o'zgarsa
     // sotuvchi sahifasi ham o'zgaradi; backend `offerPricing` kabi). Boshlang'ich holatda — seed qiymatlari.
-    const layer = layerOf(product);
     const delivery = mockDelivery(product, layer);
     const live = mockPricing(product, {}, layer);
     return [{

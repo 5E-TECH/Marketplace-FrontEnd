@@ -1,5 +1,5 @@
 import { App } from 'antd';
-import { CircleCheck, CircleX, Lock, Save } from 'lucide-react';
+import { CircleCheck, CircleX, Lock, Save, TriangleAlert } from 'lucide-react';
 import { useState, type Ref } from 'react';
 import type { DeliveryMode } from '../../../../features/adminProducts/model/adminProductTypes';
 import type { PolicyScheduledChange, PolicyValues } from '../../../../features/categories/api/categoryPolicyApi';
@@ -148,6 +148,10 @@ export function LevelEditor({ ref, target, global, tariff, canEdit, layout, vari
   const blocked = !tariff || errors > 0 || changed.length === 0 || (later && (at === null || past));
 
   const view = tariff ? levelView(resolved, draft, tariff, target.weightGrams) : null;
+  // Ko'rinadigan summa kamaysa — farqi (yashirilgan qism) tovar narxiga qo'shiladi; tasdiqlangan narx qizilga tushsa
+  // backend uni joriy hisoblamaydi va offer sotuvchilardan yashiriladi (`isApprovalCurrent`, `isOfferVisible`).
+  const before = tariff ? levelView(resolveLevel(global, target.category, initial, target.kind), initial, tariff, target.weightGrams) : null;
+  const hiddenGrows = view !== null && before !== null && (view.center.value < before.center.value || view.address.value < before.address.value);
   const inheritedText = (key: LevelKey): string => {
     const field = upper[key];
     const text = key === 'deliveryMode' ? modeText(field.value as DeliveryMode) : key === 'markupCapPercent' ? `${String(field.value)}%` : `${formatMoney(field.value as number)} ${t('pst.unit.sum')}`;
@@ -462,6 +466,7 @@ export function LevelEditor({ ref, target, global, tariff, canEdit, layout, vari
               {trimmed ? <div><dt>{t('plv.comment')}</dt><dd>{trimmed}</dd></div> : null}
             </dl>
             <div className={styles.impactBox}><p><strong>{t('pst.dv.impact')}</strong> {t(isCategory ? 'plv.impactCategory' : 'plv.impactProduct')}</p></div>
+            {hiddenGrows ? <p className={own.hiddenWarn} data-testid="level-hidden-warn"><TriangleAlert aria-hidden />{t('plv.hiddenWarn')}</p> : null}
             <p className={styles.confirmNote}>{at ? t('pst.dv.confirmScheduled', { at: tashkentDateTime(at) }) : t('pst.dv.confirmAudit')}</p>
           </div>
         </Dialog>

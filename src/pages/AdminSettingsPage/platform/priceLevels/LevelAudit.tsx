@@ -66,7 +66,8 @@ export function LevelAudit({ layout, entries, names, loading, error, retrying, o
       level,
       change,
       effective: tashkentDateTime(effectiveAt).replace(',', ''),
-      scheduled: Date.parse(effectiveAt) > now,
+      // Faqat aniq kuchga kirish vaqti bilan yozilgan o'zgarish «Rejalashtirilgan» (sahifa ochilgandan keyingi darhol o'zgarish — yo'q).
+      scheduled: entry.effectiveFrom !== null && Date.parse(entry.effectiveFrom) > now,
       actor: shortOptionalName(entry.actorName) ?? (entry.actorId ? t('plv.audit.actor', { id: entry.actorId }) : '—'),
     }];
   });
