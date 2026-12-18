@@ -55,6 +55,7 @@ test.describe('Pul yechish — ikki tasdiq', () => {
     await open(page, '?id=105');
 
     await expect(page.getByTestId('withdrawal-sverka')).toContainText('Sverkada 1 ta farq ochiq:');
+    await expect(page.getByTestId('withdrawal-sverka').getByRole('link', { name: 'Sverkani ochish' })).toHaveAttribute('href', '/finance?kun=2027-01-13');
     const row = page.getByTestId('withdrawal-row-105');
     await expect(row).toContainText('2 tasdiq');
     await expect(row).toContainText('6 000 000');
@@ -107,6 +108,17 @@ test.describe('Pul yechish — ikki tasdiq', () => {
     await expect(page.getByTestId('ready-row-105')).toBeVisible();
     expect(mockWithdrawalStatus('105')).toBe('APPROVED');
   });
+});
+
+test('superadmin: sverka bannerida «Sverkani ochish» — Elchi sverkasi o‘sha kunda ochiladi (403 emas)', async ({ page }) => {
+  await signIn(page, SUPERADMIN);
+  await open(page);
+  const banner = page.getByTestId('withdrawal-sverka');
+  await expect(banner).toContainText('Sverkada 1 ta farq ochiq:');
+  await banner.getByRole('link', { name: 'Sverkani ochish' }).click();
+  await expect(page).toHaveURL(/\/finance\?kun=2027-01-13$/);
+  await expect(page.getByTestId('forbidden-page')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /^13\.01 o‘tkazmasida 1 ta farq ochiq/ })).toBeVisible();
 });
 
 test.describe('Pul yechish — «To‘landi»', () => {
