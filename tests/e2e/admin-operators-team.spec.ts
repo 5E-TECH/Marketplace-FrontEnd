@@ -81,7 +81,7 @@ test('filtrlar: holat «Bloklangan» (17-qaror izohi), telefon, davr «Oxirgi 7 
   await page.getByLabel('Holat:').selectOption({ label: 'Bloklangan' });
   await expect(page).toHaveURL(/state=BLOCKED/);
   await expect(table(page).locator('tbody tr')).toHaveCount(1);
-  await expect(page.getByText('Bloklanganda sessiyasi tugadi va softfon hisobi o‘chdi.')).toBeVisible();
+  await expect(page.getByText('Bloklanganda sessiyasi tugadi — qo‘ng‘iroq qila olmaydi. Qo‘ng‘iroq telefoni biriktirilgan qoladi va raqam bo‘shamaydi; kerak bo‘lsa, menyudagi «Qo‘ng‘iroq telefoni» orqali olib tashlang.')).toBeVisible();
   await page.getByLabel('Holat:').selectOption({ label: 'Barchasi' });
 
   await page.getByLabel('Telefon:').selectOption({ label: 'Biriktirilmagan' });
@@ -185,7 +185,7 @@ test('bloklash oynasida operator holati va bronlar; xodim kartasida qo‘ng‘ir
   await page.getByRole('menuitem', { name: 'Bloklash' }).click();
   const block = page.getByTestId('staff-block-dialog');
   await expect(block).toContainText(/Operator · U-1053 · tanaffusda \d{2}:\d{2} dan/);
-  await expect(block).toContainText('Softfon hisobi o‘chiriladi — qo‘ng‘iroq qila olmaydi.');
+  await expect(block).toContainText('Qo‘ng‘iroq qila olmaydi. Qo‘ng‘iroq telefoni o‘zgarmaydi — biriktirilgan raqam bo‘shamaydi.');
   await expect(block).toContainText('Bronlar: 0 · rejalashtirilgan qo‘ng‘iroq yo‘q.');
   await block.getByRole('button', { name: 'Bekor qilish' }).click();
 

@@ -130,6 +130,9 @@ Dizayndagi ustunlar: «Oxirgi kirish», «Ikki bosqichli kirish», «Hali kirmag
 - Bloklangan operatorning `operator_state` holati o'zgarmaydi (masalan, ONLINE qoladi).
 - U `queue-summary` da ko'rinadi, nazoratchi unga lid o'tkaza oladi.
 - Taklif: blokda holat OFFLINE bo'lsin; bronlari va rejalashtirilgan qo'ng'iroqlari — 17-qaror.
+- Qo'ng'iroq telefoni (`lead.operator_phone`, BE-15) blokda ham, blokdan chiqarishda ham o'zgarmaydi (`identity.user.set-blocked`
+  faqat `isBlocked` va `authVersion` ni o'zgartiradi). Raqam biriktirilgan qoladi — boshqa operatorga berilsa 409. Panel
+  matnlari shuni aytadi (FE-105); raqamni bo'shatish — «Qo'ng'iroq telefoni» oynasidagi «Olib tashlash».
 
 ## 6. Parolni tiklash (admin)
 

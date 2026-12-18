@@ -171,6 +171,11 @@ test('kim ko‘radi: bloklangan operatorda «O‘zgartirish» yo‘q (jadval men
   await page.goto('/admin/users/U-1078');
   await expect(phoneRow(page)).toContainText('1078ichki raqam');
   await expect(phoneRow(page).getByRole('button')).toHaveCount(0);
+  // Bloklash telefonga tegmaydi (backend `setBlocked` — faqat isBlocked va authVersion): matnlar shuni aytadi.
+  const card = page.getByTestId('staff-card');
+  await expect(card.getByRole('note').filter({ hasText: 'Bloklangan — tizimga kira olmaydi' })).toContainText('qo‘ng‘iroq qila olmaydi; qo‘ng‘iroq telefoni o‘zgarmagan.');
+  await expect(card).toContainText('Xodim eski paroli bilan qayta kira oladi; qo‘ng‘iroq telefoni bloklashdan oldingidek qoladi. Audit jurnaliga yoziladi.');
+  await expect(card).not.toContainText('softfon');
 
   await page.goto('/admin/users/U-0004');
   await expect(page.getByTestId('staff-card')).toBeVisible();
