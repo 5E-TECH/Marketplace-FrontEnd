@@ -1,0 +1,245 @@
+import { CircleX, ListChecks, Pencil, ShieldPlus, Trash2 } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
+import type { CategoryOption } from '../../../features/moderationRules/api/useModerationLists';
+import { adRuleDraftValid, bannedDraftValid, PLACE_ORDER } from '../../../features/moderationRules/lib/moderationRules';
+import { LIST_LIMITS, type AdRuleDraft, type BannedGoodsDraft } from '../../../features/moderationRules/model/moderationRulesTypes';
+import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { CheckBox } from '../../../shared/ui/CheckBox/CheckBox';
+import { Dialog, DialogCancel, DialogPrimary } from '../../../shared/ui/Dialog/Dialog';
+import styles from '../AdminBannedPage.module.css';
+
+export function FormError({ text }: { text: string | null }) {
+  return text ? <p className={styles.formError} role="alert"><CircleX aria-hidden /><span>{text}</span></p> : null;
+}
+
+interface FieldProps {
+  label: string;
+  optional?: boolean;
+  required?: boolean;
+  hint?: string;
+  children: (id: string) => ReactNode;
+}
+
+/** Yorliq («ixtiyoriy» yoki «(majburiy)» bilan), maydon va izoh. */
+export function Field({ label, optional, required, hint, children }: FieldProps) {
+  const { t } = useTranslation();
+  const id = useId();
+  return (
+    <div className={styles.field}>
+      <div className={styles.labelRow}>
+        <label htmlFor={id}>{label}{required ? <> <span className={styles.required}>{t('bn.form.required')}</span></> : null}</label>
+        {optional ? <span className={styles.optional}>{t('bn.form.optional')}</span> : null}
+      </div>
+      {children(id)}
+      {hint ? <p className={styles.hint}>{hint}</p> : null}
+    </div>
+  );
+}
+
+/** Sabab (majburiy): qo'shish, tahrir, o'chirish — auditga yoziladi (kriteriy 2, TC6). */
+export function ReasonField({ value, onChange, label, placeholder, autoFocus }: { value: string; onChange: (value: string) => void; label: string; placeholder: string; autoFocus?: boolean }) {
+  return (
+    <Field label={label} required>
+      {(id) => (
+        <textarea id={id} className={styles.textarea} value={value} maxLength={LIST_LIMITS.reason} placeholder={placeholder} aria-required autoFocus={autoFocus} onChange={(event) => onChange(event.target.value)} />
+      )}
+    </Field>
+  );
+}
+
+const indent = (depth: number) => ' '.repeat(depth);
+
+/** Taqiq bandi maydonlari: tovar turi, toifa, qamrov, asos (dialog va qator ichidagi tahrir uchun). */
+export function BannedFields({ draft, onChange, categories, layout }: { draft: BannedGoodsDraft; onChange: (draft: BannedGoodsDraft) => void; categories: readonly CategoryOption[]; layout: 'dialog' | 'inline' }) {
+  const { t } = useTranslation();
+  const set = (patch: Partial<BannedGoodsDraft>) => onChange({ ...draft, ...patch });
+  const name = (
+    <Field label={t('bn.form.name')}>
+      {(id) => <input id={id} className={styles.input} value={draft.name} maxLength={LIST_LIMITS.name} placeholder={t('bn.form.namePlaceholder')} aria-required autoFocus={layout === 'dialog'} onChange={(event) => set({ name: event.target.value })} />}
+    </Field>
+  );
+  const basis = (
+    <Field label={t('bn.form.basis')}>
+      {(id) => <input id={id} className={styles.input} value={draft.basis} maxLength={LIST_LIMITS.basis} placeholder={t('bn.form.basisPlaceholder')} aria-required onChange={(event) => set({ basis: event.target.value })} />}
+    </Field>
+  );
+  const category = (
+    <Field label={t('bn.form.category')} optional hint={t('bn.form.categoryHint')}>
+      {(id) => (
+        <select id={id} className={styles.select} value={draft.categoryId} onChange={(event) => set({ categoryId: event.target.value })}>
+          <option value="">{t('bn.form.categoryNone')}</option>
+          {categories.map((option) => <option key={option.id} value={option.id}>{indent(option.depth)}{option.name}</option>)}
+        </select>
+      )}
+    </Field>
+  );
+  const scope = (
+    <Field label={t('bn.form.scope')} optional={layout === 'dialog'}>
+      {(id) => <textarea id={id} className={styles.textarea} value={draft.scope} maxLength={LIST_LIMITS.scope} placeholder={t('bn.form.scopePlaceholder')} onChange={(event) => set({ scope: event.target.value })} />}
+    </Field>
+  );
+  if (layout === 'inline') {
+    return (
+      <>
+        <div className={styles.grid}>{name}{basis}{category}</div>
+        {scope}
+      </>
+    );
+  }
+  return <>{name}{category}{scope}{basis}</>;
+}
+
+interface BannedDialogProps {
+  mode: 'add' | 'edit';
+  initial: BannedGoodsDraft;
+  /** Tahrirda: o'zgarmagan bo'lsa saqlanmaydi. */
+  changed?: (draft: BannedGoodsDraft) => boolean;
+  categories: readonly CategoryOption[];
+  saving: boolean;
+  error: string | null;
+  onSubmit: (draft: BannedGoodsDraft) => void;
+  onClose: () => void;
+}
+
+/** «Taqiqlangan tovar qo‘shish» (holatlar 3.1); telefonda tahrir ham shu varaqda (4.3). */
+export function BannedDialog({ mode, initial, changed, categories, saving, error, onSubmit, onClose }: BannedDialogProps) {
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState(initial);
+  const valid = bannedDraftValid(draft) && (!changed || changed(draft));
+  return (
+    <Dialog
+      open
+      title={mode === 'add' ? t('bn.add.title') : t('bn.edit.title')}
+      description={mode === 'add' ? t('bn.add.desc') : initial.name}
+      icon={mode === 'add' ? <ShieldPlus /> : <Pencil />}
+      width={480}
+      locked={saving}
+      onClose={onClose}
+      testId={mode === 'add' ? 'banned-add-dialog' : 'banned-edit-dialog'}
+      footer={(
+        <>
+          <DialogCancel onClick={onClose} disabled={saving}>{t('bn.cancel')}</DialogCancel>
+          <DialogPrimary onClick={() => onSubmit(draft)} disabled={!valid} saving={saving} savingLabel={t('bn.saving')} shortcut={false}>
+            {mode === 'add' ? t('bn.add.submit') : t('bn.save')}
+          </DialogPrimary>
+        </>
+      )}
+    >
+      <div className={styles.dialogBody}>
+        <BannedFields draft={draft} onChange={setDraft} categories={categories} layout="dialog" />
+        <ReasonField value={draft.reason} onChange={(reason) => setDraft({ ...draft, reason })} label={mode === 'add' ? t('bn.form.reason') : t('bn.form.changeReason')} placeholder={mode === 'add' ? t('bn.form.reasonAdd') : t('bn.form.reasonEdit')} />
+        <p className={styles.note}>{t('bn.add.note')}</p>
+        <FormError text={error} />
+      </div>
+    </Dialog>
+  );
+}
+
+interface RuleDialogProps {
+  mode: 'add' | 'edit';
+  initial: AdRuleDraft;
+  changed?: (draft: AdRuleDraft) => boolean;
+  saving: boolean;
+  error: string | null;
+  onSubmit: (draft: AdRuleDraft) => void;
+  onClose: () => void;
+}
+
+/** «Qoida qo‘shish» / tahrir: qoida, izoh, qayerda tekshiriladi, faqat BAD, sabab (majburiy). */
+export function AdRuleDialog({ mode, initial, changed, saving, error, onSubmit, onClose }: RuleDialogProps) {
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState(initial);
+  const valid = adRuleDraftValid(draft) && (!changed || changed(draft));
+  const togglePlace = (place: AdRuleDraft['places'][number], on: boolean) => setDraft({ ...draft, places: on ? PLACE_ORDER.filter((item) => item === place || draft.places.includes(item)) : draft.places.filter((item) => item !== place) });
+  return (
+    <Dialog
+      open
+      title={mode === 'add' ? t('bn.rule.addTitle') : t('bn.rule.editTitle')}
+      description={mode === 'add' ? t('bn.rule.addDesc') : initial.title}
+      icon={mode === 'add' ? <ListChecks /> : <Pencil />}
+      width={480}
+      locked={saving}
+      onClose={onClose}
+      testId={mode === 'add' ? 'rule-add-dialog' : 'rule-edit-dialog'}
+      footer={(
+        <>
+          <DialogCancel onClick={onClose} disabled={saving}>{t('bn.cancel')}</DialogCancel>
+          <DialogPrimary onClick={() => onSubmit(draft)} disabled={!valid} saving={saving} savingLabel={t('bn.saving')} shortcut={false}>
+            {mode === 'add' ? t('bn.add.submit') : t('bn.save')}
+          </DialogPrimary>
+        </>
+      )}
+    >
+      <div className={styles.dialogBody}>
+        <Field label={t('bn.rule.title')}>
+          {(id) => <input id={id} className={styles.input} value={draft.title} maxLength={LIST_LIMITS.title} placeholder={t('bn.rule.titlePlaceholder')} aria-required autoFocus onChange={(event) => setDraft({ ...draft, title: event.target.value })} />}
+        </Field>
+        <Field label={t('bn.rule.description')} optional>
+          {(id) => <textarea id={id} className={styles.textarea} value={draft.description} maxLength={LIST_LIMITS.description} placeholder={t('bn.rule.descriptionPlaceholder')} onChange={(event) => setDraft({ ...draft, description: event.target.value })} />}
+        </Field>
+        <fieldset className={styles.fieldset}>
+          <legend>{t('bn.rule.where')}</legend>
+          <div className={styles.places}>
+            {PLACE_ORDER.map((place) => (
+              <label key={place} className={styles.check}>
+                <CheckBox checked={draft.places.includes(place)} onChange={(event) => togglePlace(place, event.target.checked)} />
+                {t(`bn.place.${place}`)}
+              </label>
+            ))}
+          </div>
+          <p className={styles.hint}>{t('bn.rule.whereHint')}</p>
+        </fieldset>
+        <label className={styles.check}>
+          <CheckBox checked={draft.badOnly} onChange={(event) => setDraft({ ...draft, badOnly: event.target.checked })} />
+          {t('bn.rule.badOnly')}
+        </label>
+        <ReasonField value={draft.reason} onChange={(reason) => setDraft({ ...draft, reason })} label={mode === 'add' ? t('bn.form.reason') : t('bn.form.changeReason')} placeholder={mode === 'add' ? t('bn.form.reasonAdd') : t('bn.form.reasonEdit')} />
+        <FormError text={error} />
+      </div>
+    </Dialog>
+  );
+}
+
+/** «Bandni o‘chirasizmi?» (holatlar 3.2): sabab majburiy, qizil tugma. */
+export function DeleteDialog({ title, name, note, saving, error, onConfirm, onClose, testId }: { title: string; name: string; note: string; saving: boolean; error: string | null; onConfirm: (reason: string) => void; onClose: () => void; testId: string }) {
+  const { t } = useTranslation();
+  const [reason, setReason] = useState('');
+  return (
+    <Dialog
+      open
+      title={title}
+      description={name}
+      icon={<Trash2 />}
+      tone="danger"
+      width={440}
+      locked={saving}
+      onClose={onClose}
+      testId={testId}
+      footer={(
+        <>
+          <DialogCancel onClick={onClose} disabled={saving}>{t('bn.cancel')}</DialogCancel>
+          <DialogPrimary onClick={() => onConfirm(reason.trim())} disabled={!reason.trim()} saving={saving} savingLabel={t('bn.deleting')} danger shortcut={false}>{t('bn.delete')}</DialogPrimary>
+        </>
+      )}
+    >
+      <div className={styles.dialogBody}>
+        <ReasonField value={reason} onChange={setReason} label={t('bn.form.reason')} placeholder={t('bn.form.reasonDelete')} autoFocus />
+        <p className={styles.note}>{note}</p>
+        <FormError text={error} />
+      </div>
+    </Dialog>
+  );
+}
+
+/** Telefon: «⋯» — band amallari varag'i (holatlar 4.2). */
+export function ItemSheet({ title, onEdit, onDelete, onClose }: { title: string; onEdit: () => void; onDelete: () => void; onClose: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Dialog open title={title} icon={<ListChecks />} tone="neutral" onClose={onClose} testId="list-item-sheet">
+      <div className={styles.sheetActions}>
+        <button type="button" className={styles.sheetButton} onClick={onEdit}><Pencil aria-hidden />{t('bn.edit')}</button>
+        <button type="button" className={styles.sheetButton} data-danger onClick={onDelete}><Trash2 aria-hidden />{t('bn.delete')}</button>
+      </div>
+    </Dialog>
+  );
+}

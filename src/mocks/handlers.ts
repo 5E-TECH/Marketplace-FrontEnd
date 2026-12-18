@@ -9,6 +9,7 @@ import { financeWithdrawalsHandlers } from './handlers/financeWithdrawals';
 import { fulfillmentHandlers } from './handlers/fulfillment';
 import { leadOrdersHandlers } from './handlers/leadOrders';
 import { metricsHandlers } from './handlers/metrics';
+import { moderationListHandlers } from './handlers/moderationLists';
 import { operatorHandlers } from './handlers/operator';
 import { sellerAuthHandlers } from './handlers/sellerAuth';
 import { sellerFinanceHandlers } from './handlers/sellerFinance';
@@ -39,7 +40,8 @@ import { API, fail } from './utils';
  */
 // Ombor (FE-16) admin'dan oldin: `admin/inventory/shipments|lots` umumiy `admin/inventory/:kind` dan ustun.
 // Sozlamalar (FE-14) admin'dan oldin: global narx sozlamasi, tariflar va sozlamalar auditi shu yerda.
-export const handlers = [...authHandlers, ...sellerAuthHandlers, ...warehouseHandlers, ...wholesalerHandlers, ...wholesalerStockHandlers, ...wholesalerProfileHandlers, ...wholesalerShipmentCardHandlers, ...wholesalerCabinetHandlers, ...wholesalerPaymentHandlers, ...returnsHandlers, ...fulfillmentHandlers, ...platformSettingsHandlers, ...financeReconciliationHandlers, ...financeWithdrawalsHandlers, ...staffHandlers, ...supervisorTeamHandlers, ...supervisorHandlers, ...operatorProfileHandlers, ...operatorCallsHandlers, ...metricsHandlers, ...fraudHandlers, ...fraudSettingsHandlers, ...priceLevelsHandlers, ...adminHandlers, ...commonHandlers, ...sellerFinanceHandlers, ...affiliateHandlers, ...affiliateIntegrationHandlers, ...sellerProfileHandlers, ...leadOrdersHandlers, ...operatorHandlers];
+// Taqiqlar, reklama qoidalari va qora ro'yxat (FE-45) admin'dan oldin: `admin/audit?entityType=ModerationList|Blacklist` shu yerda.
+export const handlers = [...authHandlers, ...sellerAuthHandlers, ...warehouseHandlers, ...wholesalerHandlers, ...wholesalerStockHandlers, ...wholesalerProfileHandlers, ...wholesalerShipmentCardHandlers, ...wholesalerCabinetHandlers, ...wholesalerPaymentHandlers, ...returnsHandlers, ...fulfillmentHandlers, ...platformSettingsHandlers, ...financeReconciliationHandlers, ...financeWithdrawalsHandlers, ...staffHandlers, ...supervisorTeamHandlers, ...supervisorHandlers, ...operatorProfileHandlers, ...operatorCallsHandlers, ...metricsHandlers, ...moderationListHandlers, ...fraudHandlers, ...fraudSettingsHandlers, ...priceLevelsHandlers, ...adminHandlers, ...commonHandlers, ...sellerFinanceHandlers, ...affiliateHandlers, ...affiliateIntegrationHandlers, ...sellerProfileHandlers, ...leadOrdersHandlers, ...operatorHandlers];
 
 /**
  * Dev rejimida mock'i yo'q API so'rovi jimgina haqiqiy serverga ketmasin: aniq 501

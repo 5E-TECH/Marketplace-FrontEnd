@@ -1,12 +1,15 @@
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useLiveQuery } from '../../../shared/api/liveQuery';
+import type { BlacklistQuery } from '../model/blacklistTypes';
 import type { FeeHoldQuery, FraudActionQuery, FraudIncidentQuery } from '../model/fraudTypes';
 import {
+  addBlacklist,
   cancelFeeHold,
   createFraudIncident,
   decideFraudIncident,
   getFeeHold,
+  getBlacklist,
   getFeeHolds,
   getFraudActions,
   getFraudIncident,
@@ -15,6 +18,7 @@ import {
   getMetrics,
   getPeople,
   getPersonName,
+  removeBlacklist,
 } from './fraudApi';
 
 export const fraudKeys = {
@@ -28,6 +32,7 @@ export const fraudKeys = {
   person: (id: string) => ['admin-fraud', 'person', id] as const,
   product: (leadId: string) => ['admin-fraud', 'product', leadId] as const,
   people: (kind: string) => ['admin-fraud', 'people', kind] as const,
+  blacklist: (query: BlacklistQuery) => ['admin-fraud', 'blacklist', query] as const,
 };
 
 /** Hodisalar ro'yxati — jonli (tizim har soatda yangi hodisa ochadi; boshqa admin qaror qiladi). */
@@ -106,4 +111,29 @@ export function useCreateIncidentMutation() {
 export function useCancelHoldMutation() {
   const invalidate = useInvalidateFraud();
   return useMutation({ mutationFn: cancelFeeHold, onSettled: invalidate });
+}
+
+/** Qora ro'yxat — taklif endpointi; 404 da choralar tarixidan (`fromActions`). */
+export function useBlacklistQuery(query: BlacklistQuery) {
+  return useQuery({ queryKey: fraudKeys.blacklist(query), queryFn: ({ signal }) => getBlacklist(query, signal), placeholderData: keepPreviousData, retry: 1 });
+}
+
+/** Qo'shish va chiqarishdan keyin: ro'yxat, choralar tarixi va audit (`entityType=Blacklist`) qayta so'raladi. */
+function useInvalidateBlacklist() {
+  const invalidateFraud = useInvalidateFraud();
+  const client = useQueryClient();
+  return () => {
+    invalidateFraud();
+    void client.invalidateQueries({ queryKey: ['moderation-lists', 'audit', 'Blacklist'] });
+  };
+}
+
+export function useAddBlacklistMutation() {
+  const invalidate = useInvalidateBlacklist();
+  return useMutation({ mutationFn: addBlacklist, onSettled: invalidate });
+}
+
+export function useRemoveBlacklistMutation() {
+  const invalidate = useInvalidateBlacklist();
+  return useMutation({ mutationFn: removeBlacklist, onSettled: invalidate });
 }
