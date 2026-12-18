@@ -1,7 +1,6 @@
 import { formatMoneyNbsp } from '../../../shared/ui/MoneyText/formatMoney';
 import type {
   AwaitingDay,
-  BoardDay,
   DayEntry,
   ElchiCheckItem,
   ElchiCheckReason,
@@ -50,7 +49,7 @@ export function weekday(day: string): number {
   return new Date(`${day}T00:00:00Z`).getUTCDay();
 }
 
-/** Kunlar ustuni: o'tkazma kelgan kunlar va kutilayotgan kunlar (taklif §3), yangisi birinchi; bir kun — bir qator. */
+/** Kunlar ustuni: o'tkazma kelgan kunlar va kutilayotgan kunlar (`/awaiting`), yangisi birinchi; bir kun — bir qator. */
 export function dayEntries(days: readonly RemittanceDay[], awaiting: readonly AwaitingDay[] | null | undefined): DayEntry[] {
   const known = new Set(days.map((day) => day.day));
   const entries: DayEntry[] = days.map((data) => ({ kind: 'remittance', day: data.day, data }));
@@ -66,8 +65,8 @@ export function defaultDay(entries: readonly DayEntry[]): string | null {
 export type DayChip = 'late' | 'diff' | 'partial' | 'pending' | 'resolved' | 'matched' | 'awaiting' | 'missed';
 
 /**
- * Kun holati (dizayn tartibi): kechikkan > farq bor > qisman > kutilmoqda > hal qilindi > mos. Taklif maydonlari
- * kelmasa (`partialCount`, `lateCount`) — API holati: qisman qatorlar «Farq bor» ichida.
+ * Kun holati (dizayn tartibi): kechikkan > farq bor > qisman > kutilmoqda > hal qilindi > mos (`lateCount`,
+ * `partialCount` — DTO dan; ular 0 bo'lsa API holati).
  */
 export function dayChip(entry: DayEntry): DayChip {
   if (entry.kind === 'awaiting') return entry.data.missed ? 'missed' : 'awaiting';
@@ -89,8 +88,7 @@ function dayState(day: RemittanceDay): Exclude<DayChip, 'late' | 'awaiting' | 'm
  * === lateCount`. Shunda «Qisman» va «Kutilmoqda» tablari yashiriladi (dizayn holatlar №5); aks holda — ko'rinadi.
  */
 export function lateCoversOpen(day: RemittanceDay): boolean {
-  const late = day.lateCount ?? 0;
-  return late > 0 && (day.partialCount ?? 0) + day.pendingCount === late;
+  return day.lateCount > 0 && day.partialCount + day.pendingCount === day.lateCount;
 }
 
 /**
@@ -113,17 +111,7 @@ export function panelKind(entry: DayEntry): DayChip {
 
 /** Aralash kunda kechikkan ogohlantirishi ham chiqadimi. */
 export function lateWarning(entry: DayEntry): boolean {
-  return entry.kind === 'remittance' && (entry.data.lateCount ?? 0) > 0 && !allOpenLate(entry.data);
-}
-
-/** O'tkazmaga kirmagan posilkalar (BE-25): soni, Σ COD, Σ Elchi tarifi (null — fakt yo'q), Σ kutilgan o'tkazma. */
-export function notIncludedOf(day: BoardDay): { count: number; collected: number | null; elchiFee: number | null; expected: number } {
-  return {
-    count: day.notIncludedCount ?? 0,
-    collected: day.notIncludedCollected === undefined ? 0 : day.notIncludedCollected,
-    elchiFee: day.notIncludedElchiFee === undefined ? 0 : day.notIncludedElchiFee,
-    expected: day.notIncludedExpected ?? 0,
-  };
+  return entry.kind === 'remittance' && entry.data.lateCount > 0 && !allOpenLate(entry.data);
 }
 
 /** «Kun jami» qatori: Yig'ilgan, Elchi haqi, Rad to'lovi, O'tkazma (null — «—»). */
@@ -145,15 +133,16 @@ export interface DayTotals {
  * «Kun jami» (TC3, BE-25): har qator o'zi yig'iladi (Yig'ilgan − Elchi haqi − Rad to'lovi = O'tkazma), Farq — Elchi
  * hisobi minus o'tkazmadagi tizim hisobi. O'tkazmaga kirmaganlar farq emas: ular alohida qatorda.
  */
-export function dayTotals(day: BoardDay): DayTotals {
-  const extra = notIncludedOf(day);
-  const system: TotalsCells = [day.systemCollected ?? null, day.systemElchiFee ?? null, day.systemRefusalFee ?? null, day.systemTotal - extra.expected];
+export function dayTotals(day: RemittanceDay): DayTotals {
+  // O'tkazmaga kirmaganlar (`notIncluded*`): soni, Σ COD, Σ Elchi tarifi (null — fakt yo'q), Σ kutilgan o'tkazma.
+  const count = day.notIncludedCount;
+  const system: TotalsCells = [day.systemCollected, day.systemElchiFee, day.systemRefusalFee, day.systemTotal - day.notIncludedExpected];
   const elchi: TotalsCells = [day.collected, day.elchiFee, day.refusalFee, day.elchiTotal];
   const minus = (a: number | null, b: number | null) => (a === null || b === null ? null : a - b);
-  const pendingInTransfer = (day.partialCount ?? 0) > 0 || day.pendingCount - extra.count > 0;
+  const pendingInTransfer = day.partialCount > 0 || day.pendingCount - count > 0;
   return {
     system,
-    notIncluded: extra.count > 0 ? { count: extra.count, cells: [extra.collected, extra.elchiFee, 0, extra.expected] } : null,
+    notIncluded: count > 0 ? { count, cells: [day.notIncludedCollected, day.notIncludedElchiFee, 0, day.notIncludedExpected] } : null,
     elchi,
     diff: [minus(elchi[0], system[0]), minus(elchi[1], system[1]), minus(elchi[2], system[2]), minus(elchi[3], system[3])],
     transferPending: pendingInTransfer && day.diffCount === 0,
@@ -195,7 +184,7 @@ export function minusFormula(a: number, b: number): string {
 
 export type ItemSverka = 'diff' | 'partial' | 'pending' | 'late' | 'resolved' | 'matched';
 
-/** Posilka qatori holati: kechikkan (taklif `lateDays`), qisman (`matchState=PARTIAL`), farq, kutilmoqda, hal qilindi, mos. */
+/** Posilka qatori holati: kechikkan (`lateDays`), qisman (`matchState=PARTIAL`), farq, kutilmoqda, hal qilindi, mos. */
 export function itemSverka(item: RemittanceItem): ItemSverka {
   if ((item.lateDays ?? 0) > 0) return 'late';
   if (item.state === 'RESOLVED') return 'resolved';
@@ -239,14 +228,14 @@ export function itemLeft(item: RemittanceItem): number {
   return Math.max(0, (item.expectedAmount ?? 0) - (item.marketPaidAmount ?? 0));
 }
 
-/** Elchi haqi tizimdagidan farq qiladimi (taklif `systemElchiFee`). */
+/** Elchi haqi tizimdagidan farq qiladimi (`systemElchiFee`; fakt yo'q — `null`). */
 export const feeDiffers = (item: RemittanceItem) =>
   item.systemElchiFee !== undefined && item.systemElchiFee !== null && item.elchiFee !== null && item.elchiFee !== item.systemElchiFee;
 
 export type PanelReason = 'fee' | 'less' | 'more';
 
 /**
- * Sarlavha sababi: farq to'liq Elchi haqidan bo'lsa — «ortiqcha haq ushlagan» (taklif `systemElchiFee`), aks holda
+ * Sarlavha sababi: farq to'liq Elchi haqidan bo'lsa — «ortiqcha haq ushlagan» (`systemElchiFee`), aks holda
  * o'tkazma kam yoki ko'p.
  */
 export function panelReason(day: RemittanceDay): PanelReason {
@@ -269,7 +258,7 @@ export function nextItemsPage(pages: ReadonlyArray<{ items: readonly unknown[]; 
   return loaded < last.total ? pages.length + 1 : undefined;
 }
 
-/** Kunning ishlatilgan o'tkazma vaqti: taklif `transferAt`, bo'lmasa posilkalarning eng kech `receivedAt` i. */
+/** Kunning ishlatilgan o'tkazma vaqti: `transferAt`, `null` bo'lsa posilkalarning eng kech `receivedAt` i. */
 export function transferTime(day: RemittanceDay, items: readonly RemittanceItem[]): string | null {
   if (day.transferAt) return day.transferAt;
   return latest(items.map((item) => item.receivedAt));
@@ -359,7 +348,7 @@ export function kilograms(grams: number): string {
   return Number.isInteger(kg) ? String(kg) : kg.toFixed(1);
 }
 
-/** Kim yopgani: taklif `byName` → «Gulnora S.», o'zi → o'z ismi, aks holda `null` («Xodim #ID»). */
+/** Kim yopgani: `byName` (backend bersa) → «Gulnora S.», o'zi → o'z ismi, aks holda `null` («Xodim #ID»). */
 export function resolverName(resolution: { by: string; byName?: string | null }, me: { id: string; name: string } | null | undefined): string | null {
   return resolution.byName ?? (me && me.id === resolution.by ? me.name : null);
 }

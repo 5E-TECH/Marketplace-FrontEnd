@@ -2,6 +2,7 @@ import { http, type HttpHandler } from 'msw';
 import { db } from '../db';
 import type { MockInboundWholesaler, MockShipment } from '../fixtures/inbound';
 import { mockCardExtras, type MockCardExtras, type MockCardPerson } from '../fixtures/wholesalerShipmentCard';
+import type { components } from '../../generated/api-types';
 import { API, fail, ok } from '../utils';
 import { guard } from './wholesalerCabinet';
 
@@ -10,13 +11,9 @@ import { guard } from './wholesalerCabinet';
  * `wholesalerCabinetHandlers` dan oldin ro'yxatga olingan: `GET /wholesaler/shipments/:id` ga «Jo'natdim» vaqti, akt
  * vaqti, brak qaytarish va e'tiroz qo'shiladi; «Jo'natdim» vaqti yozib olinadi va so'rov asosiy handlerga o'tadi.
  */
-interface MockDispute {
-  id: string;
-  text: string;
-  createdAt: string;
-  attachments: { name: string }[];
-  answer: { text: string; author: MockCardPerson; at: string; attachments: { name: string }[]; actChanged: boolean } | null;
-}
+/** E'tiroz — backend `ShipmentDisputeDto` shaklida (ilova: id, nom, tur, hajm; javob muallifi `{ id, name, role }`). */
+type MockDispute = components['schemas']['ShipmentDisputeDto'];
+type MockAttachment = components['schemas']['InboundDisputeAttachmentDto'];
 
 interface CardState {
   inTransitAt?: string;
@@ -64,7 +61,9 @@ export function mockShipmentTimes(shipment: MockShipment): { inTransitAt: string
 
 const MAX_TEXT = 1000;
 const MAX_FILES = 5;
-const FILE_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
+const FILE_TYPES: readonly MockAttachment['contentType'][] = ['image/jpeg', 'image/png', 'application/pdf'];
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const isFileType = (type: string): type is MockAttachment['contentType'] => (FILE_TYPES as readonly string[]).includes(type);
 
 async function readDisputeBody(request: Request): Promise<{ text: string; files: { name: string; type: string; size: number }[] }> {
   if ((request.headers.get('content-type') ?? '').includes('multipart/form-data')) {
@@ -96,9 +95,12 @@ export const wholesalerShipmentCardHandlers: HttpHandler[] = [
     return shipment ? ok(cardView(shipment)) : fail(404, 'NOT_FOUND', 'Postavka topilmadi');
   }),
 
-  // Taklif: qabul aktiga e'tiroz — bitta akt, bitta e'tiroz; javobni admin beradi (shu kartada ko'rinadi).
+  // Qabul aktiga e'tiroz (BE-25, FE-23 §6.5) — bitta akt, bitta e'tiroz; javobni admin beradi (shu kartada ko'rinadi).
+  // Backend tartibi: postavka 404 → akt 409 → takror 409 → matn 400 details[text] → fayllar (soni details[files],
+  // bo'sh FILE_REQUIRED, 10 MB dan katta FILE_TOO_LARGE, boshqa tur FILE_TYPE_INVALID).
+  // Akt tuzilganidan 14 kun o'tgach backend 409 beradi (`disputeUntil`) — mock bu muddatni tekshirmaydi.
   http.post(`${API}/wholesaler/shipments/:id/disputes`, async ({ request, cookies, params }) => {
-    const { denied, wholesaler } = guard(request, cookies);
+    const { denied, wholesaler, user } = guard(request, cookies);
     if (denied) return denied;
     const shipment = ownShipment(wholesaler, params.id);
     if (!shipment) return fail(404, 'NOT_FOUND', 'Postavka topilmadi');
@@ -109,10 +111,22 @@ export const wholesalerShipmentCardHandlers: HttpHandler[] = [
     if (!text || text.length > MAX_TEXT) {
       return fail(400, 'VALIDATION_ERROR', `E’tiroz matni 1…${MAX_TEXT} belgi`, undefined, { details: [{ field: 'text', message: 'E’tiroz matnini yozing' }] });
     }
-    if (files.length > MAX_FILES || files.some((file) => !FILE_TYPES.includes(file.type) || file.size > 10 * 1024 * 1024)) {
-      return fail(400, 'VALIDATION_ERROR', 'Ko‘pi bilan 5 ta JPG, PNG yoki PDF, har biri 10 MB gacha');
+    if (files.length > MAX_FILES) {
+      return fail(400, 'VALIDATION_ERROR', `Ko‘pi bilan ${MAX_FILES} ta fayl`, undefined, { details: [{ field: 'files', message: `Ko‘pi bilan ${MAX_FILES} ta fayl` }] });
     }
-    state.dispute = { id: `E-${shipment.id}`, text, createdAt: new Date().toISOString(), attachments: files.map((file) => ({ name: file.name })), answer: null };
+    const empty = files.find((file) => file.size === 0);
+    if (empty) return fail(400, 'FILE_REQUIRED', `Fayl bo‘sh: ${empty.name}`);
+    const large = files.find((file) => file.size > MAX_FILE_SIZE);
+    if (large) return fail(400, 'FILE_TOO_LARGE', `Fayl 10 MB dan katta: ${large.name}`);
+    const foreign = files.find((file) => !isFileType(file.type));
+    if (foreign) return fail(400, 'FILE_TYPE_INVALID', `Faqat JPG, PNG yoki PDF: ${foreign.name}`);
+    const attachments = files.map((file, index): MockAttachment => ({
+      id: `${shipment.id}${String(index + 1).padStart(2, '0')}`, name: file.name, contentType: isFileType(file.type) ? file.type : 'application/pdf', size: file.size,
+    }));
+    state.dispute = {
+      id: `E-${shipment.id}`, number: `ET-${shipment.id.padStart(4, '0')}`, status: 'OPEN', text, createdAt: new Date().toISOString(),
+      createdBy: user.id, createdByName: wholesaler.name, attachments, answer: null,
+    };
     return ok(state.dispute, 201);
   }),
 ];
@@ -133,11 +147,12 @@ export function answerMockDispute(shipmentId: string, text: string, attachments 
   const shipment = db.inbound.shipments.find((item) => item.id === shipmentId);
   const dispute = shipment ? states.get(shipment)?.dispute : undefined;
   if (!dispute) return false;
+  dispute.status = 'ANSWERED';
   dispute.answer = {
     text,
     author: { id: 'U-0007', name: 'Nodira Karimova', role: 'ADMIN' },
     at: new Date().toISOString(),
-    attachments: Array.from({ length: attachments }, (_, index) => ({ name: `rasm-${index + 1}.jpg` })),
+    attachments: Array.from({ length: attachments }, (_, index): MockAttachment => ({ id: `A-${index + 1}`, name: `rasm-${index + 1}.jpg`, contentType: 'image/jpeg', size: 120_000 })),
     actChanged: false,
   };
   return true;

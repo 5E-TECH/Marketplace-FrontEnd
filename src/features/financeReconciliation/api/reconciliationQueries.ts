@@ -85,7 +85,7 @@ export function useDayProblemsQuery(day: string, state: ItemFilter, enabled: boo
   return useQuery({ queryKey: reconKeys.items(query), queryFn: ({ signal }) => getReconciliationItems(query, signal), enabled });
 }
 
-/** Taklif §3 — 404 bo'lsa `null` (kutilayotgan kun chiqmaydi), qayta urinilmaydi. */
+/** Kutilayotgan kunlar — 404 bo'lsa `null` (kutilayotgan kun chiqmaydi), qayta urinilmaydi. */
 export function useAwaitingDaysQuery(range: Range) {
   return useQuery({ queryKey: reconKeys.awaitingDays(range), queryFn: ({ signal }) => getAwaitingDays(range, signal), retry: false, placeholderData: keepPreviousData, refetchInterval: 5 * 60_000 });
 }
@@ -94,7 +94,7 @@ export function useAwaitingItemsQuery(query: Omit<RemittanceItemQuery, 'state'>,
   return useQuery({ queryKey: reconKeys.awaitingItems(query), queryFn: ({ signal }) => getAwaitingItems(query, signal), enabled, placeholderData: keepPreviousData });
 }
 
-/** Taklif §4 — «Kechikkan: N posilka». */
+/** Kechikkanlar jami — «Kechikkan: N posilka». */
 export function useLateSummaryQuery() {
   return useQuery({ queryKey: reconKeys.late, queryFn: ({ signal }) => getLateSummary(signal), retry: false, refetchInterval: 5 * 60_000 });
 }

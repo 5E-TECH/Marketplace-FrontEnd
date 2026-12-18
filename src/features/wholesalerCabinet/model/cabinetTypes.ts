@@ -9,35 +9,13 @@ type Schemas = components['schemas'];
  * narx hisobi, postavkalar, yopiq hujjatlar. Ixtiyoriy maydonlar — taklif (docs/api-taklif/fe-23-optovik-kabineti.md),
  * kelmasa UI zaxira qiymat ko'rsatadi. Alohida faylda: mock (`src/mocks`) ham ishlatadi.
  */
-export type WholesalerProfile = Schemas['WholesalerProfileDto'] & CabinetProfileExtras;
+/**
+ * `GET /wholesaler/profile` — `WholesalerProfileDto` (backend dev be908a7): rahbar, kabinet (`invitedAt` — o'zi
+ * ro'yxatdan o'tganda `null`), holat sababi, hujjat so'rovi, ochiq rekvizit va bank so'rovlari DTO ning o'zida.
+ */
+export type WholesalerProfile = Schemas['WholesalerProfileDto'];
 export type WholesalerStatus = Schemas['WholesalerProfileDto']['status'];
 export type WholesalerLegalType = Schemas['WholesalerProfileDto']['legalType'];
-
-/** Taklif §1: admin kartasidagi maydonlar kabinetda ham (rahbar, kabinet, so'nggi faollik, hujjat so'rovi). */
-export interface CabinetProfileExtras {
-  directorName?: string | null;
-  /** Kabinet: admin taklif yuborgan va optovik birinchi kirgan vaqt. */
-  cabinet?: { phone: string; invitedAt: string; openedAt: string | null; lastActiveAt: string | null } | null;
-  /** «Hujjat so'raldi» (PENDING + admin izohi) — taklif §2. */
-  documentRequest?: { note: string; at: string } | null;
-  /** To'xtatilgan: sabab, kim, qachon (fe-25 §1). */
-  statusChangedAt?: string | null;
-  statusChangedBy?: string | null;
-  suspendReason?: string | null;
-  /** Bank rekviziti o'zgarishi so'rovi — taklif §10 (admin tomoni fe-25 §8). */
-  bankChangeRequest?: CabinetBankChange | null;
-}
-
-export interface CabinetBankChange {
-  id: string;
-  bankName: string;
-  bankMfo: string;
-  bankAccount: string;
-  fileName: string | null;
-  requestedAt: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
-  note?: string | null;
-}
 
 export type CompleteProfileInput = Schemas['CompleteWholesalerProfileDto'];
 /** Rekvizitlar (OPT-1) — ro'yxat va qayta yuborishda bir xil; shartnoma va rozilik versiyalarisiz. */
@@ -67,8 +45,8 @@ export interface SettlementPending {
 }
 
 export type DocumentKind = Schemas['WholesalerDocumentDto']['kind'];
-/** `reviewedAt` — taklif (FE-23 §2): admin hujjatni ko'rgan vaqt; backend bermasa «Admin ko'rgan» chiqmaydi. */
-export type CabinetDocument = Schemas['WholesalerDocumentDto'] & { reviewedAt?: string | null };
+/** Yopiq hujjat; `reviewedAt` — admin hujjatni ko'rgan vaqt (`null` — hali ko'rmagan, «Admin ko'rgan» chiqmaydi). */
+export type CabinetDocument = Schemas['WholesalerDocumentDto'];
 export type SignedLink = Schemas['SignedLinkDto'];
 export type UploadPolicy = Schemas['PrivateUploadPolicyResultDto'];
 export type UploadedProductImage = Schemas['ProductMediaDto'];
@@ -160,7 +138,7 @@ export type CabinetGate =
   | { kind: 'sign'; profile: WholesalerProfile }
   | { kind: 'open'; profile: WholesalerProfile };
 
-// ── Taklif §7–§8 (optovik-mahsulot-karta, optovik-qoldiq): backendda yo'q — 404 bo'lsa blok qisqa ko'rinishda ──
+// ── §7–§8 (optovik-mahsulot-karta, optovik-qoldiq): BE-25 (`WholesalerProductSalesDto`, `…ReturnsDto`, `…StockLotDto`) ──
 
 /** `GET /wholesaler/products/{id}/sales?from&to`: shu mahsulot bo'yicha davr statistikasi (buyurtma = tasdiqlangan lid). */
 export interface ProductSales {

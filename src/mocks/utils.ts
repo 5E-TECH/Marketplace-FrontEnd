@@ -33,6 +33,23 @@ export function seeded(key: string, min: number, max: number): number {
   return min + (Math.abs(hash) % (max - min + 1));
 }
 
+/**
+ * Davr tekshiruvi (backend `wholesalerSalesPeriod`): `from`, `to` — haqiqiy YYYY-MM-DD sana, `from ≤ to`, ko'pi bilan
+ * `maxDays` kun (ikkalasi ham kiradi); aks holda 400 `details[field]`. Xato bo'lmasa — null.
+ */
+export function periodError(from: string | null, to: string | null, maxDays: number): Response | null {
+  const problem = (field: string, message: string) => fail(400, 'VALIDATION_ERROR', message, undefined, { details: [{ field, message }] });
+  const valid = (value: string | null) => {
+    const time = value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? Date.parse(`${value}T00:00:00Z`) : NaN;
+    return Number.isFinite(time) && new Date(time).toISOString().startsWith(String(value));
+  };
+  if (!valid(from)) return problem('from', 'from — YYYY-MM-DD sana bo‘lishi kerak');
+  if (!valid(to)) return problem('to', 'to — YYYY-MM-DD sana bo‘lishi kerak');
+  if (String(from) > String(to)) return problem('from', 'from to dan keyin bo‘lmasin');
+  const days = (Date.parse(`${String(to)}T00:00:00Z`) - Date.parse(`${String(from)}T00:00:00Z`)) / 86_400_000 + 1;
+  return days > maxDays ? problem('to', `Davr ${maxDays} kundan oshmasin`) : null;
+}
+
 export function pageOf<T>(items: readonly T[], url: URL, defaultLimit = 20) {
   const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
   const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || defaultLimit));

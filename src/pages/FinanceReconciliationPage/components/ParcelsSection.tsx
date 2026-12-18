@@ -47,13 +47,13 @@ interface ParcelsSectionProps {
   canAct: boolean;
   me: { id: string; name: string } | undefined;
   tariff: TariffNote | null | undefined;
-  /** Sahifadagi posilkalar — kun paneli o'tkazma vaqtini shulardan oladi (taklif `transferAt` kelmasa). */
+  /** Sahifadagi posilkalar — kun paneli o'tkazma vaqtini shulardan oladi (kun `transferAt` i `null` bo'lsa). */
   onItems: (items: RemittanceItem[]) => void;
 }
 
 /**
  * «Posilkalar» (moliya-sverka №3, TC1–TC2): holat tablari, qidiruv, jadval (telefonda kartalar), farq qatori qizil;
- * qator bosilsa «Nima farq qildi» va izoh formasi ochiladi. Kutilayotgan kunda — tizim kutgan summalar (taklif §3).
+ * qator bosilsa «Nima farq qildi» va izoh formasi ochiladi. Kutilayotgan kunda — tizim kutgan summalar (`/awaiting/items`).
  */
 export function ParcelsSection({ entry, phone, canAct, me, tariff, onItems }: ParcelsSectionProps) {
   const { t } = useTranslation();

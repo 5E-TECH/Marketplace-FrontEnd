@@ -17,7 +17,7 @@ import {
   waitingFormula,
   type TotalsCells,
 } from '../../../features/financeReconciliation/lib/reconView';
-import type { BoardDay, CodDailyCheck, DayEntry, RemittanceItem, TariffNote } from '../../../features/financeReconciliation/model/reconciliationTypes';
+import type { CodDailyCheck, DayEntry, RemittanceDay, RemittanceItem, TariffNote } from '../../../features/financeReconciliation/model/reconciliationTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { tashkentClock, tashkentDateTime } from '../../../shared/lib/tashkentTime';
 import styles from '../FinanceReconciliationPage.module.css';
@@ -33,7 +33,7 @@ interface DayPanelProps {
   cod: CodDailyCheck | null | undefined;
   /** Qutidagi buyurtmalar: farqli (yoki hal qilingan, qisman, kutilmoqda) posilkalar. */
   problems: readonly RemittanceItem[];
-  /** Joriy sahifadagi posilkalar — o'tkazma vaqti taklifi kelmasa shulardan. */
+  /** Joriy sahifadagi posilkalar — kun `transferAt` i `null` bo'lsa o'tkazma vaqti shulardan. */
   pageItems: readonly RemittanceItem[];
   /** Kechikkan posilkalarning eng kattasi (kun). */
   lateDays: number | null;
@@ -200,7 +200,7 @@ export function DayPanel({ entry, phone, tariff, cod, problems, pageItems, lateD
 }
 
 /** Kechikkan ogohlantirishi (holatlar №5): «N posilka puli K kundan beri kelmagan — summa» va keyingi qadam. */
-function LateNote({ day, lateDays }: { day: BoardDay; lateDays: number | null }) {
+function LateNote({ day, lateDays }: { day: RemittanceDay; lateDays: number | null }) {
   const { t } = useTranslation();
   return (
     <div className={styles.note} data-tone="danger" role="alert">
@@ -306,7 +306,7 @@ function DayTotals({ entry, phone, transferAt }: { entry: DayEntry; phone: boole
   );
 }
 
-function remittanceRows(day: BoardDay, transferAt: string | null, t: ReturnType<typeof useTranslation>['t']): TotalRow[] {
+function remittanceRows(day: RemittanceDay, transferAt: string | null, t: ReturnType<typeof useTranslation>['t']): TotalRow[] {
   const totals = dayTotals(day);
   const transferDiff = totals.diff[3];
   // O'tkazma farqi faqat kutilayotgan qismdan bo'lsa (qisman, ochiq farq yo'q) — qizil emas, «kutilmoqda».

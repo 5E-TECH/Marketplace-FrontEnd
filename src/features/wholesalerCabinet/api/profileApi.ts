@@ -6,9 +6,9 @@ import { readBankChange, readRequisitesChange } from '../model/profileModel';
 import type { BankChangeInput, BankChangeView, CodeChallenge, RequisitesChangeInput, RequisitesChangeView } from '../model/profileTypes';
 
 /**
- * Optovik profili — taklif endpointlari (BE-30 da yo'q; docs/api-taklif/fe-23-optovik-kabineti.md): rekvizit va bank
- * o'zgarishi so'rovi (admin tasdiqlaydi), kirish raqamini almashtirish. Backend bilmasa 404 — sahifa «admin orqali»
- * deb tushuntiradi, eski ma'lumot o'zgarmaydi.
+ * Optovik profili — BE-25 endpointlari (FE-23 §10): rekvizit va bank o'zgarishi so'rovi (admin tasdiqlaydi), kirish
+ * raqamini almashtirish. Kabinetdan rekvizit so'rovi backend sozlamasida o'chiq bo'lsa 501 (eski backendda 404/405) —
+ * sahifa «admin orqali» deb tushuntiradi, eski ma'lumot o'zgarmaydi.
  */
 const CHALLENGE_KEYS = ['requestId', 'sentTo', 'expiresAt'] as const;
 const path = (id: string) => encodeURIComponent(id);

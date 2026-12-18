@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AwaitingDay, BoardDay, ElchiCheckItem, RemittanceDay, RemittanceItem } from '../model/reconciliationTypes';
+import type { AwaitingDay, ElchiCheckItem, RemittanceDay, RemittanceItem } from '../model/reconciliationTypes';
 import {
   allOpenLate,
   dayChip,
@@ -43,12 +43,14 @@ const NBSP = '\u00a0';
 const day = (patch: Partial<RemittanceDay> = {}): RemittanceDay => ({
   day: '2027-01-13', state: 'MATCHED', orders: 16, diffCount: 0, resolvedCount: 0, matchedCount: 16, pendingCount: 0,
   collected: 3_303_000, elchiFee: 504_000, refusalFee: 80_000, elchiTotal: 2_719_000, systemTotal: 2_719_000, openDiff: 0,
+  transferAt: null, systemCollected: null, systemElchiFee: null, systemRefusalFee: 80_000, notIncludedCount: 0, notIncludedCollected: null,
+  notIncludedElchiFee: null, notIncludedExpected: 0, partialCount: 0, partialRemaining: 0, lateCount: 0, lateAmount: 0, releasedCount: 0,
   ...patch,
 });
 
 const awaitingDay = (patch: Partial<AwaitingDay> = {}): AwaitingDay => ({
   day: '2027-01-14', finishedOn: '2027-01-13', orders: 11, delivered: 8, refused: 3,
-  collected: 2_279_000, elchiFee: 320_000, refusalFee: 60_000, expectedTotal: 1_899_000, missed: false,
+  collected: 2_279_000, elchiFee: 320_000, refusalFee: 60_000, expectedTotal: 1_899_000, missed: false, lateCount: 0, lateAmount: 0,
   ...patch,
 });
 
@@ -56,11 +58,13 @@ const item = (patch: Partial<RemittanceItem> = {}): RemittanceItem => ({
   id: '1', orderId: '1049', orderNumber: 'L-1049', shipmentId: 'E-1049', elchiStatus: 'paid', kind: 'DELIVERED',
   collectedFromCustomer: 292_000, elchiFee: 40_000, marketPaidAmount: 252_000, refusalFee: null, expectedAmount: 252_000,
   diff: 0, matchState: 'MATCHED', state: 'MATCHED', receivedAt: '2027-01-13T11:05:00.000Z', resolution: null,
+  productName: null, deliveryMode: null, finishedAt: null, systemCollected: null, systemElchiFee: null, systemRefusalFee: null,
+  weightGrams: null, lateDays: null,
   ...patch,
 });
 
 const checkItem = (patch: Partial<ElchiCheckItem> = {}): ElchiCheckItem => ({
-  id: '9', runId: '41', orderId: '1081', orderNumber: 'L-1081', shipmentId: 'E-59081', state: 'DIFF', reasons: [],
+  id: '9', runId: '41', orderId: '1081', orderNumber: 'L-1081', shipmentId: 'E-59081', productName: null, state: 'DIFF', reasons: [],
   orderStatus: 'DELIVERED', elchiStatus: 'sold', codAmount: 210_000, elchiCollected: null, elchiFee: null, elchiMarketPaid: null,
   elchiExtraCost: null, recordedCollected: null, recordedFee: null, recordedMarketPaid: null, recordedRefusalFee: null,
   error: null, resolution: null, checkedAt: '2027-01-14T05:00:00.000Z',
@@ -117,6 +121,17 @@ describe('kunlar ustuni', () => {
     expect(transferTime(day({ transferAt: '2027-01-13T11:05:00.000Z' }), [])).toBe('2027-01-13T11:05:00.000Z');
     expect(transferTime(day(), [item({ receivedAt: '2027-01-13T09:00:00.000Z' }), item({ receivedAt: '2027-01-13T11:20:00.000Z' })])).toBe('2027-01-13T11:20:00.000Z');
     expect(transferTime(day(), [])).toBeNull();
+  });
+
+  it('QA 12-16: o‘tkazmaga kirmagan posilka — `receivedAt`, `elchiStatus` null bo‘lsa vaqt va holat bo‘sh («—»), yiqilmaydi', () => {
+    const awaiting = item({
+      id: 'awaiting-1110', elchiStatus: null, receivedAt: null, marketPaidAmount: null, diff: null, matchState: 'PENDING', state: 'PENDING',
+    });
+    expect(transferTime(day(), [awaiting])).toBeNull();
+    expect(transferTime(day(), [awaiting, item({ receivedAt: '2027-01-13T11:20:00.000Z' })])).toBe('2027-01-13T11:20:00.000Z');
+    expect(elchiStatusKey(awaiting.elchiStatus)).toBeNull();
+    expect(itemTransfer(awaiting)).toBeNull();
+    expect(itemSverka(awaiting)).toBe('pending');
   });
 });
 
@@ -210,15 +225,15 @@ describe('tarif izohi', () => {
  * QA 12-16 (BE-25 14-tur): aralash kun — o'tkazmaga kirmagan posilka (a), MISMATCH (b), kechikkan qisman (c).
  * Raqamlar mock `mixed` ssenariysi (src/mocks/fixtures/financeReconciliation.ts → mixedDay) bilan bir xil.
  */
-const mixed = (patch: Partial<BoardDay> = {}): BoardDay => ({
-  day: '2027-01-13', state: 'DIFF', orders: 7, diffCount: 1, resolvedCount: 0, matchedCount: 4, pendingCount: 1,
+const mixed = (patch: Partial<RemittanceDay> = {}): RemittanceDay => ({
+  day: '2027-01-13', state: 'DIFF', transferAt: '2027-01-13T11:10:00.000Z', orders: 7, diffCount: 1, resolvedCount: 0, matchedCount: 4, pendingCount: 1,
   collected: 1_316_000, elchiFee: 224_000, refusalFee: 20_000, elchiTotal: 992_000, systemTotal: 1_328_000, openDiff: -4_000,
   systemCollected: 1_316_000, systemElchiFee: 220_000, systemRefusalFee: 20_000,
   notIncludedCount: 1, notIncludedCollected: 292_000, notIncludedElchiFee: 40_000, notIncludedExpected: 252_000,
   partialCount: 1, partialRemaining: 332_000, lateCount: 1, lateAmount: 80_000, releasedCount: 3,
   ...patch,
 });
-const entryOf = (data: BoardDay) => ({ kind: 'remittance' as const, day: data.day, data });
+const entryOf = (data: RemittanceDay) => ({ kind: 'remittance' as const, day: data.day, data });
 const adds = (cells: ReadonlyArray<number | null>) => (cells[0] ?? 0) - (cells[1] ?? 0) - (cells[2] ?? 0) === cells[3];
 
 describe('QA 12-16: aralash kun (kechikkan + farq yoki kechikmagan posilka)', () => {
@@ -293,10 +308,10 @@ describe('QA 12-16: «Kun jami» (TC3) — o‘tkazmaga kirmaganlar alohida', ()
     expect(totals.transferPending).toBe(false);
   });
 
-  it('kirmaganlar maydonlari kelmasa — qator yo‘q, tizim O‘tkazma = systemTotal; fakt yo‘q — «—»', () => {
-    const old: BoardDay = { ...mixed(), notIncludedCount: undefined, notIncludedCollected: undefined, notIncludedElchiFee: undefined, notIncludedExpected: undefined };
-    expect(dayTotals(old).notIncluded).toBeNull();
-    expect(dayTotals(old).system[3]).toBe(1_328_000);
+  it('kirmagan posilka yo‘q (notIncludedCount 0) — qator yo‘q, tizim O‘tkazma = systemTotal; fakt yo‘q — «—»', () => {
+    const none = mixed({ pendingCount: 0, notIncludedCount: 0, notIncludedCollected: 0, notIncludedElchiFee: 0, notIncludedExpected: 0, systemTotal: 1_076_000 });
+    expect(dayTotals(none).notIncluded).toBeNull();
+    expect(dayTotals(none).system[3]).toBe(1_076_000);
     const noFact = dayTotals(mixed({ systemCollected: null, notIncludedCollected: null }));
     expect(noFact.system[0]).toBeNull();
     expect(noFact.diff[0]).toBeNull();

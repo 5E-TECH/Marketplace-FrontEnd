@@ -11,6 +11,7 @@ import {
   type ReconScenario,
 } from '../fixtures/financeReconciliation';
 import { samplePdf } from '../samplePdf';
+import type { components } from '../../generated/api-types';
 import { addDays, API, fail, ok, pageOf, tashkentDate } from '../utils';
 import { currentMockUser } from './auth';
 
@@ -18,11 +19,12 @@ import { currentMockUser } from './auth';
  * Elchi sverkasi (FE-19): BE-46 qoidalari — kunlar (faqat o'tkazma kelgan, yangisi birinchi, davr ≤ 366 kun),
  * posilkalar (farqlilari tepada, keyin id kamayishi), farqni izoh bilan yopish (3–1000 belgi; 409 — farq yo'q yoki
  * yopilgan), Elchi bilan tekshiruv (oxirgi; ro'yxat — oxirgi TUGAGAN tekshiruvdan; ishlayotganda 409).
- * BE-25 (14-tur): kun va qatordagi qo'shimcha maydonlar, `state=PARTIAL|LATE`, kutilayotgan kunlar, kechikkanlar, kun
- * eksporti. Kun tarkibi backend kabi: o'tkazmaga kirmagan yetkazilgan posilka kunga `awaiting-<id>` qatori bo'lib
- * qo'shiladi (Elchi ustunlari null); `system*` — faqat o'tkazmadagi posilkalar, `notIncluded*` — kirmaganlar,
- * `systemTotal` — ikkalasi; `diffCount`/`openDiff` — faqat ochiq MISMATCH. `page`/`limit` — backend DTO kabi
- * (`limit` 1–100, aks holda 400).
+ * BE-25 (14-tur, backend be908a7; avval docs/api-taklif/fe-19-moliya-sverka.md): kun va qatordagi qo'shimcha
+ * maydonlar, `state=PARTIAL|LATE`, kutilayotgan kunlar, kechikkanlar, kun eksporti. Kun tarkibi backend kabi: o'tkazmaga
+ * kirmagan yetkazilgan posilka kunga `awaiting-<id>` qatori bo'lib qo'shiladi (Elchi ustunlari null); `system*` — faqat
+ * o'tkazmadagi posilkalar, `notIncluded*` — kirmaganlar, `systemTotal` — ikkalasi; `diffCount`/`openDiff` — faqat ochiq
+ * MISMATCH (qisman — `partialCount`). `page`/`limit`/`search` — backend DTO kabi (`limit` 1–100, `search` ≤ 64; aks
+ * holda 400, jim qisqartirilmaydi).
  *
  * Dizayn holatlari: `mockReconScenario` = `partial` | `late` | `mixed` | `many` | `empty` | `error` | `slow`;
  * `mockElchiCheck` = `running` | `none` | `failed` | `truncated` | `unread` | `clean` | `error`.
@@ -31,6 +33,21 @@ const BASE = `${API}/admin/finance/reconciliation`;
 const VIEW = ['ADMIN', 'FINANCE', 'SUPERADMIN'];
 const ACT = ['FINANCE', 'SUPERADMIN'];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+type Schemas = components['schemas'];
+
+/** Sahifa so'rovi (backend `page ≥ 1`, `1 ≤ limit ≤ 100`, qidiruv ≤ 64) — aks holda 400, jim qisqartirilmaydi. */
+function pageQueryError(url: URL): Response | null {
+  const int = (key: string, max = Infinity) => {
+    const raw = url.searchParams.get(key);
+    if (raw === null) return true;
+    const value = Number(raw);
+    return Number.isInteger(value) && value >= 1 && value <= max;
+  };
+  if (!int('page')) return fail(400, 'VALIDATION_ERROR', 'page 1 dan kichik bo‘lmasin', undefined, { details: [{ field: 'page', message: 'page 1 dan kichik bo‘lmasin' }] });
+  if (!int('limit', 100)) return fail(400, 'VALIDATION_ERROR', 'limit 1…100', undefined, { details: [{ field: 'limit', message: 'limit 1…100' }] });
+  if ((url.searchParams.get('search') ?? '').length > 64) return fail(400, 'VALIDATION_ERROR', 'search 64 belgidan oshmasin', undefined, { details: [{ field: 'search', message: 'search 64 belgidan oshmasin' }] });
+  return null;
+}
 /** «Hozir tekshirish» dan keyin tekshiruv shuncha vaqt «ishlamoqda». */
 const MANUAL_RUN_MS = 2_500;
 
@@ -114,7 +131,7 @@ function itemView(row: MockRemittance) {
     state: stateOf(row),
     receivedAt: elchi ? row.receivedAt || null : null,
     resolution: row.resolution ? { comment: row.resolution.comment, by: row.resolution.by, at: row.resolution.at, byName: row.resolution.byName } : null,
-    // Taklif §2
+    // Backend (be908a7) dagi qo'shimcha maydonlar
     productName: row.productName,
     deliveryMode: row.deliveryMode,
     finishedAt: row.finishedAt,
@@ -123,21 +140,28 @@ function itemView(row: MockRemittance) {
     systemRefusalFee: row.sysRefusal,
     weightGrams: row.weightGrams,
     lateDays: row.lateDays ?? null,
-  };
+  } satisfies Schemas['RemittanceItemDto'];
 }
 
-/** Kutilayotgan kun posilkasi (backend `toAwaitingItem`): `awaiting-<id>`, Elchi ustunlari o'rnida tizim kutgani. */
+/**
+ * Kutilayotgan (o'tkazmaga hali kirmagan) posilka — backend kabi: `id` = `awaiting-<orderId>`, holat `PENDING`, Elchi
+ * ustunlari o'rnida tizim kutgani; `marketPaidAmount`, `diff`, `receivedAt`, `elchiStatus` — null.
+ */
 function awaitingItemView(row: MockRemittance) {
-  const item = itemView({ ...row, notIncluded: true });
   return {
-    ...item,
+    ...itemView(row),
+    id: `awaiting-${row.orderId}`,
+    elchiStatus: null,
     collectedFromCustomer: row.sysCollected,
     elchiFee: row.sysFee,
     refusalFee: row.sysRefusal,
+    marketPaidAmount: null,
+    diff: null,
     matchState: 'PENDING',
-    state: 'PENDING',
+    state: 'PENDING' as const,
+    receivedAt: null,
     resolution: null,
-  };
+  } satisfies Schemas['RemittanceItemDto'];
 }
 
 const sum = (rows: readonly MockRemittance[], pick: (row: MockRemittance) => number | null) => rows.reduce((total, row) => total + (pick(row) ?? 0), 0);
@@ -184,19 +208,7 @@ function dayView(day: string, rows: MockRemittance[]) {
     lateCount: late.length,
     lateAmount: sum(late, remainingOf),
     releasedCount: reported.filter((row) => row.kind === 'DELIVERED' && row.match === 'MATCHED').length,
-  };
-}
-
-/** Backend DTO: `page` ≥ 1, `limit` 1–100 (`@Max(100)`) — aks holda 400 (mock kesib qo'ymaydi). */
-function badPaging(url: URL) {
-  for (const [key, max] of [['page', Number.MAX_SAFE_INTEGER], ['limit', 100]] as const) {
-    const raw = url.searchParams.get(key);
-    if (raw === null) continue;
-    const value = Number(raw);
-    if (!Number.isInteger(value) || value < 1) return fail(400, 'VALIDATION_ERROR', `${key} must not be less than 1`);
-    if (value > max) return fail(400, 'VALIDATION_ERROR', `${key} must not be greater than ${max}`);
-  }
-  return null;
+  } satisfies Schemas['RemittanceDayDto'];
 }
 
 function matchesFilter(row: MockRemittance, state: string | null) {
@@ -241,7 +253,7 @@ function runView(store: MockReconciliation, run: MockCheckRun) {
   };
 }
 
-/** API `ElchiCheckItemDto` + taklif §5 `productName`. Backend kabi: yopilgan farq — `RESOLVED`. */
+/** API `ElchiCheckItemDto` (`productName` bilan). Backend kabi: yopilgan farq — `RESOLVED`. */
 const checkItemView = (item: MockCheckItem, checkedAt: string) => ({
   ...item,
   state: item.state === 'FAILED' ? 'FAILED' : item.resolution ? 'RESOLVED' : 'DIFF',
@@ -280,8 +292,8 @@ export const financeReconciliationHandlers: HttpHandler[] = [
     const search = text(url.searchParams.get('search'));
     if (day !== null && !DAY.test(day)) return fail(400, 'VALIDATION_ERROR', 'day: YYYY-MM-DD');
     if (state && !['DIFF', 'RESOLVED', 'MATCHED', 'PENDING', 'PARTIAL', 'LATE'].includes(state)) return fail(400, 'VALIDATION_ERROR', 'state noto‘g‘ri');
-    const paging = badPaging(url);
-    if (paging) return paging;
+    const pageProblem = pageQueryError(url);
+    if (pageProblem) return pageProblem;
     // Kunsiz — faqat o'tkazma qatorlari; tartib: ochiq farq, o'tkazmaga kirmaganlar, keyin yangisi (backend kabi).
     const rows = storeOf(cookies).remittances
       .filter((row) => (day ? row.day === day : !row.notIncluded) && matchesFilter(row, state) && (!search || sameOrder(search)(row.orderId, [row.shipmentId])))
@@ -396,7 +408,7 @@ export const financeReconciliationHandlers: HttpHandler[] = [
 
   // Moliya sozlamalari (`GET /admin/finance/settings`, rad to'lovi) — FE-14 `platformSettings` handlerida.
 
-  // ── Taklif §3: o'tkazma kutilayotgan kunlar ──
+  // ── O'tkazma kutilayotgan kunlar (backend be908a7) ──
   http.get(`${BASE}/awaiting`, async ({ request, cookies }) => {
     const { denied } = guard(request, cookies);
     if (denied) return denied;
@@ -406,6 +418,7 @@ export const financeReconciliationHandlers: HttpHandler[] = [
     const from = url.searchParams.get('from') ?? '';
     const to = url.searchParams.get('to') ?? '';
     if (!DAY.test(from) || !DAY.test(to) || from > to) return fail(400, 'VALIDATION_ERROR', 'from va to: YYYY-MM-DD, from ≤ to');
+    if ((Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 > 366) return fail(400, 'VALIDATION_ERROR', 'Davr 366 kundan oshmasin');
     return ok(storeOf(cookies).awaiting.filter((entry) => entry.day >= from && entry.day <= to).map((entry) => {
       const delivered = entry.items.filter((row) => row.kind === 'DELIVERED');
       const late = entry.items.filter(isLate);
@@ -422,7 +435,7 @@ export const financeReconciliationHandlers: HttpHandler[] = [
         expectedTotal: sum(entry.items, systemTransfer),
         lateCount: late.length,
         lateAmount: sum(late, remainingOf),
-      };
+      } satisfies Schemas['AwaitingDayDto'];
     }));
   }),
 
@@ -431,29 +444,29 @@ export const financeReconciliationHandlers: HttpHandler[] = [
     if (denied) return denied;
     const url = new URL(request.url);
     const day = url.searchParams.get('day') ?? '';
+    if (!DAY.test(day)) return fail(400, 'VALIDATION_ERROR', 'day: YYYY-MM-DD', undefined, { details: [{ field: 'day', message: 'day: YYYY-MM-DD' }] });
+    const pageProblem = pageQueryError(url);
+    if (pageProblem) return pageProblem;
     const search = text(url.searchParams.get('search'));
-    if (!DAY.test(day)) return fail(400, 'VALIDATION_ERROR', 'day must match /^\\d{4}-\\d{2}-\\d{2}$/ regular expression');
-    const paging = badPaging(url);
-    if (paging) return paging;
     const entry = storeOf(cookies).awaiting.find((item) => item.day === day);
     const rows = (entry?.items ?? [])
       .filter((row) => !search || sameOrder(search)(row.orderId, [row.shipmentId]))
       .sort((a, b) => a.finishedAt.localeCompare(b.finishedAt));
     const page = pageOf(rows.map(awaitingItemView), url, 10);
-    return ok({ ...page, totalPages: Math.ceil(rows.length / page.limit) });
+    return ok({ ...page, totalPages: Math.ceil(rows.length / page.limit) } satisfies Schemas['RemittanceItemPageDto']);
   }),
 
-  // ── Taklif §4: kechikkanlar ──
+  // ── Kechikkanlar (backend be908a7) ──
   http.get(`${BASE}/late`, ({ request, cookies }) => {
     const { denied } = guard(request, cookies);
     if (denied) return denied;
     // Hamma kun: o'tkazma kunlari va kutilayotgan kunlar (backend `/late`).
     const store = storeOf(cookies);
     const late = [...store.remittances, ...store.awaiting.flatMap((entry) => entry.items)].filter(isLate);
-    return ok({ count: late.length, amount: sum(late, remainingOf) });
+    return ok({ count: late.length, amount: sum(late, remainingOf) } satisfies Schemas['LateSummaryDto']);
   }),
 
-  // ── Taklif §6: kun eksporti ──
+  // ── Kun eksporti (backend be908a7) ──
   http.get(`${BASE}/days/:day/export`, ({ request, cookies, params }) => {
     const { denied } = guard(request, cookies);
     if (denied) return denied;
@@ -462,8 +475,12 @@ export const financeReconciliationHandlers: HttpHandler[] = [
     const format = url.searchParams.get('format');
     const parts = (url.searchParams.get('parts') ?? '').split(',').filter(Boolean);
     if (!DAY.test(day) || (format !== 'csv' && format !== 'pdf') || !parts.length) return fail(400, 'VALIDATION_ERROR', 'day, format (csv|pdf) va parts kerak');
-    const rows = storeOf(cookies).remittances.filter((row) => row.day === day);
-    if (!rows.length) return fail(404, 'NOT_FOUND', 'Bu kunda Elchi o‘tkazmasi yo‘q');
+    if (parts.some((part) => !['items', 'totals', 'diffs'].includes(part))) return fail(400, 'VALIDATION_ERROR', 'parts: items, totals, diffs');
+    if (day > tashkentDate()) return fail(400, 'VALIDATION_ERROR', 'Kelajakdagi kun eksport qilinmaydi');
+    // Backend: o'tkazma kuni — kun posilkalari, kutilayotgan kun — kutilayotganlar, ma'lumotsiz kun — bo'sh bo'limlar (404 yo'q).
+    const store = storeOf(cookies);
+    const remitted = store.remittances.filter((row) => row.day === day);
+    const rows = remitted.length ? remitted : store.awaiting.find((entry) => entry.day === day)?.items ?? [];
     const name = `sverka_${day}.${format}`;
     if (format === 'pdf') {
       return new Response(samplePdf([`Kunlik sverka ${day}`, `${rows.length} posilka`]).buffer as ArrayBuffer, {
