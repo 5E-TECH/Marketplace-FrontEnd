@@ -65,7 +65,8 @@ export function buildLeadsCsv(
     );
   }
   if (has('customer')) columns.push({ header: t('sellerStats.csv.customer'), value: (lead) => maskPhone(lead.phoneLast4) });
-  if (has('leadStatus')) columns.push({ header: t('sellerStats.csv.leadStatus'), value: (lead) => t(`sellerHome.lead.${lead.status}` as TranslationKey) });
+  // «Lid holati» — 8 holatdan biri, «Lidlar» bo'limidagi nom bilan (hujjat-statistika-csv F: «Tasdiqlandi», «Dublikat»).
+  if (has('leadStatus')) columns.push({ header: t('sellerStats.csv.leadStatus'), value: (lead) => t(`status.lead.${lead.status}` as TranslationKey) || lead.status });
   if (has('order')) columns.push({ header: t('sellerStats.csv.order'), value: (lead) => orderLabel(lead.orderStatus, t) });
   if (has('commission')) {
     columns.push(
