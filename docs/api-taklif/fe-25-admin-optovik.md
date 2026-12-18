@@ -105,6 +105,12 @@ transfer}`. Akt PDF — mavjud `GET /admin/finance/settlements/{id}/act.pdf`.
 
 ## 8. Holat va bank rekviziti o'zgarishi
 
+> **Backendga qo‘shildi (be908a7):** PATCH `reason`, javobda `statusChangedAt`, `statusChangedBy`, `suspendReason`,
+> `bankChangeRequest` (`WholesalerBankChangeViewDto`: `status`, `file`, `fileName`, `note`, `decidedAt` ham; admin —
+> faqat `PENDING`), `requisitesChangeRequest`, `POST /admin/wholesalers/{id}/bank-change/{requestId}/review`
+> `{decision: APPROVE|REJECT, note?}` (ADMIN, SUPERADMIN; ko‘rib chiqilgan — 409 `CHANGE_REQUEST_CLOSED`) va
+> `…/requisites-change/{requestId}/review` — `contract/openapi.json` da (FE-02, QA 12-16).
+
 | Maydon / yo'l | Nima uchun |
 |---|---|
 | PATCH `reason` (status `SUSPENDED` bilan) | «To'xtatish» oynasida sabab majburiy (audit); backend rad etsa — sababsiz saqlanadi |

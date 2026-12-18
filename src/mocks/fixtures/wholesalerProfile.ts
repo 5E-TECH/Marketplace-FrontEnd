@@ -1,4 +1,5 @@
-import type { MockInboundWholesaler } from './inbound';
+import type { components } from '../../generated/api-types';
+import { mockBankChangeView, type MockBankChange, type MockInboundWholesaler } from './inbound';
 
 /**
  * Optovik profili mocki (FE-23, optovik-profil): rekvizit so'rovlari va SMS kod so'rovlari (bank o'zgarishi, kirish
@@ -8,16 +9,8 @@ import type { MockInboundWholesaler } from './inbound';
 export const MOCK_PROFILE_CODE = '123456';
 export const PROFILE_CODE_TTL_MS = 5 * 60_000;
 
-export interface MockRequisitesChange {
-  id: string;
-  name: string;
-  directorName: string;
-  address: string | null;
-  fileName: string | null;
-  requestedAt: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
-  note: string | null;
-}
+/** Rekvizit so'rovi — backend `WholesalerRequisitesChangeViewDto` shaklida saqlanadi (kabinetda PENDING yoki REJECTED). */
+export type MockRequisitesChange = components['schemas']['WholesalerRequisitesChangeViewDto'];
 
 export type MockCodeChallenge =
   | { kind: 'bank'; requestId: string; wholesalerId: string; sentTo: string; expiresAt: string; bankName: string; bankMfo: string; bankAccount: string; documentId: string; fileName: string }
@@ -25,7 +18,7 @@ export type MockCodeChallenge =
 
 /** Rad etilgan bank so'rovi (admin «Rad etish», fe-25 §8): optovik kabinetida «rad etildi» va sabab ko'rinadi. */
 export interface MockBankRejection {
-  change: NonNullable<MockInboundWholesaler['bankChangeRequest']>;
+  change: MockBankChange;
   note: string | null;
   decidedAt: string;
 }
@@ -47,15 +40,15 @@ export function nextProfileId(prefix: string): string {
 }
 
 /**
- * Profil javobining taklif maydonlari: shartnomaning qog'oz nusxasi (fe-25 §3) va ochiq rekvizit so'rovi.
- * `GET /wholesaler/profile` mocki (`cabinetProfile`) shuni qo'shadi.
+ * Profil javobining so'rov maydonlari: shartnomaning qog'oz nusxasi (taklif fe-25 §3, backendda yo'q), rekvizit
+ * so'rovi va bank so'rovi — kabinetda tekshiruvdagi yoki rad etilgani (backend kabi). `cabinetProfile` shuni qo'shadi.
  */
 export function profileExtras(item: MockInboundWholesaler) {
-  // Ochiq bank so'rovi bo'lmasa — oxirgi rad etilgani (kabinet shakli: `status`, `note`, `fileName`).
+  // Ochiq bank so'rovi bo'lmasa — oxirgi rad etilgani (`REJECTED`, izoh va vaqt bilan).
   const rejected = item.bankChangeRequest ? null : profileStore.bankRejections.get(item);
   return {
     contractFile: item.contractFile ? { fileName: item.contractFile.fileName, uploadedAt: item.contractFile.uploadedAt, uploadedBy: item.contractFile.uploadedBy } : null,
     requisitesChangeRequest: profileStore.requisites.get(item) ?? null,
-    ...(rejected ? { bankChangeRequest: { ...rejected.change, fileName: rejected.change.file?.fileName ?? null, status: 'REJECTED', note: rejected.note } } : {}),
+    bankChangeRequest: item.bankChangeRequest ? mockBankChangeView(item.bankChangeRequest) : rejected ? mockBankChangeView(rejected.change, rejected) : null,
   };
 }

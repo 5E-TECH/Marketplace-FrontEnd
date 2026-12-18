@@ -5,18 +5,22 @@ import {
   MOCK_COUNTING, MOCK_RESERVED_ORDERS, mockExpiryDashboard, mockExpiryLots, mockStockDefects, mockStockHandover, mockStockMovements,
 } from '../fixtures/wholesalerStock';
 import { samplePdf } from '../samplePdf';
-import { API, fail, ok, pageOf, tashkentDate } from '../utils';
+import type { components } from '../../generated/api-types';
+import { API, fail, ok, pageOf, periodError, tashkentDate } from '../utils';
 import { cabinetLots, guard } from './wholesalerCabinet';
 
 /**
- * Optovik kabineti (FE-23) — qoldiq sahifasining taklif endpointlari (docs/api-taklif/fe-23-optovik-kabineti.md §9):
- * harakatlar jurnali, brak, jarayondagi qaytish/qabul, partiyani qaytarib olish so'rovi va brak aktlari.
+ * Optovik kabineti (FE-23) — qoldiq sahifasi endpointlari (BE-25, backend dev be908a7; FE-23 §8–§9): partiyalar,
+ * harakatlar jurnali, brak, jarayondagi qaytish/qabul, partiyani qaytarib olish so'rovi va brak aktlari. Javob shakli —
+ * `WholesalerStock*Dto` (`satisfies` bilan bog'langan), tekshiruv tartibi va xato kodlari — backend kabi.
  * `wholesalerCabinetHandlers` dan oldin ro'yxatga olingan.
  *
  * Dizayn holatlari uchun `mockStockScenario` cookie (faqat qo'lda qo'yilsa; bo'lmasa javob kabinet mockiga o'tadi):
  * `stock-empty` (1.1/3.3), `stock-expiry` (1.3), `stock-warning` (1.4), `stock-error` (1.7/3.5), `stock-slow` (1.6/3.4).
  */
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
+type Schemas = components['schemas'];
+/** Harakatlar jurnali davri — backend `WHOLESALER_MOVEMENTS_MAX_DAYS`. */
+const MOVEMENTS_MAX_DAYS = 92;
 type Scenario = 'stock-empty' | 'stock-expiry' | 'stock-warning' | 'stock-error' | 'stock-slow';
 const SCENARIOS: readonly Scenario[] = ['stock-empty', 'stock-expiry', 'stock-warning', 'stock-error', 'stock-slow'];
 
@@ -55,20 +59,37 @@ export const wholesalerStockHandlers: HttpHandler[] = [
     const counts = { DECLARED: 0, IN_TRANSIT: 0, RECEIVED: 0, DISCREPANCY: 0, CANCELLED: 0 };
     return ok({ ...pageOf([], new URL(request.url), 20), counts });
   }),
-  http.get(`${API}/wholesaler/stock/lots`, ({ cookies }) => {
+  // Partiyalar: kabinet mocki yoki dizayn holati (muddat) + ochiq qaytarib olish so'rovi (`returnRequest`).
+  http.get(`${API}/wholesaler/stock/lots`, ({ request, cookies }) => {
+    const { denied, wholesaler } = guard(request, cookies);
+    if (denied) return denied;
     const scenario = scenarioOf(cookies);
-    if (!scenario || scenario === 'stock-error' || scenario === 'stock-slow') return undefined;
-    return ok({ items: scenario === 'stock-empty' ? [] : mockExpiryLots(tashkentDate(), scenario === 'stock-warning') });
+    const productId = new URL(request.url).searchParams.get('productId');
+    if (productId !== null && !/^[1-9]\d*$/.test(productId)) {
+      return fail(400, 'VALIDATION_ERROR', 'productId musbat son bo‘lishi kerak', undefined, { details: [{ field: 'productId', message: 'productId musbat son bo‘lishi kerak' }] });
+    }
+    const lots: Array<ReturnType<typeof cabinetLots>[number] | ReturnType<typeof mockExpiryLots>[number]> = scenario === 'stock-empty' ? []
+      : scenario === 'stock-expiry' || scenario === 'stock-warning' ? mockExpiryLots(tashkentDate(), scenario === 'stock-warning') : cabinetLots(wholesaler);
+    const requests = returnRequestsOf();
+    const items = lots.filter((lot) => !productId || lot.productId === productId).map((lot) => {
+      const open = requests.get(lot.id);
+      return {
+        ...lot, stockLotId: lot.expiryDate ? lot.id : null, batch: null, expiryWarning: 'expiryWarning' in lot ? lot.expiryWarning : false,
+        returnRequest: open ? { id: open.id, quantity: open.quantity, status: open.status, createdAt: open.createdAt } : null,
+      };
+    });
+    return ok({ items } satisfies Schemas['WholesalerStockLotsDto']);
   }),
 
-  // ── Taklif §9 ──
+  // ── §9 ──
   http.get(`${API}/wholesaler/stock/movements`, ({ request, cookies }) => {
     const { denied, wholesaler } = guard(request, cookies);
     if (denied) return denied;
     const url = new URL(request.url);
+    const problem = periodError(url.searchParams.get('from'), url.searchParams.get('to'), MOVEMENTS_MAX_DAYS);
+    if (problem) return problem;
     const from = url.searchParams.get('from') ?? '';
     const to = url.searchParams.get('to') ?? '';
-    if (!DAY.test(from) || !DAY.test(to) || from > to) return fail(400, 'VALIDATION_ERROR', 'from va to — YYYY-MM-DD, from ≤ to');
     const type = url.searchParams.get('type');
     const productId = url.searchParams.get('productId');
     const today = tashkentDate();
@@ -79,20 +100,21 @@ export const wholesalerStockHandlers: HttpHandler[] = [
         return day >= from && day <= to && (!type || item.type === type) && (!productId || item.productId === productId);
       })
       .sort((a, b) => b.at.localeCompare(a.at));
-    return ok({ items, handover: sample ? mockStockHandover(today) : null });
+    // Backend: `handover` doim obyekt (`last` — oxirgi topshirish akti yoki null), 1000 tadan oshsa `truncated`.
+    return ok({ items, handover: sample ? mockStockHandover(today) : { last: null, openNumber: null }, truncated: false } satisfies Schemas['WholesalerStockMovementsDto']);
   }),
 
   http.get(`${API}/wholesaler/stock/defects`, ({ request, cookies }) => {
     const { denied, wholesaler } = guard(request, cookies);
     if (denied) return denied;
-    if (!isSample(wholesaler.id, scenarioOf(cookies))) return ok({ items: [], returnAct: null });
-    return ok(mockStockDefects(tashkentDate(), receivedAtOf));
+    if (!isSample(wholesaler.id, scenarioOf(cookies))) return ok({ items: [], returnAct: null } satisfies Schemas['WholesalerStockDefectsDto']);
+    return ok(mockStockDefects(tashkentDate(), receivedAtOf) satisfies Schemas['WholesalerStockDefectsDto']);
   }),
 
   http.get(`${API}/wholesaler/stock/in-progress`, ({ request, cookies }) => {
     const { denied, wholesaler } = guard(request, cookies);
     if (denied) return denied;
-    if (!isSample(wholesaler.id, scenarioOf(cookies))) return ok({ returning: [], receiving: [], reservedOrders: [] });
+    if (!isSample(wholesaler.id, scenarioOf(cookies))) return ok({ returning: [], receiving: [], reservedOrders: [] } satisfies Schemas['WholesalerStockInProgressDto']);
     const own = db.inbound.skus.filter((item) => item.wholesalerId === wholesaler.id);
     const returning = own.map((item) => {
       const returns = mockProductReturns(item.productId).items;
@@ -106,12 +128,21 @@ export const wholesalerStockHandlers: HttpHandler[] = [
     });
     const reservedOrders = MOCK_RESERVED_ORDERS.filter((item) => (own.find((sku) => sku.productId === item.productId)?.reserved ?? 0) > 0)
       .map((item) => ({ ...item, orders: item.orders.slice(0, own.find((sku) => sku.productId === item.productId)?.reserved ?? 0) }));
-    return ok({ returning, receiving, reservedOrders });
+    return ok({ returning, receiving, reservedOrders } satisfies Schemas['WholesalerStockInProgressDto']);
   }),
 
+  // Backend tartibi: shakl (butun son ≥ 1, ortiqcha maydon) → partiya 404 → qoldiq 409 → ochiq so'rov 409 →
+  // quantity ≤ onHand (400 details[quantity]) → izoh ≤ 500 (400 details[comment]).
   http.post(`${API}/wholesaler/stock/lots/:id/return-request`, async ({ request, cookies, params }) => {
     const { denied, wholesaler } = guard(request, cookies, { active: true });
     if (denied) return denied;
+    const invalid = (field: string, message: string) => fail(400, 'VALIDATION_ERROR', message, undefined, { details: [{ field, message }] });
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const extra = Object.keys(body).find((key) => key !== 'quantity' && key !== 'comment');
+    if (extra) return invalid(extra, `property ${extra} should not exist`);
+    if (typeof body.quantity !== 'number' || !Number.isSafeInteger(body.quantity) || body.quantity < 1) return invalid('quantity', 'quantity — 1 dan katta butun son');
+    if (body.comment !== undefined && body.comment !== null && typeof body.comment !== 'string') return invalid('comment', 'Izoh matn bo‘lishi kerak');
+    const quantity = body.quantity;
     const scenario = scenarioOf(cookies);
     const lots = scenario === 'stock-expiry' || scenario === 'stock-warning' ? mockExpiryLots(tashkentDate(), scenario === 'stock-warning') : cabinetLots(wholesaler);
     const lot = lots.find((item) => item.id === params.id);
@@ -119,15 +150,12 @@ export const wholesalerStockHandlers: HttpHandler[] = [
     if (lot.status === 'EMPTY' || lot.onHand <= 0) return fail(409, 'CONFLICT', 'Partiyada qoldiq yo‘q');
     const returnRequests = returnRequestsOf();
     if (returnRequests.has(lot.id)) return fail(409, 'CONFLICT', 'Bu partiya bo‘yicha so‘rov allaqachon yuborilgan');
-    const body = (await request.json().catch(() => ({}))) as { quantity?: unknown; comment?: unknown };
-    const quantity = Number(body.quantity);
-    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > lot.onHand) {
-      return fail(400, 'VALIDATION_ERROR', `quantity — 1 dan ${lot.onHand} gacha butun son`);
-    }
-    const comment = typeof body.comment === 'string' && body.comment.trim() ? body.comment.trim().slice(0, 500) : null;
+    if (quantity > lot.onHand) return invalid('quantity', `quantity — 1 dan ${lot.onHand} gacha butun son`);
+    const comment = typeof body.comment === 'string' && body.comment.trim() ? body.comment.trim() : null;
+    if (comment && comment.length > 500) return invalid('comment', 'Izoh 500 belgidan oshmasin');
     const created = { id: `RR-${String(returnRequests.size + 1).padStart(4, '0')}`, lotId: lot.id, quantity, status: 'REQUESTED' as const, createdAt: new Date().toISOString(), comment };
     returnRequests.set(lot.id, created);
-    return ok(created, 201);
+    return ok(created satisfies Schemas['WholesalerLotReturnRequestResultDto'], 201);
   }),
 
   http.get(`${API}/wholesaler/stock/acts/:file`, ({ request, cookies, params }) => {

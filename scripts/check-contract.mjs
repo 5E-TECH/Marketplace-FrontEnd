@@ -141,7 +141,10 @@ if (waiting.length > 0) {
   for (const key of waiting) console.warn(`  … ${key} — ${pending.get(key).card}`);
 }
 // Backend qo'shgan endpoint ro'yxatda qolib ketmasin: shakl endi sxemadan tekshiriladi.
-const arrived = [...pending.keys()].filter((key) => known.has(key)).sort();
+// `acts/{}.pdf` kabi yozuv backenddagi `acts/{file}` ga tushadi (yo'l parametri nuqtani ham oladi),
+// shuning uchun bu yerda parametrdan keyingi kengaytma tashlab solishtiriladi.
+const withoutExtension = (key) => key.replace(/\{\}\.[a-z0-9]+/gi, PARAM);
+const arrived = [...pending.keys()].filter((key) => known.has(withoutExtension(key))).sort();
 if (arrived.length > 0) {
   console.error('\nBackendga qo‘shilgan — contract/pending-endpoints.json dan o‘chiring:');
   for (const key of arrived) console.error(`  ✓ ${key}`);

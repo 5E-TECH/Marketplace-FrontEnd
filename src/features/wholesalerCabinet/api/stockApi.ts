@@ -12,8 +12,8 @@ import type {
 } from '../model/stockTypes';
 
 /**
- * Qoldiq sahifasi (optovik-qoldiq) — taklif §9 endpointlari; backendda hali yo'q. 404 — blok yashiriladi yoki
- * kartochka «—» bilan qoladi (sahifa yiqilmaydi). Parametrlar va javob shakli — docs/api-taklif/fe-23-optovik-kabineti.md.
+ * Qoldiq sahifasi (optovik-qoldiq) — FE-23 §9, backend BE-25 (`WholesalerStock*Dto`). Xato bo'lsa blok yashiriladi yoki
+ * kartochka «—» bilan qoladi (sahifa yiqilmaydi). Backend farqlari — docs/api-taklif/fe-23-optovik-kabineti.md.
  */
 
 export interface MovementParams {

@@ -1,8 +1,9 @@
 import { http } from 'msw';
 import { hasContract } from '../../features/wholesalers/lib/wholesalerRules';
-import type { WholesalerAttention, WholesalerStats } from '../../features/wholesalers/model/wholesalerTypes';
+import type { components } from '../../generated/api-types';
+import type { WholesalerAttention, WholesalerExtras, WholesalerStats } from '../../features/wholesalers/model/wholesalerTypes';
 import { db } from '../db';
-import type { MockInboundWholesaler } from '../fixtures/inbound';
+import { mockBankChangeView, type MockInboundWholesaler } from '../fixtures/inbound';
 import { findMockUser, registerMockAffiliate } from '../fixtures/users';
 import { MOCK_PRODUCT_SALES, MOCK_RETURNS_SPLIT, mockWholesalerMoney } from '../fixtures/wholesalerFinance';
 import { profileStore } from '../fixtures/wholesalerProfile';
@@ -85,8 +86,17 @@ function dto(item: MockInboundWholesaler) {
     contractNumber: item.contractNumber, contractDate: item.contractDate, phone: item.phone, address: item.address, description: item.description,
     ownerUserId: item.ownerUserId, contractVersion: item.contractVersion, contractAcceptedAt: item.contractAcceptedAt, moderationNote: item.moderationNote, createdAt: item.createdAt,
     directorName: item.directorName, createdBy: item.createdBy, statusChangedAt: item.statusChangedAt, statusChangedBy: item.statusChangedBy,
-    suspendReason: item.suspendReason, bankChangeRequest: item.bankChangeRequest, cabinet: item.cabinet, contractFile: item.contractFile, stats: stats(item.id),
-  };
+    suspendReason: item.suspendReason, documentRequest: item.documentRequest ?? null, cabinet: item.cabinet,
+    // Admin ko'rinishi (backend kabi): bank va rekvizit so'rovi — faqat tekshiruvdagisi (`PENDING`).
+    bankChangeRequest: item.bankChangeRequest ? mockBankChangeView(item.bankChangeRequest) : null,
+    requisitesChangeRequest: pendingRequisites(item),
+    contractFile: item.contractFile, stats: stats(item.id),
+  } satisfies components['schemas']['WholesalerDto'] & WholesalerExtras;
+}
+
+function pendingRequisites(item: MockInboundWholesaler) {
+  const change = profileStore.requisites.get(item);
+  return change?.status === 'PENDING' ? change : null;
 }
 
 /** Omborchiga BE-25 dagidek faqat shu maydonlar — bank rekvizitlari, telefon va kabinet egasisiz. */
@@ -290,11 +300,23 @@ export const wholesalerHandlers = [
     const item = find(params.id);
     if (!item) return fail(404, 'NOT_FOUND', 'Optovik topilmadi');
     if (item.status !== 'PENDING') return fail(409, 'CONFLICT', 'Optovik PENDING holatida emas');
-    const body = (await request.json()) as Record<string, unknown>;
-    if (body.decision === 'REJECT' && !text(body.note)) return invalid([{ field: 'note', message: 'Rad etish sababi majburiy' }]);
-    item.status = body.decision === 'APPROVE' ? 'ACTIVE' : 'REJECTED';
-    item.statusChangedAt = new Date().toISOString();
-    item.moderationNote = body.decision === 'REJECT' ? text(body.note) : null;
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    // Backend `ReviewWholesalerDto`: APPROVE | REJECT | REQUEST_DOCUMENTS; rad va hujjat so'rashda izoh majburiy.
+    if (body.decision !== 'APPROVE' && body.decision !== 'REJECT' && body.decision !== 'REQUEST_DOCUMENTS') {
+      return invalid([{ field: 'decision', message: 'decision — APPROVE, REJECT yoki REQUEST_DOCUMENTS' }]);
+    }
+    if (body.decision !== 'APPROVE' && !text(body.note)) return invalid([{ field: 'note', message: 'Rad etish sababi majburiy' }]);
+    if (text(body.note).length > 1000) return invalid([{ field: 'note', message: 'Izoh 1000 belgidan oshmasin' }]);
+    const now = new Date().toISOString();
+    if (body.decision === 'REQUEST_DOCUMENTS') {
+      // Holat PENDING qoladi; takror — matn va vaqt yangilanadi.
+      item.documentRequest = { note: text(body.note), at: now };
+    } else {
+      item.status = body.decision === 'APPROVE' ? 'ACTIVE' : 'REJECTED';
+      item.statusChangedAt = now;
+      item.moderationNote = body.decision === 'REJECT' ? text(body.note) : null;
+      item.documentRequest = null;
+    }
     log(item, user.name, 'wholesaler.review', { decision: body.decision, note: text(body.note) || null });
     return ok(dto(item));
   }),
@@ -366,9 +388,19 @@ export const wholesalerHandlers = [
     const { denied, user } = guard(request, cookies);
     if (denied) return denied;
     const item = find(params.id);
-    const change = item?.bankChangeRequest;
-    if (!item || !change || change.id !== String(params.requestId)) return fail(404, 'NOT_FOUND', 'So‘rov topilmadi');
-    const body = (await request.json()) as { decision?: unknown; note?: unknown };
+    if (!item) return fail(404, 'NOT_FOUND', 'Optovik topilmadi');
+    // Backend (`ReviewWholesalerChangeDto`): decision — faqat APPROVE yoki REJECT, izoh ixtiyoriy (matn, 1000 gacha).
+    const body = (await request.json().catch(() => ({}))) as { decision?: unknown; note?: unknown };
+    if (body.decision !== 'APPROVE' && body.decision !== 'REJECT') return invalid([{ field: 'decision', message: 'decision — APPROVE yoki REJECT' }]);
+    if (body.note !== undefined && body.note !== null && typeof body.note !== 'string') return invalid([{ field: 'note', message: 'Izoh matn bo‘lishi kerak' }]);
+    if (text(body.note).length > 1000) return invalid([{ field: 'note', message: 'Izoh 1000 belgidan oshmasin' }]);
+    const change = item.bankChangeRequest;
+    if (!change || change.id !== String(params.requestId)) {
+      // Ko'rib chiqilgan (rad etilgan) so'rov — 409, umuman yo'q — 404.
+      return profileStore.bankRejections.get(item)?.change.id === String(params.requestId)
+        ? fail(409, 'CHANGE_REQUEST_CLOSED', 'So‘rov allaqachon ko‘rib chiqilgan yoki bekor qilingan')
+        : fail(404, 'NOT_FOUND', 'So‘rov topilmadi');
+    }
     if (body.decision === 'APPROVE') Object.assign(item, { bankName: change.bankName, bankMfo: change.bankMfo, bankAccount: change.bankAccount });
     else profileStore.bankRejections.set(item, { change, note: text(body.note) || null, decidedAt: new Date().toISOString() });
     item.bankChangeRequest = null;

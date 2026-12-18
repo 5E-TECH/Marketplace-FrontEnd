@@ -4,6 +4,13 @@
 (BE-46 qoidalari va quyidagi taklif bilan). §1–2 — frontend ishlatadigan BE-46/BE-21 shakli, §2–7 — backendda
 **yetishmayotgan** narsalar. Taklif kelmasa frontend tegishli qismni yashiradi yoki «—» qo‘yadi — sahifa buzilmaydi.
 
+> **Backendga qo‘shildi (be908a7):** §2 maydonlari (`RemittanceDayDto`: `transferAt`, `system*`, `partial*`, `late*`,
+> `releasedCount`, `notIncluded*`; `RemittanceItemDto`: `productName`, `deliveryMode`, `finishedAt`, `system*`,
+> `weightGrams`, `lateDays`), §3 `GET …/reconciliation/awaiting` va `…/awaiting/items`, §4 `GET …/late`, §5
+> `ElchiCheckItemDto.productName`, §6 `GET …/days/{day}/export` — `contract/openapi.json` da, `contract/pending-endpoints.json`
+> dan o‘chirildi (FE-02, QA 12-16). O‘tkazmaga kirmagan posilkada `id` = `awaiting-<orderId>`, `elchiStatus` va `receivedAt`
+> — `null`; kutilayotgan kunda `collected`/`elchiFee` — `null` bo‘lishi mumkin (UI «—»).
+
 Dizayn: `moliya-sverka`, `moliya-sverka.holatlar`, `.planshet`, `.mobil` (lid repo, branch `dizayn/storefront-yonalishlar`).
 Sahifa: `/finance` (FINANCE) — «Kunlik sverka» tabi; «Hisob-kitob» tabi (`moliya-elchi-hisobi`) — alohida karta, hozircha
 `/finance/elchi-account` «tez orada».
