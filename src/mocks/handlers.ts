@@ -17,6 +17,7 @@ import { staffHandlers } from './handlers/staff';
 import { supervisorHandlers } from './handlers/supervisor';
 import { fraudHandlers } from './handlers/fraud';
 import { fraudSettingsHandlers } from './handlers/fraudSettings';
+import { sellerQualityHandlers } from './handlers/sellerQuality';
 import { operatorProfileHandlers } from './handlers/operatorProfile';
 import { operatorCallsHandlers } from './handlers/operatorCalls';
 import { platformSettingsHandlers } from './handlers/platformSettings';
@@ -38,7 +39,7 @@ import { API, fail } from './utils';
  */
 // Ombor (FE-16) admin'dan oldin: `admin/inventory/shipments|lots` umumiy `admin/inventory/:kind` dan ustun.
 // Sozlamalar (FE-14) admin'dan oldin: global narx sozlamasi, tariflar va sozlamalar auditi shu yerda.
-export const handlers = [...authHandlers, ...sellerAuthHandlers, ...warehouseHandlers, ...wholesalerHandlers, ...wholesalerStockHandlers, ...wholesalerProfileHandlers, ...wholesalerShipmentCardHandlers, ...wholesalerCabinetHandlers, ...wholesalerPaymentHandlers, ...returnsHandlers, ...fulfillmentHandlers, ...platformSettingsHandlers, ...financeReconciliationHandlers, ...financeWithdrawalsHandlers, ...staffHandlers, ...supervisorTeamHandlers, ...supervisorHandlers, ...operatorProfileHandlers, ...operatorCallsHandlers, ...metricsHandlers, ...fraudHandlers, ...fraudSettingsHandlers, ...adminHandlers, ...commonHandlers, ...sellerFinanceHandlers, ...affiliateHandlers, ...affiliateIntegrationHandlers, ...sellerProfileHandlers, ...leadOrdersHandlers, ...operatorHandlers];
+export const handlers = [...authHandlers, ...sellerAuthHandlers, ...warehouseHandlers, ...wholesalerHandlers, ...wholesalerStockHandlers, ...wholesalerProfileHandlers, ...wholesalerShipmentCardHandlers, ...wholesalerCabinetHandlers, ...wholesalerPaymentHandlers, ...returnsHandlers, ...fulfillmentHandlers, ...platformSettingsHandlers, ...financeReconciliationHandlers, ...financeWithdrawalsHandlers, ...staffHandlers, ...supervisorTeamHandlers, ...supervisorHandlers, ...operatorProfileHandlers, ...operatorCallsHandlers, ...metricsHandlers, ...fraudHandlers, ...fraudSettingsHandlers, ...sellerQualityHandlers, ...adminHandlers, ...commonHandlers, ...sellerFinanceHandlers, ...affiliateHandlers, ...affiliateIntegrationHandlers, ...sellerProfileHandlers, ...leadOrdersHandlers, ...operatorHandlers];
 
 /**
  * Dev rejimida mock'i yo'q API so'rovi jimgina haqiqiy serverga ketmasin: aniq 501

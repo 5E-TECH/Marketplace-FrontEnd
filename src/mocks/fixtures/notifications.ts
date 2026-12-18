@@ -129,6 +129,43 @@ export function withdrawalNotification(id: string, result: 'PAID' | 'FAILED', ev
   };
 }
 
+export interface FraudMeasureEvent {
+  /** Sotuvchi (`fraud_action.affiliate_id`). */
+  userId: string;
+  actionId: string;
+  incidentId: string | null;
+  action: 'WARN' | 'STOP_STREAM' | 'HOLD_FEE' | 'RELEASE_FEE' | 'BLOCK_AFFILIATE';
+  rule: string | null;
+  streamId: string | null;
+  streamCode: string | null;
+  leadId: string | null;
+  /** Faqat HOLD_FEE da — ushlab turish muddati (`fraud.fee_hold_max_days`), qolganlarida null. */
+  maxDays: number | null;
+  /** Admin qarori matni (telefonlar niqoblangan). */
+  reason: string;
+  createdAt: string;
+}
+
+const FRAUD_TITLES: Record<FraudMeasureEvent['action'], string> = {
+  WARN: 'Ogohlantirish',
+  STOP_STREAM: 'Sahifa to‘xtatildi',
+  HOLD_FEE: 'Haq ushlab turildi',
+  RELEASE_FEE: 'Haq qo‘yib yuborildi',
+  BLOCK_AFFILIATE: 'Hisobingiz bloklandi',
+};
+
+/**
+ * Taklif (docs/api-taklif/fe-46-sifat-choralar.md §4): notification-service `fraud.measure.applied` → sotuvchiga kabinet
+ * xabari `fraud_measure` (SMS ketmaydi). Backend hozir bu hodisani tinglamaydi — real backendda xabar kelmaydi.
+ */
+export function fraudMeasureNotification(id: string, event: FraudMeasureEvent): MockNotification {
+  const { userId, actionId, incidentId, action, rule, streamId, streamCode, leadId, maxDays, reason, createdAt } = event;
+  return {
+    id, userId, type: 'fraud_measure', title: FRAUD_TITLES[action], body: reason, isRead: false,
+    data: { actionId, incidentId, action, rule, streamId, streamCode, leadId, maxDays }, createdAt,
+  };
+}
+
 /** Javobdagi ko'rinish (`NotificationDto`) — qabul qiluvchisiz. */
 export function publicNotification({ id, type, title, body, isRead, data, createdAt }: MockNotification): Omit<MockNotification, 'userId'> {
   return { id, type, title, body, isRead, data, createdAt };

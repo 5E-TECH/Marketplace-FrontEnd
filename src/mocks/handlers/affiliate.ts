@@ -436,6 +436,13 @@ export function sellerStatsDaily(user: MockAccount, cookies: Record<string, stri
 
 export const statsTotals = (rows: Schemas['AffiliateStatsRowDto'][]) => totals(rows);
 
+/** `groupBy=STREAM` qatorlari (kalit — sahifa kodi): FE-46 «Sifat va choralar» mocki ham shundan — «Statistika» bilan bir xil son. */
+export function mockStreamStats(user: MockAccount, cookies: Record<string, string>, from: string, to: string): Schemas['AffiliateStatsRowDto'][] {
+  const streams = isNewMockAccount(user) ? [] : db.streams;
+  const byStream = sellerStatsDaily(user, cookies, from, to).map((row) => splitByStream(row, Math.max(streams.length, 1)));
+  return streams.map((stream, index) => ({ ...totals(byStream.map((parts) => parts[index])), key: stream.code }));
+}
+
 export const affiliateHandlers = [
   http.get(`${API}/affiliate/stats`, ({ request, cookies }) => {
     const denied = guard(request, cookies);
