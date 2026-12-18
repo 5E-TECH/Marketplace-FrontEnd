@@ -18,3 +18,10 @@ describe('auditChange — kreativ yozuvlari (admin-mahsulot-karta «Audit»)', (
     expect(auditChange(entry('creative.create', { type: 'VIDEO', reason: 'x' }), t)).toBe('Kreativ yuklandi: video');
   });
 });
+
+describe('auditChange — upsell juftligi (BE-45 `product.upsell-pair`)', () => {
+  it('juftlik qo‘yildi va olib tashlandi — ichki kod emas, matn', () => {
+    expect(auditChange(entry('product.upsell-pair', { pairProductId: '502' }), t)).toBe('Upsell juftligi qo‘yildi: mahsulot #502');
+    expect(auditChange(entry('product.upsell-pair', { pairProductId: null }), t)).toBe('Upsell juftligi olib tashlandi');
+  });
+});

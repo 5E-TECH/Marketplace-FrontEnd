@@ -56,6 +56,11 @@ export function auditChange(entry: ProductAuditEntry, t: Translate): string {
       return reason ? t('audit.creative.deleteReason', { type, reason }) : t('audit.creative.delete', { type });
     }
     case 'offer.content': return t('audit.offer.content');
+    // BE-45: `meta.pairProductId` — juftlik mahsuloti, `null` — olib tashlangan.
+    case 'product.upsell-pair': {
+      const pair = meta.pairProductId;
+      return typeof pair === 'string' || typeof pair === 'number' ? t('aup.audit.set', { id: String(pair) }) : t('aup.audit.removed');
+    }
     default: return entry.action;
   }
 }
