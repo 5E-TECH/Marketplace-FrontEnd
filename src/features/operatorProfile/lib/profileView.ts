@@ -2,10 +2,10 @@ import { addDays } from '../../../shared/lib/tashkentTime';
 import type { OperatorStatsRow } from '../../staff/model/operatorTypes';
 import type { OperatorDayStats, OperatorPeriodStats, OperatorTodayStats, ProfilePeriod, TeamTodayStats } from '../model/operatorProfileTypes';
 
-/** Butun foiz; maxraj 0 — null («—»). */
+/** Butun foiz; maxraj 0 — null («—»). Backend formulasi: `Math.round(part * 100 / whole)` (29 / 200 — 15). */
 export function percentOf(part: number | null | undefined, whole: number | null | undefined): number | null {
   if (part == null || whole == null || whole <= 0) return null;
-  return Math.round((part / whole) * 100);
+  return Math.round((part * 100) / whole);
 }
 
 /** Rad foizi (p-n3 §2.2 [taklif] 1): mijoz olmadi / (oldi + olmadi) — faqat yakunlangan buyurtmalar. */

@@ -56,8 +56,11 @@ import type { BankChangeInput, BankChangeView, CodeChallenge, RequisitesChangeIn
 import type { confirmPhoneChange, requestPhoneChange } from '../../features/wholesalerCabinet/api/profileApi';
 import type { ShipmentDispute, ShipmentDisputeAnswer } from '../../features/wholesalerCabinet/api/shipmentCardApi';
 import type { BankChangeRequest, Wholesaler, WholesalerCabinet } from '../../features/wholesalers/model/wholesalerTypes';
-import type { reviewBankChange, reviewWholesaler } from '../../features/wholesalers/api/wholesalersApi';
+import type { reviewBankChange, reviewWholesaler, WholesalerPatch } from '../../features/wholesalers/api/wholesalersApi';
 import type { OperatorPhone, OperatorPhoneInput } from '../../features/staff/model/operatorPhone';
+import type { wholesalerBody } from '../../features/wholesalers/lib/wholesalerRules';
+import type { createProductBody } from '../../features/adminProducts/api/adminProductsApi';
+import type { ProductBody } from '../../features/adminProducts/model/productForm';
 
 type Schemas = components['schemas'];
 
@@ -319,6 +322,20 @@ type _ReviewDecisions = Check<ExpectAssignable<
 >>;
 
 /**
+ * FE-25 QA 12-16: so'rov tanalari backend DTO laridan oshmasin (`forbidNonWhitelisted` → 400, keyin qayta so'rov edi):
+ * mahsulot yaratish/tahrir — `videos`, `expiryTracked` yo'q (`draft` — taklif §9, ega qarorini kutadi); optovik —
+ * `directorName` bilan; to'xtatish — `status` + `reason`.
+ */
+// prettier-ignore
+type _CreateProductBody = Check<ExpectNoDrift<ReturnType<typeof createProductBody>, Schemas['AdminCreateProductDto'], 'draft'>>;
+// prettier-ignore
+type _UpdateProductBody = Check<ExpectNoDrift<ProductBody, Schemas['AdminUpdateProductDto']>>;
+// prettier-ignore
+type _CreateWholesalerBody = Check<ExpectNoDrift<ReturnType<typeof wholesalerBody>, Schemas['CreateWholesalerDto']>>;
+// prettier-ignore
+type _SuspendWholesalerBody = Check<ExpectNoDrift<Extract<WholesalerPatch, { status: 'SUSPENDED' }>, Schemas['UpdateWholesalerDto']>>;
+
+/**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
  * "ishlatilmagan" deb hisoblanmasligi uchun. Union emas, tuple: hammasi
  * `true` ga aylangani uchun union takrorlanuvchi bo'lib qolardi.
@@ -398,4 +415,8 @@ export type ContractGuarded = [
   _ReviewDecisions,
   _OperatorPhone,
   _OperatorPhoneInput,
+  _CreateProductBody,
+  _UpdateProductBody,
+  _CreateWholesalerBody,
+  _SuspendWholesalerBody,
 ];

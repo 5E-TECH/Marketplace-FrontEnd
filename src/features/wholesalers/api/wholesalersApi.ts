@@ -2,7 +2,6 @@ import axios from 'axios';
 import type { components } from '../../../generated/api-types';
 import { unwrapApiData } from '../../../shared/api/apiResponse';
 import { httpClient } from '../../../shared/api/httpClient';
-import { withOptionalBody } from '../../../shared/api/optionalParams';
 import { readDto, readDtoList } from '../../../shared/api/readDto';
 import { REQUEST_TIMEOUT } from '../../../shared/api/requestOptions';
 import { wholesalerBody } from '../lib/wholesalerRules';
@@ -49,13 +48,22 @@ export async function createWholesaler(input: WholesalerInput): Promise<Wholesal
   return readDto<Wholesaler>(data, REQUIRED);
 }
 
-/** Rekvizitlar va shartnomani tahrirlash (BE-07 PATCH): faqat o'zgargan maydonlar yuboriladi. */
-export async function updateWholesaler({ id, changes }: { id: string; changes: Partial<ReturnType<typeof wholesalerBody>> & { status?: 'ACTIVE' | 'SUSPENDED'; reason?: string } }): Promise<Wholesaler> {
-  const { data } = await withOptionalBody(
-    async (body) => (await httpClient.patch<unknown>(`/admin/wholesalers/${encodeURIComponent(id)}`, body, { timeout: REQUEST_TIMEOUT.action })).data,
-    changes,
-    ['reason'],
-  );
+/**
+ * PATCH tanasi (`UpdateWholesalerDto`): o'zgargan rekvizitlar, faollashtirish yoki to'xtatish — to'xtatishda sabab
+ * majburiy (tip bilan ham: sababsiz `SUSPENDED` yozib bo'lmaydi).
+ */
+export type WholesalerPatch =
+  | Partial<ReturnType<typeof wholesalerBody>>
+  | { status: 'ACTIVE' }
+  | { status: 'SUSPENDED'; reason: string };
+
+/**
+ * Rekvizitlar, shartnoma va holatni tahrirlash (BE-07 PATCH): faqat o'zgargan maydonlar, bitta so'rov. Sababsiz
+ * to'xtatish yuborilmaydi (backend 400 qaytaradi) — qayta so'rov zaxirasi yo'q (QA 12-16).
+ */
+export async function updateWholesaler({ id, changes }: { id: string; changes: WholesalerPatch }): Promise<Wholesaler> {
+  if ('status' in changes && changes.status === 'SUSPENDED' && !changes.reason.trim()) throw new Error('To‘xtatish sababi majburiy');
+  const { data } = await httpClient.patch<unknown>(`/admin/wholesalers/${encodeURIComponent(id)}`, changes, { timeout: REQUEST_TIMEOUT.action });
   return readDto<Wholesaler>(data, REQUIRED);
 }
 

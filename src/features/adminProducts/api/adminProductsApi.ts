@@ -2,7 +2,6 @@ import axios from 'axios';
 import type { components } from '../../../generated/api-types';
 import { unwrapApiData } from '../../../shared/api/apiResponse';
 import { httpClient } from '../../../shared/api/httpClient';
-import { withOptionalBody } from '../../../shared/api/optionalParams';
 import { readDto, readDtoList } from '../../../shared/api/readDto';
 import { REQUEST_TIMEOUT } from '../../../shared/api/requestOptions';
 import { asRecord, readItems, readText } from '../../../shared/api/responseFields';
@@ -130,30 +129,29 @@ export async function updateProduct({ id, patch }: { id: string; patch: { cpaEna
   return readProduct(data);
 }
 
-/** Taklif maydonlari (fe-25 §9): muddat kuzatilishi, videolar — backend rad etsa ularsiz saqlanadi. */
-const OPTIONAL_PRODUCT_FIELDS = ['expiryTracked', 'videos'] as const;
+/**
+ * `POST /admin/products` tanasi (BE-07 `AdminCreateProductDto`): forma maydonlari, optovik, rasmlar (`imageUrl` — birinchisi).
+ * `videos` va `expiryTracked` yo'q — DTO da yo'q (`forbidNonWhitelisted` → 400); video saqlangach «Kreativlar» orqali.
+ * `draft` — taklif §9 (qoralama, 43-savol): backend bilmasa 400 qaytadi va forma «qoralama hali yoqilmagan» deydi —
+ * mahsulot jimgina moderatsiyaga ketmaydi.
+ */
+export function createProductBody({ wholesalerId, body, images, draft }: { wholesalerId: string; body: ProductBody; images: readonly string[]; draft: boolean }) {
+  return { ...body, wholesalerId, imageUrl: images[0], images: [...images], ...(draft ? { draft: true } : {}) };
+}
 
 /**
  * Optovik nomidan mahsulot (BE-07 `POST /admin/products`, OPT-2): og'irlik, o'lchamlar va bazaviy narx majburiy, kamida
- * bitta rasm; shartnomasiz optovik — 409. Holat — PENDING_REVIEW (moderatsiya navbati). `draft` — taklif §9: qoralama
- * (yuborilmagan); backend bilmasa so'rov rad etiladi, mahsulot jimgina moderatsiyaga ketmaydi.
+ * bitta rasm; shartnomasiz optovik — 409. Holat — PENDING_REVIEW (moderatsiya navbati). Bitta so'rov: rad etilsa qayta
+ * yuborilmaydi (QA 12-16).
  */
-export async function createAdminProduct({ wholesalerId, body, images, videos, draft }: { wholesalerId: string; body: ProductBody; images: string[]; videos: string[]; draft: boolean }): Promise<AdminProduct> {
-  const { data } = await withOptionalBody(
-    async (payload) => (await httpClient.post<unknown>('/admin/products', payload, { timeout: REQUEST_TIMEOUT.action })).data,
-    { ...body, wholesalerId, imageUrl: images[0], images, ...(videos.length ? { videos } : {}), ...(draft ? { draft: true } : {}) },
-    OPTIONAL_PRODUCT_FIELDS,
-  );
+export async function createAdminProduct(input: { wholesalerId: string; body: ProductBody; images: string[]; draft: boolean }): Promise<AdminProduct> {
+  const { data } = await httpClient.post<unknown>('/admin/products', createProductBody(input), { timeout: REQUEST_TIMEOUT.action });
   return readProduct(data);
 }
 
 /** Tahrir (BE-07 PATCH): faqat o'zgargan maydonlar; holat o'zgarmaydi. Sotuvdagi CPA mahsulotida MXIK va qadoq kodi — majburiy. */
 export async function updateAdminProduct({ id, changes }: { id: string; changes: Partial<ProductBody> }): Promise<AdminProduct> {
-  const { data } = await withOptionalBody(
-    async (payload) => (await httpClient.patch<unknown>(`/admin/products/${encodeURIComponent(id)}`, payload, { timeout: REQUEST_TIMEOUT.action })).data,
-    changes,
-    ['expiryTracked'],
-  );
+  const { data } = await httpClient.patch<unknown>(`/admin/products/${encodeURIComponent(id)}`, changes, { timeout: REQUEST_TIMEOUT.action });
   return readProduct(data);
 }
 
@@ -170,8 +168,9 @@ export interface UploadedMedia {
 }
 
 /**
- * Taklif §9: yangi mahsulot (hali ID yo'q) rasmi va videosi — oldindan yuklash, javobda ochiq URL; mahsulot `images`
- * bilan yaratiladi. Saqlangan mahsulotda — kreativlar (BE-08 `creatives/upload`).
+ * Yangi mahsulot (hali ID yo'q) rasmi — oldindan yuklash (`POST /admin/products/media`: JPEG, PNG, WEBP, 10 MB gacha;
+ * video — 400 `FILE_TYPE_INVALID`), javobda ochiq URL; mahsulot `images` bilan yaratiladi. Saqlangan mahsulotda —
+ * kreativlar (BE-08 `creatives/upload`, rasm va video).
  */
 export async function uploadProductMedia(file: File, onProgress?: (percent: number) => void, signal?: AbortSignal): Promise<UploadedMedia> {
   const form = new FormData();

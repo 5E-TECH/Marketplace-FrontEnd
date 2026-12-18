@@ -48,9 +48,27 @@ export function outcomeBreakdown(attempts: readonly Pick<OperatorAttemptItem, 'l
 /** Foiz (backend 0–100 beradi): «41%»; yo'q — null. */
 export const percentText = (rate: number | null | undefined) => (rate === null || rate === undefined || !Number.isFinite(rate) ? null : `${Math.round(rate)}%`);
 
+/**
+ * Foiz backenddagidek (`offer-math.ts` `percent`): `Math.round(part * 100 / whole)`; maxraj 0 — null.
+ * `part / whole * 100` emas — suzuvchi nuqta 29 / 200 da 14 beradi, backend 15.
+ */
+export const percentOf = (part: number | null | undefined, whole: number | null | undefined) =>
+  part === null || part === undefined || !whole ? null : Math.round((part * 100) / whole);
+
 /** Ulush (sanoqdan): `part / whole` → «72%»; maxraj 0 — null. */
-export const shareText = (part: number | null | undefined, whole: number | null | undefined) =>
-  part === null || part === undefined || !whole ? null : `${Math.round((part / whole) * 100)}%`;
+export const shareText = (part: number | null | undefined, whole: number | null | undefined) => {
+  const value = percentOf(part, whole);
+  return value === null ? null : `${value}%`;
+};
+
+/**
+ * Tasdiq foizi izohidagi maxraj («9 / 22 yaroqli lid»): faqat backend foizi bilan mos kelsa. Sahifada hisoblangan
+ * yaroqli lid (urinishlardan) backend `worked` dan farq qilishi mumkin — unda izohda boshqa son chiqmaydi.
+ */
+export function consistentBase(part: number, whole: number | null | undefined, rate: number | null | undefined): number | null {
+  if (whole === null || whole === undefined || whole <= 0 || rate === null || rate === undefined) return null;
+  return percentOf(part, whole) === Math.round(rate) ? whole : null;
+}
 
 export interface PeriodTotals {
   attempts: number;

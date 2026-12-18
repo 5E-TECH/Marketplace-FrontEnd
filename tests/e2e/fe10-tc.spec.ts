@@ -228,7 +228,7 @@ test('TC4: operator o‘z yozuvini tinglaydi — lid kartasida va «Bugungi urin
   await expect(dialog).toContainText(/\d{2}\.\d{2}\.\d{4} gacha saqlanadi \(90 kun\)/);
   await expect(dialog).toContainText('Faqat o‘z qo‘ng‘iroqlaringizni tinglaysiz. Suhbat paytida yozuv ijro etilmaydi.');
   expect(listens()).toHaveLength(1);
-  expect(listens()[0].meta).toMatchObject({ leadId: 'L-1275', mode: 'LISTEN' });
+  expect(listens()[0].meta).toMatchObject({ leadId: 'L-1275', role: 'OPERATOR_LEAD' });
   await dialog.getByRole('button', { name: 'Yopish' }).last().click();
   await expect(dialog).toHaveCount(0);
 

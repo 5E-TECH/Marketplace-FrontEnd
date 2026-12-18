@@ -29,10 +29,45 @@ const findProduct = (id: unknown) => db.adminProducts.find((product) => product.
 const BIGINT_ID = /^[1-9]\d{0,18}$/;
 
 /**
- * `AdminUpdateProductDto` maydonlari (+ taklif fe-25 §9: expiryTracked). `slug` va `subtitle` — backendda yo'q (400 «should
- * not exist»): slug nomdan yasaladi (`uniqueProductSlug`).
+ * `AdminUpdateProductDto` maydonlari — backenddagidek (`CreateProductDto` + `AdminProductFlagsDto`). `slug`, `subtitle`,
+ * `expiryTracked` (kategoriyadan keladi) va `videos` — DTO da yo'q: `forbidNonWhitelisted` → 400 «should not exist».
  */
-const PRODUCT_FIELDS = ['name', 'categoryId', 'description', 'weightGrams', 'lengthMm', 'widthMm', 'heightMm', 'basePrice', 'isBad', 'expiryTracked', 'mxikCode', 'packageCode', 'cpaEnabled', 'imageUrl', 'images'];
+const PRODUCT_FIELDS = ['name', 'categoryId', 'description', 'price', 'basePrice', 'affiliateFee', 'weightGrams', 'lengthMm', 'widthMm', 'heightMm', 'oldPrice', 'imageUrl', 'images', 'attributes', 'isBad', 'mxikCode', 'packageCode', 'cpaEnabled'];
+/** `AdminCreateProductDto`: + `wholesalerId`; `draft` — taklif §9 (qoralama, ega qarorini kutadi). */
+const CREATE_PRODUCT_FIELDS = [...PRODUCT_FIELDS, 'wholesalerId', 'draft'];
+
+/** `forbidNonWhitelisted` (backend `ValidationPipe`): noma'lum maydon — 400, `details[].field` shu maydon. */
+function unknownFields(body: Record<string, unknown>, allowed: readonly string[]) {
+  const unknown = Object.keys(body).filter((key) => !allowed.includes(key));
+  return unknown.length
+    ? fail(400, 'VALIDATION_ERROR', `property ${unknown[0]} should not exist`, undefined, { details: unknown.map((field) => ({ field, error: `property ${field} should not exist` })) })
+    : null;
+}
+
+/** Muddat kuzatilishi — kategoriyadan yoki eng yaqin otadan (backend `flags(categoryId)`); BAD mahsulot — doim kuzatiladi. */
+function categoryExpiry(categoryId: string | null): boolean {
+  for (let current = db.categories.find((item) => item.id === categoryId); current; current = db.categories.find((item) => item.id === current?.parentId)) {
+    if (current.expiryTracked !== null && current.expiryTracked !== undefined) return current.expiryTracked;
+  }
+  return false;
+}
+
+const PRODUCT_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const PRODUCT_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+
+/**
+ * Backend `PRODUCT_MEDIA_OPTIONS` + `storeProductMedia` (`POST /admin/products/media`): faqat JPEG, PNG, WEBP, 10 MB gacha.
+ * Video — 400 `FILE_TYPE_INVALID` «saqlangach Kreativlar»; boshqa tur — «Faqat JPEG, PNG va WEBP rasm»; fayl yo'q —
+ * `FILE_REQUIRED`; katta — 413 `FILE_TOO_LARGE`. Matn va kodlar backenddagi bilan bir xil.
+ */
+function productMediaProblem(file: { type: string; size: number } | null) {
+  if (file && !PRODUCT_IMAGE_TYPES.includes(file.type)) {
+    return fail(400, 'FILE_TYPE_INVALID', file.type.startsWith('video/') ? 'Video mahsulot saqlangach «Kreativlar» bo‘limidan yuklanadi' : 'Faqat JPEG, PNG va WEBP rasm');
+  }
+  if (file && file.size > PRODUCT_IMAGE_MAX_BYTES) return fail(413, 'FILE_TOO_LARGE', 'Fayl 10 MB dan katta');
+  if (!file?.size) return fail(400, 'FILE_REQUIRED', 'Faylni tanlang');
+  return null;
+}
 
 /** class-validator xabarlari (BE-07 `CreateProductDto`, BE-41 kodlar); `partial` — PATCH (faqat berilganlari). */
 function productProblems(body: Record<string, unknown>, partial: boolean) {
@@ -356,8 +391,8 @@ export const adminHandlers = [
     const product = findProduct(params.id);
     if (!product) return fail(404, 'NOT_FOUND', 'Mahsulot topilmadi');
     const patch = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const unknown = Object.keys(patch).filter((key) => !PRODUCT_FIELDS.includes(key));
-    if (unknown.length) return fail(400, 'VALIDATION_ERROR', `property ${unknown[0]} should not exist`, undefined, { details: unknown.map((field) => ({ field, error: `property ${field} should not exist` })) });
+    const unknown = unknownFields(patch, PRODUCT_FIELDS);
+    if (unknown) return unknown;
     const problems = productProblems(patch, true);
     if (problems.length) return fail(400, 'VALIDATION_ERROR', problems[0].message, undefined, { details: problems });
     const next: MockAdminProduct = { ...product, ...patch };
@@ -377,8 +412,8 @@ export const adminHandlers = [
     const { denied, actor } = guard(request, cookies);
     if (denied) return denied;
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const unknown = Object.keys(body).filter((key) => ![...PRODUCT_FIELDS, 'wholesalerId', 'imageUrl', 'images', 'videos', 'draft', 'affiliateFee'].includes(key));
-    if (unknown.length) return fail(400, 'VALIDATION_ERROR', `property ${unknown[0]} should not exist`, undefined, { details: unknown.map((field) => ({ field, error: `property ${field} should not exist` })) });
+    const unknown = unknownFields(body, CREATE_PRODUCT_FIELDS);
+    if (unknown) return unknown;
     const problems = productProblems(body, false);
     if (problems.length) return fail(400, 'VALIDATION_ERROR', problems[0].message, undefined, { details: problems });
     const shop = db.inbound.wholesalers.find((item) => item.id === String(body.wholesalerId));
@@ -398,16 +433,13 @@ export const adminHandlers = [
       mxikCode: typeof body.mxikCode === 'string' ? body.mxikCode : null, packageCode: typeof body.packageCode === 'string' ? body.packageCode : null,
       status: draft ? 'DRAFT' : 'PENDING_REVIEW', categoryId: typeof body.categoryId === 'string' ? body.categoryId : null,
       createdAt: now, updatedAt: now, shop: { id: shop.id, name: shop.name, hasContract: true }, subtitle: null,
-      submittedAt: draft ? null : now, statusChangedAt: now, blockReason: null, statusChangedBy: actor, createdByName: actor, createdByRole: 'ADMIN', expiryTracked: body.expiryTracked === true, certificate: null,
+      submittedAt: draft ? null : now, statusChangedAt: now, blockReason: null, statusChangedBy: actor, createdByName: actor, createdByRole: 'ADMIN', expiryTracked: body.isBad === true || categoryExpiry(typeof body.categoryId === 'string' ? body.categoryId : null), certificate: null,
       deliveryMode: 'PARTIAL', deliveryModeSource: 'GLOBAL', fixedMaxSalePrice: null, marketSource: null, marketCheckedAt: null, priceQueuedAt: draft ? null : now,
-      stock: null, results: null, hasVideo: Array.isArray(body.videos) && body.videos.length > 0,
+      stock: null, results: null, hasVideo: false,
     };
     db.adminProducts.unshift(product);
-    const videos = (Array.isArray(body.videos) ? body.videos : []).filter((url): url is string => typeof url === 'string');
-    db.creatives[id] = [
-      ...videos.map((url, index) => ({ id: `${id}-vid-${index + 1}`, productId: id, type: 'VIDEO' as const, url, mimeType: 'video/mp4', size: 12_000_000, position: index, createdAt: now, caption: null, durationSec: 30 })),
-      ...images.map((url, index) => ({ id: `${id}-img-${index + 1}`, productId: id, type: 'IMAGE' as const, url, mimeType: 'image/jpeg', size: 240_000, position: videos.length + index, createdAt: now, caption: index === 0 ? 'asosiy' : null, durationSec: null })),
-    ];
+    // Video yangi mahsulotga qo'shilmaydi (saqlangach kreativlar orqali); rasmlar kreativlar kutubxonasida ham ko'rinadi.
+    db.creatives[id] = images.map((url, index) => ({ id: `${id}-img-${index + 1}`, productId: id, type: 'IMAGE' as const, url, mimeType: 'image/jpeg', size: 240_000, position: index, createdAt: now, caption: index === 0 ? 'asosiy' : null, durationSec: null }));
     audit(id, 'product.create', actor, { wholesalerId: shop.id, status: product.status });
     return ok(productResponse(product), 201);
   }),
@@ -428,18 +460,19 @@ export const adminHandlers = [
     return ok(productResponse(product));
   }),
 
-  // Taklif fe-25 §9: yangi mahsulot uchun rasm/video oldindan yuklash — ochiq URL.
+  // Yangi mahsulot rasmi — oldindan yuklash (backend `POST /admin/products/media`): faqat rasm, video — 400 (QA 12-16).
   http.post(`${API}/admin/products/media`, async ({ request, cookies }) => {
     const { denied } = guard(request, cookies);
     if (denied) return denied;
     const form = await request.formData().catch(() => null);
-    const file = form?.get('file');
-    if (!file || typeof file !== 'object') return fail(400, 'VALIDATION_ERROR', 'Fayl tanlanmagan', undefined, { details: [{ field: 'file', message: 'required' }] });
-    const type = file.type.startsWith('video/') ? 'VIDEO' : file.type.startsWith('image/') ? 'IMAGE' : null;
-    if (!type || !['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm'].includes(file.type)) return fail(400, 'VALIDATION_ERROR', 'Faqat JPG, PNG, WEBP rasm yoki MP4, WebM video', undefined, { details: [{ field: 'file', message: 'type' }] });
-    if (file.size > (type === 'VIDEO' ? 100 : 10) * 1024 * 1024) return fail(413, 'PAYLOAD_TOO_LARGE', type === 'VIDEO' ? 'Video 100 MB dan katta' : 'Rasm 10 MB dan katta');
-    const stamp = `${Date.now()}${Math.round(Math.random() * 1000)}`;
-    return ok({ url: `https://cdn.elchi.example/uploads/${stamp}.${type === 'VIDEO' ? 'mp4' : 'jpg'}`, type, fileName: file.name }, 201);
+    const value = form?.get('file');
+    // jsdom (Vitest) va brauzer `File` lari boshqa-boshqa — `instanceof` emas, shakli bo'yicha.
+    const file = value && typeof value === 'object' ? value : null;
+    const problem = productMediaProblem(file);
+    if (problem || !file) return problem ?? fail(400, 'FILE_REQUIRED', 'Faylni tanlang');
+    const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+    const url = `https://cdn.elchi.example/products/${Date.now()}${Math.round(Math.random() * 1000)}.${extension}`;
+    return ok({ url, type: 'IMAGE', fileName: file.name, contentType: file.type, size: file.size }, 201);
   }),
 
   // Taklif fe-25 §10: sertifikat — yopiq fayl (PDF, JPG, PNG, 10 MB gacha), izoh ixtiyoriy; o'chirish.

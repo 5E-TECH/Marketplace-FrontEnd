@@ -36,12 +36,13 @@ import styles from './AdminWholesalerFormPage.module.css';
 
 type Errors = Partial<Record<WholesalerField | 'file', string>>;
 
-const FIELDS: readonly WholesalerField[] = ['legalType', 'name', 'tin', 'address', 'phone', 'bankName', 'bankMfo', 'bankAccount', 'contractNumber', 'contractDate'];
+const FIELDS: readonly WholesalerField[] = ['legalType', 'name', 'tin', 'directorName', 'address', 'phone', 'bankName', 'bankMfo', 'bankAccount', 'contractNumber', 'contractDate'];
 
 /**
  * «Yangi optovik» va rekvizitlarni tahrirlash (FE-25, OPT-1; admin-optovik-karta.holatlar «Yangi optovik»): kompaniya
- * (turi, nomi, STIR, yuridik manzil; «Rahbar (F.I.Sh.)» — backend qo'shguncha yo'q, taklif §1), aloqa, bank rekvizitlari, komissiya shartnomasi (skan, raqami va sanasi —
- * kartada majburiy, lekin shartnomasiz ham saqlanadi). STIR takror — ro'yxatdan darhol va backend 409 bilan.
+ * (turi, nomi, STIR, rahbar F.I.Sh. — BE-25 `directorName`, yuridik manzil), aloqa, bank rekvizitlari, komissiya
+ * shartnomasi (skan, raqami va sanasi — kartada majburiy, lekin shartnomasiz ham saqlanadi). STIR takror — ro'yxatdan
+ * darhol va backend 409 bilan.
  */
 export default function AdminWholesalerFormPage() {
   const { wholesalerId } = useParams();
@@ -70,7 +71,7 @@ function WholesalerForm({ wholesaler }: { wholesaler: Wholesaler | null }) {
   const saving = create.isPending || update.isPending || upload.isPending;
   const dirty = Boolean(file) || FIELDS.some((field) => input[field] !== initial[field]);
   const guard = useLeaveGuard(dirty && !saving);
-  const ids = { name: useId(), tin: useId(), address: useId(), phone: useId(), bank: useId(), mfo: useId(), account: useId(), number: useId(), date: useId() };
+  const ids = { name: useId(), tin: useId(), director: useId(), address: useId(), phone: useId(), bank: useId(), mfo: useId(), account: useId(), number: useId(), date: useId() };
 
   const tin = digitsOnly(input.tin);
   const duplicate = all.data?.find((item) => item.tin === tin && item.id !== wholesaler?.id) ?? null;
@@ -164,7 +165,7 @@ function WholesalerForm({ wholesaler }: { wholesaler: Wholesaler | null }) {
   const duplicateName = duplicate?.name ?? (serverDuplicate === tin ? null : undefined);
   const tinError = errors.tin ?? (duplicateName !== undefined ? t('whf.tinDuplicate', { name: duplicateName ?? t('whf.another') }) : null);
 
-  const field = (key: WholesalerField, id: string, label: string, options: { required?: boolean; placeholder?: string; inputMode?: 'numeric' | 'tel'; hint?: ReactNode; error?: string | null } = {}) => {
+  const field = (key: WholesalerField, id: string, label: string, options: { required?: boolean; placeholder?: string; inputMode?: 'numeric' | 'tel'; hint?: ReactNode; error?: string | null; maxLength?: number } = {}) => {
     const error = options.error !== undefined ? options.error : errors[key];
     return (
       <div className={styles.field}>
@@ -175,6 +176,7 @@ function WholesalerForm({ wholesaler }: { wholesaler: Wholesaler | null }) {
             value={input[key]}
             placeholder={options.placeholder}
             inputMode={options.inputMode}
+            maxLength={options.maxLength}
             aria-invalid={error ? true : undefined}
             aria-describedby={error || options.hint ? `${id}-h` : undefined}
             onChange={(event) => set(key, event.target.value)}
@@ -223,8 +225,8 @@ function WholesalerForm({ wholesaler }: { wholesaler: Wholesaler | null }) {
             </div>
           </div>
           <div className={styles.pair}>
+            {field('directorName', ids.director, t('whf.director'), { maxLength: 255 })}
             {field('address', ids.address, t('whf.address'))}
-            <span aria-hidden />
           </div>
         </div>
 

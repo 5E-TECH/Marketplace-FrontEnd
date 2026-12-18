@@ -84,11 +84,11 @@ export function validateWholesaler(input: WholesalerInput): Partial<Record<Whole
 }
 
 /**
- * Tahrir (PATCH): faqat o'zgargan maydonlar. Tozalangan manzil — bo'sh satr (`UpdateWholesalerDto` `null` ni
- * qabul qilmaydi, `""` — ha); shartnoma raqami va sanasi o'chirilmaydi (backend `skipNullProperties: false`, shartnoma
- * majburiy) — forma buni oldindan tekshiradi.
+ * Tahrir (PATCH): faqat o'zgargan maydonlar. Tozalangan rahbar va manzil — bo'sh satr (`UpdateWholesalerDto` `null` ni
+ * qabul qilmaydi, `""` — ha; backend rahbarni `null` qiladi); shartnoma raqami va sanasi o'chirilmaydi (backend
+ * `skipNullProperties: false`, shartnoma majburiy) — forma buni oldindan tekshiradi.
  */
-const CLEARABLE = ['address'] as const;
+const CLEARABLE = ['directorName', 'address'] as const;
 export function wholesalerChanges(input: WholesalerInput, initial: WholesalerInput): Partial<ReturnType<typeof wholesalerBody>> {
   const body = wholesalerBody(input);
   const before = wholesalerBody(initial);
@@ -100,8 +100,8 @@ export function wholesalerChanges(input: WholesalerInput, initial: WholesalerInp
 }
 
 /**
- * API tanasi: raqamli maydonlar faqat raqam, telefon `+998XXXXXXXXX`; bo'sh ixtiyoriy maydon yuborilmaydi. Rahbar F.I.Sh.
- * yo'q — backend `CreateWholesalerDto` da maydon yo'q (taklif §1; QA 2026-11-27: backend qo'shguncha formada ko'rsatilmaydi).
+ * API tanasi — backend `CreateWholesalerDto` maydonlari: raqamli maydonlar faqat raqam, telefon `+998XXXXXXXXX`; bo'sh
+ * ixtiyoriy maydon yuborilmaydi. «Rahbar (F.I.Sh.)» — `directorName` (BE-25, QA 12-16 da formaga qaytdi).
  */
 export function wholesalerBody(input: WholesalerInput) {
   const optional = (value: string) => (value.trim() ? value.trim() : undefined);
@@ -109,6 +109,7 @@ export function wholesalerBody(input: WholesalerInput) {
     legalType: input.legalType,
     name: input.name.trim(),
     tin: digitsOnly(input.tin),
+    directorName: optional(input.directorName),
     address: optional(input.address),
     phone: `+998${phoneDigits(input.phone)}`,
     bankName: input.bankName.trim(),
@@ -124,6 +125,7 @@ export function wholesalerInput(wholesaler?: Wholesaler | null): WholesalerInput
     legalType: wholesaler?.legalType ?? 'LEGAL_ENTITY',
     name: wholesaler?.name ?? '',
     tin: wholesaler?.tin ?? '',
+    directorName: wholesaler?.directorName ?? '',
     address: wholesaler?.address ?? '',
     phone: wholesaler?.phone ?? '',
     bankName: wholesaler?.bankName ?? '',
@@ -132,6 +134,18 @@ export function wholesalerInput(wholesaler?: Wholesaler | null): WholesalerInput
     contractNumber: wholesaler?.contractNumber ?? '',
     contractDate: wholesaler?.contractDate ?? '',
   };
+}
+
+/** Backend `UpdateWholesalerDto.reason`: 1–500 belgi (bo'sh joysiz). */
+export const SUSPEND_REASON_MAX = 500;
+
+/**
+ * «Optovikni to'xtatish» tanasi (BE-07 PATCH): `status: SUSPENDED` bilan sabab doim yuboriladi — backend sababsiz
+ * to'xtatishni 400 bilan rad etadi (`details[reason]`). Sabab bo'sh yoki 500 belgidan uzun bo'lsa — `null`: so'rov ketmaydi.
+ */
+export function suspendBody(reason: string): { status: 'SUSPENDED'; reason: string } | null {
+  const text = reason.trim();
+  return text && text.length <= SUSPEND_REASON_MAX ? { status: 'SUSPENDED', reason: text } : null;
 }
 
 /** «+998 93 418 27 05» (kartadagi telefon, kabinet kirishi). */

@@ -45,17 +45,26 @@ export function Tile({ label, value, unit, sub, extra, skeleton = false, testId 
   );
 }
 
-/** Upsell foizi va bonus (BE-45): bonus bekor qilingan bo'lsa — «Qaytarib olindi: … · Batafsil». */
+/**
+ * Upsell foizi va bonus. Upsell katagida — upsell bonusi (`upsellBonus`, tovar soni bilan). «Bonus» katagi — sotuv
+ * bonusi (`salesBonus`): hisoblanmaguncha «— so‘m» (taxta); bonus qaytarib olingan bo'lsa — «Qaytarib olindi: … · Batafsil».
+ */
 export function UpsellTiles({ t, stats, onBonus }: { t: Translate; stats: OperatorStatsView; onBonus?: () => void }) {
   const cancelled = stats.upsellBonusCancelled ?? 0;
+  const sales = typeof stats.salesBonus === 'number' ? stats.salesBonus : null;
+  const upsellSub = stats.upsellRate === null
+    ? t('ost.sub.upsellNone')
+    : stats.upsellBonusCount > 0
+      ? t('ost.sub.upsellBonus', { sum: formatMoney(stats.upsellBonus ?? 0), count: stats.upsellBonusCount })
+      : t('ost.sub.upsell');
   return (
     <>
-      <Tile label={t('ost.kpi.upsell')} value={percentText(stats.upsellRate) ?? '—'} sub={stats.upsellRate === null ? t('ost.sub.upsellNone') : t('ost.sub.upsell')} testId="kpi-upsell" />
+      <Tile label={t('ost.kpi.upsell')} value={percentText(stats.upsellRate) ?? '—'} sub={upsellSub} testId="kpi-upsell" />
       <Tile
         label={t('ost.kpi.bonus')}
-        value={formatMoney(stats.upsellBonus ?? 0)}
+        value={sales === null ? '—' : formatMoney(sales)}
         unit={t('ost.unit.sum')}
-        sub={stats.upsellBonusCount > 0 ? t('ost.sub.bonusCount', { count: stats.upsellBonusCount }) : t('ost.sub.bonusNone')}
+        sub={sales === null ? t('ost.sub.bonusPending') : t('ost.sub.bonusSales')}
         extra={cancelled > 0 ? (
           <span className={styles.revoked}>
             <span className={styles.revokedText}><Undo2 aria-hidden />{t('ost.bonus.revoked', { sum: formatMoney(cancelled) })}</span>
@@ -67,4 +76,3 @@ export function UpsellTiles({ t, stats, onBonus }: { t: Translate; stats: Operat
     </>
   );
 }
-

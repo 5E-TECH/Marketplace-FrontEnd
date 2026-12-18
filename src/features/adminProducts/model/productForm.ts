@@ -20,15 +20,19 @@ export interface ProductFormValues {
   widthCm: string;
   heightCm: string;
   basePrice: string;
-  /** `null` — kategoriyadan (meros); `true`/`false` — mahsulotning o'zida belgilangan. */
+  /**
+   * `null` — kategoriyadan (meros); `true`/`false` — mahsulotning o'zida belgilangan. Yaroqlilik muddati — faqat
+   * kategoriyadan (backend `AdminCreateProductDto`/`AdminUpdateProductDto` da `expiryTracked` yo'q) — formada emas.
+   */
   isBad: boolean | null;
-  expiryTracked: boolean | null;
   /** BE-41: fiskal chek qatori — CPA mahsuloti ularsiz tasdiqlanmaydi. */
   mxikCode: string;
   packageCode: string;
-  /** Yangi mahsulot: yuklangan rasm va video URL lari (kamida bitta rasm — backend talabi). */
+  /**
+   * Yangi mahsulot: yuklangan rasm URL lari (kamida bitta — backend talabi). Video yangi mahsulotga qo'shilmaydi
+   * (`POST /admin/products/media` faqat rasm) — saqlangach «Kreativlar» orqali (QA 12-16).
+   */
   images: string[];
-  videos: string[];
 }
 
 export type ProductField = keyof ProductFormValues;
@@ -45,7 +49,7 @@ export const moneyDigits = (value: string) => value.replace(/\D/g, '');
 export function emptyProductForm(wholesalerId = ''): ProductFormValues {
   return {
     wholesalerId, name: '', slug: '', categoryId: '', description: '', weightKg: '', lengthCm: '', widthCm: '', heightCm: '',
-    basePrice: '', isBad: null, expiryTracked: null, mxikCode: '', packageCode: '', images: [], videos: [],
+    basePrice: '', isBad: null, mxikCode: '', packageCode: '', images: [],
   };
 }
 
@@ -61,14 +65,12 @@ export function formFromProduct(product: AdminProduct): ProductFormValues {
     widthCm: fromMm(product.widthMm),
     heightCm: fromMm(product.heightMm),
     basePrice: product.basePrice === null || product.basePrice === undefined ? '' : String(product.basePrice),
-    // BE-07: `isBad` — o'z belgisi (`false` — kategoriyadan, `badByCategory`); `expiryTracked` — samarali qiymat, o'z
-    // belgisi backendda yo'q (taklif) — forma kategoriyadan meros deb ochiladi.
+    // BE-07: `isBad` — o'z belgisi (`false` — kategoriyadan, `badByCategory`). `expiryTracked` — javobda samarali
+    // qiymat (kategoriyadan), so'rovda yo'q — formaga olinmaydi.
     isBad: product.isBad ? true : null,
-    expiryTracked: null,
     mxikCode: product.mxikCode ?? '',
     packageCode: product.packageCode ?? '',
     images: product.images,
-    videos: [],
   };
 }
 
@@ -162,8 +164,9 @@ export function validateProductForm(values: ProductFormValues, options: { isNew:
 }
 
 /**
- * API tanasi (`AdminCreateProductDto` / `AdminUpdateProductDto`). `expiryTracked`, `videos` — taklif. `slug` va «Qisqa
- * tavsif» (`subtitle`) yuborilmaydi — backendda yo'q (taklif §9; QA 2026-11-27): slug nomdan, qisqa tavsif formada yo'q.
+ * API tanasi — faqat backend `AdminCreateProductDto` / `AdminUpdateProductDto` biladigan maydonlar (`forbidNonWhitelisted`:
+ * boshqasi — 400). `slug`, «Qisqa tavsif» (`subtitle`), `expiryTracked` (kategoriyadan keladi) va `videos` yuborilmaydi —
+ * DTO da yo'q (QA 2026-11-27, QA 12-16): avval 400, keyin ularsiz qayta so'rov bo'lmasin.
  */
 export function productBody(values: ProductFormValues) {
   const optionalText = (value: string) => (value.trim() ? value.trim() : null);
@@ -177,7 +180,6 @@ export function productBody(values: ProductFormValues) {
     heightMm: toMm(values.heightCm),
     basePrice: Number(moneyDigits(values.basePrice)),
     isBad: values.isBad === true,
-    expiryTracked: values.expiryTracked ?? undefined,
     mxikCode: optionalText(values.mxikCode),
     packageCode: optionalText(values.packageCode),
   };

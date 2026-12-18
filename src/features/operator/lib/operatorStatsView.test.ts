@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OperatorStatsDay } from '../model/operatorStatsTypes';
-import { isOffDay, outcomeBreakdown, percentText, periodTotals, shareText } from './operatorStatsView';
+import { consistentBase, isOffDay, outcomeBreakdown, percentOf, percentText, periodTotals, shareText } from './operatorStatsView';
 
 const day = (date: string, patch: Partial<OperatorStatsDay> = {}): OperatorStatsDay => ({
   date, workday: null, attempts: 10, confirmed: 3, valid: 7, approveRate: 43, firstCallMedianMinutes: 4, received: 1, refused: 1, open: 1, saleRate: 50, ...patch,
@@ -28,6 +28,20 @@ describe('operator statistikasi (operator-statistikam)', () => {
     expect(percentText(null)).toBeNull();
     expect(shareText(18, 25)).toBe('72%');
     expect(shareText(0, 0)).toBeNull();
+  });
+
+  it('foiz backend formulasi bilan (Math.round(part * 100 / whole)): 29 / 200 — 15, 1 / 8 — 13', () => {
+    expect(percentOf(29, 200)).toBe(15);
+    expect(shareText(29, 200)).toBe('15%');
+    expect(percentOf(1, 8)).toBe(13);
+    expect(percentOf(3, 0)).toBeNull();
+  });
+
+  it('izoh maxraji faqat backend foizi bilan mos kelsa: 9 / 22 = 41% — 22; boshqa son — yo‘q', () => {
+    expect(consistentBase(9, 22, 41)).toBe(22);
+    expect(consistentBase(9, 26, 41)).toBeNull();
+    expect(consistentBase(9, 22, null)).toBeNull();
+    expect(consistentBase(0, 0, null)).toBeNull();
   });
 
   it('davr yig‘indisi: dam olish va urinishsiz o‘tgan kun, sanoq bir kunda yo‘q bo‘lsa — null', () => {

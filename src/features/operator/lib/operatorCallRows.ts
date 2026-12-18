@@ -8,13 +8,20 @@ import type { OperatorAttemptItem } from '../model/operatorTypes';
 
 /**
  * Backend taklif maydonlarini (mahsulot, natija, sabab, keyingi urinish) bermasa — urinishdan (`call.id` bo'yicha)
- * olinadi. Qo'ng'iroqdagi qiymat bo'lsa o'zgarmaydi.
+ * olinadi. Qo'ng'iroqdagi qiymat bo'lsa o'zgarmaydi. Bir bron davridagi bir nechta qo'ng'iroq bitta urinishga
+ * bog'lanadi (`attemptId`), urinishda esa bittasi ko'rinadi (`call.id`) — qolganlari shu urinishni ko'rsatgan
+ * qo'ng'iroqning `attemptId` si orqali topiladi («Natija kiritilmagan» deb chiqmaydi).
  */
 export function enrichCalls(items: readonly OperatorCallRow[], attempts: readonly OperatorAttemptItem[] | undefined): OperatorCallRow[] {
   if (!attempts?.length) return [...items];
   const byCall = new Map(attempts.filter((item) => item.call?.id).map((item) => [String(item.call?.id), item]));
+  const byAttempt = new Map<string, OperatorAttemptItem>();
+  for (const call of items) {
+    const shown = byCall.get(call.id);
+    if (shown && call.attemptId) byAttempt.set(call.attemptId, shown);
+  }
   return items.map((call) => {
-    const attempt = byCall.get(call.id);
+    const attempt = byCall.get(call.id) ?? (call.attemptId ? byAttempt.get(call.attemptId) : undefined);
     if (!attempt) return call;
     return {
       ...call,
