@@ -19,6 +19,17 @@ Admin tomoni — `docs/api-taklif/fe-25-admin-optovik.md`.
 Endpointlar ro'yxati — `contract/pending-endpoints.json` («fe-23 §N»); backend qo'shgach `npm run api:sync` va ro'yxatdan
 o'chiriladi (`npm run contract:check` eslatadi).
 
+> **Backendga qo‘shildi (be908a7, BE-25):** §1 profil maydonlari (`directorName`, `cabinet`, `statusChangedAt/By`,
+> `suspendReason`, `documentRequest`, `requisitesChangeRequest`, `bankChangeRequest`), §2 `reviewedAt` va admin
+> `REQUEST_DOCUMENTS`, §6.5 `POST /wholesaler/shipments/{id}/disputes`, §7 `GET /wholesaler/products/{id}/sales|returns`,
+> §8 `GET /wholesaler/stock/lots`, §9 `GET /wholesaler/stock/movements|defects|in-progress`,
+> `POST /wholesaler/stock/lots/{id}/return-request`, `GET /wholesaler/stock/acts/{file}`, §10 `requisites-change`,
+> `bank-change` (`confirm`, `DELETE` bilan), `phone-change` (`confirm` bilan) — `contract/openapi.json` da,
+> `contract/pending-endpoints.json` dan o‘chirildi (FE-02, QA 12-16). Backend farqlari: `in-progress.receiving` doim `[]`,
+> `defects.returnAct` doim `null` va `OT-…` akt — 404 (OMB-6, M2), `movements.handover.openNumber` doim `null`, e’tiroz
+> akt tuzilganidan 14 kun ichida (`disputeUntil`, keyin 409), kabinetdan rekvizit so‘rovi backend sozlamasi
+> (`WHOLESALER_REQUISITES_CHANGE_ENABLED`) o‘chiq bo‘lsa — 501.
+
 ## 0. Ishlatilgan endpointlar (backendda bor)
 
 | Amal | Yo'l | Izoh |

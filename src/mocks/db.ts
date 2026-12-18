@@ -107,7 +107,7 @@ export interface MockCabinetDocument {
   contentType: 'application/pdf' | 'image/jpeg' | 'image/png';
   size: number;
   createdAt: string;
-  /** Taklif (FE-23 §2): admin hujjatni ko'rgan vaqt — kartada «Admin ko'rgan». */
+  /** Admin hujjatni ko'rgan vaqt (`WholesalerDocumentDto.reviewedAt`) — kartada «Admin ko'rgan». */
   reviewedAt?: string | null;
 }
 

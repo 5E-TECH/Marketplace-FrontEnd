@@ -235,19 +235,19 @@ export async function previewCabinetPricing(input: { basePrice: number; weightGr
   return readDto<CabinetPricing>(data, ['calculation', 'evaluation']);
 }
 
-/** Taklif §7: mahsulot bo'yicha sotuv (davr) — backendda yo'q (404 → blok faqat panel raqamlari bilan). */
+/** §7 (BE-25): mahsulot bo'yicha sotuv (davr, 366 kungacha); xato bo'lsa blok faqat panel raqamlari bilan. */
 export async function getProductSales(id: string, period: { from: string; to: string }, signal?: AbortSignal): Promise<ProductSales> {
   const { data } = await httpClient.get<unknown>(`/wholesaler/products/${encodeURIComponent(id)}/sales`, { params: period, signal });
   return readDto<ProductSales>(data, ['orders', 'delivered', 'refused', 'credited']);
 }
 
-/** Taklif §7: mahsulotning hozirgi qaytishlari — backendda yo'q (404 → blok ko'rinmaydi). */
+/** §7 (BE-25): mahsulotning hozirgi qaytishlari; xato bo'lsa blok ko'rinmaydi. */
 export async function getProductReturns(id: string, signal?: AbortSignal): Promise<ProductReturns> {
   const { data } = await httpClient.get<unknown>(`/wholesaler/products/${encodeURIComponent(id)}/returns`, { signal });
   return readDto<ProductReturns>(data, ['items']);
 }
 
-/** Taklif §8: partiyalar (postavka bo'yicha) va yaroqlilik muddati; `productId` — bitta mahsulot. */
+/** §8 (BE-25): partiyalar (postavka bo'yicha) va yaroqlilik muddati; `productId` — bitta mahsulot. */
 export async function getStockLots(productId?: string, signal?: AbortSignal): Promise<StockLot[]> {
   const { data } = await httpClient.get<unknown>('/wholesaler/stock/lots', { params: productId ? { productId } : undefined, signal });
   return readDto<{ items: StockLot[] }>(data, ['items']).items;
