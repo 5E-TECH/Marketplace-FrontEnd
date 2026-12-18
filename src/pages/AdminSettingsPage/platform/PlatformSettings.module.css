@@ -10,6 +10,10 @@
 .gap10:not([data-editing]) { gap: 10px; }
 .gap10[data-editing] { gap: 16px; }
 .codeNote { color: var(--color-text-faint); }
+/* Telefonda sarlavha ostidagi tugmalar qatori: «O‘zgartirish» (yoki qulf) va «Tarix» (dizayn .mobil). */
+.headButtons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+/* «Yurist xulosasi» belgisi matn qatoriga tekislanadi (dizayn: margin-top 1px). */
+.lawyerIcon { margin-top: 1px; }
 .smallNote { margin: 0; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--color-text-secondary); }
 .inlineLink { font-weight: 600; text-decoration: none; color: var(--color-action); }
 .inlineLink:hover { color: var(--color-action-hover); }
@@ -342,10 +346,7 @@
 .track { position: relative; height: 24px; }
 .trackBg { position: absolute; left: 0; right: 0; top: 0; height: 24px; border-radius: 8px; background: var(--color-sunken); }
 
-.trackMain,
-.trackMuted { position: absolute; top: 0; height: 24px; border-radius: 8px; }
-.trackMain { background: var(--color-nav); }
-.trackMuted { background: var(--color-text-faint); }
+.trackMain { position: absolute; top: 0; height: 24px; border-radius: 8px; background: var(--color-nav); }
 .trackNow { position: absolute; top: -3px; height: 30px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--color-text); box-shadow: 0 0 0 1px var(--color-surface); }
 .ticks { position: relative; height: 16px; }
 .tick { position: absolute; top: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
