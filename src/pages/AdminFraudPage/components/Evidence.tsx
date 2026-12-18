@@ -244,7 +244,7 @@ function FakeConfirmPanel({ detail, now }: { detail: FraudIncidentDetail; now: n
       <RuleBox title={t('fr.ev.note.title', { time: dayClock(detail.detectedAt) })}>{note}</RuleBox>
       {rows.length ? <Rows rows={rows} /> : null}
       <Note icon={Info}>
-        {rich(t('fr.ev.fake.note'), { bracket: <span className={styles.bracket}>{t('fr.ev.fake.bracket')}</span> })}
+        {t('fr.ev.fake.note')}
       </Note>
       <div className={styles.links}>
         <MoreLink to="/admin/recordings">{t('fr.ev.fake.recordings')}</MoreLink>

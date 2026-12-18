@@ -40,7 +40,7 @@ function otherDevices(account: MockAccount) {
   return [{
     id: '4c2a7e91-0b3d-4f6a-8e15-7d9c3b2a1f04',
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
-    ipAddress: '84.54.70.12', createdAt: ago(72), lastUsedAt: ago(14), current: false,
+    ipAddress: '84.54.70.12', createdAt: ago(72), lastUsedAt: ago(14), expiresAt: ago(-96), current: false, active: true,
   }];
 }
 
@@ -270,9 +270,12 @@ export const authHandlers = [
     const user = currentMockUser(request, cookies);
     if (!user) return fail(401, 'UNAUTHENTICATED', 'Sessiya tugagan');
     const closed = closedDevices.get(user);
+    const now = Date.now();
+    // Backend ro'yxati bekor qilingan sessiyani ham `active: false` bilan qaytaradi — frontend uni ko'rsatmaydi.
     return ok([
-      { id: CURRENT_SESSION_ID, userAgent: request.headers.get('user-agent') ?? 'Brauzer', ipAddress: '127.0.0.1', createdAt: new Date().toISOString(), current: true },
+      { id: CURRENT_SESSION_ID, userAgent: request.headers.get('user-agent') ?? 'Brauzer', ipAddress: '127.0.0.1', createdAt: new Date(now).toISOString(), expiresAt: new Date(now + 7 * 86_400_000).toISOString(), current: true, active: true },
       ...otherDevices(user).filter((item) => !closed?.has(item.id)),
+      { id: '0d6e2b7a-3c51-4f08-b9a4-6e1f2c8d7a35', createdAt: new Date(now - 10 * 86_400_000).toISOString(), expiresAt: new Date(now - 3 * 86_400_000).toISOString(), current: false, active: false },
     ]);
   }),
 

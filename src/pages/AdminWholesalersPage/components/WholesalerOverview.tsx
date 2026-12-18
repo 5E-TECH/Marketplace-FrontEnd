@@ -18,7 +18,7 @@ const ICONS: Record<WholesalerAttention['kind'], { icon: LucideIcon; tone: 'warn
 };
 
 /** «Diqqat talab qiladi» qatori: sarlavha, izoh va qayerga o'tish (postavka, qoldiq, aktlar, karta). */
-function view(item: WholesalerAttention, t: T): { title: string; text: string; link: string; to: string; tbd?: boolean } {
+function view(item: WholesalerAttention, t: T): { title: string; text: string; link: string; to: string } {
   switch (item.kind) {
     case 'SHIPMENT_DEFECT':
       return {
@@ -47,7 +47,6 @@ function view(item: WholesalerAttention, t: T): { title: string; text: string; l
         text: `${parts.join(', ')}. ${t('whs.att.returnRule')}`,
         link: t('whs.att.returnLink'),
         to: `${cardPath(item.wholesalerId)}?tab=returns`,
-        tbd: true,
       };
     }
     case 'SETTLEMENT_READY':
@@ -60,8 +59,10 @@ function view(item: WholesalerAttention, t: T): { title: string; text: string; l
   }
 }
 
-export function AttentionCard({ items }: { items: readonly WholesalerAttention[] }) {
+export function AttentionCard({ items: all }: { items: readonly WholesalerAttention[] }) {
   const { t } = useTranslation();
+  // Faqat ma'lum turlar: backend yangi tur qo'shsa — u qator ko'rinmaydi, karta yiqilmaydi.
+  const items = all.filter((item) => Object.hasOwn(ICONS, item.kind));
   const names = [...new Set(items.map((item) => item.wholesalerName))].join(', ');
   return (
     <section className={`${styles.card} ${styles.attention}`} aria-labelledby="whs-attention" data-testid="wholesaler-attention">
@@ -79,7 +80,7 @@ export function AttentionCard({ items }: { items: readonly WholesalerAttention[]
                 <span className={styles.attentionIcon} data-tone={tone}><Icon aria-hidden /></span>
                 <div className={styles.attentionBody}>
                   <p className={styles.attentionTitle}>{row.title}</p>
-                  <p className={styles.attentionText}>{row.text}{row.tbd ? <> <span>{t('whs.tbd')}</span></> : null}</p>
+                  <p className={styles.attentionText}>{row.text}</p>
                 </div>
                 <div className={styles.attentionLink}>
                   <Link to={row.to}>{row.link}<ChevronRight aria-hidden /></Link>

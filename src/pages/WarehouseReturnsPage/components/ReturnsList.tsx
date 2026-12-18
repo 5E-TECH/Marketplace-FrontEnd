@@ -88,12 +88,12 @@ export function ReturnsList({ rows, receipts, currentId, receiving, now, onOpen,
         <>
           {overdue ? (
             <NoticeBox tone="danger" icon={<TriangleAlert aria-hidden />} title={t('rtn.list.overdueTitle', { count: overdue })} role="alert" testId="returns-overdue">
-              {t('rtn.list.overdueText')} <span className={styles.placeholder}>{t('rtn.list.hourTbd')}</span>. {t('rtn.list.overdueWho')} <span className={styles.placeholder}>{t('rtn.list.whoTbd')}</span>. {t('rtn.list.overdueTomorrow')}
+              {t('rtn.list.overdueText')} {t('rtn.list.overdueTomorrow')}
             </NoticeBox>
           ) : allSorted ? (
             <>
               <NoticeBox tone="success" icon={<CircleCheck aria-hidden />} title={t('rtn.list.dayEndOk')} role="status" testId="returns-day-end">
-                {t('rtn.list.dayEndText')} <span className={styles.placeholder}>{t('rtn.list.hourTbd')}</span>.
+                {t('rtn.list.dayEndText')}
               </NoticeBox>
               <div className={styles.dayEnd}>
                 <div><span>{t('rtn.list.returned')}</span><strong>{t('rtn.list.parcels', { count: rows.length })}</strong><span>{visits.length ? t('rtn.list.visitIds', { count: visits.length, ids: visits.map((item) => item.id).join(', ') }) : '—'}</span></div>
@@ -104,7 +104,7 @@ export function ReturnsList({ rows, receipts, currentId, receiving, now, onOpen,
             </>
           ) : (
             <NoticeBox tone="warning" icon={<TriangleAlert aria-hidden />} title={t('rtn.list.ruleTitle')} role="note">
-              {receiving ? t('rtn.list.ruleReceiving') : <>{t('rtn.list.ruleText')} (<span className={styles.placeholder}>{t('rtn.list.hourTbd')}</span>) {t('rtn.list.ruleText2')}</>}
+              {receiving ? t('rtn.list.ruleReceiving') : `${t('rtn.list.ruleText')} ${t('rtn.list.ruleText2')}`}
             </NoticeBox>
           )}
           <div className={styles.tabsScroll}>

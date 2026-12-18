@@ -131,9 +131,7 @@ export function SellersReport({ period, toolbar }: { period: Period; toolbar: (i
       </span>
       {dropped.length ? (
         <span className={styles.filterNote} data-tone="warning" data-testid="filter-dropped">{t('rep.filter.dropped')}</span>
-      ) : (
-        <span className={styles.filterNote}>{t('rep.filter.taklif')}</span>
-      )}
+      ) : null}
     </div>
   );
 
@@ -310,7 +308,7 @@ export function SellersReport({ period, toolbar }: { period: Period; toolbar: (i
               testId="kpi-leads"
               label={labels[1]}
               value={num(totals.leads)}
-              sub={<>{t('rep.s.leadsSub', { count: active })}{totals.inReview ? t('rep.s.leadsReview', { count: totals.inReview }) : null} <span className={shared.taklif}>{t('rep.taklifShort')}</span></>}
+              sub={<>{t('rep.s.leadsSub', { count: active })}{totals.inReview ? t('rep.s.leadsReview', { count: totals.inReview }) : null}</>}
             />
             <KpiCard testId="kpi-valid" label={labels[2]} value={pct(totals.validLeadRate)} sub={`${num(totals.validLeads)} / ${num(totals.leads)}`} />
             <KpiCard testId="kpi-approve" label={labels[3]} value={pct(totals.approveRate)} sub={`${num(totals.confirmed)} / ${num(totals.validLeads)}`} />
@@ -322,7 +320,7 @@ export function SellersReport({ period, toolbar }: { period: Period; toolbar: (i
             testId="sellers-report"
             className={phone ? styles.flat : undefined}
             title={typeof totalSellers === 'number' ? t('rep.s.title', { active, total: totalSellers }) : t('rep.s.titleShort', { active })}
-            sub={<>{openId ? t('rep.s.subOpen', { range, name: openName, count: streamRows?.length ?? DASH }) : t('rep.s.sub', { range })} <span className={shared.taklif}>{t('rep.s.streamsTaklif')}</span></>}
+            sub={<>{openId ? t('rep.s.subOpen', { range, name: openName, count: streamRows?.length ?? DASH }) : t('rep.s.sub', { range })}</>}
           >
             {!data.rows.length ? <ReportEmpty /> : !rows.length ? <ReportEmpty title={t('rep.s.empty')} text={t('rep.s.emptyText')} /> : phone ? cards : table}
             <div>

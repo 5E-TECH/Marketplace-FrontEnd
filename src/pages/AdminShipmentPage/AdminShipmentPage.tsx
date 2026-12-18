@@ -67,6 +67,7 @@ export default function AdminShipmentPage() {
     shipment.items.length === 1 ? t('inb.detail.product') : t('inb.detail.productN', { count: item.declared }),
     phone ? item.productName : [item.productName, item.barcode].filter(Boolean).join(' · '),
   ]);
+  // Bir xil sonli ikki mahsulotda yorliq («Mahsulot · 12 dona») takrorlanadi — kalit tartib raqami bilan.
   const facts: [string, string][] = [
     ...products,
     ...(phone && shipment.items.length === 1 && shipment.items[0].barcode ? [[t('inb.detail.barcode'), shipment.items[0].barcode] as [string, string]] : []),
@@ -108,7 +109,7 @@ export default function AdminShipmentPage() {
         {phone ? null : numbers}
         {phone ? null : (
           <div className={styles.details}>
-            {facts.map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}
+            {facts.map(([label, value], index) => <div key={`${index}:${label}`}><span>{label}</span><strong>{value}</strong></div>)}
           </div>
         )}
         {completed ? null : <p className={styles.note}>{t('inb.detail.actLater')}</p>}
@@ -117,7 +118,7 @@ export default function AdminShipmentPage() {
         <section className={styles.card}>
           <h2 className={styles.cardTitle}>{t('inb.detail.details')}</h2>
           <dl className={styles.dl}>
-            {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+            {facts.map(([label, value], index) => <div key={`${index}:${label}`}><dt>{label}</dt><dd>{value}</dd></div>)}
           </dl>
         </section>
       ) : null}

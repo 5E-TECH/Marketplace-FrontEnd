@@ -102,7 +102,22 @@ export function DeliverySettingsPage() {
   const panel = editing && policy && tariffs.current ? (
     <GlobalEditPanel ref={panelRef} layout={layout} data={data} tariff={tariffs.current} inEffect={data.inEffect(globalEntries)} onClose={() => setEditing(false)} />
   ) : null;
-  const audit = <AuditCard layout={layout} entries={entries} tariff={tariffs.current} loading={!data.auditReady || tariffAudit.isPending} />;
+  // Audit xato bersa — karta ichida xato va «Qayta urinish» (cheksiz «Yuklanmoqda…» emas).
+  const auditError = data.auditError ?? (tariffAudit.isError ? tariffAudit.error : null);
+  const audit = (
+    <AuditCard
+      layout={layout}
+      entries={entries}
+      tariff={tariffs.current}
+      loading={!data.auditReady || tariffAudit.isPending}
+      error={auditError}
+      retrying={data.auditRetrying || tariffAudit.isFetching}
+      onRetry={() => {
+        data.retryAudit();
+        void tariffAudit.refetch();
+      }}
+    />
+  );
 
   return (
     <div className={styles.page} data-layout={layout} data-testid="delivery-settings">
@@ -909,7 +924,16 @@ function DeliveryHistory({ level, entries, tariff, onLevel, onClose }: {
 }
 
 /** «Audit — yetkazish va tarif»: global sukut va tarif yozuvlari, kuchga kirish vaqti bilan (ADM-2). */
-function AuditCard({ layout, entries, tariff, loading }: { layout: SettingsLayout; entries: SettingHistoryEntry[]; tariff: ElchiTariffRow | null; loading: boolean }) {
+function AuditCard({ layout, entries, tariff, loading, error, retrying, onRetry }: {
+  layout: SettingsLayout;
+  entries: SettingHistoryEntry[];
+  tariff: ElchiTariffRow | null;
+  loading: boolean;
+  /** Audit so'rovlaridan biri xato bergan — tarix to'liq emas, xato holati ko'rsatiladi. */
+  error: unknown;
+  retrying: boolean;
+  onRetry: () => void;
+}) {
   const { t } = useTranslation();
   const modeText = useModeText();
   const rows = entries.slice(0, 12);
@@ -941,7 +965,8 @@ function AuditCard({ layout, entries, tariff, loading }: { layout: SettingsLayou
   const levelName = (entry: SettingHistoryEntry) => (entry.level === 'tariff' ? t('pst.dv.tariff') : t('pst.dv.global'));
 
   let body: ReactNode;
-  if (loading && rows.length === 0) body = <LoadingRow />;
+  if (error) body = <LoadError error={error} retrying={retrying} onRetry={onRetry} title={t('pst.dv.auditError')} text={t('pst.dv.auditErrorText')} />;
+  else if (loading && rows.length === 0) body = <LoadingRow />;
   else if (rows.length === 0) body = <p className={styles.smallNote}>{t('pst.hist.empty')}</p>;
   else if (layout === 'phone') {
     body = (

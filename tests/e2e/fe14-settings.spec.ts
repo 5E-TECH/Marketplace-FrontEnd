@@ -379,7 +379,7 @@ test('hozirgi backend (taklif endpointlari 404): faqat «Darhol», hisob «—»
   await expect(page.getByTestId('delivery-address-value')).toContainText('45 000');
 
   await page.goto('/admin/settings/lead-rules');
-  await expect(page.getByTestId('lead-settings')).toContainText('Qiymatlar hozircha backend kodida — faqat ko‘rish.');
+  await expect(page.getByTestId('lead-settings')).toContainText('Qiymatlar hozircha tizimda belgilangan — faqat ko‘rish.');
   await expect(page.getByTestId('lead-settings-edit')).toHaveCount(0);
   await expect(page.getByTestId('lead-rule-5')).toContainText('10 daqiqa');
 });

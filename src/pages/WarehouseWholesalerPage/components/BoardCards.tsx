@@ -113,7 +113,7 @@ export function NextCard({ upcoming, sortingReturns }: { upcoming: readonly Whol
           <span className={styles.nextEnd}>{sortingReturns ? t('owh.next.parcels', { count: sortingReturns }) : t('owh.pieces', { count: 0 })}</span>
         </li>
       </ul>
-      <p className={styles.note}>{t('owh.next.note')} <span className={shared.muted}>{t('owh.next.noteTbd')}</span>.</p>
+      <p className={styles.note}>{t('owh.next.note')}</p>
     </section>
   );
 }

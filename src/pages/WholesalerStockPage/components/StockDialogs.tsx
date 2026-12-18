@@ -113,7 +113,8 @@ export function SourceDialog({ movement, returnAct, onClose }: { movement: Stock
   const { message } = App.useApp();
   const text = useMovementText();
   const [busy, setBusy] = useState(false);
-  const Icon = movement ? SOURCE_ICON[movement.type] : Info;
+  // Noma'lum harakat turi (backend yangi tur qo'shsa) — umumiy ikonka, oyna yiqilmaydi.
+  const Icon = (movement ? SOURCE_ICON[movement.type] : undefined) ?? Info;
   const act = movement?.act ?? null;
   const defect = movement?.type === 'DEFECT';
   const sourceNote = movement

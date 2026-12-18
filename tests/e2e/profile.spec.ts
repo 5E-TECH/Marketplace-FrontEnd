@@ -24,7 +24,13 @@ test.beforeEach(async ({ page }) => {
   await installAuthenticatedSession(page, staffUser);
 });
 
-for (const role of ['WHOLESALER', 'OPERATOR_LEAD', 'SUPERVISOR', 'WAREHOUSE', 'FINANCE', 'ADMIN', 'SUPERADMIN'] as const) {
+// Rol nomi tarjimada ko'rinadi — xom kod («OPERATOR_LEAD») ekranga chiqmaydi (audit N6).
+const ROLE_LABELS = {
+  WHOLESALER: 'Optovik', OPERATOR_LEAD: 'Operator', SUPERVISOR: 'Nazoratchi', WAREHOUSE: 'Omborchi',
+  FINANCE: 'Moliya', ADMIN: 'Admin', SUPERADMIN: 'Superadmin',
+} as const;
+
+for (const role of Object.keys(ROLE_LABELS) as (keyof typeof ROLE_LABELS)[]) {
   test(`${role} roli profil sahifasiga kira oladi`, async ({ page }) => {
     await page.route('**/api/v1/auth/me', (route) => route.fulfill({
       status: 200,
@@ -33,7 +39,8 @@ for (const role of ['WHOLESALER', 'OPERATOR_LEAD', 'SUPERVISOR', 'WAREHOUSE', 'F
     }));
     await page.goto('/profile');
     await expect(page.getByRole('heading', { name: 'Mening profilim' })).toBeVisible();
-    await expect(page.locator('main').getByText(role, { exact: true })).toBeVisible();
+    await expect(page.locator('main header').getByText(ROLE_LABELS[role], { exact: true })).toBeVisible();
+    await expect(page.locator('main')).not.toContainText(role);
   });
 }
 

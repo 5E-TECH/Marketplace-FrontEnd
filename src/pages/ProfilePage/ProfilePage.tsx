@@ -17,6 +17,7 @@ import { FormModal } from '../../shared/ui/FormModal/FormModal';
 import { ContentState } from '../../shared/ui/ContentState/ContentState';
 import { TextControl } from '../../shared/ui/FormControls/FormControls';
 import { PasswordInput } from '../../shared/ui/PasswordInput/PasswordInput';
+import { formatUzPhone } from '../../shared/lib/phone';
 import styles from './ProfilePage.module.css';
 import { Badge } from '../../shared/ui/Badge/Badge';
 import { StatusBadge } from '../../shared/ui/StatusBadge/StatusBadge';
@@ -52,8 +53,10 @@ function StaffProfilePage() {
   const updateMutation = useUpdateAuthProfileMutation();
 
   if (!user) {
-    return <ContentState state="error" title="Profil ma’lumoti topilmadi" description="Sahifani yangilang yoki qayta tizimga kiring." />;
+    return <ContentState state="error" title={t('prf.notFoundTitle')} description={t('prf.notFoundText')} />;
   }
+
+  const roleLabel = Object.hasOwn(ROLE_LABEL_KEYS, user.role) ? t(ROLE_LABEL_KEYS[user.role]) : t('staff.status.unknownRole');
 
   const initialValues: ProfileFormValues = {
     name: user.name,
@@ -74,7 +77,7 @@ function StaffProfilePage() {
 
   const endSessionAfterPasswordChange = () => {
     form.setFieldsValue({ password: '', confirmPassword: '' });
-    authStorage.setNotice('Parol yangilandi, qayta tizimga kiring');
+    authStorage.setNotice(t('prf.passwordChanged'));
     queryClient.clear();
     dispatch(loggedOut({ manual: true }));
     void navigate('/login', { replace: true });
@@ -84,7 +87,7 @@ function StaffProfilePage() {
     if (updateMutation.isPending) return;
     const payload = buildPayload(values);
     if (Object.keys(payload).length === 0) {
-      void message.info('O‘zgartirilgan ma’lumot yo‘q');
+      void message.info(t('prf.nothingChanged'));
       return;
     }
     try {
@@ -95,7 +98,7 @@ function StaffProfilePage() {
         return;
       }
       setOpen(false);
-      void message.success('Profil muvaffaqiyatli yangilandi');
+      void message.success(t('prf.saved'));
     } catch (error) {
       const fieldErrors = getApiFieldErrors(error).filter(({ name }) => EDITABLE_FIELDS.has(name as keyof ProfileFormValues));
       if (fieldErrors.length) {
@@ -108,41 +111,42 @@ function StaffProfilePage() {
 
   return (
     <div className={styles.page}>
-      <PageHeader title="Mening profilim" description="Shaxsiy ma’lumotlar va akkaunt xavfsizligini boshqaring" />
+      <PageHeader title={t('prf.title')} description={t('prf.description')} />
       <section className={styles.profile}>
         <header className={styles.identity}>
           <Avatar size={72} src={user.avatarUrl}>{user.name.slice(0, 2).toUpperCase()}</Avatar>
           <div className={styles.identityContent}>
             <Typography.Title level={2}>{user.name}</Typography.Title>
             <div className={styles.tags}>
-              <Badge tone="neutral" title={t(ROLE_LABEL_KEYS[user.role])}>{user.role}</Badge>
+              {/* Rol nomi tarjimada; noma'lum (eski) rol — «Noma’lum rol», xom kod ko'rinmaydi. */}
+              <Badge tone="neutral">{roleLabel}</Badge>
               <StatusBadge family="user" code={user.isBlocked ? 'BLOCKED' : user.isActive ? 'ACTIVE' : 'INACTIVE'} />
             </div>
           </div>
           <Button className={styles.editButton} type="primary" icon={<Pencil />} onClick={() => setOpen(true)}>
-            Tahrirlash
+            {t('prf.edit')}
           </Button>
         </header>
-        <div className={styles.sectionTitle}><UserRound /><div><strong>Akkaunt ma’lumotlari</strong><span>Profil response’idan olingan ma’lumotlar</span></div></div>
+        <div className={styles.sectionTitle}><UserRound /><div><strong>{t('prf.account')}</strong><span>{t('prf.accountSub')}</span></div></div>
         <dl className={styles.infoGrid}>
-          <div><dt><UserRound /> Ism</dt><dd>{user.name}</dd></div>
-          <div><dt><Phone /> Telefon</dt><dd>{user.phone}</dd></div>
-          <div><dt><Mail /> Email</dt><dd>{user.email || '—'}</dd></div>
-          <div><dt><Camera /> Avatar</dt><dd>{user.avatarUrl || 'Kiritilmagan'}</dd></div>
+          <div><dt><UserRound /> {t('prf.name')}</dt><dd>{user.name || '—'}</dd></div>
+          <div><dt><Phone /> {t('prf.phone')}</dt><dd>{user.phone ? formatUzPhone(user.phone) : '—'}</dd></div>
+          <div><dt><Mail /> {t('prf.email')}</dt><dd>{user.email || '—'}</dd></div>
+          <div><dt><Camera /> {t('prf.avatar')}</dt><dd>{user.avatarUrl ? t('prf.avatarSet') : t('prf.avatarNone')}</dd></div>
         </dl>
       </section>
-      <FormModal<ProfileFormValues> open={open} title="Profilni tahrirlash" form={form} initialValues={initialValues} submitText="Saqlash" loading={updateMutation.isPending} onCancel={() => setOpen(false)} onSubmit={save}>
-        <Form.Item label="Ism" name="name" rules={[{ required: true, whitespace: true, message: 'Ismni kiriting' }, { min: 1 }, { max: 255, message: 'Ism 255 belgidan oshmasligi kerak' }]}>
+      <FormModal<ProfileFormValues> open={open} title={t('prf.editTitle')} form={form} initialValues={initialValues} submitText={t('prf.save')} loading={updateMutation.isPending} onCancel={() => setOpen(false)} onSubmit={save}>
+        <Form.Item label={t('prf.name')} name="name" rules={[{ required: true, whitespace: true, message: t('prf.nameRequired') }, { min: 1 }, { max: 255, message: t('prf.nameMax') }]}>
           <TextControl autoComplete="name" maxLength={255} />
         </Form.Item>
-        <Form.Item label="Telefon" name="phone" rules={[{ required: true, message: 'Telefon raqamini kiriting' }, { pattern: /^\+998\d{9}$/, message: '+998901234567 formatida kiriting' }]}>
+        <Form.Item label={t('prf.phone')} name="phone" rules={[{ required: true, message: t('prf.phoneRequired') }, { pattern: /^\+998\d{9}$/, message: t('prf.phoneFormat') }]}>
           <TextControl autoComplete="tel" placeholder="+998901234567" />
         </Form.Item>
-        <div className={styles.passwordHeading}><LockKeyhole /><div><strong>Yangi parol</strong><span>Ixtiyoriy — o‘zgartirmasangiz bo‘sh qoldiring</span></div></div>
-        <Form.Item label="Yangi parol" name="password" dependencies={['confirmPassword']} rules={[{ min: 4, message: 'Parol kamida 4 ta belgi bo‘lishi kerak' }]}>
+        <div className={styles.passwordHeading}><LockKeyhole /><div><strong>{t('prf.newPassword')}</strong><span>{t('prf.newPasswordHint')}</span></div></div>
+        <Form.Item label={t('prf.newPassword')} name="password" dependencies={['confirmPassword']} rules={[{ min: 4, message: t('prf.passwordMin') }]}>
           <PasswordInput autoComplete="new-password" />
         </Form.Item>
-        <Form.Item label="Yangi parolni tasdiqlash" name="confirmPassword" dependencies={['password']} rules={[({ getFieldValue }) => ({ validator: (_, value: string | undefined) => { const password = getFieldValue('password') as string | undefined; if (!password && !value) return Promise.resolve(); return value === password ? Promise.resolve() : Promise.reject(new Error('Parollar bir xil emas')); } })]}>
+        <Form.Item label={t('prf.confirmPassword')} name="confirmPassword" dependencies={['password']} rules={[({ getFieldValue }) => ({ validator: (_, value: string | undefined) => { const password = getFieldValue('password') as string | undefined; if (!password && !value) return Promise.resolve(); return value === password ? Promise.resolve() : Promise.reject(new Error(t('prf.passwordMismatch'))); } })]}>
           <PasswordInput autoComplete="new-password" />
         </Form.Item>
       </FormModal>

@@ -8,6 +8,7 @@ import parts from '../../../features/supervisor/ui/transfer/TransferParts.module
 import { fits, previewRows, waitText } from '../../../features/supervisor/ui/transfer/transferText';
 import { useFailureText, useLeadTransfer } from '../../../features/supervisor/ui/transfer/useLeadTransfer';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { formatMinutes } from '../../../shared/lib/duration';
 import { leadNumber } from '../../../shared/lib/leadNumber';
 import { tashkentClock } from '../../../shared/lib/tashkentTime';
 import { Dialog, DialogCancel, DialogPrimary } from '../../../shared/ui/Dialog/Dialog';
@@ -76,7 +77,7 @@ export function TransferPanel({ leads, operators, operatorsLoading, queueSize, n
     <div className={parts.leadBox}>
       <ul className={parts.leadList}>
         {shown.map((lead) => (
-          <li key={lead.id}><strong>{leadNumber(lead.id)} · {lead.customerName}</strong><span>{t('rl.minutes', { minutes: lead.waitingMinutes })}</span></li>
+          <li key={lead.id}><strong>{leadNumber(lead.id)} · {lead.customerName}</strong><span>{t('rl.minutes', { duration: formatMinutes(t, lead.waitingMinutes) })}</span></li>
         ))}
       </ul>
     </div>

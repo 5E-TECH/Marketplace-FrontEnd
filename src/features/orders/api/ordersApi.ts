@@ -2,7 +2,7 @@ import axios from 'axios';
 import { unwrapApiData } from '../../../shared/api/apiResponse';
 import { httpClient } from '../../../shared/api/httpClient';
 import { withOptionalParams } from '../../../shared/api/optionalParams';
-import { readDto, readDtoList } from '../../../shared/api/readDto';
+import { readDto, readDtoList, readDtoPage } from '../../../shared/api/readDto';
 import { REQUEST_TIMEOUT } from '../../../shared/api/requestOptions';
 import type { WhereDeliver } from '../../operator/model/operatorTypes';
 import { shortOrderDetailNames, shortOrderListNames } from '../lib/orderPeople';
@@ -13,11 +13,17 @@ import type { CustomerRequestRow, OrderDetail, OrderExportColumn, OrderListPage,
  * (o'zi tasdiqlagan). Taklif parametrlari backend rad etsa — ularsiz (shared/api/optionalParams).
  */
 const OPTIONAL = ['search', 'productId', 'affiliateId', 'regionSoato', 'whereDeliver', 'confirmedById', 'withCounts', 'sort'] as const;
+/**
+ * Liddan yaratilgan buyurtma (BE-18) qatori va kartasining majburiy maydonlari. Eski backend shakli (do'kon buyurtmasi:
+ * `leadId`/`lead` yo'q, holatlar `PAID`, `FULFILLED`) — sahifada dizayndagi `LoadError`, qatorlar chizilmaydi.
+ */
+const ORDER_ITEM_KEYS = ['id', 'leadId', 'status', 'createdAt', 'buyerName', 'totalAmount'] as const;
+const ORDER_DETAIL_KEYS = ['id', 'status', 'buyerName', 'sellerOrders', 'lead'] as const;
 
 export async function getOrders(role: OrderRole, query: OrderListQuery, signal?: AbortSignal): Promise<OrderListPage> {
   const { from, to, status, ...rest } = query;
   const { data } = await withOptionalParams(
-    async (params) => readDto<OrderListPage>((await httpClient.get<unknown>(role === 'OPERATOR' ? '/operator/orders' : '/admin/orders', { params, signal })).data, ['items', 'total']),
+    async (params) => readDtoPage<OrderListPage>((await httpClient.get<unknown>(role === 'OPERATOR' ? '/operator/orders' : '/admin/orders', { params, signal })).data, ['items', 'total'], ORDER_ITEM_KEYS),
     { ...rest, status, dateFrom: from, dateTo: to, source: rest.source, withCounts: true },
     OPTIONAL,
   );
@@ -27,7 +33,7 @@ export async function getOrders(role: OrderRole, query: OrderListQuery, signal?:
 export async function getOrder(role: OrderRole, id: string, signal?: AbortSignal): Promise<OrderDetail> {
   const detailPath = role === 'OPERATOR' ? `/operator/orders/${encodeURIComponent(id)}` : `/admin/orders/${encodeURIComponent(id)}`;
   const { data } = await httpClient.get<unknown>(detailPath, { signal });
-  return shortOrderDetailNames(readDto<OrderDetail>(data, ['id', 'status', 'buyerName']));
+  return shortOrderDetailNames(readDto<OrderDetail>(data, ORDER_DETAIL_KEYS));
 }
 
 /**

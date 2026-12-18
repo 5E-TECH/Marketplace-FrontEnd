@@ -1,4 +1,5 @@
 import type { useTranslation } from '../../../../shared/i18n/useTranslation';
+import { formatMinutes } from '../../../../shared/lib/duration';
 import { leadNumber } from '../../../../shared/lib/leadNumber';
 import { tashkentClock } from '../../../../shared/lib/tashkentTime';
 import { freeSlots } from '../../lib/redList';
@@ -24,10 +25,10 @@ export const fits = (operator: QueueOperator, bookings: number) => bookings === 
 /** «39 daq · navbatda 14-o‘rin», «Dilnoza R.da bronda», «qo‘ng‘iroq 15:10 · Sabina X.da». */
 export function waitText(t: Translate, lead: TransferLeadView, short = true): string {
   const name = lead.operatorName ?? '—';
-  if (lead.queuePosition !== null) return t(short ? 'rl.p.waitQueueShort' : 'rl.p.waitQueue', { minutes: lead.waitingMinutes, position: lead.queuePosition });
+  if (lead.queuePosition !== null) return t(short ? 'rl.p.waitQueueShort' : 'rl.p.waitQueue', { duration: formatMinutes(t, lead.waitingMinutes), position: lead.queuePosition });
   if (lead.status === 'BOOKED') return t('rl.p.waitBooked', { name });
   if (lead.status === 'CALLBACK' && !lead.takesBooking && lead.callbackAt) return t('rl.p.waitScheduled', { time: tashkentClock(Date.parse(lead.callbackAt)), name });
-  return lead.operatorId ? t('rl.p.waitOwner', { minutes: lead.waitingMinutes, name }) : t('rl.minutes', { minutes: lead.waitingMinutes });
+  return lead.operatorId ? t('rl.p.waitOwner', { duration: formatMinutes(t, lead.waitingMinutes), name }) : t('rl.minutes', { duration: formatMinutes(t, lead.waitingMinutes) });
 }
 
 /** «O‘tkazilgandan keyin»: operator bronlari (yoki rejalashtirilgani), oldingi egasi va navbat. */

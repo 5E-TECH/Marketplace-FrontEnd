@@ -149,7 +149,7 @@ export function DisputeDialog({ shipment, open, onClose, onDone }: DialogProps) 
           {fileError ? <p className={styles.fieldError} id={`${ids.files}-h`} role="alert"><CircleX aria-hidden />{t('wc.shipCard.dispute.fileError')}</p> : null}
         </div>
         <p className={styles.note}>
-          {t('wc.shipCard.dispute.note')} <span className={cabinet.tbd}>{t('wc.shipCard.dispute.tbd')}</span>.
+          {t('wc.shipCard.dispute.note')}
         </p>
         {failure ? <div className={cabinet.errorBlock} role="alert"><strong>{t('wc.shipCard.dispute.failed')}</strong><p>{failure}</p></div> : null}
       </div>
@@ -180,7 +180,7 @@ export function DisputeSection({ shipment, dispute }: { shipment: ShipmentCardVi
           <p className={styles.threadText}>«{dispute.text}»</p>
           {dispute.attachments.length ? <p className={styles.threadMeta}>{t('wc.shipCard.dispute.yourFiles', { names: dispute.attachments.join(', ') })}</p> : null}
           {answer ? null : (
-            <p className={styles.threadMeta}>{t('wc.shipCard.dispute.waitingText')} <span className={cabinet.tbd}>{t('wc.shipCard.dispute.tbd')}</span></p>
+            <p className={styles.threadMeta}>{t('wc.shipCard.dispute.waitingText')}</p>
           )}
         </div>
       </div>

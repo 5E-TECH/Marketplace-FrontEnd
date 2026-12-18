@@ -186,7 +186,7 @@ export function ReturnsTab({ wholesaler, phone, onDialog }: TabProps & { onDialo
             </table>
           </div>
         )}
-        <p className={styles.note}>{t('whk.ret.note')} <span className={styles.tbd}>{t('whs.tbd')}</span></p>
+        <p className={styles.note}>{t('whk.ret.note')}</p>
       </Card>
     </div>
   );

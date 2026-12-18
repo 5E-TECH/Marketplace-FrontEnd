@@ -87,10 +87,7 @@ export function MoneyCard({ money, hasSales, bankAccount, settlements }: MoneyCa
             </div>
             <div>
               <dt>{t('wc.home.money.transfer')}</dt>
-              <dd>
-                {tail ? `${t('wc.home.money.transferValue', { last4: tail })} ` : null}
-                <span className={cabinet.tbd}>{t('wc.home.money.transferDayTbd')}</span>
-              </dd>
+              <dd>{tail ? t('wc.home.money.transferValue', { last4: tail }) : '—'}</dd>
             </div>
           </dl>
         </>

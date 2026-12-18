@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { operatorCounts } from '../../../features/supervisor/lib/queueView';
 import type { QueueOperator } from '../../../features/supervisor/model/supervisorTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { formatMinutes } from '../../../shared/lib/duration';
 import { tashkentClock } from '../../../shared/lib/tashkentTime';
 import { GROWTH_MIN_LEADS, GROWTH_WINDOW_MINUTES } from '../model/liveChanges';
 import { minutesSince } from '../model/queueFormat';
@@ -25,7 +26,7 @@ export function GrowthBanner({ growth, size, operators, redTotal, now }: GrowthB
   const counts = operatorCounts(operators);
   const breaks = operators
     .filter((item) => item.state === 'BREAK')
-    .map((item) => (item.since ? t('nq.grow.breakItem', { name: item.name, minutes: minutesSince(Date.parse(item.since), now) }) : item.name));
+    .map((item) => (item.since ? t('nq.grow.breakItem', { name: item.name, duration: formatMinutes(t, minutesSince(Date.parse(item.since), now)) }) : item.name));
   const parts = [
     counts.online ? t('nq.grow.busy', { online: counts.online }) : t('nq.grow.noneOnline'),
     breaks.length ? t('nq.grow.breaks', { list: breaks.join(', ') }) : null,

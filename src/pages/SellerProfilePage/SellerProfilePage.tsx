@@ -286,7 +286,8 @@ function SecuritySection({ phone }: { phone: string }) {
           </div>
           <ul className={styles.sessionList} aria-label={t('sellerProfile.sessions', { count: sessions.data.length })}>
             {sessions.data.map((session) => {
-              const device = deviceLabel(session.userAgent);
+              // Backend qurilmani bermasa (taklif) — kirish vaqti nomi bilan; xom User-Agent chiqmaydi.
+              const device = deviceLabel(session.userAgent) ?? t('acs.signedIn', { time: when(session.createdAt) });
               const DeviceIcon = MOBILE_UA.test(session.userAgent ?? '') ? Smartphone : Monitor;
               return (
                 <li key={session.id}>
@@ -297,9 +298,9 @@ function SecuritySection({ phone }: { phone: string }) {
                       {session.current ? <span className={e.chip} data-tone="success"><CircleCheck aria-hidden />{t('sellerProfile.thisDevice')}</span> : null}
                     </span>
                     <span className={e.sub}>
-                      {session.current
+                      {session.current || !session.lastUsedAt
                         ? t('sellerProfile.signedIn', { time: when(session.createdAt) })
-                        : t('sellerProfile.lastActive', { time: when(session.lastUsedAt ?? session.createdAt) })}
+                        : t('sellerProfile.lastActive', { time: when(session.lastUsedAt) })}
                     </span>
                   </div>
                   {session.current ? null : (

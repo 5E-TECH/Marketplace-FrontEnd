@@ -8,7 +8,9 @@ import { fullDayClock, holdDay, HOLD_LIMIT_DAYS } from '../../../features/adminF
 import type { FeeHold } from '../../../features/adminFraud/model/fraudTypes';
 import ui from '../../../features/adminFraud/ui/fraudUi.module.css';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { lookupOr } from '../../../shared/lib/lookup';
 import { Badge } from '../../../shared/ui/Badge/Badge';
+import { UNKNOWN_STATUS } from '../../../shared/ui/StatusBadge/statusConfig';
 import { formatMoney } from '../../../shared/ui/MoneyText/formatMoney';
 import rowMenu from '../../../shared/ui/RowMenu/RowMenu.module.css';
 import { userCode, type Translate } from '../../AdminFraudPage/model/incidentText';
@@ -102,7 +104,7 @@ export function FeeDetail({ hold, now, layout, decision }: FeeDetailProps) {
   const { t } = useTranslation();
   const phone = layout === 'phone';
   const entries = useEntries(hold, phone, t);
-  const meta = HOLD_META[hold.status];
+  const meta = lookupOr(HOLD_META, hold.status, UNKNOWN_STATUS);
   const lead = holdLead(hold);
   const seller = sellerHref(hold);
   const day = holdDay(hold.heldAt, now);
@@ -131,7 +133,7 @@ export function FeeDetail({ hold, now, layout, decision }: FeeDetailProps) {
     ? (hold.delivered && hold.amount !== null ? t('fh.evidence.delivered', { amount: formatMoney(hold.amount) }) : t('fh.evidence.notDelivered'))
     : null;
 
-  const badge = <Badge tone={meta.tone} icon={meta.icon} testId="fee-detail-status">{t(`fh.status.${hold.status}`)}</Badge>;
+  const badge = <Badge tone={meta.tone} icon={meta.icon} testId="fee-detail-status">{t(`fh.status.${hold.status}`) || t('status.unknown')}</Badge>;
 
   return (
     <section className={`${ui.card} ${styles.detail}`} data-phone={phone || undefined} aria-labelledby={`fee-detail-${hold.leadId}`} data-testid="fee-detail" data-lead={hold.leadId}>

@@ -17,8 +17,9 @@ const STATUSES: readonly PriceStatus[] = ['GREEN', 'YELLOW', 'ORANGE', 'RED'];
 const STATUS_ICON: Record<PriceStatus, LucideIcon> = { GREEN: CircleCheck, YELLOW: CircleAlert, ORANGE: TriangleAlert, RED: CircleX };
 
 function StateIcon({ status }: { status: PriceStatus }) {
-  const Icon = STATUS_ICON[status];
-  return <Icon aria-hidden className={styles.stateIcon} />;
+  // Noma'lum narx holati — ikonkasiz (blok yiqilmaydi).
+  const Icon = STATUS_ICON[status] as LucideIcon | undefined;
+  return Icon ? <Icon aria-hidden className={styles.stateIcon} /> : null;
 }
 
 /** Shkala (admin-narx «Shkala»): to'rt bo'lak, chegaralar, yaxlit summalar va belgi. */

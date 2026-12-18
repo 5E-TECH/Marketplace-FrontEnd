@@ -57,7 +57,7 @@ export function DefectsSection({ defects }: { defects: StockDefects }) {
             {act ? (
               <>
                 <p><strong>{t('wc.stock.defects.actTitle', { number: act.number, when: tashkentDate(Date.parse(act.readyAt)) === today ? t('wc.stock.defects.today', { time: tashkentClock(Date.parse(act.readyAt)) }) : tashkentDateTime(act.readyAt) })}</strong></p>
-                <p>{t('wc.stock.defects.actText', { count: act.quantity })} <span>{t('wc.stock.defects.actTbd')}</span>.</p>
+                <p>{t('wc.stock.defects.actText', { count: act.quantity })}</p>
               </>
             ) : <p>{t('wc.stock.defects.noAct')}</p>}
           </div>

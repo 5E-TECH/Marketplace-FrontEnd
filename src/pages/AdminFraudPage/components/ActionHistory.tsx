@@ -7,7 +7,9 @@ import { FraudErrorBlock, FraudSpinner } from '../../../features/adminFraud/ui/F
 import ui from '../../../features/adminFraud/ui/fraudUi.module.css';
 import { useFraudNames } from '../../../features/adminFraud/ui/useFraudNames';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { lookupOr } from '../../../shared/lib/lookup';
 import { Badge } from '../../../shared/ui/Badge/Badge';
+import { UNKNOWN_STATUS } from '../../../shared/ui/StatusBadge/statusConfig';
 import { PillSelect } from '../../../shared/ui/PillSelect/PillSelect';
 import type { HistoryBy } from '../model/fraudParams';
 import { actionTarget } from '../model/incidentText';
@@ -85,13 +87,13 @@ export function ActionHistory({ by, range, days, phone, incidents, onBy }: Actio
         {items.length ? (
           <ul className={styles.historyCards} aria-label={title}>
             {items.map((action) => {
-              const meta = ACTION_META[action.action];
+              const meta = lookupOr(ACTION_META, action.action, UNKNOWN_STATUS);
               const target = actionTarget(action, name, t);
               const ruleId = rule(action);
               return (
                 <li key={action.id}>
                   <span className={styles.historyCardTop}>
-                    <Badge tone={meta.tone} icon={meta.icon}>{t(`fr.action.${action.action}`)}</Badge>
+                    <Badge tone={meta.tone} icon={meta.icon}>{t(`fr.action.${action.action}`) || t('status.unknown')}</Badge>
                     <span>{dayClock(action.createdAt)}</span>
                   </span>
                   <span className={styles.historyCardName}>{target.main}{target.sub ? <span> · {target.sub}</span> : null}</span>
@@ -128,13 +130,13 @@ export function ActionHistory({ by, range, days, phone, incidents, onBy }: Actio
             </thead>
             <tbody>
               {items.map((action) => {
-                const meta = ACTION_META[action.action];
+                const meta = lookupOr(ACTION_META, action.action, UNKNOWN_STATUS);
                 const target = actionTarget(action, name, t);
                 const ruleId = rule(action);
                 return (
                   <tr key={action.id} data-testid={`fraud-action-${action.id}`}>
                     <td className={styles.tabular}>{dayClock(action.createdAt)}</td>
-                    <td><Badge tone={meta.tone} icon={meta.icon}>{t(`fr.action.${action.action}`)}</Badge></td>
+                    <td><Badge tone={meta.tone} icon={meta.icon}>{t(`fr.action.${action.action}`) || t('status.unknown')}</Badge></td>
                     <td>
                       <span className={ui.cellStack}>
                         <span className={ui.cellMain}>{target.main}</span>

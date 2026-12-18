@@ -77,7 +77,7 @@ test('filtrlar: holat «Bloklangan» (17-qaror izohi), ish joyi, davr «Oxirgi 7
   await page.getByLabel('Holat:').selectOption({ label: 'Bloklangan' });
   await expect(page).toHaveURL(/state=BLOCKED/);
   await expect(table(page).locator('tbody tr')).toHaveCount(1);
-  await expect(page.getByText('Bronlari va rejalashtirilgan qo‘ng‘iroqlari: [qayerga o‘tadi — 17-qaror].')).toBeVisible();
+  await expect(page.getByText('Bloklanganda sessiyasi tugadi va softfon hisobi o‘chdi.')).toBeVisible();
   await page.getByLabel('Holat:').selectOption({ label: 'Barchasi' });
 
   await page.getByLabel('Ish joyi:').selectOption({ label: 'Stol telefoni' });
@@ -126,7 +126,7 @@ test('softfon hisobi: operator suhbatda — sozlama suhbat tugagach; ish joyi us
   await page.getByRole('menuitem', { name: 'Softfon hisobi' }).click();
   const dialog = page.getByTestId('softphone-dialog');
   await expect(dialog).toContainText(/Ro‘yxatda · brauzer, \d{2}:\d{2} dan/);
-  await expect(dialog).toContainText('[SIP server — EQ-02]');
+  await expect(dialog).not.toContainText('EQ-02');
   await expect(dialog).toContainText('Shohruh M. hozir suhbatda');
   await expect(dialog.getByLabel('Ko‘prik raqami')).toBeDisabled();
   await expect(dialog.getByRole('button', { name: 'Saqlash' })).toBeDisabled();

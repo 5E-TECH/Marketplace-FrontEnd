@@ -209,7 +209,7 @@ function WholesalerForm({ wholesaler }: { wholesaler: Wholesaler | null }) {
                   <input type="radio" name="legalType" checked={input.legalType === value} onChange={() => set('legalType', value)} />
                   <span>
                     <span>{t(`whf.legal.${value}`)}</span>
-                    <span>{t(`whf.legal.${value}.text`)}{value === 'SOLE_PROPRIETOR' ? <span className={styles.tbd}> {t('whf.question37')}</span> : null}</span>
+                    <span>{t(`whf.legal.${value}.text`)}</span>
                   </span>
                 </label>
               ))}

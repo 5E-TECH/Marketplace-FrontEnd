@@ -82,10 +82,12 @@ export default function AdminProductsPage() {
 
   const counts = summary.data?.byStatus;
   // «Hammasi» — arxivsiz (BE-27 `ALL` arxivni ham sanaydi); «Arxiv» soni — taklif, kelmasa ko'rsatilmaydi.
+  // Xulosa kelmagan (xato yoki hali yuklanmoqda) — son ko'rsatilmaydi: «0» navbat bo'sh degan ma'no beradi.
   const tabCount = (key: ProductListTab): number | undefined => {
-    if (key === 'ARCHIVED') return counts?.ARCHIVED;
-    if (key === 'ALL') return (counts?.ALL ?? 0) - (counts?.ARCHIVED ?? 0);
-    return counts?.[key] ?? 0;
+    if (!counts) return undefined;
+    if (key === 'ARCHIVED') return counts.ARCHIVED;
+    if (key === 'ALL') return (counts.ALL ?? 0) - (counts.ARCHIVED ?? 0);
+    return counts[key] ?? 0;
   };
   const outOfStock = rows.find(isOutOfStock);
   // Navbatdagi eng eskisi (moderatsiya navbati tartibi bilan bir xil).
@@ -123,7 +125,7 @@ export default function AdminProductsPage() {
           <button key={key} type="button" className={styles.chip} aria-pressed={attention === key} onClick={() => update({ attention: attention === key ? undefined : key })}>
             <Icon aria-hidden />
             {t(`products.attention.${key}`)}
-            <span className={styles.count}>{count ?? 0}</span>
+            {count === undefined || count === null ? null : <span className={styles.count}>{count}</span>}
           </button>
         );
       })}

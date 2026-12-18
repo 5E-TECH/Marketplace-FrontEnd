@@ -134,7 +134,7 @@ export function DocumentsSection({ name }: { name: string }) {
         })}
       </ul>
       <p className={styles.note}>
-        {t('wc.profile.docs.note')} <span className={styles.tbd}>{t('wc.profile.docs.tbd')}</span>.
+        {t('wc.profile.docs.note')}
       </p>
       {dialog}
     </Section>

@@ -136,7 +136,7 @@ export function TransfersTab({ settlements }: { settlements: UseQueryResult<Cabi
       {phone ? phoneList : table}
       {!phone && !settlements.isPending ? <div className={styles.foot}><span data-testid="transfers-total">{footer}</span></div> : null}
       <p className={styles.note}>
-        {t('wp.tr.note', { account: tail ? `···· ${tail}` : t('wp.dash') })} <span className={styles.tbd}>{t('wp.tr.noteTbd')}</span>
+        {t('wp.tr.note', { account: tail ? `···· ${tail}` : t('wp.dash') })}
       </p>
     </section>
   );

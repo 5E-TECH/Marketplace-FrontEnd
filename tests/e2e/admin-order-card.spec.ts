@@ -107,7 +107,7 @@ test('nizoli: belgilash — yozuv 1 yil saqlanadi; nizoni yopish', async ({ page
 test('posilka Elchi’da yaratilmadi: urinishlar; qayta yuborilgach — posilka yaratildi', async ({ page }) => {
   await openCard(page, 'O-1176');
   await expect(now(page)).toContainText('Posilka Elchi’da hali yaratilmadi — so‘rov navbatda');
-  await expect(now(page).getByRole('alert')).toContainText('Elchi API javob bermadi');
+  await expect(now(page).getByRole('alert')).toContainText('Elchi xizmati javob bermadi');
   await expect(now(page)).toContainText('3-urinish');
   await now(page).getByRole('button', { name: 'Elchi’ga qayta yuborish' }).click();
   const dialog = page.getByTestId('order-resend-dialog');

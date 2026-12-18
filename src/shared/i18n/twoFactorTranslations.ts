@@ -52,8 +52,7 @@ const uz = {
   'tfa.lostStep2': 'Zaxira kod ham yo‘q bo‘lsa — superadmin',
   'tfa.lostStep2Text': 'Superadmin 2FA ni tiklaydi: eski ilova uziladi, keyingi kirishda yangisini ulaysiz.',
   'tfa.lostWarnTitle': 'Telefon topilmasa, kechiktirmang',
-  'tfa.lostWarnText': 'Superadminga darhol yozing: eski ilova uzilmaguncha undagi kod ishlayveradi. Superadminning o‘z 2FA sini kim tiklaydi: .',
-  'tfa.tbdDecision': '[13-qaror]',
+  'tfa.lostWarnText': 'Superadminga darhol yozing: eski ilova uzilmaguncha undagi kod ishlayveradi.',
   'tfa.close': 'Yopish',
 
   'tfa.setupIntroTitle': 'Avval ilovani ulang',
@@ -182,8 +181,7 @@ const ru: Record<Key, string> = {
   'tfa.lostStep2': 'Если нет и резервного кода — суперадмин',
   'tfa.lostStep2Text': 'Суперадмин сбросит 2FA: старое приложение отключится, при следующем входе подключите новое.',
   'tfa.lostWarnTitle': 'Если телефон не найден — не откладывайте',
-  'tfa.lostWarnText': 'Сразу напишите суперадмину: пока старое приложение не отключено, его код работает. Кто сбрасывает 2FA самого суперадмина: .',
-  'tfa.tbdDecision': '[решение 13]',
+  'tfa.lostWarnText': 'Сразу напишите суперадмину: пока старое приложение не отключено, его код работает.',
   'tfa.close': 'Закрыть',
 
   'tfa.setupIntroTitle': 'Сначала подключите приложение',
@@ -310,8 +308,7 @@ const en: Record<Key, string> = {
   'tfa.lostStep2': 'No backup code either — the superadmin',
   'tfa.lostStep2Text': 'The superadmin resets 2FA: the old app is disconnected, you connect a new one on the next sign-in.',
   'tfa.lostWarnTitle': 'If the phone isn’t found, don’t wait',
-  'tfa.lostWarnText': 'Write to the superadmin right away: until the old app is disconnected its code keeps working. Who resets the superadmin’s own 2FA: .',
-  'tfa.tbdDecision': '[decision 13]',
+  'tfa.lostWarnText': 'Write to the superadmin right away: until the old app is disconnected its code keeps working.',
   'tfa.close': 'Close',
 
   'tfa.setupIntroTitle': 'Connect the app first',

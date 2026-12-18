@@ -271,7 +271,7 @@ test('bo‘sh holatlar: o‘tkazma yo‘q, to‘langan yozuv yo‘q, hali yozuv 
 test('xato holatlari: jurnal serverda yo‘q (404), ro‘yxat yuklanmadi (500), akt topilmadi', async ({ page }) => {
   await page.route('**/api/v1/wholesaler/money/movements?**', (route) => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ statusCode: 404, message: 'Cannot GET', errorCode: 'NOT_FOUND' }) }));
   await openPayments(page);
-  await expect(page.getByTestId('money-movements-unsupported')).toContainText('Pul harakatlari jurnali serverda hali yo‘q');
+  await expect(page.getByTestId('money-movements-unsupported')).toContainText('Pul harakatlari jurnali hozircha mavjud emas');
   await expect(page.getByTestId('payments-payable')).toHaveText('20 080 000so‘m');
   await expect(page.getByTestId('payments-act')).toContainText('AS-0001');
   await page.unroute('**/api/v1/wholesaler/money/movements?**');

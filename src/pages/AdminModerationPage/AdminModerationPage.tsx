@@ -24,6 +24,7 @@ import { useCurrentUserQuery } from '../../features/auth/api/useCurrentUserQuery
 import { useAdminCategoryNames } from '../../features/categories/api/categoryQueries';
 import { getApiErrorCode, getApiErrorMessage } from '../../shared/api/apiError';
 import { useTranslation } from '../../shared/i18n/useTranslation';
+import { countText } from '../../shared/lib/countText';
 import { shortPersonName } from '../../shared/lib/personName';
 import { tashkentDay } from '../../shared/lib/tashkentTime';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
@@ -63,7 +64,9 @@ export default function AdminModerationPage() {
   const requestedId = routeId ?? params.get('product') ?? undefined;
   const selectedId = tab === 'products' ? requestedId ?? (phone ? undefined : items[0]?.id) : undefined;
   const queued = items.find((item) => item.id === selectedId);
-  const direct = useAdminProductQuery(selectedId && !queued && queue.isSuccess ? selectedId : undefined);
+  // Navbatda yo'q mahsulot — alohida so'rov. Navbat xato bersa ham (telefonda mahsulot sahifasi) so'raladi: aks holda
+  // na ma'lumot, na xato keladi va skelet cheksiz qoladi.
+  const direct = useAdminProductQuery(selectedId && !queued && !queue.isPending ? selectedId : undefined);
   const product: AdminProductListItem | AdminProduct | undefined = queued ?? direct.data;
 
   const categoryNames = useAdminCategoryNames();
@@ -84,8 +87,9 @@ export default function AdminModerationPage() {
   }
 
   const hrefOf = (id: string) => (phone ? `/admin/moderation/${encodeURIComponent(id)}` : `/admin/moderation?product=${encodeURIComponent(id)}`);
-  const productsCount = summary.data?.productsPending ?? queue.data?.total ?? items.length;
-  const pricesCount = summary.data?.pricesPending ?? 0;
+  // Son noma'lum (xulosa va navbat kelmadi) — «—», «0» emas: navbat bo'sh deb o'ylanmasin.
+  const productsCount = summary.data?.productsPending ?? queue.data?.total ?? null;
+  const pricesCount = summary.data?.pricesPending ?? null;
   const refresh = () => void Promise.all([queue.refetch(), summary.refetch()]);
   const reloadQueue = () => {
     refresh();
@@ -169,7 +173,7 @@ export default function AdminModerationPage() {
       {([['products', 'moderation.tab.products', productsCount], ['prices', 'moderation.tab.prices', pricesCount]] as const).map(([key, label, count]) => (
         <button key={key} type="button" role="tab" className={styles.tab} aria-selected={tab === key} onClick={() => setTab(key)}>
           {t(label)}
-          <span className={styles.count}>{count}</span>
+          <span className={styles.count}>{countText(count)}</span>
         </button>
       ))}
     </div>

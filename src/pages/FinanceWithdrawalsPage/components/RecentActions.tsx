@@ -2,6 +2,7 @@ import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { money, type EventKind, type RecentEvent, type RowState } from '../../../features/financeWithdrawals/lib/withdrawalView';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { LoadError } from '../../../shared/ui/LoadError/LoadError';
 import type { WithdrawalEnv } from '../model/useWithdrawalEnv';
 import { dayClock } from '../../../features/financeWithdrawals/lib/withdrawalText';
 import { StateChip } from './WithdrawalBits';
@@ -25,7 +26,14 @@ const AFTER: Record<EventKind, RowState> = {
  * (taklif §5) — qatorlar so'rov maydonlaridan (tasdiqlar, `paidAt`, `failedAt`, taklif `rejectedAt`). Sukut — 4 ta,
  * «Hammasi» — 20 tagacha.
  */
-export function RecentActions({ events, env, loading }: { events: readonly RecentEvent[]; env: WithdrawalEnv; loading: boolean }) {
+export function RecentActions({ events, env, loading, error, onRetry }: {
+  events: readonly RecentEvent[];
+  env: WithdrawalEnv;
+  loading: boolean;
+  /** So'rov xato bergan — «Yuklanmoqda…» o'rniga xato qatori va «Qayta urinish». */
+  error?: unknown;
+  onRetry?: () => void;
+}) {
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
   const shown = events.slice(0, all ? LONG : SHORT);
@@ -75,6 +83,8 @@ export function RecentActions({ events, env, loading }: { events: readonly Recen
             </li>
           ))}
         </ol>
+      ) : error && onRetry ? (
+        <LoadError variant="row" error={error} onRetry={onRetry} />
       ) : (
         <p className={styles.eventEmpty}>{loading ? t('mwd.loading') : t('mwd.recent.empty')}</p>
       )}

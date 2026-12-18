@@ -7,6 +7,7 @@ import type { ElchiCheckItem, ElchiCheckItemState, ElchiCheckReason } from '../.
 import { getApiErrorMessage } from '../../../shared/api/apiError';
 import { translations } from '../../../shared/i18n/translations';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { countText } from '../../../shared/lib/countText';
 import { tashkentDateTime } from '../../../shared/lib/tashkentTime';
 import { useDebouncedValue } from '../../../shared/lib/useDebouncedValue';
 import { LoadError } from '../../../shared/ui/LoadError/LoadError';
@@ -75,7 +76,10 @@ export function CheckDiffs({ phone, canAct, me }: CheckDiffsProps) {
   const oursText = (item: ElchiCheckItem) => ({ main: ours(item), sub: item.state === 'FAILED' ? '—' : side(oursSub(item)) });
   const elchiText = (item: ElchiCheckItem) => ({ main: item.state === 'FAILED' ? '—' : status(item.elchiStatus), sub: side(elchiSub(item)) });
 
-  const counts = { ALL: run ? run.diffCount + run.resolvedCount + run.failed : 0, DIFF: run?.diffCount ?? 0, RESOLVED: run?.resolvedCount ?? 0, FAILED: run?.failed ?? 0 };
+  // Ro'yxat kelmagan (xato yoki yuklanmoqda) — sonlar noma'lum, «0» emas.
+  const counts: Record<Tab, number | null> = run
+    ? { ALL: run.diffCount + run.resolvedCount + run.failed, DIFF: run.diffCount, RESOLVED: run.resolvedCount, FAILED: run.failed }
+    : { ALL: null, DIFF: null, RESOLVED: null, FAILED: null };
   const tabs: Array<{ key: Tab; label: string }> = [
     { key: 'ALL', label: t('frc.items.all') },
     { key: 'DIFF', label: t('frc.state.DIFF') },
@@ -322,7 +326,7 @@ export function CheckDiffs({ phone, canAct, me }: CheckDiffsProps) {
 
 function TabList({ tabs, counts, tab, label, onTab }: {
   tabs: ReadonlyArray<{ key: Tab; label: string }>;
-  counts: Record<Tab, number>;
+  counts: Record<Tab, number | null>;
   tab: Tab;
   label: string;
   onTab: (tab: Tab) => void;
@@ -331,7 +335,7 @@ function TabList({ tabs, counts, tab, label, onTab }: {
     <div className={styles.tabs} role="tablist" aria-label={label}>
       {tabs.map((item) => (
         <button key={item.key} type="button" role="tab" className={styles.pill} aria-selected={tab === item.key} onClick={() => onTab(item.key)}>
-          {item.label}<span className={styles.count}>{counts[item.key]}</span>
+          {item.label}<span className={styles.count}>{countText(counts[item.key])}</span>
         </button>
       ))}
     </div>

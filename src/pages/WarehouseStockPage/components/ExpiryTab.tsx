@@ -90,7 +90,7 @@ export function ExpiryTab({ query, stock, phone }: ExpiryTabProps) {
       <div className={styles.rules}>
         <div><strong>{t('inb.muddat.days', { days: MIN_SHELF_DAYS })}</strong><span>{t('inb.muddat.daysText', { days: MIN_SHELF_DAYS })}</span></div>
         <div><strong>{isoToDots(saleCutoff(today))}</strong><span>{t('inb.muddat.cutoffText')}</span></div>
-        <div><strong className={styles.muted}>{t('inb.muddat.notify')}</strong><span>{t('inb.muddat.notifyText')} <span className={styles.muted}>{t('inb.muddat.tbd')}</span></span></div>
+        <div><strong className={styles.muted}>{t('inb.muddat.notify')}</strong><span>{t('inb.muddat.notifyText')}</span></div>
       </div>
       <p className={styles.scope}>{t('inb.muddat.scope')}</p>
       <div className={styles.kpis}>
@@ -242,7 +242,7 @@ export function ExpiryTab({ query, stock, phone }: ExpiryTabProps) {
                 ))}
               </ul>
             ) : <p className={styles.empty}>{t('inb.muddat.noNotices')}</p>}
-            <p className={styles.footnote}>{t('inb.muddat.channel')} <span className={styles.muted}>{t('inb.muddat.channelTbd')}</span>{t('inb.muddat.channelEnd')}</p>
+            <p className={styles.footnote}>{t('inb.muddat.channel')}</p>
           </section>
         </div>
       ) : null}

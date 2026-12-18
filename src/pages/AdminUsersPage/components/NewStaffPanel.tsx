@@ -120,7 +120,7 @@ export function NewStaffPanel({ viewerRole, variant, onClose, onCreated }: NewSt
           <RoleOptions value={role} onChange={setRole} viewerRole={viewerRole} teams={teams.data ?? []} teamId={teamId} onTeamChange={setTeamChoice} />
           <div className={styles.info}>
             <p className={styles.infoTitle}>{t('staff.form.loginTitle')}</p>
-            <p className={styles.infoText}>{t('staff.form.loginText', { term: t('staff.form.term') })}</p>
+            <p className={styles.infoText}>{t('staff.form.loginText')}</p>
           </div>
         </div>
         {variant === 'page' ? null : <div className={styles.footer}>{buttons}</div>}

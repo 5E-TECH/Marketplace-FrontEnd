@@ -48,7 +48,7 @@ export function LostPhoneDialog({ onClose, onUseRecovery }: { onClose: () => voi
         <ShieldAlert aria-hidden />
         <div>
           <p className={styles.noteTitle}>{t('tfa.lostWarnTitle')}</p>
-          <p className={styles.noteText}>{t('tfa.lostWarnText')} <span className={styles.tbd}>{t('tfa.tbdDecision')}</span></p>
+          <p className={styles.noteText}>{t('tfa.lostWarnText')}</p>
         </div>
       </div>
     </Dialog>

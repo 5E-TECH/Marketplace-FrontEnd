@@ -41,8 +41,6 @@ function ReasonBox({ reason }: { reason: string }) {
 export function StopDialog({ detail, affiliate, reason, phone, saving, onCancel, onConfirm }: ConfirmProps) {
   const { t } = useTranslation();
   const code = streamCodeOf(detail) ?? '—';
-  const bracket = <span className={styles.bracket}>{phone ? t('fr.dlg.stop.qPhone') : t('fr.dlg.stop.q')}</span>;
-  const [before, after] = (phone ? t('fr.dlg.stop.descPhone') : t('fr.dlg.stop.desc')).split('{q}');
   const bullets = phone
     ? [t('fr.dlg.stop.b1Phone'), t('fr.dlg.stop.b2Phone'), t('fr.dlg.stop.b3Phone')]
     : [t('fr.dlg.stop.b1'), t('fr.dlg.stop.b2'), t('fr.dlg.stop.b3'), t('fr.dlg.stop.b4', { name: affiliate })];
@@ -50,7 +48,7 @@ export function StopDialog({ detail, affiliate, reason, phone, saving, onCancel,
     <Dialog
       open
       title={t('fr.dlg.stop.title', { code })}
-      description={<>{before}{bracket}{after}</>}
+      description={phone ? t('fr.dlg.stop.descPhone') : t('fr.dlg.stop.desc')}
       icon={<CirclePause />}
       tone="danger"
       locked={saving}

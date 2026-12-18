@@ -17,14 +17,27 @@ export type { AgreementAcceptance, SelfEmployedInfo, SelfEmployedStatus, SellerP
 
 export const sellerProfileKey = ['affiliate', 'profile'] as const;
 
+const SELF_EMPLOYED_STATUSES: readonly string[] = ['NOT_SUBMITTED', 'PENDING', 'VERIFIED', 'REJECTED', 'REVOKED'];
+
+/**
+ * `selfEmployed` — holatli obyekt bo'lishi shart. Eski shakl (BE-23: `selfEmployed: boolean`) yoki noma'lum holat —
+ * tushunarli xato: Profil va JShShIR sahifasida dizayndagi `LoadError`, holat kartasi «undefined» bilan yiqilmaydi.
+ */
+function withSelfEmployed(profile: SellerProfile): SellerProfile {
+  const info: unknown = profile.selfEmployed;
+  const status = typeof info === 'object' && info !== null ? (info as { status?: unknown }).status : undefined;
+  if (typeof status !== 'string' || !SELF_EMPLOYED_STATUSES.includes(status)) throw new Error('Server javobi kutilgan formatda emas');
+  return profile;
+}
+
 export async function getSellerProfile(signal?: AbortSignal): Promise<SellerProfile> {
   const { data } = await httpClient.get<unknown>('/affiliate/profile', { signal });
-  return readDto<SellerProfile>(data, ['id', 'firstName', 'lastName', 'phone', 'registeredAt', 'agreements', 'selfEmployed']);
+  return withSelfEmployed(readDto<SellerProfile>(data, ['id', 'firstName', 'lastName', 'phone', 'registeredAt', 'agreements', 'selfEmployed']));
 }
 
 export async function updateSellerName(input: { firstName: string; lastName: string }): Promise<SellerProfile> {
   const { data } = await httpClient.patch<unknown>('/affiliate/profile', input, { timeout: REQUEST_TIMEOUT.action });
-  return readDto<SellerProfile>(data, ['id', 'firstName', 'lastName', 'selfEmployed']);
+  return withSelfEmployed(readDto<SellerProfile>(data, ['id', 'firstName', 'lastName', 'selfEmployed']));
 }
 
 /** Yuklangan maqom ma'lumotnomasi — yopiq fayl, faqat sotuvchi va tekshiruvchi ko'radi. */

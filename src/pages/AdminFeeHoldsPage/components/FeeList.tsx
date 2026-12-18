@@ -7,7 +7,9 @@ import { dayClock } from '../../../features/adminFraud/lib/fraudTime';
 import type { FeeHold } from '../../../features/adminFraud/model/fraudTypes';
 import ui from '../../../features/adminFraud/ui/fraudUi.module.css';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { lookupOr } from '../../../shared/lib/lookup';
 import { Badge } from '../../../shared/ui/Badge/Badge';
+import { UNKNOWN_STATUS } from '../../../shared/ui/StatusBadge/statusConfig';
 import rowMenu from '../../../shared/ui/RowMenu/RowMenu.module.css';
 import {
   amountCell,
@@ -101,7 +103,7 @@ export function FeeTable({ items, selected, now, onSelect, onAction }: TableProp
           {items.map((hold) => {
             const term = termCell(hold, now, t);
             const amount = amountCell(hold, t);
-            const meta = HOLD_META[hold.status];
+            const meta = lookupOr(HOLD_META, hold.status, UNKNOWN_STATUS);
             const current = hold.leadId === selected;
             return (
               <tr key={hold.leadId} data-selected={current || undefined} onClick={(event) => select(event, hold)} data-testid={`fee-row-${hold.leadId}`}>
@@ -131,7 +133,7 @@ export function FeeTable({ items, selected, now, onSelect, onAction }: TableProp
                     <span className={ui.cellSub}>{amount.sub}</span>
                   </span>
                 </td>
-                <td><Badge tone={meta.tone} icon={meta.icon}>{t(`fh.status.${hold.status}`)}</Badge></td>
+                <td><Badge tone={meta.tone} icon={meta.icon}>{t(`fh.status.${hold.status}`) || t('status.unknown')}</Badge></td>
                 <td className={styles.colActions}>
                   <span className={styles.rowActions}>
                     {holdUrgent(hold, now) ? (
@@ -156,7 +158,7 @@ export function FeeCards({ items, total, now }: { items: readonly FeeHold[]; tot
     <div className={styles.cards}>
       <ul aria-label={t('fh.caption')}>
         {items.map((hold) => {
-          const meta = HOLD_META[hold.status];
+          const meta = lookupOr(HOLD_META, hold.status, UNKNOWN_STATUS);
           const term = termCell(hold, now, t);
           const lead = holdLead(hold);
           return (
@@ -164,7 +166,7 @@ export function FeeCards({ items, total, now }: { items: readonly FeeHold[]; tot
               <Link to={`/admin/fraud/fees/${encodeURIComponent(hold.leadId)}`} className={styles.card} aria-label={t('fh.card.aria', { lead, name: sellerName(hold) })} data-testid={`fee-card-${hold.leadId}`}>
                 <span className={styles.cardTop}>
                   <span className={styles.cardLead}>{lead}</span>
-                  <Badge tone={meta.tone} icon={meta.icon}>{t(`fh.status.${hold.status}`)}</Badge>
+                  <Badge tone={meta.tone} icon={meta.icon}>{t(`fh.status.${hold.status}`) || t('status.unknown')}</Badge>
                 </span>
                 <span className={styles.cardWho}><strong>{sellerName(hold)}</strong> · {ruleText(hold, t)}</span>
                 <span className={styles.cardBottom}>

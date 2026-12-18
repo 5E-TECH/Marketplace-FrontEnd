@@ -70,7 +70,6 @@ export function ShipmentFlow() {
             <StatusBadge family="shipment" code={status} />
             <span>
               {t(`inb.flow.${status}`)}
-              {status === 'IN_TRANSIT' ? <> <span className={styles.muted}>{t('inb.flow.tbd')}</span></> : null}
             </span>
           </li>
         ))}

@@ -9,6 +9,7 @@ import { useQueueLeadsQuery, useQueueOperatorsQuery } from '../../../features/su
 import { oldestNewLead, splitQueue, waitingMinutes } from '../../../features/supervisor/lib/queueView';
 import { rich } from '../../../shared/i18n/richText';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { formatMinutes } from '../../../shared/lib/duration';
 import { leadNumber } from '../../../shared/lib/leadNumber';
 import { groupMoneyDigits } from '../../../shared/lib/money';
 import { addDays, tashkentClock, tashkentDate, tashkentDay } from '../../../shared/lib/tashkentTime';
@@ -168,7 +169,7 @@ function StateCard({ status, rows, counts, blocked, now, isChanged }: { status: 
       const at = row.operator.since ? Date.parse(row.operator.since) : Number.NaN;
       if (Number.isNaN(at)) return row.name;
       const minutes = minutesSince(at, now);
-      return minutes && !isChanged(row.id) ? t('so.state.breakItem', { name: row.name, minutes }) : t('so.state.breakJustNow', { name: row.name });
+      return minutes && !isChanged(row.id) ? t('so.state.breakItem', { name: row.name, duration: formatMinutes(t, minutes) }) : t('so.state.breakJustNow', { name: row.name });
     }).join(', ')
     : counts?.online ? t('so.state.breakNone') : '—';
   const left = offline.filter((row) => sinceToday(row.operator, now));
@@ -255,7 +256,7 @@ function NowCard({ status, rows, counts, queue, now }: { status: CardStatus; row
       if (group !== 'waiting') return row.name;
       const since = row.operator.activity?.since ?? row.operator.since;
       const at = since ? Date.parse(since) : Number.NaN;
-      return Number.isNaN(at) ? row.name : t('so.now.waitingItem', { name: row.name, minutes: minutesSince(at, now) });
+      return Number.isNaN(at) ? row.name : t('so.now.waitingItem', { name: row.name, duration: formatMinutes(t, minutesSince(at, now)) });
     });
     return { group, count: members.length, names };
   }).filter((item) => item.count);
@@ -263,7 +264,7 @@ function NowCard({ status, rows, counts, queue, now }: { status: CardStatus; row
   const oldest = queue ? oldestNewLead(queue) : null;
   let notice: ReactNode = null;
   if (counts && !counts.free) {
-    const parts = [queueSize !== null ? t('so.now.noFreeText', { count: queueSize }) : null, oldest ? t('so.now.oldest', { id: leadNumber(oldest.id), minutes: waitingMinutes(oldest, now) }) : null].filter(Boolean).join(' ');
+    const parts = [queueSize !== null ? t('so.now.noFreeText', { count: queueSize }) : null, oldest ? t('so.now.oldest', { id: leadNumber(oldest.id), duration: formatMinutes(t, waitingMinutes(oldest, now)) }) : null].filter(Boolean).join(' ');
     notice = (
       <div className={styles.warnBox} role="status">
         <TriangleAlert aria-hidden />
@@ -516,7 +517,7 @@ function OperatorRow({ row, week, compact, now, changed, onOpen, onChangeState }
       {week && !compact ? <td className={styles.num} data-col="confirmed">{num(stats?.confirmed)}</td> : null}
       <td className={styles.num}>{approve === null ? '—' : <Pair top={`${approve}%`} sub={ratio(stats?.confirmed, stats?.valid)} end />}</td>
       {week ? <td className={styles.num}>{sold === null ? '—' : <Pair top={`${sold}%`} sub={ratio(stats?.sold, stats?.shipped)} end />}</td> : null}
-      {compact ? null : <td className={styles.num} data-col="firstCall">{stats?.firstCallMedianMinutes == null ? '—' : t('nq.minutes', { count: stats.firstCallMedianMinutes })}</td>}
+      {compact ? null : <td className={styles.num} data-col="firstCall">{stats?.firstCallMedianMinutes == null ? '—' : formatMinutes(t, stats.firstCallMedianMinutes)}</td>}
       <td className={styles.num}>
         <span className={styles.actions}>
           {compact ? null : (
@@ -584,7 +585,7 @@ function TotalRow({ rows, counts, week, compact }: { rows: readonly NowRow[]; co
       {week && !compact ? <td className={styles.num} data-col="confirmed">{num(totals.confirmed)}</td> : null}
       <td className={styles.num}>{approve === null ? '—' : <Pair top={`${approve}%`} sub={ratio(totals.confirmed, totals.valid)} end />}</td>
       {week ? <td className={styles.num}>{sold === null ? '—' : <Pair top={`${sold}%`} sub={ratio(totals.sold, totals.shipped)} end />}</td> : null}
-      {compact ? null : <td className={styles.num} data-col="firstCall">{totals.firstCallMedian === null ? '—' : <Pair top={t('nq.minutes', { count: totals.firstCallMedian })} sub={t('so.total.median')} end />}</td>}
+      {compact ? null : <td className={styles.num} data-col="firstCall">{totals.firstCallMedian === null ? '—' : <Pair top={formatMinutes(t, totals.firstCallMedian)} sub={t('so.total.median')} end />}</td>}
       <td />
     </tr>
   );
@@ -661,7 +662,7 @@ function MobileTotal({ rows, counts, week }: { rows: readonly NowRow[]; counts: 
       t('so.m.total.bookings', { bookings: totals.bookings, scheduled: totals.scheduled }),
       approve === null ? null : t('so.m.total.today', { attempts: num(totals.attempts), rate: approve, part: num(totals.confirmed), whole: num(totals.valid) }),
     ];
-  if (totals.firstCallMedian !== null) lines.push(t('so.m.total.median', { minutes: totals.firstCallMedian }));
+  if (totals.firstCallMedian !== null) lines.push(t('so.m.total.median', { duration: formatMinutes(t, totals.firstCallMedian) }));
   return (
     <div className={styles.mTotal} data-testid="ops-total">
       <p><strong>{t('so.total.team', { count: counts.total })}</strong></p>

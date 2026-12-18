@@ -10,6 +10,7 @@ import { OrderRowMenu } from '../../features/orders/ui/OrderRowMenu';
 import { useReturnParcelsQuery } from '../../features/returns/api/returnsQueries';
 import type { ReturnParcel } from '../../features/returns/model/returnTypes';
 import { useTranslation } from '../../shared/i18n/useTranslation';
+import { countText, UNKNOWN_COUNT } from '../../shared/lib/countText';
 import { dayTime, shortTime } from '../../shared/lib/dayTime';
 import { tashkentClock } from '../../shared/lib/tashkentTime';
 import { useDebouncedValue } from '../../shared/lib/useDebouncedValue';
@@ -91,14 +92,18 @@ export default function AdminReturnsPage() {
     [refused.data, returning.data, graded.data, requested.data],
   );
   const parcels = useMemo(() => new Map((parcelsQuery.data ?? []).map((parcel) => [orderKey(parcel.orderId), parcel])), [parcelsQuery.data]);
-  const counts: Record<Tab, number> = {
-    REFUSED: refused.data?.total ?? 0,
-    RETURNING: returning.data?.total ?? 0,
-    RETURNED_GRADED: graded.data?.total ?? 0,
-    RETURN_REQUESTED: requested.data?.total ?? 0,
-    ALL: 0,
+  // So'rovi kelmagan tab soni noma'lum (`null` → «—»), «0» emas; «Hammasi» — hamma tab soni ma'lum bo'lsa.
+  const counts: Record<Tab, number | null> = {
+    REFUSED: refused.data?.total ?? null,
+    RETURNING: returning.data?.total ?? null,
+    RETURNED_GRADED: graded.data?.total ?? null,
+    RETURN_REQUESTED: requested.data?.total ?? null,
+    ALL: null,
   };
-  counts.ALL = STATUSES.reduce((sum, status) => sum + counts[status], 0);
+  counts.ALL = STATUSES.reduce<number | null>((sum, status) => {
+    const value = counts[status];
+    return sum === null || value === null ? null : sum + value;
+  }, 0);
   const rows = tab === 'ALL' ? all : all.filter((order) => order.status === tab);
   const shown = phone ? rows.slice(0, phoneLimit) : rows.slice((page - 1) * size, page * size);
   const loading = STATUSES.some((status) => queries[status].isPending);
@@ -158,6 +163,8 @@ export default function AdminReturnsPage() {
   // ── Ko'rsatkichlar ──
   const arrived = (parcelsQuery.data ?? []).filter((parcel) => parcel.arrived);
   const atCourier = (parcelsQuery.data ?? []).filter((parcel) => !parcel.arrived);
+  // Posilkalar ro'yxati kelmagan bo'lsa plitkadagi son noma'lum.
+  const parcelsKnown = parcelsQuery.data !== undefined;
   const caption = t('arq.caption', { count: rows.length });
 
   const tabs = (
@@ -165,7 +172,7 @@ export default function AdminReturnsPage() {
       {(['ALL', ...STATUSES] as const).map((key) => (
         <button key={key} type="button" role="tab" className={shared.pill} aria-selected={tab === key} onClick={() => update({ status: key === 'ALL' ? undefined : key })} data-testid={`returns-tab-${key}`}>
           {t(`arq.tab.${key}`)}
-          <span className={shared.pillCount}>{loading ? '…' : counts[key]}</span>
+          <span className={shared.pillCount}>{loading ? '…' : countText(counts[key])}</span>
         </button>
       ))}
     </div>
@@ -195,7 +202,7 @@ export default function AdminReturnsPage() {
           </button>
           <button type="button" role="tab" className={ordersStyles.sectionTab} aria-selected>
             {t('ord.section.returns')}
-            {loading ? null : <span className={ordersStyles.count}>{counts.ALL}</span>}
+            {loading ? null : <span className={ordersStyles.count}>{countText(counts.ALL)}</span>}
           </button>
         </div>
         {phone || tab !== 'RETURN_REQUESTED' ? null : recordButton}
@@ -204,17 +211,17 @@ export default function AdminReturnsPage() {
       <div className={styles.tiles}>
         <div className={styles.tile} data-testid="returns-tile-unsorted">
           <span>{t('arq.tile.unsorted')}</span>
-          <span>{arrived.length}<span>{t('arq.tile.parcels')}</span></span>
-          <span>{arrived.length ? t('arq.tile.unsortedSub', { time: arrived.map((parcel) => tashkentClock(Date.parse(parcel.arrivedAt ?? parcel.updatedAt))).sort().slice(-1)[0] ?? '—' }) : t('arq.tile.unsortedNone')}</span>
+          <span>{parcelsKnown ? arrived.length : UNKNOWN_COUNT}<span>{t('arq.tile.parcels')}</span></span>
+          <span>{!parcelsKnown ? UNKNOWN_COUNT : arrived.length ? t('arq.tile.unsortedSub', { time: arrived.map((parcel) => tashkentClock(Date.parse(parcel.arrivedAt ?? parcel.updatedAt))).sort().slice(-1)[0] ?? '—' }) : t('arq.tile.unsortedNone')}</span>
         </div>
         <div className={styles.tile} data-testid="returns-tile-courier">
           <span>{t('arq.tile.courier')}</span>
-          <span>{atCourier.length}<span>{t('arq.tile.parcels')}</span></span>
+          <span>{parcelsKnown ? atCourier.length : UNKNOWN_COUNT}<span>{t('arq.tile.parcels')}</span></span>
           <span>{t('arq.tile.courierSub')}</span>
         </div>
         <div className={styles.tile} data-testid="returns-tile-requests">
           <span>{t('arq.tile.requests')}</span>
-          <span>{counts.RETURN_REQUESTED}</span>
+          <span>{countText(counts.RETURN_REQUESTED)}</span>
           <span>{t('arq.tile.requestsSub')}</span>
         </div>
       </div>
@@ -337,7 +344,7 @@ export default function AdminReturnsPage() {
         {!phone && rows.length ? (
           <Pager page={page} pageSize={size} total={rows.length} totalLabel={t('arq.pagerTotal', { total: rows.length })} onPage={(next) => update({ page: next > 1 ? String(next) : undefined }, true)} onPageSize={(next) => update({ size: next === PAGE_SIZES[0] ? undefined : String(next) })} />
         ) : null}
-        <p className={styles.updated}>{t('arq.updated', { time: updatedAt > 0 ? tashkentClock(updatedAt) : '—' })}{counts.ALL >= LIMIT ? ` ${t('arq.limit', { count: LIMIT })}` : ''}</p>
+        <p className={styles.updated}>{t('arq.updated', { time: updatedAt > 0 ? tashkentClock(updatedAt) : '—' })}{(counts.ALL ?? 0) >= LIMIT ? ` ${t('arq.limit', { count: LIMIT })}` : ''}</p>
       </section>
 
       <div className={styles.flows}>

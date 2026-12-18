@@ -249,7 +249,7 @@ export default function WarehouseTodayPage() {
             </div>
           )}
           {returnList.length > LIST_LIMIT ? <p className={styles.more}>{t('wtd.ret.more', { count: returnList.length - LIST_LIMIT })}</p> : null}
-          {returnList.length ? <div className={styles.box}><p className={styles.boxIcon}><Clock aria-hidden /><span>{t('wtd.ret.hint')} <span className={styles.placeholder}>{t('wtd.ret.hintPlaceholder')}</span></span></p></div> : null}
+          {returnList.length ? <div className={styles.box}><p className={styles.boxIcon}><Clock aria-hidden /><span>{t('wtd.ret.hint')}</span></p></div> : null}
         </Panel>
 
         <Panel id="wtd-wh" title={t('wtd.wh.title')} count={String(totals.defect)} unit={t('wtd.wh.unit')} link={{ to: '/warehouse/wholesaler-handover', label: t('wtd.wh.link') }} testId="today-wholesaler">

@@ -11,16 +11,16 @@ export function LoadingRow() {
 }
 
 /** Yuklanmadi: «tizim javob bermadi» + xato raqami va «Qayta urinish» (FE-21 naqshi). */
-export function LoadError({ error, retrying, onRetry }: { error: unknown; retrying: boolean; onRetry: () => void }) {
+export function LoadError({ error, retrying, onRetry, title, text }: { error: unknown; retrying: boolean; onRetry: () => void; title?: string; text?: string }) {
   const { t } = useTranslation();
   const code = getApiRequestId(error);
   return (
     <div className={base.alert} role="alert" data-testid="settings-load-error">
       <span className={base.alertIcon} aria-hidden><CloudOff /></span>
       <div className={base.alertBody}>
-        <p className={base.alertTitle}>{t('fs.loadError')}</p>
+        <p className={base.alertTitle}>{title ?? t('fs.loadError')}</p>
         <p className={base.alertText}>
-          {t('pst.loadErrorText')}
+          {text ?? t('pst.loadErrorText')}
           {code ? <> {t('fs.errCode')} <span className={base.code}>{code}</span></> : null}
         </p>
         <div className={base.alertActions}>

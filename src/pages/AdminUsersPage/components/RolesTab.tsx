@@ -27,7 +27,6 @@ export type RolesLayout = 'desktop' | 'tablet' | 'phone';
 const STAFF_ROLES = ROLE_CATALOG.filter((info) => info.staff).map((info) => info.role);
 const EXTERNAL_ROLES = ROLE_CATALOG.filter((info) => !info.staff).map((info) => info.role);
 /** «superadmin uchun — [13-qaror]», «kirish usuli — [13-qaror]»: kirish usuli hali qaror kutmoqda (dizayn belgisi). */
-const LOGIN_DECISION: Partial<Record<UserRole, TranslationKey>> = { SUPERADMIN: 'staff.roles.decision.superadmin', AFFILIATE: 'staff.roles.decision.affiliate' };
 
 const RULES: readonly { icon: LucideIcon; title: TranslationKey; text: TranslationKey }[] = [
   { icon: Ban, title: 'staff.rules.block', text: 'staff.rules.blockText' },
@@ -73,13 +72,7 @@ export function RolesTab({ layout, stats, unknown, staffCount, updatedAt, viewer
 
   const loginCell = (role: UserRole) => {
     const info = roleInfo(role);
-    const decision = LOGIN_DECISION[role];
-    return (
-      <>
-        <span className={styles.login}><KeyRound aria-hidden />{t(LOGIN_LABEL_KEYS[info.login])}</span>
-        {decision ? <span className={styles.decision}>{t(decision)} <span className={styles.nowrap}>{t('staff.roles.decision.mark')}</span></span> : null}
-      </>
-    );
+    return <span className={styles.login}><KeyRound aria-hidden />{t(LOGIN_LABEL_KEYS[info.login])}</span>;
   };
 
   const menuCell = (role: UserRole) => {
@@ -205,7 +198,6 @@ export function RolesTab({ layout, stats, unknown, staffCount, updatedAt, viewer
     const info = roleInfo(role);
     const stat = stats[role];
     const menu = menuStats(role);
-    const decision = LOGIN_DECISION[role];
     const login = t(LOGIN_LABEL_KEYS[info.login]);
     return (
       <li key={role} className={styles.cardItem}>
@@ -223,7 +215,6 @@ export function RolesTab({ layout, stats, unknown, staffCount, updatedAt, viewer
             <KeyRound aria-hidden />
             <span>{menu.current ? t('staff.roles.cardLine', { login, total: menu.total, current: menu.current }) : t('staff.roles.cardLineLater', { login, total: menu.total })}</span>
           </span>
-          {decision ? <span className={styles.decision}>{t(decision)} <span className={styles.nowrap}>{t('staff.roles.decision.mark')}</span></span> : null}
         </Link>
       </li>
     );

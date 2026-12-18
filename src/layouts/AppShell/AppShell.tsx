@@ -18,6 +18,7 @@ import { SoftphoneProvider } from '../../features/operator/softphone/SoftphonePr
 import { SupervisorTopStatus } from '../../features/supervisor/ui/SupervisorTopStatus';
 import { WarehouseTopStatus } from '../../features/warehouse/ui/WarehouseTopStatus';
 import { ConnectionBanner } from '../../shared/ui/ConnectionBanner/ConnectionBanner';
+import { ContentErrorBoundary } from '../../shared/ui/ErrorBoundary/ContentErrorBoundary';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { formatUzPhone } from '../../shared/lib/phone';
 import { PageBackContext, PageHeaderSlotContext, PageStatusContext, PageTitleContext, type PageBack, type PageStatus } from '../../shared/ui/PageHeader/pageTitle';
@@ -151,9 +152,12 @@ export default function AppShell() {
               <PageHeaderSlotContext value={layout === 'desktop' ? headerSlot : null}>
                 {/* Telefonda yuqori qator 56 px — sahifa holati mazmun tepasida. */}
                 {layout === 'phone' && pageStatus ? <PageStatusLine status={pageStatus} /> : null}
-                <Suspense fallback={<PageLoader compact />}>
-                  <Outlet />
-                </Suspense>
+                {/* Sahifa ichidagi kutilmagan xato — faqat mazmun joyida xato holati; menyu va yuqori qator qoladi. */}
+                <ContentErrorBoundary resetKey={pathname}>
+                  <Suspense fallback={<PageLoader compact />}>
+                    <Outlet />
+                  </Suspense>
+                </ContentErrorBoundary>
               </PageHeaderSlotContext>
             </PageStatusContext>
             </PageBackContext>

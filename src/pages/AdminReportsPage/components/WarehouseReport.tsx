@@ -210,7 +210,7 @@ export function WarehouseReport({ period, today, periodShort, toolbar }: { perio
               id="warehouse-returns"
               testId="warehouse-returns"
               title={snapshot.returnsWaiting ? t('rep.w.ret.titleWaiting', { count: snapshot.returnsWaiting }) : t('rep.w.ret.titleNone')}
-              sub={<>{t('rep.w.ret.sub')} <span className={shared.taklif}>{t('rep.w.ret.taklif')}</span></>}
+              sub={t('rep.w.ret.sub')}
             >
               {snapshot.returnsWaiting ? (
                 <ul className={styles.list}>

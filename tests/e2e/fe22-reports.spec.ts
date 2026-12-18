@@ -89,7 +89,7 @@ test.describe('Sotuvchilar', () => {
     await page.goto('/admin/reports/sellers');
     await expect(page.getByTestId('seller-row')).toHaveCount(12);
     await page.getByLabel('Holat:').selectOption({ label: 'Haqi ushlangan' });
-    await expect(page.getByTestId('filter-dropped')).toContainText('Filtr API da yo‘q — hamma sotuvchi ko‘rsatildi');
+    await expect(page.getByTestId('filter-dropped')).toContainText('Bu filtr hozircha ishlamaydi — hamma sotuvchi ko‘rsatildi');
     await expect(page.getByTestId('seller-row')).toHaveCount(12);
   });
 
@@ -98,7 +98,7 @@ test.describe('Sotuvchilar', () => {
     await page.route('**/api/v1/admin/metrics/streams?*', (route) => route.fulfill(notFound));
     await page.goto('/admin/reports/sellers');
     await page.getByRole('button', { name: 'Jasur T.: sahifalarni ko‘rsatish' }).click();
-    await expect(page.getByTestId('streams-missing')).toContainText('Sahifa kesimi API da hali yo‘q');
+    await expect(page.getByTestId('streams-missing')).toContainText('Sahifa kesimi hozircha mavjud emas.');
   });
 
   test('eksport: oyna, davr va CSV fayl', async ({ page }) => {
@@ -170,8 +170,8 @@ test.describe('Offerlar', () => {
     await page.route('**/api/v1/admin/reports/offers/*/refusals?*', (route) => route.fulfill(notFound));
     await page.route('**/api/v1/admin/reports/offers/*/regions?*', (route) => route.fulfill(notFound));
     await page.goto('/admin/reports/offers');
-    await expect(page.getByTestId('refusals-missing')).toContainText('Offer bo‘yicha rad sabablari API da hali yo‘q');
-    await expect(page.getByTestId('regions-missing')).toContainText('Viloyat kesimi API da hali yo‘q');
+    await expect(page.getByTestId('refusals-missing')).toContainText('Offer bo‘yicha rad sabablari hozircha mavjud emas.');
+    await expect(page.getByTestId('regions-missing')).toContainText('Viloyat kesimi hozircha mavjud emas.');
     await expect(page.getByTestId('offer-s1s3')).toBeVisible();
   });
 });

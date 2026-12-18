@@ -89,7 +89,7 @@ export function StockBanners({ rows, shipments, inProgress, lots, onReturnReques
           <div className={styles.bannerBody}>
             <p className={styles.bannerTitle}>{t('wc.stock.banner.warning.title', { number: lot.number })}</p>
             <p className={styles.bannerText}>
-              {t('wc.stock.banner.warning.text', { date: lot.saleUntil ? day(lot.saleUntil) : t('wc.stock.dash') })} <span>{t('wc.stock.tbd')}</span>.
+              {t('wc.stock.banner.warning.text', { date: lot.saleUntil ? day(lot.saleUntil) : t('wc.stock.dash') })}
             </p>
             <button type="button" className={styles.bannerLink} onClick={() => onReturnRequest(lot)}>{t('wc.stock.banner.returnRequest')}<ChevronRight aria-hidden /></button>
           </div>

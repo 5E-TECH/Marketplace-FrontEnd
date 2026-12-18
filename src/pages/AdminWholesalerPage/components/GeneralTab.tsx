@@ -9,6 +9,7 @@ import { ContractFile } from '../../../features/wholesalers/ui/ContractFile';
 import { getApiErrorMessage } from '../../../shared/api/apiError';
 import { downloadFile } from '../../../shared/api/download';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { countText } from '../../../shared/lib/countText';
 import { formatCsvDate } from '../../../shared/lib/csv';
 import { dayTime } from '../../../shared/lib/dayTime';
 import { shortPersonName } from '../../../shared/lib/personName';
@@ -198,7 +199,7 @@ function CabinetCard({ wholesaler, onInvite }: { wholesaler: Wholesaler; onInvit
   } else if (state === 'INVITED') {
     body = (
       <>
-        <Facts rows={[[t('whk.req.phone'), displayPhone(cabinet?.phone ?? wholesaler.phone)], [t('whk.cab.invitedAt'), when(cabinet?.invitedAt)], [t('whk.cab.linkTtl'), tbd(t('whs.tbd'))]]} />
+        <Facts rows={[[t('whk.req.phone'), displayPhone(cabinet?.phone ?? wholesaler.phone)], [t('whk.cab.invitedAt'), when(cabinet?.invitedAt)], [t('whk.cab.linkTtl'), '—']]} />
         <p className={styles.note}>{t('whk.cab.invitedNote')}</p>
         <div><button type="button" className={styles.outline} onClick={onInvite}><Send aria-hidden />{t('whk.cab.resend')}</button></div>
       </>
@@ -321,7 +322,7 @@ export function Money({ wholesaler, phone, tabLink = true }: { wholesaler: Whole
           <Facts
             rows={[
               [t('whk.money.nextAct'), money.nextActAt ? t('whk.money.nextActValue', { date: tashkentDay(money.nextActAt), weekday: weekday(money.nextActAt, t), time: tashkentClock(Date.parse(money.nextActAt)) }) : '—'],
-              [t('whk.money.transferTo'), <>{t('whk.money.account', { last: (wholesaler.bankAccount ?? '').slice(-4) || '—' })} {tbd(t('whs.tbd'))}</>],
+              [t('whk.money.transferTo'), t('whk.money.account', { last: (wholesaler.bankAccount ?? '').slice(-4) || '—' })],
             ]}
           />
         </div>
@@ -399,7 +400,7 @@ export function GeneralTab({ wholesaler, phone, updatedAt, onDialog, onEdit }: G
           title={t('whk.ship.title')}
           sub={t('whk.ship.sub')}
           labelledBy="whk-shipments"
-          aside={<Link to="?tab=shipments" className={styles.link}>{t('whk.ship.tabLink', { count: stats?.shipments.total ?? 0 })}<ChevronRight aria-hidden /></Link>}
+          aside={<Link to="?tab=shipments" className={styles.link}>{t('whk.ship.tabLink', { count: countText(stats?.shipments.total) })}<ChevronRight aria-hidden /></Link>}
         >
           <WholesalerShipments wholesalerId={wholesaler.id} phone={phone} limit={5} />
         </Card>

@@ -28,6 +28,7 @@ import type { LeadCard, LeadResultAccepted, LeadResultInput, LeadStatus, Operato
 import { useCurrentUserQuery } from '../../features/auth/api/useCurrentUserQuery';
 import { getApiErrorCode, getApiErrorFields, getApiErrorMessage, getApiRequestId, isSessionEnded } from '../../shared/api/apiError';
 import { useTranslation } from '../../shared/i18n/useTranslation';
+import { formatMinutes } from '../../shared/lib/duration';
 import { tashkentDate, tashkentDateTime } from '../../shared/lib/tashkentTime';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
 import { shortPersonName } from '../../shared/lib/personName';
@@ -476,7 +477,7 @@ export default function OperatorHomePage() {
       <StateBlock
         icon={<Coffee />}
         tone="warning"
-        title={since ? t('opw.breakTitleSince', { minutes: Math.max(0, Math.floor((now - since) / 60_000)) }) : t('opw.breakTitle')}
+        title={since ? t('opw.breakTitleSince', { duration: formatMinutes(t, (now - since) / 60_000) }) : t('opw.breakTitle')}
         text={`${since ? `${t('opw.breakSince', { time: clock(since) })} ` : ''}${t('opw.breakText')}`}
       >
         <button type="button" className={styles.primaryButton} disabled={stateMutation.isPending} onClick={goOnline}><Power aria-hidden />{t('opw.backToWork')}</button>

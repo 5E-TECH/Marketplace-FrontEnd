@@ -10,6 +10,7 @@ import { useNow } from '../../shared/lib/useNow';
 import { notificationPermission } from '../../features/operator/ui/useCallbackReminders';
 import type { TranslationKey } from '../../shared/i18n/translations';
 import { useTranslation } from '../../shared/i18n/useTranslation';
+import { formatMinutes } from '../../shared/lib/duration';
 import { addDays, tashkentDate } from '../../shared/lib/tashkentTime';
 import { LoadError } from '../../shared/ui/LoadError/LoadError';
 import styles from './OperatorCallbacksPage.module.css';
@@ -56,7 +57,7 @@ export default function OperatorCallbacksPage() {
 
   const stateOf = (lead: Scheduled) => {
     const at = Date.parse(lead.callbackAt);
-    if (now >= at + MINUTE) return { tone: 'danger', main: t('opc.late', { minutes: Math.floor((now - at) / MINUTE) }), sub: null };
+    if (now >= at + MINUTE) return { tone: 'danger', main: t('opc.late', { duration: formatMinutes(t, (now - at) / MINUTE) }), sub: null };
     if (now >= at) return { tone: 'warning', main: t('opc.dueNow'), sub: null };
     if (tashkentDate(at) === today) return { tone: undefined, main: t('opc.in', { time: durationLabel(at - now, t) }), sub: t('opc.reminderAt', { time: clock(at - REMINDER_MINUTES * MINUTE) }) };
     return { tone: undefined, main: t('opc.stateWaiting'), sub: null };
@@ -173,7 +174,7 @@ function NextCall({ lead, now, onGo }: { lead: Scheduled; now: number; onGo: () 
           <h2 id="callbacks-next-title">{tomorrow ? t('opc.nextTomorrowShort') : t('opc.next')}</h2>
           <span className={styles.bigTime}>{clock(at)}</span>
           <Badge tone={late ? 'danger' : due ? 'warning' : 'neutral'} icon={Clock}>
-            {late ? t('opc.late', { minutes: Math.floor((now - at) / MINUTE) }) : due ? t('opc.dueNow') : tomorrow ? dayLabel(at) : t('opc.in', { time: durationLabel(at - now, t) })}
+            {late ? t('opc.late', { duration: formatMinutes(t, (now - at) / MINUTE) }) : due ? t('opc.dueNow') : tomorrow ? dayLabel(at) : t('opc.in', { time: durationLabel(at - now, t) })}
           </Badge>
         </div>
         <div className={styles.nextInfo}>

@@ -4,6 +4,7 @@ import { PAYMENT_SECTIONS, paymentSectionOf, type PaymentSection } from '../../f
 import { isTransfer } from '../../features/wholesalerCabinet/lib/settlementView';
 import cabinet from '../../features/wholesalerCabinet/ui/cabinet.module.css';
 import { useTranslation } from '../../shared/i18n/useTranslation';
+import { loadingCountText } from '../../shared/lib/countText';
 import { usePageBack } from '../../shared/ui/PageHeader/pageTitle';
 import { ActsTab } from './components/ActsTab';
 import { PaymentsTab } from './components/PaymentsTab';
@@ -40,7 +41,7 @@ export default function WholesalerPaymentsPage() {
             replace
           >
             {t(`wp.tab.${key}`)}
-            {key === 'payments' ? null : <span className={styles.count}>{counts[key] ?? '…'}</span>}
+            {key === 'payments' ? null : <span className={styles.count}>{loadingCountText(counts[key], settlements.isError)}</span>}
           </Link>
         ))}
       </nav>

@@ -15,6 +15,7 @@ import type { CabinetProduct } from '../../features/wholesalerCabinet/model/cabi
 import cabinet from '../../features/wholesalerCabinet/ui/cabinet.module.css';
 import type { TranslationKey } from '../../shared/i18n/translations';
 import { useTranslation } from '../../shared/i18n/useTranslation';
+import { loadingCountText } from '../../shared/lib/countText';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
 import { tashkentClock, tashkentDate, tashkentDateTime, tashkentDay } from '../../shared/lib/tashkentTime';
 import { formatMoney } from '../../shared/ui/MoneyText/formatMoney';
@@ -177,7 +178,7 @@ export default function WholesalerProductsPage() {
       {PRODUCT_TABS.map((key) => (
         <button key={key} type="button" role="tab" className={styles.tab} aria-selected={tab === key} onClick={() => setTab(key)} data-count>
           {t(`wc.products.tab.${key}` as TranslationKey)}
-          <span className={styles.count}>{counts ? counts[key] : '…'}</span>
+          <span className={styles.count}>{loadingCountText(counts?.[key], products.isError)}</span>
         </button>
       ))}
     </div>

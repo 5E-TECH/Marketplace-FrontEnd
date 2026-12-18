@@ -12,6 +12,7 @@ import type { CabinetShipment } from '../../features/wholesalerCabinet/model/cab
 import cabinet from '../../features/wholesalerCabinet/ui/cabinet.module.css';
 import { ShipmentCancelDialog, ShipmentSentDialog } from '../../features/wholesalerCabinet/ui/shipment/ShipmentDialogs';
 import { useTranslation } from '../../shared/i18n/useTranslation';
+import { loadingCountText } from '../../shared/lib/countText';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
 import { tashkentClock, tashkentDate, tashkentDateTime, tashkentDay } from '../../shared/lib/tashkentTime';
 import { Dialog, DialogCancel, DialogPrimary } from '../../shared/ui/Dialog/Dialog';
@@ -151,7 +152,7 @@ export default function WholesalerShipmentsPage() {
       {SHIPMENT_TABS.map((key) => (
         <button key={key} type="button" role="tab" className={styles.tab} aria-selected={tab === key} onClick={() => setTab(key)}>
           {key === 'ALL' ? t('wc.ship.tab.all') : t(statusKey('shipment', key))}
-          <span className={styles.count}>{all ? counts[key] : '…'}</span>
+          <span className={styles.count}>{all ? counts[key] : loadingCountText(null, shipments.isError)}</span>
         </button>
       ))}
     </div>

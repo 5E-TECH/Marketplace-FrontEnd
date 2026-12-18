@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { percentOf } from '../../../features/operatorProfile/lib/profileView';
 import type { OperatorTodayStats, TeamTodayStats } from '../../../features/operatorProfile/model/operatorProfileTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { formatMinutes, isLongMinutes } from '../../../shared/lib/duration';
 import { groupMoneyDigits } from '../../../shared/lib/money';
 import { formatMoney } from '../../../shared/ui/MoneyText/formatMoney';
 import styles from '../SupervisorOperatorProfilePage.module.css';
@@ -75,7 +76,7 @@ export function TodaySection({ status, today, team, date, time, sparse, phone, o
       { key: 'attempts', label: t('so.d.attempts'), value: num(stats?.attempts), sub: attemptsSub },
       { key: 'confirmed', label: t('so.d.confirmed'), value: num(stats?.confirmed), sub: stats ? t('so.d.confirmedSub') : null },
       { key: 'approve', label: t('so.d.approve'), value: approve === null ? '—' : `${approve}%`, sub: approveSub },
-      { key: 'first', label: t('so.d.firstCall'), value: first === null ? '—' : <>{first} <small>{t('opr.unit.minutes')}</small></>, sub: firstSub },
+      { key: 'first', label: t('so.d.firstCall'), value: first === null ? '—' : isLongMinutes(first) ? formatMinutes(t, first) : <>{first} <small>{t('opr.unit.minutes')}</small></>, sub: firstSub },
       { key: 'upsell', label: t('so.d.upsell'), value: stats?.upsellRate == null ? '—' : `${stats.upsellRate}%`, sub: t('opr.tz.upsell') },
       { key: 'bonus', label: t('so.d.bonus'), value: stats?.bonusAmount == null ? '—' : t('opr.money', { amount: formatMoney(stats.bonusAmount) }), sub: t('opr.tz.sum') },
     ];

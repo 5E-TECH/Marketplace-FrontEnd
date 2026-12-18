@@ -6,7 +6,9 @@ import { momentText } from '../../../features/staff/lib/staffFormat';
 import type { MemberState } from '../../../features/staff/model/teamTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { shortPersonName } from '../../../shared/lib/personName';
+import { lookupOr } from '../../../shared/lib/lookup';
 import { Badge } from '../../../shared/ui/Badge/Badge';
+import { UNKNOWN_STATUS } from '../../../shared/ui/StatusBadge/statusConfig';
 import rowMenu from '../../../shared/ui/RowMenu/RowMenu.module.css';
 import { softphoneLabel, STATE_VIEW, type MemberAction, type MenuEntry } from '../model/memberView';
 import type { MemberRow } from '../model/teamMembers';
@@ -14,7 +16,8 @@ import styles from './TeamTab.module.css';
 
 export function StateBadge({ state }: { state: MemberState }) {
   const { t } = useTranslation();
-  return <Badge tone={STATE_VIEW[state].tone} icon={STATE_VIEW[state].icon}>{t(`staff.sv.state.${state}`)}</Badge>;
+  const view = lookupOr(STATE_VIEW, state, UNKNOWN_STATUS);
+  return <Badge tone={view.tone} icon={view.icon}>{t(`staff.sv.state.${state}`) || t('status.unknown')}</Badge>;
 }
 
 export function Dot({ tone, children }: { tone: 'success' | 'warning' | 'muted' | 'danger'; children: string }) {

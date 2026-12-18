@@ -16,6 +16,7 @@ import { OrdersTable, type OrderColumn } from '../../features/orders/ui/OrdersTa
 import { rich } from '../../shared/i18n/richText';
 import type { TranslationKey } from '../../shared/i18n/translations';
 import { useTranslation } from '../../shared/i18n/useTranslation';
+import { UNKNOWN_COUNT } from '../../shared/lib/countText';
 import { shortPersonName } from '../../shared/lib/personName';
 import { tashkentClock } from '../../shared/lib/tashkentTime';
 import { useDebouncedValue } from '../../shared/lib/useDebouncedValue';
@@ -245,7 +246,7 @@ function PhoneStub() {
       <section className={styles.phoneState} aria-label={t('opo.phoneStateLabel')}>
         <div><span>{t('opo.phoneState')}</span><DotLabel tone={state === 'ONLINE' ? 'success' : state === 'BREAK' ? 'warning' : 'neutral'}>{t(state === 'ONLINE' ? 'operator.online' : state === 'BREAK' ? 'operator.break' : 'operator.offline')}</DotLabel></div>
         <div><span>{t('opo.phoneBookings')}</span><strong>{bookings}/{max}</strong></div>
-        <div><span>{t('ord.op.todayConfirmed')}</span><strong>{t('ord.op.todayValue', { count: today.data?.total ?? 0 })}</strong></div>
+        <div><span>{t('ord.op.todayConfirmed')}</span><strong>{today.data ? t('ord.op.todayValue', { count: today.data.total }) : UNKNOWN_COUNT}</strong></div>
         <p>{t('ord.op.phoneNote')}</p>
       </section>
     </div>

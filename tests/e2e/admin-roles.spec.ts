@@ -41,7 +41,7 @@ test('sakkiz rol: faqat ko‘rish, sonlar va ismlar, menyu bandlari, noma’lum 
   await expect(table).toContainText('Platforma xodimlari · 6 rol · 20 kishi');
   await expect(table).toContainText('Tashqi foydalanuvchilar · 2 rol');
   await expect(roleRow(page, 'SUPERADMIN')).toContainText('Rahbariyat');
-  await expect(roleRow(page, 'SUPERADMIN')).toContainText('superadmin uchun — [13-qaror]');
+  await expect(roleRow(page, 'SUPERADMIN')).not.toContainText('13-qaror');
   await expect(roleRow(page, 'SUPERADMIN')).toContainText('19 bandM1 da 16');
   await expect(roleRow(page, 'SUPERADMIN')).toContainText('Akmal S.');
   await expect(roleRow(page, 'ADMIN')).toContainText('Nodira K. (siz)');

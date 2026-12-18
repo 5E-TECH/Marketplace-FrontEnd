@@ -62,7 +62,7 @@ test('to‘ldirilgan: barcha bloklar — Bugun, rad foizi, qo‘ng‘iroqlar, si
   await expect(page.getByTestId('today-attempts')).toContainText('25 suhbat, 13 javobsiz');
   await expect(page.getByTestId('today-approve')).toContainText('41%');
   await expect(page.getByTestId('today-approve')).toContainText('9 / 22 yaroqli · jamoa 42%');
-  await expect(page.getByTestId('today-upsell')).toContainText('[2-bosqich, qoida TZ’da yo‘q]');
+  await expect(page.getByTestId('today-upsell')).toContainText('hozircha hisoblanmaydi');
 
   const outcome = page.getByTestId('outcome-section');
   await expect(page.getByTestId('outcome-rate')).toHaveText('28%');
@@ -73,7 +73,7 @@ test('to‘ldirilgan: barcha bloklar — Bugun, rad foizi, qo‘ng‘iroqlar, si
 
   await expect(page.getByTestId('profile-call').first()).toBeVisible();
   await expect(page.getByTestId('calls-section')).toContainText('Har tinglash audit jurnaliga yoziladi. Yuklab olish — faqat admin.');
-  await expect(page.getByTestId('quality-section')).toContainText('[baholash varaqasi mezonlari — TZ’da yo‘q]');
+  await expect(page.getByTestId('quality-section')).toContainText('Baholash mezonlari hali belgilanmagan.');
   await expect(page.getByTestId('bonus-section')).toContainText('Qaytarib olingan');
 
   const week = page.getByTestId('week-section');

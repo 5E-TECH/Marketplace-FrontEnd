@@ -124,7 +124,7 @@ function PackParcel({ task, phone, printed, onPrinted }: PackParcelProps) {
         </div>
         <ParcelSteps step={2} />
 
-        <p className={styles.blockTitle}>{t('ful.pack.weighTitle')}<span>{t('ful.pack.scaleTbd')}</span></p>
+        <p className={styles.blockTitle}>{t('ful.pack.weighTitle')}</p>
         {/* Tarozi ulanmagan (EQ-07): kartadagi og'irlik ko'rsatiladi, tarozi ko'rsatkichi va «Mos» — ulangach. */}
         <div className={styles.weigh} role="group" aria-label={t('ful.pack.weighTitle')}>
           <span className={styles.weighLabel}>{t('ful.pack.weighLabel')}</span>
@@ -171,7 +171,7 @@ function PackParcel({ task, phone, printed, onPrinted }: PackParcelProps) {
         {ready ? (
           <>
             <LabelPreview task={task} />
-            <p className={styles.note}>{t('ful.pack.printerNote')} <span className={styles.muted}>{t('ful.desk.tbd')}</span>.</p>
+            <p className={styles.note}>{t('ful.pack.printerNote')}</p>
           </>
         ) : (
           <div className={styles.warn} role="alert" data-testid="label-missing">
