@@ -146,6 +146,8 @@ export const appRoutes: readonly AppRoute[] = [
   // ── Sotuvchi (karkas-E 2.1) ────────────────────────────────────────────────
   { path: '/affiliate', load: () => import('../../pages/AffiliateHomePage/AffiliateHomePage'), roles: ['AFFILIATE'], label: 'nav.home', navIcon: <House /> },
   { path: '/affiliate/offers', load: () => import('../../pages/AffiliateOffersPage/AffiliateOffersPage'), roles: ['AFFILIATE'], label: 'nav.offers', navIcon: <Tag /> },
+  // Reklama qoidalari (FE-45, sotuvchi-reklama-qoidalari) — `:productId` dan oldin.
+  { path: '/affiliate/offers/rules', load: () => import('../../pages/AffiliateRulesPage/AffiliateRulesPage'), roles: ['AFFILIATE'], label: 'sr.title', section: '/affiliate/offers' },
   { path: '/affiliate/offers/:productId', load: () => import('../../pages/AffiliateOfferPage/AffiliateOfferPage'), roles: ['AFFILIATE'], label: 'nav.offers', section: '/affiliate/offers' },
   { path: '/affiliate/pages', load: () => import('../../pages/AffiliatePagesPage/AffiliatePagesPage'), roles: ['AFFILIATE'], label: 'nav.myPages', navIcon: <Link /> },
   { path: '/affiliate/pages/:id', load: () => import('../../pages/AffiliatePageSettingsPage/AffiliatePageSettingsPage'), roles: ['AFFILIATE'], label: 'settings.title', section: '/affiliate/pages' },
@@ -231,7 +233,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/admin/reports/:tab', load: reports, roles: ADMIN_ROLES, label: 'staff.menuItem.reports', section: '/admin/reports' },
   { path: '/admin/moderation', load: moderation, roles: ADMIN_ROLES, label: 'nav.moderation', navIcon: <ListChecks />, navGroup: 'navGroup.work' },
   // Telefonda navbatdagi mahsulot alohida sahifa (admin-moderatsiya.mobil); «Taqiqlangan tovarlar» — admin-taqiqlangan.
-  { path: '/admin/moderation/banned', load: pending, roles: ADMIN_ROLES, label: 'moderation.banned', section: '/admin/moderation' },
+  // Taqiqlangan tovarlar va reklama qoidalari (FE-45, admin-taqiqlangan).
+  { path: '/admin/moderation/banned', load: () => import('../../pages/AdminBannedPage/AdminBannedPage'), roles: ADMIN_ROLES, label: 'moderation.banned', section: '/admin/moderation' },
   { path: '/admin/moderation/:productId', load: moderation, roles: ADMIN_ROLES, label: 'nav.moderation', section: '/admin/moderation' },
   { path: '/admin/leads', load: leads, roles: ADMIN_ROLES, label: 'nav.leads', navIcon: <Inbox />, navGroup: 'navGroup.work' },
   // Lid kartasi — FE-26 (admin-lid-karta).
@@ -266,6 +269,8 @@ export const appRoutes: readonly AppRoute[] = [
   // Firibgarlik markazi (FE-21, admin-firibgarlik): hodisalar, dalil, qaror, choralar tarixi; telefonda hodisa — ichki sahifa.
   { path: '/admin/fraud', load: fraud, roles: ADMIN_ROLES, label: 'staff.menuItem.fraud', navIcon: <ShieldAlert />, navGroup: 'navGroup.control' },
   { path: '/admin/fraud/incidents/:incidentId', load: fraud, roles: ADMIN_ROLES, label: 'staff.menuItem.fraud', section: '/admin/fraud' },
+  // Qora ro'yxat (FE-45; №175 chizilmagan — firibgarlik taxtalari naqshida).
+  { path: '/admin/fraud/blacklist', load: () => import('../../pages/AdminBlacklistPage/AdminBlacklistPage'), roles: ADMIN_ROLES, label: 'staff.menuItem.fraud', section: '/admin/fraud' },
   // Ushlab turilgan haqlar (FE-21, admin-ushlangan-haqlar); telefonda tafsilot — ichki sahifa.
   { path: '/admin/fraud/fees', load: feeHolds, roles: ADMIN_ROLES, label: 'staff.menuItem.fraud', section: '/admin/fraud' },
   { path: '/admin/fraud/fees/:leadId', load: feeHolds, roles: ADMIN_ROLES, label: 'staff.menuItem.fraud', section: '/admin/fraud' },

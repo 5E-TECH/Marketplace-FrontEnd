@@ -54,6 +54,9 @@ import { callsPagesTranslations } from './callsPagesTranslations';
 import { fraudTranslations } from './fraudTranslations';
 import { feeHoldTranslations } from './feeHoldTranslations';
 import { adminSellersTranslations } from './adminSellersTranslations';
+import { moderationListsTranslations } from './moderationListsTranslations';
+import { blacklistTranslations } from './blacklistTranslations';
+import { sellerRulesTranslations } from './sellerRulesTranslations';
 import { operatorPhoneTranslations } from './operatorPhoneTranslations';
 import { fraudSettingsTranslations } from './fraudSettingsTranslations';
 import { integrationTranslations } from './integrationTranslations';
@@ -143,6 +146,9 @@ export const translations = {
     ...fraudTranslations.uz,
     ...feeHoldTranslations.uz,
     ...adminSellersTranslations.uz,
+    ...moderationListsTranslations.uz,
+    ...blacklistTranslations.uz,
+    ...sellerRulesTranslations.uz,
     ...operatorPhoneTranslations.uz,
     ...fraudSettingsTranslations.uz,
     ...integrationTranslations.uz,
@@ -231,6 +237,9 @@ export const translations = {
     ...fraudTranslations.ru,
     ...feeHoldTranslations.ru,
     ...adminSellersTranslations.ru,
+    ...moderationListsTranslations.ru,
+    ...blacklistTranslations.ru,
+    ...sellerRulesTranslations.ru,
     ...operatorPhoneTranslations.ru,
     ...fraudSettingsTranslations.ru,
     ...integrationTranslations.ru,
@@ -319,6 +328,9 @@ export const translations = {
     ...fraudTranslations.en,
     ...feeHoldTranslations.en,
     ...adminSellersTranslations.en,
+    ...moderationListsTranslations.en,
+    ...blacklistTranslations.en,
+    ...sellerRulesTranslations.en,
     ...operatorPhoneTranslations.en,
     ...fraudSettingsTranslations.en,
     ...integrationTranslations.en,

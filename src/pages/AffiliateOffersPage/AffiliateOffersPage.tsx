@@ -1,7 +1,7 @@
 import { isAxiosError } from 'axios';
 import { BookOpen, RotateCcw, Search, Tag } from 'lucide-react';
 import { Fragment, useCallback, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAffiliateStatsQuery, useAffiliateStreamsQuery } from '../../features/affiliate/api/affiliateApi';
 import {
   useAffiliateOffersQuery,
@@ -12,7 +12,6 @@ import {
 } from '../../features/affiliate/api/offersApi';
 import { feeAt } from '../../features/affiliate/lib/offerMath';
 import { parsePeriod, periodRange } from '../../features/affiliate/lib/statsPeriod';
-import { AdRulesDialog } from '../../features/affiliate/ui/AdRules';
 import { PeriodPill } from '../../features/affiliate/ui/PeriodPill';
 import { StreamReadyPanel } from '../../features/affiliate/ui/StreamReadyPanel';
 import { usePublicCategoriesQuery } from '../../features/categories/api/categoryQueries';
@@ -87,7 +86,9 @@ export default function AffiliateOffersPage() {
   const [view, setView] = useState<OffersView>(readStoredView);
   const [states, setStates] = useState<Record<string, CreateState>>({});
   const [created, setCreated] = useState<{ stream: AffiliateStream; offer: AffiliateOffer } | null>(null);
-  const [rulesOpen, setRulesOpen] = useState(false);
+  const navigate = useNavigate();
+  // «Reklama qoidalari» — to'liq sahifa (FE-45, sotuvchi-reklama-qoidalari).
+  const openRules = () => void navigate('/affiliate/offers/rules');
   const [gridRef, columns] = useGridColumns();
   const catalogRef = useRef<HTMLElement>(null);
 
@@ -175,7 +176,7 @@ export default function AffiliateOffersPage() {
         <span className={styles.emptyIcon} aria-hidden><Tag /></span>
         <strong>{t('offers.emptyTitle')}</strong>
         <p>{t('offers.emptyText')}</p>
-        <button type="button" className={styles.outlineButton} onClick={() => setRulesOpen(true)}>
+        <button type="button" className={styles.outlineButton} onClick={openRules}>
           <BookOpen aria-hidden />
           {t('offers.emptyRules')}
         </button>
@@ -238,13 +239,12 @@ export default function AffiliateOffersPage() {
             setView(next);
             storeView(next);
           }}
-          onRules={() => setRulesOpen(true)}
+          onRules={openRules}
           phone={phone}
         />
         {catalog}
       </section>
       <MyPagesPreview streams={streams} offers={offersById} onBrowse={() => catalogRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
-      <AdRulesDialog open={rulesOpen} onClose={() => setRulesOpen(false)} />
     </div>
   );
 }

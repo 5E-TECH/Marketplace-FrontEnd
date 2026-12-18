@@ -7,7 +7,9 @@ import { readDto } from '../../../shared/api/readDto';
 import { REQUEST_TIMEOUT } from '../../../shared/api/requestOptions';
 import { shortPersonName } from '../../../shared/lib/personName';
 import { getAccountsPage, getStaff, getUserAccount } from '../../staff/api/staffApi';
+import { blacklistCounts, blacklistFromActions, filterBlacklist } from '../lib/blacklistLogic';
 import { holdCounts, holdsFromActions } from '../lib/fraudLogic';
+import type { BlacklistCreateBody, BlacklistEntry, BlacklistPage, BlacklistQuery, BlacklistResult } from '../model/blacklistTypes';
 import type {
   FeeHold,
   FeeHoldPage,
@@ -168,4 +170,41 @@ export async function getFeeHold(leadId: string, signal?: AbortSignal): Promise<
 export async function cancelFeeHold({ leadId, reason }: { leadId: string; reason: string }): Promise<FeeHold> {
   const { data } = await httpClient.post<unknown>(`/admin/fraud/fee-holds/${encodeURIComponent(leadId)}/cancel`, { reason: reason.trim() }, { timeout: REQUEST_TIMEOUT.action });
   return readDto<FeeHold>(data, ['leadId', 'status']);
+}
+
+// ── Qora ro'yxat — taklif (docs/api-taklif/fe-45-taqiqlangan.md §3) ──
+
+/**
+ * Ro'yxat: taklif `GET /admin/fraud/blacklist`. 404 bo'lsa — `BLACKLIST` choralaridan (LID-4, avtomatik) yig'iladi,
+ * `fromActions: true` (qo'shish va chiqarish server bermaguncha yopiq).
+ */
+export async function getBlacklist(query: BlacklistQuery, signal?: AbortSignal): Promise<BlacklistResult> {
+  try {
+    const params = { page: query.page, limit: query.limit, type: query.type, source: query.source, status: query.status, search: query.search?.trim() || undefined };
+    const { data } = await httpClient.get<unknown>('/admin/fraud/blacklist', { params, signal });
+    return { ...readDto<BlacklistPage>(data, ['items', 'total']), fromActions: false };
+  } catch (error) {
+    if (!isMissing(error)) throw error;
+    const actions = [];
+    for (let page = 1; page <= ACTIONS_PAGES; page += 1) {
+      const { data } = await httpClient.get<unknown>('/admin/fraud/actions', { params: { page, limit: 100 }, signal });
+      const result = readDto<FraudActionPage>(data, ['items', 'total']);
+      actions.push(...result.items);
+      if (page >= result.totalPages || !result.items.length) break;
+    }
+    const all = blacklistFromActions(actions);
+    const items = filterBlacklist(all, query);
+    return { items, total: items.length, page: 1, limit: items.length, totalPages: 1, counts: blacklistCounts(all), fromActions: true };
+  }
+}
+
+/** Qo'lda qo'shish: 400 — sabab yoki qiymat noto'g'ri, 409 — shu qiymat allaqachon faol. */
+export async function addBlacklist(body: BlacklistCreateBody): Promise<BlacklistEntry> {
+  const { data } = await httpClient.post<unknown>('/admin/fraud/blacklist', body, { timeout: REQUEST_TIMEOUT.action });
+  return readDto<BlacklistEntry>(data, ['id', 'type', 'value']);
+}
+
+/** Chiqarish: sabab majburiy (`DELETE` + `{reason}`), auditga yoziladi; shu raqamdan yangi lid odatdagidek navbatga tushadi. */
+export async function removeBlacklist({ id, reason }: { id: string; reason: string }): Promise<void> {
+  await httpClient.delete(`/admin/fraud/blacklist/${encodeURIComponent(id)}`, { data: { reason: reason.trim() }, timeout: REQUEST_TIMEOUT.action });
 }

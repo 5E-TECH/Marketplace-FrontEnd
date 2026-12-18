@@ -1,5 +1,5 @@
-import type { AdminProduct, AdminProductListItem } from '../../../features/adminProducts/model/adminProductTypes';
-import { appliesTo, MODERATION_RULES } from '../../../features/adminProducts/ui/adminProductModerationConfig';
+import type { AdminProductListItem } from '../../../features/adminProducts/model/adminProductTypes';
+import { checklistProgress, type ChecklistItem } from '../../../features/moderationRules/lib/moderationRules';
 
 /** Admin belgilagan bandlar va sabab — mahsulot almashganda tozalanadi. */
 export interface DecisionState {
@@ -9,12 +9,11 @@ export interface DecisionState {
 
 export const emptyDecision = (): DecisionState => ({ checks: {}, reason: '' });
 
-/** Qo'llanadigan bandlar va nechtasi belgilangan: tasdiqlash faqat hammasi belgilansa (6.1). */
-export function decisionProgress(product: AdminProduct, state: DecisionState) {
-  const rules = MODERATION_RULES.filter((rule) => appliesTo(rule, product));
-  const done = rules.filter((rule) => state.checks[rule.key]).length;
-  return { rules, done, total: rules.length, complete: done === rules.length };
-}
+/**
+ * Qo'llanadigan bandlar va nechtasi belgilangan: tasdiqlash faqat hammasi belgilansa (6.1) va mahsulot toifasi
+ * taqiqlangan ro'yxatda bo'lmasa (FE-45). Bandlar — `moderationChecklist` (taqiqlar va reklama qoidalari ro'yxatidan).
+ */
+export const decisionProgress = (checklist: readonly ChecklistItem[], state: DecisionState) => checklistProgress(checklist, state.checks);
 
 /** Navbat tartibi: optovik yuborgan vaqt bo'yicha, eng eskisi tepada (admin-moderatsiya). */
 export const submittedAt = (product: AdminProductListItem) => product.submittedAt ?? product.updatedAt;
