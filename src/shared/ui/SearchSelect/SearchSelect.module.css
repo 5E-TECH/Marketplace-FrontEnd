@@ -159,6 +159,8 @@ select.control { display: block; padding-right: var(--field-select-pad, 44px); o
 .panel[data-sheet] .search > input { height: 44px; }
 .panel[data-sheet] .list { max-height: none; }
 .panel[data-sheet] .list > li { height: 44px; font-size: 15px; }
+/* Varaqdagi ajratgich — qator balandligini olmasin (yuqoridagi 44 px qoidasi kuchliroq). */
+.panel[data-sheet] .list > li.separator { height: 1px; }
 
 @keyframes select-spin {
   to { transform: rotate(360deg); }
