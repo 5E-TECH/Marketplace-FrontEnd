@@ -121,6 +121,8 @@ export interface WholesalerInput {
   legalType: WholesalerLegalType;
   name: string;
   tin: string;
+  /** «Rahbar (F.I.Sh.)» — BE-25 `directorName` (ixtiyoriy, 255 belgigacha; tahrirda bo'sh — o'chiradi). */
+  directorName: string;
   address: string;
   phone: string;
   bankName: string;

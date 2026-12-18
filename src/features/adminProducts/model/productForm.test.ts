@@ -17,7 +17,18 @@ describe('mahsulot formasi (FE-25, OPT-2)', () => {
     expect(toGrams('0,8')).toBe(800);
     expect(toGrams('5.6')).toBe(5600);
     expect(toMm('9.5')).toBe(95);
-    expect(productBody(filled)).toMatchObject({ weightGrams: 800, lengthMm: 200, widthMm: 100, heightMm: 95, basePrice: 150_000, isBad: false, expiryTracked: undefined });
+    expect(productBody(filled)).toMatchObject({ weightGrams: 800, lengthMm: 200, widthMm: 100, heightMm: 95, basePrice: 150_000, isBad: false });
+  });
+
+  it('QA 12-16: tanada faqat backend DTO maydonlari — `expiryTracked`, `videos`, `slug`, `subtitle` yo‘q', () => {
+    // `AdminCreateProductDto` / `AdminUpdateProductDto` (backend be908a7, `forbidNonWhitelisted`).
+    const dto = ['name', 'categoryId', 'description', 'price', 'basePrice', 'affiliateFee', 'weightGrams', 'lengthMm', 'widthMm', 'heightMm', 'oldPrice', 'imageUrl', 'images', 'attributes', 'cpaEnabled', 'isBad', 'mxikCode', 'packageCode'];
+    const body = productBody({ ...filled, isBad: true, mxikCode: '03304001001000000', packageCode: '1500012' });
+    expect(Object.keys(body).filter((key) => !dto.includes(key))).toEqual([]);
+    expect(body).not.toHaveProperty('expiryTracked');
+    expect(body).not.toHaveProperty('videos');
+    expect(emptyProductForm()).not.toHaveProperty('videos');
+    expect(emptyProductForm()).not.toHaveProperty('expiryTracked');
   });
 
   it('TC2: og‘irliksiz — «weight» xatosi; noto‘g‘ri o‘lcham va kodlar', () => {
