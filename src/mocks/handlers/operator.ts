@@ -67,23 +67,56 @@ interface MockOffer {
   deliveryMode: DeliveryMode;
   stock: number;
   category: string;
-  /** BE-45: admin belgilagan qo'shimcha taklif juftligi (admin-offer); yo'q — «Bu mahsulotga qo'shimcha taklif yo'q». */
+  /** BE-45: qo'shimcha taklif juftligi — faqat admin bazasida yo'q tovarlarda (bor bo'lsa — `upsellProductId`). */
   upsell?: string;
 }
 
 // Kechiktirib: `db.ts` bu faylni import qiladi (aylana import) — `MOCK_PRODUCTS` modul yuklanganda hali yo'q.
 let offerList: readonly MockOffer[] | null = null;
 const offers = (): readonly MockOffer[] => (offerList ??= [
-  // FE-29: juftliklar (operator-upsell): quloqchin → oshxona tarozisi (admin-offer namunasi), changyutgich → quloqchin (11-kadr).
-  { ...MOCK_PRODUCTS[0], weightGrams: 300, deliveryMode: 'PARTIAL', stock: 120, category: 'Elektronika', upsell: '502' },
-  { ...MOCK_PRODUCTS[1], weightGrams: 1_200, deliveryMode: 'PARTIAL', stock: 45, category: 'Uy-ro‘zg‘or', upsell: '503' },
+  // FE-29: 501–503 juftligi — admin bazasidan (`upsellProductId`: quloqchin → oshxona tarozisi, tarozi → choynak; admin-offer
+  // oynasida o'zgaradi); faqat shu ro'yxatdagilarniki — `upsell`: changyutgich → quloqchin (operator-upsell 11-kadr).
+  { ...MOCK_PRODUCTS[0], weightGrams: 300, deliveryMode: 'PARTIAL', stock: 120, category: 'Elektronika' },
+  { ...MOCK_PRODUCTS[1], weightGrams: 1_200, deliveryMode: 'PARTIAL', stock: 45, category: 'Uy-ro‘zg‘or' },
   { ...MOCK_PRODUCTS[2], weightGrams: 1_400, deliveryMode: 'PARTIAL', stock: 120, category: 'Uy-ro‘zg‘or' },
   { id: '520', name: 'Changyutgich', salePrice: 414_000, weightGrams: 5_600, deliveryMode: 'SEPARATE', stock: 14, category: 'Uy-ro‘zg‘or', upsell: '501' },
   { id: '521', name: 'Bolalar termos shishasi', salePrice: 180_000, weightGrams: 450, deliveryMode: 'PARTIAL', stock: 1, category: 'Bolalar uchun', upsell: '502' },
   { id: '522', name: 'Aqlli soat', salePrice: 294_000, weightGrams: 200, deliveryMode: 'FREE', stock: 40, category: 'Elektronika', upsell: '501' },
   { id: '523', name: 'Yoga gilamchasi', salePrice: 159_000, weightGrams: null, deliveryMode: 'PARTIAL', stock: 25, category: 'Sport' },
 ]);
-const offerOf = (productId: string) => offers().find((item) => item.id === productId) ?? offers()[0];
+
+/**
+ * Admin mahsuloti (FE-12 mock bazasi) operator tovari sifatida: narx — tasdiqlangan narx, qoldiq — bo'sh qoldiq. Operator
+ * ro'yxatida yo'q mahsulotni admin juftlik qilsa (masalan, «Aqlli soat» 505), operator ekrani uni shu ko'rinishda oladi.
+ */
+function adminOffer(productId: string): MockOffer | null {
+  const product = db.adminProducts.find((item) => item.id === productId);
+  if (!product) return null;
+  return {
+    id: product.id, name: product.name, salePrice: product.approvedPrice ?? 0, weightGrams: product.weightGrams ?? null,
+    deliveryMode: product.deliveryMode, stock: product.stock?.available ?? 0,
+    category: db.categories.find((item) => item.id === product.categoryId)?.name ?? '',
+  };
+}
+const findOffer = (productId: string) => offers().find((item) => item.id === productId) ?? adminOffer(productId);
+const offerOf = (productId: string) => findOffer(productId) ?? offers()[0];
+
+/**
+ * BE-45 juftlik: admin bazasidagi mahsulotda — uning `upsellProductId` si (admin-offer «Upsell juftligi» oynasi, `PUT
+ * /admin/products/{id}/upsell-pair`); faqat operator mockidagi tovarlarda (520–523) — o'z namunasi.
+ */
+function pairIdOf(productId: string): string | null {
+  const product = db.adminProducts.find((item) => item.id === productId);
+  return product ? product.upsellProductId ?? null : offerOf(productId).upsell ?? null;
+}
+
+/** Katalog holati (backend `isWithdrawn`/`isCpaAvailable`, tasdiqlangan narx) — admin bazasidagi mahsulot uchun. */
+function catalogBlock(productId: string): 'UNAVAILABLE' | 'NO_PRICE' | null {
+  const product = db.adminProducts.find((item) => item.id === productId);
+  if (!product) return null;
+  if (product.status !== 'ACTIVE' || product.isBlocked || !product.cpaEnabled) return 'UNAVAILABLE';
+  return product.approvedPrice === null ? 'NO_PRICE' : null;
+}
 
 const extraKg = (grams: number) => Math.max(0, Math.ceil((grams - TARIFF.baseWeightGrams) / 1000));
 
@@ -272,7 +305,7 @@ function present(lead: LeadCard): LeadCard {
   const items: LeadItem[] = lead.items.length > 1
     ? lead.items.map((item, index) => {
       const quantity = index ? item.quantity : lead.quantity;
-      return { ...item, quantity, lineTotal: item.unitPrice * quantity, weightGrams: offerOf(item.productId).weightGrams, available: current().stock.get(item.productId) ?? 0 };
+      return { ...item, quantity, lineTotal: item.unitPrice * quantity, weightGrams: offerOf(item.productId).weightGrams, available: mockStock(item.productId) };
     })
     : [];
   return { ...lead, items, attempts: withCalls(lead.attempts), callScript: db.offerContents[lead.product.id]?.callScript ?? script(lead) };
@@ -442,7 +475,7 @@ export function mockQueueOperator(item: (typeof MOCK_OPERATORS)[number]) {
 export const mockOwnedByMe = (id: string) => current().owned.has(id);
 export const mockOriginalAddress = (id: string) => current().originals.get(id) ?? null;
 export const mockOfferOf = (productId: string) => offerOf(productId);
-export const mockStock = (productId: string) => current().stock.get(productId) ?? 0;
+export const mockStock = (productId: string) => current().stock.get(productId) ?? adminOffer(productId)?.stock ?? 0;
 
 /** Admin amali lidni o'zgartiradi (qayta ochish, o'tkazish, bronni bo'shatish). */
 export function updateMockOperatorLead(id: string, update: (lead: LeadCard) => LeadCard, owned?: boolean): LeadCard | null {
@@ -702,16 +735,18 @@ function outsideWindow() {
  * narx, qoldiq (lidga qo'shilgan son bilan), keyin «lidda bor». Taklif (fe-29 §4): `category`.
  */
 function upsellOf(lead: LeadCard): LeadUpsell {
-  const main = offerOf(lead.product.id);
-  const pairOffer = main.upsell ? offerOf(main.upsell) : null;
+  const pairId = pairIdOf(lead.product.id);
+  // Juftlik mahsuloti o'chirilgan (katalogda yo'q) — backenddagidek `pair: null`.
+  const pairOffer = pairId ? findOffer(pairId) : null;
   const inLead = new Map<string, number>([[lead.product.id, lead.quantity], ...lead.items.map((item) => [item.productId, item.quantity] as [string, number])]);
   let pair: LeadUpsellOffer | null = null;
   if (pairOffer) {
     const stock = mockStock(pairOffer.id);
     const wanted = inLead.get(pairOffer.id) ?? 1;
+    const block = catalogBlock(pairOffer.id);
     pair = {
-      productId: pairOffer.id, name: pairOffer.name, price: pairOffer.salePrice, stock, weightGrams: pairOffer.weightGrams, image: null,
-      unavailableReason: stock < wanted ? 'OUT_OF_STOCK' : inLead.has(pairOffer.id) ? 'IN_LEAD' : null,
+      productId: pairOffer.id, name: pairOffer.name, price: block === 'NO_PRICE' ? null : pairOffer.salePrice, stock, weightGrams: pairOffer.weightGrams, image: null,
+      unavailableReason: block ?? (stock < wanted ? 'OUT_OF_STOCK' : inLead.has(pairOffer.id) ? 'IN_LEAD' : null),
       category: pairOffer.category,
     };
   }
@@ -969,8 +1004,12 @@ export const operatorHandlers = [
     if (!lead) return fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bu operatorda emas');
     const productId = String(body.productId ?? '');
     if (lead.product.id === productId) return fail(409, 'CONFLICT', 'Bu tovar lidda bor — sonini buyurtma formasida o‘zgartiring');
-    const offer = offers().find((item) => item.id === productId);
+    const offer = findOffer(productId);
     if (!offer) return fail(404, 'NOT_FOUND', 'Mahsulot topilmadi');
+    // Backend `LeadUpsellService.add`: sotuvda emas yoki narxi tasdiqlanmagan tovar qo'shilmaydi.
+    const block = catalogBlock(productId);
+    if (block === 'UNAVAILABLE') return fail(400, 'VALIDATION_ERROR', 'Bu tovar sotuvda emas — qo‘shib bo‘lmaydi');
+    if (block === 'NO_PRICE') return fail(400, 'VALIDATION_ERROR', 'Tovar narxi tasdiqlanmagan — qo‘shib bo‘lmaydi');
     const stock = mockStock(productId);
     if (stock < quantity) return fail(400, 'VALIDATION_ERROR', stock > 0 ? `Qoldiq yetarli emas: omborda ${stock} dona` : 'Qoldiq tugagan — taklif qilinmaydi');
     if (lead.items.some((item) => item.productId === productId)) return fail(409, 'CONFLICT', 'Bu tovar lidda allaqachon bor');
@@ -1022,7 +1061,7 @@ export const operatorHandlers = [
     const quantity = Number(body.quantity);
     const leadQuantity = Number(body.leadQuantity);
     if (![quantity, leadQuantity].every((value) => Number.isSafeInteger(value) && value >= 1 && value <= 1000)) return fail(400, 'VALIDATION_ERROR', 'Soni 1 dan 1000 gacha bo‘lishi kerak');
-    const offer = offers().find((item) => item.id === String(body.productId ?? ''));
+    const offer = findOffer(String(body.productId ?? ''));
     if (!offer) return fail(404, 'NOT_FOUND', 'Mahsulot topilmadi');
     const whereDeliver = body.whereDeliver === 'ADDRESS' ? 'ADDRESS' : 'CENTER';
     const base = lead.items.length > 1

@@ -20,6 +20,9 @@ Dizayn (Panel 1): `operator-upsell` (+ `.planshet`, `.mobil`, `.holatlar` 14 kad
 | Olib tashlash | `DELETE /operator/leads/{id}/items/{itemId}` | faqat `upsell` qator; javob — karta |
 | «Mijoz olmadi» | `POST /operator/leads/{id}/upsell/decline` | lid tarixiga; javob — taklif (`declinedAt`) |
 | Natija | `POST /operator/leads/{id}/result {outcome: CONFIRMED, quantity}` | qo'shimcha tovar sotuvda emas / qoldig'i yetmaydi / narxi o'zgargan — 409 `CONFLICT` (forma sababini ko'rsatadi) |
+| Juftlik (admin) | `PUT /admin/products/{id}/upsell-pair {productId}` | ADMIN, SUPERADMIN; `productId: null` — olib tashlash. 400 o'zi bilan, 409 arxiv / rad etilgan / CPA o'chiq, 404 juftlik yoki mahsulot yo'q; javob — mahsulot (`upsellProductId`) |
+| Juftlik tanlovi (admin) | `GET /admin/products?status=ACTIVE&cpaEnabled=true` | o'zi va backend rad etadiganlar chiqmaydi; narxi tasdiqlanmagan / qoldig'i 0 / bloklangan — sababi bilan yopiq |
+| Operator bonusi (admin) | `GET /admin/operator-bonus` | `upsellBonus` — superadmin sozlamasi (ADMIN o'qiydi); 0 — «Kiritilmagan» |
 
 12-qoida (09:00–18:00) egasi tomonidan rad etilgan — backendda `UPSELL_WINDOW` bo'sh, `window: null`. Ekran `window`
 kelsa ishlaydi: o'ngda «faqat 09:00–18:00», oynadan tashqarida blok «Hozir 18:05 — qo'shimcha taklif 18:00 gacha».

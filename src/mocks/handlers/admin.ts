@@ -25,6 +25,9 @@ const guard = (request: Request, cookies: Record<string, string>, roles = ADMIN_
 
 const findProduct = (id: unknown) => db.adminProducts.find((product) => product.id === String(id));
 
+/** Backend `isLeadBigintId`: musbat butun son, satr ko'rinishida (`2` — son — rad etiladi). */
+const BIGINT_ID = /^[1-9]\d{0,18}$/;
+
 /**
  * `AdminUpdateProductDto` maydonlari (+ taklif fe-25 §9: expiryTracked). `slug` va `subtitle` — backendda yo'q (400 «should
  * not exist»): slug nomdan yasaladi (`uniqueProductSlug`).
@@ -482,6 +485,45 @@ export const adminHandlers = [
     touch(product, actor);
     audit(product.id, 'product.archive', actor);
     return ok(productResponse(product));
+  }),
+
+  // BE-45 upsell juftligi (gateway `setUpsellPair` + catalog `ProductUpsellService.setPair`): id — 400 (`ParseLeadIdPipe`),
+  // `productId` — bigint satr yoki `null`/berilmagan (olib tashlash), boshqa maydon — 400 (`forbidNonWhitelisted`);
+  // mahsulot topilmasa — 404; o'zi bilan — 400; juftlik topilmasa — 404; arxivdagi, rad etilgan yoki CPA o'chirilgan — 409.
+  // Qoldig'i 0, narxi tasdiqlanmagan yoki to'xtatilgan juftlik saqlanadi (operator ekrani «taklif qilinmaydi» deydi).
+  http.put(`${API}/admin/products/:id/upsell-pair`, async ({ request, cookies, params }) => {
+    const { denied, actor } = guard(request, cookies);
+    if (denied) return denied;
+    const id = String(params.id);
+    if (!BIGINT_ID.test(id)) return fail(400, 'VALIDATION_ERROR', 'id musbat son bo‘lishi kerak');
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const extra = Object.keys(body).filter((key) => key !== 'productId');
+    if (extra.length) return fail(400, 'VALIDATION_ERROR', `property ${extra[0]} should not exist`, undefined, { message: extra.map((field) => `property ${field} should not exist`), details: extra.map((field) => ({ field, error: `property ${field} should not exist` })) });
+    const pairId = body.productId ?? null;
+    if (pairId !== null && !(typeof pairId === 'string' && BIGINT_ID.test(pairId))) {
+      return fail(400, 'VALIDATION_ERROR', 'productId musbat son bo‘lishi kerak', undefined, { message: ['productId musbat son bo‘lishi kerak'], details: [{ field: 'productId', error: 'productId musbat son bo‘lishi kerak' }] });
+    }
+    const product = findProduct(id);
+    if (!product) return fail(404, 'NOT_FOUND', 'Mahsulot topilmadi');
+    if (pairId !== null) {
+      if (pairId === id) return fail(400, 'VALIDATION_ERROR', 'Mahsulotni o‘ziga juftlik qilib bo‘lmaydi');
+      const pair = findProduct(pairId);
+      if (!pair) return fail(404, 'NOT_FOUND', 'Juftlik mahsuloti topilmadi');
+      if (pair.status === 'ARCHIVED' || pair.status === 'REJECTED' || !pair.cpaEnabled) {
+        return fail(409, 'CONFLICT', 'Juftlik mahsuloti sotuvchilarga ochiq emas (arxivda, rad etilgan yoki CPA o‘chirilgan)');
+      }
+    }
+    product.upsellProductId = pairId;
+    touch(product);
+    audit(product.id, 'product.upsell-pair', actor, { pairProductId: pairId });
+    return ok(productResponse(product));
+  }),
+
+  // BE-45 TC6: operatorning upsell bonusi — superadmin sozlamasi (o'qish: ADMIN, SUPERADMIN); 0 — hisoblanmaydi.
+  http.get(`${API}/admin/operator-bonus`, ({ request, cookies }) => {
+    const { denied } = guard(request, cookies);
+    if (denied) return denied;
+    return ok(db.operatorBonus);
   }),
 
   http.get(`${API}/admin/products/:id/pricing`, ({ request, cookies, params }) => {

@@ -3,6 +3,7 @@ import { adminTranslations } from './adminTranslations';
 import { adminPriceTranslations } from './adminPriceTranslations';
 import { operatorOrderTranslations } from './operatorOrderTranslations';
 import { operatorMultiTranslations } from './operatorMultiTranslations';
+import { adminUpsellTranslations } from './adminUpsellTranslations';
 import { softphoneTranslations } from './softphoneTranslations';
 import { adminLeadsTranslations } from './adminLeadsTranslations';
 import { ordersTranslations } from './ordersTranslations';
@@ -103,6 +104,7 @@ export const translations = {
     ...adminPriceTranslations.uz,
     ...operatorOrderTranslations.uz,
     ...operatorMultiTranslations.uz,
+    ...adminUpsellTranslations.uz,
     ...softphoneTranslations.uz,
     ...adminLeadsTranslations.uz,
     ...ordersTranslations.uz,
@@ -188,6 +190,7 @@ export const translations = {
     ...adminPriceTranslations.ru,
     ...operatorOrderTranslations.ru,
     ...operatorMultiTranslations.ru,
+    ...adminUpsellTranslations.ru,
     ...softphoneTranslations.ru,
     ...adminLeadsTranslations.ru,
     ...ordersTranslations.ru,
@@ -273,6 +276,7 @@ export const translations = {
     ...adminPriceTranslations.en,
     ...operatorOrderTranslations.en,
     ...operatorMultiTranslations.en,
+    ...adminUpsellTranslations.en,
     ...softphoneTranslations.en,
     ...adminLeadsTranslations.en,
     ...ordersTranslations.en,

@@ -268,12 +268,12 @@ a.smallButton { text-decoration: none; }
   .statusActions > button { height: 44px; padding: 0 18px; border-radius: 12px; font-size: 14px; line-height: 20px; }
   .statusConditions li:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
 
-  /* Offer: holat → kreativlar → Sotuvchi haqi | Narx → Landing ko'rinishi → natijalar (admin-offer.planshet). */
+  /* Offer: holat → kreativlar → Sotuvchi haqi | Narx → Landing ko'rinishi → Upsell juftligi | natijalar (admin-offer.planshet). */
   .offerLayout > .mainColumn > :nth-child(1) { order: 1; }
   .offerLayout > .mainColumn > :nth-child(2) { order: 2; }
   .offerLayout > .sideColumn > :nth-child(1), .offerLayout > .sideColumn > :nth-child(2) { order: 3; grid-column: auto; }
   .offerLayout > .mainColumn > :nth-child(3) { order: 4; }
-  .offerLayout > .sideColumn > :nth-child(3) { order: 5; }
+  .offerLayout > .sideColumn > :nth-child(3), .offerLayout > .sideColumn > :nth-child(4) { order: 5; grid-column: auto; }
 
   /* Skript va Landing: asosiy kartalar to'liq kenglikda, yon kartalar ikkitadan (…planshet taxtalari). */
   .contentLayout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 20px; }

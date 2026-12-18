@@ -34,6 +34,9 @@ import {
   uploadProductCertificate,
   deleteProductCertificate,
   archiveProduct,
+  getOperatorBonusSettings,
+  getUpsellCandidates,
+  setUpsellPair,
 } from './adminProductsApi';
 
 /** Kalitlar bitta joyda: qaror va tahrirdan keyin ro'yxat, kartochka va hisoblagichlar birga yangilanadi. */
@@ -41,6 +44,7 @@ export const adminProductKeys = {
   all: ['admin', 'products'] as const,
   list: (params: AdminProductsParams) => ['admin', 'products', 'list', params] as const,
   everything: ['admin', 'products', 'list', 'all'] as const,
+  upsellCandidates: ['admin', 'products', 'list', 'upsell-candidates'] as const,
   summary: ['admin', 'products', 'summary'] as const,
   product: (id: string) => ['admin', 'products', 'item', id] as const,
   pricing: (id: string, query: { price?: number; affiliateFee?: number } = {}) => ['admin', 'products', 'item', id, 'pricing', query] as const,
@@ -136,6 +140,18 @@ export const useSetMainImageMutation = () => useProductMutation(setMainImage);
 export const useUploadCertificateMutation = () => useProductMutation(uploadProductCertificate);
 export const useDeleteCertificateMutation = () => useProductMutation(deleteProductCertificate);
 export const useArchiveProductMutation = () => useProductMutation(archiveProduct);
+/** Upsell juftligi (BE-45): javob — mahsulot (`upsellProductId`); karta darhol, ro'yxatlar qayta so'raladi. */
+export const useSetUpsellPairMutation = () => useProductMutation(setUpsellPair);
+
+/** Juftlik oynasidagi tanlov — oyna ochilganda so'raladi. */
+export function useUpsellCandidatesQuery(enabled: boolean) {
+  return useQuery({ queryKey: adminProductKeys.upsellCandidates, queryFn: ({ signal }) => getUpsellCandidates(signal), enabled, staleTime: 30_000 });
+}
+
+/** Operatorning upsell bonusi (superadmin sozlamasi) — kamdan-kam o'zgaradi. */
+export function useOperatorBonusQuery(enabled: boolean) {
+  return useQuery({ queryKey: ['admin', 'operator-bonus'], queryFn: ({ signal }) => getOperatorBonusSettings(signal), enabled, staleTime: 5 * 60_000, retry: false });
+}
 
 export function useChangeAffiliateFeeMutation() {
   const client = useQueryClient();
