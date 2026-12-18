@@ -15,6 +15,11 @@ export type OperatorStatsView = OperatorStats & {
   refused?: number | null;
   /** «Batafsil»: bekor qilingan (qaytarib olingan) bonuslar. */
   upsellBonusCancellations?: OperatorBonusCancellation[] | null;
+  /**
+   * Sotuv bonusi (14-qoida: buyurtmani tasdiqlagan operatorga) — «Bonus» katagi. Backendda hali yo'q (taklif,
+   * docs/api-taklif/sahifa-qongiroqlar.md §3); kelmaguncha katakda «—». Upsell bonusi (`upsellBonus`) — Upsell katagida.
+   */
+  salesBonus?: number | null;
 };
 
 export interface OperatorBonusCancellation {

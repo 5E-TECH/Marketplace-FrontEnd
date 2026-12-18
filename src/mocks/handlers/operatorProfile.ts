@@ -1,5 +1,6 @@
 import { http, type HttpHandler } from 'msw';
 import { db } from '../db';
+import { periodOf } from '../fixtures/operatorDays';
 import { mockOperatorStats } from '../fixtures/staff';
 import { allMockAccounts, findMockUserById, type MockAccount } from '../fixtures/users';
 import { addDays, API, fail, ok, tashkentDate } from '../utils';
@@ -15,18 +16,6 @@ const MINUTE = 60_000;
 const STAFF = ['SUPERVISOR', 'ADMIN', 'SUPERADMIN'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_RANGE_DAYS = 31;
-
-type DaySeed = [attempts: number, confirmed: number, valid: number, median: number, received: number, refused: number] | null;
-
-/** Kunlar: 0 — bugun, 1 — kecha …; null — dam olish. Bugungi qator `mockOperatorStats` («Bugun» KPI) bilan bir xil. */
-const DAY_SEEDS: Record<string, DaySeed[]> = {
-  'U-0003': [[38, 9, 22, 4, 0, 0], [73, 18, 40, 4, 0, 0], [69, 16, 38, 5, 0, 0], [76, 19, 41, 4, 3, 1], null, [64, 15, 36, 6, 6, 3], [71, 17, 39, 5, 9, 3]],
-  'U-1062': [[31, 8, 17, 4, 0, 0], [62, 15, 33, 4, 0, 0], [58, 14, 31, 4, 0, 0], [60, 15, 32, 5, 2, 2], [55, 12, 28, 4, 3, 2], [50, 12, 26, 4, 3, 2], [46, 12, 24, 5, 3, 2]],
-};
-/** Davr jami medianasi (kunlik medianalardan emas — backend butun davr bo'yicha hisoblaydi). */
-const PERIOD_MEDIAN: Record<string, number> = { 'U-0003': 5, 'U-1062': 4 };
-/** Jamoa rad foizi (7 kun): oldi / olmadi. */
-const TEAM_PERIOD = { last: { received: 172, refused: 72 }, previous: { received: 181, refused: 63 } };
 
 interface ProfileStore {
   requests: Map<string, { id: string; at: string; status: 'PENDING'; incidentId: string; orderIds: string[]; reason: string; by: string }>;
@@ -87,50 +76,6 @@ function teamToday() {
     valid: rows.reduce((sum, row) => sum + row.valid, 0),
     firstCallMedianMinutes: medians.length ? (medians.length % 2 ? medians[middle] : Math.round((medians[middle - 1] + medians[middle]) / 2)) : null,
   };
-}
-
-/** Kun: dizayn qatorlari bo'lsa — shular; boshqalarga «Bugun» ko'rsatkichidan taxminiy kun (yakunlanganlar 3 kundan oldin). */
-function daySeed(account: MockAccount, offset: number): DaySeed {
-  const seeds = DAY_SEEDS[account.id];
-  if (seeds) return seeds[offset % 7];
-  if (account.staff?.lastLoginAt === null) return [0, 0, 0, 0, 0, 0];
-  const base = mockOperatorStats(account.id, false);
-  if (!base) return [0, 0, 0, 0, 0, 0];
-  if (offset === 0) return [base.attempts, base.confirmed, base.valid, base.firstCallMedianMinutes, 0, 0];
-  const confirmed = Math.round(base.confirmed * 1.9);
-  const closed = offset >= 3 ? Math.round(confirmed * 0.4) : 0;
-  const refused = Math.round(closed * 0.25);
-  return [Math.round(base.attempts * 1.9) + (offset % 3), confirmed, Math.round(base.valid * 1.9), base.firstCallMedianMinutes + (offset % 2), closed - refused, refused];
-}
-
-interface MockDay {
-  date: string;
-  workday: boolean;
-  attempts: number;
-  confirmed: number;
-  valid: number;
-  firstCallMedianMinutes: number | null;
-  received: number;
-  refused: number;
-}
-
-/** «Statistikam» (operator-statistikam) ham shu kunlardan: operatorning o'z davri va kunlar jadvali. */
-export function periodOf(account: MockAccount, from: string, to: string, today: string) {
-  const days: MockDay[] = [];
-  for (let date = to; date >= from; date = addDays(date, -1)) {
-    const offset = Math.round((Date.parse(today) - Date.parse(date)) / (24 * 60 * MINUTE));
-    if (offset < 0) continue;
-    const seed = daySeed(account, offset);
-    days.push(seed
-      ? { date, workday: true, attempts: seed[0], confirmed: seed[1], valid: seed[2], firstCallMedianMinutes: seed[0] ? seed[3] : null, received: seed[4], refused: seed[5] }
-      : { date, workday: false, attempts: 0, confirmed: 0, valid: 0, firstCallMedianMinutes: null, received: 0, refused: 0 });
-  }
-  const sum = (key: 'attempts' | 'confirmed' | 'valid' | 'received' | 'refused') => days.reduce((acc, day) => acc + day[key], 0);
-  const medians = days.map((day) => day.firstCallMedianMinutes).filter((value) => value !== null).sort((a, b) => a - b);
-  const median = PERIOD_MEDIAN[account.id] ?? (medians.length ? medians[Math.floor(medians.length / 2)] : null);
-  const total = { attempts: sum('attempts'), confirmed: sum('confirmed'), valid: sum('valid'), firstCallMedianMinutes: median, received: sum('received'), refused: sum('refused'), open: 0 };
-  total.open = Math.max(0, total.confirmed - total.received - total.refused);
-  return { from, to, days, total, team: to === today ? TEAM_PERIOD.last : TEAM_PERIOD.previous };
 }
 
 function profileOf(account: MockAccount) {
