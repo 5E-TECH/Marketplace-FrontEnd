@@ -248,11 +248,13 @@ export const appRoutes: readonly AppRoute[] = [
   // Telefonda kategoriya tafsiloti — alohida sahifa («Orqaga»; admin-kategoriyalar holatlar Ph1).
   { path: '/admin/categories/:categoryId', load: categories, roles: ADMIN_ROLES, label: 'adminNav.categories', section: '/admin/categories' },
   { path: '/admin/inventory', load: () => import('../../pages/AdminInventoryPage/AdminInventoryPage'), roles: ADMIN_ROLES, label: 'nav.stock', navIcon: <Warehouse />, navGroup: 'navGroup.catalog' },
-  { path: '/admin/sellers', load: pending, roles: ADMIN_ROLES, label: 'adminNav.sellerList', navIcon: <Store />, navGroup: 'navGroup.partners' },
+  // «Sotuvchilar» (FE-35, admin-sotuvchilar), sotuvchi kartasi (admin-sotuvchi-karta) va «Sahifalar» (admin-sahifalar).
+  { path: '/admin/sellers', load: () => import('../../pages/AdminSellersPage/AdminSellersPage'), roles: ADMIN_ROLES, label: 'adminNav.sellerList', navIcon: <Store />, navGroup: 'navGroup.partners' },
   // «Sotuvchilar» yorliqlari: «JShShIR tekshiruvi» (FE-20, admin-jshshir) — admin ko'radi, moliya qaror qiladi; «Sahifalar» — o'z kartasi bilan.
   { path: '/admin/sellers/self-employed', load: selfEmployed, roles: ['ADMIN', 'SUPERADMIN', 'FINANCE'], label: 'jsh.title', section: '/admin/sellers' },
   { path: '/admin/sellers/self-employed/:applicationId', load: selfEmployed, roles: ['ADMIN', 'SUPERADMIN', 'FINANCE'], label: 'jsh.title', section: '/admin/sellers' },
-  { path: '/admin/sellers/pages', load: pending, roles: ADMIN_ROLES, label: 'jsh.tab.pages', section: '/admin/sellers' },
+  { path: '/admin/sellers/pages', load: () => import('../../pages/AdminSellerPagesPage/AdminSellerPagesPage'), roles: ADMIN_ROLES, label: 'jsh.tab.pages', section: '/admin/sellers' },
+  { path: '/admin/sellers/:sellerId', load: () => import('../../pages/AdminSellerPage/AdminSellerPage'), roles: ADMIN_ROLES, label: 'sel.card.title', section: '/admin/sellers' },
   // «Optoviklar»: yorliqlar — «Optoviklar» (FE-25, sukut), «Postavkalar» (FE-16, admin-postavka), «Yangi arizalar» (M2); postavka tafsiloti — ichki sahifa.
   { path: '/admin/wholesalers', load: () => import('../../pages/AdminWholesalersPage/AdminWholesalersPage'), roles: ADMIN_ROLES, label: 'nav.wholesalers', navIcon: <Building2 />, navGroup: 'navGroup.partners' },
   // Yangi optovik va optovik kartasi (FE-25, admin-optovik-karta).

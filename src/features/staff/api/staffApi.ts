@@ -212,8 +212,9 @@ export async function changeUserRole({ id, role, teamId }: { id: string; role: s
 }
 
 /** Bloklash: backend tanani o'qimaydi — `reason` taklif (audit va kartadagi «Sabab»). */
-export async function blockUser({ id, reason }: { id: string; reason: string }): Promise<void> {
-  await httpClient.post(`/admin/users/${encodeURIComponent(id)}/block`, { reason: reason.trim() }, { timeout: REQUEST_TIMEOUT.action });
+/** `rule` — sotuvchini bloklashda buzilgan qoida (taklif fe-35; backend tanani o'qimaydi, rad ham etmaydi). */
+export async function blockUser({ id, reason, rule }: { id: string; reason: string; rule?: string }): Promise<void> {
+  await httpClient.post(`/admin/users/${encodeURIComponent(id)}/block`, { reason: reason.trim(), ...(rule ? { rule } : {}) }, { timeout: REQUEST_TIMEOUT.action });
 }
 
 export async function unblockUser(id: string): Promise<void> {

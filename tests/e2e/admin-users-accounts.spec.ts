@@ -52,7 +52,7 @@ test('«Sotuvchilar»: 41 ta hisob, oxirgi kirish bo‘yicha, holat va jazo sana
   await expect(sellerRow(page, 'Diyor S.')).toContainText('Ogohlantirilgan');
   await expect(sellerRow(page, 'Bobur Y.')).toContainText('1 sahifa to‘xtatilgan');
   await expect(sellerRow(page, 'Bobur Y.')).toContainText('Bloklangan');
-  await expect(sellerRow(page, 'Jasur T.').getByRole('link', { name: 'Sotuvchi kartasi' })).toHaveAttribute('href', '/admin/sellers');
+  await expect(sellerRow(page, 'Jasur T.').getByRole('link', { name: 'Sotuvchi kartasi' })).toHaveAttribute('href', '/admin/sellers/U-0001');
 
   await expect(page.getByText('/ 41 ta sotuvchi')).toBeVisible();
   await page.getByRole('button', { name: '2-sahifa' }).click();

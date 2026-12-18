@@ -248,8 +248,10 @@ export const staffHandlers = [
     const blocking = action === 'block';
     if (blocking && target.id === actor.id) return fail(409, 'CONFLICT', 'O‘zingizni bloklay olmaysiz');
     if (PRIVILEGED.includes(target.role) && actor.role !== 'SUPERADMIN') return fail(403, 'FORBIDDEN', 'Admin yoki superadmin hisobini faqat superadmin bloklaydi');
-    const body = (await request.json().catch(() => ({}))) as { reason?: unknown };
+    const body = (await request.json().catch(() => ({}))) as { reason?: unknown; rule?: unknown };
     const reason = typeof body.reason === 'string' && body.reason.trim() ? body.reason.trim() : null;
+    // Taklif (fe-35 §9): sotuvchini bloklashda buzilgan qoida — auditga.
+    const rule = blocking && typeof body.rule === 'string' && body.rule ? body.rule : null;
     target.isBlocked = blocking;
     bumpAuth(target);
     if (blocking) revokeMockSessions(target);
@@ -258,7 +260,7 @@ export const staffHandlers = [
     if (target.seller) target.seller.block = block;
     // Nazoratchining bloklash / blokdan chiqarish so'rovi admin amali bilan yopiladi (taklif §14).
     if (target.staff) target.staff.request = null;
-    audit(actor, blocking ? 'user.block' : 'user.unblock', target, reason ? { reason } : {});
+    audit(actor, blocking ? 'user.block' : 'user.unblock', target, { ...(reason ? { reason } : {}), ...(rule ? { rule } : {}) });
     return ok(view(target), 201);
   })),
 

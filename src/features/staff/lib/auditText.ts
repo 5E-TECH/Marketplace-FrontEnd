@@ -37,6 +37,12 @@ const ACTION_KEYS: Record<string, TranslationKey> = {
   'call.recording.dispute': 'staff.audit.call.recording.dispute',
   'operator.state.update': 'staff.audit.operator.state.update',
   'operator.bonus.revoke-request': 'staff.audit.operator.bonus.revoke-request',
+  // FE-35: sotuvchi kartasidagi qarorlar (taklif fe-35).
+  'seller.fee.hold': 'sel.auditAction.feeHold',
+  'seller.fee.release': 'sel.auditAction.feeRelease',
+  'stream.pause': 'sel.auditAction.streamPause',
+  'stream.resume': 'sel.auditAction.streamResume',
+  'seller.api-key.revoke': 'sel.auditAction.keyRevoke',
 };
 
 const WORK_STATE_KEYS: Record<string, TranslationKey> = {

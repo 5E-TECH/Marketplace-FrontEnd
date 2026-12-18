@@ -107,6 +107,8 @@ function useStaffMutation<TVariables, TResult>(mutationFn: (variables: TVariable
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: staffKeys.all }),
         queryClient.invalidateQueries({ queryKey: ['admin-audit'] }),
+        // «Sotuvchilar» bo'limi (FE-35): bloklash va blokdan chiqarish holat va sahifalarni o'zgartiradi.
+        queryClient.invalidateQueries({ queryKey: ['admin-sellers'] }),
       ]);
     },
   });
