@@ -10,7 +10,10 @@ type Translate = ReturnType<typeof useTranslation>['t'];
 
 /** Audit jurnali — qo'ng'iroq yozuvlari filtri bilan («Yozuv tarixi» → «Audit jurnali», «Audit yozuvini ochish»). */
 export const AUDIT_HREF = '/admin/audit-logs?entityType=Call';
-/** Bitta tinglash backendda ikki yozuv (`listen` — havola, `play` — ijro boshlanishi): yaqinidagi `play` ko'rsatilmaydi. */
+/**
+ * Bitta tinglash backendda ikki yozuv (`listen` — havola, `play` — ijro boshlanishi): yaqinidagi `play` ko'rsatilmaydi.
+ * Yuklab olishda ham fayl so'rovi `play` (`meta.mode: DOWNLOAD`) bilan yoziladi — u tinglash emas, «Yuklab oldi» qatori bor.
+ */
 const SAME_LISTEN_MS = 10 * 60_000;
 
 export interface HistoryRow {
@@ -42,7 +45,7 @@ export function historyRowsOf(t: Translate, view: CallView, entries: readonly Ca
   for (const entry of sorted) {
     const at = Date.parse(entry.at);
     if (entry.action === 'call.recording.play'
-      && listens.some((listen) => listen.actorId === entry.actorId && Math.abs(Date.parse(listen.at) - at) <= SAME_LISTEN_MS)) continue;
+      && (entry.mode === 'DOWNLOAD' || listens.some((listen) => listen.actorId === entry.actorId && Math.abs(Date.parse(listen.at) - at) <= SAME_LISTEN_MS))) continue;
     const mine = Boolean(meId) && entry.actorId === meId;
     const name = entry.actorName ? shortPersonName(entry.actorName) || entry.actorName : null;
     const who = name

@@ -1,8 +1,9 @@
-import { Archive, AudioLines, CalendarDays, CircleX, Flag, LoaderCircle, Search } from 'lucide-react';
+import { Archive, AudioLines, CalendarDays, CircleX, Flag, LoaderCircle, RotateCcw, Search, SearchX } from 'lucide-react';
 import { useCallback, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CALL_TABS, type CallsPage } from '../../../features/supervisor/model/supervisorTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { leadIdFromText, leadNumber } from '../../../shared/lib/leadNumber';
 import { tashkentClock, tashkentDate, tashkentDay } from '../../../shared/lib/tashkentTime';
 import { formatAudioTime } from '../../../shared/ui/AudioPlayer/audioTime';
 import { LoadError } from '../../../shared/ui/LoadError/LoadError';
@@ -60,7 +61,7 @@ export function CallsList({ params, onChange, hrefOf, page, allTotal, loading, e
   } else if (!page && error) {
     body = <div className={styles.error}><LoadError error={error} onRetry={onRetry} heading={t('nrec.error')} /></div>;
   } else if (!views.length) {
-    body = <EmptyList t={t} params={params} page={page} operatorName={operatorName} onWiden={() => onChange({ period: 'week', page: 1 })} />;
+    body = <EmptyList t={t} params={params} page={page} operatorName={operatorName} onWiden={() => onChange({ period: 'week', page: 1 })} onClearFilters={() => onChange({ operatorId: null, period: 'all', result: null, page: 1 })} />;
   } else {
     body = (
       <ul className={styles.rows} data-testid="calls-list" aria-busy={loading || undefined}>
@@ -130,7 +131,7 @@ function CallRow({ view, href, selected, showOperator, showDate }: { view: CallV
   const sub = [showOperator ? call.operatorName : null, view.state === 'PENDING' && !call.outcome ? null : call.productName, extra].filter(Boolean).join(' · ');
   return (
     <li>
-      <Link to={href} replace className={styles.row} aria-current={selected || undefined} data-testid="call-row" data-call={call.id}>
+      <Link to={href} replace className={styles.row} aria-current={selected || undefined} data-testid="call-row" data-call={call.id} data-state={view.state}>
         <span className={styles.time}>
           <span>{tashkentClock(view.at)}</span>
           {showDate ? <span className={styles.date}>{tashkentDay(view.at).slice(0, 5)}</span> : null}
@@ -168,7 +169,23 @@ function RowFoot({ view }: { view: CallView }) {
   return view.seconds === null ? null : <span className={styles.duration}>{formatAudioTime(view.seconds)}</span>;
 }
 
-export function EmptyList({ t, params, page, operatorName, onWiden }: { t: Translate; params: RecordingsParams; page: CallsPage | undefined; operatorName: string | null; onWiden: () => void }) {
+export function EmptyList({ t, params, page, operatorName, onWiden, onClearFilters }: { t: Translate; params: RecordingsParams; page: CallsPage | undefined; operatorName: string | null; onWiden: () => void; onClearFilters: () => void }) {
+  // Lid raqami bo'yicha qidiruv bo'sh (admin-yozuvlar.holatlar «Qidiruv bo‘sh»): operator va davr filtrlarini tozalash.
+  // Server rad etgan filtr (masalan «Natija») bo'lsa — bo'shlik sababi u, pastdagi «serverda hali yoqilmagan» matni.
+  const leadId = params.tab === 'all' && !page?.dropped.length ? leadIdFromText(params.search) : null;
+  if (leadId) {
+    const narrowed = Boolean(params.operatorId) || params.period !== 'all' || Boolean(params.result);
+    return (
+      <div className={styles.emptyRow} role="status" data-testid="calls-empty">
+        <span className={styles.emptyRowIcon} aria-hidden><SearchX /></span>
+        <span className={styles.emptyRowBody}>
+          <span className={styles.emptyRowTitle}>{t('nrec.empty.lead', { lead: leadNumber(leadId) })}</span>
+          <span className={styles.emptyRowText}>{t('nrec.empty.leadText')}</span>
+        </span>
+        {narrowed ? <button type="button" className={styles.emptyRowAction} onClick={onClearFilters}><RotateCcw aria-hidden />{t('nrec.empty.clearFilters')}</button> : null}
+      </div>
+    );
+  }
   let title: string;
   let text: string | null;
   let widen = false;

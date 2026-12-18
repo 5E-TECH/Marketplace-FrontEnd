@@ -25,6 +25,8 @@ export interface CallAuditEntry {
   role: string | null;
   /** Yuklab olish sababi (taklif — `meta.reason`). */
   reason: string | null;
+  /** `call.recording.play` da — havola turi (`LISTEN` / `DOWNLOAD`): yuklab olingan fayl ham `play` bilan yoziladi. */
+  mode: string | null;
 }
 
 function entryOf(value: unknown): CallAuditEntry | null {
@@ -42,6 +44,7 @@ function entryOf(value: unknown): CallAuditEntry | null {
     actorName: readText(row, 'actorName') || null,
     role: readText(meta, 'role') || null,
     reason: readText(meta, 'reason') || null,
+    mode: readText(meta, 'mode') || null,
   };
 }
 

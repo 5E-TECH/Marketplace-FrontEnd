@@ -49,7 +49,7 @@ export function PhoneCallsList({ params, onChange, hrefOf, page, allTotal, loadi
   } else if (!page && error) {
     body = <div className={styles.error}><LoadError error={error} onRetry={onRetry} heading={t('nrec.error')} /></div>;
   } else if (!views.length) {
-    body = <EmptyList t={t} params={params} page={page} operatorName={operatorName} onWiden={() => onChange({ period: 'week', page: 1 })} />;
+    body = <EmptyList t={t} params={params} page={page} operatorName={operatorName} onWiden={() => onChange({ period: 'week', page: 1 })} onClearFilters={() => onChange({ operatorId: null, period: 'all', result: null, page: 1 })} />;
   } else {
     body = (
       <>
@@ -156,7 +156,7 @@ function PhoneRow({ view, href, selected, showOperator, showDate }: { view: Call
 
   return (
     <li>
-      <Link to={href} className={styles.row} aria-current={selected || undefined} data-testid="call-row" data-call={call.id}>
+      <Link to={href} className={styles.row} aria-current={selected || undefined} data-testid="call-row" data-call={call.id} data-state={view.state}>
         <span className={styles.line}>
           <span className={styles.name}>{view.title}</span>
           <RowBadge view={view} />
