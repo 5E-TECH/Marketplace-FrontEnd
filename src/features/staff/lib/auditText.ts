@@ -23,6 +23,9 @@ const ACTION_KEYS: Record<string, TranslationKey> = {
   'admin.team.create': 'staff.audit.admin.team.create',
   'user.team.update': 'staff.audit.user.team.update',
   'operator.softphone.update': 'staff.audit.operator.softphone.update',
+  // FE-105: operator telefoni (meta `{before, after}` — `{kind, value}`).
+  'operator.phone.set': 'oph.audit.set',
+  'operator.phone.delete': 'oph.audit.delete',
   'user.impersonate': 'staff.audit.user.impersonate',
   'supervisor.operator.create': 'staff.audit.supervisor.operator.create',
   'supervisor.operator.update': 'staff.audit.supervisor.operator.update',
@@ -37,6 +40,12 @@ const ACTION_KEYS: Record<string, TranslationKey> = {
   'call.recording.dispute': 'staff.audit.call.recording.dispute',
   'operator.state.update': 'staff.audit.operator.state.update',
   'operator.bonus.revoke-request': 'staff.audit.operator.bonus.revoke-request',
+  // FE-35: sotuvchi kartasidagi qarorlar (taklif fe-35).
+  'seller.fee.hold': 'sel.auditAction.feeHold',
+  'seller.fee.release': 'sel.auditAction.feeRelease',
+  'stream.pause': 'sel.auditAction.streamPause',
+  'stream.resume': 'sel.auditAction.streamResume',
+  'seller.api-key.revoke': 'sel.auditAction.keyRevoke',
 };
 
 const WORK_STATE_KEYS: Record<string, TranslationKey> = {
@@ -52,10 +61,10 @@ const STATUS_KEYS: Record<string, TranslationKey> = {
   REJECTED: 'staff.auditStatus.REJECTED',
 };
 
-/** O'zgarish qiymati: holat, rol yoki xom qiymat. */
+/** O'zgarish qiymati: holat, rol, telefon raqami yoki xom qiymat. */
 function valueText(value: unknown, t: T): string {
   const record = asRecord(value);
-  const raw = readText(record, 'status', 'role') || (typeof value === 'string' ? value : '');
+  const raw = readText(record, 'status', 'role', 'value') || (typeof value === 'string' ? value : '');
   if (!raw) return '';
   if (STATUS_KEYS[raw]) return t(STATUS_KEYS[raw]);
   if (WORK_STATE_KEYS[raw]) return t(WORK_STATE_KEYS[raw]);
@@ -77,7 +86,8 @@ export function auditText(entry: AuditEntry, t: T): { title: string; detail: str
   const after = valueText(meta.after, t);
   const amount = typeof meta.amount === 'number' ? t('staff.money', { amount: formatMoney(meta.amount) }) : '';
   const reason = readText(meta, 'reason');
-  const change = before && after ? `${before} → ${after}` : after;
+  // Olib tashlashda faqat oldingi qiymat bor («201 → —» o'rniga «201»).
+  const change = before && after ? `${before} → ${after}` : after || (entry.action === 'operator.phone.delete' ? before : '');
   return {
     title: who ? `${action} · ${who}` : action,
     detail: [amount, change, reason].filter(Boolean).join(' · '),

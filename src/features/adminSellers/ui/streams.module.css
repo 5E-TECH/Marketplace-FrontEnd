@@ -1,0 +1,43 @@
+/* Sahifalar jadvali va telefon kartalari (admin-sotuvchi-karta «Sahifalar», «Sahifalar» bo'limi). */
+.visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tableWrap { position: relative; min-width: 0; overflow-x: auto; }
+.table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.table thead th { height: 44px; padding: 0 14px; box-sizing: border-box; background: var(--color-sunken); color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: 0.04em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+.table thead th:first-child { border-radius: 12px 0 0 12px; }
+.table thead th:last-child { border-radius: 0 12px 12px 0; }
+.table th[data-num], .table td[data-num] { text-align: right; font-variant-numeric: tabular-nums; }
+.table td { height: 52px; padding: 6px 14px; box-sizing: border-box; border-bottom: 1px solid var(--color-border); color: var(--color-text); font-size: 14px; line-height: 21px; white-space: nowrap; }
+.table tbody tr:last-child td { border-bottom: 0; }
+.actionsCol { width: 36px; padding-left: 4px !important; text-align: right !important; }
+.page { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.stack, .stackCell { display: flex; flex-direction: column; min-width: 0; }
+td.stackCell { display: table-cell; line-height: 18px; }
+td.stackCell > * { display: block; }
+td.stackCell > * + * { margin-top: 3px; }
+td[data-num].stackCell > * { text-align: right; }
+.main { font-size: 14px; line-height: 20px; font-weight: 600; }
+.sub { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.integrations { color: var(--color-text-secondary); font-size: 13px !important; }
+.compactStatus { margin-top: 4px; }
+.sellerLink { color: var(--color-text); font-weight: 600; text-decoration: none; }
+.sellerLink:hover { color: var(--color-action); text-decoration: underline; }
+.iconButton { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0; padding: 0; box-sizing: border-box; border: 0; border-radius: 10px; background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.iconButton > svg { width: 18px; height: 18px; }
+.iconButton:hover { background: var(--color-sunken); color: var(--color-text); }
+.iconButton:focus-visible, .card:focus-visible, .sellerLink:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+.cards { margin: 0; padding: 0; list-style: none; }
+.cards > li + li { border-top: 1px solid var(--color-border); }
+.card { display: flex; flex-direction: column; gap: 6px; width: 100%; margin: 0; padding: 14px 16px; box-sizing: border-box; border: 0; background: transparent; color: var(--color-text); font-family: inherit; text-align: left; cursor: pointer; }
+.cardTop, .cardLine, .cardBottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.cardLine { justify-content: flex-start; }
+.cardBottom { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.cardBottom strong { color: var(--color-text); font-size: 14px; font-weight: 700; }
+
+@media (max-width: 1399.98px) {
+  .table thead th { height: 48px; padding: 0 10px; }
+  .table td { height: 56px; padding: 8px 10px; }
+  /* Planshetda nom va izohlar ikki qatorga o'tadi — jadval panelga sig'adi, ⋯ ko'rinadi. */
+  .table .stack .main, .table .stack .sub, .table td.stackCell .sub { white-space: normal; }
+  .iconButton { width: 44px; height: 44px; }
+}

@@ -57,6 +57,7 @@ import type { confirmPhoneChange, requestPhoneChange } from '../../features/whol
 import type { ShipmentDispute, ShipmentDisputeAnswer } from '../../features/wholesalerCabinet/api/shipmentCardApi';
 import type { BankChangeRequest, Wholesaler, WholesalerCabinet } from '../../features/wholesalers/model/wholesalerTypes';
 import type { reviewBankChange, reviewWholesaler, WholesalerPatch } from '../../features/wholesalers/api/wholesalersApi';
+import type { OperatorPhone, OperatorPhoneInput } from '../../features/staff/model/operatorPhone';
 import type { wholesalerBody } from '../../features/wholesalers/lib/wholesalerRules';
 import type { createProductBody } from '../../features/adminProducts/api/adminProductsApi';
 import type { ProductBody } from '../../features/adminProducts/model/productForm';
@@ -210,6 +211,11 @@ type _NotificationsPage = Check<ExpectNoDrift<NotificationsPage, Schemas['Notifi
 type _GradeReturn = Check<ExpectNoDrift<GradeInput, Schemas['GradeReturnDto'], 'orderId'>>;
 // prettier-ignore
 type _ReturnInspection = Check<ExpectNoDrift<ReturnInspection, Schemas['ReturnInspectionDto'], ReturnInspectionProposed>>;
+// FE-105: operator telefoni (`GET|PUT /admin/operators/{id}/phone`); so'rov tanasida `id` — yo'l parametri.
+// prettier-ignore
+type _OperatorPhone = Check<ExpectNoDrift<OperatorPhone, Schemas['OperatorPhoneDto']>>;
+// prettier-ignore
+type _OperatorPhoneInput = Check<ExpectNoDrift<OperatorPhoneInput, Schemas['SetOperatorPhoneDto']>>;
 
 /**
  * FE-14 taklifi (docs/api-taklif/fe-14-sozlamalar.md): narx sozlamasini kelajak vaqtga saqlash (`effectiveFrom`, §1);
@@ -418,6 +424,8 @@ export type ContractGuarded = [
   _WholesalerCabinet,
   _BankChangeRequest,
   _ReviewDecisions,
+  _OperatorPhone,
+  _OperatorPhoneInput,
   _CreateProductBody,
   _UpdateProductBody,
   _CreateWholesalerBody,

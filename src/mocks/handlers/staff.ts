@@ -5,6 +5,7 @@ import { mockOperatorStats, type MockAuditEntry } from '../fixtures/staff';
 import { freshTwoFactorAccount } from '../fixtures/twoFactor';
 import { allMockAccounts, createMockStaff, digitsOf, findMockUser, findMockUserById, mockTokenFor, revokeMockSessions, type MockAccount } from '../fixtures/users';
 import { MOCK_OPERATORS } from '../orderStore';
+import { deleteMockOperatorPhone, mockOperatorPhone, setMockOperatorPhone } from '../telephony';
 import { API, fail, ok, pageOf, tashkentDate } from '../utils';
 import { currentMockUser } from './auth';
 import { mockQueueOperator } from './operator';
@@ -108,7 +109,7 @@ export const liveOf = (id: string) => {
 export const IN_CALL = ['CONNECTING', 'RINGING', 'IN_CALL', 'WRAP_UP'];
 const softphoneAccount = (id: string) => id.replace(/^U-/, '');
 
-/** Taklif §13: softfon hisobi — raqam operator ID sidan; holat — server ro'yxati (blokda o'chiriladi). */
+/** Taklif §14 (nazoratchi jamoasi): softfon hisobi — raqam operator ID sidan; holat — server ro'yxati (blokda o'chiriladi). */
 export function softphoneView(account: MockAccount) {
   const live = liveOf(account.id);
   const registered = !account.isBlocked && account.isActive && live !== null && live.state !== 'OFFLINE';
@@ -120,6 +121,36 @@ export function softphoneView(account: MockAccount) {
     neverConnected: !(account.staff?.softphoneConnected ?? false),
     pendingWorkspace: account.staff?.pendingWorkspace ?? null,
   };
+}
+
+const asRecord = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {});
+
+/** BE-15 `CALLER_ROLES`: telefon shu rollarga biriktiriladi. */
+const PHONE_CALLER_ROLES = ['OPERATOR_LEAD', 'SUPERVISOR', 'SUPERADMIN'];
+/** lead-service `setPhone` qoidalari va xabarlari (call.service.ts `EXTENSION`, `MOBILE`). */
+const PHONE_RULES = {
+  EXTENSION: { pattern: /^\d{2,10}$/, message: 'Ichki raqam 2–10 ta raqam bo‘lishi kerak' },
+  MOBILE: { pattern: /^\+998\d{9}$/, message: 'Mobil raqam +998XXXXXXXXX ko‘rinishida bo‘lishi kerak' },
+} as const;
+export const normalizeMockPhone = (value: string) => value.replace(/[\s()-]/g, '');
+
+/** `SetOperatorPhoneDto` (class-validator xabarlari): kind — IsEnum; value — IsString, IsNotEmpty, MaxLength(20). */
+export function operatorPhoneDtoErrors(body: Record<string, unknown>): Array<[field: string, message: string]> {
+  const errors: Array<[string, string]> = Object.keys(body).filter((key) => key !== 'kind' && key !== 'value').map((key) => [key, `property ${key} should not exist`]);
+  if (body.kind !== 'EXTENSION' && body.kind !== 'MOBILE') errors.push(['kind', 'kind must be one of the following values: EXTENSION, MOBILE']);
+  const { value } = body;
+  if (typeof value !== 'string') errors.push(['value', 'value must be a string']);
+  if (value === undefined || value === null || value === '') errors.push(['value', 'value should not be empty']);
+  if (typeof value !== 'string' || value.length > 20) errors.push(['value', 'value must be shorter than or equal to 20 characters']);
+  return errors;
+}
+
+/** Backend audit: `entityType: 'Operator'`, meta — oldingi va yangi telefon. */
+function phoneAudit(actor: MockAccount, action: string, target: MockAccount, meta: Record<string, unknown>) {
+  db.userAudit.unshift({
+    id: `UA-${Date.now().toString(36)}-${db.userAudit.length.toString()}`, createdAt: new Date().toISOString(),
+    actorId: actor.id, actorName: actor.name, action, entityType: 'Operator', entityId: target.id, meta: { ...meta, ip: MOCK_IP },
+  });
 }
 
 const operatorsOf = () => allMockAccounts().filter((account) => account.role === 'OPERATOR_LEAD' && !account.isDeleted);
@@ -202,10 +233,9 @@ export const staffHandlers = [
     const existing = findMockUser(body.phone);
     if (existing) return fail(409, 'CONFLICT', 'Bu telefon allaqachon ro‘yxatdan o‘tgan', undefined, { existingUser: { id: existing.id, name: existing.name } });
     const [first = name, ...rest] = name.split(' ');
-    const workspace = body.workspace === 'SIP' ? 'SIP' : 'BROWSER';
     const account = createMockStaff({
       phone: body.phone, role: body.role, firstName: firstName || first, lastName: lastName || rest.join(' '),
-      createdBy: { id: actor.id, name: actor.name }, teamId, smsSent: true, workspace,
+      createdBy: { id: actor.id, name: actor.name }, teamId, smsSent: true,
     });
     audit(actor, 'admin.team.create', account, { before: null, after: { id: account.id, name: account.name, phone: account.phone, role: account.role } });
     return ok({ ...shortView(account), temporaryPassword: randomPassword(), smsSent: true }, 201);
@@ -248,8 +278,10 @@ export const staffHandlers = [
     const blocking = action === 'block';
     if (blocking && target.id === actor.id) return fail(409, 'CONFLICT', 'O‘zingizni bloklay olmaysiz');
     if (PRIVILEGED.includes(target.role) && actor.role !== 'SUPERADMIN') return fail(403, 'FORBIDDEN', 'Admin yoki superadmin hisobini faqat superadmin bloklaydi');
-    const body = (await request.json().catch(() => ({}))) as { reason?: unknown };
+    const body = (await request.json().catch(() => ({}))) as { reason?: unknown; rule?: unknown };
     const reason = typeof body.reason === 'string' && body.reason.trim() ? body.reason.trim() : null;
+    // Taklif (fe-35 §9): sotuvchini bloklashda buzilgan qoida — auditga.
+    const rule = blocking && typeof body.rule === 'string' && body.rule ? body.rule : null;
     target.isBlocked = blocking;
     bumpAuth(target);
     if (blocking) revokeMockSessions(target);
@@ -258,7 +290,7 @@ export const staffHandlers = [
     if (target.seller) target.seller.block = block;
     // Nazoratchining bloklash / blokdan chiqarish so'rovi admin amali bilan yopiladi (taklif §14).
     if (target.staff) target.staff.request = null;
-    audit(actor, blocking ? 'user.block' : 'user.unblock', target, reason ? { reason } : {});
+    audit(actor, blocking ? 'user.block' : 'user.unblock', target, { ...(reason ? { reason } : {}), ...(rule ? { rule } : {}) });
     return ok(view(target), 201);
   })),
 
@@ -413,31 +445,47 @@ export const staffHandlers = [
     return ok(view(target));
   }),
 
-  // Taklif §13: softfon hisoblari (ADMIN, SUPERADMIN).
-  http.get(`${API}/admin/operators/softphones`, ({ request, cookies }) => {
+  // BE-15 (FE-105): operator telefoni — `AdminOperatorPhoneController` (ADMIN, SUPERADMIN). Biriktirilmagan — 404.
+  http.get(`${API}/admin/operators/:id/phone`, ({ request, cookies, params }) => {
     const { denied } = guard(request, cookies);
     if (denied) return denied;
-    return ok(operatorsOf().map(softphoneView));
+    const phone = mockOperatorPhone(String(params.id));
+    return phone ? ok(phone) : fail(404, 'NOT_FOUND', 'Telefon biriktirilmagan');
   }),
 
-  // Taklif §13: ish joyini almashtirish; suhbat paytida — suhbat tugagach kuchga kiradi.
-  http.patch(`${API}/admin/operators/:id/softphone`, async ({ request, cookies, params }) => {
+  // Backend tartibi: `SetOperatorPhoneDto` (ValidationPipe, forbidNonWhitelisted) → foydalanuvchi operator / nazoratchi /
+  // superadmin → raqam tozalanadi va tekshiriladi (lead-service `setPhone`) → raqam band — 409. Audit `operator.phone.set`.
+  http.put(`${API}/admin/operators/:id/phone`, async ({ request, cookies, params }) => {
     const { actor, denied } = guard(request, cookies);
     if (denied) return denied;
-    const target = targetOf(params.id);
-    if (!target?.staff || target.role !== 'OPERATOR_LEAD') return fail(404, 'NOT_FOUND', 'Operator topilmadi');
-    const body = (await request.json().catch(() => ({}))) as { workspace?: unknown };
-    if (body.workspace === 'APP') return invalid('workspace', 'Mobil ilova — 2-bosqich');
-    if (body.workspace !== 'BROWSER' && body.workspace !== 'SIP') return invalid('workspace', 'workspace must be one of the following values: BROWSER, SIP');
-    const before = target.staff.workspace;
-    const busy = IN_CALL.includes(liveOf(target.id)?.activity?.kind ?? '');
-    if (busy && body.workspace !== before) target.staff.pendingWorkspace = body.workspace;
-    else {
-      target.staff.workspace = body.workspace;
-      target.staff.pendingWorkspace = null;
+    const body = asRecord(await request.json().catch(() => ({})));
+    const dtoErrors = operatorPhoneDtoErrors(body);
+    if (dtoErrors.length) {
+      return fail(400, 'VALIDATION_ERROR', dtoErrors[0][1], undefined, { message: dtoErrors.map(([, message]) => message), details: dtoErrors.map(([field, error]) => ({ field, error })) });
     }
-    audit(actor, 'operator.softphone.update', target, { before: { workspace: before }, after: { workspace: body.workspace }, deferred: busy });
-    return ok(softphoneView(target));
+    const target = targetOf(params.id);
+    if (!target || !PHONE_CALLER_ROLES.includes(target.role)) return fail(400, 'VALIDATION_ERROR', 'Telefon faqat operator, nazoratchi yoki superadminga biriktiriladi');
+    const kind = body.kind as 'EXTENSION' | 'MOBILE';
+    const value = normalizeMockPhone(String(body.value));
+    const rule = PHONE_RULES[kind];
+    if (!rule.pattern.test(value)) return fail(400, 'VALIDATION_ERROR', rule.message);
+    const before = mockOperatorPhone(target.id);
+    const saved = setMockOperatorPhone(target.id, kind, value, actor.id);
+    if (!saved) return fail(409, 'CONFLICT', 'Bu telefon boshqa operatorga biriktirilgan');
+    phoneAudit(actor, 'operator.phone.set', target, { before: before && { kind: before.kind, value: before.value }, after: { kind, value } });
+    return ok(saved);
+  }),
+
+  // Telefonsiz operatorda ham 200 `{deleted: false}`; audit faqat o'chirilganda.
+  http.delete(`${API}/admin/operators/:id/phone`, ({ request, cookies, params }) => {
+    const { actor, denied } = guard(request, cookies);
+    if (denied) return denied;
+    const id = String(params.id);
+    const before = mockOperatorPhone(id);
+    const deleted = deleteMockOperatorPhone(id);
+    const target = targetOf(id);
+    if (deleted && target) phoneAudit(actor, 'operator.phone.delete', target, { before: before && { kind: before.kind, value: before.value } });
+    return ok({ deleted });
   }),
 
   // Taklif §13: operator ko'rsatkichlari davr bo'yicha (BE-13 `OperatorStatsDto` + `valid`).

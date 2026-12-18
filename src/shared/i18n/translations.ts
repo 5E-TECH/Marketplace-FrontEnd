@@ -54,12 +54,18 @@ import { operatorProfileTranslations } from './operatorProfileTranslations';
 import { callsPagesTranslations } from './callsPagesTranslations';
 import { fraudTranslations } from './fraudTranslations';
 import { feeHoldTranslations } from './feeHoldTranslations';
+import { adminSellersTranslations } from './adminSellersTranslations';
+import { moderationListsTranslations } from './moderationListsTranslations';
+import { blacklistTranslations } from './blacklistTranslations';
+import { sellerRulesTranslations } from './sellerRulesTranslations';
+import { operatorPhoneTranslations } from './operatorPhoneTranslations';
 import { fraudSettingsTranslations } from './fraudSettingsTranslations';
 import { integrationTranslations } from './integrationTranslations';
 import { platformSettingsTranslations } from './platformSettingsTranslations';
 import { sellerFinanceTranslations } from './sellerFinanceTranslations';
 import { dashboardTranslations } from './dashboardTranslations';
 import { wholesalerPaymentsTranslations } from './wholesalerPaymentsTranslations';
+import { sellerLeadsTranslations } from './sellerLeadsTranslations';
 
 export const translations = {
   uz: {
@@ -141,12 +147,18 @@ export const translations = {
     ...callsPagesTranslations.uz,
     ...fraudTranslations.uz,
     ...feeHoldTranslations.uz,
+    ...adminSellersTranslations.uz,
+    ...moderationListsTranslations.uz,
+    ...blacklistTranslations.uz,
+    ...sellerRulesTranslations.uz,
+    ...operatorPhoneTranslations.uz,
     ...fraudSettingsTranslations.uz,
     ...integrationTranslations.uz,
     ...platformSettingsTranslations.uz,
     ...sellerFinanceTranslations.uz,
     ...dashboardTranslations.uz,
     ...wholesalerPaymentsTranslations.uz,
+    ...sellerLeadsTranslations.uz,
   },
   ru: {
     'common.search': 'Поиск...', 'common.save': 'Сохранить', 'common.cancel': 'Отмена',
@@ -227,12 +239,18 @@ export const translations = {
     ...callsPagesTranslations.ru,
     ...fraudTranslations.ru,
     ...feeHoldTranslations.ru,
+    ...adminSellersTranslations.ru,
+    ...moderationListsTranslations.ru,
+    ...blacklistTranslations.ru,
+    ...sellerRulesTranslations.ru,
+    ...operatorPhoneTranslations.ru,
     ...fraudSettingsTranslations.ru,
     ...integrationTranslations.ru,
     ...platformSettingsTranslations.ru,
     ...sellerFinanceTranslations.ru,
     ...dashboardTranslations.ru,
     ...wholesalerPaymentsTranslations.ru,
+    ...sellerLeadsTranslations.ru,
   },
   en: {
     'common.search': 'Search...', 'common.save': 'Save', 'common.cancel': 'Cancel',
@@ -313,12 +331,18 @@ export const translations = {
     ...callsPagesTranslations.en,
     ...fraudTranslations.en,
     ...feeHoldTranslations.en,
+    ...adminSellersTranslations.en,
+    ...moderationListsTranslations.en,
+    ...blacklistTranslations.en,
+    ...sellerRulesTranslations.en,
+    ...operatorPhoneTranslations.en,
     ...fraudSettingsTranslations.en,
     ...integrationTranslations.en,
     ...platformSettingsTranslations.en,
     ...sellerFinanceTranslations.en,
     ...dashboardTranslations.en,
     ...wholesalerPaymentsTranslations.en,
+    ...sellerLeadsTranslations.en,
   },
 } as const satisfies Record<Language, Record<string, string>>;
 

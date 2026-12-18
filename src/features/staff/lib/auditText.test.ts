@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { TranslationKey } from '../../../shared/i18n/translations';
+import { operatorPhoneTranslations } from '../../../shared/i18n/operatorPhoneTranslations';
 import { staffTranslations } from '../../../shared/i18n/staffTranslations';
 import type { AuditEntry } from '../model/staffTypes';
 import { auditText } from './auditText';
 
 const t = (key: TranslationKey, params: Record<string, string | number> = {}) => Object.entries(params)
-  .reduce((text, [name, value]) => text.replaceAll(`{${name}}`, String(value)), (staffTranslations.uz as Record<string, string>)[key] ?? key);
+  .reduce((text, [name, value]) => text.replaceAll(`{${name}}`, String(value)), ({ ...staffTranslations.uz, ...operatorPhoneTranslations.uz } as Record<string, string>)[key] ?? key);
 const entry = (patch: Partial<AuditEntry>): AuditEntry => ({
   id: 'A-1', createdAt: '2027-01-14T09:37:00.000Z', actorId: 'U-0004', actorName: 'Rustam Q.', action: 'user.block', entityType: 'User', entityId: 'U-1059', meta: {}, ...patch,
 });
@@ -20,5 +21,12 @@ describe('audit yozuvi matni (xodim kartasi «Oxirgi amallari»)', () => {
     const text = auditText(entry({ action: 'operator.state.update', meta: { targetName: 'Shohruh Murodov', before: 'ONLINE', after: 'BREAK', reason: 'Tushlik' } }), t);
     expect(text.title).toBe('Operator holati · Shohruh M.');
     expect(text.detail).toBe(`${t('staff.ops.state.ONLINE')} → ${t('staff.ops.state.BREAK')} · Tushlik`);
+  });
+
+  it('operator telefoni (FE-105) — oldingi → yangi raqam; olib tashlanganda oldingi raqam', () => {
+    const set = auditText(entry({ action: 'operator.phone.set', entityType: 'Operator', entityId: 'U-1055', meta: { before: { kind: 'EXTENSION', value: '201' }, after: { kind: 'MOBILE', value: '+998901234567' } } }), t);
+    expect(set).toEqual({ title: 'Operator telefoni · U-1055', detail: '201 → +998901234567' });
+    expect(auditText(entry({ action: 'operator.phone.set', entityType: 'Operator', meta: { before: null, after: { kind: 'EXTENSION', value: '201' } } }), t).detail).toBe('201');
+    expect(auditText(entry({ action: 'operator.phone.delete', entityType: 'Operator', meta: { before: { kind: 'EXTENSION', value: '201' } } }), t).detail).toBe('201');
   });
 });

@@ -1,30 +1,32 @@
 import { bookingsText } from '../../../features/staff/lib/operatorFormat';
 import { displayName } from '../../../features/staff/lib/staffFormat';
-import type { OperatorLive, OperatorStatsRow, Softphone, SoftphoneStatus, StatsPeriod, Workspace } from '../../../features/staff/model/operatorTypes';
+import { phonePlace, type OperatorPhone, type OperatorPhoneKind } from '../../../features/staff/model/operatorPhone';
+import type { OperatorLive, OperatorStatsRow, StatsPeriod } from '../../../features/staff/model/operatorTypes';
 import type { UserAccount } from '../../../features/staff/model/staffTypes';
 
 /** «Hozir» ustuni: jonli holat yoki bloklangan (blok ustun). */
 export type Presence = 'ONLINE' | 'BREAK' | 'OFFLINE' | 'BLOCKED';
 export const PRESENCES: readonly Presence[] = ['ONLINE', 'BREAK', 'OFFLINE', 'BLOCKED'];
-export const FILTER_WORKSPACES: readonly Workspace[] = ['BROWSER', 'SIP'];
+/** «Telefon» filtri: tur bo'yicha yoki biriktirilmagan (`NONE`). */
+export type PhoneFilter = OperatorPhoneKind | 'NONE';
+export const PHONE_FILTERS: readonly PhoneFilter[] = ['EXTENSION', 'MOBILE', 'NONE'];
 
 export interface OperatorRow {
   user: UserAccount;
   presence: Presence;
   live: OperatorLive | null;
-  /** undefined — softfon ma'lumoti backendda yo'q (taklif); null — shu operatorda hisob yo'q. */
-  softphone: Softphone | null | undefined;
+  /** BE-15 telefoni: null — biriktirilmagan; undefined — hali kelmagan yoki o'qib bo'lmadi («—»). */
+  phone: OperatorPhone | null | undefined;
   stats: OperatorStatsRow | null | undefined;
 }
 
 export function buildRows(
   users: readonly UserAccount[],
   live: readonly OperatorLive[] | undefined,
-  softphones: readonly Softphone[] | null | undefined,
+  phones: ReadonlyMap<string, OperatorPhone | null> | undefined,
   stats: readonly OperatorStatsRow[] | null | undefined,
 ): OperatorRow[] {
   const liveById = new Map((live ?? []).map((item) => [item.operatorId, item]));
-  const phoneById = new Map((softphones ?? []).map((item) => [item.operatorId, item]));
   const statsById = new Map((stats ?? []).map((item) => [item.operatorId, item]));
   return users.map((user) => {
     const current = user.isBlocked ? null : liveById.get(user.id) ?? null;
@@ -32,7 +34,7 @@ export function buildRows(
       user,
       presence: user.isBlocked ? 'BLOCKED' : current?.state ?? 'OFFLINE',
       live: current,
-      softphone: softphones ? phoneById.get(user.id) ?? null : undefined,
+      phone: phones?.get(user.id),
       stats: stats ? statsById.get(user.id) ?? null : undefined,
     };
   });
@@ -44,8 +46,7 @@ export const bookingsValue = (row: OperatorRow) => (row.live && !row.user.isBloc
 export interface TeamFilters {
   search: string;
   presence: Presence | '';
-  workspace: Workspace | '';
-  softphone: SoftphoneStatus | '';
+  phone: PhoneFilter | '';
   period: StatsPeriod;
   sort: 'name' | 'attempts';
 }
@@ -56,14 +57,13 @@ export function parseTeamFilters(params: URLSearchParams): TeamFilters {
   return {
     search: params.get('q') ?? '',
     presence: oneOf(PRESENCES, params.get('state')),
-    workspace: oneOf(FILTER_WORKSPACES, params.get('ws')),
-    softphone: oneOf<SoftphoneStatus>(['REGISTERED', 'UNREGISTERED', 'DISABLED'], params.get('sp')),
+    phone: oneOf(PHONE_FILTERS, params.get('phone')),
     period: params.get('period') === 'week' ? 'week' : 'today',
     sort: params.get('sort') === 'attempts' ? 'attempts' : 'name',
   };
 }
 
-export const hasTeamFilters = (filters: TeamFilters) => Boolean(filters.search.trim() || filters.presence || filters.workspace || filters.softphone);
+export const hasTeamFilters = (filters: TeamFilters) => Boolean(filters.search.trim() || filters.presence || filters.phone);
 
 export function matchesRow(row: OperatorRow, filters: TeamFilters): boolean {
   const query = filters.search.trim().toLowerCase().replace(/^\+/, '');
@@ -72,8 +72,8 @@ export function matchesRow(row: OperatorRow, filters: TeamFilters): boolean {
     if (!haystack.some((value) => value.includes(query))) return false;
   }
   if (filters.presence && row.presence !== filters.presence) return false;
-  if (filters.workspace && row.softphone?.workspace !== filters.workspace) return false;
-  if (filters.softphone && row.softphone?.status !== filters.softphone) return false;
+  // Telefon hali kelmagan qator (undefined) hech qaysi telefon filtriga tushmaydi.
+  if (filters.phone && (row.phone === undefined || (row.phone?.kind ?? 'NONE') !== filters.phone)) return false;
   return true;
 }
 
@@ -95,11 +95,12 @@ export interface TeamSummary {
   median: number | null;
   bookings: number;
   scheduled: number;
-  activeAccounts: number;
-  browser: number;
-  sip: number;
+  /** Telefon biriktirilgan operatorlar; ofis (ichki raqam) va masofadan (mobil) — bloklanganlarsiz. */
+  assigned: number;
+  office: number;
+  remote: number;
   hasStats: boolean;
-  hasSoftphones: boolean;
+  hasPhones: boolean;
 }
 
 function medianOf(values: number[]): number | null {
@@ -130,7 +131,7 @@ export function teamSummary(rows: readonly OperatorRow[]): TeamSummary {
       scheduled += row.live.scheduledCalls;
     }
   }
-  const phones = rows.map((row) => row.softphone).filter((item): item is Softphone => Boolean(item));
+  const working = rows.filter((row) => !row.user.isBlocked && row.phone);
   return {
     total: rows.length,
     counts,
@@ -141,10 +142,10 @@ export function teamSummary(rows: readonly OperatorRow[]): TeamSummary {
     median: medianOf(medians),
     bookings,
     scheduled,
-    activeAccounts: phones.filter((item) => item.status !== 'DISABLED').length,
-    browser: rows.filter((row) => !row.user.isBlocked && row.softphone?.workspace === 'BROWSER').length,
-    sip: rows.filter((row) => !row.user.isBlocked && row.softphone?.workspace === 'SIP').length,
+    assigned: rows.filter((row) => row.phone).length,
+    office: working.filter((row) => row.phone && phonePlace(row.phone.kind) === 'OFFICE').length,
+    remote: working.filter((row) => row.phone && phonePlace(row.phone.kind) === 'REMOTE').length,
     hasStats: rows.some((row) => row.stats !== undefined),
-    hasSoftphones: rows.some((row) => row.softphone !== undefined),
+    hasPhones: rows.some((row) => row.phone !== undefined),
   };
 }

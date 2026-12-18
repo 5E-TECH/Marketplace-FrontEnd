@@ -1,0 +1,14 @@
+/* «Sotuvchilar» oynalari (admin-sotuvchi-karta «Oynalar», komponentlar-E §10): oqibatlar ro'yxati, sahifa/kalit bloki, xato. */
+.effects { padding: 12px 14px; border-radius: 12px; background: var(--color-sunken); }
+.effects ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; color: var(--color-text); font-size: 14px; line-height: 21px; }
+.effects li { display: flex; align-items: flex-start; gap: 10px; }
+.bullet { flex: 0 0 6px; width: 6px; height: 6px; margin-top: 8px; border-radius: 999px; background: var(--color-text-secondary); }
+
+.dialogBox { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 12px; }
+.dialogCode { display: inline-flex; flex: none; align-items: center; height: 28px; padding: 0 10px; border-radius: 8px; background: var(--color-sunken); font-size: 13px; line-height: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dialogBoxText { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.dialogBoxText strong { font-size: 14px; line-height: 20px; font-weight: 600; }
+.dialogBoxText span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+.dialogError { padding: 10px 14px; border-radius: 12px; background: var(--color-danger-soft); color: var(--color-text); font-size: 13px; line-height: 19px; }
+.dialogError a { color: var(--color-action); font-weight: 600; }

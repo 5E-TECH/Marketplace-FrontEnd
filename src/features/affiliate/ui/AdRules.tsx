@@ -1,4 +1,5 @@
-import { ArrowRight, BookOpen } from 'lucide-react';
+import { ArrowRight, BookOpen, ChevronRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { DialogCancel, Dialog } from '../../../shared/ui/Dialog/Dialog';
@@ -25,14 +26,15 @@ export function AdRulesList() {
 }
 
 /**
- * «Reklama qoidalari ›» (sotuvchi-offerlar): to'liq qoidalar sahifasi (`sotuvchi-reklama-qoidalari`) bu
- * kartada yo'q — asosiylari oynada.
+ * «Reklama qoidalari» qisqa oynasi (sotuvchi sahifalari): asosiylari; to'liq sahifa — `/affiliate/offers/rules`
+ * (FE-45, sotuvchi-reklama-qoidalari) — «Hammasi» havolasi oynada.
  */
 export function AdRulesDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   return (
     <Dialog open={open} onClose={onClose} title={t('adRules.title')} description={t('adRules.intro')} icon={<BookOpen />} footer={<DialogCancel onClick={onClose}>{t('dialog.close')}</DialogCancel>}>
       <AdRulesList />
+      <Link to="/affiliate/offers/rules" className={styles.all} onClick={onClose}>{t('offer.all')}<ChevronRight aria-hidden /></Link>
     </Dialog>
   );
 }

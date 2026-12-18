@@ -29,6 +29,7 @@ Mock **taklif bo'yicha** ishlaydi: masalan, admin ham xodim qo'shadi. Backenddag
 | 2FA tiklash | `POST /admin/users/{id}/2fa/reset` | **faqat SUPERADMIN** | Sir va zaxira kodlar o'chadi, sessiyalar bekor, audit `user.2fa.reset` |
 | Audit | `GET /admin/audit` | ADMIN, SUPERADMIN | Filtrlar: `actorId`, `action`, `entityType`, `entityId`, sanalar. Kartadagi «Oxirgi amallari» va rol tarixi shundan |
 | Nomidan kirish | `POST /admin/users/{id}/impersonate` | **faqat SUPERADMIN** | Faqat AFFILIATE va WHOLESALER (boshqasi — 403). O'zi yoki bloklangan/faol bo'lmagan hisob — 409. Javob 200: `{impersonationToken, expiresIn: 900, expiresAt, user}`; token refresh qilinmaydi, audit `user.impersonate` |
+| Operator telefoni (FE-105) | `GET`, `PUT`, `DELETE /admin/operators/{id}/phone` | ADMIN, SUPERADMIN | `PUT {kind: EXTENSION \| MOBILE, value}`. Biriktirilmagan — `GET` 404. Telefon faqat operator, nazoratchi va superadminga (boshqasi — 400). Noto'g'ri raqam — 400, band raqam — 409. Audit `operator.phone.set`, `operator.phone.delete` (§13) |
 
 **Xodimlar ro'yxati.** Backendda «hamma xodim» filtri yo'q, shuning uchun frontend har xodim roli uchun
 `GET /admin/users?role=X` ni alohida so'raydi (`limit=100`, sahifalab). Bu backendda hozir ishlaydi.
@@ -129,6 +130,9 @@ Dizayndagi ustunlar: «Oxirgi kirish», «Ikki bosqichli kirish», «Hali kirmag
 - Bloklangan operatorning `operator_state` holati o'zgarmaydi (masalan, ONLINE qoladi).
 - U `queue-summary` da ko'rinadi, nazoratchi unga lid o'tkaza oladi.
 - Taklif: blokda holat OFFLINE bo'lsin; bronlari va rejalashtirilgan qo'ng'iroqlari — 17-qaror.
+- Qo'ng'iroq telefoni (`lead.operator_phone`, BE-15) blokda ham, blokdan chiqarishda ham o'zgarmaydi (`identity.user.set-blocked`
+  faqat `isBlocked` va `authVersion` ni o'zgartiradi). Raqam biriktirilgan qoladi — boshqa operatorga berilsa 409. Panel
+  matnlari shuni aytadi (FE-105); raqamni bo'shatish — «Qo'ng'iroq telefoni» oynasidagi «Olib tashlash».
 
 ## 6. Parolni tiklash (admin)
 
@@ -249,31 +253,36 @@ Dizayn: `admin-operatorlar-jamoasi` (+ .planshet, .mobil, .holatlar).
 - `GET /operator/queue-summary` (ADMIN va SUPERADMIN ham oladi). Har operator uchun: `state` (ONLINE, BREAK, OFFLINE),
   `activeBookings`, `maxBookings`, `scheduledCalls`, `activity` (`kind`, `leadId`, `since`). «Hozir» va «Bronlar»
   ustunlari shundan olinadi. Ro'yxatda yo'q operator oflayn hisoblanadi.
-- `GET|PUT|DELETE /admin/operators/{id}/phone` (BE-15): ichki raqam yoki mobil.
+- `GET|PUT|DELETE /admin/operators/{id}/phone` (BE-15, ADMIN va SUPERADMIN) — operatorning qo'ng'iroq telefoni
+  (FE-105). Dizayndagi «Softfon hisobi» shu telefonga moslab qurildi:
+  - «Telefon» ustuni va xodim kartasidagi «Qo'ng'iroq telefoni» qatori — `GET` (biriktirilmagan — 404 → «Biriktirilmagan»);
+  - «Qo'ng'iroq telefoni» oynasi: tur `EXTENSION` (ichki raqam, ofis) yoki `MOBILE` (mobil, masofadan) va raqam →
+    `PUT {kind, value}`; «Olib tashlash» (tasdiq bilan) → `DELETE` (`{deleted}`);
+  - «Ish joyi» ustuni turdan olinadi: `EXTENSION` — ofis (kanal OFFICE), `MOBILE` — masofadan (kanal APP_BRIDGE);
+  - raqam qoidasini backend tekshiradi (ichki raqam 2–10 raqam, mobil `+998XXXXXXXXX`; band raqam — 409) — xato
+    matni raqam maydoni ostida chiqadi;
+  - telefon biriktirilsa (va telefoniya provayderi sozlangan bo'lsa) `GET /operator/state` da `callEnabled: true` —
+    operator ish joyida «Qo'ng'iroq qilish» tugmasi chiqadi;
+  - «Operator qo'shish» oynasida telefon ixtiyoriy: `POST /admin/team` dan keyin `PUT …/phone` yuboriladi.
 
 **Taklif:**
 1. `queue-summary` operatoriga `since` — holat qachondan boshlangan («13:15 dan», «tanaffus 22 daq»). Operatorning
    o'z holatida (`OperatorStateDto.since`) bu maydon allaqachon bor.
-2. `GET /admin/operators/softphones` → `[{operatorId, account, status, since, workspace, neverConnected, pendingWorkspace}]`.
-   - `status`: `REGISTERED` — SIP serverda ro'yxatda; `UNREGISTERED` — ulanmagan; `DISABLED` — bloklanganda o'chirilgan.
-   - `workspace`: `BROWSER` (WebRTC), `SIP` (stol telefoni). `APP` (mobil ilova) — 2-bosqich.
-   - `account` — operator ID sidan. BE-15 dagi ichki raqam (EXTENSION) bilan bir xil bo'lishi mumkin.
-3. `PATCH /admin/operators/{id}/softphone` `{workspace}` → yangi holat. Operator suhbatda bo'lsa, o'zgarish suhbat
-   tugagach kuchga kiradi (`pendingWorkspace`). `APP` → 400 (2-bosqich). Audit: `operator.softphone.update`
-   `{before, after}`.
-4. `GET /admin/operators/stats?from&to` (Toshkent sanasi) → `[{operatorId, attempts, confirmed, valid, approveRate,
+2. `GET /admin/operators/stats?from&to` (Toshkent sanasi) → `[{operatorId, attempts, confirmed, valid, approveRate,
    firstCallMedianMinutes}]`. Bu `lead.stats.operator` ning admin uchun ro'yxat ko'rinishi. Qo'shimcha `valid` — tasdiq
    foizi maxraji (yaroqli lidlar). Davr: «Bugun» yoki «Oxirgi 7 kun».
-5. `PATCH /admin/users/{id}/team` `{teamId | null}` — operatorni jamoaga biriktirish yoki jamoadan chiqarish.
+3. `PATCH /admin/users/{id}/team` `{teamId | null}` — operatorni jamoaga biriktirish yoki jamoadan chiqarish.
    Faqat OPERATOR_LEAD. Audit: `user.team.update`.
-6. `POST /admin/teams` `{supervisorId}` va `PATCH /admin/teams/{id}` `{supervisorId}`. Nazoratchi — faol, SUPERVISOR
+4. `POST /admin/teams` `{supervisorId}` va `PATCH /admin/teams/{id}` `{supervisorId}`. Nazoratchi — faol, SUPERVISOR
    roli bor xodim. Uning boshqa jamoasi bo'lsa — 409. Audit: `team.create`, `team.supervisor.update`.
-7. `POST /admin/team` operator uchun `workspace` ni qabul qilsin. Softfon hisobi operator bilan birga ochiladi.
+5. Ro'yxat uchun telefonlar bir so'rovda: `GET /admin/operators/phones?ids=…` (yoki `AdminUserDto` da `phone`
+   maydoni). Hozir jadval har operator uchun alohida `GET /admin/operators/{id}/phone` so'raydi (5 daqiqa keshlanadi) —
+   100 tagacha operatorda ishlaydi, undan ko'pida bitta ro'yxat so'rovi kerak bo'ladi.
 
 **Backendda yo'q bo'lsa:**
-- Softfon va ko'rsatkichlar endpointlari 404 bersa, ustunlarda «—» chiqadi.
+- Ko'rsatkichlar endpointi 404 bersa, ustunda «—» chiqadi. Telefonni o'qib bo'lmasa (tarmoq, 5xx) ham «—».
 - `GET /admin/teams` 404 bersa, «Hali jamoa yo'q» va jamoasiz operatorlar ro'yxati ko'rsatiladi.
-- Biriktirish, jamoa yaratish va ish joyini saqlash backendda yo'q bo'lsa, xato toast bilan aytiladi.
+- Biriktirish va jamoa yaratish backendda yo'q bo'lsa, xato toast bilan aytiladi.
 
 **Hali qaror kutayotgan dizayn belgilari:** `[SIP server — EQ-02]`, `[qayerga o'tadi — 17-qaror]` (bloklangan
 operatorning bronlari). «Jamoa yaratish» va «Nazoratchini almashtirish» oynalari chizilmagan — «Jamoaga biriktirish»
@@ -294,7 +303,8 @@ SUPERADMIN uchun.
 
 **Taklif:**
 1. `GET /supervisor/team` → `{team: {id, supervisorId, supervisorName} | null, operators: [...]}`. Har operator:
-   `AdminUserDto` maydonlari, `lastLoginAt`, `createdBy`, `softphone` (§13 shakli), `inactive {at, by, reason}`,
+   `AdminUserDto` maydonlari, `lastLoginAt`, `createdBy`, `softphone {account, status, since, workspace,
+   neverConnected, pendingWorkspace}`, `inactive {at, by, reason}`,
    `request {kind: BLOCK | UNBLOCK, at, by, reason}`, `block {at, by, reason}` (admin bloklagan bo'lsa). Faqat shu
    nazoratchining jamoasi qaytadi. Jamoa bo'lmasa — `team: null`.
 2. `POST /supervisor/team/operators` `{firstName, lastName, phone, workspace}` → yangi operator, faqat o'z jamoasiga.
