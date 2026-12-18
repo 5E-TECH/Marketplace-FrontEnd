@@ -1,9 +1,12 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import { useLiveQuery } from '../../../shared/api/liveQuery';
+import type { OperatorPhone } from '../model/operatorPhone';
 import type { StatsPeriod } from '../model/operatorTypes';
 import type { AccountsPageParams, StaffListFilter, UserAccount } from '../model/staffTypes';
-import { assignTeam, changeTeamSupervisor, createTeam, getOperatorsLive, getOperatorsStats, getSoftphones, updateSoftphone } from './operatorsApi';
+import {
+  assignTeam, changeTeamSupervisor, createTeam, deleteOperatorPhone, getOperatorPhone, getOperatorsLive, getOperatorsStats, setOperatorPhone,
+} from './operatorsApi';
 import {
   activateMember, addTeamMember, deactivateMember, getMemberHistory, getSupervisorTeam, requestMemberBlock, requestMemberUnblock, resendMemberSms,
   updateTeamMember,
@@ -38,7 +41,7 @@ export const staffKeys = {
   history: (id: string) => [...staffKeys.all, 'history', id] as const,
   teams: () => [...staffKeys.all, 'teams'] as const,
   live: () => [...staffKeys.all, 'operators-live'] as const,
-  softphones: () => [...staffKeys.all, 'softphones'] as const,
+  phone: (id: string) => [...staffKeys.all, 'operator-phone', id] as const,
   stats: (period: StatsPeriod) => [...staffKeys.all, 'operator-stats', period] as const,
   supervisorTeam: () => [...staffKeys.all, 'supervisor-team'] as const,
   memberHistory: (id: string) => [...staffKeys.all, 'member-history', id] as const,
@@ -120,12 +123,54 @@ export const useOperatorsLiveQuery = (enabled = true) => useLiveQuery({
   intervalMs: 15_000,
 });
 
-export const useSoftphonesQuery = (enabled = true) => useLiveQuery({
-  queryKey: staffKeys.softphones(),
-  queryFn: ({ signal }) => getSoftphones(signal),
-  enabled,
-  intervalMs: 30_000,
+/** Operator telefoni (BE-15): kartada va «Telefon» oynasida; biriktirilmagan — `null`. */
+export const useOperatorPhoneQuery = (id: string, enabled = true) => useQuery({
+  queryKey: staffKeys.phone(id),
+  queryFn: ({ signal }) => getOperatorPhone(id, signal),
+  enabled: enabled && Boolean(id),
+  staleTime: 60_000,
 });
+
+/**
+ * «Operatorlar jamoasi» jadvalidagi telefonlar: backendda ro'yxat endpointi yo'q — har operatorga bitta
+ * `GET /admin/operators/{id}/phone` (kesh 5 daqiqa, davriy yangilanmaydi). Javob kelmagan operator xaritada yo'q («—»).
+ */
+export function useOperatorPhonesQuery(ids: readonly string[], enabled = true): ReadonlyMap<string, OperatorPhone | null> {
+  return useQueries({
+    queries: ids.map((id) => ({
+      queryKey: staffKeys.phone(id),
+      queryFn: ({ signal }: { signal: AbortSignal }) => getOperatorPhone(id, signal),
+      enabled,
+      staleTime: 5 * 60_000,
+    })),
+    combine: (results) => new Map(ids.flatMap((id, index) => {
+      const data = results[index]?.data;
+      return data === undefined ? [] : [[id, data] as const];
+    })),
+  });
+}
+
+/**
+ * Telefon biriktirish / olib tashlash: shu operatorning keshi javob bilan yangilanadi (jadvaldagi boshqa operatorlar qayta
+ * so'ralmaydi), audit jurnali yangilanadi.
+ */
+function usePhoneMutation<TVariables extends { id: string }, TResult>(
+  mutationFn: (variables: TVariables) => Promise<TResult>,
+  cached: (result: TResult) => OperatorPhone | null,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: (result, variables) => {
+      queryClient.setQueryData(staffKeys.phone(variables.id), cached(result));
+      void queryClient.invalidateQueries({ queryKey: staffKeys.phone(variables.id) });
+      void queryClient.invalidateQueries({ queryKey: ['admin-audit'] });
+    },
+  });
+}
+
+export const useSetOperatorPhoneMutation = () => usePhoneMutation(setOperatorPhone, (phone) => phone);
+export const useDeleteOperatorPhoneMutation = () => usePhoneMutation(deleteOperatorPhone, () => null);
 
 export const useOperatorsStatsQuery = (period: StatsPeriod, enabled = true) => useQuery({
   queryKey: staffKeys.stats(period),
@@ -148,7 +193,6 @@ export const useRequestUnblockMutation = () => useStaffMutation(requestMemberUnb
 export const useResendMemberSmsMutation = () => useStaffMutation(resendMemberSms);
 
 export const useCreateStaffMutation = () => useStaffMutation(createStaff);
-export const useUpdateSoftphoneMutation = () => useStaffMutation(updateSoftphone);
 export const useAssignTeamMutation = () => useStaffMutation(assignTeam);
 export const useCreateTeamMutation = () => useStaffMutation(createTeam);
 export const useChangeSupervisorMutation = () => useStaffMutation(changeTeamSupervisor);

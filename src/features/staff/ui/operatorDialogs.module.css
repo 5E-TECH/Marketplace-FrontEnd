@@ -20,7 +20,7 @@
 .subValue { display: block; margin-top: 2px; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 500; }
 .decision { color: var(--color-text-secondary); font-weight: 500; }
 .chip { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; box-sizing: border-box; border-radius: 999px; background: var(--color-sunken); color: var(--color-text); font-size: 12px; line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
-/* Softfon oynasi: «Hisob», «Holat» … ustuni 120 px (admin-operatorlar-jamoasi.holatlar). */
+/* «Qo‘ng‘iroq telefoni» oynasi: «Hozir», «Mijozga ko‘rinadi» … ustuni 120 px (admin-operatorlar-jamoasi.holatlar). */
 .wideFacts dt { flex-basis: 120px !important; }
 .status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--color-text); }
 .status::before { content: ''; display: block; flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--color-text-secondary); }
@@ -33,9 +33,19 @@
 .busyTitle { color: var(--color-warning); font-size: 14px; line-height: 20px; font-weight: 700; }
 .busyText { margin-top: 2px !important; font-size: 14px; line-height: 21px; color: var(--color-text); }
 
+/* «Qo‘ng‘iroq telefoni» oynasi (FE-105): hozirgi raqam, «Olib tashlash» — pastki qatorda chapda, tasdiq matni. */
+.phoneNow { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.removeButton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; margin: 0 auto 0 0; padding: 0 14px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 12px; background: var(--color-surface); color: var(--color-danger); font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.removeButton > svg { width: 18px; height: 18px; flex: 0 0 18px; }
+.removeButton:hover:not(:disabled) { border-color: var(--color-danger); }
+.removeButton:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.removeButton:disabled { color: var(--color-text-faint); border-color: var(--color-border); cursor: not-allowed; }
+.removeText { margin: 0; font-size: 14px; line-height: 21px; color: var(--color-text); }
+
 @media (max-width: 767.98px) {
   .names { grid-template-columns: minmax(0, 1fr); }
   .input, .phone { font-size: 16px; }
+  .removeButton { flex: 1 1 100%; margin: 0; }
 }
 
 /* Nazoratchi oynalari (nazoratchi-jamoa.holatlar): nofaol qilish oqibatlari — sariq; checkbox; o'zgarishlar tarixi. */

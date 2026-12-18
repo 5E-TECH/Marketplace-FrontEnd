@@ -31,7 +31,7 @@ import { db, MOCK_PRODUCTS } from '../db';
 import { mockPricingParams, TARIFF } from '../fixtures/adminProducts';
 import { REGION_TREE } from '../fixtures/regions';
 import { createOrderFromLead, MOCK_OPERATORS, mockOperatorLoad, mockOperatorOverride, type MockOrderExtraItem } from '../orderStore';
-import { checkMockCallResult, getMockCall, hangupMockCall, mockAttemptCall, mockCallEnabled, mockTelephony, resetMockTelephony, startMockCall } from '../telephony';
+import { checkMockCallResult, getMockCall, hangupMockCall, mockAttemptCall, mockCallEnabled, mockOperatorPhone, mockTelephony, resetMockTelephony, startMockCall } from '../telephony';
 import { deliveryView, elchiTariffFor } from '../pricingCalculator';
 import { API, fail, ok, seeded } from '../utils';
 import { currentMockUser } from './auth';
@@ -593,8 +593,9 @@ const activeBookings = () => mine().filter((lead) => lead.status === 'BOOKED').l
 const isOpen = (lead: LeadCard) => lead.status === 'NEW' || lead.status === 'CALLBACK';
 const isDue = (lead: LeadCard, now: number) => lead.status === 'CALLBACK' && (!lead.nextAttemptAt || Date.parse(lead.nextAttemptAt) <= now);
 
-function stateDto(): OperatorStateInfo {
-  return { state: db.operator.state, activeBookings: activeBookings(), maxBookings: db.operator.maxBookings, since: current().stateSince, callEnabled: mockCallEnabled() };
+/** `callEnabled` — shu operator uchun (backend `enabledFor(operatorId)`): provayder ulangan va telefon biriktirilgan. */
+function stateDto(operatorId: string): OperatorStateInfo {
+  return { state: db.operator.state, activeBookings: activeBookings(), maxBookings: db.operator.maxBookings, since: current().stateSince, callEnabled: mockCallEnabled(operatorId) };
 }
 
 function withStatus(lead: LeadCard, toStatus: LeadStatus, actor: string, note: string | null = null): LeadCard {
@@ -760,14 +761,14 @@ function upsellOf(lead: LeadCard): LeadUpsell {
 export const operatorHandlers = [
   // Taklif (BE-13): sahifa yangilanganda holat «Oflayn» dan boshlanmasin.
   http.get(`${API}/operator/state`, ({ request, cookies }) => {
-    const { denied } = guard(request, cookies);
+    const { denied, user } = guard(request, cookies);
     if (denied) return denied;
     sweep();
-    return ok(stateDto());
+    return ok(stateDto(user?.id ?? ''));
   }),
 
   http.put(`${API}/operator/state`, async ({ request, cookies }) => {
-    const { denied } = guard(request, cookies);
+    const { denied, user } = guard(request, cookies);
     if (denied) return denied;
     const body = (await request.json().catch(() => ({}))) as Partial<Schemas['UpdateOperatorStateDto']>;
     if (body.state !== 'ONLINE' && body.state !== 'BREAK' && body.state !== 'OFFLINE') {
@@ -779,7 +780,7 @@ export const operatorHandlers = [
     if (body.state !== 'ONLINE') {
       for (const lead of mine().filter((item) => item.status === 'BOOKED')) release(lead, 'Operator tanaffusga chiqdi — navbatga qaytdi');
     }
-    return ok(stateDto());
+    return ok(stateDto(user?.id ?? ''));
   }),
 
   // Operator ham o'qiydi: «Navbatda: 14 ta lid — 6 qayta qo'ng'iroq, 8 yangi» (operator-bosh).
@@ -1145,10 +1146,10 @@ export const operatorHandlers = [
   http.get(`${API}/operator/softphone`, ({ request, cookies }) => {
     const { denied, user } = guard(request, cookies);
     if (denied) return denied;
-    const telephony = mockTelephony();
-    if (!mockCallEnabled() || telephony.phone !== 'EXTENSION' || !telephony.softphone) return fail(404, 'SOFTPHONE_NOT_AVAILABLE', 'Softfon berilmagan');
+    const phone = mockOperatorPhone(user?.id ?? '');
+    if (!mockCallEnabled(user?.id ?? '') || phone?.kind !== 'EXTENSION' || !mockTelephony().softphone) return fail(404, 'SOFTPHONE_NOT_AVAILABLE', 'Softfon berilmagan');
     return ok({
-      wssUrl: 'mock://softphone', sipUri: 'sip:1003@pbx.example.uz', authUser: '1003', authPassword: 'mock-softphone',
+      wssUrl: 'mock://softphone', sipUri: `sip:${phone.value}@pbx.example.uz`, authUser: phone.value, authPassword: 'mock-softphone',
       displayName: user?.name ?? 'Operator', iceServers: [{ urls: 'stun:stun.example.uz:3478' }], expiresAt: ahead(12 * 60),
     });
   }),
