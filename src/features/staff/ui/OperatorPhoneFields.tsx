@@ -1,4 +1,5 @@
 import { CircleX } from 'lucide-react';
+import { useEffect } from 'react';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { PhoneInput } from '../../../shared/ui/PhoneInput/PhoneInput';
 import { OPERATOR_PHONE_KINDS, type PhoneField, type PhoneFormValues } from '../model/operatorPhone';
@@ -30,6 +31,11 @@ export function OperatorPhoneFields({ idPrefix, values, onChange, error, disable
   const kindError = error?.field === 'kind' ? error.text : null;
   const valueError = error?.field === 'value' ? error.text : null;
   const describedBy = valueError ? `${inputId}-error` : `${inputId}-hint`;
+
+  // Telefonda oyna pastki panel — xato maydon ostida, ko'rinmay qolmasin.
+  useEffect(() => {
+    if (valueError) document.getElementById(`${inputId}-error`)?.scrollIntoView({ block: 'nearest' });
+  }, [inputId, valueError]);
 
   return (
     <>
