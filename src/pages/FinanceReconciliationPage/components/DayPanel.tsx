@@ -80,7 +80,8 @@ export function DayPanel({ entry, phone, tariff, cod, problems, pageItems, lateD
       tone: 'warning',
       label: t('frc.box.awaiting'),
       amount: day.expectedTotal,
-      formula: `${money(day.collected)} − ${money(day.elchiFee)} − ${money(day.refusalFee)}`,
+      // `collected`/`elchiFee` — backendda fakt bo'lmasa null: «—».
+      formula: `${plain(day.collected).value} − ${plain(day.elchiFee).value} − ${money(day.refusalFee)}`,
       orders: t('frc.box.parcels', { count: day.orders, orders: shortDay(day.finishedOn) }),
     };
     notes.push({ key: 'held', icon: 'wait', text: t('frc.note.held', { count: day.delivered }) });

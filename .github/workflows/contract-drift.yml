@@ -1,0 +1,57 @@
+# Kontrakt nusxasi backenddan orqada qolmadimi (QA 2026-11-27, 12-10, 12-16 — uch marta shu sabab qaytgan).
+#
+# `ci.yml` dagi `contract:check` faqat repodagi `contract/openapi.json` nusxasini tekshiradi: backend `dev` ga yangi yo'l
+# qo'shilsa ham CI yashil qolaveradi. Bu workflow backend `dev` dagi `docs/openapi.json` ni nusxa bilan solishtiradi va
+# farq bo'lsa qizil bo'ladi (yangi va o'chirilgan yo'llar ro'yxati bilan).
+#
+# To'smaydi: PR larda ishlamaydi, `ci.yml` ga qo'shilmagan, deploy unga bog'liq emas — faqat ogohlantirish.
+# Tuzatish: BACKEND_REPO=<marketplace papkasi> npm run api:sync && npm run api:generate, keyin `npm run contract:check`
+# «Backendga qo'shilgan» deb ko'rsatgan qatorlarni contract/pending-endpoints.json dan o'chirish.
+name: Kontrakt farqi (backend dev)
+
+on:
+  push:
+    branches: [dev]
+  schedule:
+    # Har kuni 09:00 (Toshkent, UTC+5).
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  backend-dev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Frontend
+        uses: actions/checkout@v4
+        with:
+          path: frontend
+
+      # Backend ochiq repo — `dev` shoxi, yonma-yon papkaga (faqat `docs/openapi.json` kerak).
+      - name: Backend (5E-TECH/marketplace, dev)
+        uses: actions/checkout@v4
+        with:
+          repository: 5E-TECH/marketplace
+          ref: dev
+          path: backend
+          sparse-checkout: docs/openapi.json
+          sparse-checkout-cone-mode: false
+
+      - name: Node o'rnatish
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Skript faqat fayllarni o'qiydi — `npm ci` kerak emas. Farq bo'lsa 1 bilan tugaydi.
+      - name: Kontrakt nusxasi backend dev bilan bir xilmi
+        working-directory: frontend
+        env:
+          BACKEND_REPO: ${{ github.workspace }}/backend
+        run: node scripts/sync-contract.mjs --check

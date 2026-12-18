@@ -1,5 +1,6 @@
 import type { ShipmentAuthorRole, ShipmentStatus } from '../../features/inbound/model/inboundTypes';
-import type { BankChangeRequest, WholesalerAct } from '../../features/wholesalers/model/wholesalerTypes';
+import type { components } from '../../generated/api-types';
+import type { WholesalerAct } from '../../features/wholesalers/model/wholesalerTypes';
 import { addDays, tashkentDate } from '../utils';
 import { mockWholesalerActs } from './wholesalerFinance';
 
@@ -33,8 +34,8 @@ export interface MockInboundWholesaler {
   /** Taklif (fe-25 §1): holatni o'zgartirgan admin va to'xtatish sababi. */
   statusChangedBy: string | null;
   suspendReason: string | null;
-  /** Taklif (fe-25 §8): kabinetdan bank rekviziti o'zgarishi so'rovi. */
-  bankChangeRequest: BankChangeRequest | null;
+  /** Kabinetdan bank rekviziti o'zgarishi so'rovi (tekshiruvda) — javobda `mockBankChangeView` shaklida. */
+  bankChangeRequest: MockBankChange | null;
   /** Taklif (fe-25 §5): optovikka yuboriladigan aktlar. */
   acts: WholesalerAct[];
   /** Audit jurnali (BE-07 har amalni yozadi) — kartadagi «Tarix». */
@@ -44,10 +45,39 @@ export interface MockInboundWholesaler {
   contractAcceptedAt: string | null;
   /** Taklif (fe-25 §3): komissiya shartnomasining qog'oz nusxasi skani. */
   contractFile: { id: string; fileName: string; uploadedAt: string; uploadedBy: string | null } | null;
-  /** Taklif (fe-25 §1): kabinet — taklif yuborilgan, ochilgan, oxirgi faollik. */
-  cabinet: { phone: string; invitedAt: string; openedAt: string | null; lastActiveAt: string | null } | null;
+  /** Kabinet (`WholesalerCabinetDto`) — taklif yuborilgan (o'zi ro'yxatdan o'tganda null), ochilgan, oxirgi faollik. */
+  cabinet: components['schemas']['WholesalerCabinetDto'] | null;
   /** FE-23 taklif §2: admin arizadan hujjat so'radi (PENDING + izoh) — kabinetning «Tekshiruvda» sahifasida. */
   documentRequest?: { note: string; at: string } | null;
+}
+
+/** Bank so'rovi mock bazasida: yangi hisob va bank xati (yopiq hujjat). */
+export interface MockBankChange {
+  id: string;
+  requestedAt: string;
+  bankName: string;
+  bankMfo: string;
+  bankAccount: string;
+  file: { id: string; fileName: string };
+}
+
+/**
+ * Backend `WholesalerBankChangeViewDto` shakli (profil, admin kartasi va tasdiq javobida bir xil): tekshiruvdagi —
+ * `PENDING`, rad etilgani — `REJECTED` + izoh va vaqt.
+ */
+export function mockBankChangeView(change: MockBankChange, rejected?: { note: string | null; decidedAt: string }) {
+  return {
+    id: change.id,
+    status: rejected ? 'REJECTED' : 'PENDING',
+    bankName: change.bankName,
+    bankMfo: change.bankMfo,
+    bankAccount: change.bankAccount,
+    file: change.file,
+    fileName: change.file.fileName,
+    requestedAt: change.requestedAt,
+    note: rejected?.note ?? null,
+    decidedAt: rejected?.decidedAt ?? null,
+  } satisfies components['schemas']['WholesalerBankChangeViewDto'];
 }
 
 /** CPA mahsulotining yagona SKU si va ombordagi holati. */
@@ -135,7 +165,7 @@ function wholesalers(today: string): MockInboundWholesaler[] {
 function initialHistory(item: Omit<MockInboundWholesaler, 'acts' | 'history'>): MockInboundWholesaler['history'] {
   const entries: MockInboundWholesaler['history'] = [{ id: `H-${item.id}-1`, at: item.createdAt, actorName: item.createdBy, action: 'wholesaler.create', meta: {} }];
   if (item.contractFile) entries.push({ id: `H-${item.id}-2`, at: item.contractFile.uploadedAt, actorName: item.contractFile.uploadedBy, action: 'wholesaler.contract.upload', meta: { contractNumber: item.contractNumber, contractDate: item.contractDate, fileName: item.contractFile.fileName } });
-  if (item.cabinet) entries.push({ id: `H-${item.id}-3`, at: item.cabinet.invitedAt, actorName: item.createdBy, action: 'wholesaler.owner.link', meta: { phone: item.cabinet.phone } });
+  if (item.cabinet?.invitedAt) entries.push({ id: `H-${item.id}-3`, at: item.cabinet.invitedAt, actorName: item.createdBy, action: 'wholesaler.owner.link', meta: { phone: item.cabinet.phone } });
   return entries;
 }
 
