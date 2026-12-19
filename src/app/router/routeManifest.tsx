@@ -204,9 +204,10 @@ export const appRoutes: readonly AppRoute[] = [
   // Elchi sverkasi (FE-19): superadmin ham — TZ 3: superadmin hamma amalni bajaradi (backend: ko'rish va farqni yopish
   // FINANCE va SUPERADMIN); menyuda faqat moliya (pul yechish sahifasi kabi).
   { path: '/finance', load: () => import('../../pages/FinanceReconciliationPage/FinanceReconciliationPage'), roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'nav.elchiReconciliation', navIcon: <ArrowLeftRight /> },
-  // «Hisob-kitob» tabi (moliya-elchi-hisobi, DZ-07) — hech bir FE kartasida yo'q; sahifasi o'z kartasi bilan.
-  { path: '/finance/elchi-account', load: pending, roles: ['FINANCE', 'SUPERADMIN'], label: 'nav.elchiReconciliation', section: '/finance' },
-  { path: '/finance/accounts', load: pending, roles: ['FINANCE'], label: 'nav.accounts', navIcon: <Landmark /> },
+  // «Hisob-kitob» tabi (moliya-elchi-hisobi №220, FE-42): Elchi'dagi pul, yoshi bo'yicha, ELCHI hisobi, o'tkazmalar tarixi.
+  { path: '/finance/elchi-account', load: () => import('../../pages/FinanceElchiAccountPage/FinanceElchiAccountPage'), roles: ['FINANCE', 'SUPERADMIN'], label: 'nav.elchiReconciliation', section: '/finance' },
+  // Hisoblar va pul izi (moliya-hisoblar №221, moliya-pul-izi №222, FE-42): superadmin ham (TZ 3), menyuda — faqat moliya.
+  { path: '/finance/accounts', load: () => import('../../pages/FinanceAccountsPage/FinanceAccountsPage'), roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'nav.accounts', navIcon: <Landmark /> },
   // Pul yechish so'rovlari (FE-20): superadmin ham — 5 mln dan katta so'rovning ikkinchi tasdig'i (menyuda faqat moliya).
   { path: '/finance/withdrawals', load: withdrawals, roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'nav.withdrawals', navIcon: <Banknote /> },
   // Telefonda so'rov tafsiloti — alohida sahifa («Orqaga», R8).

@@ -103,6 +103,12 @@ export function addMockApproval(id: string, approvedBy: string, at = new Date(mo
   if (item.approvals.length >= requiredOf(item)) item.status = 'APPROVED';
 }
 
+/** FE-42 hisoblar ro'yxati («Pul yechish» ustuni): sotuvchining oxirgi so'rovi. */
+export function mockLatestWithdrawal(affiliateId: string): { status: WithdrawalStatus; amount: number; createdAt: string; approvals: number; requiredApprovals: number } | null {
+  const item = store.withdrawals.filter((row) => row.affiliateId === affiliateId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  return item ? { status: item.status, amount: item.amount, createdAt: item.createdAt, approvals: item.approvals.length, requiredApprovals: requiredOf(item) } : null;
+}
+
 export function mockSellerAvailable(affiliateId: string): number | null {
   return store.sellers.find((seller) => seller.id === affiliateId)?.available ?? null;
 }
