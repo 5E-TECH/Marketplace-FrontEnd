@@ -1,0 +1,121 @@
+/*
+ * Optovik akti (FE-51, moliya-optovik-akt — chizilmagan): optovik akt sahifasi va moliya uslubida — holat kartasi
+ * (belgilar, optovik va davr, amallar), ikki ustun: chapda summa va akt qatorlari, o'ngda e'tiroz va javoblar, hujjat
+ * sanalari va tuzatish izohi. Planshetda (999 px) bitta ustun, telefonda (575 px) amallar to'liq kenglikda.
+ */
+.page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+.card,
+.statusCard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+}
+
+/* ── Holat kartasi ── */
+.statusCard { flex-direction: row; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 20px; }
+.statusInfo { display: flex; flex: 1 1 420px; flex-direction: column; gap: 8px; min-width: 0; }
+.badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.summary { margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.summary strong { color: var(--color-text); font-weight: 600; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-left: auto; }
+.hint { display: flex; flex: 1 0 100%; align-items: flex-start; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+.hint > svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  margin: 0;
+  padding: 0 18px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button > svg { flex: none; width: 18px; height: 18px; }
+.button:hover:not(:disabled) { border-color: var(--color-border-hover); }
+.button:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.button:disabled { opacity: 0.6; cursor: not-allowed; }
+.primary { border-color: var(--color-action); background: var(--color-action); color: #fff; }
+.primary:hover:not(:disabled) { border-color: var(--color-action-hover); background: var(--color-action-hover); }
+
+/* ── Ustunlar ── */
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); align-items: start; gap: 20px; min-width: 0; }
+.column { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.cardHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
+.cardHead h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.cardHead > span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.note { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+.muted { color: var(--color-text-faint); font-weight: 500; }
+.sub { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.code { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.facts { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; min-width: 0; }
+.facts dt { flex: none; color: var(--color-text-secondary); font-size: 13px; line-height: 20px; }
+.facts dd { min-width: 0; margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.facts > .total { padding-top: 10px; border-top: 1px solid var(--color-border); }
+.facts > .total dt { color: var(--color-text); font-size: 14px; font-weight: 700; }
+.facts > .total dd { font-size: 18px; line-height: 26px; font-weight: 700; }
+
+.itemList { margin: 0; padding: 0; list-style: none; }
+.itemList > li { display: flex; flex-direction: column; gap: 2px; padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+.itemTop, .itemTotal { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.itemList > .itemTotal { flex-direction: row; padding-bottom: 0; border-bottom: 0; font-weight: 700; }
+
+/* ── E'tiroz va javoblar ── */
+.thread { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.thread > li { display: flex; flex-direction: column; gap: 8px; }
+.message { padding: 12px 14px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); }
+.message[data-tone='warning'] { background: var(--color-warning-soft); }
+.message[data-tone='info'] { background: var(--color-action-soft); }
+.messageMeta { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.message[data-tone='warning'] .messageMeta { color: var(--color-warning); }
+.messageText { margin: 4px 0 0; font-size: 14px; line-height: 21px; white-space: pre-line; overflow-wrap: anywhere; }
+.accepted { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--color-success); font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.accepted > svg { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.reply { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--color-border); }
+.reply > .button { align-self: flex-start; }
+.fix { background: var(--color-sunken); border-color: transparent; }
+
+/* ── Yuklanish, xato, topilmadi ── */
+.stateCard { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 32px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.stateCard h2 { margin: 8px 0 0; font-size: 20px; line-height: 28px; font-weight: 700; }
+.stateCard p { max-width: 560px; margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.stateIcon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); }
+.stateIcon[data-tone='danger'] { background: var(--color-danger-soft); color: var(--color-danger); }
+.stateIcon > svg { width: 24px; height: 24px; }
+.stateActions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+
+@container content (max-width: 999px) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+}
+
+@container content (max-width: 575px) {
+  .page, .columns, .column { gap: 16px; }
+  .card, .statusCard { padding: 16px; }
+  .actions { width: 100%; flex-direction: column; align-items: stretch; margin-left: 0; }
+  .actions > * { width: 100%; }
+  .reply > .button { align-self: stretch; }
+  .stateCard { padding: 24px 20px; }
+}
+
+/* Jadval o'rami — joylashuv bloki: ko'rinmas sarlavha (absolute) gorizontal aylantirishdan chiqib ketmasin. */
+.tableWrap { position: relative; }

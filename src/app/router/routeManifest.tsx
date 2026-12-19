@@ -209,6 +209,10 @@ export const appRoutes: readonly AppRoute[] = [
   // Telefonda so'rov tafsiloti — alohida sahifa («Orqaga», R8).
   { path: '/finance/withdrawals/:withdrawalId', load: withdrawals, roles: ['FINANCE', 'SUPERADMIN'], label: 'nav.withdrawals', section: '/finance/withdrawals' },
   { path: '/finance/receipts', load: pending, roles: ['FINANCE'], label: 'nav.receipts', navIcon: <ReceiptText /> },
+  // Optoviklar bilan haftalik hisob-kitob (FE-51, MOL-7): aktlar, bank fayli, «To'landi», e'tirozga javob. Superadmin ham
+  // (backend amallari FINANCE va SUPERADMIN); menyuda faqat moliya.
+  { path: '/finance/wholesaler-settlements', load: () => import('../../pages/FinanceSettlementsPage/FinanceSettlementsPage'), roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'staff.menuItem.wholesalerAccounts', navIcon: <Building2 /> },
+  { path: '/finance/wholesaler-settlements/:settlementId', load: () => import('../../pages/FinanceSettlementPage/FinanceSettlementPage'), roles: ['FINANCE', 'SUPERADMIN'], label: 'staff.menuItem.wholesalerAccounts', section: '/finance/wholesaler-settlements' },
 
   // ── Optovik (2.8, FE-23) — «Buyurtmalar» va «Qaytganlar va brak» sahifasi keyingi kartada, «To‘lovlar va aktlar» — FE-24 ──
   { path: '/wholesaler', load: () => import('../../pages/WholesalerHomePage/WholesalerHomePage'), roles: ['WHOLESALER'], label: 'nav.home', navIcon: <House /> },

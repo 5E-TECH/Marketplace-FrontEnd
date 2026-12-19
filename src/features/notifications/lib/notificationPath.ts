@@ -48,5 +48,10 @@ export function getNotificationPath(notification: AppNotification, role: UserRol
     }
   }
   if (staff && notification.type === 'offer_out_of_stock') return '/admin/inventory';
+  // FE-51: optovikka «Pul o‘tkazildi» (`wholesaler_paid`, `data: { settlementId, number }`) — shu akt sahifasi.
+  if (role === 'WHOLESALER' && notification.type === 'wholesaler_paid') {
+    const settlementId = id(data.settlementId);
+    return settlementId ? `/wholesaler/payments/acts/${encodeURIComponent(settlementId)}` : '/wholesaler/payments/acts';
+  }
   return null;
 }
