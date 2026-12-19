@@ -1,0 +1,33 @@
+/*
+ * «Qaytgan tovar va brak» (optovik-qaytganlar — chizilmagan): asosiy bloklar optovik-buyurtmalar uslubidan
+ * (WholesalerOrdersPage.module.css); bu yerda — natija rangi, oynadagi maydonlar va brak rasmlari.
+ */
+.result { font-size: 14px; line-height: 20px; }
+.result[data-tone='danger'], .phoneResult[data-tone='danger'] { color: var(--color-danger); }
+.result[data-tone='success'], .phoneResult[data-tone='success'] { color: var(--color-success); }
+.phoneResult { flex: none; max-width: 50%; text-align: right; font-size: 12px; line-height: 17px; }
+.phoneButton { width: 100%; margin: 0; border: 0; background: transparent; font-family: inherit; text-align: left; cursor: pointer; }
+.wrap { white-space: normal !important; min-width: 220px; }
+
+.fields { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.fields > div { display: grid; grid-template-columns: minmax(0, 140px) minmax(0, 1fr); gap: 12px; }
+.fields dt { color: var(--color-text-secondary); font-size: 13px; line-height: 20px; }
+.fields dd { margin: 0; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.fields dd[data-tone='danger'] { color: var(--color-danger); }
+.fields dd[data-tone='success'] { color: var(--color-success); }
+.muted { color: var(--color-text-secondary); }
+.photos { display: flex; flex-wrap: wrap; gap: 8px; }
+.photo { display: block; width: 96px; height: 96px; overflow: hidden; border: 1px solid var(--color-border); border-radius: 12px; }
+.photo > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.photo:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.pdfButton { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 0; border: 0; background: transparent; color: var(--color-action); font-family: inherit; font-size: 14px; font-weight: 600; line-height: 20px; cursor: pointer; }
+.pdfButton > svg { display: block; flex: none; width: 16px; height: 16px; }
+.pdfButton:disabled { color: var(--color-text-faint); cursor: progress; }
+.pdfButton:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); border-radius: 6px; }
+
+@container content (max-width: 575px) {
+  .fields > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  /* Telefonda qidiruv to'liq qatorda, «Mahsulot» tanlovi ostida — nomi qisqarmaydi. */
+  div.toolbar { flex-wrap: wrap; }
+  div.toolbar > :first-child { flex: 1 1 100%; }
+}

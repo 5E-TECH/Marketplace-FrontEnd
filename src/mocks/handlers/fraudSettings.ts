@@ -1,6 +1,8 @@
 import { delay, http, type HttpHandler } from 'msw';
 import { FRAUD_RULES, fraudRuleOf } from '../../features/fraudSettings/lib/fraudRules';
 import type { FraudSettingState, FraudSettingValue } from '../../features/fraudSettings/model/fraudSettingsTypes';
+import { db } from '../db';
+import type { MockAccount } from '../fixtures/users';
 import { addDays, API, fail, ok, tashkentDate } from '../utils';
 import { currentMockUser } from './auth';
 
@@ -12,6 +14,9 @@ import { currentMockUser } from './auth';
  *
  * Holatlar: `mockFraudSettings` = `slow` | `error` (500) | `missing` (404 — real backenddagidek) | `saveError`
  * (saqlash va bekor qilish 500) | `scheduled` (ertaga 00:00 ga «Hisob boshlanadi» 50 → 60 rejalashtirilgan).
+ *
+ * Audit (taklif fe-46 §5, BE-27 naqshi): har `PUT` — `fraud.setting.update`, bekor qilish — `fraud.setting.cancel`
+ * (`entityType: FraudSetting`, `entityId` — kalit, `meta` — oldin, keyin, kuchga kirish, izoh); «Audit jurnali» da ko'rinadi.
  */
 const BASE = `${API}/admin/settings/fraud`;
 const VIEW = ['ADMIN', 'SUPERADMIN'];
@@ -51,6 +56,24 @@ let stores: { main: FraudSettingState[]; scheduled: FraudSettingState[] } | null
 
 export function resetMockFraudSettings(): void {
   stores = null;
+}
+
+/** Joriy (kuchga kirgan) qiymat — sotuvchi «Sifat va choralar» chegaralari shundan (FE-46). */
+export function mockFraudSettingValue(key: string): number | null {
+  return storeOf({}).find((item) => item.key === key)?.current?.value ?? null;
+}
+
+function auditSetting(user: MockAccount, action: 'fraud.setting.update' | 'fraud.setting.cancel', key: string, meta: Record<string, unknown>): void {
+  db.userAudit.unshift({
+    id: `FS-${Date.now().toString(36)}-${db.userAudit.length.toString()}`,
+    createdAt: new Date().toISOString(),
+    actorId: user.id,
+    actorName: user.name,
+    action,
+    entityType: 'FraudSetting',
+    entityId: key,
+    meta: { ...meta, ip: '127.0.0.1' },
+  });
 }
 
 function storeOf(cookies: Record<string, string>): FraudSettingState[] {
@@ -136,11 +159,12 @@ export const fraudSettingsHandlers: HttpHandler[] = [
       state.scheduled = [...state.scheduled, entry].sort((a, b) => Date.parse(a.effectiveFrom) - Date.parse(b.effectiveFrom));
     }
     const laterScheduled = state.scheduled.filter((item) => Date.parse(item.effectiveFrom) > Date.parse(entry.effectiveFrom));
+    auditSetting(user, 'fraud.setting.update', state.key, { before, after: value, effectiveFrom: entry.effectiveFrom, comment: entry.comment });
     return ok({ key: state.key, before, after: value, effectiveFrom: entry.effectiveFrom, laterScheduled });
   }),
 
   http.post(`${BASE}/:key/cancel`, async ({ request, cookies, params }) => {
-    const { denied } = guard(request, cookies, ['SUPERADMIN']);
+    const { denied, user } = guard(request, cookies, ['SUPERADMIN']);
     if (denied) return denied;
     const failure = await broken(cookies, true);
     if (failure) return failure;
@@ -150,6 +174,7 @@ export const fraudSettingsHandlers: HttpHandler[] = [
     const index = state ? state.scheduled.findIndex((item) => Date.parse(item.effectiveFrom) === at) : -1;
     if (!state || index < 0 || at <= Date.now()) return fail(404, 'NOT_FOUND', 'Rejalashtirilgan qiymat topilmadi yoki allaqachon kuchga kirgan');
     const [removed] = state.scheduled.splice(index, 1);
+    auditSetting(user, 'fraud.setting.cancel', state.key, { value: removed.value, effectiveFrom: removed.effectiveFrom, comment: commentOf(body.comment) });
     return ok(removed);
   }),
 ];

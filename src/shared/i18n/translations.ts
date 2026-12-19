@@ -45,6 +45,7 @@ import { wholesalerShipmentCardTranslations } from './wholesalerShipmentCardTran
 import { wholesalerShipmentTranslations } from './wholesalerShipmentTranslations';
 import { wholesalerStockTranslations } from './wholesalerStockTranslations';
 import { financeReconciliationTranslations } from './financeReconciliationTranslations';
+import { adminIntegrationTranslations } from './adminIntegrationTranslations';
 import { financeWithdrawalsTranslations } from './financeWithdrawalsTranslations';
 import { selfEmployedReviewTranslations } from './selfEmployedReviewTranslations';
 import { supervisorTranslations } from './supervisorTranslations';
@@ -60,12 +61,15 @@ import { sellerRulesTranslations } from './sellerRulesTranslations';
 import { operatorPhoneTranslations } from './operatorPhoneTranslations';
 import { remoteWorkTranslations } from './remoteWorkTranslations';
 import { fraudSettingsTranslations } from './fraudSettingsTranslations';
+import { sellerQualityTranslations } from './sellerQualityTranslations';
 import { integrationTranslations } from './integrationTranslations';
 import { platformSettingsTranslations } from './platformSettingsTranslations';
+import { priceLevelsTranslations } from './priceLevelsTranslations';
 import { sellerFinanceTranslations } from './sellerFinanceTranslations';
 import { dashboardTranslations } from './dashboardTranslations';
 import { wholesalerPaymentsTranslations } from './wholesalerPaymentsTranslations';
 import { sellerLeadsTranslations } from './sellerLeadsTranslations';
+import { wholesalerOrdersTranslations } from './wholesalerOrdersTranslations';
 
 export const translations = {
   uz: {
@@ -138,6 +142,7 @@ export const translations = {
     ...wholesalerStockTranslations.uz,
     ...wholesalerProfileTranslations.uz,
     ...financeReconciliationTranslations.uz,
+    ...adminIntegrationTranslations.uz,
     ...financeWithdrawalsTranslations.uz,
     ...selfEmployedReviewTranslations.uz,
     ...supervisorTranslations.uz,
@@ -153,12 +158,15 @@ export const translations = {
     ...operatorPhoneTranslations.uz,
     ...remoteWorkTranslations.uz,
     ...fraudSettingsTranslations.uz,
+    ...sellerQualityTranslations.uz,
     ...integrationTranslations.uz,
     ...platformSettingsTranslations.uz,
+    ...priceLevelsTranslations.uz,
     ...sellerFinanceTranslations.uz,
     ...dashboardTranslations.uz,
     ...wholesalerPaymentsTranslations.uz,
     ...sellerLeadsTranslations.uz,
+    ...wholesalerOrdersTranslations.uz,
   },
   ru: {
     'common.search': 'Поиск...', 'common.save': 'Сохранить', 'common.cancel': 'Отмена',
@@ -230,6 +238,7 @@ export const translations = {
     ...wholesalerStockTranslations.ru,
     ...wholesalerProfileTranslations.ru,
     ...financeReconciliationTranslations.ru,
+    ...adminIntegrationTranslations.ru,
     ...financeWithdrawalsTranslations.ru,
     ...selfEmployedReviewTranslations.ru,
     ...supervisorTranslations.ru,
@@ -245,12 +254,15 @@ export const translations = {
     ...operatorPhoneTranslations.ru,
     ...remoteWorkTranslations.ru,
     ...fraudSettingsTranslations.ru,
+    ...sellerQualityTranslations.ru,
     ...integrationTranslations.ru,
     ...platformSettingsTranslations.ru,
+    ...priceLevelsTranslations.ru,
     ...sellerFinanceTranslations.ru,
     ...dashboardTranslations.ru,
     ...wholesalerPaymentsTranslations.ru,
     ...sellerLeadsTranslations.ru,
+    ...wholesalerOrdersTranslations.ru,
   },
   en: {
     'common.search': 'Search...', 'common.save': 'Save', 'common.cancel': 'Cancel',
@@ -322,6 +334,7 @@ export const translations = {
     ...wholesalerStockTranslations.en,
     ...wholesalerProfileTranslations.en,
     ...financeReconciliationTranslations.en,
+    ...adminIntegrationTranslations.en,
     ...financeWithdrawalsTranslations.en,
     ...selfEmployedReviewTranslations.en,
     ...supervisorTranslations.en,
@@ -337,12 +350,15 @@ export const translations = {
     ...operatorPhoneTranslations.en,
     ...remoteWorkTranslations.en,
     ...fraudSettingsTranslations.en,
+    ...sellerQualityTranslations.en,
     ...integrationTranslations.en,
     ...platformSettingsTranslations.en,
+    ...priceLevelsTranslations.en,
     ...sellerFinanceTranslations.en,
     ...dashboardTranslations.en,
     ...wholesalerPaymentsTranslations.en,
     ...sellerLeadsTranslations.en,
+    ...wholesalerOrdersTranslations.en,
   },
 } as const satisfies Record<Language, Record<string, string>>;
 

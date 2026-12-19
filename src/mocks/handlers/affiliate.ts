@@ -436,6 +436,13 @@ export function sellerStatsDaily(user: MockAccount, cookies: Record<string, stri
 
 export const statsTotals = (rows: Schemas['AffiliateStatsRowDto'][]) => totals(rows);
 
+/** `groupBy=STREAM` qatorlari (kalit — sahifa kodi): FE-46 «Sifat va choralar» mocki ham shundan — «Statistika» bilan bir xil son. */
+export function mockStreamStats(user: MockAccount, cookies: Record<string, string>, from: string, to: string): Schemas['AffiliateStatsRowDto'][] {
+  const streams = isNewMockAccount(user) ? [] : db.streams;
+  const byStream = sellerStatsDaily(user, cookies, from, to).map((row) => splitByStream(row, Math.max(streams.length, 1)));
+  return streams.map((stream, index) => ({ ...totals(byStream.map((parts) => parts[index])), key: stream.code }));
+}
+
 export const affiliateHandlers = [
   http.get(`${API}/affiliate/stats`, ({ request, cookies }) => {
     const denied = guard(request, cookies);
@@ -542,7 +549,8 @@ export const affiliateHandlers = [
     const stream = streamsOf(currentMockUser(request, cookies)).find((item) => item.id === params.id);
     if (!stream) return fail(404, 'NOT_FOUND', 'Sahifa bu sotuvchiniki emas');
     const patch = (await request.json().catch(() => ({}))) as Omit<Partial<Schemas['UpdateAffiliateStreamDto']>, 'postbackUrl'> & { postbackUrl?: string | null };
-    const offer = db.offers.find((item) => item.productId === stream.productId);
+    // Chegara — jonli narx siyosatidan (FE-48: kategoriya ustamasi o'zgarsa, chegara ham), backend `offerPricing` kabi.
+    const offer = sellerOffers().find((item) => item.productId === stream.productId) ?? db.offers.find((item) => item.productId === stream.productId);
     if (patch.salePrice !== undefined) {
       if (!offer) return fail(409, 'CONFLICT', 'Offer narxi tasdiqlanmagan');
       if (!Number.isInteger(patch.salePrice) || patch.salePrice < offer.approvedPrice || patch.salePrice > offer.maxSalePrice) {

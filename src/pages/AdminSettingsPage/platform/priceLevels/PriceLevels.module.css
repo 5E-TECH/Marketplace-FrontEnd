@@ -1,0 +1,207 @@
+/* «Narx darajalari» (admin-yetkazish «Kategoriya va mahsulot» naqshi): daraxt-jadval, telefonda ro'yxat. */
+.head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 16px; }
+.headText { flex: 1 1 280px; min-width: 0; }
+.search { position: relative; flex: 0 1 280px; min-width: 0; }
+.card[data-layout='phone'] .search, .search[data-wide] { flex-basis: 100%; }
+.search > svg { position: absolute; left: 14px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); color: var(--color-text-secondary); pointer-events: none; }
+.searchInput {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0 14px 0 42px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-field-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--color-text);
+}
+.searchInput:focus-visible { outline: none; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+/* ── Jadval ── */
+.tableBox { overflow-x: auto; border: 1px solid var(--color-border); border-radius: 12px; min-width: 0; }
+.table { width: 100%; min-width: 600px; table-layout: fixed; border-collapse: collapse; font-size: 14px; line-height: 20px; }
+/* Ustun kengliklari (admin-yetkazish «Kategoriya va mahsulot»: Daraja — qolgan joy; raqamlar — o'ng tomonda). */
+.colMode { width: 84px; }
+.colCenter { width: 104px; }
+.colAddress { width: 112px; }
+.colMarkup { width: 68px; }
+.colSource { width: 128px; }
+.table th {
+  height: 44px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  background: var(--color-sunken);
+  border-bottom: 1px solid var(--color-border);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  text-align: left;
+  white-space: nowrap;
+}
+.table td { height: 52px; padding: 8px 12px; box-sizing: border-box; border-bottom: 1px solid var(--color-border); vertical-align: middle; }
+.table tr:last-child td { border-bottom: 0; }
+.table th:first-child, .table td:first-child { padding-left: 16px; }
+.table th:last-child, .table td:last-child { padding-right: 12px; }
+.table tbody tr { cursor: pointer; }
+.table tbody tr:hover td { background: var(--color-row-hover); }
+.table tbody tr[data-kind='GLOBAL'] td { background: var(--color-sunken); }
+.table tbody tr[data-selected] td { background: var(--color-info-soft); }
+.table tbody tr[data-kind='GROUP'] { cursor: default; }
+.num { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.nameCell { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.toggle:hover { background: var(--color-sunken); color: var(--color-text); }
+.toggle:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.toggle > svg { width: 16px; height: 16px; transition: transform 0.15s ease; }
+.toggle[aria-expanded='false'] > svg { transform: rotate(-90deg); }
+.togglePad { display: inline-block; width: 28px; flex: none; }
+.nameText { min-width: 0; }
+.name { display: block; font-weight: 600; color: var(--color-text); overflow-wrap: break-word; }
+.name[data-kind='PRODUCT'] { font-weight: 500; }
+/* Nom — tahrir tugmasi: matn ko'rinishida, fokus halqasi bilan. */
+.nameButton { max-width: 100%; padding: 0; border: 0; border-radius: 4px; background: none; font: inherit; font-weight: 600; text-align: left; color: inherit; cursor: pointer; }
+.nameButton[data-kind='PRODUCT'] { font-weight: 500; }
+.nameButton:hover { text-decoration: underline; text-underline-offset: 3px; }
+.nameButton:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.nameSub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 1px; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+
+/* Qalin — shu darajada yozilgan; kulrang — yuqoridan. */
+.own { font-weight: 700; color: var(--color-text); }
+.inherited { font-weight: 400; color: var(--color-text-secondary); }
+.cellSub { display: block; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--color-text-secondary); white-space: nowrap; }
+.sourceSub { display: block; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--color-text-secondary); overflow-wrap: break-word; }
+.warn { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--color-warning); white-space: nowrap; }
+.warn > svg { width: 13px; height: 13px; flex: none; }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--color-info-soft);
+  color: var(--color-info);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.chip > svg { width: 13px; height: 13px; flex: none; }
+
+.edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.edit:hover { background: var(--color-sunken); color: var(--color-text); }
+.edit:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.edit > svg { width: 16px; height: 16px; }
+
+/* ── Telefon: ro'yxat ── */
+.list { list-style: none; margin: 0 -16px; padding: 0; border-top: 1px solid var(--color-border); }
+.item { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--color-border); }
+.item:last-child { border-bottom: 0; }
+.item[data-kind='GLOBAL'] { background: var(--color-sunken); }
+.item[data-selected] { background: var(--color-info-soft); }
+.itemBody { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.itemLine { font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.itemSource { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.item .edit { width: 44px; height: 44px; margin: -6px -4px -6px 0; }
+
+.note { margin: 0; font-size: 12px; line-height: 18px; color: var(--color-text-secondary); }
+.empty { margin: 0; padding: 24px 16px; text-align: center; font-size: 14px; line-height: 20px; color: var(--color-text-secondary); }
+
+/* ── Tahrir: qo'shimcha bloklar ── */
+.fieldHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; }
+.resetLink {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--color-action);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.resetLink:hover { color: var(--color-action-hover); }
+.resetLink:focus-visible { outline: none; border-radius: 4px; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.resetLink:disabled { color: var(--color-text-faint); cursor: not-allowed; }
+.affected { list-style: none; margin: 0; padding: 0; }
+.affected li { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid var(--color-border); font-size: 14px; line-height: 20px; }
+.affected li > span:first-child { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.affected li > span:last-child { color: var(--color-text-secondary); text-align: right; font-variant-numeric: tabular-nums; }
+.textarea {
+  display: block;
+  width: 100%;
+  min-height: 72px;
+  margin: 0;
+  padding: 10px 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-field-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--color-text);
+  resize: vertical;
+}
+.textarea:focus-visible { outline: none; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.textarea[aria-invalid='true'] { border-color: var(--color-danger); }
+.textarea:disabled, .lockedInput:disabled { background: var(--color-sunken); color: var(--color-text-secondary); cursor: not-allowed; }
+.lockNote { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--color-sunken); font-size: 13px; line-height: 18px; }
+.lockNote > svg { width: 16px; height: 16px; flex: none; margin-top: 1px; color: var(--color-text-secondary); }
+.readRow { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--color-sunken); font-size: 13px; line-height: 18px; }
+.readRow strong { font-weight: 700; white-space: nowrap; }
+
+/* ── Mahsulot kartasidagi daraja bloki ── */
+.levelCard { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.chain { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.chainItem { min-width: 0; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 12px; }
+.chainItem[data-current] { border-color: var(--color-action); }
+.chainItem dt { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--color-text-secondary); }
+.chainItem dd { margin: 4px 0 0; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+
+@container content (max-width: 640px) {
+  .chain { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Tasdiq oynasi: ko'rinadigan summa kamayganda yashirilgan qism tovar narxiga qo'shiladi. */
+.hiddenWarn { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--color-warning-soft); color: var(--color-text); font-size: 13px; line-height: 18px; }
+.hiddenWarn > svg { width: 16px; height: 16px; flex: none; margin-top: 1px; color: var(--color-warning); }

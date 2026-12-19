@@ -1,5 +1,5 @@
 import {
-  Award, Building2, CreditCard, LayoutTemplate, MessageSquareText, Phone, ShieldCheck,
+  Award, Building2, CreditCard, LayoutTemplate, MessageSquareText, Phone,
   Stamp, type LucideIcon,
 } from 'lucide-react';
 import type { UserRole } from '../../auth/model/authTypes';
@@ -32,9 +32,9 @@ const ADMIN_TAIL: readonly MenuPlanItem[] = [
 export const MENU_PLAN: Record<UserRole, readonly MenuPlanItem[]> = {
   AFFILIATE: [
     m1('nav.home'), m1('nav.offers'), m1('nav.myPages'), m1('nav.statistics'), m1('nav.leads'), m1('nav.balance'),
-    m1('nav.postbackApi'), later('staff.menuItem.quality', ShieldCheck), m1('nav.profileShort'),
+    m1('nav.postbackApi'), m1('staff.menuItem.quality'), m1('nav.profileShort'),
   ],
-  // FE-23: kabinet ochildi — hamma band menyuda («Buyurtmalar», «Qaytganlar va brak», «To‘lovlar va aktlar» sahifasi keyingi kartalarda).
+  // FE-23: kabinet ochildi — hamma band menyuda; «To‘lovlar va aktlar» — FE-24, «Buyurtmalar» va «Qaytganlar va brak» — FE-41.
   WHOLESALER: [
     m1('nav.home'), m1('nav.products'), m1('staff.menuItem.supplies'), m1('nav.stock'), m1('nav.orders'), m1('staff.menuItem.returns'),
     m1('staff.menuItem.payments'), m1('nav.profileShort'),

@@ -231,7 +231,7 @@ test.describe('planshet 768', () => {
     const picker = page.getByTestId('settings-picker');
     await expect(picker).toContainText('Bo‘lim · Lidlar va qo‘ng‘iroqlar');
     await expect(picker).toContainText('Firibgarlik qoidalari');
-    await expect(picker).toContainText('15 ta bo‘lim');
+    await expect(picker).toContainText('16 ta bo‘lim');
     await expect(page.getByTestId('settings-about')).toContainText('Bu bo‘limda oxirgi o‘zgarish');
     await expect(card(page).getByRole('button', { name: 'O‘zgartirish' })).toBeVisible();
 
@@ -256,10 +256,10 @@ test.describe('telefon 390', () => {
     await signIn(page);
     await page.goto('/admin/settings/telephony');
     const picker = page.getByTestId('settings-picker');
-    await expect(picker).not.toContainText('15 ta bo‘lim');
+    await expect(picker).not.toContainText('16 ta bo‘lim');
     await picker.click();
     const sheet = page.getByTestId('settings-sheet');
-    await expect(sheet.getByText('15 ta bo‘lim · strelkali bandlar alohida sahifada ochiladi')).toBeVisible();
+    await expect(sheet.getByText('16 ta bo‘lim · strelkali bandlar alohida sahifada ochiladi')).toBeVisible();
     await sheet.getByRole('link', { name: /Firibgarlik qoidalari/ }).click();
     await expect(page).toHaveURL(/\/admin\/settings\/fraud$/);
     await expect(sheet).toBeHidden();

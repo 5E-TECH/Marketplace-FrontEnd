@@ -82,6 +82,8 @@ export function CategoryFormDialog({ category, parentId, tree, layer, global, ta
   const [serverSlugError, setServerSlugError] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  /** FE-48: izoh — faqat auditga (backend `comment`, 3–500 belgi, ixtiyoriy). */
+  const [comment, setComment] = useState('');
 
   const slug = slugTouched ? values.slug : categorySlug(values.name);
   const set = <K extends keyof Values>(key: K, value: Values[K]) => setValues((previous) => ({ ...previous, [key]: value }));
@@ -97,7 +99,6 @@ export function CategoryFormDialog({ category, parentId, tree, layer, global, ta
     center: tariff && values.center !== null && values.center > tariff.center ? t('acat.form.overTariff', { amount: formatMoney(tariff.center) }) : '',
     door: tariff && values.door !== null && values.door > tariff.address ? t('acat.form.overTariff', { amount: formatMoney(tariff.address) }) : '',
   };
-  const invalid = Object.values(errors).some(Boolean);
   const policy: PolicyValues = { markupCapPercent: markup, deliveryMode: values.mode || null, visibleCenter: values.center, visibleAddress: values.door };
   /** Tahrirda kategoriya qatlami hali kelmagan bo'lsa — pul parametrlari yopiq va yuborilmaydi (ustidan yozilmasin). */
   const layerUnknown = Boolean(category) && layer === undefined;
@@ -105,6 +106,17 @@ export function CategoryFormDialog({ category, parentId, tree, layer, global, ta
     policy.markupCapPercent !== (layer?.markupCapPercent ?? null) || policy.deliveryMode !== (layer?.deliveryMode ?? null)
     || policy.visibleCenter !== (layer?.visibleCenter ?? null) || policy.visibleAddress !== (layer?.visibleAddress ?? null)
   );
+  // FE-48 (backend `assertVisibleWithinTariff`): qisman rejimda eshikkacha = markazgacha + eshik qo'shimchasi — qatlam
+  // butunicha yuboriladi, shu sabab yozilgan eshikkacha har saqlashda tekshiriladi.
+  const partialMode = (values.mode || global?.deliveryMode) === 'PARTIAL';
+  const effectiveCenter = values.center ?? global?.visibleCenter ?? null;
+  const expectedDoor = tariff && partialMode && effectiveCenter !== null ? Math.min(effectiveCenter, tariff.center) + (tariff.address - tariff.center) : null;
+  if (policyChanged && !errors.door && !errors.center && values.door !== null && expectedDoor !== null && values.door !== expectedDoor) {
+    errors.door = t('pst.dv.errPartial', { expected: formatMoney(expectedDoor) });
+  }
+  const trimmedComment = comment.trim();
+  const commentError = policyChanged && trimmedComment.length > 0 && trimmedComment.length < 3 ? t('pst.err.comment') : '';
+  const invalid = Object.values(errors).some(Boolean) || Boolean(commentError);
 
   /** Meros qiymatiga teng — `null` (otadan); saqlangan qiymatdan farq qilsagina yuboriladi. */
   const flagPatch = (key: FlagKey, checked: boolean): CategoryPatch => {
@@ -149,7 +161,7 @@ export function CategoryFormDialog({ category, parentId, tree, layer, global, ta
       if (!saved) saved = await create.mutateAsync({ name: values.name.trim(), ...patch });
       else if (Object.keys(patch).length) saved = await update.mutateAsync({ id: saved.id, payload: patch });
       setTarget(saved);
-      if (policyChanged) await savePolicy.mutateAsync({ id: saved.id, values: policy });
+      if (policyChanged) await savePolicy.mutateAsync({ id: saved.id, values: policy, comment: trimmedComment || undefined });
       onSaved(saved, !category);
     } catch (caught) {
       if (getApiErrorCode(caught) === 'CONFLICT') setServerSlugError(t('acat.form.slugTakenServer'));
@@ -270,6 +282,22 @@ export function CategoryFormDialog({ category, parentId, tree, layer, global, ta
         </Field>
       </div>
       <p className={styles.formNote}>{tariff ? t('acat.form.tariffNote', { center: formatMoney(tariff.center), door: formatMoney(tariff.address) }) : t('acat.form.tariffNoteShort')}</p>
+      {canEditPolicy ? (
+        <Field label={t('plv.comment')} htmlFor="category-policy-comment">
+          <textarea
+            id="category-policy-comment"
+            className={styles.input}
+            rows={2}
+            maxLength={500}
+            value={comment}
+            placeholder={t('plv.commentPlaceholder')}
+            disabled={policyLocked || !policyChanged}
+            aria-invalid={Boolean(commentError)}
+            onChange={(event) => setComment(event.target.value)}
+          />
+          {fieldError(commentError, true) ?? <p className={styles.hint}>{t('plv.commentHint')}</p>}
+        </Field>
+      ) : null}
       <div className={styles.checks}>
         <Checkbox checked={values.bad} disabled={saving} label={t('acat.form.bad')} hint={t('acat.form.badHint')} onChange={(checked) => set('bad', checked)} />
         <Checkbox checked={values.expiry} disabled={saving} label={t('acat.form.expiry')} hint={t('acat.form.expiryHint')} onChange={(checked) => set('expiry', checked)} />

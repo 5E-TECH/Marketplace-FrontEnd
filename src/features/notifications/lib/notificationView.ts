@@ -1,13 +1,14 @@
-import { CircleCheck, CircleDot, CircleMinus, CircleX, type LucideIcon } from 'lucide-react';
+import { Ban, CircleCheck, CircleDot, CircleMinus, CirclePause, CircleX, Lock, LockOpen, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { addDays, tashkentClock, tashkentDate, tashkentDateTime, tashkentDay } from '../../../shared/lib/tashkentTime';
 import { formatMoneyNbsp } from '../../../shared/ui/MoneyText/formatMoney';
+import { FRAUD_RULES } from '../../adminFraud/model/fraudTypes';
 import type { UserRole } from '../../auth/model/authTypes';
 import type { AppNotification } from '../model/notificationTypes';
 
 type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
 
-export type NotificationTone = 'success' | 'info' | 'danger' | 'neutral';
+export type NotificationTone = 'success' | 'info' | 'danger' | 'neutral' | 'warning';
 
 /** Holat belgisi (umumiy-bildirishnomalar «Qoidalar»): matn + ikonka + rang. */
 export interface NotificationKind {
@@ -33,6 +34,18 @@ const KINDS: Record<string, NotificationKind> = {
 };
 
 export const notificationKind = (type: string): NotificationKind | null => KINDS[type] ?? null;
+
+/**
+ * Firibgarlik chorasi (taklif fe-46 §4, `fraud_measure`; xabar-sotuvchi «3 · Choralar»): belgi chora turidan — nomi
+ * FE-21 admin qarori bilan bir xil. Backend hozir bu xabarni yubormaydi.
+ */
+const FRAUD_KINDS: Record<string, NotificationKind> = {
+  WARN: { label: 'fr.action.WARN', tone: 'warning', icon: TriangleAlert },
+  STOP_STREAM: { label: 'fr.action.STOP_STREAM', tone: 'neutral', icon: CirclePause },
+  HOLD_FEE: { label: 'fr.action.HOLD_FEE', tone: 'warning', icon: Lock },
+  RELEASE_FEE: { label: 'fr.action.RELEASE_FEE', tone: 'success', icon: LockOpen },
+  BLOCK_AFFILIATE: { label: 'fr.action.BLOCK_AFFILIATE', tone: 'danger', icon: Ban },
+};
 
 /** Panel qatori: holat belgisi, nima bo'ldi (sarlavha), summa (o'ngda) va izoh. */
 export interface NotificationView {
@@ -137,6 +150,23 @@ export function describeNotification(notification: AppNotification, role: UserRo
         heading: product ?? body ?? '',
         text: !staff ? t('notifications.text.outOfStock')
           : wholesaler ? t('notifications.text.outOfStockAdmin', { wholesaler }) : t('notifications.text.outOfStockAdminShort'),
+      };
+    }
+    case 'fraud_measure': {
+      const action = text(data.action) ?? '';
+      const rule = text(data.rule);
+      const ruleName = rule && (FRAUD_RULES as readonly string[]).includes(rule) ? t(`fr.rule.${rule as (typeof FRAUD_RULES)[number]}`) : null;
+      const ruleLower = ruleName ? ruleName.charAt(0).toLocaleLowerCase('uz') + ruleName.slice(1) : null;
+      const lead = text(typeof data.leadId === 'number' ? String(data.leadId) : data.leadId);
+      const heading = lead && stream ? t('sq.notif.headingLead', { lead, code: stream })
+        : stream && ruleLower ? t('sq.notif.headingStream', { code: stream, rule: ruleLower })
+          : text(notification.title) ?? body ?? '';
+      const next = action === 'WARN' && rule === 'QUALITY' ? t('sq.notif.warnNext')
+        : action === 'STOP_STREAM' ? t('sq.notif.stopNext')
+          : action === 'HOLD_FEE' ? (typeof data.maxDays === 'number' && data.maxDays > 0 ? t('sq.notif.holdNext', { days: data.maxDays }) : t('sq.notif.holdNextShort')) : null;
+      return {
+        kind: FRAUD_KINDS[action] ?? null, amount: null, short: stream ?? (lead ? `L-${lead}` : heading),
+        heading, text: [body ? (/[.!?…]$/.test(body) ? body : `${body}.`) : null, next].filter(Boolean).join(' ') || null,
       };
     }
     default:

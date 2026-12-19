@@ -2,10 +2,11 @@ import { delay, http, type HttpHandler } from 'msw';
 import { db } from '../db';
 import { mockProductReturns } from '../fixtures/wholesalerFinance';
 import {
-  MOCK_COUNTING, MOCK_RESERVED_ORDERS, mockExpiryDashboard, mockExpiryLots, mockStockDefects, mockStockHandover, mockStockMovements,
+  MOCK_COUNTING, MOCK_DEFECT_PHOTOS, MOCK_RESERVED_ORDERS, mockExpiryDashboard, mockExpiryLots, mockStockDefects, mockStockHandover, mockStockMovements,
 } from '../fixtures/wholesalerStock';
 import { samplePdf } from '../samplePdf';
 import type { components } from '../../generated/api-types';
+import { mockNow } from '../mockClock';
 import { API, fail, ok, pageOf, periodError, tashkentDate } from '../utils';
 import { cabinetLots, guard } from './wholesalerCabinet';
 
@@ -92,7 +93,7 @@ export const wholesalerStockHandlers: HttpHandler[] = [
     const to = url.searchParams.get('to') ?? '';
     const type = url.searchParams.get('type');
     const productId = url.searchParams.get('productId');
-    const today = tashkentDate();
+    const today = tashkentDate(mockNow());
     const sample = isSample(wholesaler.id, scenarioOf(cookies));
     const items = (sample ? mockStockMovements(today) : [])
       .filter((item) => {
@@ -108,7 +109,9 @@ export const wholesalerStockHandlers: HttpHandler[] = [
     const { denied, wholesaler } = guard(request, cookies);
     if (denied) return denied;
     if (!isSample(wholesaler.id, scenarioOf(cookies))) return ok({ items: [], returnAct: null } satisfies Schemas['WholesalerStockDefectsDto']);
-    return ok(mockStockDefects(tashkentDate(), receivedAtOf) satisfies Schemas['WholesalerStockDefectsDto']);
+    // Taklif fe-41 §4: brak rasmlari (`photos`) — backendda yo'q maydon.
+    const defects = mockStockDefects(tashkentDate(mockNow()), receivedAtOf);
+    return ok({ ...defects, items: defects.items.map((item) => ({ ...item, photos: MOCK_DEFECT_PHOTOS[item.id] ?? [] })) } satisfies Schemas['WholesalerStockDefectsDto']);
   }),
 
   http.get(`${API}/wholesaler/stock/in-progress`, ({ request, cookies }) => {

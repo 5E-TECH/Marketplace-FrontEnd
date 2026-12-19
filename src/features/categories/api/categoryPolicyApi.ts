@@ -19,12 +19,58 @@ export interface PolicyValues {
   visibleAddress: number | null;
 }
 
-export type PolicyLayer = PolicyValues & { scope: string; scopeId: string | null; updatedBy: string | null; updatedAt: string | null };
+/**
+ * Rejalashtirilgan daraja o'zgarishi (taklif, docs/api-taklif/fe-48-narx-darajalari.md). Hozirgi backend `scheduled`
+ * qaytarmaydi — `null`: «Belgilangan vaqtdan» tanlovi yopiq, o'zgarish darhol kuchga kiradi.
+ */
+export interface PolicyScheduledChange {
+  values: Partial<PolicyValues>;
+  effectiveFrom: string;
+  changedByName: string | null;
+  comment: string | null;
+  createdAt: string | null;
+}
 
-const POLICY_KEYS = ['markupCapPercent', 'deliveryMode', 'visibleCenter', 'visibleAddress'] as const;
-const numberOrNull = (value: unknown) => (value === null || value === undefined || value === '' ? null : Number.isFinite(Number(value)) ? Number(value) : null);
+export type PolicyLayer = PolicyValues & {
+  scope: string;
+  scopeId: string | null;
+  updatedBy: string | null;
+  updatedAt: string | null;
+  /** FE-48: kelgusi o'zgarishlar (eng yaqini birinchi); `null` — server rejalashtirishni bilmaydi. */
+  scheduled?: PolicyScheduledChange[] | null;
+};
 
-function readLayer(value: unknown): PolicyLayer {
+export const POLICY_KEYS = ['markupCapPercent', 'deliveryMode', 'visibleCenter', 'visibleAddress'] as const;
+export const numberOrNull = (value: unknown) => (value === null || value === undefined || value === '' ? null : Number.isFinite(Number(value)) ? Number(value) : null);
+
+/** Javobdagi qiymatlar (`numeric` satr bo'lib kelishi mumkin); yo'q kalit — `undefined` emas, tashlab ketiladi. */
+export function readPolicyPart(raw: Record<string, unknown>): Partial<PolicyValues> {
+  const part: Partial<PolicyValues> = {};
+  for (const key of POLICY_KEYS) {
+    if (!(key in raw)) continue;
+    const value = raw[key];
+    if (key === 'deliveryMode') part.deliveryMode = value === 'SEPARATE' || value === 'PARTIAL' || value === 'FREE' ? value : null;
+    else part[key] = numberOrNull(value);
+  }
+  return part;
+}
+
+function readScheduled(value: unknown): PolicyScheduledChange[] | null {
+  if (!Array.isArray(value)) return null;
+  return value.map(asRecord).flatMap((row) => {
+    const effectiveFrom = readText(row, 'effectiveFrom');
+    if (!effectiveFrom) return [];
+    return [{
+      values: readPolicyPart(asRecord(row.values)),
+      effectiveFrom,
+      changedByName: readText(row, 'changedByName') || null,
+      comment: readText(row, 'comment') || null,
+      createdAt: readText(row, 'createdAt') || null,
+    }];
+  }).sort((a, b) => Date.parse(a.effectiveFrom) - Date.parse(b.effectiveFrom));
+}
+
+export function readLayer(value: unknown): PolicyLayer {
   const raw = readDto<Record<string, unknown>>(value, POLICY_KEYS);
   const mode = raw.deliveryMode;
   return {
@@ -36,6 +82,7 @@ function readLayer(value: unknown): PolicyLayer {
     visibleAddress: numberOrNull(raw.visibleAddress),
     updatedBy: typeof raw.updatedBy === 'string' ? raw.updatedBy : null,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : null,
+    scheduled: readScheduled(raw.scheduled),
   };
 }
 
@@ -49,7 +96,7 @@ export async function getCategoryPolicy(id: string, signal?: AbortSignal): Promi
   return readLayer(data);
 }
 
-const policyKey = ['admin', 'pricing', 'policy'] as const;
+export const policyKey = ['admin', 'pricing', 'policy'] as const;
 
 export const useGlobalPolicyQuery = () => useQuery({ queryKey: policyKey, queryFn: ({ signal }) => getGlobalPolicy(signal), staleTime: 5 * 60_000 });
 
@@ -65,10 +112,14 @@ export function useCategoryPoliciesQuery(ids: readonly string[]) {
 export function useSaveCategoryPolicyMutation() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, values }: { id: string; values: PolicyValues }) => {
-      await httpClient.put(`/admin/pricing/policy/categories/${encodeURIComponent(id)}`, values);
+    mutationFn: async ({ id, values, comment }: { id: string; values: PolicyValues; comment?: string }) => {
+      await httpClient.put(`/admin/pricing/policy/categories/${encodeURIComponent(id)}`, comment ? { ...values, comment } : values);
     },
-    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: policyKey }), client.invalidateQueries({ queryKey: ['admin', 'products'] })]),
+    onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey: policyKey }),
+      client.invalidateQueries({ queryKey: ['admin', 'pricing', 'levels'] }),
+      client.invalidateQueries({ queryKey: ['admin', 'products'] }),
+    ]),
   });
 }
 
