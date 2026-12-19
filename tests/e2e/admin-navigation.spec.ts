@@ -55,8 +55,9 @@ test('SUPERADMIN menyusi: guruhlar va M1 bandlari, har biri ochiladi va faol bo�
 
 test('sahifasi qurilmagan bandlar «Bo‘lim tayyorlanmoqda» holatini ko‘rsatadi', async ({ page }) => {
   await installAuthenticatedSession(page, superadmin);
-  // «Sotuvchilar» FE-35 da qurildi — namuna sifatida hali qurilmagan «Integratsiyalar».
-  await page.goto('/admin/integrations');
+  // «Sotuvchilar» (FE-35) va «Integratsiyalar» (FE-37) qurildi; adminning qurilmagan sahifasi qolmadi —
+  // namuna sifatida superadminga ham ochiq, hali qurilmagan «Barcha xabarlar» sahifasi.
+  await page.goto('/notifications');
   await expect(page.getByTestId('placeholder-page')).toContainText('Bo‘lim tayyorlanmoqda');
 });
 

@@ -6,6 +6,7 @@ import { mockTwoFactor } from './fixtures/twoFactor';
 import { mockFulfillment } from './fixtures/fulfillment';
 import { mockReconciliation } from './fixtures/financeReconciliation';
 import { mockInbound } from './fixtures/inbound';
+import { resetMockAdminIntegrations } from './fixtures/adminIntegrations';
 import { FIRST_STREAM_URL, mockApiKeys, mockCapiDeliveries, mockPostbacks, mockStreamSecrets, secondSellerStreams } from './fixtures/integrations';
 import { mockNotifications } from './fixtures/notifications';
 import { mockOffers } from './fixtures/offers';
@@ -190,6 +191,7 @@ export function resetMockDb(): void {
   resetMockOperatorProfile();
   resetMockOperatorCalls();
   resetMockOrders();
+  resetMockAdminIntegrations();
   resetMockWithdrawals();
   resetMockFinanceBonus();
   resetMockReceipts();
