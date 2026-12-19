@@ -13,7 +13,7 @@ describe('rol menyusi rejasi (karkas-E §2) va ruxsatlar (admin-rollar)', () => 
   it('«Sakkiz rol» jadvalidagi menyu sonlari dizayn bilan bir xil', () => {
     const stats = Object.fromEntries(MATRIX_ROLES.map((role) => [role, menuStats(role)]));
     expect(stats).toEqual({
-      AFFILIATE: { total: 9, current: 8 },
+      AFFILIATE: { total: 9, current: 9 },
       WHOLESALER: { total: 8, current: 8 },
       OPERATOR_LEAD: { total: 5, current: 5 },
       SUPERVISOR: { total: 8, current: 7 },

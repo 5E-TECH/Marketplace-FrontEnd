@@ -2,12 +2,14 @@ import { http } from 'msw';
 import { db, type MockNotification } from '../db';
 import { categoryTree } from '../fixtures/adminProducts';
 import {
+  fraudMeasureNotification,
   MOCK_STAFF_RECIPIENTS,
   mockNotifications,
   outOfStockNotification,
   publicNotification,
   sellerOrderNotification,
   withdrawalNotification,
+  type FraudMeasureEvent,
   type SellerOrderEvent,
   type WithdrawalResultEvent,
 } from '../fixtures/notifications';
@@ -39,6 +41,13 @@ export function pushMockSellerOrderNotification(event: SellerOrderEvent): MockNo
  */
 export function pushMockWithdrawalNotification(result: 'PAID' | 'FAILED', event: WithdrawalResultEvent): MockNotification {
   const item = withdrawalNotification(String((notificationSeq += 1)), result, event);
+  db.notifications.push(item);
+  return item;
+}
+
+/** Firibgarlik chorasi (taklif fe-46 §4): admin qarori yoki tizim chorasi → shu sotuvchiga kabinet xabari. */
+export function pushMockFraudMeasureNotification(event: FraudMeasureEvent): MockNotification {
+  const item = fraudMeasureNotification(String((notificationSeq += 1)), event);
   db.notifications.push(item);
   return item;
 }

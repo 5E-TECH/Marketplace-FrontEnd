@@ -22,7 +22,8 @@ export const withdrawalsPath = (withdrawalId: string | null): string =>
  *  - «Yetkazildi» (`{orderId, orderNumber, status}`) → Balans, shu buyurtmaning harakat qatori (`?order=`);
  *  - «Pul o‘tkazildi», «To‘lov o‘tmadi» (`{withdrawalId}`) va «rad etildi» (taklif) → Balans, «Pul yechish so‘rovlari»,
  *    shu so'rov ajratilgan (`?tab=withdrawals&withdrawal=`);
- *  - «Offer qoldig‘i tugadi» (`{productId}`) → sotuvchiga offer kartasi, adminga «Qoldiq».
+ *  - «Offer qoldig‘i tugadi» (`{productId}`) → sotuvchiga offer kartasi, adminga «Qoldiq»;
+ *  - firibgarlik chorasi (taklif fe-46, `{actionId}`) → «Sifat va choralar» (`?measure=`).
  * Sahifasi yo'q tur (boshqa rollar va kartalar) — null: xabar faqat o'qilgan bo'ladi.
  */
 export function getNotificationPath(notification: AppNotification, role: UserRole | undefined): string | null {
@@ -43,6 +44,9 @@ export function getNotificationPath(notification: AppNotification, role: UserRol
         const productId = id(data.productId);
         return productId ? `/affiliate/offers/${encodeURIComponent(productId)}` : '/affiliate/offers';
       }
+      // Firibgarlik chorasi (taklif fe-46 §4) → «Sifat va choralar», shu chora oynasi ochiq.
+      case 'fraud_measure':
+        return withQuery('/affiliate/quality', 'measure', id(data.actionId));
       default:
         return null;
     }

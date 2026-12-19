@@ -45,6 +45,13 @@ describe('bildirishnoma bosilsa ochiladigan sahifa (umumiy-bildirishnomalar §4)
     expect(getNotificationPath(item('offer_out_of_stock'), 'AFFILIATE')).toBe('/affiliate/offers');
   });
 
+  it('sotuvchi: firibgarlik chorasi — «Sifat va choralar», shu chora oynasi', () => {
+    expect(getNotificationPath(item('fraud_measure', { actionId: '4', action: 'WARN' }), 'AFFILIATE')).toBe('/affiliate/quality?measure=4');
+    expect(getNotificationPath(item('fraud_measure', { actionId: 7 }), 'AFFILIATE')).toBe('/affiliate/quality?measure=7');
+    expect(getNotificationPath(item('fraud_measure'), 'AFFILIATE')).toBe('/affiliate/quality');
+    expect(getNotificationPath(item('fraud_measure', { actionId: '4' }), 'ADMIN')).toBeNull();
+  });
+
   it('admin va superadmin: qoldiq tugadi → «Qoldiq»; boshqa tur va rol — sahifasiz', () => {
     expect(getNotificationPath(item('offer_out_of_stock', { productId: '504' }), 'ADMIN')).toBe('/admin/inventory');
     expect(getNotificationPath(item('offer_out_of_stock', { productId: '504' }), 'SUPERADMIN')).toBe('/admin/inventory');
