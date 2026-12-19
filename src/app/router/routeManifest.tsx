@@ -24,6 +24,7 @@ import {
   ScanBarcode,
   Settings,
   ShieldAlert,
+  ShieldCheck,
   ShoppingBag,
   Store,
   Tag,
@@ -131,6 +132,7 @@ const moderation = () => import('../../pages/AdminModerationPage/AdminModeration
 const reports = () => import('../../pages/AdminReportsPage/AdminReportsPage');
 const categories = () => import('../../pages/AdminCategoriesPage/AdminCategoriesPage');
 const profile = () => import('../../pages/ProfilePage/ProfilePage');
+const integrations = () => import('../../pages/AdminIntegrationsPage/AdminIntegrationsPage');
 // Admin va nazoratchi «Lidlar» — bitta sahifa, rolga qarab (FE-26).
 const leads = () => import('../../pages/AdminLeadsPage/AdminLeadsPage');
 const lead = () => import('../../pages/AdminLeadPage/AdminLeadPage');
@@ -161,6 +163,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/affiliate/postback/log', load: () => import('../../pages/AffiliateDeliveryLogPage/AffiliateDeliveryLogPage'), roles: ['AFFILIATE'], label: 'nav.postbackApi', section: '/affiliate/postback' },
   { path: '/affiliate/postback/keys', load: () => import('../../pages/AffiliateApiKeysPage/AffiliateApiKeysPage'), roles: ['AFFILIATE'], label: 'nav.postbackApi', section: '/affiliate/postback' },
   { path: '/affiliate/postback/docs', load: () => import('../../pages/AffiliateApiDocsPage/AffiliateApiDocsPage'), roles: ['AFFILIATE'], label: 'pb.docs.title', section: '/affiliate/postback' },
+  // FE-46: «Sifat va choralar» — sifat tekshiruvi, choralar va ushlab turilgan haq (sotuvchi-sifat-choralar №87).
+  { path: '/affiliate/quality', load: () => import('../../pages/AffiliateQualityPage/AffiliateQualityPage'), roles: ['AFFILIATE'], label: 'staff.menuItem.quality', navIcon: <ShieldCheck /> },
   { path: '/profile', load: profile, roles: USER_ROLES, label: 'nav.profileShort', navIcon: <UserRound />, navRoles: ['AFFILIATE'] },
   { path: '/profile/self-employed', load: () => import('../../pages/SellerProfilePage/SelfEmployedPage'), roles: ['AFFILIATE'], label: 'selfEmployed.title', section: '/profile' },
   { path: '/profile/offer', load: () => import('../../pages/SellerProfilePage/AgreementsPage'), roles: ['AFFILIATE'], label: 'sellerProfile.agreementsTitle', section: '/profile' },
@@ -285,7 +289,13 @@ export const appRoutes: readonly AppRoute[] = [
   // «Yangi xodim» va xodim kartasi (FE-15, admin-foydalanuvchi-karta): ro'yxat yonida panel, telefonda ichki sahifa.
   { path: '/admin/users/new', load: users, roles: ADMIN_ROLES, label: 'adminNav.users', section: '/admin/users' },
   { path: '/admin/users/:userId', load: users, roles: ADMIN_ROLES, label: 'adminNav.users', section: '/admin/users' },
-  { path: '/admin/integrations', load: pending, roles: ADMIN_ROLES, label: 'nav.integrations', navIcon: <Plug />, navGroup: 'navGroup.system' },
+  // Integratsiyalar (FE-37): Elchi posilkalari va webhooklar, «Jurnal», «Tizim holati»; telefonda webhook tanasi va
+  // «So‘rov va javob» — alohida sahifa.
+  { path: '/admin/integrations', load: integrations, roles: ADMIN_ROLES, label: 'nav.integrations', navIcon: <Plug />, navGroup: 'navGroup.system' },
+  { path: '/admin/integrations/journal', load: integrations, roles: ADMIN_ROLES, label: 'nav.integrations', section: '/admin/integrations' },
+  { path: '/admin/integrations/system', load: integrations, roles: ADMIN_ROLES, label: 'nav.integrations', section: '/admin/integrations' },
+  { path: '/admin/integrations/webhooks/:eventId', load: integrations, roles: ADMIN_ROLES, label: 'nav.integrations', section: '/admin/integrations' },
+  { path: '/admin/integrations/journal/:deliveryId', load: integrations, roles: ADMIN_ROLES, label: 'nav.integrations', section: '/admin/integrations' },
   // Sozlamalar (FE-21: «Firibgarlik qoidalari» bo'limi, superadmin-sozlama-firibgarlik; admin — faqat o'qish).
   { path: '/admin/settings', load: settings, roles: ADMIN_ROLES, label: 'nav.settings', navIcon: <Settings />, navGroup: 'navGroup.system' },
   { path: '/admin/settings/:section', load: settings, roles: ADMIN_ROLES, label: 'nav.settings', section: '/admin/settings' },

@@ -12,6 +12,8 @@ import { holdCounts } from '../../features/adminFraud/lib/fraudLogic';
 import { shortPersonName } from '../../shared/lib/personName';
 import { FRAUD_LEADS, FRAUD_PEOPLE, FRAUD_STREAMS, fraudSeed, type FraudSeed } from '../fixtures/fraud';
 import { API, addDays, fail, ok, pageOf, tashkentDate } from '../utils';
+import { pushMockFraudMeasureNotification } from './common';
+import { mockFraudSettingValue } from './fraudSettings';
 import { guard, invalid } from './staff';
 
 /** Firibgarlik markazi va ushlab turilgan haqlar (FE-21, BE-35 `admin/fraud/*` + taklif `admin/fraud/fee-holds`). */
@@ -48,6 +50,18 @@ export function closeMockIncident(id: string, at = new Date(mockNow()).toISOStri
 /** e2e: bo'sh holat. */
 export function clearMockFraud(): void {
   store = { incidents: [], actions: [], holds: [] };
+}
+
+/** Sotuvchi «Sifat va choralar» mocki (FE-46) uchun: ombor, server «hozir»i va oxirgi tekshiruv vaqti. */
+export function mockFraudSnapshot(): { store: Readonly<FraudSeed>; now: number; lastCheckAt: string } {
+  return { store, now: mockNow(), lastCheckAt: lastCheck() };
+}
+
+/** e2e (FE-46): admin qarorini UI siz qo'llash — Nodira K. nomidan (backend `decide` bilan bir xil). */
+export function decideMockFraud(incidentId: string, action: FraudDecisionAction, reason: string): number {
+  const incident = store.incidents.find((item) => item.id === incidentId);
+  if (!incident || incident.status !== 'OPEN') return 409;
+  return decide(incident, action, reason, { id: 'U-0007', name: 'Nodira K.' }).status;
 }
 
 const serverError = () => fail(500, 'INTERNAL_ERROR', 'Ichki server xatosi');
@@ -97,7 +111,33 @@ function record(value: Omit<FraudAction, 'id' | 'createdAt' | 'affiliateName' | 
     streamCode: stream?.code ?? null,
   };
   store.actions.unshift(action);
+  notifySeller(action);
   return action;
+}
+
+/** Sotuvchiga ko'rinadigan choralar (taklif fe-46 §1) — shular bo'yicha sotuvchiga kabinet xabari (§4). */
+const SELLER_MEASURES = ['WARN', 'STOP_STREAM', 'HOLD_FEE', 'RELEASE_FEE', 'BLOCK_AFFILIATE'] as const;
+type SellerMeasureKind = (typeof SELLER_MEASURES)[number];
+const isSellerMeasure = (action: string): action is SellerMeasureKind => (SELLER_MEASURES as readonly string[]).includes(action);
+
+function notifySeller(action: FraudAction): void {
+  if (!action.affiliateId || !isSellerMeasure(action.action)) return;
+  const incident = store.incidents.find((item) => item.id === action.incidentId);
+  const streamId = action.action === 'BLOCK_AFFILIATE' ? null
+    : action.targetType === 'STREAM' ? action.target : action.targetType === 'LEAD' ? FRAUD_LEADS[action.target] ?? incident?.streamId ?? null : incident?.streamId ?? null;
+  pushMockFraudMeasureNotification({
+    userId: action.affiliateId,
+    actionId: action.id,
+    incidentId: action.incidentId,
+    action: action.action,
+    rule: action.rule ?? incident?.rule ?? null,
+    streamId,
+    streamCode: streamId ? FRAUD_STREAMS[streamId]?.code ?? null : null,
+    leadId: action.targetType === 'LEAD' ? action.target : null,
+    maxDays: action.action === 'HOLD_FEE' ? mockFraudSettingValue('fee_hold_max_days') : null,
+    reason: action.reason,
+    createdAt: action.createdAt,
+  });
 }
 
 /** FE-35: sotuvchi choralari — admin «Sotuvchilar» mock'i holatni (ogohlantirilgan) shu tarixdan chiqaradi. */

@@ -97,6 +97,12 @@ export function MainTab({ product, stock, stockUpdatedAt, phone, onStop, onResum
   const customer = pricing ? pricing.approvedPrice ?? pricing.calculation.recommended : null;
   const priceRows = pricing ? [
     { label: t('card.customerSees'), value: `${sum(customer ?? 0)} + ${sum(delivery)}`, sub: t('card.customerTotal', { amount: formatMoney((customer ?? 0) + delivery) }) },
+    // FE-48: mijoz ko'radigan yetkazish — server hisobi (global → kategoriya → mahsulot darajasi, mahsulot og'irligi bilan).
+    {
+      label: t('plv.card.delivery'),
+      value: `${formatMoney(pricing.calculation.delivery.visibleCenter)} · ${sum(pricing.calculation.delivery.visibleAddress)}`,
+      sub: t('plv.card.deliverySub'),
+    },
     { label: t('card.recommendedBase'), value: sum(pricing.calculation.recommendedBase), sub: t('card.recommendedBaseHint') },
     {
       label: t('card.fee'),

@@ -29,6 +29,7 @@ import type {
 import { addDays } from '../../shared/lib/tashkentTime';
 import { db, MOCK_PRODUCTS } from '../db';
 import { mockPricingParams, TARIFF } from '../fixtures/adminProducts';
+import { layerOf } from '../policyLayers';
 import { REGION_TREE } from '../fixtures/regions';
 import { createOrderFromLead, MOCK_OPERATORS, mockOperatorLoad, mockOperatorOverride, type MockOrderExtraItem } from '../orderStore';
 import { checkMockCallResult, getMockCall, hangupMockCall, mockAttemptCall, mockCallEnabled, mockOperatorPhone, mockTelephony, resetMockTelephony, startMockCall } from '../telephony';
@@ -118,6 +119,15 @@ function catalogBlock(productId: string): 'UNAVAILABLE' | 'NO_PRICE' | null {
   return product.approvedPrice === null ? 'NO_PRICE' : null;
 }
 
+/**
+ * Narx parametrlari (backend `paramsFor`): admin bazasidagi mahsulotda — global → kategoriya → mahsulot darajasi (FE-48),
+ * faqat operator mockidagi tovarlarda — o'z rejimi bilan global sozlama.
+ */
+function paramsOf(offer: MockOffer) {
+  const product = db.adminProducts.find((item) => item.id === offer.id);
+  return product ? mockPricingParams(product, layerOf(product)) : mockPricingParams({ deliveryMode: offer.deliveryMode, deliveryModeSource: 'PRODUCT' });
+}
+
 const extraKg = (grams: number) => Math.max(0, Math.ceil((grams - TARIFF.baseWeightGrams) / 1000));
 
 /**
@@ -126,16 +136,16 @@ const extraKg = (grams: number) => Math.max(0, Math.ceil((grams - TARIFF.baseWei
  */
 function deliveryQuote(offer: MockOffer, quantity: number, where: WhereDeliver) {
   if (offer.weightGrams === null) return null;
-  const params = mockPricingParams({ deliveryMode: offer.deliveryMode, deliveryModeSource: 'PRODUCT' });
+  const params = paramsOf(offer);
   const unit = deliveryView(params, TARIFF, offer.weightGrams);
   const address = where === 'ADDRESS';
   const weightGrams = offer.weightGrams * quantity;
   const tariff = elchiTariffFor(TARIFF, weightGrams, address);
   const visibleUnit = address ? unit.visibleAddress : unit.visibleCenter;
   const unitTariff = address ? unit.tariffAddress : unit.tariffCenter;
-  const fee = offer.deliveryMode === 'FREE' ? 0 : Math.min(tariff, visibleUnit + (tariff - unitTariff));
-  const formula: LeadPrice['deliveryFormula'] = offer.deliveryMode === 'FREE' ? null
-    : offer.deliveryMode === 'SEPARATE'
+  const fee = params.deliveryMode === 'FREE' ? 0 : Math.min(tariff, visibleUnit + (tariff - unitTariff));
+  const formula: LeadPrice['deliveryFormula'] = params.deliveryMode === 'FREE' ? null
+    : params.deliveryMode === 'SEPARATE'
       ? { base: TARIFF.centerBase + (address ? TARIFF.addressExtra : 0), extraKg: extraKg(weightGrams), perExtraKg: TARIFF.perExtraKg, baseWeightGrams: TARIFF.baseWeightGrams }
       : { base: visibleUnit, extraKg: extraKg(weightGrams) - extraKg(offer.weightGrams), perExtraKg: TARIFF.perExtraKg, baseWeightGrams: TARIFF.baseWeightGrams };
   return { fee, formula, weightGrams };
@@ -152,7 +162,7 @@ function priceFor(offer: MockOffer, quantity: number, whereDeliver: WhereDeliver
   const options = { CENTER: deliveryQuote(offer, quantity, 'CENTER')?.fee ?? 0, ADDRESS: deliveryQuote(offer, quantity, 'ADDRESS')?.fee ?? 0 };
   return {
     unitPrice: offer.salePrice, quantity, subtotal, whereDeliver, deliveryFee: quote.fee, totalAmount: subtotal + quote.fee,
-    deliveryMode: offer.deliveryMode, weightGrams: quote.weightGrams, deliveryOptions: options, deliveryFormula: quote.formula,
+    deliveryMode: paramsOf(offer).deliveryMode, weightGrams: quote.weightGrams, deliveryOptions: options, deliveryFormula: quote.formula,
     prepayment: blacklisted ? { amount: quote.fee, method: PREPAYMENT_METHOD } : null,
   };
 }
@@ -169,10 +179,11 @@ function parcelPrice(lines: ReadonlyArray<{ productId: string; quantity: number;
   const weightGrams = entries.reduce((sum, { offer, quantity }) => sum + (offer.weightGrams ?? 0) * quantity, 0);
   const tariff = elchiTariffFor(TARIFF, weightGrams, address);
   const paid = entries
-    .filter(({ offer }) => offer.deliveryMode !== 'FREE')
-    .map(({ offer }) => {
-      const unit = deliveryView(mockPricingParams({ deliveryMode: offer.deliveryMode, deliveryModeSource: 'PRODUCT' }), TARIFF, offer.weightGrams ?? 0);
-      return { mode: offer.deliveryMode, visible: address ? unit.visibleAddress : unit.visibleCenter, unitTariff: address ? unit.tariffAddress : unit.tariffCenter };
+    .map(({ offer }) => ({ offer, params: paramsOf(offer) }))
+    .filter(({ params }) => params.deliveryMode !== 'FREE')
+    .map(({ offer, params }) => {
+      const unit = deliveryView(params, TARIFF, offer.weightGrams ?? 0);
+      return { mode: params.deliveryMode, visible: address ? unit.visibleAddress : unit.visibleCenter, unitTariff: address ? unit.tariffAddress : unit.tariffCenter };
     })
     .sort((a, b) => b.unitTariff - a.unitTariff);
   const ref = paid[0];
@@ -554,7 +565,7 @@ function confirmOrder(lead: LeadCard, quantity: number, operatorName: string) {
     quantity,
     unitPrice: lead.product.salePrice,
     deliveryFee: parcel?.deliveryFee ?? lead.price?.deliveryFee ?? 0,
-    deliveryMode: offer.deliveryMode,
+    deliveryMode: paramsOf(offer).deliveryMode,
     streamCode: mockStreamOf(lead.id),
     leadCreatedAt: lead.createdAt,
     blacklist: Boolean(lead.blacklistRejections),

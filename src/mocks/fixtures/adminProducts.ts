@@ -53,7 +53,7 @@ export interface MockPolicyAudit {
   actorName: string;
   /** `pricing.policy.cancel` — taklif (fe-14): rejalashtirilgan global sozlamani bekor qilish. */
   action: 'pricing.policy.update' | 'pricing.policy.cancel';
-  entityType: 'PricePolicy';
+  entityType: 'PricePolicy' | 'Product';
   entityId: string;
   /** FE-14 (global): `comment`, `effectiveFrom` (taklif — rejalashtirilgan), `cancelled` (bekor qilingan). */
   meta: { scope: 'GLOBAL' | 'CATEGORY' | 'PRODUCT'; before: Record<string, unknown> | null; after: Record<string, unknown> | null; [key: string]: unknown };
@@ -302,6 +302,13 @@ export function mockApprovalCurrent(product: MockAdminProduct, layer: MockPolicy
   return now !== 'ORANGE' || product.priceStatus === 'ORANGE';
 }
 
+/**
+ * Offer seed'idagi qat'iy chegara (`fixedMaxSalePrice`, FE-05 namunasi) — faqat ustama va yetkazish boshlang'ich
+ * holatda bo'lsa; daraja sozlamasi o'zgarsa (FE-48) chegara backenddagidek formuladan (`maxSalePriceFor`).
+ */
+const seedLike = (params: PricingParams) => params.markupCapPercent === POLICY_SEED.markupCapPercent
+  && params.deliveryMode === POLICY_SEED.deliveryMode && params.visibleCenter === POLICY_SEED.visibleCenter;
+
 export function mockPricing(product: MockAdminProduct, query: { price?: number; affiliateFee?: number } = {}, layer: MockPolicyLayer = {}): ProductPricing {
   const params = mockPricingParams(product, layer);
   const fee = query.affiliateFee ?? product.affiliateFee ?? calcRecommendedFee(params);
@@ -323,7 +330,7 @@ export function mockPricing(product: MockAdminProduct, query: { price?: number; 
     approvedPrice: approved,
     priceStatus: (product.priceStatus as PriceStatus | null) ?? null,
     marketTotal: product.marketTotal,
-    maxSalePrice: approved === null ? null : product.fixedMaxSalePrice ?? maxSalePriceFor(params, approved, calculation.delivery, product.marketTotal),
+    maxSalePrice: approved === null ? null : (seedLike(params) ? product.fixedMaxSalePrice : null) ?? maxSalePriceFor(params, approved, calculation.delivery, product.marketTotal),
     modes: modesView(params, TARIFF, inputsOf(product, fee)),
     market,
   };

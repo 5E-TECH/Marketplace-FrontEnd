@@ -6,9 +6,11 @@ import { mockTwoFactor } from './fixtures/twoFactor';
 import { mockFulfillment } from './fixtures/fulfillment';
 import { mockReconciliation } from './fixtures/financeReconciliation';
 import { mockInbound } from './fixtures/inbound';
+import { resetMockAdminIntegrations } from './fixtures/adminIntegrations';
 import { FIRST_STREAM_URL, mockApiKeys, mockCapiDeliveries, mockPostbacks, mockStreamSecrets, secondSellerStreams } from './fixtures/integrations';
 import { mockNotifications } from './fixtures/notifications';
 import { mockOffers } from './fixtures/offers';
+import type { MockLayerChange, MockProductLayer } from './policyLayers';
 import { resetRegisteredMockAccounts } from './fixtures/users';
 import { resetMockNotifications } from './handlers/common';
 import { resetMockFraud } from './handlers/fraud';
@@ -137,6 +139,10 @@ function createMockDb() {
     categories: mockCategories(),
     categoryPolicies: mockCategoryPolicies(),
     policyAudit: mockPolicyAudit(),
+    // FE-48: mahsulot darajasidagi ko'rinadigan summalar, rejalashtirilgan daraja o'zgarishlari (taklif), kim/qachon.
+    productPolicies: {} as Record<string, MockProductLayer>,
+    layerSchedule: [] as MockLayerChange[],
+    layerMeta: {} as Record<string, { updatedBy: string; updatedAt: string }>,
     streams: streams(),
     // FE-28: ikkinchi sotuvchining (U-0010) sahifalari, postback / CAPI jurnali, sir va token, lid API kalitlari.
     otherStreams: secondSellerStreams(),
@@ -185,6 +191,7 @@ export function resetMockDb(): void {
   resetMockOperatorProfile();
   resetMockOperatorCalls();
   resetMockOrders();
+  resetMockAdminIntegrations();
   resetMockWithdrawals();
   resetMockFraudSettings();
   resetMockSettings();
