@@ -5,6 +5,9 @@ import { createPortal } from 'react-dom';
 import { useScanTaskMutation } from '../../../features/fulfillment/api/fulfillmentQueries';
 import { byPackedDesc, currentPickTask, goodsOf, lineByCode, neededLine, productsOf, taskBadge } from '../../../features/fulfillment/lib/pickRules';
 import type { PickLine, PickTask } from '../../../features/fulfillment/model/fulfillmentTypes';
+import { useSkuLookup } from '../../../features/skuCells/api/skuCellsQueries';
+import { findSkuByCode } from '../../../features/skuCells/lib/skuView';
+import type { SkuRow } from '../../../features/skuCells/model/skuCellsTypes';
 import { ScanField } from '../../../features/warehouse/ui/ScanField';
 import { getApiErrorCode, getApiErrorMessage } from '../../../shared/api/apiError';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
@@ -21,6 +24,12 @@ type ScanOutcome =
   | { kind: 'wrong'; code: string; message: string; scanned: PickLine | null; needed: PickLine | null; foreign: boolean };
 
 const kg = (value: number | null) => (value === null ? '—' : `${value} kg`);
+
+/** Bugungi posilkalarda yo'q tovar — qoldiqdan (SKU va yacheykalar): nomi, yacheykasi, kodi. */
+function stockLine(rows: readonly SkuRow[] | undefined, code: string): PickLine | null {
+  const row = rows ? findSkuByCode(rows, code) : null;
+  return row ? { productName: row.name, sku: row.sku, barcode: row.barcode, quantity: 0, pickedQty: 0, cell: row.cell, weightKg: row.weightKg } : null;
+}
 const Cell = ({ value }: { value: string | null }) => (value ? <span className={styles.cell}>{value}</span> : <>—</>);
 
 interface PickTabProps {
@@ -106,7 +115,10 @@ function CurrentParcel({ task, catalog, phone, scanSlot, onFocus, onPack }: Curr
     });
   };
 
-  const wrong = outcome?.kind === 'wrong' ? outcome : null;
+  const wrongOutcome = outcome?.kind === 'wrong' ? outcome : null;
+  // Noto'g'ri kod boshqa posilkalarda ham yo'q — tovar va yacheykasi qoldiqdan topiladi (FE-39 mezon 3).
+  const lookup = useSkuLookup(Boolean(wrongOutcome && !wrongOutcome.scanned));
+  const wrong = wrongOutcome && !wrongOutcome.scanned ? { ...wrongOutcome, scanned: stockLine(lookup.data, wrongOutcome.code) } : wrongOutcome;
   const ok = outcome?.kind === 'ok' ? outcome : null;
   const packButton = (
     <button type="button" className={`${styles.primary} ${phone ? styles.barPrimary : ''}`} data-size="large" disabled={!picked} aria-describedby={picked ? undefined : lockId} onClick={onPack}>
