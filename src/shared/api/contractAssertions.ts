@@ -38,6 +38,7 @@ import type {
   SelfEmployedDetailProposed,
 } from '../../features/selfEmployedReview/model/selfEmployedTypes';
 import type { LeadItem, LeadUpsellOffer } from '../../features/operator/model/operatorTypes';
+import type { OperatorBonusRow } from '../../features/financeBonus/model/bonusTypes';
 import type { PayoutCard, PayoutCardInfo, PayoutCardSession, SellerBalance, Withdrawal, WithdrawalPage } from '../../features/sellerFinance/model/sellerFinanceTypes';
 import type { AppNotification, NotificationsPage } from '../../features/notifications/model/notificationTypes';
 import type { GradeInput, ReturnInspection } from '../../features/returns/model/returnTypes';
@@ -336,6 +337,16 @@ type _CreateWholesalerBody = Check<ExpectNoDrift<ReturnType<typeof wholesalerBod
 type _SuspendWholesalerBody = Check<ExpectNoDrift<Extract<WholesalerPatch, { status: 'SUSPENDED' }>, Schemas['UpdateWholesalerDto']>>;
 
 /**
+ * Operator bonuslari (FE-44, qabul mezoni 3): hisobot qatoridagi upsell maydonlari `/operator/stats` dagi
+ * `OperatorStatsDto` bilan bir xil nom va tur — moliya ko'rgan summa operator ko'rgan summaga teng bo'lishi uchun.
+ */
+type BonusStatsKeys = 'upsellBonus' | 'upsellBonusCount' | 'upsellBonusCancelled';
+// prettier-ignore
+type _OperatorBonusStats = Check<ExpectNoDrift<Pick<OperatorBonusRow, BonusStatsKeys>, Schemas['OperatorStatsDto']>>;
+// prettier-ignore
+type _OperatorBonusStatsTypes = Check<ExpectAssignable<Pick<Schemas['OperatorStatsDto'], BonusStatsKeys>, Pick<OperatorBonusRow, BonusStatsKeys>>>;
+
+/**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
  * "ishlatilmagan" deb hisoblanmasligi uchun. Union emas, tuple: hammasi
  * `true` ga aylangani uchun union takrorlanuvchi bo'lib qolardi.
@@ -419,4 +430,6 @@ export type ContractGuarded = [
   _UpdateProductBody,
   _CreateWholesalerBody,
   _SuspendWholesalerBody,
+  _OperatorBonusStats,
+  _OperatorBonusStatsTypes,
 ];

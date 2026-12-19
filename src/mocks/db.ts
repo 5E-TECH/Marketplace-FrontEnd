@@ -16,6 +16,8 @@ import { resetMockFraud } from './handlers/fraud';
 import { resetMockAdminSellers } from './handlers/adminSellers';
 import { resetMockIntegrations } from './handlers/affiliateIntegrations';
 import { resetMockWithdrawals } from './handlers/financeWithdrawals';
+import { resetMockFinanceBonus } from './handlers/financeBonus';
+import { resetMockReceipts } from './handlers/financeReceipts';
 import { resetMockFraudSettings } from './handlers/fraudSettings';
 import { resetMockMetrics } from './handlers/metrics';
 import { resetMockModerationLists } from './handlers/moderationLists';
@@ -189,6 +191,8 @@ export function resetMockDb(): void {
   resetMockOperatorCalls();
   resetMockOrders();
   resetMockWithdrawals();
+  resetMockFinanceBonus();
+  resetMockReceipts();
   resetMockFraudSettings();
   resetMockSettings();
   resetMockPlatformSettings();
