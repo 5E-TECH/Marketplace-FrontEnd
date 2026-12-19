@@ -132,6 +132,7 @@ const moderation = () => import('../../pages/AdminModerationPage/AdminModeration
 const reports = () => import('../../pages/AdminReportsPage/AdminReportsPage');
 const categories = () => import('../../pages/AdminCategoriesPage/AdminCategoriesPage');
 const profile = () => import('../../pages/ProfilePage/ProfilePage');
+const integrations = () => import('../../pages/AdminIntegrationsPage/AdminIntegrationsPage');
 // Admin va nazoratchi «Lidlar» — bitta sahifa, rolga qarab (FE-26).
 const leads = () => import('../../pages/AdminLeadsPage/AdminLeadsPage');
 const lead = () => import('../../pages/AdminLeadPage/AdminLeadPage');
@@ -283,7 +284,13 @@ export const appRoutes: readonly AppRoute[] = [
   // «Yangi xodim» va xodim kartasi (FE-15, admin-foydalanuvchi-karta): ro'yxat yonida panel, telefonda ichki sahifa.
   { path: '/admin/users/new', load: users, roles: ADMIN_ROLES, label: 'adminNav.users', section: '/admin/users' },
   { path: '/admin/users/:userId', load: users, roles: ADMIN_ROLES, label: 'adminNav.users', section: '/admin/users' },
-  { path: '/admin/integrations', load: pending, roles: ADMIN_ROLES, label: 'nav.integrations', navIcon: <Plug />, navGroup: 'navGroup.system' },
+  // Integratsiyalar (FE-37): Elchi posilkalari va webhooklar, «Jurnal», «Tizim holati»; telefonda webhook tanasi va
+  // «So‘rov va javob» — alohida sahifa.
+  { path: '/admin/integrations', load: integrations, roles: ADMIN_ROLES, label: 'nav.integrations', navIcon: <Plug />, navGroup: 'navGroup.system' },
+  { path: '/admin/integrations/journal', load: integrations, roles: ADMIN_ROLES, label: 'nav.integrations', section: '/admin/integrations' },
+  { path: '/admin/integrations/system', load: integrations, roles: ADMIN_ROLES, label: 'nav.integrations', section: '/admin/integrations' },
+  { path: '/admin/integrations/webhooks/:eventId', load: integrations, roles: ADMIN_ROLES, label: 'nav.integrations', section: '/admin/integrations' },
+  { path: '/admin/integrations/journal/:deliveryId', load: integrations, roles: ADMIN_ROLES, label: 'nav.integrations', section: '/admin/integrations' },
   // Sozlamalar (FE-21: «Firibgarlik qoidalari» bo'limi, superadmin-sozlama-firibgarlik; admin — faqat o'qish).
   { path: '/admin/settings', load: settings, roles: ADMIN_ROLES, label: 'nav.settings', navIcon: <Settings />, navGroup: 'navGroup.system' },
   { path: '/admin/settings/:section', load: settings, roles: ADMIN_ROLES, label: 'nav.settings', section: '/admin/settings' },

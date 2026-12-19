@@ -61,6 +61,7 @@ import type { OperatorPhone, OperatorPhoneInput } from '../../features/staff/mod
 import type { wholesalerBody } from '../../features/wholesalers/lib/wholesalerRules';
 import type { createProductBody } from '../../features/adminProducts/api/adminProductsApi';
 import type { ProductBody } from '../../features/adminProducts/model/productForm';
+import type { ElchiRefreshResult, ElchiResendResult, GeoSyncResult } from '../../features/adminIntegrations/model/integrationTypes';
 
 type Schemas = components['schemas'];
 
@@ -321,6 +322,16 @@ type _ReviewDecisions = Check<ExpectAssignable<
   [Schemas['ReviewWholesalerDto']['decision'], Schemas['ReviewWholesalerChangeDto']['decision']]
 >>;
 
+// FE-37 (admin integratsiyalar): viloyatlarni sinxronlash va buyurtma posilkasi amallari — maydon va qiymat turlari.
+// prettier-ignore
+type _GeoSync = Check<ExpectNoDrift<GeoSyncResult, Schemas['GeoSyncResultDto']>>;
+// prettier-ignore
+type _ElchiRefresh = Check<ExpectNoDrift<ElchiRefreshResult, Schemas['ElchiRefreshDto']>>;
+// prettier-ignore
+type _ElchiRefreshValues = Check<ExpectAssignable<Schemas['ElchiRefreshDto'], ElchiRefreshResult>>;
+// prettier-ignore
+type _ElchiResend = Check<ExpectNoDrift<ElchiResendResult, Schemas['ElchiResendDto']>>;
+
 /**
  * FE-25 QA 12-16: so'rov tanalari backend DTO laridan oshmasin (`forbidNonWhitelisted` → 400, keyin qayta so'rov edi):
  * mahsulot yaratish/tahrir — `videos`, `expiryTracked` yo'q (`draft` — taklif §9, ega qarorini kutadi); optovik —
@@ -419,4 +430,8 @@ export type ContractGuarded = [
   _UpdateProductBody,
   _CreateWholesalerBody,
   _SuspendWholesalerBody,
+  _GeoSync,
+  _ElchiRefresh,
+  _ElchiRefreshValues,
+  _ElchiResend,
 ];
