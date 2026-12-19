@@ -59,6 +59,8 @@ export interface StockDefect {
   at: string;
   /** Omborchi izohi: «2 ta shishaning qopqog‘i singan». */
   comment: string | null;
+  /** Taklif (fe-41 §4): brak rasmlari (URL, omborchi saralashda olgan); server hali bermaydi — maydon yo'q. */
+  photos?: string[];
 }
 
 /** Brakni optovikka topshirish akti (OT-…): tayyor — vakil imzolagach brak qoldiqdan chiqadi. */

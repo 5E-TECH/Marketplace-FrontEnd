@@ -22,6 +22,8 @@ import { resetMockMetrics } from './handlers/metrics';
 import { resetMockModerationLists } from './handlers/moderationLists';
 import { resetMockPaymentFailures } from './handlers/wholesalerPayments';
 import { resetMockPayments } from './fixtures/wholesalerPayments';
+import { resetMockWholesalerOrders } from './fixtures/wholesalerOrders';
+import { resetMockClock } from './mockClock';
 import { resetMockOperator } from './handlers/operator';
 import { resetMockPlatformSettings } from './handlers/platformSettings';
 import { resetMockSupervisor } from './handlers/supervisor';
@@ -203,4 +205,6 @@ export function resetMockDb(): void {
   resetMockMetrics();
   resetMockPayments();
   resetMockPaymentFailures();
+  resetMockWholesalerOrders();
+  resetMockClock();
 }
