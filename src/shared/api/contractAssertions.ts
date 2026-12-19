@@ -139,6 +139,12 @@ type WithdrawalApprovalProposed = 'approvedByName' | 'approvedByRole';
  */
 type ReturnInspectionProposed = 'defectAct' | 'inspectedByName';
 
+/**
+ * FE-41 taklifi (docs/api-taklif/fe-41-optovik-buyurtmalar.md, §4): brak rasmlari — kelmasa oynada «rasmlarni server
+ * hali bermaydi».
+ */
+type StockDefectProposed = 'photos';
+
 // prettier-ignore
 type _Category  = Check<ExpectNoDrift<Category,       Schemas['CategoryTreeDto'], CategoryDerived>>;
 // prettier-ignore
@@ -260,7 +266,7 @@ type _StockHandover = Check<ExpectNoDrift<NonNullable<StockMovementPage['handove
 // prettier-ignore
 type _StockHandoverLast = Check<ExpectNoDrift<NonNullable<NonNullable<StockMovementPage['handover']>['last']>, Schemas['WholesalerHandoverLastDto']>>;
 // prettier-ignore
-type _StockDefect = Check<ExpectNoDrift<StockDefect, Schemas['WholesalerStockDefectDto']>>;
+type _StockDefect = Check<ExpectNoDrift<StockDefect, Schemas['WholesalerStockDefectDto'], StockDefectProposed>>;
 // prettier-ignore
 type _StockDefectAct = Check<ExpectNoDrift<NonNullable<StockDefect['act']>, Schemas['WholesalerStockActRefDto']>>;
 // prettier-ignore
