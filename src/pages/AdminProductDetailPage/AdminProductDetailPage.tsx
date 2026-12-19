@@ -27,6 +27,7 @@ import { LandingTab, ScriptTab } from './components/ContentTabs';
 import { CreativesTab } from './components/CreativesTab';
 import { MainTab } from './components/MainTab';
 import { OfferTab } from './components/OfferTab';
+import { ProductLevelCard } from './components/ProductLevelCard';
 import { StockTab } from './components/StockTab';
 import styles from './AdminProductDetailPage.module.css';
 
@@ -147,7 +148,12 @@ export default function AdminProductDetailPage() {
         onDirtyChange={setDirty}
       />
     ),
-    price: () => <section className={styles.priceCard} data-testid="price-tab"><PriceWorkbench product={product} phone={phone} allowChange /></section>,
+    price: () => (
+      <div className={styles.priceStack}>
+        <ProductLevelCard product={product} categoryName={categoryName} phone={phone} />
+        <section className={styles.priceCard} data-testid="price-tab"><PriceWorkbench product={product} phone={phone} allowChange /></section>
+      </div>
+    ),
     offer: () => <OfferTab product={product} stock={stock} onStop={() => setDialog('stop')} onResume={resume} />,
     creatives: () => <CreativesTab product={product} />,
     landing: () => <LandingTab product={product} onDirtyChange={setDirty} />,
