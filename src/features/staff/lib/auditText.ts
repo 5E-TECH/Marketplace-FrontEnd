@@ -40,7 +40,27 @@ const ACTION_KEYS: Record<string, TranslationKey> = {
   'call.recording.dispute': 'staff.audit.call.recording.dispute',
   'operator.state.update': 'staff.audit.operator.state.update',
   'operator.bonus.revoke-request': 'staff.audit.operator.bonus.revoke-request',
+  // FE-50 (taklif §5): masofadan ishlash ruxsati va telefondagi ish joyining yopilishi.
+  'user.remote_work.grant': 'arw.audit.grant',
+  'user.remote_work.revoke': 'arw.audit.revoke',
+  'user.remote_work.close': 'arw.audit.close',
 };
+
+/** «Masofadan ishlash» yozuvi izohi: «‘Suhbatdan keyin’; izoh yo‘q» yoki «L-1284 natijasi saqlangach». */
+function remoteWorkDetail(entry: AuditEntry, t: T): string {
+  const meta = entry.meta;
+  const mode = readText(meta, 'mode');
+  const lead = readText(meta, 'leadId');
+  if (entry.action === 'user.remote_work.revoke') {
+    const modeText = mode === 'NOW' || mode === 'AFTER_CALL' ? t(mode === 'NOW' ? 'arw.mode.quoted.NOW' : 'arw.mode.quoted.AFTER_CALL') : '';
+    return [modeText, readText(meta, 'comment') || t('arw.audit.noComment')].filter(Boolean).join('; ');
+  }
+  if (entry.action === 'user.remote_work.close') {
+    if (!lead) return t('arw.audit.closedIdle');
+    return t(mode === 'NOW' ? 'arw.audit.closedNow' : 'arw.audit.closedAfter', { lead: leadNumber(lead) });
+  }
+  return '';
+}
 
 const WORK_STATE_KEYS: Record<string, TranslationKey> = {
   ONLINE: 'staff.ops.state.ONLINE',
@@ -84,6 +104,6 @@ export function auditText(entry: AuditEntry, t: T): { title: string; detail: str
   const change = before && after ? `${before} → ${after}` : after || (entry.action === 'operator.phone.delete' ? before : '');
   return {
     title: who ? `${action} · ${who}` : action,
-    detail: [amount, change, reason].filter(Boolean).join(' · '),
+    detail: entry.action.startsWith('user.remote_work.') ? remoteWorkDetail(entry, t) : [amount, change, reason].filter(Boolean).join(' · '),
   };
 }

@@ -1,12 +1,13 @@
 import { Dropdown } from 'antd';
 import { CalendarClock, ChevronDown, ChevronUp, CircleAlert, CodeXml, Ellipsis, Lock, PackageX, RotateCcw, ShoppingCart, Timer } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { clock, dayLabel, mmss, outcomeLabel, rejectLabel, sourceMark, statusLabel, sum } from '../../features/operator/lib/leadFormat';
 import { CALLBACK_GRACE_MINUTES, isNoAnswer, leadKind, scriptSteps } from '../../features/operator/lib/leadRules';
 import { isMultiItem } from '../../features/operator/lib/orderLines';
 import { useNow } from '../../shared/lib/useNow';
 import { useCurrentUserQuery } from '../../features/auth/api/useCurrentUserQuery';
 import { isCallLive } from '../../features/operator/lib/callRules';
+import { lastFourMasked } from '../../features/operator/lib/remoteWork';
 import { shortPersonName } from '../../shared/lib/personName';
 import { formatAudioTime } from '../../shared/ui/AudioPlayer/audioTime';
 import type { LeadAddressChange, LeadAttempt, LeadCard, LeadHistoryEntry } from '../../features/operator/model/operatorTypes';
@@ -32,6 +33,8 @@ function withValues(text: string, address: string | null) {
   return text.split(new RegExp(`(${parts.join('|')})`)).map((part, index) => (index % 2 ? <strong key={index} className={/so[‘']m$/.test(part) ? styles.amount : styles.scriptValue}>{part}</strong> : part));
 }
 
+const preventCopy = (event: SyntheticEvent) => event.preventDefault();
+
 interface LeadCardViewProps {
   card: LeadCard;
   onProductInfo: () => void;
@@ -43,6 +46,11 @@ interface LeadCardViewProps {
   call?: LeadCallModel | null;
   /** Softfon aloqasi uzildi (16-kadr) — joriy urinish «suhbat davom etmoqda». */
   lost?: boolean;
+  /**
+   * FE-50 (operator-masofaviy): telefon va planshetda mijoz raqami — faqat oxirgi 4 raqam, belgilab nusxalanmaydi.
+   * Kompyuterda (DZ-03) raqam umuman ko'rsatilmaydi — o'zgarmaydi.
+   */
+  remote?: boolean;
 }
 
 /**
@@ -51,7 +59,7 @@ interface LeadCardViewProps {
  * rejimi bilan, suhbat skripti, oldingi lidlar, urinishlar va tarix (manzil tuzatishi — eski va yangi qiymat,
  * FE-09 TC5). S1/S3 varianti operatorga ko'rsatilmaydi (ko'r sinov).
  */
-export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = false }: LeadCardViewProps) {
+export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = false, remote = false }: LeadCardViewProps) {
   const { t } = useTranslation();
   const me = useCurrentUserQuery().data;
   // «Qo'ng'iroq yozuvi» oynasi (operator-lid-kartasi 17); suhbat paytida yozuv ijro etilmaydi.
@@ -178,7 +186,29 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = 
 
       <dl className={styles.facts}>
         <dt>{t('opw.phone')}</dt>
-        <dd><span className={styles.hidden}><Lock size={16} aria-hidden /><span>{t('opw.phoneHidden')}</span></span></dd>
+        {remote ? (
+          <dd data-testid="lead-phone-masked">
+            <span className={styles.hidden}>
+              <Lock size={16} aria-hidden />
+              <span>
+                {/* Nusxa olinmaydi: belgilash o'chiq, nusxa/kesish/sudrash va kontekst menyusi to'xtatiladi. */}
+                <strong
+                  className={styles.maskedPhone}
+                  data-testid="lead-phone-digits"
+                  onCopy={preventCopy}
+                  onCut={preventCopy}
+                  onDragStart={preventCopy}
+                  onContextMenu={preventCopy}
+                >
+                  {lastFourMasked(card.phoneMasked)}
+                </strong>
+                {' · '}{t('orw.phoneHiddenNoCopy')}
+              </span>
+            </span>
+          </dd>
+        ) : (
+          <dd><span className={styles.hidden}><Lock size={16} aria-hidden /><span>{t('opw.phoneHidden')}</span></span></dd>
+        )}
         {card.address ? (
           <>
             <dt>{t('opw.address')}</dt>

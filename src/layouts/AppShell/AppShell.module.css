@@ -445,6 +445,9 @@
   border-bottom: 1px solid var(--color-border);
 }
 
+/* FE-50: planshetda ruxsatsiz operator — qator bo'sh, ko'rsatilmaydi. */
+.subBar:empty { display: none; }
+
 .pageStatus {
   display: inline-flex;
   align-items: center;

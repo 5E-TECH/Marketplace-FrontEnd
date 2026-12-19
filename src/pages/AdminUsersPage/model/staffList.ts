@@ -10,12 +10,15 @@ export const parseUsersTab = (value: string | null): UsersTab => ((USER_TABS as 
 export type StatusFilter = '' | 'ACTIVE' | 'NEVER_LOGGED_IN' | 'BLOCKED';
 export type LoginFilter = '' | 'password' | 'passwordCode';
 export type SortOrder = 'name' | 'lastLoginDesc' | 'lastLoginAsc';
+/** «Ish joyi» (FE-50, DZ-11): faqat operatorlar — kompyuterda yoki masofadan ruxsati bor. */
+export type PlaceFilter = '' | 'desktop' | 'remote';
 
 export interface StaffFilters {
   search: string;
   role: StaffRole | '';
   status: StatusFilter;
   login: LoginFilter;
+  place: PlaceFilter;
 }
 
 export const STATUS_FILTERS: readonly Exclude<StatusFilter, ''>[] = ['ACTIVE', 'NEVER_LOGGED_IN', 'BLOCKED'];
@@ -24,16 +27,18 @@ export function parseFilters(params: URLSearchParams): StaffFilters {
   const role = params.get('role');
   const status = params.get('status');
   const login = params.get('login');
+  const place = params.get('place');
   return {
     search: params.get('q') ?? '',
     role: isStaffRole(role) ? role : '',
     status: (STATUS_FILTERS as readonly string[]).includes(status ?? '') ? status as StatusFilter : '',
     login: login === 'password' || login === 'passwordCode' ? login : '',
+    place: place === 'desktop' || place === 'remote' ? place : '',
   };
 }
 
 export const parseSort = (value: string | null): SortOrder => (value === 'lastLoginDesc' || value === 'lastLoginAsc' ? value : 'name');
-export const hasFilters = (filters: StaffFilters) => Boolean(filters.search.trim() || filters.role || filters.status || filters.login);
+export const hasFilters = (filters: StaffFilters) => Boolean(filters.search.trim() || filters.role || filters.status || filters.login || filters.place);
 
 const digits = (value: string) => value.replace(/\D/g, '');
 
@@ -47,10 +52,20 @@ function matchesSearch(user: UserAccount, search: string): boolean {
     || (queryDigits.length >= 3 && digits(user.phone).includes(queryDigits));
 }
 
+/** «Ish joyi» filtri: ruxsat «Suhbatdan keyin o‘chadi» bo'lsa ham hali masofadan ishlaydi. */
+export const worksRemotely = (user: UserAccount) => user.role === 'OPERATOR_LEAD' && Boolean(user.remoteWork?.allowed);
+
+function matchesPlace(user: UserAccount, place: PlaceFilter): boolean {
+  if (!place) return true;
+  if (user.role !== 'OPERATOR_LEAD') return false;
+  return place === 'remote' ? worksRemotely(user) : !worksRemotely(user);
+}
+
 export function matchesStaff(user: UserAccount, filters: StaffFilters): boolean {
   if (!matchesSearch(user, filters.search)) return false;
   // Roli noma'lum xodim faqat «Rol: Barchasi» va «Kirish: Barchasi» da (uning roli yo'q).
-  if (user.role === null) return !filters.role && !filters.login && (!filters.status || filters.status === 'ACTIVE');
+  if (user.role === null) return !filters.role && !filters.login && !filters.place && (!filters.status || filters.status === 'ACTIVE');
+  if (!matchesPlace(user, filters.place)) return false;
   if (filters.role && user.role !== filters.role) return false;
   if (filters.login && roleInfo(user.role).login !== filters.login) return false;
   if (filters.status) {

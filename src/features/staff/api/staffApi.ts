@@ -5,6 +5,7 @@ import { withOptionalBody, withOptionalParams } from '../../../shared/api/option
 import { REQUEST_TIMEOUT } from '../../../shared/api/requestOptions';
 import { asRecord, readItems, readNumber, readPagination, readText, type UnknownRecord } from '../../../shared/api/responseFields';
 import { isUserRole, type ImpersonationGrant } from '../../auth/model/authTypes';
+import { parseRemoteActivity, parseRemoteWork, type RemoteRevokeMode } from '../../operator/lib/remoteWork';
 import { userCode } from '../model/staffRules';
 import type {
   AccountsPageParams,
@@ -96,6 +97,10 @@ export function parseUserAccount(value: unknown): UserAccount {
       const kind = readText(item, 'kind').toUpperCase();
       const since = date(item.since);
       return (kind === 'WARNING' || kind === 'HOLD') && since ? { kind, since } : null;
+    }),
+    remoteWork: optional(row, 'remoteWork', (raw) => {
+      const remote = parseRemoteWork(raw);
+      return remote ? { ...remote, activity: parseRemoteActivity(asRecord(raw).activity) } : null;
     }),
   };
 }
@@ -208,6 +213,17 @@ export async function changeUserRole({ id, role, teamId }: { id: string; role: s
     { role, teamId: role === 'OPERATOR_LEAD' && teamId ? teamId : undefined },
     ['teamId'],
   );
+}
+
+/**
+ * Taklif (FE-50 §2): masofadan ishlash ruxsati — `PATCH /admin/users/{id}/remote-work` (ADMIN, SUPERADMIN). Berish —
+ * `{allowed: true}`; o'chirish — `{allowed: false, mode, comment?}`: «Suhbatdan keyin» yoki «Hozir». Javob — yangi
+ * `AdminUserDto` (kartadagi bo'lim darhol yangilanadi). Backendda hozircha yo'q (404).
+ */
+export async function setRemoteWork(input: { id: string; allowed: true } | { id: string; allowed: false; mode: RemoteRevokeMode; comment: string }): Promise<UserAccount> {
+  const body = input.allowed ? { allowed: true } : { allowed: false, mode: input.mode, ...(input.comment.trim() ? { comment: input.comment.trim() } : {}) };
+  const { data } = await httpClient.patch<unknown>(`/admin/users/${encodeURIComponent(input.id)}/remote-work`, body, { timeout: REQUEST_TIMEOUT.action });
+  return parseUserAccount(unwrapApiData(data));
 }
 
 /** Bloklash: backend tanani o'qimaydi — `reason` taklif (audit va kartadagi «Sabab»). */
