@@ -1,0 +1,72 @@
+/*
+ * Buyurtma oynasi (optovik-buyurtmalar.holatlar 2.1/2.2 — o'ng panel 560, komponentlar-E R8) va telefondagi sahifasi
+ * (3.1): sarlavha, holat tarixi zanjiri, pul yozuvlari, izoh va «To'lovlar va aktlar» havolasi.
+ */
+.root :global(.ant-drawer-mask) { background: rgba(16, 23, 51, 0.45); }
+.root :global(.ant-drawer-header) { display: none; }
+.root :global(.ant-drawer-body) { padding: 0; }
+.root :global(.ant-drawer-section), .root :global(.ant-drawer-content) { border-left: 1px solid var(--color-border); }
+
+.panel { display: flex; flex-direction: column; min-height: 100%; }
+.head { display: flex; align-items: flex-start; gap: 8px; padding: 18px 20px 14px; border-bottom: 1px solid var(--color-border); }
+.headText { flex: 1 1 auto; min-width: 0; }
+.headText h3 { margin: 0; font-size: 18px; font-weight: 700; line-height: 26px; font-variant-numeric: tabular-nums; }
+.headText > p { margin: 2px 0 8px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.close { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.close > svg { width: 18px; height: 18px; }
+.close:hover { background: var(--color-sunken); }
+.close:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+.body { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px 20px 20px; }
+.title { margin: 0; font-size: 14px; font-weight: 700; line-height: 20px; }
+.chain { margin: 0; padding: 0; list-style: none; }
+.chain > li { position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 4px 0 10px; }
+.chain > li:last-child { padding-bottom: 0; }
+.line { position: absolute; top: 22px; bottom: -6px; left: 7px; width: 2px; background: var(--color-border-strong); }
+.line[data-done] { background: var(--color-nav); }
+.dotWrap { padding-top: 2px; }
+.dot { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; box-sizing: border-box; border-radius: 999px; background: var(--color-surface); box-shadow: inset 0 0 0 2px var(--color-border-strong); color: var(--color-white); }
+.dot > svg { width: 10px; height: 10px; stroke-width: 3; }
+.chain > li[data-state='done'] .dot { background: var(--color-nav); box-shadow: none; }
+.chain > li[data-state='current'] .dot { box-shadow: inset 0 0 0 4px var(--color-nav); }
+.chain > li[data-state='current'][data-tone='warning'] .dot { box-shadow: inset 0 0 0 4px var(--color-warning); }
+.step { display: flex; flex: 1 1 auto; justify-content: space-between; gap: 12px; min-width: 0; }
+.step > span:first-child { color: var(--color-text); font-size: 14px; font-weight: 500; line-height: 20px; }
+.step > span:last-child { color: var(--color-text-secondary); font-size: 13px; line-height: 20px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.chain > li[data-state='todo'] .step > span:first-child { color: var(--color-text-secondary); }
+.chain > li[data-state='current'] .step > span:first-child { font-weight: 700; }
+.divider { height: 1px; margin: 4px 0; background: var(--color-border); }
+
+.entries { margin: 0; padding: 0; list-style: none; }
+.entries > li { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 10px 0; }
+.entries > li + li { border-top: 1px solid var(--color-border); }
+.entryMain { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.entryAmount { font-size: 15px; font-weight: 700; line-height: 22px; font-variant-numeric: tabular-nums; }
+.entryAmount[data-tone='danger'] { color: var(--color-danger); }
+.entryMain > span:last-child { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.entryAside { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: 4px; }
+.entryAside > span:last-child { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.muted { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+.info { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+.info > svg { display: block; flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.link { display: inline-flex; align-self: flex-start; align-items: center; gap: 4px; color: var(--color-action); font-size: 13px; font-weight: 600; line-height: 18px; text-decoration: none; white-space: nowrap; }
+.link > svg { width: 16px; height: 16px; }
+.link:hover { text-decoration: underline; }
+.loading { display: flex; align-items: center; gap: 8px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.spinner { display: block; flex: none; width: 14px; height: 14px; box-sizing: border-box; border: 2px solid var(--color-border-strong); border-top-color: var(--color-nav); border-radius: 999px; animation: order-spin 0.9s linear infinite; }
+@keyframes order-spin { to { transform: rotate(360deg); } }
+.banner { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; box-sizing: border-box; border-radius: 12px; background: var(--color-info-soft); }
+.banner > svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--color-info); }
+.banner p { margin: 0; font-size: 13px; line-height: 19px; }
+.banner p:first-child { color: var(--color-info); font-weight: 700; }
+
+/* Telefon sahifasi (3.1): sarlavha karkasda, badge va matn — kartada. */
+.page { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.pageCard { display: flex; flex-direction: column; min-width: 0; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.pageCard > .body { padding: 16px; }
+.pageHead { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.pageHead > p { margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 20px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation: none; }
+}
