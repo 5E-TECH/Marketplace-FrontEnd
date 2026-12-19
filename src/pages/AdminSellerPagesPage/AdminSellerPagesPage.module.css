@@ -1,0 +1,16 @@
+/* «Sahifalar» (admin-sahifalar №153 chizilmagan): «Sotuvchilar» ro'yxati naqshi — 4 holat kartasi, filtrlar, jadval. */
+.counts { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+.counts > * { grid-column: auto !important; }
+.missing { display: flex; align-items: flex-start; gap: 12px; padding: 16px; border-radius: 12px; background: var(--color-sunken); }
+.missing > svg { flex: 0 0 20px; width: 20px; height: 20px; margin-top: 1px; color: var(--color-text-secondary); }
+.missing strong { font-size: 14px; line-height: 20px; }
+.missing p { margin: 2px 0 0; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+.sheetList { display: flex; flex-direction: column; }
+.sheetItem { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0; padding: 0 4px; border: 0; border-bottom: 1px solid var(--color-border); background: transparent; color: var(--color-text); font-family: inherit; font-size: 15px; line-height: 22px; font-weight: 600; text-align: left; cursor: pointer; }
+.sheetItem:last-child { border-bottom: 0; }
+.sheetItem > svg { width: 20px; height: 20px; color: var(--color-text-secondary); }
+.sheetItem:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+@media (max-width: 767.98px) {
+  .counts { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}

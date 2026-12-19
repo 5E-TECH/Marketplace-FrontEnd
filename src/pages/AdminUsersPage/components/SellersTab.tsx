@@ -22,6 +22,8 @@ import styles from './StaffTab.module.css';
 
 const PAGE_SIZE = 10;
 const SELLERS_PATH = '/admin/sellers';
+/** Sotuvchi kartasi (FE-35, admin-sotuvchi-karta). */
+const sellerCardPath = (id: string) => `${SELLERS_PATH}/${encodeURIComponent(id)}`;
 const STATUSES: readonly SellerStatus[] = ['ACTIVE', 'WARNING', 'HOLD', 'BLOCKED'];
 const parseStatus = (value: string | null): SellerStatus | '' => ((STATUSES as readonly string[]).includes(value ?? '') ? value as SellerStatus : '');
 
@@ -138,7 +140,7 @@ export function SellersTab({ viewer, phone, onDialog, onImpersonate }: SellersTa
                 const line = STATUS_VIEW[value].line;
                 return (
                   <li key={user.id} className={styles.cardItem}>
-                    <Link to={SELLERS_PATH} className={styles.cardLink} aria-label={t('staff.sellers.cardAria', { name })}>
+                    <Link to={sellerCardPath(user.id)} className={styles.cardLink} aria-label={t('staff.sellers.cardAria', { name })}>
                       <Avatar name={user.name || user.phone} size={36} />
                       <span className={styles.cardBody}>
                         <span className={styles.cardTop}>
@@ -198,13 +200,13 @@ export function SellersTab({ viewer, phone, onDialog, onImpersonate }: SellersTa
                     <td className={styles.numeric}>{user.lastLoginAt ? lastLoginText(user.lastLoginAt, t) : '—'}</td>
                     <td className={styles.endCol}>
                       <span className={styles.rowEnd}>
-                        <Link to={SELLERS_PATH} className={styles.groupLink}>{t('staff.sellers.card')}<ChevronRight aria-hidden /></Link>
+                        <Link to={sellerCardPath(user.id)} className={styles.groupLink}>{t('staff.sellers.card')}<ChevronRight aria-hidden /></Link>
                         <AccountRowMenu
                           label={t('staff.rowActions', { name })}
                           cardLabel={t('staff.sellers.card')}
                           canImpersonate={superadmin && !blocked}
                           block={blocked ? 'unblock' : 'block'}
-                          onAction={(action) => (action === 'card' ? void navigate(SELLERS_PATH) : onAction(user, action))}
+                          onAction={(action) => (action === 'card' ? void navigate(sellerCardPath(user.id)) : onAction(user, action))}
                         />
                       </span>
                     </td>

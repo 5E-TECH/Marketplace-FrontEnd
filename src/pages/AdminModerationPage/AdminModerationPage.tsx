@@ -22,6 +22,8 @@ import { ProductAudit } from '../../features/adminProducts/ui/ProductAudit';
 import { ProductSubmission } from '../../features/adminProducts/ui/ProductSubmission';
 import { useCurrentUserQuery } from '../../features/auth/api/useCurrentUserQuery';
 import { useAdminCategoryNames } from '../../features/categories/api/categoryQueries';
+import { useModerationLists } from '../../features/moderationRules/api/useModerationLists';
+import { bannedMatches, moderationChecklist } from '../../features/moderationRules/lib/moderationRules';
 import { getApiErrorCode, getApiErrorMessage } from '../../shared/api/apiError';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { countText } from '../../shared/lib/countText';
@@ -70,6 +72,7 @@ export default function AdminModerationPage() {
   const product: AdminProductListItem | AdminProduct | undefined = queued ?? direct.data;
 
   const categoryNames = useAdminCategoryNames();
+  const lists = useModerationLists();
   const creatives = useCreativesQuery(product?.id);
   const pricing = useProductPricingQuery(product?.id);
   const approve = useApproveProductMutation();
@@ -199,7 +202,10 @@ export default function AdminModerationPage() {
     </section>
   );
 
-  const progress = product ? decisionProgress(product, decision) : null;
+  // «Tekshiruv» bandlari ro'yxatlardan (FE-45): toifa taqiqlangan bo'lsa band qizil va tasdiqlash yopiq (TC4).
+  const bannedHits = useMemo(() => (product ? bannedMatches(product.categoryId, lists.banned, lists.parents) : []), [product, lists]);
+  const checklist = useMemo(() => (product ? moderationChecklist(product, { adRules: lists.adRules, bannedHits }, t) : []), [product, lists.adRules, bannedHits, t]);
+  const progress = product ? decisionProgress(checklist, decision) : null;
   const decided = Boolean(product && product.status !== 'PENDING_REVIEW');
   const locked = conflict || decided;
   const readiness = product
@@ -278,6 +284,9 @@ export default function AdminModerationPage() {
             conflict={locked}
             onReloadQueue={reloadQueue}
             phone={phone}
+            checklist={checklist}
+            bannedHits={bannedHits}
+            categoryName={(product.categoryId && categoryNames.get(product.categoryId)) || null}
           />
         </section>
       </div>

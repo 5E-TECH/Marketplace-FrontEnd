@@ -40,6 +40,12 @@ const ACTION_KEYS: Record<string, TranslationKey> = {
   'call.recording.dispute': 'staff.audit.call.recording.dispute',
   'operator.state.update': 'staff.audit.operator.state.update',
   'operator.bonus.revoke-request': 'staff.audit.operator.bonus.revoke-request',
+  // FE-35: sotuvchi kartasidagi qarorlar (taklif fe-35).
+  'seller.fee.hold': 'sel.auditAction.feeHold',
+  'seller.fee.release': 'sel.auditAction.feeRelease',
+  'stream.pause': 'sel.auditAction.streamPause',
+  'stream.resume': 'sel.auditAction.streamResume',
+  'seller.api-key.revoke': 'sel.auditAction.keyRevoke',
   // FE-50 (taklif §5): masofadan ishlash ruxsati va telefondagi ish joyining yopilishi.
   'user.remote_work.grant': 'arw.audit.grant',
   'user.remote_work.revoke': 'arw.audit.revoke',
