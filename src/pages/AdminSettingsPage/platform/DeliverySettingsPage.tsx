@@ -12,7 +12,7 @@ import {
   useSettingsMutation,
 } from '../../../features/platformSettings/api/platformSettingsQueries';
 import { checkVisible, splitTariffs, tariffFor, tariffHistory, type VisibleError } from '../../../features/platformSettings/lib/deliveryRules';
-import { DELIVERY_SPECS, MODE_BY_CODE, MODE_CODE, MODE_LABEL, TARIFF_SPECS, type SettingSpec } from '../../../features/platformSettings/lib/settingsCatalog';
+import { DELIVERY_SPECS, MODE_BY_CODE, MODE_CODE, TARIFF_SPECS, type SettingSpec } from '../../../features/platformSettings/lib/settingsCatalog';
 import type { ScheduledGroup, SettingHistoryEntry } from '../../../features/platformSettings/lib/settingsHistory';
 import type { ElchiTariffRow, PolicyPreviewItem, PolicyUpdate } from '../../../features/platformSettings/model/platformSettingsTypes';
 import { useShellLayout } from '../../../layouts/AppShell/useShellLayout';
@@ -34,6 +34,7 @@ import { LoadError, LoadingRow } from './SettingsParts';
 import { groupInput, useValueText } from './settingsText';
 import { usePlatformSettings, type PlatformSettings } from './usePlatformSettings';
 import styles from './Delivery.module.css';
+import { useModeText } from './useModeText';
 
 /**
  * «Yetkazish ko‘rinishi» (admin-yetkazish, umumiy-ozgarishlar-tarixi; FE-14): global sukut — rejim va mijoz
@@ -142,13 +143,8 @@ export function DeliverySettingsPage() {
 
 // ── Global sukut ──
 
-function useModeText() {
-  const { t } = useTranslation();
-  return (mode: DeliveryMode) => t(MODE_LABEL[mode]);
-}
-
 /** Ko'rinadigan va yashirilgan qism tasmasi: «ko‘rinadi 30 000 · tovar narxida 10 000 = Elchi tarifi 40 000». */
-function SplitBar({ label, visible, hidden, hiddenLabel }: { label: string; visible: number; hidden: number; hiddenLabel: string }) {
+export function SplitBar({ label, visible, hidden, hiddenLabel }: { label: string; visible: number; hidden: number; hiddenLabel: string }) {
   const { t } = useTranslation();
   const total = visible + hidden;
   return (

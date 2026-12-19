@@ -53,11 +53,16 @@ import { operatorProfileTranslations } from './operatorProfileTranslations';
 import { callsPagesTranslations } from './callsPagesTranslations';
 import { fraudTranslations } from './fraudTranslations';
 import { feeHoldTranslations } from './feeHoldTranslations';
+import { adminSellersTranslations } from './adminSellersTranslations';
+import { moderationListsTranslations } from './moderationListsTranslations';
+import { blacklistTranslations } from './blacklistTranslations';
+import { sellerRulesTranslations } from './sellerRulesTranslations';
 import { operatorPhoneTranslations } from './operatorPhoneTranslations';
 import { fraudSettingsTranslations } from './fraudSettingsTranslations';
 import { sellerQualityTranslations } from './sellerQualityTranslations';
 import { integrationTranslations } from './integrationTranslations';
 import { platformSettingsTranslations } from './platformSettingsTranslations';
+import { priceLevelsTranslations } from './priceLevelsTranslations';
 import { sellerFinanceTranslations } from './sellerFinanceTranslations';
 import { dashboardTranslations } from './dashboardTranslations';
 import { wholesalerPaymentsTranslations } from './wholesalerPaymentsTranslations';
@@ -142,11 +147,16 @@ export const translations = {
     ...callsPagesTranslations.uz,
     ...fraudTranslations.uz,
     ...feeHoldTranslations.uz,
+    ...adminSellersTranslations.uz,
+    ...moderationListsTranslations.uz,
+    ...blacklistTranslations.uz,
+    ...sellerRulesTranslations.uz,
     ...operatorPhoneTranslations.uz,
     ...fraudSettingsTranslations.uz,
     ...sellerQualityTranslations.uz,
     ...integrationTranslations.uz,
     ...platformSettingsTranslations.uz,
+    ...priceLevelsTranslations.uz,
     ...sellerFinanceTranslations.uz,
     ...dashboardTranslations.uz,
     ...wholesalerPaymentsTranslations.uz,
@@ -230,11 +240,16 @@ export const translations = {
     ...callsPagesTranslations.ru,
     ...fraudTranslations.ru,
     ...feeHoldTranslations.ru,
+    ...adminSellersTranslations.ru,
+    ...moderationListsTranslations.ru,
+    ...blacklistTranslations.ru,
+    ...sellerRulesTranslations.ru,
     ...operatorPhoneTranslations.ru,
     ...fraudSettingsTranslations.ru,
     ...sellerQualityTranslations.ru,
     ...integrationTranslations.ru,
     ...platformSettingsTranslations.ru,
+    ...priceLevelsTranslations.ru,
     ...sellerFinanceTranslations.ru,
     ...dashboardTranslations.ru,
     ...wholesalerPaymentsTranslations.ru,
@@ -318,11 +333,16 @@ export const translations = {
     ...callsPagesTranslations.en,
     ...fraudTranslations.en,
     ...feeHoldTranslations.en,
+    ...adminSellersTranslations.en,
+    ...moderationListsTranslations.en,
+    ...blacklistTranslations.en,
+    ...sellerRulesTranslations.en,
     ...operatorPhoneTranslations.en,
     ...fraudSettingsTranslations.en,
     ...sellerQualityTranslations.en,
     ...integrationTranslations.en,
     ...platformSettingsTranslations.en,
+    ...priceLevelsTranslations.en,
     ...sellerFinanceTranslations.en,
     ...dashboardTranslations.en,
     ...wholesalerPaymentsTranslations.en,

@@ -36,7 +36,7 @@ export function RowMenu({ product, onAction }: { product: AdminProductListItem; 
           domEvent.stopPropagation();
           if (key === 'open') void navigate(productHref(product));
           if (key === 'offer') void navigate(`${productHref(product)}?tab=offer`);
-          if (key === 'pages') void navigate(`/admin/sellers?product=${encodeURIComponent(product.id)}`);
+          if (key === 'pages') void navigate(`/admin/sellers/pages?mahsulot=${encodeURIComponent(product.id)}`);
           if (key === 'asSeller' || key === 'stop' || key === 'resume') onAction(key, product);
         },
       }}

@@ -13,3 +13,8 @@
 
 .then { display: flex; align-items: flex-start; gap: 6px; font-size: 13px; font-weight: 600; line-height: 18px; }
 .then > svg { display: block; flex: 0 0 14px; width: 14px; height: 14px; margin-top: 2px; }
+
+/* To'liq sahifaga havola (FE-45). */
+.all { display: inline-flex; align-items: center; gap: 2px; margin-top: 12px; color: var(--color-action); font-size: 14px; line-height: 20px; font-weight: 600; text-decoration: none; }
+.all > svg { width: 16px; height: 16px; }
+.all:hover { text-decoration: underline; }

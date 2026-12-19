@@ -10,6 +10,7 @@ import PlaceholderPage from '../PlaceholderPage/PlaceholderPage';
 import { FraudSection, type SettingsLayout } from './components/FraudSection';
 import { SectionAbout, SectionPicker, SettingsNav, type LastChangeInfo } from './components/SettingsNav';
 import { DeliverySettingsPage } from './platform/DeliverySettingsPage';
+import { PriceLevelsPage } from './platform/priceLevels/PriceLevelsPage';
 import { PriceSection } from './platform/PriceSection';
 import { RulesSection } from './platform/RulesSection';
 import { usePlatformSettings } from './platform/usePlatformSettings';
@@ -34,6 +35,7 @@ export default function AdminSettingsPage() {
   if (!found) return <Navigate to="/admin/settings" replace />;
   const current = found.section.slug;
   if (current === 'delivery') return <DeliverySettingsPage />;
+  if (current === 'price-levels') return <PriceLevelsPage />;
   if (current === 'price' || RULES.has(current)) return <PlatformSettingsPage group={found.group} section={found.section} />;
   return <OtherSettingsPage group={found.group} section={found.section} />;
 }

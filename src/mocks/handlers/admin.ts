@@ -3,8 +3,9 @@ import type { CreativeType, ModerationSummary, OfferContent, ProductListTab } fr
 import { creativesOf } from '../catalog';
 import { db } from '../db';
 import { categorySlug, SLUG_PATTERN } from '../../features/categories/lib/categorySlug';
-import { categoryTree, GLOBAL_POLICY, MOCK_SHOP, mockApprovalCurrent, mockDelivery, mockMarketCheck, mockPricing, type MockAdminProduct, type MockCategory } from '../fixtures/adminProducts';
+import { categoryTree, MOCK_SHOP, mockApprovalCurrent, mockDelivery, mockMarketCheck, mockPricing, type MockAdminProduct, type MockCategory } from '../fixtures/adminProducts';
 import { MOCK_PRODUCT_SALES } from '../fixtures/wholesalerFinance';
+import { layerOf } from '../policyLayers';
 import { API, fail, ok, pageOf } from '../utils';
 import { currentMockUser } from './auth';
 import { inboundProductRecords, warehouseStockRows } from './warehouse';
@@ -95,8 +96,6 @@ function uniqueProductSlug(name: string, ignoredId?: string): string {
   for (let suffix = 2; db.adminProducts.some((item) => item.slug === slug && item.id !== ignoredId); suffix += 1) slug = `${base}-${suffix}`;
   return slug;
 }
-/** Kategoriya narx qatlami (null — globaldan). */
-const layerOf = (product: MockAdminProduct) => db.categoryPolicies[product.categoryId ?? ''] ?? {};
 
 /** BE-27 `pricesPending`: CPA, bloklanmagan, ko'rib chiqilmoqda yoki faol va narx tasdig'i joriy emas. */
 const inPriceQueue = (product: MockAdminProduct) => product.cpaEnabled && !product.isBlocked
@@ -109,7 +108,8 @@ function productResponse(product: MockAdminProduct, list = false) {
   const dto: Partial<MockAdminProduct> = { ...product };
   INTERNAL_KEYS.forEach((key) => delete dto[key]);
   if (!list) return { ...dto, results: product.results };
-  const pricing = mockPricing(product);
+  const layer = layerOf(product);
+  const pricing = mockPricing(product, {}, layer);
   return {
     ...dto,
     stock: product.stock,
@@ -118,7 +118,7 @@ function productResponse(product: MockAdminProduct, list = false) {
     sales: MOCK_PRODUCT_SALES[product.id] ?? null,
     listPrice: {
       customer: product.approvedPrice ?? pricing.calculation.recommended, recommended: product.approvedPrice === null,
-      delivery: mockDelivery(product).visibleCenter, deliveryMode: product.deliveryMode,
+      delivery: mockDelivery(product, layer).visibleCenter, deliveryMode: product.deliveryMode,
     },
   };
 }
@@ -175,8 +175,6 @@ function applyFlags(category: MockCategory, body: CategoryBody) {
   if (body.expiryTracked !== undefined) category.expiryTracked = body.expiryTracked;
 }
 
-const layerUpdatedAt = (id: string) => db.policyAudit.find((entry) => entry.entityId === id && entry.meta.scope === 'CATEGORY')?.createdAt ?? null;
-
 export const adminHandlers = [
   http.get(`${API}/admin/categories`, ({ request, cookies }) => {
     const { denied } = guard(request, cookies);
@@ -228,31 +226,6 @@ export const adminHandlers = [
     return ok({ id: params.id, deleted: true });
   }),
 
-  // Narx sozlamasi (BE-09): kategoriya — qatlam (null — globaldan). Global sozlama va Elchi tariflari — FE-14
-  // `platformSettings` handlerida (o'zgaradi, rejalashtiriladi). O'zgartirish — SUPERADMIN.
-  http.get(`${API}/admin/pricing/policy/categories/:id`, ({ request, cookies, params }) => {
-    const { denied } = guard(request, cookies);
-    if (denied) return denied;
-    const layer = db.categoryPolicies[String(params.id)] ?? {};
-    const values = Object.fromEntries(Object.keys(GLOBAL_POLICY).map((key) => [key, (layer as Record<string, unknown>)[key] ?? null]));
-    const updatedAt = layerUpdatedAt(String(params.id));
-    return ok({ scope: 'CATEGORY', scopeId: String(params.id), ...values, updatedBy: updatedAt ? '7' : null, updatedAt });
-  }),
-  http.put(`${API}/admin/pricing/policy/categories/:id`, async ({ request, cookies, params }) => {
-    const user = currentMockUser(request, cookies);
-    if (!user) return fail(401, 'UNAUTHENTICATED', 'Sessiya tugagan');
-    if (user.role !== 'SUPERADMIN') return fail(403, 'FORBIDDEN', 'Narx sozlamasini faqat superadmin o‘zgartiradi');
-    const body = (await request.json().catch(() => ({}))) as Partial<typeof GLOBAL_POLICY>;
-    const id = String(params.id);
-    const before = { ...db.categoryPolicies[id] };
-    db.categoryPolicies[id] = { ...before, ...body };
-    const after = { ...db.categoryPolicies[id] };
-    db.policyAudit.unshift({
-      id: `A-P-${id}-${db.policyAudit.length + 1}`, createdAt: new Date().toISOString(), actorId: user.id, actorName: user.name, action: 'pricing.policy.update',
-      entityType: 'PricePolicy', entityId: id, meta: { scope: 'CATEGORY', before, after },
-    });
-    return ok({ scope: 'CATEGORY', scopeId: id, ...after });
-  }),
   http.get(`${API}/admin/moderation/summary`, ({ request, cookies }) => {
     const { denied } = guard(request, cookies);
     return denied ?? ok(summary());
@@ -637,27 +610,6 @@ export const adminHandlers = [
     return ok({ ...check, source, checkedAt: product.marketCheckedAt }, 201);
   }),
 
-  // TZ 2.4, NRX-8 (BE-09): mahsulot darajasida yetkazish rejimi; null — yuqori qatlamdan.
-  http.put(`${API}/admin/products/:id/price-policy`, async ({ request, cookies, params }) => {
-    const { denied, actor } = guard(request, cookies);
-    if (denied) return denied;
-    const product = findProduct(params.id);
-    if (!product) return fail(404, 'NOT_FOUND', 'Mahsulot topilmadi');
-    const body = (await request.json().catch(() => ({}))) as { deliveryMode?: unknown };
-    const mode = body.deliveryMode;
-    if (mode !== null && mode !== 'SEPARATE' && mode !== 'PARTIAL' && mode !== 'FREE') return fail(400, 'VALIDATION_ERROR', 'deliveryMode noto‘g‘ri');
-    const before = product.deliveryModeSource === 'PRODUCT' ? product.deliveryMode : null;
-    if (mode === null) {
-      product.deliveryModeSource = 'GLOBAL';
-      product.deliveryMode = (layerOf(product).deliveryMode as MockAdminProduct['deliveryMode'] | undefined) ?? GLOBAL_POLICY.deliveryMode ?? 'PARTIAL';
-    } else {
-      product.deliveryMode = mode;
-      product.deliveryModeSource = 'PRODUCT';
-    }
-    audit(product.id, 'pricing.policy.update', actor, { scope: 'PRODUCT', before: { deliveryMode: before }, after: { deliveryMode: mode } });
-    return ok({ scope: 'PRODUCT', scopeId: product.id, deliveryMode: mode, visibleCenter: null, visibleAddress: null, updatedBy: 'U-0007', updatedAt: new Date().toISOString() });
-  }),
-
   http.get(`${API}/admin/offer-content/:productId`, ({ request, cookies, params }) => {
     const { denied } = guard(request, cookies);
     if (denied) return denied;
@@ -774,7 +726,9 @@ export const adminHandlers = [
     const actorId = url.searchParams.get('actorId');
     const action = url.searchParams.get('action');
     // Narx sozlamasi tarixi: backend `action` filtri bilan (kategoriya ekranda ajratiladi).
-    if (action === 'pricing.policy.update') return ok(pageOf(db.policyAudit, url, 20));
+    if (action === 'pricing.policy.update') {
+      return ok(pageOf(db.policyAudit.filter((entry) => entry.action === action && (!entityType || entry.entityType === entityType) && (!entityId || entry.entityId === entityId)), url, 20));
+    }
     // Foydalanuvchi yozuvlari (FE-15, BE-27): rol, blok, tiklash; xodim kartasida — `actorId` (oxirgi amallari).
     // Qo'ng'iroq yozuvi tarixi (admin-yozuvlar): `entityType=Call&entityId=` — tinglash, yuklab olish, nizo.
     // Firibgarlik chegaralari (taklif fe-46 §5): `entityType=FraudSetting` — `fraud.setting.update` / `.cancel`.

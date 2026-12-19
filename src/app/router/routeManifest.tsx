@@ -147,6 +147,8 @@ export const appRoutes: readonly AppRoute[] = [
   // ── Sotuvchi (karkas-E 2.1) ────────────────────────────────────────────────
   { path: '/affiliate', load: () => import('../../pages/AffiliateHomePage/AffiliateHomePage'), roles: ['AFFILIATE'], label: 'nav.home', navIcon: <House /> },
   { path: '/affiliate/offers', load: () => import('../../pages/AffiliateOffersPage/AffiliateOffersPage'), roles: ['AFFILIATE'], label: 'nav.offers', navIcon: <Tag /> },
+  // Reklama qoidalari (FE-45, sotuvchi-reklama-qoidalari) — `:productId` dan oldin.
+  { path: '/affiliate/offers/rules', load: () => import('../../pages/AffiliateRulesPage/AffiliateRulesPage'), roles: ['AFFILIATE'], label: 'sr.title', section: '/affiliate/offers' },
   { path: '/affiliate/offers/:productId', load: () => import('../../pages/AffiliateOfferPage/AffiliateOfferPage'), roles: ['AFFILIATE'], label: 'nav.offers', section: '/affiliate/offers' },
   { path: '/affiliate/pages', load: () => import('../../pages/AffiliatePagesPage/AffiliatePagesPage'), roles: ['AFFILIATE'], label: 'nav.myPages', navIcon: <Link /> },
   { path: '/affiliate/pages/:id', load: () => import('../../pages/AffiliatePageSettingsPage/AffiliatePageSettingsPage'), roles: ['AFFILIATE'], label: 'settings.title', section: '/affiliate/pages' },
@@ -234,7 +236,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/admin/reports/:tab', load: reports, roles: ADMIN_ROLES, label: 'staff.menuItem.reports', section: '/admin/reports' },
   { path: '/admin/moderation', load: moderation, roles: ADMIN_ROLES, label: 'nav.moderation', navIcon: <ListChecks />, navGroup: 'navGroup.work' },
   // Telefonda navbatdagi mahsulot alohida sahifa (admin-moderatsiya.mobil); «Taqiqlangan tovarlar» — admin-taqiqlangan.
-  { path: '/admin/moderation/banned', load: pending, roles: ADMIN_ROLES, label: 'moderation.banned', section: '/admin/moderation' },
+  // Taqiqlangan tovarlar va reklama qoidalari (FE-45, admin-taqiqlangan).
+  { path: '/admin/moderation/banned', load: () => import('../../pages/AdminBannedPage/AdminBannedPage'), roles: ADMIN_ROLES, label: 'moderation.banned', section: '/admin/moderation' },
   { path: '/admin/moderation/:productId', load: moderation, roles: ADMIN_ROLES, label: 'nav.moderation', section: '/admin/moderation' },
   { path: '/admin/leads', load: leads, roles: ADMIN_ROLES, label: 'nav.leads', navIcon: <Inbox />, navGroup: 'navGroup.work' },
   // Lid kartasi — FE-26 (admin-lid-karta).
@@ -252,11 +255,13 @@ export const appRoutes: readonly AppRoute[] = [
   // Telefonda kategoriya tafsiloti — alohida sahifa («Orqaga»; admin-kategoriyalar holatlar Ph1).
   { path: '/admin/categories/:categoryId', load: categories, roles: ADMIN_ROLES, label: 'adminNav.categories', section: '/admin/categories' },
   { path: '/admin/inventory', load: () => import('../../pages/AdminInventoryPage/AdminInventoryPage'), roles: ADMIN_ROLES, label: 'nav.stock', navIcon: <Warehouse />, navGroup: 'navGroup.catalog' },
-  { path: '/admin/sellers', load: pending, roles: ADMIN_ROLES, label: 'adminNav.sellerList', navIcon: <Store />, navGroup: 'navGroup.partners' },
+  // «Sotuvchilar» (FE-35, admin-sotuvchilar), sotuvchi kartasi (admin-sotuvchi-karta) va «Sahifalar» (admin-sahifalar).
+  { path: '/admin/sellers', load: () => import('../../pages/AdminSellersPage/AdminSellersPage'), roles: ADMIN_ROLES, label: 'adminNav.sellerList', navIcon: <Store />, navGroup: 'navGroup.partners' },
   // «Sotuvchilar» yorliqlari: «JShShIR tekshiruvi» (FE-20, admin-jshshir) — admin ko'radi, moliya qaror qiladi; «Sahifalar» — o'z kartasi bilan.
   { path: '/admin/sellers/self-employed', load: selfEmployed, roles: ['ADMIN', 'SUPERADMIN', 'FINANCE'], label: 'jsh.title', section: '/admin/sellers' },
   { path: '/admin/sellers/self-employed/:applicationId', load: selfEmployed, roles: ['ADMIN', 'SUPERADMIN', 'FINANCE'], label: 'jsh.title', section: '/admin/sellers' },
-  { path: '/admin/sellers/pages', load: pending, roles: ADMIN_ROLES, label: 'jsh.tab.pages', section: '/admin/sellers' },
+  { path: '/admin/sellers/pages', load: () => import('../../pages/AdminSellerPagesPage/AdminSellerPagesPage'), roles: ADMIN_ROLES, label: 'jsh.tab.pages', section: '/admin/sellers' },
+  { path: '/admin/sellers/:sellerId', load: () => import('../../pages/AdminSellerPage/AdminSellerPage'), roles: ADMIN_ROLES, label: 'sel.card.title', section: '/admin/sellers' },
   // «Optoviklar»: yorliqlar — «Optoviklar» (FE-25, sukut), «Postavkalar» (FE-16, admin-postavka), «Yangi arizalar» (M2); postavka tafsiloti — ichki sahifa.
   { path: '/admin/wholesalers', load: () => import('../../pages/AdminWholesalersPage/AdminWholesalersPage'), roles: ADMIN_ROLES, label: 'nav.wholesalers', navIcon: <Building2 />, navGroup: 'navGroup.partners' },
   // Yangi optovik va optovik kartasi (FE-25, admin-optovik-karta).
@@ -267,6 +272,8 @@ export const appRoutes: readonly AppRoute[] = [
   // Firibgarlik markazi (FE-21, admin-firibgarlik): hodisalar, dalil, qaror, choralar tarixi; telefonda hodisa — ichki sahifa.
   { path: '/admin/fraud', load: fraud, roles: ADMIN_ROLES, label: 'staff.menuItem.fraud', navIcon: <ShieldAlert />, navGroup: 'navGroup.control' },
   { path: '/admin/fraud/incidents/:incidentId', load: fraud, roles: ADMIN_ROLES, label: 'staff.menuItem.fraud', section: '/admin/fraud' },
+  // Qora ro'yxat (FE-45; №175 chizilmagan — firibgarlik taxtalari naqshida).
+  { path: '/admin/fraud/blacklist', load: () => import('../../pages/AdminBlacklistPage/AdminBlacklistPage'), roles: ADMIN_ROLES, label: 'staff.menuItem.fraud', section: '/admin/fraud' },
   // Ushlab turilgan haqlar (FE-21, admin-ushlangan-haqlar); telefonda tafsilot — ichki sahifa.
   { path: '/admin/fraud/fees', load: feeHolds, roles: ADMIN_ROLES, label: 'staff.menuItem.fraud', section: '/admin/fraud' },
   { path: '/admin/fraud/fees/:leadId', load: feeHolds, roles: ADMIN_ROLES, label: 'staff.menuItem.fraud', section: '/admin/fraud' },

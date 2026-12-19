@@ -1,9 +1,9 @@
 import type { TranslationKey } from '../../shared/i18n/translations';
 
 /**
- * Sozlamalar bo'limlari (P-SA1 karkasi, «Bo‘limlar»): 4 guruh, 15 bo'lim. `external` — dizaynda alohida sahifa
- * (↗). Qurilganlari: `price`, `money`, `delivery`, `lead-rules`, `call-hours` (FE-14), `fraud` (FE-21); qolgani —
- * o'ng ustunda «Bo‘lim tayyorlanmoqda».
+ * Sozlamalar bo'limlari (P-SA1 karkasi, «Bo‘limlar»): 4 guruh, 16 bo'lim. `external` — dizaynda alohida sahifa
+ * (↗). Qurilganlari: `price`, `money`, `delivery`, `lead-rules`, `call-hours` (FE-14), `fraud` (FE-21), `price-levels`
+ * (FE-48: kategoriya va mahsulot darajasi); qolgani — o'ng ustunda «Bo‘lim tayyorlanmoqda».
  */
 export interface SettingsSection {
   slug: string;
@@ -26,6 +26,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
       { slug: 'price', name: 'fs.s.price', desc: 'fs.s.priceDesc' },
       { slug: 'money', name: 'fs.s.money', desc: 'fs.s.moneyDesc' },
       { slug: 'delivery', name: 'fs.s.delivery', desc: 'fs.s.deliveryDesc', external: true },
+      { slug: 'price-levels', name: 'plv.section', desc: 'plv.sectionDesc', external: true },
     ],
   },
   {

@@ -74,6 +74,9 @@ export function resetMockSettings(): void {
   mockClock = null;
 }
 
+/** Eslab qolingan e2e soati (`null` — haqiqiy soat): daraja qatlamlari (FE-48) ham shu vaqtda kuchga kiradi. */
+export const currentMockClock = (): number | null => mockClock;
+
 /** Sozlama handleri `mockNow` cookie dagi vaqtni eslab qoladi — boshqa handlerlar (operator, narx) ham shu soatda. */
 export function noteMockClock(now: number | null): void {
   mockClock = now;

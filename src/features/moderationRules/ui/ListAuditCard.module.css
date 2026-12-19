@@ -1,0 +1,47 @@
+/*
+ * «Audit — ro‘yxat o‘zgarishlari» (admin-taqiqlangan; qora ro‘yxatda ham): oq karta, chegarali jadval (min 640),
+ * telefonda — qatorlar ro'yxati.
+ */
+.card { min-width: 0; padding: 20px 20px 24px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.card h3 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.card h3 span { color: var(--color-text-secondary); font-weight: 500; }
+.sub { margin: 2px 0 0; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
+
+.wrap { margin-top: 12px; overflow-x: auto; border: 1px solid var(--color-border); border-radius: 12px; }
+.table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 14px; line-height: 21px; }
+
+.table th {
+  height: 44px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-sunken);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.table td { height: 52px; padding: 8px 12px; box-sizing: border-box; border-bottom: 1px solid var(--color-border); vertical-align: middle; }
+.table tr:last-child td { border-bottom: 0; }
+.table th:first-child, .table td:first-child { padding-left: 16px; }
+.table th:last-child, .table td:last-child { padding-right: 16px; }
+.when { width: 150px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.who { width: 140px; white-space: nowrap; font-weight: 600; }
+.why { width: 260px; overflow-wrap: anywhere; }
+
+.list { display: flex; flex-direction: column; margin: 12px 0 0; padding: 0; list-style: none; }
+.list li { display: flex; flex-direction: column; gap: 2px; padding: 12px 0; border-bottom: 1px solid var(--color-border); font-size: 14px; line-height: 21px; }
+.list li:last-child { border-bottom: 0; padding-bottom: 0; }
+.list .metaRow { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.list .metaRow strong { font-weight: 600; }
+.list .meta { flex: none; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.list .reason { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+
+.state { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 12px 0 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.retry { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 10px; background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }
+.retry > svg { width: 16px; height: 16px; }

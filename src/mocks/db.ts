@@ -9,13 +9,16 @@ import { mockInbound } from './fixtures/inbound';
 import { FIRST_STREAM_URL, mockApiKeys, mockCapiDeliveries, mockPostbacks, mockStreamSecrets, secondSellerStreams } from './fixtures/integrations';
 import { mockNotifications } from './fixtures/notifications';
 import { mockOffers } from './fixtures/offers';
+import type { MockLayerChange, MockProductLayer } from './policyLayers';
 import { resetRegisteredMockAccounts } from './fixtures/users';
 import { resetMockNotifications } from './handlers/common';
 import { resetMockFraud } from './handlers/fraud';
+import { resetMockAdminSellers } from './handlers/adminSellers';
 import { resetMockIntegrations } from './handlers/affiliateIntegrations';
 import { resetMockWithdrawals } from './handlers/financeWithdrawals';
 import { resetMockFraudSettings } from './handlers/fraudSettings';
 import { resetMockMetrics } from './handlers/metrics';
+import { resetMockModerationLists } from './handlers/moderationLists';
 import { resetMockPaymentFailures } from './handlers/wholesalerPayments';
 import { resetMockPayments } from './fixtures/wholesalerPayments';
 import { resetMockOperator } from './handlers/operator';
@@ -133,6 +136,10 @@ function createMockDb() {
     categories: mockCategories(),
     categoryPolicies: mockCategoryPolicies(),
     policyAudit: mockPolicyAudit(),
+    // FE-48: mahsulot darajasidagi ko'rinadigan summalar, rejalashtirilgan daraja o'zgarishlari (taklif), kim/qachon.
+    productPolicies: {} as Record<string, MockProductLayer>,
+    layerSchedule: [] as MockLayerChange[],
+    layerMeta: {} as Record<string, { updatedBy: string; updatedAt: string }>,
     streams: streams(),
     // FE-28: ikkinchi sotuvchining (U-0010) sahifalari, postback / CAPI jurnali, sir va token, lid API kalitlari.
     otherStreams: secondSellerStreams(),
@@ -186,6 +193,8 @@ export function resetMockDb(): void {
   resetMockSettings();
   resetMockPlatformSettings();
   resetMockFraud();
+  resetMockAdminSellers();
+  resetMockModerationLists();
   resetMockIntegrations();
   resetMockSellerFinance();
   resetMockNotifications(Date.now());

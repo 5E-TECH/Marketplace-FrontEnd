@@ -163,7 +163,10 @@ export function RulesCard() {
   return (
     <section className={styles.asideCard} data-rules aria-labelledby="offer-rules-h" data-area="rules">
       <div className={styles.rulesHead}>
-        <h2 id="offer-rules-h">{t('adRules.title')}</h2>
+        <div className={styles.rulesTitle}>
+          <h2 id="offer-rules-h">{t('adRules.title')}</h2>
+          <Link to="/affiliate/offers/rules" className={styles.allLink}>{t('offer.all')}<ChevronRight aria-hidden /></Link>
+        </div>
         <span>{t('adRules.intro')}</span>
       </div>
       <AdRulesList />
