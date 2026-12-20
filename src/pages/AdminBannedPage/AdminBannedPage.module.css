@@ -67,6 +67,9 @@
 .icon[data-danger] { color: var(--color-danger); }
 .icon:hover:not(:disabled) { background: var(--color-sunken); }
 .icon:disabled { opacity: 0.4; cursor: not-allowed; }
+/* Tizim bandi: o'chirish o'rnida qulf (tugma emas). */
+.icon[role='img'] { cursor: default; color: var(--color-text-secondary); }
+.icon[role='img']:hover { background: transparent; }
 
 /* ── Karta ── */
 .card { min-width: 0; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); container: list-card / inline-size; }

@@ -218,6 +218,11 @@ const STATUS_TITLE: Record<LeadStatus, TranslationKey> = {
   NO_CONTACT: 'alk.h.noContact',
 };
 
+/** Backend `markBlacklisted` izohi: «Qora ro‘yxat: bu raqam N marta rad etgan (…)». */
+const BLACKLIST_NOTE = /^Qora ro‘yxat: bu raqam (\d+) marta rad etgan/;
+/** Admin qo'lda chiqargani (`field: 'blacklist_release'`): «… (N marta rad etgan): sabab». */
+const BLACKLIST_RELEASE_NOTE = /^Qora ro‘yxatdan qo‘lda chiqarildi \((\d+) marta rad etgan\):\s*(.*)$/s;
+
 /** Holat o'zgarishlari: kim va qachon; ochiq lidda — keyingi kutilayotgan qadam (uzuq doira). */
 export function HistorySection({ lead, phone, now }: { lead: AdminLeadCard; phone: boolean; now: number }) {
   const { t } = useTranslation();
@@ -234,6 +239,14 @@ export function HistorySection({ lead, phone, now }: { lead: AdminLeadCard; phon
     } else if (/o‘tkazildi/.test(note)) {
       title = t('alk.h.transferred');
       sub = `${entry.actor} · ${note.replace(/^.*?:\s*/, '')}`;
+    } else if (BLACKLIST_RELEASE_NOTE.test(note)) {
+      const [, count = '0', reason = ''] = note.match(BLACKLIST_RELEASE_NOTE) ?? [];
+      title = t('alk.h.blacklistRelease');
+      sub = `${entry.actor} · ${t('alk.h.blacklistReleaseSub', { count, reason })}`;
+    } else if (BLACKLIST_NOTE.test(note)) {
+      // Backend qabul belgisi (`field: 'blacklist'`): ichki izohlarsiz, tarjima bilan.
+      title = t('alk.h.blacklist');
+      sub = `${entry.actor} · ${t('alk.h.blacklistSub', { count: note.match(BLACKLIST_NOTE)?.[1] ?? '2' })}`;
     } else if (/bo‘shatildi/.test(note)) {
       title = t('alk.h.released');
       sub = `${entry.actor} · «${note.replace(/^.*?:\s*/, '')}»`;

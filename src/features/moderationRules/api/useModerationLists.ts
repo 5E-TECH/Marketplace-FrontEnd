@@ -1,9 +1,8 @@
 import { useMemo } from 'react';
 import { useAdminCategoriesQuery } from '../../categories/api/categoryQueries';
 import type { Category } from '../../categories/model/categoryTypes';
-import { BUILT_IN_AD_RULES } from '../lib/moderationRules';
-import type { AdRule, BannedGoods } from '../model/moderationRulesTypes';
-import { useAdRulesQuery, useBannedGoodsQuery } from './moderationRulesQueries';
+import type { CheckItem } from '../model/moderationRulesTypes';
+import { useCheckItemsQuery } from './moderationRulesQueries';
 
 export interface CategoryOption {
   id: string;
@@ -28,17 +27,20 @@ export function useCategoryTree() {
   }, [data]);
 }
 
+const EMPTY: readonly CheckItem[] = [];
+
 /**
- * Moderatsiyadagi «Tekshiruv» bandlari uchun ro'yxatlar: reklama qoidalari (server bermasa yoki xato bo'lsa — asosiy
- * qoidalar) va taqiqlangan tovarlar (server bermasa — bo'sh, band moderator qo'lida).
+ * Moderatsiyadagi «Tekshiruv» uchun server bandlari (`GET /admin/moderation/checklist`). `ready: false` — yuklanmoqda,
+ * xato yoki eski backend: tasdiqlash yopiq (backend `checklist` ID larisiz tasdiqlamaydi).
  */
-export function useModerationLists(): { adRules: readonly AdRule[]; banned: readonly BannedGoods[]; parents: ReadonlyMap<string, string | null> } {
-  const adRules = useAdRulesQuery();
-  const banned = useBannedGoodsQuery();
-  const { parents } = useCategoryTree();
-  return useMemo(() => ({
-    adRules: adRules.data?.items.length ? adRules.data.items : BUILT_IN_AD_RULES,
-    banned: banned.data?.items ?? [],
-    parents,
-  }), [adRules.data, banned.data, parents]);
+export function useModerationChecks(): { checks: readonly CheckItem[]; ready: boolean; loading: boolean; failed: boolean; retrying: boolean; retry: () => void } {
+  const query = useCheckItemsQuery();
+  return {
+    checks: query.data?.items ?? EMPTY,
+    ready: Boolean(query.data?.available),
+    loading: query.isPending,
+    failed: (query.isError && !query.data) || query.data?.available === false,
+    retrying: query.isFetching,
+    retry: () => void query.refetch(),
+  };
 }

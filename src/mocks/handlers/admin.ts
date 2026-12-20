@@ -8,6 +8,7 @@ import { MOCK_PRODUCT_SALES } from '../fixtures/wholesalerFinance';
 import { layerOf } from '../policyLayers';
 import { API, fail, ok, pageOf } from '../utils';
 import { currentMockUser } from './auth';
+import { mockApproveBodyError, mockBannedMark, mockChecklistError } from './moderationLists';
 import { inboundProductRecords, warehouseStockRows } from './warehouse';
 
 /**
@@ -105,8 +106,10 @@ const inPriceQueue = (product: MockAdminProduct) => product.cpaEnabled && !produ
 const INTERNAL_KEYS = ['deliveryMode', 'deliveryModeSource', 'marketSource', 'marketCheckedAt', 'priceQueuedAt', 'fixedMaxSalePrice', 'stock', 'results', 'hasVideo'] as const;
 
 function productResponse(product: MockAdminProduct, list = false) {
-  const dto: Partial<MockAdminProduct> = { ...product };
+  const dto: Partial<MockAdminProduct> & { banned?: ReturnType<typeof mockBannedMark> } = { ...product };
   INTERNAL_KEYS.forEach((key) => delete dto[key]);
+  // BE-64 (TC4): toifa (yoki ota toifa) taqiqlangan ro'yxatda — belgi.
+  dto.banned = mockBannedMark(product.categoryId);
   if (!list) return { ...dto, results: product.results };
   const layer = layerOf(product);
   const pricing = mockPricing(product, {}, layer);
@@ -284,10 +287,14 @@ export const adminHandlers = [
     return product ? ok(productResponse(product)) : fail(404, 'NOT_FOUND', 'Mahsulot topilmadi');
   }),
 
-  // BE-07 `adminApprove`: holat, majburiy maydonlar va optovik shartnomasi tekshiriladi.
-  http.post(`${API}/admin/products/:id/approve`, ({ request, cookies, params }) => {
+  // BE-07 `adminApprove`: holat, majburiy maydonlar va optovik shartnomasi tekshiriladi; BE-64 — tekshiruv ro'yxati (`checklist`).
+  http.post(`${API}/admin/products/:id/approve`, async ({ request, cookies, params }) => {
     const { denied, actor } = guard(request, cookies);
     if (denied) return denied;
+    const raw: unknown = await request.json().catch(() => ({}));
+    const body = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+    const invalid = mockApproveBodyError(body);
+    if (invalid) return invalid;
     const product = findProduct(params.id);
     if (!product) return fail(404, 'NOT_FOUND', 'Mahsulot topilmadi');
     if (product.status === 'ACTIVE') return fail(409, 'CONFLICT', 'Mahsulot allaqachon tasdiqlangan');
@@ -302,6 +309,9 @@ export const adminHandlers = [
     }
     const wholesaler = db.inbound.wholesalers.find((item) => item.id === product.shopId);
     if (product.cpaEnabled && wholesaler && !wholesaler.tin) return fail(409, 'CONFLICT', 'Optovik STIR i kiritilmagan — CPA mahsulotini tasdiqlab bo‘lmaydi (fiskal chek)');
+    // BE-64: boshqa shartlardan keyin — mahsulotga taalluqli hamma faol band belgilangan bo'lishi kerak.
+    const unchecked = mockChecklistError(product, body.checklist as string[]);
+    if (unchecked) return unchecked;
     const from = product.status;
     product.status = 'ACTIVE';
     product.moderationNote = null;

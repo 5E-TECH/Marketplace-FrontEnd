@@ -100,9 +100,17 @@ export async function getAdminProduct(id: string, signal?: AbortSignal): Promise
   return readProduct(data);
 }
 
-/** OPT-2, ADM-1: tasdiq — mahsulot «Faol». Shartnomasiz optovik, og'irliksiz mahsulot — 409/400. */
-export async function approveProduct(id: string): Promise<AdminProduct> {
-  const { data } = await httpClient.post<unknown>(`/admin/products/${encodeURIComponent(id)}/approve`);
+/** `POST /admin/products/{id}/approve` tanasi (`ApproveProductDto`): belgilangan tekshiruv bandlari ID lari (BE-64). */
+export interface ApproveProductBody {
+  checklist: string[];
+}
+
+/**
+ * OPT-2, ADM-1: tasdiq — mahsulot «Faol». Shartnomasiz optovik, og'irliksiz mahsulot — 409/400. BE-64: mahsulotga
+ * taalluqli hamma faol tekshiruv bandi (`ALL`, BAD mahsulotda `BAD` ham) belgilanmasa — 400 (`details[].itemId`).
+ */
+export async function approveProduct({ id, checklist }: { id: string; checklist: readonly string[] }): Promise<AdminProduct> {
+  const { data } = await httpClient.post<unknown>(`/admin/products/${encodeURIComponent(id)}/approve`, { checklist: [...checklist] } satisfies ApproveProductBody);
   return readProduct(data);
 }
 
