@@ -321,10 +321,16 @@ export function buildVersionRows(input: {
   return rows;
 }
 
-/** Rejalashtirilgan (kuchga kirishi kelajakda) eng yaqin versiya. */
+/**
+ * Rejalashtirilgan (kuchga kirishi kelajakda) eng yaqin versiya.
+ * Bir vaqtga bir nechta e'lon bo'lsa — eng so'nggi e'lon qilingani (u avvalgisini almashtiradi);
+ * qatorlar boshlanish, keyin e'lon vaqti bo'yicha kamayish tartibida, shuning uchun shu vaqtdagi birinchisi olinadi.
+ */
 export function scheduledRow(rows: readonly VersionRow[]): VersionRow | null {
   const scheduled = rows.filter((row) => row.status === 'SCHEDULED');
-  return scheduled.length ? scheduled[scheduled.length - 1] : null;
+  if (!scheduled.length) return null;
+  const nearest = time(scheduled[scheduled.length - 1].from);
+  return scheduled.find((row) => time(row.from) === nearest) ?? null;
 }
 
 /** Serverda bor versiyalar (qoralama raqami shular bilan solishtiriladi). */

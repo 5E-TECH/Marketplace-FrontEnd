@@ -160,6 +160,21 @@ describe('versiyalar jadvali (backend: joriy hujjat + audit)', () => {
     expect(scheduledRow(rows)?.version).toBe('1.2');
   });
 
+  it('bir vaqtga ikki rejalashtirilgan e’lon: yuqorida eng so‘nggi e’lon qilingani (1.4), eng yaqin sana ustun', () => {
+    const rows = buildVersionRows({
+      current: offer('1.3', '2026-12-20T04:00:00.000Z'),
+      entries: [
+        entry('1.5', '2026-12-20T07:00:00.000Z', '2026-12-28T04:00:00.000Z'),
+        entry('1.4', '2026-12-20T06:00:00.000Z', '2026-12-25T04:00:00.000Z'),
+        entry('1.3', '2026-12-20T04:00:00.000Z'),
+        entry('1.2', '2026-12-19T05:00:00.000Z', '2026-12-25T04:00:00.000Z'),
+      ],
+      versions: null,
+      now: NOW,
+    });
+    expect(scheduledRow(rows)?.version).toBe('1.4');
+  });
+
   it('eskirgan versiya: «gacha» — keyingisi kuchga kirgan vaqt; auditdagi fromVersion ustun', () => {
     const rows = buildVersionRows({
       current: offer('1.2', '2026-12-19T04:00:00.000Z'),
