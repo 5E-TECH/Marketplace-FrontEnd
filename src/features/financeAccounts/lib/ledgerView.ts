@@ -1,23 +1,21 @@
 import { formatMoneyNbsp } from '../../../shared/ui/MoneyText/formatMoney';
-import type { AwaitingDay } from '../../financeReconciliation/model/reconciliationTypes';
-import type {
-  AccountType,
-  AgeBucket,
-  BalanceCheck,
-  EntryState,
-  EntryView,
-  LedgerEntry,
-  TrailEntry,
+import {
+  ACCOUNT_TYPES,
+  OWNER_TYPES,
+  type AccountRef,
+  type AccountType,
+  type BalanceCheck,
+  type EntryState,
+  type EntryView,
+  type LedgerEntry,
+  type TrailEntry,
 } from '../model/accountTypes';
 
 /**
- * Hisoblar ko'rinishi (FE-42) — sof funksiyalar. Backend qoidasi (BE-22, finance-service): yozuv HOLD → AVAILABLE;
- * qaytarishda asl yozuv REVERSED bo'ladi va yoniga teskari (−) ko'zgu yozuv qo'shiladi (u ham REVERSED). Keshdagi
- * balans asl yozuv qaysi ustunda turgan bo'lsa, o'sha ustundan ayiriladi — shuning uchun ekranda:
- *  - asl yozuv teskari qilinishidan oldingi holati bilan (`stateBeforeReversal`) ko'rinadi («Mavjud»da qoladi);
- *  - ko'zgu yozuv «Teskari yozildi», summasi o'sha ustunga kiradi.
- * Natija: «Ushlab turilgan» = Σ HOLD ustunidagi yozuvlar, «Mavjud» = Σ AVAILABLE ustunidagi yozuvlar — keshdagi
- * balans bilan bir xil (MOL-1), umumiy qoldiq = hamma yozuvlar yig'indisi (juftlar 0 beradi).
+ * Hisoblar ko'rinishi (FE-42) — sof funksiyalar. Backend qoidasi (BE-22/BE-62, finance-service): yozuv HOLD →
+ * AVAILABLE; qaytarishda asl yozuv REVERSED bo'ladi va yoniga teskari (−) ko'zgu yozuv qo'shiladi (u ham REVERSED).
+ * Kesh: «Ushlab turilgan» = Σ HOLD yozuvlar, «Mavjud» = Σ AVAILABLE yozuvlar, Σ REVERSED (asl + ko'zgu) = 0 —
+ * backend buni har so'rovda tekshiradi (`verification`, MOL-1).
  */
 
 export const MINUS = '−';
@@ -32,83 +30,61 @@ export function signedMoney(value: number): string {
   return value > 0 ? `+${formatMoneyNbsp(value)}` : money(value);
 }
 
-type EntryLike = Pick<LedgerEntry, 'state' | 'stateBeforeReversal' | 'reversesEntryId'>;
+/** Teskari qilingan asl yozuvning oldingi holati: `availableAt` bor — «Mavjud» edi, yo'q — «Ushlab turilgan». */
+export function stateBefore(entry: Pick<LedgerEntry, 'availableAt'>): 'HOLD' | 'AVAILABLE' {
+  return entry.availableAt ? 'AVAILABLE' : 'HOLD';
+}
 
-/** Ekrandagi holat: ko'zgu — «Teskari yozildi»; teskari qilingan asl yozuv — oldingi holati. */
-export function entryView(entry: EntryLike): EntryView {
-  if (entry.reversesEntryId) return 'REVERSED';
-  if (entry.state === 'REVERSED') return entry.stateBeforeReversal ?? 'HOLD';
+/** Hisob manzili kaliti (URL `?hisob=`): «AFFILIATE:42», tizim hisobi — «ELCHI:-». */
+export function refKey(ref: AccountRef): string {
+  return `${ref.type}:${ref.ownerId ?? '-'}`;
+}
+
+/** `?hisob=` qiymatini o'qish: tur noto'g'ri yoki ega ID si tur bilan mos emas — `null` (backend shu holatda 400). */
+export function parseRefKey(value: string | null | undefined): AccountRef | null {
+  if (!value) return null;
+  const [type, owner = '-'] = value.split(':');
+  if (!ACCOUNT_TYPES.includes(type as AccountType)) return null;
+  const scoped = OWNER_TYPES.includes(type as AccountType);
+  if (scoped) return isOwnerId(owner) ? { type: type as AccountType, ownerId: owner } : null;
+  return owner === '-' ? { type: type as AccountType, ownerId: null } : null;
+}
+
+/**
+ * Ega ID si: backend `^\d{1,19}$` (`ownerId` boshqasi — 400). Mock foydalanuvchilarining «U-0103» ko'rinishidagi ID lari
+ * ham qabul qilinadi (namuna bazasi shunday ID beradi).
+ */
+export function isOwnerId(value: string | null | undefined): value is string {
+  return typeof value === 'string' && (/^\d{1,19}$/.test(value) || /^U-\d{4}$/.test(value));
+}
+
+/** Hisob ro'yxatlaridagi ko'rinish: backend holati (asl va ko'zgu teskari yozuvlar — ikkalasi «Teskari»). */
+export function entryView(entry: Pick<LedgerEntry, 'state'>): EntryView {
   return entry.state;
 }
 
-/** Balans ustuni: yozuv (va ko'zgu) qaysi ustunga kiradi. */
-export function entryBucket(entry: EntryLike): 'HOLD' | 'AVAILABLE' {
-  if (entry.state === 'REVERSED') return entry.stateBeforeReversal ?? 'HOLD';
-  return entry.state;
-}
-
-/** Yozuvlar yig'indisi ustunlar bo'yicha — keshdagi balans bilan solishtirish uchun (MOL-1). */
-export function bucketSums(entries: readonly (EntryLike & { amount: number })[]): { hold: number; available: number; total: number } {
-  let hold = 0;
-  let available = 0;
+/** Holat bo'yicha yig'indi — keshdagi balans bilan solishtirish uchun (MOL-1). */
+export function stateSums(entries: readonly Pick<LedgerEntry, 'state' | 'amount'>[]): Record<EntryState, number> & { total: number } {
+  const sums = { HOLD: 0, AVAILABLE: 0, REVERSED: 0, total: 0 };
   for (const entry of entries) {
-    if (entryBucket(entry) === 'HOLD') hold += entry.amount;
-    else available += entry.amount;
+    sums[entry.state] += entry.amount;
+    sums.total += entry.amount;
   }
-  return { hold, available, total: hold + available };
+  return sums;
 }
 
-export interface BreakdownRow {
-  bucket: 'HOLD' | 'AVAILABLE';
-  amount: number;
-  count: number;
-}
-
-/** Formula qo'shiluvchilari: musbatlar jami bo'yicha kamayib, keyin manfiylar (katta minus oldin). */
-export function sortTerms(rows: readonly BreakdownRow[]): BreakdownRow[] {
-  const total = (row: BreakdownRow) => Math.abs(row.amount * row.count);
-  const positive = rows.filter((row) => row.amount > 0).sort((a, b) => total(b) - total(a) || b.amount - a.amount);
-  const negative = rows.filter((row) => row.amount < 0).sort((a, b) => total(b) - total(a) || a.amount - b.amount);
-  return [...positive, ...negative];
-}
-
-/** «4 × 65 000 − 260 000 − 65 000»; birinchi musbat qo'shiluvchi belgisiz. */
-export function termsText(rows: readonly BreakdownRow[], leading = true): string {
-  return rows
-    .map((row, index) => {
-      const value = row.count > 1 ? `${row.count} × ${formatMoneyNbsp(Math.abs(row.amount))}` : formatMoneyNbsp(Math.abs(row.amount));
-      const sign = row.amount < 0 ? MINUS : '+';
-      if (index === 0 && leading) return row.amount < 0 ? `${MINUS}${value}` : value;
-      return `${sign} ${value}`;
-    })
-    .join(' ');
-}
-
-/** Hisob formulasi: avval «mavjud», keyin «ushlab turilgan» qo'shiluvchilari (hisob kartasi pastidagi blok). */
-export function accountFormula(rows: readonly BreakdownRow[]): { text: string; hold: number; available: number; total: number } {
-  const available = sortTerms(rows.filter((row) => row.bucket === 'AVAILABLE'));
-  const hold = sortTerms(rows.filter((row) => row.bucket === 'HOLD'));
-  const sum = (list: readonly BreakdownRow[]) => list.reduce((total, row) => total + row.amount * row.count, 0);
-  const text = [termsText(available), termsText(hold, available.length === 0)].filter(Boolean).join(' ');
-  return { text, hold: sum(hold), available: sum(available), total: sum(hold) + sum(available) };
-}
-
-/** Bitta ustun formulasi (yozuvlar paneli): «16 × 140 000 + 3 × 60 000 = 2 420 000». */
-export function bucketFormula(rows: readonly BreakdownRow[], bucket: 'HOLD' | 'AVAILABLE'): { text: string; total: number } | null {
-  const list = sortTerms(rows.filter((row) => row.bucket === bucket));
-  if (!list.length) return null;
-  return { text: termsText(list), total: list.reduce((total, row) => total + row.amount * row.count, 0) };
-}
-
-/** Kechki tekshiruv farqi hisob turi bo'yicha: Σ (kesh − yozuvlar) ikkala ustunda. */
+/**
+ * Kechki tekshiruv farqi hisob turi bo'yicha (`check.accountDiffs`): Σ (kesh − yozuvlar) ikkala ustunda — «+» kesh
+ * ko'p, «−» kam. Ishorali yig'indi 0 bo'lib, farq bo'lsa (ustunlar orasida siljish) — mutlaq farq.
+ */
 export function typeCheckDiff(check: BalanceCheck | null | undefined, type: AccountType): number {
   if (!check) return 0;
-  return check.details.accounts
-    .filter((account) => account.type === type)
-    .reduce((total, account) => total + (account.hold - account.holdSum) + (account.available - account.availableSum), 0);
+  const rows = check.accountDiffs.filter((account) => account.type === type);
+  const signed = rows.reduce((total, account) => total + (account.hold - account.holdSum) + (account.available - account.availableSum), 0);
+  return signed || rows.reduce((total, account) => total + account.diff, 0);
 }
 
-/** Farqi bor hisob turlari (COD_CLEARING texnik hisob — ekranga chiqmaydi). */
+/** Farqi bor hisob turlari (berilgan tartibda). */
 export function diffTypes(check: BalanceCheck | null | undefined, types: readonly AccountType[]): Array<{ type: AccountType; diff: number }> {
   return types.map((type) => ({ type, diff: typeCheckDiff(check, type) })).filter((row) => row.diff !== 0);
 }
@@ -127,7 +103,7 @@ export function checkDay(startedAt: string): { day: string; night: boolean } {
 }
 
 /** Yozuv turi — sarlavha matni uchun («yetkazildi», «mijoz qaytardi», «rad etildi», …). */
-export type EntryKind = 'delivered' | 'markup' | 'returned' | 'refused' | 'kept' | 'withdrawal' | 'tax' | 'payout' | 'other';
+export type EntryKind = 'delivered' | 'markup' | 'returned' | 'refused' | 'kept' | 'rounding' | 'withdrawal' | 'tax' | 'payout' | 'other';
 
 export function entryKind(entry: Pick<LedgerEntry, 'journalKind' | 'lineKind' | 'reversesEntryId'>): EntryKind {
   if (entry.reversesEntryId || entry.journalKind === 'ORDER_REVERSAL') return 'returned';
@@ -135,6 +111,7 @@ export function entryKind(entry: Pick<LedgerEntry, 'journalKind' | 'lineKind' | 
   if (entry.lineKind === 'WITHDRAWAL_TAX') return 'tax';
   if (entry.lineKind === 'WHOLESALER_PAYOUT' || entry.journalKind === 'WHOLESALER_PAID') return 'payout';
   if (entry.lineKind === 'ELCHI_KEPT') return 'kept';
+  if (entry.lineKind === 'DELIVERY_ROUNDING') return 'rounding';
   if (entry.journalKind === 'ORDER_REFUSED' || entry.lineKind === 'REFUSAL_FEE') return 'refused';
   if (entry.lineKind === 'AFFILIATE_MARKUP' || entry.lineKind === 'PLATFORM_MARKUP') return 'markup';
   if (entry.journalKind === 'ORDER_DELIVERED') return 'delivered';
@@ -146,9 +123,17 @@ export const TYPE_ORDER: readonly AccountType[] = ['AFFILIATE', 'WHOLESALER', 'C
 /** Pul izi jadvali tartibi — dizayn: optovik, sotuvchi, qo'ng'iroq markazi, Elchi, platforma. */
 export const TRAIL_ORDER: readonly AccountType[] = ['WHOLESALER', 'AFFILIATE', 'CALL_CENTER', 'ELCHI', 'PLATFORM_SERVICE', 'TAX'];
 
+/** Pul izi ko'rinishi: ko'zgu — «Teskari yozildi»; teskari qilingan asl yozuv — oldingi holati (taqsimot qatori). */
+export function trailView(entry: Pick<TrailEntry, 'state' | 'reversesEntryId' | 'availableAt'>): EntryView {
+  if (entry.reversesEntryId) return 'REVERSED';
+  if (entry.state === 'REVERSED') return stateBefore(entry);
+  return entry.state;
+}
+
 export interface TrailRow {
   key: string;
   account: AccountType;
+  ownerId: string | null;
   ownerName: string | null;
   streamCode: string | null;
   amount: number;
@@ -173,8 +158,8 @@ export function trailRows(entries: readonly TrailEntry[]): { rows: TrailRow[]; k
   for (const entry of entries) {
     if (entry.lineKind === 'ELCHI_KEPT') continue;
     const mirror = Boolean(entry.reversesEntryId) || entry.journalKind === 'ORDER_REVERSAL';
-    const key = `${mirror ? 'r' : 'o'}:${entry.account}:${entry.ownerName ?? ''}`;
-    const view = entryView(entry);
+    const key = `${mirror ? 'r' : 'o'}:${entry.account}:${entry.ownerId ?? ''}`;
+    const view = trailView(entry);
     const existing = groups.get(key);
     if (existing) {
       existing.amount += entry.amount;
@@ -185,6 +170,7 @@ export function trailRows(entries: readonly TrailEntry[]): { rows: TrailRow[]; k
     groups.set(key, {
       key,
       account: entry.account,
+      ownerId: entry.ownerId,
       ownerName: entry.ownerName,
       streamCode: entry.streamCode,
       amount: entry.amount,
@@ -221,77 +207,16 @@ export function duplicateLines(entries: readonly TrailEntry[]): number {
   let duplicates = 0;
   for (const entry of entries) {
     if (entry.reversesEntryId || entry.journalKind === 'ORDER_REVERSAL') continue;
-    const key = `${entry.journalKind}:${entry.account}:${entry.ownerName ?? ''}:${entry.lineKind}`;
+    const key = `${entry.journalKind}:${entry.account}:${entry.ownerId ?? ''}:${entry.lineKind}`;
     if (seen.has(key)) duplicates += 1;
     seen.add(key);
   }
   return duplicates;
 }
 
-/**
- * «Yoshi bo'yicha» haqiqiy ma'lumotdan (FE-19 `GET …/reconciliation/awaiting`): o'tkazma kutilayotgan kunlar
- * yakunlangan kuni bo'yicha. Backend bugun yakunlanganlarni bermaydi (kun = yakunlangan + 1, `day ≤ bugun`) — shuning
- * uchun «bugun» qatori bu yerda bo'lmaydi (ekran uni «server hali bermaydi» deb ko'rsatadi).
- */
-export function ageFromAwaiting(days: readonly AwaitingDay[] | null | undefined, today: string): AgeBucket[] {
-  const yesterday = addDaysIso(today, -1);
-  const buckets: AgeBucket[] = [];
-  const older: AgeBucket = { bucket: 2, finishedOn: addDaysIso(today, -2), delivered: 0, refused: 0, collected: 0, elchiFee: 0, refusalFee: 0, expected: 0 };
-  for (const day of days ?? []) {
-    if (day.finishedOn > yesterday) continue;
-    const row: AgeBucket = {
-      bucket: day.finishedOn === yesterday ? 1 : 2,
-      finishedOn: day.finishedOn,
-      delivered: day.delivered,
-      refused: day.refused,
-      collected: day.collected ?? null,
-      elchiFee: day.elchiFee ?? null,
-      refusalFee: day.refusalFee,
-      expected: day.expectedTotal,
-    };
-    if (row.bucket === 1) buckets.push(row);
-    else {
-      older.delivered += row.delivered;
-      older.refused += row.refused;
-      older.collected = addKnown(older.collected, row.collected);
-      older.elchiFee = addKnown(older.elchiFee, row.elchiFee);
-      older.refusalFee += row.refusalFee;
-      older.expected += row.expected;
-    }
-  }
-  return [...buckets, older];
-}
-
-/** Fakt noma'lum (`null`) bo'lsa yig'indi ham noma'lum — «0» deb ko'rsatilmaydi. */
-export function addKnown(a: number | null, b: number | null): number | null {
-  return a == null || b == null ? null : a + b;
-}
-
 /** Summa yoki «—» (fakt hali yo'q). */
 export function moneyOrDash(value: number | null): string {
   return value == null ? '—' : money(value);
-}
-
-function addDaysIso(day: string, delta: number): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + delta);
-  return date.toISOString().slice(0, 10);
-}
-
-/** Yoshi bo'yicha jami. */
-export function ageTotal(rows: readonly AgeBucket[]): Omit<AgeBucket, 'bucket' | 'finishedOn'> {
-  const start: Omit<AgeBucket, 'bucket' | 'finishedOn'> = { delivered: 0, refused: 0, collected: 0, elchiFee: 0, refusalFee: 0, expected: 0 };
-  return rows.reduce(
-    (total, row) => ({
-      delivered: total.delivered + row.delivered,
-      refused: total.refused + row.refused,
-      collected: addKnown(total.collected, row.collected),
-      elchiFee: addKnown(total.elchiFee, row.elchiFee),
-      refusalFee: total.refusalFee + row.refusalFee,
-      expected: total.expected + row.expected,
-    }),
-    start,
-  );
 }
 
 /** Holat nishoni ohangi — FE-26 buyurtma kartasi «Pul yozuvlari» bilan bir xil (HELD/AVAILABLE/REVERSED). */

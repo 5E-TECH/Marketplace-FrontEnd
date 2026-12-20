@@ -1,70 +1,51 @@
 import { describe, expect, it } from 'vitest';
-import type { BalanceCheck, TrailEntry } from '../model/accountTypes';
+import type { AccountDiff, BalanceCheck, TrailEntry } from '../model/accountTypes';
 import {
-  accountFormula,
-  ageFromAwaiting,
-  bucketFormula,
-  bucketSums,
   checkDay,
+  diffTypes,
   duplicateLines,
-  entryBucket,
   entryKind,
   entryView,
+  isOwnerId,
   money,
+  parseRefKey,
+  refKey,
   signedMoney,
+  stateBefore,
+  stateSums,
   trailRows,
   trailSummary,
+  trailView,
   typeCheckDiff,
 } from './ledgerView';
 
 /** Raqam ichidagi bo'shliq — bo'linmas (qator raqam o'rtasida uzilmaydi), amallar orasida — oddiy. */
 const nb = (text: string) => text.replace(/(\d) (?=\d)/g, '$1\u00a0');
 
-describe('ledgerView — yozuv holati', () => {
-  it('teskari qilingan asl yozuv oldingi holati bilan, ko\'zgu — «Teskari yozildi»', () => {
-    expect(entryView({ state: 'HOLD', stateBeforeReversal: null, reversesEntryId: null })).toBe('HOLD');
-    expect(entryView({ state: 'AVAILABLE', stateBeforeReversal: null, reversesEntryId: null })).toBe('AVAILABLE');
-    expect(entryView({ state: 'REVERSED', stateBeforeReversal: 'AVAILABLE', reversesEntryId: null })).toBe('AVAILABLE');
-    expect(entryView({ state: 'REVERSED', stateBeforeReversal: 'AVAILABLE', reversesEntryId: '35' })).toBe('REVERSED');
-    expect(entryBucket({ state: 'REVERSED', stateBeforeReversal: 'AVAILABLE', reversesEntryId: '35' })).toBe('AVAILABLE');
-    expect(entryBucket({ state: 'REVERSED', stateBeforeReversal: null, reversesEntryId: null })).toBe('HOLD');
+describe('ledgerView — yozuv holati (BE-62 `FinanceAccountEntryDto`)', () => {
+  it('ro\'yxatda backend holati: asl va ko\'zgu teskari yozuv — ikkalasi «Teskari»', () => {
+    expect(entryView({ state: 'HOLD' })).toBe('HOLD');
+    expect(entryView({ state: 'AVAILABLE' })).toBe('AVAILABLE');
+    expect(entryView({ state: 'REVERSED' })).toBe('REVERSED');
   });
 
-  it('TC6 / MOL-1: qoldiq = yozuvlar yig\'indisi — Davron E. (dizayn): −65 000 mavjud + 130 000 ushlab turilgan', () => {
-    const entries = [
-      { amount: -65000, state: 'REVERSED' as const, stateBeforeReversal: 'AVAILABLE' as const, reversesEntryId: 'e-1' },
-      { amount: 65000, state: 'HOLD' as const, stateBeforeReversal: null, reversesEntryId: null },
-      { amount: 65000, state: 'HOLD' as const, stateBeforeReversal: null, reversesEntryId: null },
-      { amount: -260000, state: 'AVAILABLE' as const, stateBeforeReversal: null, reversesEntryId: null },
-      { amount: 65000, state: 'AVAILABLE' as const, stateBeforeReversal: null, reversesEntryId: null },
-      { amount: 65000, state: 'REVERSED' as const, stateBeforeReversal: 'AVAILABLE' as const, reversesEntryId: null },
-      { amount: 65000, state: 'AVAILABLE' as const, stateBeforeReversal: null, reversesEntryId: null },
-      { amount: 65000, state: 'AVAILABLE' as const, stateBeforeReversal: null, reversesEntryId: null },
-    ];
-    expect(bucketSums(entries)).toEqual({ hold: 130000, available: -65000, total: 65000 });
+  it('teskari qilingan asl yozuvning oldingi holati — `availableAt` dan', () => {
+    expect(stateBefore({ availableAt: '2027-01-13T11:05:00.000Z' })).toBe('AVAILABLE');
+    expect(stateBefore({ availableAt: null })).toBe('HOLD');
   });
 
-  it('formula — dizayn matni bilan bir xil', () => {
-    const formula = accountFormula([
-      { bucket: 'AVAILABLE', amount: 65000, count: 4 },
-      { bucket: 'AVAILABLE', amount: -65000, count: 1 },
-      { bucket: 'AVAILABLE', amount: -260000, count: 1 },
-      { bucket: 'HOLD', amount: 65000, count: 2 },
+  it('TC6 / MOL-1: Davron E. (dizayn) — mavjud −65 000, ushlab turilgan 130 000, teskari juftlik 0', () => {
+    const sums = stateSums([
+      { amount: 65000, state: 'REVERSED' },
+      { amount: -65000, state: 'REVERSED' },
+      { amount: 65000, state: 'HOLD' },
+      { amount: 65000, state: 'HOLD' },
+      { amount: -260000, state: 'AVAILABLE' },
+      { amount: 65000, state: 'AVAILABLE' },
+      { amount: 65000, state: 'AVAILABLE' },
+      { amount: 65000, state: 'AVAILABLE' },
     ]);
-    expect(formula.text).toBe(nb('4 × 65 000 − 260 000 − 65 000 + 2 × 65 000'));
-    expect(formula).toMatchObject({ available: -65000, hold: 130000, total: 65000 });
-
-    const wholesaler = [
-      { bucket: 'HOLD' as const, amount: 140000, count: 16 },
-      { bucket: 'HOLD' as const, amount: 60000, count: 3 },
-      { bucket: 'AVAILABLE' as const, amount: 60000, count: 43 },
-      { bucket: 'AVAILABLE' as const, amount: 140000, count: 126 },
-      { bucket: 'AVAILABLE' as const, amount: -140000, count: 1 },
-    ];
-    expect(bucketFormula(wholesaler, 'HOLD')).toEqual({ text: nb('16 × 140 000 + 3 × 60 000'), total: 2420000 });
-    expect(bucketFormula(wholesaler, 'AVAILABLE')).toEqual({ text: nb('126 × 140 000 + 43 × 60 000 − 140 000'), total: 20080000 });
-    expect(bucketFormula([], 'HOLD')).toBeNull();
-    expect(accountFormula([{ bucket: 'HOLD', amount: 65000, count: 1 }]).text).toBe(nb('65 000'));
+    expect(sums).toEqual({ HOLD: 130000, AVAILABLE: -65000, REVERSED: 0, total: 65000 });
   });
 
   it('pul formati: tipografik minus va belgi', () => {
@@ -74,20 +55,50 @@ describe('ledgerView — yozuv holati', () => {
   });
 });
 
-const check = (accounts: BalanceCheck['details']['accounts']): BalanceCheck => ({
-  id: '1', startedAt: '2027-01-13T22:00:00.000Z', finishedAt: null, ok: false, diffAbsTotal: 12000,
-  details: { accounts, unbalancedJournals: [], grossMismatch: [], openRemittances: [] },
+describe('ledgerView — hisob manzili (`?hisob=`)', () => {
+  it('tizim hisobi «-», optovik/sotuvchi — raqam; noto\'g\'ri juftlik — null (backend 400)', () => {
+    expect(refKey({ type: 'ELCHI', ownerId: null })).toBe('ELCHI:-');
+    expect(refKey({ type: 'AFFILIATE', ownerId: '21' })).toBe('AFFILIATE:21');
+    expect(parseRefKey('AFFILIATE:21')).toEqual({ type: 'AFFILIATE', ownerId: '21' });
+    expect(parseRefKey('CALL_CENTER:-')).toEqual({ type: 'CALL_CENTER', ownerId: null });
+    expect(parseRefKey('CALL_CENTER')).toEqual({ type: 'CALL_CENTER', ownerId: null });
+    expect(parseRefKey('AFFILIATE:-')).toBeNull();
+    expect(parseRefKey('AFFILIATE:abc')).toBeNull();
+    expect(parseRefKey('ELCHI:5')).toBeNull();
+    expect(parseRefKey('SELLER:5')).toBeNull();
+    expect(parseRefKey(null)).toBeNull();
+  });
+
+  it('ega ID si: 1–19 raqam (mock foydalanuvchisi «U-0103» ham)', () => {
+    expect(isOwnerId('42')).toBe(true);
+    expect(isOwnerId('1'.repeat(20))).toBe(false);
+    expect(isOwnerId('U-0103')).toBe(true);
+    expect(isOwnerId('Kamola')).toBe(false);
+  });
 });
 
-describe('ledgerView — kechki tekshiruv', () => {
-  it('TC1: farq hisob turi bo\'yicha (kesh − yozuvlar)', () => {
-    const result = check([
-      { accountId: '3', type: 'CALL_CENTER', ownerId: 'platform', hold: 228000, holdSum: 228000, available: 2028000, availableSum: 2016000, reversedSum: 0 },
-      { accountId: '1', type: 'WHOLESALER', ownerId: 'w', hold: 10, holdSum: 10, available: 5, availableSum: 5, reversedSum: 0 },
-    ]);
+const diffRow = (patch: Partial<AccountDiff>): AccountDiff => ({
+  accountId: '2', type: 'CALL_CENTER', ownerId: null, hold: 228000, holdSum: 228000, available: 2028000, availableSum: 2016000, reversedSum: 0, diff: 12000, ...patch,
+});
+
+const check = (accountDiffs: AccountDiff[]): BalanceCheck => ({
+  id: '1', startedAt: '2027-01-13T22:10:00.000Z', finishedAt: '2027-01-13T22:10:42.000Z', ok: accountDiffs.length === 0,
+  diffAbsTotal: accountDiffs.reduce((total, row) => total + row.diff, 0), stale: false, accountDiffCount: accountDiffs.length, accountDiffs,
+  unbalancedJournalCount: 0, grossMismatchCount: 0, openRemittanceCount: 0,
+});
+
+describe('ledgerView — kechki tekshiruv (`check.accountDiffs`)', () => {
+  it('TC1: farq hisob turi bo\'yicha (kesh − yozuvlar), ishorasi bilan', () => {
+    const result = check([diffRow({}), diffRow({ accountId: '9', type: 'AFFILIATE', ownerId: '21', hold: 0, holdSum: 5000, available: 0, availableSum: 0, diff: 5000 })]);
     expect(typeCheckDiff(result, 'CALL_CENTER')).toBe(12000);
+    expect(typeCheckDiff(result, 'AFFILIATE')).toBe(-5000);
     expect(typeCheckDiff(result, 'WHOLESALER')).toBe(0);
     expect(typeCheckDiff(null, 'CALL_CENTER')).toBe(0);
+    expect(diffTypes(result, ['AFFILIATE', 'WHOLESALER', 'CALL_CENTER'])).toEqual([{ type: 'AFFILIATE', diff: -5000 }, { type: 'CALL_CENTER', diff: 12000 }]);
+  });
+
+  it('ustunlar orasida siljish (ishorali yig\'indi 0) — mutlaq farq', () => {
+    expect(typeCheckDiff(check([diffRow({ hold: 10, holdSum: 0, available: 0, availableSum: 10, diff: 20 })]), 'CALL_CENTER')).toBe(20);
   });
 
   it('03:00 dagi tekshiruv — oldingi kun «kechasi»', () => {
@@ -97,8 +108,8 @@ describe('ledgerView — kechki tekshiruv', () => {
 });
 
 const trail = (overrides: Partial<TrailEntry>): TrailEntry => ({
-  id: 'x', journalKind: 'ORDER_DELIVERED', account: 'WHOLESALER', ownerName: 'Namuna Savdo MChJ', streamCode: null, lineKind: 'WHOLESALER_BASE',
-  amount: 140000, state: 'AVAILABLE', stateBeforeReversal: null, reversesEntryId: null, createdAt: '2027-01-12T06:30:00.000Z',
+  id: 'x', journalKind: 'ORDER_DELIVERED', account: 'WHOLESALER', ownerId: '1', ownerName: null, streamCode: null, lineKind: 'WHOLESALER_BASE',
+  amount: 140000, state: 'AVAILABLE', reversesEntryId: null, createdAt: '2027-01-12T06:30:00.000Z',
   availableAt: '2027-01-13T11:05:00.000Z', reversedAt: null, ...overrides,
 });
 
@@ -106,9 +117,9 @@ describe('ledgerView — pul izi', () => {
   it('sotuvchi haqi va ustama ulushi bitta qatorda, Elchi ushlab qolgani jadvalga kirmaydi', () => {
     const { rows, kept } = trailRows([
       trail({ id: '1' }),
-      trail({ id: '2', account: 'AFFILIATE', ownerName: 'Jasur T.', lineKind: 'AFFILIATE_FEE', amount: 65000 }),
-      trail({ id: '3', account: 'AFFILIATE', ownerName: 'Jasur T.', lineKind: 'AFFILIATE_MARKUP', amount: 21250 }),
-      trail({ id: '4', account: 'ELCHI', ownerName: null, journalKind: 'ELCHI_SETTLEMENT', lineKind: 'ELCHI_KEPT', amount: -10000 }),
+      trail({ id: '2', account: 'AFFILIATE', ownerId: '21', lineKind: 'AFFILIATE_FEE', amount: 65000 }),
+      trail({ id: '3', account: 'AFFILIATE', ownerId: '21', lineKind: 'AFFILIATE_MARKUP', amount: 21250 }),
+      trail({ id: '4', account: 'ELCHI', ownerId: null, journalKind: 'ELCHI_SETTLEMENT', lineKind: 'ELCHI_KEPT', amount: -10000 }),
     ]);
     expect(rows.map((row) => [row.account, row.amount])).toEqual([['WHOLESALER', 140000], ['AFFILIATE', 86250]]);
     expect(rows[1].parts).toEqual([65000, 21250]);
@@ -116,10 +127,12 @@ describe('ledgerView — pul izi', () => {
     expect(trailSummary(rows)).toEqual({ kind: 'available', done: 2, total: 2 });
   });
 
-  it('TC5: qaytarilgan — asl yozuvlar «Mavjud», teskarilari keyin', () => {
+  it('TC5: qaytarilgan — asl yozuv oldingi holati («Mavjud»), ko\'zgu «Teskari» keyin', () => {
+    expect(trailView({ state: 'REVERSED', reversesEntryId: null, availableAt: '2027-01-13T11:05:00.000Z' })).toBe('AVAILABLE');
+    expect(trailView({ state: 'REVERSED', reversesEntryId: null, availableAt: null })).toBe('HOLD');
     const { rows } = trailRows([
-      trail({ id: '1', state: 'REVERSED', stateBeforeReversal: 'AVAILABLE' }),
-      trail({ id: '2', journalKind: 'ORDER_REVERSAL', amount: -140000, state: 'REVERSED', stateBeforeReversal: 'AVAILABLE', reversesEntryId: '1', createdAt: '2027-01-14T06:42:00.000Z' }),
+      trail({ id: '1', state: 'REVERSED' }),
+      trail({ id: '2', journalKind: 'ORDER_REVERSAL', amount: -140000, state: 'REVERSED', reversesEntryId: '1', availableAt: null, createdAt: '2027-01-14T06:42:00.000Z' }),
     ]);
     expect(rows.map((row) => [row.mirror, row.view, row.amount])).toEqual([[false, 'AVAILABLE', 140000], [true, 'REVERSED', -140000]]);
     expect(rows[1].reversedAt).toBe('2027-01-14T06:42:00.000Z');
@@ -136,20 +149,9 @@ describe('ledgerView — pul izi', () => {
     expect(entryKind({ journalKind: 'WITHDRAWAL_PAID', lineKind: 'WITHDRAWAL', reversesEntryId: null })).toBe('withdrawal');
     expect(entryKind({ journalKind: 'ORDER_REFUSED', lineKind: 'REFUSAL_FEE', reversesEntryId: null })).toBe('refused');
     expect(entryKind({ journalKind: 'ELCHI_SETTLEMENT', lineKind: 'ELCHI_KEPT', reversesEntryId: null })).toBe('kept');
+    expect(entryKind({ journalKind: 'ELCHI_SETTLEMENT', lineKind: 'DELIVERY_ROUNDING', reversesEntryId: null })).toBe('rounding');
     expect(entryKind({ journalKind: 'ORDER_DELIVERED', lineKind: 'AFFILIATE_MARKUP', reversesEntryId: null })).toBe('markup');
     expect(entryKind({ journalKind: 'ORDER_DELIVERED', lineKind: 'AFFILIATE_FEE', reversesEntryId: null })).toBe('delivered');
-  });
-});
-
-describe('ledgerView — Elchi yoshi bo\'yicha (haqiqiy kutilayotgan kunlardan)', () => {
-  it('kecha yakunlangani — 1-qator, eskisi — «2 kun va ko\'p» ga yig\'iladi', () => {
-    const rows = ageFromAwaiting([
-      { day: '2027-01-14', finishedOn: '2027-01-13', missed: false, orders: 11, delivered: 8, refused: 3, collected: 2279000, elchiFee: 320000, refusalFee: 60000, expectedTotal: 1899000, lateCount: 0, lateAmount: 0 },
-      { day: '2027-01-12', finishedOn: '2027-01-11', missed: true, orders: 1, delivered: 1, refused: 0, collected: 292000, elchiFee: 40000, refusalFee: 0, expectedTotal: 252000, lateCount: 1, lateAmount: 252000 },
-    ], '2027-01-14');
-    expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatchObject({ bucket: 1, finishedOn: '2027-01-13', expected: 1899000 });
-    expect(rows[1]).toMatchObject({ bucket: 2, delivered: 1, expected: 252000 });
-    expect(ageFromAwaiting(null, '2027-01-14')).toEqual([{ bucket: 2, finishedOn: '2027-01-12', delivered: 0, refused: 0, collected: 0, elchiFee: 0, refusalFee: 0, expected: 0 }]);
+    expect(entryKind({ journalKind: 'WHOLESALER_PAID', lineKind: 'WHOLESALER_PAYOUT', reversesEntryId: null })).toBe('payout');
   });
 });

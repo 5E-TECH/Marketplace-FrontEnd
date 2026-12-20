@@ -1,9 +1,9 @@
 import { ArrowLeftRight, ChevronRight, CircleCheck, CircleX, ExternalLink, GitCompareArrows, Inbox, Landmark, PackageSearch, Repeat2, Search, Truck, TriangleAlert, Undo2, Clock, Banknote } from 'lucide-react';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { useBalanceCheckQuery, useOrderTrailQuery, useReturnWindowQuery } from '../../../features/financeAccounts/api/accountsQueries';
+import { useAccountsOverviewQuery, useOrderTrailQuery, useReturnWindowQuery } from '../../../features/financeAccounts/api/accountsQueries';
 import { duplicateLines, money, signedMoney, trailRows, trailSummary, type TrailRow } from '../../../features/financeAccounts/lib/ledgerView';
-import type { OrderTrail as Trail } from '../../../features/financeAccounts/model/accountTypes';
+import type { AccountRef, OrderTrail as Trail } from '../../../features/financeAccounts/model/accountTypes';
 import { NotServed, SkeletonRows, ViewBadge } from '../../../features/financeAccounts/ui/parts';
 import { isMissing, shortMoment, accountStyles as styles } from '../../../features/financeAccounts/ui/helpers';
 import { useDayProblemsQuery, useReconciliationDaysQuery, useReconciliationItemsQuery } from '../../../features/financeReconciliation/api/reconciliationQueries';
@@ -50,7 +50,7 @@ interface OrderTrailProps {
   phone: boolean;
   canOpenOrder: boolean;
   onFind: (number: string | null) => void;
-  onOpenAccount: (accountId: string) => void;
+  onOpenAccount: (ref: AccountRef) => void;
 }
 
 /**
@@ -172,11 +172,11 @@ export function OrderTrail({ number, phone, canOpenOrder, onFind, onOpenAccount 
   );
 }
 
-function TrailView({ trail, phone, canOpenOrder, onOpenAccount }: { trail: Trail; phone: boolean; canOpenOrder: boolean; onOpenAccount: (accountId: string) => void }) {
+function TrailView({ trail, phone, canOpenOrder, onOpenAccount }: { trail: Trail; phone: boolean; canOpenOrder: boolean; onOpenAccount: (ref: AccountRef) => void }) {
   const sverkaItem = useRemittanceItem(trail.order.number);
   const { t } = useTranslation();
   const returnDays = useReturnWindowQuery().data ?? null;
-  const check = useBalanceCheckQuery().data;
+  const check = useAccountsOverviewQuery().data?.check ?? null;
   const { order, cash } = trail;
   const { rows, kept } = useMemo(() => trailRows(trail.entries), [trail.entries]);
   const summary = trailSummary(rows);
@@ -267,7 +267,7 @@ function TrailView({ trail, phone, canOpenOrder, onOpenAccount }: { trail: Trail
             <div className={styles.alertBody}>
               <p>{t('fac.trail.negativeTitle', { name: shortPersonName(seller.ownerName ?? ''), amount: money(seller.available) })}</p>
               <p>{t('fac.account.negativeReturn', { order: order.number })} {t('fac.account.negativeText', { amount: money(-seller.available) })}</p>
-              <button type="button" className={styles.link} onClick={() => onOpenAccount(seller.accountId)}>{t('fac.trail.openAccount')}<ChevronRight aria-hidden /></button>
+              <button type="button" className={styles.link} onClick={() => onOpenAccount({ type: seller.account, ownerId: seller.ownerId })}>{t('fac.trail.openAccount')}<ChevronRight aria-hidden /></button>
             </div>
           </div>
         ) : null}
@@ -297,7 +297,7 @@ function TrailView({ trail, phone, canOpenOrder, onOpenAccount }: { trail: Trail
                 <div className={styles.cardTitle}><h2 id="fac-trail-balances">{t('fac.trail.balancesTitle')}</h2></div>
                 <dl className={styles.kv}>
                   {[...trail.balances].sort((a, b) => Number(b.account === 'AFFILIATE') - Number(a.account === 'AFFILIATE')).map((row) => (
-                    <div key={row.accountId}>
+                    <div key={`${row.account}:${row.ownerId ?? '-'}`}>
                       <dt>{t('fac.trail.balanceRow', { name: row.ownerName ? (row.account === 'AFFILIATE' ? shortPersonName(row.ownerName) : row.ownerName) : t(`fac.type.${row.account}`) })}</dt>
                       <dd className={row.available < 0 ? styles.negative : undefined}>{money(row.available)} {t('fac.som')}</dd>
                     </div>
@@ -305,7 +305,7 @@ function TrailView({ trail, phone, canOpenOrder, onOpenAccount }: { trail: Trail
                 </dl>
                 <p className={styles.noteIcon}>
                   <Landmark aria-hidden />
-                  <span>{t('fac.trail.balancesNote', { number: order.number })}{check && !isMissing(check) && check.ok ? ` ${t('fac.trail.balancesCheckOk')}` : ''}</span>
+                  <span>{t('fac.trail.balancesNote', { number: order.number })}{check && check.ok ? ` ${t('fac.trail.balancesCheckOk')}` : ''}</span>
                 </p>
               </section>
             ) : null}

@@ -1,21 +1,18 @@
 import { delay, http, HttpResponse, type HttpHandler } from 'msw';
 import {
-  AFFILIATE_FEE,
-  CALL_CENTER_FEE,
+  ACCOUNT_TYPE_ORDER,
   COD_ACCOUNT_ID,
   ELCHI_ACCOUNT_ID,
   HIDDEN,
   MARKUP,
-  MARKUP_AFFILIATE,
   mockLedger,
   PRODUCTS,
   REFUSAL_FEE,
   TARIFF,
-  TAX_PERCENT,
   VISIBLE,
-  VISIBLE_TYPES,
   WHOLESALER_NAME,
   type AccountsScenario,
+  type MockAccountType,
   type MockLedger,
   type MockLedgerAccount,
   type MockLedgerEntry,
@@ -24,35 +21,68 @@ import {
 import { samplePdf } from '../samplePdf';
 import { addDays, API, fail, ok, tashkentDate } from '../utils';
 import { currentMockUser } from './auth';
-import { mockLatestWithdrawal } from './financeWithdrawals';
+import { mockRemittanceDays } from './financeReconciliation';
 
 /**
- * Moliya hisoblari (FE-42) — taklif BE-62 (docs/api-taklif/fe-42-moliya-hisoblar.md) aynan: hisob turlari (§1),
- * hisoblar ro'yxati (§2), hisob yozuvlari (§3), kechki tekshiruv (§4), buyurtma pul izi (§5), Elchi hisob-kitobi (§6),
- * Elchi'dagi posilkalar (§7), eksport (§8). Ruxsat — `/admin/finance/*` kabi: ADMIN, FINANCE, SUPERADMIN.
- * Sahifa so'rovi backend DTO kabi (`page ≥ 1`, `1 ≤ limit ≤ 100`, enumlar) — aks holda 400, jim qisqartirilmaydi.
- * Ssenariy (`mockAccountsScenario`): `diff` | `pilot` | `late` | `missing` (yo'l yo'q — haqiqiy backend kabi 404
- * «Cannot GET») | `error` (500) | `slow`.
+ * Moliya hisoblari (FE-42) — backend b0e9ab7 BE-62 aynan (`admin-finance-accounts.controller.ts`,
+ * `finance-accounts.service.ts`, `elchi-account.service.ts`):
+ *  - `GET accounts` — 7 tur (`FinanceAccountType` tartibida, kesh), `totals.zeroSum`, oxirgi kechki tekshiruv, `type`
+ *    WHOLESALER/AFFILIATE bo'lsa egalar sahifasi (balans kamayishi, keyin ID);
+ *  - `GET accounts/{type}/{ownerId|-}/entries` — yozuvlar (yangisi birinchi) va jonli MOL-1 (`verification`, filtrsiz);
+ *  - `GET elchi-account`, `elchi-account/parcels`, `elchi-account/tariff-gaps`.
+ * Rollar — faqat FINANCE va SUPERADMIN (ADMIN ham 403). Noma'lum parametr — 400 «property X should not exist»,
+ * class-validator xatolari massiv `message` + `details`; servis xatolari — matn `message`.
+ * Taklif (backendda yo'q, `docs/api-taklif/fe-42`): pul izi (§5), eksportlar va oylik akt (§8).
+ * Mock dunyosida sotuvchi ID si `U-0102` (boshqa mocklar bilan bir xil) — ega ID si sifatida raqam bilan birga qabul qilinadi.
+ * Ssenariy (`mockAccountsScenario`): `diff` | `pilot` | `late` | `missing` (taklif yo'llari 404) | `error` (500) | `slow`.
  */
 const BASE = `${API}/admin/finance`;
-const VIEW = ['ADMIN', 'FINANCE', 'SUPERADMIN'];
+const VIEW = ['FINANCE', 'SUPERADMIN'];
 const SCENARIOS: readonly AccountsScenario[] = ['diff', 'pilot', 'late'];
+const OWNER_TYPES: readonly MockAccountType[] = ['WHOLESALER', 'AFFILIATE'];
+const STATES: readonly string[] = ['HOLD', 'AVAILABLE', 'REVERSED'];
+const JOURNAL_KINDS = ['ORDER_DELIVERED', 'ORDER_REFUSED', 'ORDER_REVERSAL', 'ELCHI_SETTLEMENT', 'WITHDRAWAL_PAID', 'WHOLESALER_PAID'];
+const LINE_KINDS = ['WHOLESALER_BASE', 'AFFILIATE_FEE', 'AFFILIATE_MARKUP', 'CALL_CENTER_FEE', 'PLATFORM_SERVICE', 'PLATFORM_MARKUP', 'HIDDEN_DELIVERY', 'REFUSAL_FEE',
+  'COD_RECEIVABLE', 'ELCHI_KEPT', 'DELIVERY_ROUNDING', 'WITHDRAWAL', 'WITHDRAWAL_TAX', 'WITHDRAWAL_NET', 'WHOLESALER_PAYOUT'];
+const BUCKETS = [
+  { bucket: 'D0_2', minDays: 0, maxDays: 2 },
+  { bucket: 'D3_7', minDays: 3, maxDays: 7 },
+  { bucket: 'D8_PLUS', minDays: 8, maxDays: null },
+] as const;
+type BucketKey = (typeof BUCKETS)[number]['bucket'];
+/** Sverka: yakunlangan kundan 2 kun o'tsa — kechikkan (`LATE_AFTER_DAYS`). */
+const LATE_AFTER_DAYS = 2;
+const OWNER_ID = /^\d{1,19}$/;
+const MOCK_OWNER_ID = /^(\d{1,19}|U-\d{4})$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const SYSTEM_OWNER = '-';
+const STALE_MS = 26 * 3_600_000;
+const TYPE_INVALID = 'Hisob turi noto‘g‘ri';
+const OWNER_INVALID = 'ownerId: tizim hisobi uchun «-», optovik/sotuvchi uchun raqam';
+const OWNER_TYPE_REQUIRED = 'ownerId faqat WHOLESALER yoki AFFILIATE bilan';
 
 function guard(request: Request, cookies: Record<string, string>) {
   const user = currentMockUser(request, cookies);
   if (!user) return fail(401, 'UNAUTHENTICATED', 'Sessiya tugagan');
-  if (!VIEW.includes(user.role)) return fail(403, 'FORBIDDEN', 'Bu amal moliya uchun');
+  if (!VIEW.includes(user.role)) return fail(403, 'FORBIDDEN', 'Bu amal uchun ruxsat yetarli emas');
   return null;
 }
 
-/** Ruxsat, ssenariy xatosi va «yo'l yo'q» (haqiqiy backend 404 shakli: `Cannot GET /api/v1/...`). */
+/** Ruxsat va ssenariy xatosi (sekin / 500). */
 async function gate(request: Request, cookies: Record<string, string>): Promise<Response | null> {
   const denied = guard(request, cookies);
   if (denied) return denied;
   const scenario = cookies.mockAccountsScenario;
   if (scenario === 'slow') await delay('infinite');
   if (scenario === 'error') return fail(500, 'INTERNAL_ERROR', 'Server javob bermadi');
-  if (scenario === 'missing') {
+  return null;
+}
+
+/** Taklif yo'llari: `missing` ssenariysida haqiqiy backend kabi 404 «Cannot GET». */
+async function proposalGate(request: Request, cookies: Record<string, string>): Promise<Response | null> {
+  const blocked = await gate(request, cookies);
+  if (blocked) return blocked;
+  if (cookies.mockAccountsScenario === 'missing') {
     const path = new URL(request.url).pathname;
     return HttpResponse.json({ statusCode: 404, message: `Cannot GET ${path}`, errorCode: 'NOT_FOUND' }, { status: 404 });
   }
@@ -61,80 +91,290 @@ async function gate(request: Request, cookies: Record<string, string>): Promise<
 
 const ledgerOf = (cookies: Record<string, string>) => mockLedger(SCENARIOS.find((item) => item === cookies.mockAccountsScenario) ?? null);
 
-function pageParams(url: URL, defaultLimit = 20): { page: number; limit: number } | Response {
-  const read = (key: string, fallback: number) => {
-    const raw = url.searchParams.get(key);
-    if (raw === null) return fallback;
-    return /^\d+$/.test(raw) ? Number(raw) : NaN;
-  };
-  const page = read('page', 1);
-  const limit = read('limit', defaultLimit);
-  if (!Number.isInteger(page) || page < 1) return fail(400, 'VALIDATION_ERROR', 'page ≥ 1 bo‘lishi kerak', undefined, { details: [{ field: 'page', message: 'page ≥ 1' }] });
-  if (!Number.isInteger(limit) || limit < 1 || limit > 100) return fail(400, 'VALIDATION_ERROR', 'limit 1–100 bo‘lishi kerak', undefined, { details: [{ field: 'limit', message: 'limit 1–100' }] });
-  return { page, limit };
+// ── So'rov tekshiruvi (gateway ValidationPipe: whitelist + forbidNonWhitelisted) ──
+
+type Rule = (value: string, key: string) => string | null;
+const integer = (min: number, max?: number): Rule => (value, key) => {
+  if (!/^-?\d+$/.test(value)) return `${key} must be an integer number`;
+  if (Number(value) < min) return `${key} must not be less than ${min}`;
+  if (max !== undefined && Number(value) > max) return `${key} must not be greater than ${max}`;
+  return null;
+};
+const oneOf = (values: readonly string[]): Rule => (value, key) => (values.includes(value) ? null : `${key} must be one of the following values: ${values.join(', ')}`);
+const matches = (pattern: RegExp): Rule => (value, key) => (pattern.test(value) ? null : `${key} must match ${String(pattern)} regular expression`);
+const maxLength = (max: number): Rule => (value, key) => (value.length <= max ? null : `${key} must be shorter than or equal to ${max} characters`);
+const PAGING: Record<string, Rule> = { page: integer(1), limit: integer(1, 100) };
+
+function validate(url: URL, rules: Record<string, Rule>): Response | null {
+  const errors: Array<{ field: string; error: string }> = [];
+  for (const key of new Set(url.searchParams.keys())) {
+    if (!(key in rules)) errors.push({ field: key, error: `property ${key} should not exist` });
+  }
+  for (const [key, rule] of Object.entries(rules)) {
+    const value = url.searchParams.get(key);
+    const error = value === null ? null : rule(value, key);
+    if (error) errors.push({ field: key, error });
+  }
+  if (!errors.length) return null;
+  return fail(400, 'VALIDATION_ERROR', '', undefined, { message: errors.map((item) => item.error), details: errors });
 }
 
-function enumParam<T extends string>(url: URL, key: string, values: readonly T[]): T | undefined | Response {
-  const raw = url.searchParams.get(key);
-  if (raw === null || raw === '') return undefined;
-  return values.includes(raw as T) ? (raw as T) : fail(400, 'VALIDATION_ERROR', `${key}: ${values.join(', ')}`, undefined, { details: [{ field: key, message: `${key}: ${values.join(', ')}` }] });
+/** Servis xatosi (`BadRequestException` matn bilan). */
+const badRequest = (message: string) => fail(400, 'VALIDATION_ERROR', message);
+
+function paging(url: URL, defaultLimit = 20) {
+  const page = Number(url.searchParams.get('page') ?? 1);
+  const limit = Number(url.searchParams.get('limit') ?? defaultLimit);
+  return { page, limit, offset: (page - 1) * limit };
 }
 
-const slice = <T,>(items: readonly T[], page: number, limit: number) => ({
-  items: items.slice((page - 1) * limit, page * limit), total: items.length, page, limit, totalPages: Math.max(1, Math.ceil(items.length / limit)),
+const pageOf = <T,>(items: readonly T[], p: { page: number; limit: number; offset: number }) => ({
+  items: items.slice(p.offset, p.offset + p.limit), total: items.length, page: p.page, limit: p.limit, totalPages: Math.ceil(items.length / p.limit),
 });
 
-const bucketOf = (entry: MockLedgerEntry) => (entry.state === 'REVERSED' ? entry.stateBeforeReversal ?? 'HOLD' : entry.state);
-const viewOf = (entry: MockLedgerEntry) => (entry.reversesEntryId ? 'REVERSED' : bucketOf(entry));
-const newestFirst = (a: MockLedgerEntry, b: MockLedgerEntry) => b.createdAt.localeCompare(a.createdAt) || Number(b.id) - Number(a.id);
+const byId = (a: string, b: string) => a.length - b.length || a.localeCompare(b);
 
-// ── Hisob qatori (§2) ──
+// ── Kechki tekshiruv va hisob qatori ──
 
-function accountRow(ledger: MockLedger, account: MockLedgerAccount) {
-  const entries = ledger.entries.filter((entry) => entry.accountId === account.id);
-  const balance = ledger.cache.get(account.id) ?? { hold: 0, available: 0 };
+interface AccountDiffRow {
+  accountId: string;
+  type: MockAccountType;
+  ownerId: string | null;
+  hold: number;
+  holdSum: number;
+  available: number;
+  availableSum: number;
+  reversedSum: number;
+  diff: number;
+}
+
+interface Check {
+  dto: {
+    id: string; startedAt: string; finishedAt: string; ok: boolean; diffAbsTotal: number; stale: boolean; accountDiffCount: number;
+    accountDiffs: AccountDiffRow[]; unbalancedJournalCount: number; grossMismatchCount: number; openRemittanceCount: number;
+  };
+  startedAt: string;
+}
+
+function entriesOf(ledger: MockLedger, accountId: string) {
+  return ledger.entries.filter((entry) => entry.accountId === accountId);
+}
+
+function sums(entries: readonly MockLedgerEntry[]) {
+  const sum = (state: string) => entries.filter((entry) => entry.state === state).reduce((total, entry) => total + entry.amount, 0);
+  return { holdSum: sum('HOLD'), availableSum: sum('AVAILABLE'), reversedSum: sum('REVERSED') };
+}
+
+/** Oxirgi kechki tekshiruv: farqi bor hisoblar (`details.accounts`), farq kamayishi bo'yicha. */
+function latestCheck(ledger: MockLedger): Check | null {
+  if (!ledger.check) return null;
+  const listed = ledger.accounts.flatMap((account): AccountDiffRow[] => {
+    const cache = ledger.cache.get(account.id) ?? { hold: 0, available: 0 };
+    const { holdSum, availableSum, reversedSum } = sums(entriesOf(ledger, account.id));
+    const diff = Math.abs(cache.hold - holdSum) + Math.abs(cache.available - availableSum) + Math.abs(reversedSum);
+    return diff ? [{ accountId: account.id, type: account.type, ownerId: account.ownerId || null, hold: cache.hold, holdSum, available: cache.available, availableSum, reversedSum, diff }] : [];
+  });
+  listed.sort((a, b) => b.diff - a.diff || byId(a.accountId, b.accountId));
+  const diffAbsTotal = listed.reduce((total, row) => total + row.diff, 0);
+  const finishedAt = ledger.check.finishedAt;
   return {
-    id: account.id,
-    type: account.type,
-    ownerId: account.ownerId,
-    ownerName: account.ownerName,
-    streamCode: account.streamCode,
-    productName: account.productName,
-    cardMask: account.cardMask,
-    cardSystem: account.cardSystem,
-    hold: balance.hold,
-    available: balance.available,
-    entries: entries.length,
-    lastEntryAt: entries.reduce<string | null>((last, entry) => (!last || entry.createdAt > last ? entry.createdAt : last), null),
-    lastWithdrawal: account.type === 'AFFILIATE' && entries.length ? mockLatestWithdrawal(account.ownerId) : null,
-    openOrders: account.openOrders,
+    startedAt: ledger.check.startedAt,
+    dto: {
+      id: ledger.check.id, startedAt: ledger.check.startedAt, finishedAt, ok: diffAbsTotal === 0, diffAbsTotal,
+      stale: ledger.now - Date.parse(finishedAt) > STALE_MS, accountDiffCount: listed.length, accountDiffs: listed.slice(0, 100),
+      unbalancedJournalCount: 0, grossMismatchCount: 0, openRemittanceCount: 0,
+    },
   };
 }
 
-const visibleAccounts = (ledger: MockLedger) => ledger.accounts.filter((account) => account.type !== 'COD_CLEARING');
-const groupOf = (account: MockLedgerAccount) => (account.type === 'AFFILIATE' ? 'SELLERS' : account.type === 'WHOLESALER' ? 'WHOLESALERS' : 'PLATFORM');
+/** `-Σ ko'zgu` — qaytarish bilan bekor qilingan asl yozuvlar (asl ishorasi bilan). */
+const reversedOf = (entries: readonly MockLedgerEntry[]) => 0 - entries.filter((entry) => entry.reversesEntryId).reduce((total, entry) => total + entry.amount, 0);
 
-// ── Kechki tekshiruv (§4) — `finance.balance-check.latest` shakli ──
+function accountDto(ledger: MockLedger, account: MockLedgerAccount | null, type: MockAccountType, owner: string, check: Check | null) {
+  const cache = account ? ledger.cache.get(account.id) ?? { hold: 0, available: 0 } : { hold: 0, available: 0 };
+  let nightlyDiff: number | null = null;
+  if (check && account) {
+    const listed = check.dto.accountDiffs.find((row) => row.accountId === account.id);
+    if (listed) nightlyDiff = listed.diff;
+    else if (account.createdAt < check.startedAt) nightlyDiff = 0;
+  }
+  return {
+    accountId: account?.id ?? null, type, ownerId: owner === '' ? null : owner, hold: cache.hold, available: cache.available,
+    balance: cache.hold + cache.available, reversed: account ? reversedOf(entriesOf(ledger, account.id)) : 0, feeHeld: 0, nightlyDiff,
+    createdAt: account?.createdAt ?? null,
+  };
+}
 
-function balanceCheck(ledger: MockLedger) {
-  if (!ledger.check) return null;
-  const accounts = ledger.accounts.map((account) => {
-    const entries = ledger.entries.filter((entry) => entry.accountId === account.id);
-    const sum = (bucket: 'HOLD' | 'AVAILABLE') => entries.filter((entry) => bucketOf(entry) === bucket).reduce((total, entry) => total + entry.amount, 0);
-    const balance = ledger.cache.get(account.id) ?? { hold: 0, available: 0 };
+function overview(ledger: MockLedger, type: MockAccountType | null, ownerId: string | null, p: ReturnType<typeof paging>) {
+  const check = latestCheck(ledger);
+  const types = ACCOUNT_TYPE_ORDER.map((item) => {
+    const list = ledger.accounts.filter((account) => account.type === item);
+    const hold = list.reduce((total, account) => total + (ledger.cache.get(account.id)?.hold ?? 0), 0);
+    const available = list.reduce((total, account) => total + (ledger.cache.get(account.id)?.available ?? 0), 0);
+    const ownerScoped = OWNER_TYPES.includes(item);
     return {
-      accountId: account.id, type: account.type, ownerId: account.ownerId, hold: balance.hold, holdSum: sum('HOLD'), available: balance.available,
-      availableSum: sum('AVAILABLE'), reversedSum: entries.filter((entry) => entry.state === 'REVERSED').reduce((total, entry) => total + entry.amount, 0),
+      type: item, ownerScoped, technical: item === 'COD_CLEARING', accountId: ownerScoped ? null : list.find((account) => account.ownerId === '')?.id ?? null,
+      accountCount: list.length, hold, available, balance: hold + available,
+      reversed: list.reduce((total, account) => total + reversedOf(entriesOf(ledger, account.id)), 0), feeHeld: 0,
+      nightlyDiff: check ? check.dto.accountDiffs.filter((row) => row.type === item).reduce((total, row) => total + row.diff, 0) : null,
     };
   });
-  const diffAbsTotal = accounts.reduce((total, row) => total + Math.abs(row.hold - row.holdSum) + Math.abs(row.available - row.availableSum), 0);
+  const sum = (key: 'hold' | 'available' | 'balance' | 'reversed') => types.reduce((total, row) => total + row[key], 0);
+  let owners = null;
+  if (type && OWNER_TYPES.includes(type)) {
+    const rows = ledger.accounts
+      .filter((account) => account.type === type && (ownerId === null || account.ownerId === ownerId))
+      .map((account) => accountDto(ledger, account, type, account.ownerId, check))
+      .sort((a, b) => b.balance - a.balance || byId(a.accountId ?? '', b.accountId ?? ''));
+    owners = pageOf(rows, p);
+  }
   return {
-    id: ledger.check.id, startedAt: ledger.check.startedAt, finishedAt: ledger.check.finishedAt, ok: diffAbsTotal === 0, diffAbsTotal,
-    details: { accounts, unbalancedJournals: [], grossMismatch: [], openRemittances: [] },
+    generatedAt: new Date(ledger.now).toISOString(), types,
+    totals: { hold: sum('hold'), available: sum('available'), balance: sum('balance'), reversed: sum('reversed'), zeroSum: sum('balance') === 0 && sum('reversed') === 0 },
+    check: check?.dto ?? null, owners,
   };
 }
 
-// ── Buyurtma pul izi (§5) ──
+// ── Yozuvlar ──
+
+const newestFirst = (a: MockLedgerEntry, b: MockLedgerEntry) => b.createdAt.localeCompare(a.createdAt) || byId(b.id, a.id);
+
+function entryDto(entry: MockLedgerEntry): Omit<MockLedgerEntry, 'accountId'> {
+  const copy: Partial<MockLedgerEntry> = { ...entry };
+  delete copy.accountId;
+  return copy as Omit<MockLedgerEntry, 'accountId'>;
+}
+
+/** Aniq qidiruv → jurnallar: buyurtma ID si yoki raqami (hamma jurnallari) yoki WITHDRAWAL_PAID / WHOLESALER_PAID manbasi. */
+function searchJournals(ledger: MockLedger, search: string): Set<string> {
+  const orderIds = new Set(ledger.entries.filter((entry) => entry.orderNumber === search && entry.orderId).map((entry) => entry.orderId));
+  return new Set(ledger.entries
+    .filter((entry) => (entry.orderId !== null && (entry.orderId === search || orderIds.has(entry.orderId)))
+      || ((entry.journalKind === 'WITHDRAWAL_PAID' || entry.journalKind === 'WHOLESALER_PAID') && entry.referenceId === search))
+    .map((entry) => entry.journalId));
+}
+
+/** Path egasi: `parseAccountOwner` (tizim hisobi — «-», optovik/sotuvchi — raqam; mock dunyosida `U-0102` ham). */
+function parseOwner(type: string, ownerId: string): string | Response {
+  if (!ACCOUNT_TYPE_ORDER.includes(type as MockAccountType)) return badRequest(TYPE_INVALID);
+  if (OWNER_TYPES.includes(type as MockAccountType)) return MOCK_OWNER_ID.test(ownerId) ? ownerId : badRequest(OWNER_INVALID);
+  return ownerId === SYSTEM_OWNER ? '' : badRequest(OWNER_INVALID);
+}
+
+// ── Elchi hisobi ──
+
+interface Parcel {
+  order: MockLedgerOrder;
+  finishedAt: string;
+  finishedOn: string;
+  ageDays: number;
+  lateDays: number | null;
+  bucket: BucketKey;
+  expected: number;
+  paid: number;
+  remaining: number;
+  collected: number;
+  fee: number;
+  state: 'NOT_REPORTED' | 'PENDING' | 'PARTIAL';
+}
+
+const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000);
+
+/** Elchi'dan puli kelmagan, qaytarilmagan yetkazilgan posilkalar (sverka taxtasi, hamma yoshda), eskisi birinchi. */
+function parcels(ledger: MockLedger): Parcel[] {
+  return ledger.orders
+    .filter((order) => order.deliveredAt && !order.remittedAt && !order.returnedAt)
+    .map((order): Parcel => {
+      const finishedAt = order.deliveredAt ?? '';
+      const finishedOn = tashkentDate(Date.parse(finishedAt));
+      const ageDays = Math.max(0, dayDiff(ledger.today, finishedOn));
+      const lateDays = ageDays > LATE_AFTER_DAYS ? ageDays : null;
+      const collected = PRODUCTS[order.product].goods + (order.markup ? MARKUP : 0) + VISIBLE[order.point];
+      const fee = TARIFF[order.point];
+      const expected = collected - fee;
+      const paid = order.paid ?? 0;
+      return {
+        order, finishedAt, finishedOn, ageDays, lateDays, bucket: lateDays === null ? 'D0_2' : lateDays <= 7 ? 'D3_7' : 'D8_PLUS', expected, paid,
+        remaining: expected - paid, collected, fee, state: paid > 0 ? 'PARTIAL' : finishedOn === ledger.today ? 'NOT_REPORTED' : 'PENDING',
+      };
+    })
+    .filter((row) => row.remaining > 0)
+    .sort((a, b) => a.finishedAt.localeCompare(b.finishedAt) || byId(a.order.id, b.order.id));
+}
+
+function parcelDto(row: Parcel) {
+  return {
+    orderId: row.order.id, orderNumber: row.order.number, shipmentId: `EL-${row.order.id}`, productName: PRODUCTS[row.order.product].name,
+    deliveryMode: row.order.point, state: row.state, remittanceItemId: row.state === 'NOT_REPORTED' ? null : String(5000 + Number(row.order.id)),
+    finishedAt: row.finishedAt, finishedOn: row.finishedOn, ageDays: row.ageDays, bucket: row.bucket, sverkaDay: addDays(row.finishedOn, 1),
+    lateDays: row.lateDays, expectedAmount: row.expected, paidAmount: row.paid, remaining: row.remaining, systemCollected: row.collected, systemElchiFee: row.fee,
+  };
+}
+
+function elchiBalance(ledger: MockLedger) {
+  const account = ledger.accounts.find((item) => item.id === ELCHI_ACCOUNT_ID) ?? null;
+  const entries = account ? entriesOf(ledger, account.id) : [];
+  const cache = account ? ledger.cache.get(account.id) ?? { hold: 0, available: 0 } : { hold: 0, available: 0 };
+  const groups = new Map<string, { lineKind: string; state: string; journals: Set<string>; amount: number }>();
+  for (const entry of entries.filter((item) => !item.reversesEntryId)) {
+    const key = `${entry.lineKind}:${entry.state}`;
+    const group = groups.get(key) ?? { lineKind: entry.lineKind, state: entry.state, journals: new Set<string>(), amount: 0 };
+    group.journals.add(entry.journalId);
+    group.amount += entry.amount;
+    groups.set(key, group);
+  }
+  const lines = [...groups.values()]
+    .map((group) => ({ lineKind: group.lineKind, state: group.state, orders: group.journals.size, amount: group.amount }))
+    .sort((a, b) => LINE_KINDS.indexOf(a.lineKind) - LINE_KINDS.indexOf(b.lineKind) || STATES.indexOf(a.state) - STATES.indexOf(b.state));
+  const { holdSum, availableSum, reversedSum } = sums(entries);
+  return {
+    accountId: account?.id ?? null, hold: cache.hold, available: cache.available, reversed: reversedOf(entries), balance: cache.hold + cache.available, lines,
+    ok: holdSum === cache.hold && availableSum === cache.available && reversedSum === 0,
+  };
+}
+
+function elchiAccount(ledger: MockLedger, cookies: Record<string, string>, from: string, to: string) {
+  const rows = parcels(ledger);
+  const money = (list: readonly Parcel[]) => ({ count: list.length, amount: list.reduce((total, row) => total + row.remaining, 0) });
+  const late = rows.filter((row) => row.lateDays !== null);
+  const notYetDue = rows.filter((row) => row.state === 'NOT_REPORTED' && addDays(row.finishedOn, 1) > ledger.today);
+  const cod = ledger.cache.get(COD_ACCOUNT_ID) ?? { hold: 0, available: 0 };
+  const hiddenDeliveryHold = ledger.entries
+    .filter((entry) => entry.accountId === ELCHI_ACCOUNT_ID && !entry.reversesEntryId && entry.lineKind === 'HIDDEN_DELIVERY' && entry.state === 'HOLD')
+    .reduce((total, entry) => total + entry.amount, 0);
+  const codHold = 0 - cod.hold;
+  const expected = codHold - hiddenDeliveryHold;
+  const outstanding = money(rows).amount;
+  const partial = rows.filter((row) => row.paid > 0);
+  const partialPaid = { count: partial.length, amount: partial.reduce((total, row) => total + row.paid, 0) };
+  return {
+    generatedAt: new Date(ledger.now).toISOString(),
+    today: ledger.today,
+    awaiting: {
+      ...money(rows),
+      buckets: BUCKETS.map((item) => ({ ...item, late: item.minDays > LATE_AFTER_DAYS, ...money(rows.filter((row) => row.bucket === item.bucket)) })),
+      late: money(late),
+      notYetDue: money(notYetDue),
+    },
+    ledger: {
+      codHold, hiddenDeliveryHold, expected, orders: rows.length, outstanding, partialPaid, mismatch: { count: 0, expected: 0, paid: 0 },
+      resolved: { count: 0, expected: 0, paid: 0 }, other: { count: 0, amount: 0 }, unexplained: expected - (outstanding + partialPaid.amount),
+    },
+    balance: elchiBalance(ledger),
+    transfers: { from, to, days: ledger.entries.length ? mockRemittanceDays(cookies, from, to) : [] },
+  };
+}
+
+/** Kun oynasi: `to` — bugun, `from` — `to` − 29; `validRange` (from ≤ to, ≤ 366 kun). */
+function elchiWindow(url: URL, today: string): [string, string] | Response {
+  const to = url.searchParams.get('to') ?? today;
+  const from = url.searchParams.get('from') ?? addDays(to, -29);
+  if (from > to) return badRequest('from > to');
+  if (dayDiff(to, from) + 1 > 366) return badRequest('Davr 366 kundan oshmasin');
+  return [from, to];
+}
+
+// ── Pul izi (taklif §5) ──
 
 function orderStatus(order: MockLedgerOrder) {
   if (order.collectingSince) return 'PICKING';
@@ -146,24 +386,24 @@ function orderStatus(order: MockLedgerOrder) {
 
 function trail(ledger: MockLedger, order: MockLedgerOrder) {
   const product = PRODUCTS[order.product];
+  const accountOf = (id: string) => ledger.accounts.find((account) => account.id === id) ?? null;
   const seller = ledger.accounts.find((account) => account.type === 'AFFILIATE' && account.ownerId === order.sellerId);
   const delivered = Boolean(order.deliveredAt);
   const collected = delivered ? product.goods + (order.markup ? MARKUP : 0) + VISIBLE[order.point] : 0;
   const entries = ledger.entries
     .filter((entry) => entry.orderId === order.id && entry.accountId !== COD_ACCOUNT_ID)
-    .sort((a, b) => Number(a.id) - Number(b.id))
+    .sort((a, b) => byId(a.id, b.id))
     .map((entry) => {
-      const account = ledger.accounts.find((item) => item.id === entry.accountId);
+      const account = accountOf(entry.accountId);
       return {
-        id: entry.id, journalKind: entry.journalKind, account: account?.type ?? 'PLATFORM_SERVICE', ownerName: account?.ownerName ?? null,
+        id: entry.id, journalKind: entry.journalKind, account: account?.type ?? 'PLATFORM_SERVICE', ownerId: account?.ownerId || null, ownerName: account?.ownerName ?? null,
         streamCode: account?.type === 'AFFILIATE' ? order.stream : null, lineKind: entry.lineKind, amount: entry.amount, state: entry.state,
-        stateBeforeReversal: entry.stateBeforeReversal, reversesEntryId: entry.reversesEntryId, createdAt: entry.createdAt, availableAt: entry.availableAt,
-        reversedAt: entry.reversedAt,
+        reversesEntryId: entry.reversesEntryId, createdAt: entry.createdAt, availableAt: entry.availableAt, reversedAt: entry.reversedAt,
       };
     });
   const touched = [...new Set(ledger.entries.filter((entry) => entry.orderId === order.id).map((entry) => entry.accountId))]
-    .map((id) => ledger.accounts.find((account) => account.id === id))
-    .filter((account): account is MockLedgerAccount => Boolean(account) && (account?.type === 'AFFILIATE' || account?.type === 'WHOLESALER'));
+    .map(accountOf)
+    .filter((account): account is MockLedgerAccount => account !== null && OWNER_TYPES.includes(account.type));
   return {
     order: {
       id: order.id, number: order.number, status: orderStatus(order), productName: product.name, goodsAmount: product.goods, markup: order.markup ? MARKUP : 0,
@@ -179,227 +419,107 @@ function trail(ledger: MockLedger, order: MockLedgerOrder) {
       },
     entries,
     duplicates: order.duplicateAt ? [{ at: order.duplicateAt, eventId: `elchi:sold:${order.id}` }] : [],
-    balances: touched.map((account) => ({ accountId: account.id, account: account.type, ownerName: account.ownerName, available: ledger.cache.get(account.id)?.available ?? 0 })),
+    balances: touched.map((account) => ({ account: account.type, ownerId: account.ownerId, ownerName: account.ownerName, available: ledger.cache.get(account.id)?.available ?? 0 })),
     receipt: delivered ? { number: order.id === '1071' ? 'CH-0161' : `CH-${order.id.padStart(4, '0')}`, amount: collected, issuedAt: order.deliveredAt ?? '', issuer: 'virtual kassa', fiscalSign: null } : null,
   };
-}
-
-// ── Elchi hisob-kitobi (§6, §7) ──
-
-function parcels(ledger: MockLedger) {
-  const today = ledger.today;
-  return ledger.orders
-    .filter((order) => !order.remittedAt && !order.collectingSince && (order.deliveredAt || order.refusedAt))
-    .map((order) => {
-      const product = PRODUCTS[order.product];
-      const finishedAt = order.deliveredAt ?? order.refusedAt ?? '';
-      const ageDays = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${tashkentDate(Date.parse(finishedAt))}T00:00:00Z`)) / 86_400_000);
-      const delivered = Boolean(order.deliveredAt);
-      const collected = delivered ? product.goods + (order.markup ? MARKUP : 0) + VISIBLE[order.point] : 0;
-      const elchiFee = delivered ? TARIFF[order.point] : 0;
-      const refusalFee = delivered ? 0 : REFUSAL_FEE;
-      const expected = collected - elchiFee - refusalFee - (order.paid ?? 0);
-      return {
-        orderId: order.id, orderNumber: order.number, productName: product.name, productId: product.id, deliveryPoint: order.point,
-        kind: delivered ? 'DELIVERED' : 'REFUSED', finishedAt, ageDays, collected, elchiFee, refusalFee, expected, paid: order.paid,
-        state: ageDays >= 2 ? 'LATE' : order.paid ? 'PARTIAL' : 'PENDING',
-      };
-    })
-    .sort((a, b) => a.finishedAt.localeCompare(b.finishedAt) || Number(a.orderId) - Number(b.orderId));
-}
-
-function elchiAccount(ledger: MockLedger) {
-  const rows = parcels(ledger);
-  const sum = (list: typeof rows, key: 'collected' | 'elchiFee' | 'refusalFee' | 'expected') => list.reduce((total, row) => total + row[key], 0);
-  const bucket = (age: 0 | 1 | 2) => {
-    const list = rows.filter((row) => (age === 2 ? row.ageDays >= 2 : row.ageDays === age));
-    return {
-      bucket: age, finishedOn: addDays(ledger.today, -age), delivered: list.filter((row) => row.kind === 'DELIVERED').length,
-      refused: list.filter((row) => row.kind === 'REFUSED').length, collected: sum(list, 'collected'), elchiFee: sum(list, 'elchiFee'),
-      refusalFee: sum(list, 'refusalFee'), expected: sum(list, 'expected'),
-    };
-  };
-  const elchi = ledger.cache.get(ELCHI_ACCOUNT_ID) ?? { hold: 0, available: 0 };
-  const held = ledger.entries.filter((entry) => entry.accountId === ELCHI_ACCOUNT_ID && entry.state === 'HOLD');
-  const settled = ledger.orders.filter((order) => order.deliveredAt && order.remittedAt);
-  return {
-    asOf: new Date(ledger.now).toISOString(),
-    atElchi: {
-      amount: sum(rows, 'expected'), parcels: rows.length, delivered: rows.filter((row) => row.kind === 'DELIVERED').length, refused: rows.filter((row) => row.kind === 'REFUSED').length,
-      collected: sum(rows, 'collected'), elchiFee: sum(rows, 'elchiFee'), refusalFee: sum(rows, 'refusalFee'),
-    },
-    byAge: [bucket(0), bucket(1), bucket(2)],
-    account: {
-      id: ELCHI_ACCOUNT_ID, hold: elchi.hold, available: elchi.available,
-      hiddenOrders: held.filter((entry) => entry.lineKind === 'HIDDEN_DELIVERY').length, hiddenAmount: held.filter((entry) => entry.lineKind === 'HIDDEN_DELIVERY').reduce((total, entry) => total + entry.amount, 0),
-      refusalOrders: held.filter((entry) => entry.lineKind === 'REFUSAL_FEE').length, refusalAmount: held.filter((entry) => entry.lineKind === 'REFUSAL_FEE').reduce((total, entry) => total + entry.amount, 0),
-      perOrder: HIDDEN,
-    },
-    remitted: settled.length ? { since: ledger.pilotStart, orders: settled.length } : null,
-  };
-}
-
-/** API shakli: ichki maydonlarsiz (`accountId` — yo'l parametri, `productId` — filtr). */
-function entryDto(entry: MockLedgerEntry): Omit<MockLedgerEntry, 'accountId'> {
-  const copy: Partial<MockLedgerEntry> = { ...entry };
-  delete copy.accountId;
-  return copy as Omit<MockLedgerEntry, 'accountId'>;
-}
-
-function parcelDto<T extends { productId: string }>(row: T): Omit<T, 'productId'> {
-  const copy: Partial<T> = { ...row };
-  delete copy.productId;
-  return copy as Omit<T, 'productId'>;
 }
 
 const csv = (name: string, lines: string[]) =>
   new HttpResponse(`\uFEFF${lines.join('\r\n')}\r\n`, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}"` } });
 const pdf = (name: string, lines: string[]) =>
   new Response(samplePdf(lines).buffer as ArrayBuffer, { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${name}"` } });
+const FORMAT: Record<string, Rule> = { format: oneOf(['csv', 'pdf']) };
 
 export const financeAccountsHandlers: HttpHandler[] = [
-  // §1 Hisob turlari
-  http.get(`${BASE}/accounts/summary`, async ({ request, cookies }) => {
-    const blocked = await gate(request, cookies);
-    if (blocked) return blocked;
-    const ledger = ledgerOf(cookies);
-    const accounts = visibleAccounts(ledger);
-    const withEntries = (list: MockLedgerAccount[]) => list.filter((account) => ledger.entries.some((entry) => entry.accountId === account.id)).length;
-    const heldOrders = (ids: Set<string>) => new Set(ledger.entries.filter((entry) => ids.has(entry.accountId) && entry.state === 'HOLD' && entry.journalKind === 'ORDER_DELIVERED').map((entry) => entry.orderId)).size;
-    const availableOrders = (ids: Set<string>) => new Set(ledger.entries.filter((entry) => ids.has(entry.accountId) && entry.state === 'AVAILABLE' && entry.journalKind === 'ORDER_DELIVERED').map((entry) => entry.orderId)).size;
-    const allIds = new Set(accounts.map((account) => account.id));
-    const basis = {
-      AFFILIATE: { fee: AFFILIATE_FEE, feeWithMarkup: AFFILIATE_FEE + MARKUP_AFFILIATE },
-      WHOLESALER: { prices: [{ name: PRODUCTS.Q.short, amount: PRODUCTS.Q.base }, { name: PRODUCTS.T.short, amount: PRODUCTS.T.base }] },
-      CALL_CENTER: { fee: CALL_CENTER_FEE },
-      ELCHI: { fee: HIDDEN },
-      TAX: { percent: TAX_PERCENT },
-      PLATFORM_SERVICE: { refusalFee: REFUSAL_FEE },
-    } as const;
-    return ok({
-      asOf: new Date(ledger.now).toISOString(),
-      accounts: accounts.length,
-      withEntries: withEntries(accounts),
-      heldOrders: heldOrders(allIds),
-      availableOrders: availableOrders(allIds),
-      types: VISIBLE_TYPES.map((type) => {
-        const list = accounts.filter((account) => account.type === type);
-        const ids = new Set(list.map((account) => account.id));
-        return {
-          type, accounts: list.length, withEntries: withEntries(list),
-          hold: list.reduce((total, account) => total + (ledger.cache.get(account.id)?.hold ?? 0), 0),
-          available: list.reduce((total, account) => total + (ledger.cache.get(account.id)?.available ?? 0), 0),
-          heldOrders: heldOrders(ids), availableOrders: availableOrders(ids),
-          ownerName: list.length === 1 ? list[0].ownerName : null,
-          basis: basis[type as keyof typeof basis] ?? null,
-        };
-      }),
-    });
-  }),
-
-  // §8 Eksport (ro'yxat yo'lidan oldin — `/accounts/export` `:id` ga tushmasin)
+  // Taklif §8: hisoblar eksporti (backendda yo'q)
   http.get(`${BASE}/accounts/export`, async ({ request, cookies }) => {
-    const blocked = await gate(request, cookies);
+    const blocked = await proposalGate(request, cookies);
     if (blocked) return blocked;
-    const format = enumParam(new URL(request.url), 'format', ['csv', 'pdf'] as const);
-    if (format instanceof Response) return format;
+    const url = new URL(request.url);
+    const invalid = validate(url, FORMAT);
+    if (invalid) return invalid;
     const ledger = ledgerOf(cookies);
-    const rows = visibleAccounts(ledger).map((account) => accountRow(ledger, account));
-    const name = `hisoblar_${ledger.today}.${format ?? 'csv'}`;
+    const rows = ledger.accounts.filter((account) => account.type !== 'COD_CLEARING');
+    const format = url.searchParams.get('format') ?? 'csv';
+    const name = `hisoblar_${ledger.today}.${format}`;
     if (format === 'pdf') return pdf(name, ['Hisoblar', `${rows.length} hisob`]);
-    return csv(name, ['Hisob;Turi;Egasi;Ushlab turilgan;Mavjud;Yozuvlar', ...rows.map((row) => [row.id, row.type, row.ownerName ?? '', row.hold, row.available, row.entries].join(';'))]);
+    return csv(name, ['Hisob;Turi;Egasi;Ushlab turilgan;Mavjud', ...rows.map((account) => {
+      const cache = ledger.cache.get(account.id) ?? { hold: 0, available: 0 };
+      return [account.id, account.type, account.ownerId || '-', cache.hold, cache.available].join(';');
+    })]);
   }),
 
-  // §2 Hisoblar ro'yxati
+  // BE-62: hisob turlari, egalar sahifasi, kechki tekshiruv
   http.get(`${BASE}/accounts`, async ({ request, cookies }) => {
     const blocked = await gate(request, cookies);
     if (blocked) return blocked;
     const url = new URL(request.url);
-    const paging = pageParams(url);
-    if (paging instanceof Response) return paging;
-    const group = enumParam(url, 'group', ['SELLERS', 'WHOLESALERS', 'PLATFORM'] as const);
-    if (group instanceof Response) return group;
-    const entries = enumParam(url, 'entries', ['WITH', 'WITHOUT'] as const);
-    if (entries instanceof Response) return entries;
-    const sort = enumParam(url, 'sort', ['available', '-available'] as const);
-    if (sort instanceof Response) return sort;
-    const search = (url.searchParams.get('search') ?? '').trim().toLocaleLowerCase('uz');
-    if (search.length > 64) return fail(400, 'VALIDATION_ERROR', 'search 64 belgidan oshmasin', undefined, { details: [{ field: 'search', message: 'search ≤ 64' }] });
-    const ledger = ledgerOf(cookies);
-    const rows = visibleAccounts(ledger)
-      .filter((account) => !search || account.ownerId.toLocaleLowerCase('uz') === search || [account.ownerName, account.streamCode, account.cardMask?.slice(-4)].some((value) => value?.toLocaleLowerCase('uz').includes(search)))
-      .map((account) => ({ account, row: accountRow(ledger, account) }));
-    const inGroup = rows.filter(({ account }) => groupOf(account) === (group ?? 'SELLERS'));
-    const filtered = inGroup.filter(({ row }) => !entries || (entries === 'WITH' ? row.entries > 0 : row.entries === 0));
-    const direction = sort === 'available' ? 1 : -1;
-    filtered.sort((a, b) => direction * (a.row.available - b.row.available) || b.row.hold - a.row.hold || String(a.row.ownerName).localeCompare(String(b.row.ownerName)) || Number(a.row.id) - Number(b.row.id));
-    const items = filtered.map(({ row }) => row);
-    return ok({
-      ...slice(items, paging.page, paging.limit),
-      counts: {
-        SELLERS: rows.filter(({ account }) => groupOf(account) === 'SELLERS').length,
-        WHOLESALERS: rows.filter(({ account }) => groupOf(account) === 'WHOLESALERS').length,
-        PLATFORM: rows.filter(({ account }) => groupOf(account) === 'PLATFORM').length,
-        WITH: inGroup.filter(({ row }) => row.entries > 0).length,
-        WITHOUT: inGroup.filter(({ row }) => row.entries === 0).length,
-      },
-      totals: { hold: items.reduce((total, row) => total + row.hold, 0), available: items.reduce((total, row) => total + row.available, 0) },
-    });
+    const invalid = validate(url, { ...PAGING, type: oneOf(ACCOUNT_TYPE_ORDER), ownerId: (value, key) => (MOCK_OWNER_ID.test(value) ? null : matches(OWNER_ID)(value, key)) });
+    if (invalid) return invalid;
+    const type = (url.searchParams.get('type') as MockAccountType | null) ?? null;
+    const ownerId = url.searchParams.get('ownerId');
+    if (ownerId !== null && !(type && OWNER_TYPES.includes(type))) return badRequest(OWNER_TYPE_REQUIRED);
+    return ok(overview(ledgerOf(cookies), type, ownerId, paging(url)));
   }),
 
-  // §8 Hisob yozuvlari eksporti
-  http.get(`${BASE}/accounts/:id/entries/export`, async ({ request, cookies, params }) => {
-    const blocked = await gate(request, cookies);
+  // Taklif §8: hisob yozuvlari eksporti (backendda yo'q)
+  http.get(`${BASE}/accounts/:type/:ownerId/entries/export`, async ({ request, cookies, params }) => {
+    const blocked = await proposalGate(request, cookies);
     if (blocked) return blocked;
+    const owner = parseOwner(String(params.type), String(params.ownerId));
+    if (owner instanceof Response) return owner;
     const ledger = ledgerOf(cookies);
-    const account = visibleAccounts(ledger).find((item) => item.id === String(params.id));
-    if (!account) return fail(404, 'ACCOUNT_NOT_FOUND', 'Hisob topilmadi');
-    const rows = ledger.entries.filter((entry) => entry.accountId === account.id).sort(newestFirst);
-    return csv(`yozuvlar_${account.id}_${ledger.today}.csv`, ['Yozuv;Buyurtma;Asos;Summa;Holat;Yozilgan;Mavjud bo‘ldi;Teskari', ...rows.map((entry) => [entry.id, entry.orderNumber ?? '', entry.lineKind, entry.amount, viewOf(entry), entry.createdAt, entry.availableAt ?? '', entry.reversedAt ?? ''].join(';'))]);
+    const account = ledger.accounts.find((item) => item.type === params.type && item.ownerId === owner);
+    const rows = account ? entriesOf(ledger, account.id).sort(newestFirst) : [];
+    return csv(`yozuvlar_${String(params.type)}_${owner || 'tizim'}_${ledger.today}.csv`, ['Yozuv;Buyurtma;Asos;Summa;Holat;Yozilgan;Mavjud bo‘ldi;Teskari',
+      ...rows.map((entry) => [entry.id, entry.orderNumber ?? '', entry.lineKind, entry.amount, entry.state, entry.createdAt, entry.availableAt ?? '', entry.reversedAt ?? ''].join(';'))]);
   }),
 
-  // §3 Hisob yozuvlari
-  http.get(`${BASE}/accounts/:id/entries`, async ({ request, cookies, params }) => {
+  // BE-62: hisob yozuvlari va jonli MOL-1
+  http.get(`${BASE}/accounts/:type/:ownerId/entries`, async ({ request, cookies, params }) => {
     const blocked = await gate(request, cookies);
     if (blocked) return blocked;
+    const type = String(params.type);
+    if (!ACCOUNT_TYPE_ORDER.includes(type as MockAccountType)) return badRequest(TYPE_INVALID);
     const url = new URL(request.url);
-    const paging = pageParams(url);
-    if (paging instanceof Response) return paging;
-    const view = enumParam(url, 'view', ['HOLD', 'AVAILABLE', 'REVERSED'] as const);
-    if (view instanceof Response) return view;
+    const invalid = validate(url, { ...PAGING, state: oneOf(STATES), journalKind: oneOf(JOURNAL_KINDS), from: matches(DAY), to: matches(DAY), search: maxLength(64) });
+    if (invalid) return invalid;
+    const owner = parseOwner(type, String(params.ownerId));
+    if (owner instanceof Response) return owner;
+    const from = url.searchParams.get('from');
+    const to = url.searchParams.get('to');
+    if (from && to && from > to) return badRequest('from > to');
+    const p = paging(url);
     const ledger = ledgerOf(cookies);
-    const account = visibleAccounts(ledger).find((item) => item.id === String(params.id));
-    if (!account) return fail(404, 'ACCOUNT_NOT_FOUND', 'Hisob topilmadi');
-    const all = ledger.entries.filter((entry) => entry.accountId === account.id).sort(newestFirst);
-    const count = (value: string) => all.filter((entry) => viewOf(entry) === value).length;
-    const sum = (value: string) => all.filter((entry) => viewOf(entry) === value).reduce((total, entry) => total + entry.amount, 0);
-    const breakdown = new Map<string, { bucket: 'HOLD' | 'AVAILABLE'; amount: number; count: number }>();
-    for (const entry of all) {
-      const key = `${bucketOf(entry)}:${entry.amount}`;
-      const row = breakdown.get(key) ?? { bucket: bucketOf(entry), amount: entry.amount, count: 0 };
-      row.count += 1;
-      breakdown.set(key, row);
+    const account = ledger.accounts.find((item) => item.type === type && item.ownerId === owner) ?? null;
+    if (!account) {
+      return ok({
+        account: accountDto(ledger, null, type as MockAccountType, owner, null),
+        verification: { entries: 0, holdSum: 0, availableSum: 0, reversedSum: 0, entriesSum: 0, diff: 0, ok: true },
+        ...pageOf([], p),
+      });
     }
-    const listed = view ? all.filter((entry) => viewOf(entry) === view) : all;
+    const all = entriesOf(ledger, account.id).sort(newestFirst);
+    const search = (url.searchParams.get('search') ?? '').trim();
+    const journals = search ? searchJournals(ledger, search) : null;
+    const state = url.searchParams.get('state');
+    const journalKind = url.searchParams.get('journalKind');
+    const day = (entry: MockLedgerEntry) => tashkentDate(Date.parse(entry.createdAt));
+    const listed = all.filter((entry) => (!state || entry.state === state) && (!journalKind || entry.journalKind === journalKind)
+      && (!from || day(entry) >= from) && (!to || day(entry) <= to) && (!journals || journals.has(entry.journalId)));
+    const cache = ledger.cache.get(account.id) ?? { hold: 0, available: 0 };
+    const { holdSum, availableSum, reversedSum } = sums(all);
+    const diff = Math.abs(cache.hold - holdSum) + Math.abs(cache.available - availableSum) + Math.abs(reversedSum);
     return ok({
-      account: accountRow(ledger, account),
-      counts: { ALL: all.length, HOLD: count('HOLD'), AVAILABLE: count('AVAILABLE'), REVERSED: count('REVERSED') },
-      sums: { HOLD: sum('HOLD'), AVAILABLE: sum('AVAILABLE'), REVERSED: sum('REVERSED') },
-      breakdown: [...breakdown.values()],
-      ...slice(listed.map(entryDto), paging.page, paging.limit),
+      account: accountDto(ledger, account, account.type, owner, latestCheck(ledger)),
+      verification: { entries: all.length, holdSum, availableSum, reversedSum, entriesSum: all.reduce((total, entry) => total + entry.amount, 0), diff, ok: diff === 0 },
+      ...pageOf(listed.map(entryDto), p),
     });
   }),
 
-  // §4 Kechki tekshiruv
-  http.get(`${BASE}/balance-check`, async ({ request, cookies }) => {
-    const blocked = await gate(request, cookies);
-    if (blocked) return blocked;
-    return ok(balanceCheck(ledgerOf(cookies)));
-  }),
-
-  // §5 Buyurtma pul izi
+  // Taklif §5: buyurtma pul izi (backendda yo'q)
   http.get(`${BASE}/orders/:number/trail`, async ({ request, cookies, params }) => {
-    const blocked = await gate(request, cookies);
+    const blocked = await proposalGate(request, cookies);
     if (blocked) return blocked;
     const raw = String(params.number).trim().toUpperCase();
     const id = raw.replace(/^L-/, '');
@@ -410,22 +530,24 @@ export const financeAccountsHandlers: HttpHandler[] = [
     return ok(trail(ledger, order));
   }),
 
-  // §8 Elchi eksporti
+  // Taklif §8: Elchi eksporti (backendda yo'q)
   http.get(`${BASE}/elchi-account/export`, async ({ request, cookies }) => {
-    const blocked = await gate(request, cookies);
+    const blocked = await proposalGate(request, cookies);
     if (blocked) return blocked;
-    const format = enumParam(new URL(request.url), 'format', ['csv', 'pdf'] as const);
-    if (format instanceof Response) return format;
+    const url = new URL(request.url);
+    const invalid = validate(url, { ...FORMAT, day: matches(DAY) });
+    if (invalid) return invalid;
     const ledger = ledgerOf(cookies);
     const rows = parcels(ledger);
-    const name = `elchi_hisob_${ledger.today}.${format ?? 'csv'}`;
+    const format = url.searchParams.get('format') ?? 'csv';
+    const name = `elchi_hisob_${ledger.today}.${format}`;
     if (format === 'pdf') return pdf(name, ['Elchi’dagi pul', `${rows.length} posilka`]);
-    return csv(name, ['Buyurtma;Trek;Yakunlandi;Yoshi;Yig‘ilgan;Elchi haqi;Rad to‘lovi;Kutiladi', ...rows.map((row) => [row.orderNumber, `EL-${row.orderId}`, row.finishedAt, row.ageDays, row.collected, row.elchiFee, row.refusalFee, row.expected].join(';'))]);
+    return csv(name, ['Buyurtma;Trek;Yakunlandi;Yoshi;Yig‘ilgan;Elchi haqi;Kutiladi', ...rows.map((row) => [row.order.number, `EL-${row.order.id}`, row.finishedAt, row.ageDays, row.collected, row.fee, row.remaining].join(';'))]);
   }),
 
-  // §8 Oylik akt-sverka (PDF): `month` — YYYY-MM, kelajak oy — 400.
+  // Taklif §8: oylik akt-sverka (PDF, backendda yo'q): `month` — YYYY-MM, kelajak oy — 400.
   http.get(`${BASE}/elchi-account/act`, async ({ request, cookies }) => {
-    const blocked = await gate(request, cookies);
+    const blocked = await proposalGate(request, cookies);
     if (blocked) return blocked;
     const month = new URL(request.url).searchParams.get('month') ?? '';
     const ledger = ledgerOf(cookies);
@@ -436,36 +558,48 @@ export const financeAccountsHandlers: HttpHandler[] = [
     return pdf(`elchi_akt_${month}.pdf`, ['Elchi bilan akt-sverka', month, `${settled.length} buyurtma`]);
   }),
 
-  // §6 Elchi hisob-kitobi
-  http.get(`${BASE}/elchi-account`, async ({ request, cookies }) => {
-    const blocked = await gate(request, cookies);
-    if (blocked) return blocked;
-    return ok(elchiAccount(ledgerOf(cookies)));
-  }),
-
-  // §7 Elchi'dagi posilkalar
+  // BE-62: Elchi'dan puli kelmagan posilkalar
   http.get(`${BASE}/elchi-account/parcels`, async ({ request, cookies }) => {
     const blocked = await gate(request, cookies);
     if (blocked) return blocked;
     const url = new URL(request.url);
-    const paging = pageParams(url, 10);
-    if (paging instanceof Response) return paging;
-    const tab = enumParam(url, 'tab', ['DELIVERED', 'REFUSED', 'LATE'] as const);
-    if (tab instanceof Response) return tab;
-    const finishedOn = url.searchParams.get('finishedOn');
-    if (finishedOn && !/^\d{4}-\d{2}-\d{2}$/.test(finishedOn)) return fail(400, 'VALIDATION_ERROR', 'finishedOn — YYYY-MM-DD', undefined, { details: [{ field: 'finishedOn', message: 'YYYY-MM-DD' }] });
-    const productId = url.searchParams.get('productId');
-    const search = (url.searchParams.get('search') ?? '').trim().toUpperCase();
+    const invalid = validate(url, { ...PAGING, bucket: oneOf(BUCKETS.map((item) => item.bucket)), search: maxLength(64) });
+    if (invalid) return invalid;
+    const bucket = url.searchParams.get('bucket');
+    const search = (url.searchParams.get('search') ?? '').trim();
+    const rows = parcels(ledgerOf(cookies))
+      .filter((row) => !bucket || row.bucket === bucket)
+      .filter((row) => !search || row.order.id === search || row.order.number === search || `EL-${row.order.id}` === search);
+    return ok(pageOf(rows.map(parcelDto), paging(url)));
+  }),
+
+  // BE-62 Q78: tarif farqi (mock tarifida farq yo'q — bo'sh sahifa)
+  http.get(`${BASE}/elchi-account/tariff-gaps`, async ({ request, cookies }) => {
+    const blocked = await gate(request, cookies);
+    if (blocked) return blocked;
+    const url = new URL(request.url);
+    const invalid = validate(url, { ...PAGING, from: matches(DAY), to: matches(DAY), state: oneOf(['MATCHED', 'OPEN']), search: maxLength(64) });
+    if (invalid) return invalid;
     const ledger = ledgerOf(cookies);
-    const all = parcels(ledger)
-      .filter((row) => !productId || row.productId === productId)
-      .filter((row) => !finishedOn || tashkentDate(Date.parse(row.finishedAt)) === finishedOn)
-      .filter((row) => !search || [row.orderNumber, row.orderId, `EL-${row.orderId}`].some((value) => value.toUpperCase() === search || value.toUpperCase().includes(search)));
-    const ofTab = (value: string | undefined) => all.filter((row) => !value || (value === 'LATE' ? row.state === 'LATE' : row.kind === value));
+    const window = elchiWindow(url, ledger.today);
+    if (window instanceof Response) return window;
     return ok({
-      ...slice(ofTab(tab).map(parcelDto), paging.page, paging.limit),
-      counts: { ALL: all.length, DELIVERED: ofTab('DELIVERED').length, REFUSED: ofTab('REFUSED').length, LATE: ofTab('LATE').length },
-      products: [{ id: PRODUCTS.Q.id, name: PRODUCTS.Q.name }, { id: PRODUCTS.T.id, name: PRODUCTS.T.name }],
+      from: window[0], to: window[1],
+      summary: { orders: 0, gapAmount: 0, matched: { count: 0, amount: 0 }, open: { count: 0, amount: 0 }, unknownCount: 0, projectionMismatchCount: 0 },
+      ...pageOf([], paging(url)),
     });
+  }),
+
+  // BE-62: Elchi hisobi
+  http.get(`${BASE}/elchi-account`, async ({ request, cookies }) => {
+    const blocked = await gate(request, cookies);
+    if (blocked) return blocked;
+    const url = new URL(request.url);
+    const invalid = validate(url, { from: matches(DAY), to: matches(DAY) });
+    if (invalid) return invalid;
+    const ledger = ledgerOf(cookies);
+    const window = elchiWindow(url, ledger.today);
+    if (window instanceof Response) return window;
+    return ok(elchiAccount(ledger, cookies, window[0], window[1]));
   }),
 ];

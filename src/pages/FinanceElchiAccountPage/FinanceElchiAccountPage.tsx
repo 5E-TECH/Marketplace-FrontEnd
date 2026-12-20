@@ -5,10 +5,10 @@ import { useNavigate } from 'react-router-dom';
 import { useMinuteNow } from '../../features/adminFraud/ui/useMinuteNow';
 import { isRouteMissing, type ExportFormat } from '../../features/financeAccounts/api/accountsApi';
 import { useElchiAccountQuery, useElchiActMutation, useElchiExportMutation, useElchiParcelsQuery } from '../../features/financeAccounts/api/accountsQueries';
-import { derivedAtElchi, lastTransfer, lateFromItem, lateFromParcel, monthOf } from '../../features/financeAccounts/lib/elchiView';
-import { ageFromAwaiting, money } from '../../features/financeAccounts/lib/ledgerView';
+import { elchiAccountLines, lastTransfer, lateFromItem, lateFromParcel, monthOf } from '../../features/financeAccounts/lib/elchiView';
+import { money } from '../../features/financeAccounts/lib/ledgerView';
 import { EntriesPanel } from '../../features/financeAccounts/ui/EntriesPanel';
-import { isMissing, accountStyles as styles, useDelayed } from '../../features/financeAccounts/ui/helpers';
+import { accountStyles as styles, useDelayed } from '../../features/financeAccounts/ui/helpers';
 import {
   useAwaitingDaysQuery,
   useDayProblemsQuery,
@@ -29,12 +29,14 @@ import { AgeCard, ElchiAccountCard, LateBanner, StatCards } from './components/E
 
 /** Sverka oynasi — FE-19 bilan bir xil: oxirgi 31 kun. */
 const WINDOW_DAYS = 31;
+const ELCHI = { type: 'ELCHI', ownerId: null } as const;
 
 /**
  * «Elchi bilan hisob-kitob» (moliya-elchi-hisobi №220, Elchi sverkasi → «Hisob-kitob»): Elchi'da turgan pul, bugungi
  * o'tkazma, kechikkan, sverka farqi; yoshi bo'yicha jadval va tarif; ELCHI hisobi (yashirilgan yetkazish); Elchi'dagi
- * posilkalar; o'tkazmalar tarixi. O'tkazmalar, kutilayotgan kunlar, kechikkan, farq va tarif — haqiqiy FE-19 / BE-25
- * API; Elchi hisobi, yoshi bo'yicha (bugungi qator bilan) va posilkalar ro'yxati — taklif (`docs/api-taklif/fe-42`).
+ * posilkalar; o'tkazmalar tarixi. Elchi'dagi pul, yosh guruhlari, ELCHI hisobi va posilkalar — backend
+ * `GET /admin/finance/elchi-account(/parcels)`; o'tkazmalar, kutilayotgan kunlar, farq va tarif — FE-19 / BE-25 API.
+ * Eksport va oylik akt — taklif (`docs/api-taklif/fe-42`).
  */
 export default function FinanceElchiAccountPage() {
   const { t } = useTranslation();
@@ -48,7 +50,7 @@ export default function FinanceElchiAccountPage() {
   const range = useMemo(() => ({ from: addDays(today, -(WINDOW_DAYS - 1)), to: today }), [today]);
   const daysQuery = useReconciliationDaysQuery(range);
   const awaitingQuery = useAwaitingDaysQuery(range);
-  const late = useLateSummaryQuery();
+  const lateSummary = useLateSummaryQuery();
   const tariff = useTariffNoteQuery();
   const elchi = useElchiAccountQuery();
   const exporter = useElchiExportMutation();
@@ -57,31 +59,24 @@ export default function FinanceElchiAccountPage() {
   const [panel, setPanel] = useState(false);
 
   const days = useMemo(() => daysQuery.data ?? [], [daysQuery.data]);
-  const awaiting = useMemo(() => awaitingQuery.data ?? [], [awaitingQuery.data]);
-  const served = elchi.data && !isMissing(elchi.data) ? elchi.data : null;
-  const elchiMissing = isMissing(elchi.data);
-  const realReady = daysQuery.isSuccess && !awaitingQuery.isPending;
-  const derivedAt = elchiMissing && realReady ? derivedAtElchi(awaiting, days) : null;
-  const atElchi = served?.atElchi ?? derivedAt;
-  const ageRows = served ? served.byAge : elchiMissing && realReady ? ageFromAwaiting(awaiting, today) : null;
-  const entries = useMemo(() => dayEntries(days, awaiting), [days, awaiting]);
+  const awaitingDays = useMemo(() => awaitingQuery.data ?? [], [awaitingQuery.data]);
+  const account = elchi.data ?? null;
+  const awaiting = account?.awaiting ?? null;
+  const entries = useMemo(() => dayEntries(days, awaitingDays), [days, awaitingDays]);
   const last = lastTransfer(days);
-  const empty = daysQuery.isSuccess && !days.length && !awaiting.length && (!served || served.atElchi.parcels === 0);
-  const loading = useDelayed(daysQuery.isPending);
-  const finishedDays = useMemo(() => {
-    const set = new Set<string>([today, ...(served?.byAge ?? []).filter((row) => row.bucket < 2).map((row) => row.finishedOn), ...awaiting.map((day) => day.finishedOn)]);
-    return [...set].sort().reverse();
-  }, [today, served, awaiting]);
+  const empty = daysQuery.isSuccess && !days.length && !awaitingDays.length && (!account || account.awaiting.count === 0);
+  const loading = useDelayed(daysQuery.isPending || elchi.isPending);
 
-  // Kechikkan ogohlantirishi: buyurtmalar taklif ro'yxatidan («Kechikkan» tabi), bo'lmasa — FE-19 kun qatorlaridan.
-  const lateCount = late.data?.count ?? 0;
-  const lateParcels = useElchiParcelsQuery({ tab: 'LATE', page: 1, limit: 10 }, lateCount > 0);
-  const lateMissing = isMissing(lateParcels.data);
+  // Kechikkan: backend `awaiting.late` (bo'lmasa FE-19 xulosasi); ro'yxat — eng eski posilkalardan kechikkanlari.
+  const late = awaiting?.late ?? (elchi.isError ? lateSummary.data : undefined);
+  const lateCount = late?.count ?? 0;
+  const lateParcels = useElchiParcelsQuery({ page: 1, limit: 10 }, Boolean(awaiting && awaiting.late.count > 0));
   const lateDay = days.find((day) => (day.lateCount ?? 0) > 0)?.day ?? '';
-  const lateItems = useDayProblemsQuery(lateDay, 'LATE', lateCount > 0 && lateMissing && Boolean(lateDay));
-  const lateRows = lateParcels.data && !isMissing(lateParcels.data)
-    ? lateParcels.data.items.map(lateFromParcel)
+  const lateItems = useDayProblemsQuery(lateDay, 'LATE', lateCount > 0 && !awaiting && Boolean(lateDay));
+  const lateRows = awaiting
+    ? (lateParcels.data?.items ?? []).filter((row) => row.lateDays !== null).map(lateFromParcel)
     : (lateItems.data?.items ?? []).map(lateFromItem);
+  const lines = account ? elchiAccountLines(account.balance) : null;
 
   const toastPlace = phone ? 'top' : 'bottomRight';
   const download = (format: ExportFormat) => {
@@ -123,26 +118,26 @@ export default function FinanceElchiAccountPage() {
           </button>
         )}
       </div>
-      {late.data && lateCount > 0 ? <LateBanner late={late.data} parcels={lateRows} /> : null}
+      {late && lateCount > 0 ? <LateBanner late={late} parcels={lateRows} /> : null}
       <StatCards
         today={today}
-        atElchi={atElchi}
-        derived={Boolean(derivedAt)}
-        atElchiMissing={elchiMissing}
-        days={days}
         awaiting={awaiting}
-        late={late.data}
-        loading={loading && !daysQuery.data}
+        error={elchi.isError}
+        days={days}
+        awaitingDays={awaitingDays}
+        late={late}
+        loading={loading && !daysQuery.data && !account}
       />
       {empty ? null : (
         <div className={styles.split}>
           <div className={styles.splitMain}>
-            <AgeCard rows={ageRows} todayMissing={!served && elchiMissing} today={today} asOf={served?.asOf ?? null} tariff={tariff.data} example={last} phone={phone} />
+            <AgeCard awaiting={awaiting} ledger={account?.ledger ?? null} asOf={account?.generatedAt ?? null} tariff={tariff.data} example={last} phone={phone} />
           </div>
           <div className={styles.splitSide} style={{ flexBasis: 340 }}>
             <ElchiAccountCard
-              account={served?.account ?? null}
-              missing={elchiMissing}
+              balance={account?.balance ?? null}
+              error={elchi.isError ? elchi.error : null}
+              onRetry={() => void elchi.refetch()}
               loading={elchi.isPending}
               lastFee={last && last.elchiFee != null ? { day: last.day, amount: last.elchiFee } : null}
               onEntries={() => setPanel(true)}
@@ -150,12 +145,12 @@ export default function FinanceElchiAccountPage() {
           </div>
         </div>
       )}
-      <ParcelsCard today={today} awaiting={awaiting} finishedDays={finishedDays} phone={phone} empty={empty} />
+      <ParcelsCard awaiting={awaiting} phone={phone} empty={empty} />
       <HistoryCard
         entries={entries}
         phone={phone}
-        remitted={served?.remitted ?? null}
-        derivedRemitted={served ? null : remittedWindow}
+        remitted={null}
+        derivedRemitted={remittedWindow}
         loading={loading && !daysQuery.data}
         error={daysQuery.isError ? daysQuery.error : null}
         onRetry={() => void daysQuery.refetch()}
@@ -164,19 +159,18 @@ export default function FinanceElchiAccountPage() {
       />
       {dialog ? (
         <ElchiExportDialog
-          parcels={atElchi ? atElchi.parcels : null}
+          parcels={awaiting ? awaiting.count : null}
           busy={exporter.isPending}
           onClose={() => setDialog(false)}
           onDownload={download}
         />
       ) : null}
-      {panel && served ? (
+      {panel ? (
         <EntriesPanel
           open
-          accountId={served.account.id}
-          accountType="ELCHI"
+          account={ELCHI}
           title={t('fac.elchi.entries.title')}
-          subtitle={served.account.perOrder != null ? t('fac.elchi.entries.sub', { amount: money(served.account.perOrder) }) : t('fac.elchi.account.sub')}
+          subtitle={lines?.perOrder != null ? t('fac.elchi.entries.sub', { amount: money(lines.perOrder) }) : t('fac.elchi.account.sub')}
           onClose={() => setPanel(false)}
         />
       ) : null}

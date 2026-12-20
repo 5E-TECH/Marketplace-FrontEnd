@@ -5,25 +5,32 @@ import { unwrapApiData } from '../../../shared/api/apiResponse';
 import { errorCodeOf, httpStatus } from '../../wholesalerCabinet/lib/httpStatus';
 import {
   MISSING,
-  type AccountsPage,
-  type AccountsQuery,
-  type AccountsSummary,
+  type AccountRef,
+  type AccountVerification,
   type BalanceCheck,
+  type ElchiAwaiting,
+  type AccountsOverview,
+  type AccountsQuery,
   type ElchiAccount,
   type ElchiParcelsPage,
   type ElchiParcelsQuery,
   type EntriesPage,
-  type EntryView,
+  type EntriesQuery,
+  type FinanceAccount,
   type OrderTrail,
+  type Page,
   type Served,
 } from '../model/accountTypes';
 
 /**
- * Hisoblar API (FE-42). Backend be908a7 da hisoblar modeli bor (finance-service RPC: `finance.accounts.list`,
- * `finance.order.split`, `finance.balance-check.latest`), lekin gateway HTTP yo'li yo'q — taklif BE-62
- * (docs/api-taklif/fe-42-moliya-hisoblar.md). Yo'l yo'q bo'lsa (404 «Cannot GET») — `MISSING`: ekran blokni
- * o'rnida qoldiradi va «server hali bermaydi» deydi, soxta qator chizmaydi. Boshqa xato — odatdagi xato holati.
+ * Hisoblar API (FE-42). Backend BE-62: `GET /admin/finance/accounts` (turlar, jami, kechki tekshiruv, egalar sahifasi),
+ * `…/accounts/{type}/{ownerId|-}/entries` (yozuvlar va jonli MOL-1), `…/elchi-account`, `…/elchi-account/parcels`.
+ * Har so'rov faqat backend qabul qiladigan parametrlarni yuboradi (boshqasi — 400 «property … should not exist»).
+ * Pul izi va eksportlar — taklif (docs/api-taklif/fe-42-moliya-hisoblar.md): yo'l yo'q bo'lsa (404 «Cannot GET») —
+ * `MISSING`, ekran blokni o'rnida qoldiradi va «server hali bermaydi» deydi.
  */
+
+const FORMAT_ERROR = 'Server javobi kutilgan formatda emas';
 
 const clean = (params: Record<string, string | number | undefined>) =>
   Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== ''));
@@ -40,48 +47,43 @@ async function served<T>(request: () => Promise<T>): Promise<Served<T>> {
   }
 }
 
-/** §1 Hisob turlari: keshdagi balanslar yig'indisi (COD_CLEARING kirmaydi). */
-export function getAccountsSummary(signal?: AbortSignal): Promise<Served<AccountsSummary>> {
-  return served(async () => {
-    const { data } = await httpClient.get<unknown>('/admin/finance/accounts/summary', { signal });
-    const summary = readDto<AccountsSummary>(data, ['asOf', 'types']);
-    if (!Array.isArray(summary.types)) throw new Error('Server javobi kutilgan formatda emas');
-    return summary;
+const ACCOUNT_KEYS = ['accountId', 'type', 'ownerId', 'hold', 'available', 'balance'] as const;
+
+/** Hisob yo'li: `accounts/AFFILIATE/42`, tizim hisobi — `accounts/ELCHI/-`. */
+export const accountPath = (ref: AccountRef) => `/admin/finance/accounts/${encodeURIComponent(ref.type)}/${encodeURIComponent(ref.ownerId ?? '-')}`;
+
+/**
+ * Turlar bo'yicha jami (doim 7 qator), Σ balans, oxirgi kechki tekshiruv; `type=WHOLESALER|AFFILIATE` bilan — egalar
+ * sahifasi (balans kamayishi bo'yicha), `ownerId` — aniq ega.
+ */
+export async function getAccountsOverview(query: AccountsQuery, signal?: AbortSignal): Promise<AccountsOverview> {
+  const { data } = await httpClient.get<unknown>('/admin/finance/accounts', {
+    params: clean({ type: query.type, ownerId: query.ownerId, page: query.page, limit: query.limit }),
+    signal,
   });
+  const overview = readDto<AccountsOverview>(data, ['generatedAt', 'types', 'totals', 'check', 'owners']);
+  if (!Array.isArray(overview.types)) throw new Error(FORMAT_ERROR);
+  if (overview.check) readDto<BalanceCheck>(overview.check, ['id', 'startedAt', 'ok', 'diffAbsTotal', 'accountDiffs']);
+  if (overview.owners) readDtoPage<Page<FinanceAccount>>(overview.owners, ['items', 'total', 'page', 'limit', 'totalPages'], [...ACCOUNT_KEYS]);
+  return overview;
 }
 
-/** §2 Hisoblar ro'yxati (guruh, yozuvi bor/yo'q, qidiruv, «Mavjud» bo'yicha tartib). */
-export function getAccounts(query: AccountsQuery, signal?: AbortSignal): Promise<Served<AccountsPage>> {
-  return served(async () => {
-    const { data } = await httpClient.get<unknown>('/admin/finance/accounts', {
-      params: clean({ group: query.group, entries: query.entries, search: query.search?.trim() || undefined, sort: query.sort, page: query.page, limit: query.limit }),
-      signal,
-    });
-    return readDtoPage<AccountsPage>(data, ['items', 'total', 'counts', 'totals'], ['id', 'type', 'hold', 'available']);
+/** Hisob yozuvlari (yangisi birinchi) va jonli MOL-1 tekshiruvi (`verification`, butun hisob bo'yicha). */
+export async function getAccountEntries(ref: AccountRef, query: EntriesQuery, signal?: AbortSignal): Promise<EntriesPage> {
+  const { data } = await httpClient.get<unknown>(`/admin/finance/accounts/${encodeURIComponent(ref.type)}/${encodeURIComponent(ref.ownerId ?? '-')}/entries`, {
+    params: clean({
+      state: query.state, journalKind: query.journalKind, from: query.from, to: query.to,
+      search: query.search?.trim() || undefined, page: query.page, limit: query.limit,
+    }),
+    signal,
   });
+  const page = readDtoPage<EntriesPage>(data, ['account', 'verification', 'items', 'total', 'page', 'limit', 'totalPages'], ['id', 'journalKind', 'lineKind', 'state', 'amount', 'createdAt']);
+  readDto<FinanceAccount>(page.account, [...ACCOUNT_KEYS]);
+  readDto<AccountVerification>(page.verification, ['entries', 'holdSum', 'availableSum', 'reversedSum', 'entriesSum', 'diff', 'ok']);
+  return page;
 }
 
-/** §3 Hisob yozuvlari: ko'rinish holati bo'yicha (asl yozuv — teskari qilinishidan oldingi holati). */
-export function getAccountEntries(id: string, query: { view: EntryView | 'ALL'; page: number; limit: number }, signal?: AbortSignal): Promise<Served<EntriesPage>> {
-  return served(async () => {
-    const { data } = await httpClient.get<unknown>(`/admin/finance/accounts/${encodeURIComponent(id)}/entries`, {
-      params: clean({ view: query.view === 'ALL' ? undefined : query.view, page: query.page, limit: query.limit }),
-      signal,
-    });
-    return readDtoPage<EntriesPage>(data, ['account', 'items', 'total', 'counts', 'sums'], ['id', 'amount', 'state', 'createdAt']);
-  });
-}
-
-/** §4 Oxirgi kechki tekshiruv. Hali o'tmagan bo'lsa — `null` (200, `data: null`). */
-export function getBalanceCheck(signal?: AbortSignal): Promise<Served<BalanceCheck | null>> {
-  return served(async () => {
-    const { data } = await httpClient.get<unknown>('/admin/finance/balance-check', { signal });
-    if (unwrapApiData(data) === null) return null;
-    return readDto<BalanceCheck>(data, ['id', 'startedAt', 'ok', 'diffAbsTotal', 'details']);
-  });
-}
-
-/** §5 Buyurtma pul izi. Buyurtma yo'q — `null` (404 `ORDER_NOT_FOUND`). */
+/** Buyurtma pul izi (taklif §5). Buyurtma yo'q — `null` (404 `ORDER_NOT_FOUND`). */
 export function getOrderTrail(number: string, signal?: AbortSignal): Promise<Served<OrderTrail | null>> {
   return served(async () => {
     try {
@@ -94,26 +96,25 @@ export function getOrderTrail(number: string, signal?: AbortSignal): Promise<Ser
   });
 }
 
-/** §6 Elchi bilan hisob-kitob: Elchi'dagi pul, yoshi bo'yicha, ELCHI hisobi. */
-export function getElchiAccount(signal?: AbortSignal): Promise<Served<ElchiAccount>> {
-  return served(async () => {
-    const { data } = await httpClient.get<unknown>('/admin/finance/elchi-account', { signal });
-    return readDto<ElchiAccount>(data, ['asOf', 'atElchi', 'byAge', 'account']);
-  });
+/** Elchi hisobi: kutilayotgan pul (yosh guruhlari), ledger ko'prigi, ELCHI balansi, o'tkazmalar (oxirgi 30 kun). */
+export async function getElchiAccount(signal?: AbortSignal): Promise<ElchiAccount> {
+  const { data } = await httpClient.get<unknown>('/admin/finance/elchi-account', { signal });
+  const account = readDto<ElchiAccount>(data, ['generatedAt', 'today', 'awaiting', 'ledger', 'balance', 'transfers']);
+  readDto<ElchiAwaiting>(account.awaiting, ['count', 'amount', 'buckets', 'late', 'notYetDue']);
+  if (!Array.isArray(account.awaiting.buckets) || !Array.isArray(account.balance.lines)) throw new Error(FORMAT_ERROR);
+  return account;
 }
 
-/** §7 Elchi'dagi posilkalar (eskisi tepada). */
-export function getElchiParcels(query: ElchiParcelsQuery, signal?: AbortSignal): Promise<Served<ElchiParcelsPage>> {
-  return served(async () => {
-    const { data } = await httpClient.get<unknown>('/admin/finance/elchi-account/parcels', {
-      params: clean({ tab: query.tab === 'ALL' ? undefined : query.tab, search: query.search?.trim() || undefined, productId: query.productId, finishedOn: query.finishedOn, page: query.page, limit: query.limit }),
-      signal,
-    });
-    return readDtoPage<ElchiParcelsPage>(data, ['items', 'total', 'counts'], ['orderId', 'kind', 'finishedAt', 'expected']);
+/** Elchi'dan puli kelmagan posilkalar (eskisi birinchi): yosh guruhi va aniq qidiruv (buyurtma ID/raqami, trek). */
+export async function getElchiParcels(query: ElchiParcelsQuery, signal?: AbortSignal): Promise<ElchiParcelsPage> {
+  const { data } = await httpClient.get<unknown>('/admin/finance/elchi-account/parcels', {
+    params: clean({ bucket: query.bucket, search: query.search?.trim() || undefined, page: query.page, limit: query.limit }),
+    signal,
   });
+  return readDtoPage<ElchiParcelsPage>(data, ['items', 'total', 'page', 'limit', 'totalPages'], ['orderId', 'state', 'finishedAt', 'bucket', 'expectedAmount', 'remaining']);
 }
 
-// ── Eksport (§8) ──
+// ── Eksport (taklif §8) ──
 
 export type ExportFormat = 'csv' | 'pdf';
 
@@ -121,8 +122,8 @@ export function downloadAccountsExport(format: ExportFormat, day: string): Promi
   return downloadFile('/admin/finance/accounts/export', `hisoblar_${day}.${format}`, { params: { format } });
 }
 
-export function downloadEntriesExport(id: string, day: string): Promise<DownloadedFile> {
-  return downloadFile(`/admin/finance/accounts/${encodeURIComponent(id)}/entries/export`, `yozuvlar_${id}_${day}.csv`, { params: { format: 'csv' } });
+export function downloadEntriesExport(ref: AccountRef, day: string): Promise<DownloadedFile> {
+  return downloadFile(`${accountPath(ref)}/entries/export`, `yozuvlar_${ref.type}_${ref.ownerId ?? 'tizim'}_${day}.csv`, { params: { format: 'csv' } });
 }
 
 export function downloadElchiExport(format: ExportFormat, day: string): Promise<DownloadedFile> {

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { shortPersonName } from '../../../shared/lib/personName';
 import { tashkentClock, tashkentDate } from '../../../shared/lib/tashkentTime';
 import { fullDay, shortDay } from '../../financeReconciliation/lib/reconView';
+import type { Withdrawal } from '../../financeWithdrawals/model/withdrawalTypes';
+import { useSellerDirectoryQuery } from '../../selfEmployedReview/api/selfEmployedQueries';
 import { checkDay } from '../lib/ledgerView';
-import { MISSING, type AccountRow, type AccountType, type BalanceCheck, type Missing } from '../model/accountTypes';
+import { MISSING, type AccountRef, type BalanceCheck, type Missing } from '../model/accountTypes';
 import styles from './accounts.module.css';
 
 /** Moliya hisoblari sahifalari uchun umumiy yordamchilar (komponent emas — Fast Refresh uchun alohida fayl). */
@@ -34,36 +37,48 @@ export function shortDate(value: string): string {
   return `${day}.${month}`;
 }
 
-/** «Humo ···· 6672». */
+/** «Humo ···· 6672». Tizim berilmasa — karta boshidan (9860 — Humo, 8600/5614 — Uzcard). */
 export function cardLabel(mask: string | null | undefined, system: string | null | undefined): string | null {
   if (!mask) return null;
-  const last = mask.replace(/\D/g, '').slice(-4);
-  const name = system === 'HUMO' ? 'Humo' : system === 'UZCARD' ? 'Uzcard' : null;
+  const digits = mask.replace(/\D/g, '');
+  const last = digits.slice(-4);
+  const kind = system ?? (digits.startsWith('9860') ? 'HUMO' : digits.startsWith('8600') || digits.startsWith('5614') ? 'UZCARD' : null);
+  const name = kind === 'HUMO' ? 'Humo' : kind === 'UZCARD' ? 'Uzcard' : null;
   return [name, `···· ${last}`].filter(Boolean).join(' ');
 }
 
-/** Hisob nomi: egasi bo'lsa — qisqa ism («Davron E.»), bo'lmasa — tur nomi. */
+/**
+ * Hisob egasining ismi: sotuvchi — JShShIR arizasidagi F.I.Sh. (FE-20 ma'lumotnomasi; hisob qatori ismni bermaydi),
+ * topilmasa «Sotuvchi #42»; optovik — «Optovik #1» (moliya optoviklar ro'yxatini o'qiy olmaydi); tizim hisobi — tur nomi.
+ * `short` — sotuvchi ismi qisqa («Kamola N.»).
+ */
 export function useAccountName() {
   const { t } = useTranslation();
+  const directory = useSellerDirectoryQuery().data ?? null;
   return useCallback(
-    // Qisqartma faqat odam ismiga (sotuvchi «Kamola N.»); optovik — kompaniya nomi to'liq («Namuna Savdo MChJ»).
-    (type: AccountType, ownerName: string | null, short: (name: string) => string = (name) => name) => {
-      if (!ownerName) return t(`fac.type.${type}`);
-      return type === 'AFFILIATE' ? short(ownerName) : ownerName;
+    (ref: AccountRef, short = false): string => {
+      if (ref.type === 'AFFILIATE' && ref.ownerId) {
+        const name = directory?.get(ref.ownerId)?.fullName ?? null;
+        if (name) return short ? shortPersonName(name) : name;
+        return t('fac.owner.AFFILIATE', { id: ref.ownerId });
+      }
+      if (ref.type === 'WHOLESALER' && ref.ownerId) return t('fac.owner.WHOLESALER', { id: ref.ownerId });
+      return t(`fac.type.${ref.type}`);
     },
-    [t],
+    [t, directory],
   );
 }
 
-/** Hisob izohi: «Sotuvchi · Humo ···· 6672» yoki «Sotuvchi · m5t8kd · Elektr choynak». */
+/** Hisob izohi: «Sotuvchi · Humo ···· 6672» (karta — oxirgi pul yechish so'rovidan) yoki «Platforma xizmati». */
 export function useAccountSubtitle() {
   const { t } = useTranslation();
-  return (account: AccountRow) => {
-    const card = cardLabel(account.cardMask, account.cardSystem);
-    const parts = [t(`fac.typeOne.${account.type}`)];
-    if (account.type === 'AFFILIATE') {
-      if (account.entries > 0 && card) parts.push(card);
-      else parts.push(...[account.streamCode, account.productName].filter((value): value is string => Boolean(value)));
+  return (ref: AccountRef, lastWithdrawal?: Withdrawal | null) => {
+    const parts = [t(`fac.typeOne.${ref.type}`)];
+    if (ref.type === 'AFFILIATE' && ref.ownerId) {
+      const card = cardLabel(lastWithdrawal?.cardMask, null);
+      parts.push(card ?? `ID ${ref.ownerId}`);
+    } else if (ref.type === 'WHOLESALER' && ref.ownerId) {
+      parts.push(`ID ${ref.ownerId}`);
     }
     return parts.join(' · ');
   };

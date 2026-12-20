@@ -1,25 +1,24 @@
 import { Check, CircleAlert, History, Hourglass, Info, TriangleAlert } from 'lucide-react';
 import { useDayProblemsQuery } from '../../../features/financeReconciliation/api/reconciliationQueries';
 import { shortDay, fullDay } from '../../../features/financeReconciliation/lib/reconView';
-import type { AwaitingDay, LateSummary, RemittanceDay, TariffNote } from '../../../features/financeReconciliation/model/reconciliationTypes';
-import { ageTotal, money, moneyOrDash, signedMoney } from '../../../features/financeAccounts/lib/ledgerView';
-import { lastTransfer, missedDay, openDiff, todayTransfer, type LateParcel } from '../../../features/financeAccounts/lib/elchiView';
-import type { AgeBucket, ElchiAccount } from '../../../features/financeAccounts/model/accountTypes';
-import { Amount, NotServed, Pairs, SkeletonRows } from '../../../features/financeAccounts/ui/parts';
+import type { AwaitingDay, RemittanceDay, TariffNote } from '../../../features/financeReconciliation/model/reconciliationTypes';
+import { money, signedMoney } from '../../../features/financeAccounts/lib/ledgerView';
+import { elchiAccountLines, lastTransfer, missedDay, openDiff, todayTransfer, type LateParcel } from '../../../features/financeAccounts/lib/elchiView';
+import type { AgeBucket, ElchiAwaiting, ElchiBalance, ElchiLedgerBridge, MoneyCount } from '../../../features/financeAccounts/model/accountTypes';
+import { Amount, Pairs, SkeletonRows } from '../../../features/financeAccounts/ui/parts';
 import { accountStyles as styles } from '../../../features/financeAccounts/ui/helpers';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { LoadError } from '../../../shared/ui/LoadError/LoadError';
 import { leadNumber } from '../../../shared/lib/leadNumber';
 import { tashkentClock } from '../../../shared/lib/tashkentTime';
 import { Badge } from '../../../shared/ui/Badge/Badge';
 import { TONE_ICON } from '../../../shared/ui/StatusBadge/statusConfig';
 
-type AtElchi = ElchiAccount['atElchi'] & { partial?: number };
-
 /**
  * Kechikkan ogohlantirishi (holatlar «Kechikkan — 16.01»): Elchi N kundan beri X so'm o'tkazmagan, qaysi buyurtmalar
  * (qisman o'tkazmada — qoldig'i) va nima qilish kerak.
  */
-export function LateBanner({ late, parcels }: { late: LateSummary; parcels: readonly LateParcel[] }) {
+export function LateBanner({ late, parcels }: { late: MoneyCount; parcels: readonly LateParcel[] }) {
   const { t } = useTranslation();
   const days = Math.max(3, ...parcels.map((row) => row.days));
   const list = parcels.map((row) => t(row.partial ? 'fac.elchi.late.partial' : 'fac.elchi.late.whole', { order: row.orderNumber, amount: money(row.remaining) }));
@@ -42,29 +41,27 @@ function joinList(items: readonly string[], and: string): string {
 
 interface StatsProps {
   today: string;
-  atElchi: AtElchi | null;
-  derived: boolean;
-  atElchiMissing: boolean;
+  awaiting: ElchiAwaiting | null;
+  error: boolean;
   days: readonly RemittanceDay[];
-  awaiting: readonly AwaitingDay[];
-  late: LateSummary | null | undefined;
+  awaitingDays: readonly AwaitingDay[];
+  late: MoneyCount | null | undefined;
   loading: boolean;
 }
 
 /**
- * To'rtta raqam (moliya-elchi-hisobi №220): Elchi'da turgan pul, bugungi (yoki oxirgi) o'tkazma, kechikkan va sverka
- * farqi. Bugungi o'tkazma, kechikkan va farq — haqiqiy FE-19 ma'lumotidan; «Elchi’da turgan pul» — taklif javobi,
- * bo'lmasa kutilayotgan kunlardan (bugun yakunlanganlari kirmaydi — izohda aytiladi).
+ * To'rtta raqam (moliya-elchi-hisobi №220): Elchi'dan kutilayotgan pul (backend `elchi-account.awaiting`), bugungi
+ * (yoki oxirgi) o'tkazma, kechikkan va sverka farqi (FE-19 kunlari).
  */
-export function StatCards({ today, atElchi, derived, atElchiMissing, days, awaiting, late, loading }: StatsProps) {
+export function StatCards({ today, awaiting, error, days, awaitingDays, late, loading }: StatsProps) {
   const { t } = useTranslation();
   const diff = openDiff(days);
   const single = diff.days.length === 1 && diff.days[0].diffCount === 1 ? diff.days[0] : null;
   const problem = useDayProblemsQuery(single?.day ?? '', 'DIFF', Boolean(single)).data?.items[0] ?? null;
-  const transfer = todayTransfer(days, awaiting, today);
-  const missed = missedDay(awaiting);
+  const transfer = todayTransfer(days, awaitingDays, today);
+  const missed = missedDay(awaitingDays);
   const last = lastTransfer(days);
-  const empty = !days.length && !awaiting.length;
+  const empty = !days.length && !awaitingDays.length && !awaiting?.count;
 
   if (loading) {
     return (
@@ -75,23 +72,16 @@ export function StatCards({ today, atElchi, derived, atElchiMissing, days, await
   }
 
   let first;
-  if (atElchi) {
+  if (awaiting) {
     first = (
       <>
-        <Amount value={atElchi.amount} size="large" testId="fac-elchi-at" />
-        <span className={styles.statSub}>
-          {atElchi.parcels ? t('fac.elchi.stat.parcels', { count: atElchi.parcels, delivered: atElchi.delivered, refused: atElchi.refused }) : t('fac.elchi.stat.noParcels')}
-        </span>
-        {/* Formula faqat raqamlar mos kelsa: haqiqiy `awaiting` da fakt yo'q kunlar bo'lsa (null → 0) yig'indi chiqmaydi. */}
-        {atElchi.parcels && !atElchi.partial && atElchi.collected - atElchi.elchiFee - atElchi.refusalFee === atElchi.amount ? (
-          <span className={styles.statSub}>{`${money(atElchi.collected)} − ${money(atElchi.elchiFee)} − ${money(atElchi.refusalFee)}`}</span>
-        ) : null}
-        {atElchi.partial ? <span className={styles.statSub}>{t('fac.elchi.stat.partial', { amount: money(atElchi.partial) })}</span> : null}
-        {derived ? <span className={styles.statSub} data-testid="fac-elchi-at-derived">{t('fac.elchi.stat.todayMissing')}</span> : null}
+        <Amount value={awaiting.amount} size="large" testId="fac-elchi-at" />
+        <span className={styles.statSub}>{awaiting.count ? t('fac.elchi.stat.parcelsOnly', { count: awaiting.count }) : t('fac.elchi.stat.noParcels')}</span>
+        {awaiting.notYetDue.count ? <span className={styles.statSub} data-testid="fac-elchi-not-due">{t('fac.elchi.stat.notYetDue', { count: awaiting.notYetDue.count, amount: money(awaiting.notYetDue.amount) })}</span> : null}
       </>
     );
   } else {
-    first = atElchiMissing ? <NotServed text={t('fac.notServed.elchi')} /> : <span className={styles.statValue}>—</span>;
+    first = <span className={styles.statValue}>{error ? t('fac.error.short') : '—'}</span>;
   }
 
   let second;
@@ -164,9 +154,8 @@ export function StatCards({ today, atElchi, derived, atElchiMissing, days, await
 }
 
 interface AgeProps {
-  rows: AgeBucket[] | null;
-  todayMissing: boolean;
-  today: string;
+  awaiting: ElchiAwaiting | null;
+  ledger: ElchiLedgerBridge | null;
   asOf: string | null;
   tariff: TariffNote | undefined;
   example: RemittanceDay | null;
@@ -174,65 +163,45 @@ interface AgeProps {
 }
 
 /**
- * «Yoshi bo'yicha»: bugun, kecha, 2 kun va ko'p — posilkalar, yig'ilgan, Elchi haqi, rad to'lovi, kutiladi; Elchi
- * tarifi qatori (haqiqiy `pricing/elchi-tariffs`) va izoh. Taklif javobi yo'q bo'lsa — kutilayotgan kunlardan, bugungi
- * qator «server hali bermaydi».
+ * «Yoshi bo'yicha» (backend `awaiting.buckets`): yetkazilganiga 0–2, 3–7, 8+ kun — posilkalar va Elchi'dan
+ * kutilayotgan qoldiq; 3 kundan oshgani — kechikkan. Pastda ledger ko'prigi (mijoz puli HOLD − yashirin yetkazish =
+ * kutilayotgan, izohlanmagan 0), Elchi tarifi (haqiqiy `pricing/elchi-tariffs`) va izoh.
  */
-export function AgeCard({ rows, todayMissing, today, asOf, tariff, example, phone }: AgeProps) {
+export function AgeCard({ awaiting, ledger, asOf, tariff, example, phone }: AgeProps) {
   const { t } = useTranslation();
-  const list = rows ?? [];
-  const total = ageTotal(list);
+  const list = awaiting?.buckets ?? [];
   const clock = asOf ? tashkentClock(Date.parse(asOf)) : tashkentClock();
-  const visible = list.filter((row) => row.bucket < 2 && row.expected !== 0);
-  const older = list.find((row) => row.bucket === 2);
-
-  const dayCell = (row: AgeBucket) => {
-    if (row.bucket === 0) return { main: t('fac.elchi.age.today', { day: shortDay(row.finishedOn) }), sub: t('fac.elchi.age.todaySub', { time: clock }) };
-    if (row.bucket === 1) return { main: shortDay(row.finishedOn), sub: t('fac.elchi.age.oneDay') };
-    return { main: t('fac.elchi.age.older', { day: shortDay(row.finishedOn) }), sub: t('fac.elchi.age.olderSub') };
-  };
+  const visible = list.filter((row) => row.amount !== 0);
+  const ageLabel = (row: AgeBucket) => (row.maxDays === null ? t('fac.elchi.age.plus', { min: row.minDays }) : t('fac.elchi.age.range', { min: row.minDays, max: row.maxDays }));
   const badge = (row: AgeBucket) => {
-    if (row.bucket === 2) {
-      return row.delivered + row.refused
-        ? <Badge tone="danger" icon={TONE_ICON.danger}>{t('frc.state.LATE')}</Badge>
-        : <span className={styles.check}><Check aria-hidden />{t('fac.elchi.age.noLate')}</span>;
-    }
-    return <Badge tone="warning" icon={TONE_ICON.warning}>{t('frc.state.PENDING')}</Badge>;
+    if (!row.count) return <span className={styles.check}><Check aria-hidden />{t('fac.elchi.age.none')}</span>;
+    return row.late
+      ? <Badge tone="danger" icon={TONE_ICON.danger}>{t('frc.state.LATE')}</Badge>
+      : <Badge tone="warning" icon={TONE_ICON.warning}>{t('frc.state.PENDING')}</Badge>;
   };
-  const stateSub = (row: AgeBucket) => (row.bucket === 2 ? null : row.bucket === 0 ? t('fac.elchi.age.next') : t('fac.elchi.age.todayTransfer'));
-  const state = (row: AgeBucket) => {
-    const sub = stateSub(row);
-    return sub ? <span className={styles.cellStack}>{badge(row)}<span className={styles.cellSub}>{sub}</span></span> : badge(row);
-  };
-  const refusedSub = (count: number) => (count ? t('fac.elchi.age.refused', { count }) : null);
-  const refusalSub = (amount: number) => (amount ? t('fac.elchi.age.refusal', { amount: money(amount) }) : null);
-  const mobilePairs = (row: Pick<AgeBucket, 'delivered' | 'refused' | 'collected' | 'elchiFee' | 'refusalFee' | 'expected'>, full: boolean) => [
-    { label: t('fac.elchi.col.parcels'), value: String(row.delivered), sub: refusedSub(row.refused) },
-    ...(full || row.collected !== 0 ? [{ label: t('fac.elchi.col.collected'), value: moneyOrDash(row.collected) }] : []),
-    ...(full || row.elchiFee !== 0 || row.refusalFee ? [{ label: t('fac.elchi.col.feeOnly'), value: moneyOrDash(row.elchiFee), sub: refusalSub(row.refusalFee) }] : []),
-    { label: t('fac.elchi.col.expected'), value: money(row.expected) },
-  ];
-  const counts = (row: Pick<AgeBucket, 'delivered' | 'refused'>) => ({ main: String(row.delivered), sub: row.refused ? t('fac.elchi.age.refused', { count: row.refused }) : null });
+  const sub = (row: AgeBucket) => (row.late ? t('fac.elchi.age.lateSub') : t('fac.elchi.age.pendingSub'));
 
   let table;
   if (phone) {
     table = (
       <ul className={styles.mobileList} data-testid="fac-elchi-age">
-        {list.map((row) => {
-          const day = dayCell(row);
-          return (
-            <li key={row.bucket} className={styles.mobileItem} data-static data-testid={`fac-elchi-age-${row.bucket}`}>
-              <span className={styles.mobileItemHead}><strong>{day.main}</strong>{badge(row)}</span>
-              <span className={styles.mobileMeta}>{[day.sub, stateSub(row)].filter(Boolean).join(' · ')}</span>
-              <Pairs items={mobilePairs(row, false)} />
-            </li>
-          );
-        })}
-        {todayMissing ? <li><NotServed text={t('fac.notServed.elchiToday')} /></li> : null}
+        {list.map((row) => (
+          <li key={row.bucket} className={styles.mobileItem} data-static data-testid={`fac-elchi-age-${row.bucket}`}>
+            <span className={styles.mobileItemHead}><strong>{ageLabel(row)}</strong>{badge(row)}</span>
+            <span className={styles.mobileMeta}>{sub(row)}</span>
+            <Pairs items={[
+              { label: t('fac.elchi.col.parcels'), value: String(row.count) },
+              { label: t('fac.elchi.col.remaining'), value: money(row.amount) },
+            ]} />
+          </li>
+        ))}
         <li className={styles.mobileTotal}>
           <strong>{t('fac.total')}</strong>
-          <span className={styles.visuallyHidden} data-testid="fac-elchi-age-total">{money(total.expected)}</span>
-          <Pairs items={mobilePairs(total, true)} />
+          <span className={styles.visuallyHidden} data-testid="fac-elchi-age-total">{money(awaiting?.amount ?? 0)}</span>
+          <Pairs items={[
+            { label: t('fac.elchi.col.parcels'), value: String(awaiting?.count ?? 0) },
+            { label: t('fac.elchi.col.remaining'), value: money(awaiting?.amount ?? 0) },
+          ]} />
         </li>
       </ul>
     );
@@ -243,46 +212,25 @@ export function AgeCard({ rows, todayMissing, today, asOf, tariff, example, phon
           <caption className={styles.visuallyHidden}>{t('fac.elchi.age.caption')}</caption>
           <thead>
             <tr>
-              <th scope="col">{t('fac.elchi.col.finishedOn')}</th>
+              <th scope="col">{t('fac.elchi.col.age')}</th>
               <th scope="col" data-align="right">{t('fac.elchi.col.parcels')}</th>
-              <th scope="col" data-align="right">{t('fac.elchi.col.collected')}</th>
-              <th scope="col" data-align="right">{t('fac.elchi.col.fee')}</th>
-              <th scope="col" data-align="right">{t('fac.elchi.col.expected')}</th>
+              <th scope="col" data-align="right">{t('fac.elchi.col.remaining')}</th>
               <th scope="col">{t('fac.elchi.col.state')}</th>
             </tr>
           </thead>
           <tbody>
-            {todayMissing ? (
-              <tr>
-                <td><span className={styles.cellStack}><span className={styles.cellMain}>{t('fac.elchi.age.today', { day: shortDay(today) })}</span><span className={styles.cellSub}>{t('fac.elchi.age.todaySub', { time: clock })}</span></span></td>
-                <td colSpan={5}><NotServed text={t('fac.notServed.elchiToday')} /></td>
+            {list.map((row) => (
+              <tr key={row.bucket} data-testid={`fac-elchi-age-${row.bucket}`} data-tone={row.late && row.count ? 'danger' : undefined}>
+                <td><span className={styles.cellStack}><span className={styles.cellMain}>{ageLabel(row)}</span><span className={styles.cellSub}>{sub(row)}</span></span></td>
+                <td data-align="right">{row.count}</td>
+                <td data-align="right" data-strong>{money(row.amount)}</td>
+                <td>{badge(row)}</td>
               </tr>
-            ) : null}
-            {list.map((row) => {
-              const day = dayCell(row);
-              const count = counts(row);
-              const empty = row.delivered + row.refused === 0;
-              return (
-                <tr key={row.bucket} data-testid={`fac-elchi-age-${row.bucket}`}>
-                  <td><span className={styles.cellStack}><span className={styles.cellMain}>{day.main}</span><span className={styles.cellSub}>{day.sub}</span></span></td>
-                  <td data-align="right"><span className={styles.cellStack} data-align="right"><span className={styles.cellMain}>{count.main}</span>{count.sub ? <span className={styles.cellSub}>{count.sub}</span> : null}</span></td>
-                  <td data-align="right">{empty || row.collected == null ? <span className={styles.cellSub}>—</span> : money(row.collected)}</td>
-                  <td data-align="right">
-                    {empty ? <span className={styles.cellSub}>—</span> : (
-                      <span className={styles.cellStack} data-align="right"><span>{moneyOrDash(row.elchiFee)}</span>{row.refusalFee ? <span className={styles.cellSub}>{t('fac.elchi.age.refusal', { amount: money(row.refusalFee) })}</span> : null}</span>
-                    )}
-                  </td>
-                  <td data-align="right" data-strong>{money(row.expected)}</td>
-                  <td>{state(row)}</td>
-                </tr>
-              );
-            })}
+            ))}
             <tr data-total>
               <td><strong>{t('fac.total')}</strong></td>
-              <td data-align="right"><span className={styles.cellStack} data-align="right"><strong>{total.delivered}</strong>{total.refused ? <span className={styles.cellSub}>{t('fac.elchi.age.refused', { count: total.refused })}</span> : null}</span></td>
-              <td data-align="right"><strong>{moneyOrDash(total.collected)}</strong></td>
-              <td data-align="right"><span className={styles.cellStack} data-align="right"><strong>{moneyOrDash(total.elchiFee)}</strong>{total.refusalFee ? <span className={styles.cellSub}>{t('fac.elchi.age.refusal', { amount: money(total.refusalFee) })}</span> : null}</span></td>
-              <td data-align="right"><strong data-testid="fac-elchi-age-total">{money(total.expected)}</strong></td>
+              <td data-align="right"><strong>{awaiting?.count ?? 0}</strong></td>
+              <td data-align="right"><strong data-testid="fac-elchi-age-total">{money(awaiting?.amount ?? 0)}</strong></td>
               <td />
             </tr>
           </tbody>
@@ -304,19 +252,28 @@ export function AgeCard({ rows, todayMissing, today, asOf, tariff, example, phon
       {visible.length ? (
         <div>
           <div className={styles.bar} aria-hidden>
-            {visible.map((row) => <span key={row.bucket} style={{ flex: `${Math.max(row.expected, 1)} 1 0` }} />)}
+            {visible.map((row) => <span key={row.bucket} style={{ flex: `${Math.max(row.amount, 1)} 1 0` }} />)}
           </div>
           <div className={styles.legend} style={{ marginTop: 8 }}>
             {visible.map((row, index) => (
-              <span key={row.bucket}><span className={styles.swatch} data-tone={index ? 'light' : undefined} />{`${shortDay(row.finishedOn)} — ${money(row.expected)} ${t('fac.som')}`}</span>
+              <span key={row.bucket}><span className={styles.swatch} data-tone={index ? 'light' : undefined} />{`${ageLabel(row)} — ${money(row.amount)} ${t('fac.som')}`}</span>
             ))}
           </div>
         </div>
       ) : null}
-      {older && older.delivered + older.refused > 0 ? (
-        <p className={styles.noteIcon} data-tone="danger"><CircleAlert aria-hidden /><span>{t('fac.elchi.age.olderWarn', { amount: money(older.expected) })}</span></p>
+      {awaiting && awaiting.late.count > 0 ? (
+        <p className={styles.noteIcon} data-tone="danger"><CircleAlert aria-hidden /><span>{t('fac.elchi.age.olderWarn', { amount: money(awaiting.late.amount) })}</span></p>
       ) : null}
       {table}
+      {ledger ? (
+        <p className={styles.noteIcon} data-tone={ledger.unexplained ? 'danger' : undefined} data-testid="fac-elchi-bridge">
+          {ledger.unexplained ? <CircleAlert aria-hidden /> : <Check aria-hidden />}
+          <span>
+            {t('fac.elchi.bridge.text', { cod: money(ledger.codHold), hidden: money(ledger.hiddenDeliveryHold), expected: money(ledger.expected) })}{' '}
+            {ledger.unexplained ? t('fac.elchi.bridge.bad', { amount: money(ledger.unexplained) }) : t('fac.elchi.bridge.ok')}
+          </span>
+        </p>
+      ) : null}
       {tariff && tariff.center != null ? (
         <div className={styles.tariff} data-layout={phone ? 'list' : undefined} data-testid="fac-elchi-tariff">
           <strong>{tariff.effectiveFrom ? t('fac.elchi.tariff.titleFrom', { day: fullDay(tariff.effectiveFrom.slice(0, 10)) }) : t('fac.elchi.tariff.title')}</strong>
@@ -344,43 +301,47 @@ function addDay(day: string, delta: number): string {
 }
 
 interface AccountProps {
-  account: ElchiAccount['account'] | null;
-  missing: boolean;
+  balance: ElchiBalance | null;
+  /** So'rov xatosi (bo'lsa — «Ma’lumot kelmadi» va «Qayta urinish»). */
+  error: unknown;
+  onRetry: () => void;
   loading: boolean;
   lastFee: { day: string; amount: number } | null;
   onEntries: () => void;
 }
 
 /**
- * ELCHI hisobi (yashirilgan yetkazish puli): ushlab turilgan (yashirilgan qism va rad to'lovlari), mavjud, har
- * buyurtmaga, kimga o'tadi. Backend qoidasi: Elchi o'tkazgach har buyurtmaning yashirilgan qismi «Elchi ushlab qoldi»
- * yozuvi bilan hisobdan chiqadi — mavjud 0 atrofida turadi.
+ * ELCHI hisobi (backend `elchi-account.balance`): ushlab turilgan (yashirin yetkazish va rad to'lovlari — buyurtmalar
+ * soni bilan), mavjud, har buyurtmaga, kimga o'tadi. Elchi o'tkazgach har buyurtmaning yashirin qismi «Elchi ushlab
+ * qoldi» yozuvi bilan hisobdan chiqadi — mavjud 0 atrofida turadi.
  */
-export function ElchiAccountCard({ account, missing, loading, lastFee, onEntries }: AccountProps) {
+export function ElchiAccountCard({ balance, error, onRetry, loading, lastFee, onEntries }: AccountProps) {
   const { t } = useTranslation();
+  const lines = balance ? elchiAccountLines(balance) : null;
   let body;
-  if (account) {
+  if (balance && lines) {
     body = (
       <>
         <div className={styles.stat}>
           <span className={styles.statLabel}>{t('fac.view.HOLD')}</span>
-          <Amount value={account.hold} size="large" testId="fac-elchi-account-hold" />
+          <Amount value={balance.hold} size="large" testId="fac-elchi-account-hold" />
           <span className={styles.statSub}>
             {[
-              account.hiddenOrders ? t('fac.elchi.account.hidden', { count: account.hiddenOrders, amount: money(account.hiddenAmount / account.hiddenOrders) }) : null,
-              account.refusalOrders ? t('fac.elchi.account.refusal', { count: account.refusalOrders, amount: money(account.refusalAmount / account.refusalOrders) }) : null,
+              lines.hidden.orders ? t('fac.elchi.account.hidden', { count: lines.hidden.orders, amount: money(lines.perOrder ?? 0) }) : null,
+              lines.refusal.orders ? t('fac.elchi.account.refusalTotal', { count: lines.refusal.orders, amount: money(lines.refusal.amount) }) : null,
             ].filter(Boolean).join(' + ') || t('fac.elchi.account.none')}
           </span>
         </div>
         <dl className={styles.kv}>
-          <div><dt>{t('fac.view.AVAILABLE')}</dt><dd className={account.available < 0 ? styles.negative : undefined} data-testid="fac-elchi-account-available">{signedMoney(account.available).replace(/^\+/, '')} {t('fac.som')}</dd></div>
-          <div><dt>{t('fac.elchi.account.perOrder')}</dt><dd>{account.perOrder != null ? `${money(account.perOrder)} ${t('fac.som')}` : '—'}</dd></div>
+          <div><dt>{t('fac.view.AVAILABLE')}</dt><dd className={balance.available < 0 ? styles.negative : undefined} data-testid="fac-elchi-account-available">{signedMoney(balance.available).replace(/^\+/, '')} {t('fac.som')}</dd></div>
+          <div><dt>{t('fac.elchi.account.perOrder')}</dt><dd>{lines.perOrder != null ? `${money(lines.perOrder)} ${t('fac.som')}` : '—'}</dd></div>
           <div><dt>{t('fac.elchi.account.to')}</dt><dd>{t('fac.elchi.account.toElchi')}</dd></div>
         </dl>
+        {balance.ok ? null : <p className={styles.negative} data-testid="fac-elchi-account-bad">{t('fac.elchi.account.bad')}</p>}
       </>
     );
-  } else if (missing) {
-    body = <NotServed text={t('fac.notServed.elchiAccount')} testId="fac-elchi-account-missing" />;
+  } else if (error) {
+    body = <LoadError variant="row" title={t('fac.error.title')} error={error} onRetry={onRetry} />;
   } else {
     body = loading ? <SkeletonRows rows={3} label={t('fac.loading.elchi')} /> : null;
   }
@@ -397,7 +358,7 @@ export function ElchiAccountCard({ account, missing, loading, lastFee, onEntries
         <div className={styles.elchiSide}>
           <p className={styles.noteIcon}><Info aria-hidden /><span>{t('fac.elchi.account.note')}{lastFee ? ` ${t('fac.elchi.account.kept', { day: shortDay(lastFee.day), amount: money(lastFee.amount) })}` : ''}</span></p>
           <p className={styles.noteIcon}><Info aria-hidden /><span>{t('fac.elchi.account.closing')}</span></p>
-          {account ? (
+          {balance ? (
             <div className={styles.cardAction}>
               <button type="button" className={styles.button} data-size="small" onClick={onEntries} data-testid="fac-elchi-entries"><History aria-hidden />{t('fac.diff.open')}</button>
             </div>

@@ -1,13 +1,14 @@
 import { Check, CircleCheck, CircleMinus, CircleX } from 'lucide-react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { diffTypes, money, typeCheckDiff, TYPE_ORDER } from '../../../features/financeAccounts/lib/ledgerView';
-import type { AccountsSummary, AccountType, AccountTypeSummary, BalanceCheck, Served } from '../../../features/financeAccounts/model/accountTypes';
-import { Amount, NotServed, Pairs, SkeletonRows } from '../../../features/financeAccounts/ui/parts';
-import { isMissing, accountStyles as styles, useCheckLabel } from '../../../features/financeAccounts/ui/helpers';
+import type { AccountsOverview, AccountType, AccountTypeTotal, BalanceCheck } from '../../../features/financeAccounts/model/accountTypes';
+import { Amount, Pairs, SkeletonRows } from '../../../features/financeAccounts/ui/parts';
+import { accountStyles as styles, useCheckLabel } from '../../../features/financeAccounts/ui/helpers';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { tashkentClock } from '../../../shared/lib/tashkentTime';
 import { Badge } from '../../../shared/ui/Badge/Badge';
 import { LoadError } from '../../../shared/ui/LoadError/LoadError';
+import { visibleAccounts } from '../model/accountsList';
 
 interface OpenWithdrawals {
   count: number;
@@ -16,8 +17,7 @@ interface OpenWithdrawals {
 }
 
 interface BalancesSummaryProps {
-  summary: UseQueryResult<Served<AccountsSummary>>;
-  check: UseQueryResult<Served<BalanceCheck | null>>;
+  overview: UseQueryResult<AccountsOverview>;
   withdrawals: UseQueryResult<OpenWithdrawals>;
   returnDays: number | null;
   refusalFee: number | null;
@@ -27,29 +27,29 @@ interface BalancesSummaryProps {
 
 /**
  * «Qoldiqlar» jamlanmasi (moliya-hisoblar №221): «Har hisob qoldig‘i yozuvlar yig‘indisiga teng», kechki tekshiruv
- * belgisi, sotuvchilar puli (mavjud / ushlab turilgan / yechishga so'ralgan) va hisob turlari jadvali. Farq bo'lsa
- * (TC1) — sarlavha, belgi va tur qatori qizil. Pilot boshi — hamma hisob 0, tekshiruv «hali o‘tmagan».
+ * belgisi, sotuvchilar puli (mavjud / ushlab turilgan / yechishga so'ralgan) va hisob turlari jadvali — backend
+ * `GET /admin/finance/accounts` (`types`, `totals`, `check`). Farq bo'lsa (TC1) — sarlavha, belgi va tur qatori
+ * qizil. Pilot boshi — hisob hali yo'q, tekshiruv «hali o‘tmagan».
  */
-export function BalancesSummary({ summary, check, withdrawals, returnDays, refusalFee, phone, showSkeleton }: BalancesSummaryProps) {
+export function BalancesSummary({ overview, withdrawals, returnDays, refusalFee, phone, showSkeleton }: BalancesSummaryProps) {
   const { t } = useTranslation();
   const checkLabel = useCheckLabel();
-  const data = summary.data && !isMissing(summary.data) ? summary.data : null;
-  const missing = isMissing(summary.data);
-  const latest = check.data && !isMissing(check.data) ? check.data : null;
-  const checkMissing = isMissing(check.data);
+  const data = overview.data ?? null;
+  const latest = data?.check ?? null;
   const diffs = diffTypes(latest, TYPE_ORDER);
-  const pilot = Boolean(data && data.withEntries === 0);
+  const pilot = Boolean(data && visibleAccounts(data) === 0);
   const sellers = data?.types.find((row) => row.type === 'AFFILIATE') ?? null;
+  const failed = Boolean(latest && !latest.ok);
 
-  if (summary.isError && !summary.data) {
+  if (overview.isError && !overview.data) {
     return (
       <section className={styles.card} aria-labelledby="fac-sum-h">
         <div className={styles.cardTitle}><h2 id="fac-sum-h">{t('fac.types.title')}</h2></div>
-        <LoadError variant="row" title={t('fac.error.title')} error={summary.error} onRetry={() => void summary.refetch()} />
+        <LoadError variant="row" title={t('fac.error.title')} error={overview.error} onRetry={() => void overview.refetch()} />
       </section>
     );
   }
-  if (!summary.data) {
+  if (!data) {
     return showSkeleton ? (
       <section className={styles.card} aria-labelledby="fac-sum-h">
         <div className={styles.cardTitle}><h2 id="fac-sum-h">{t('fac.types.title')}</h2></div>
@@ -58,34 +58,30 @@ export function BalancesSummary({ summary, check, withdrawals, returnDays, refus
     ) : null;
   }
 
-  // Jamlanma ham, kechki tekshiruv ham kelmasa — «teng» deb da'vo qilinmaydi (tekshiruv natijasi ko'rinmaydi).
   let title: string;
   if (diffs.length) title = t(diffs.length === 1 ? 'fac.sum.titleDiffOne' : 'fac.sum.titleDiff', { count: diffs.length });
-  else if (checkMissing && !data) title = t('fac.sum.titleUnknown');
+  else if (failed) title = t('fac.sum.titleFailed');
   else title = t('fac.sum.title');
-  // Jamlanma yo'q: sarlavha ostida izoh takrorlanmaydi — pastdagi «server hali bermaydi» bloki aytadi.
-  let sub: string | null;
-  if (!data) sub = null;
-  else if (pilot) sub = t('fac.sum.subPilot', { accounts: data.accounts });
-  else sub = t('fac.sum.sub', { accounts: data.accounts, with: data.withEntries, time: tashkentClock(Date.parse(data.asOf)) });
+  const sub = pilot ? t('fac.sum.subPilot', { accounts: visibleAccounts(data) }) : t('fac.sum.sub', { accounts: visibleAccounts(data), time: tashkentClock(Date.parse(data.generatedAt)) });
 
   let badge;
-  if (checkMissing) {
-    badge = <><Badge tone="neutral" icon={CircleMinus} testId="fac-check-badge">{t('fac.check.badgeMissing')}</Badge><span>{t('fac.check.missingSub')}</span></>;
-  } else if (!latest) {
-    badge = check.isPending ? null : <><Badge tone="neutral" icon={CircleMinus} testId="fac-check-badge">{t('fac.check.badgeNone')}</Badge><span /></>;
-  } else if (diffs.length) {
+  if (!latest) {
+    badge = <><Badge tone="neutral" icon={CircleMinus} testId="fac-check-badge">{t('fac.check.badgeNone')}</Badge><span /></>;
+  } else if (diffs.length || failed) {
+    const parts = diffs.length
+      ? diffs.map((row) => `${t(`fac.type.${row.type}`)} ${row.diff > 0 ? '+' : ''}${money(row.diff)}`).join(', ')
+      : t('fac.check.journals', { journals: latest.unbalancedJournalCount, gross: latest.grossMismatchCount, amount: money(latest.diffAbsTotal) });
     badge = (
       <>
-        <Badge tone="danger" icon={CircleX} testId="fac-check-badge">{t('fac.check.badgeDiff', { count: diffs.length })}</Badge>
-        <span>{checkLabel(latest)} · {diffs.map((row) => `${t(`fac.type.${row.type}`)} ${row.diff > 0 ? '+' : ''}${money(row.diff)}`).join(', ')}</span>
+        <Badge tone="danger" icon={CircleX} testId="fac-check-badge">{diffs.length ? t('fac.check.badgeDiff', { count: diffs.length }) : t('fac.check.badgeFailed')}</Badge>
+        <span>{checkLabel(latest)} · {parts}</span>
       </>
     );
   } else {
     badge = (
       <>
         <Badge tone="success" icon={CircleCheck} testId="fac-check-badge">{t('fac.check.badgeOk')}</Badge>
-        <span>{t('fac.check.last', { at: checkLabel(latest) })}</span>
+        <span>{t('fac.check.last', { at: checkLabel(latest) })}{latest.stale ? ` · ${t('fac.check.stale')}` : ''}</span>
       </>
     );
   }
@@ -98,13 +94,13 @@ export function BalancesSummary({ summary, check, withdrawals, returnDays, refus
       <div className={styles.stats}>
         <div className={styles.stat} data-testid="fac-stat-available">
           <span className={styles.statLabel}><span className={styles.swatch} aria-hidden />{t('fac.stat.available')}</span>
-          {sellers ? <Amount value={available} size="large" /> : <span className={styles.notServedInline}>{t('fac.notServed.short')}</span>}
+          <Amount value={available} size="large" />
           <span className={styles.statSub}>{t('fac.stat.availableSub')}</span>
         </div>
         <div className={styles.stat} data-testid="fac-stat-hold">
           <span className={styles.statLabel}><span className={styles.swatch} data-tone="light" aria-hidden />{t('fac.stat.hold')}</span>
-          {sellers ? <Amount value={held} /> : <span className={styles.notServedInline}>{t('fac.notServed.short')}</span>}
-          <span className={styles.statSub}>{sellers ? t('fac.stat.holdSub', { count: sellers.heldOrders }) : t('fac.stat.holdSubPlain')}</span>
+          <Amount value={held} />
+          <span className={styles.statSub}>{sellers?.feeHeld ? t('fac.stat.holdFeeHeld', { amount: money(sellers.feeHeld) }) : t('fac.stat.holdSubPlain')}</span>
         </div>
         <div className={styles.stat} data-testid="fac-stat-requested">
           <span className={styles.statLabel}>{t('fac.stat.requested')}</span>
@@ -112,7 +108,7 @@ export function BalancesSummary({ summary, check, withdrawals, returnDays, refus
           <span className={styles.statSub}>{open ? t('fac.stat.requestedSub', { count: open.count, net: money(open.net) }) : '\u00a0'}</span>
         </div>
       </div>
-      {sellers && available + held > 0 && available >= 0 ? (
+      {available + held > 0 && available >= 0 ? (
         <div className={styles.bar} role="img" aria-label={t('fac.stat.barLabel', { available: money(available), hold: money(held) })}>
           {available > 0 ? <span style={{ flex: `${available} 1 0` }} /> : null}
           {held > 0 ? <span style={{ flex: `${held} 1 0` }} /> : null}
@@ -120,31 +116,33 @@ export function BalancesSummary({ summary, check, withdrawals, returnDays, refus
       ) : null}
     </div>
   );
+  const clearing = data.types.find((row) => row.technical) ?? null;
 
   return (
     <section className={styles.card} aria-labelledby="fac-sum-h" style={{ gap: 20 }} data-testid="fac-summary">
       <div className={styles.summaryHead}>
         <div className={styles.summaryTitle}>
-          <h2 id="fac-sum-h" data-tone={diffs.length ? 'danger' : undefined}>{title}</h2>
-          {sub ? <p>{sub}</p> : null}
+          <h2 id="fac-sum-h" data-tone={diffs.length || failed ? 'danger' : undefined}>{title}</h2>
+          <p>{sub}</p>
         </div>
         <div className={styles.summaryCheck}>{badge}</div>
       </div>
-      {missing ? <NotServed text={t('fac.notServed.summary')} testId="fac-summary-missing" /> : null}
       {statBox}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
         <p className={styles.label}>{phone ? t('fac.types.labelPhone') : pilot ? t('fac.types.labelPilot') : t('fac.types.label')}</p>
-        {data ? (
-          phone
-            ? <TypeCards data={data} check={latest} checkLabel={latest ? checkLabel(latest) : ''} pilot={pilot} refusalFee={refusalFee} />
-            : <TypesTable data={data} check={latest} checkLabel={latest ? checkLabel(latest, true) : ''} pilot={pilot} refusalFee={refusalFee} showCheck={!pilot && !checkMissing} />
-        ) : (
-          <NotServed text={t('fac.notServed.types')} testId="fac-types-missing" />
-        )}
+        {phone
+          ? <TypeCards data={data} check={latest} checkLabel={latest ? checkLabel(latest) : ''} pilot={pilot} refusalFee={refusalFee} />
+          : <TypesTable data={data} check={latest} checkLabel={latest ? checkLabel(latest, true) : ''} pilot={pilot} refusalFee={refusalFee} showCheck={!pilot} />}
       </div>
+      {clearing && !pilot ? (
+        <p className={styles.note} data-testid="fac-zero-sum" data-ok={data.totals.zeroSum}>
+          {t('fac.types.clearing', { amount: money(clearing.balance) })}{' '}
+          {data.totals.zeroSum ? t('fac.types.zeroSumOk') : <span className={styles.negative}>{t('fac.types.zeroSumBad', { amount: money(data.totals.balance) })}</span>}
+        </p>
+      ) : null}
       {pilot ? null : (
         <p className={styles.note}>
-          {data ? t('fac.types.explain', { held: data.heldOrders, available: data.availableOrders }) : t('fac.types.explainPlain')}{' '}
+          {t('fac.types.explainPlain')}{' '}
           {returnDays !== null ? t('fac.types.explainReturn', { days: returnDays }) : t('fac.types.explainReturnPlain')}{' '}
           {t('fac.types.explainCheck')}
         </p>
@@ -153,41 +151,31 @@ export function BalancesSummary({ summary, check, withdrawals, returnDays, refus
   );
 }
 
+/** «Har yozuv asosi»: backend tur jamida asos raqamlarini bermaydi — umumiy matn (rad to'lovi — Elchi tarifidan). */
 function useBasis() {
   const { t } = useTranslation();
-  return (row: AccountTypeSummary, refusalFee: number | null): string => {
-    const basis = row.basis;
+  return (row: AccountTypeTotal, refusalFee: number | null): string => {
     switch (row.type) {
-      case 'AFFILIATE':
-        if (basis?.fee) return basis.feeWithMarkup ? t('fac.basis.affiliateMarkup', { fee: money(basis.fee), markup: money(basis.feeWithMarkup) }) : t('fac.basis.affiliate', { fee: money(basis.fee) });
-        return t('fac.basis.affiliatePlain');
-      case 'WHOLESALER':
-        if (basis?.prices?.length) return t('fac.basis.wholesaler', { prices: basis.prices.map((price) => `${money(price.amount)} ${price.name}`).join(', ') });
-        return t('fac.basis.wholesalerPlain');
-      case 'CALL_CENTER':
-        return basis?.fee ? t('fac.basis.callCenter', { fee: money(basis.fee) }) : t('fac.basis.callCenterPlain');
-      case 'ELCHI':
-        return basis?.fee ? t('fac.basis.elchi', { fee: money(basis.fee) }) : t('fac.basis.elchiPlain');
-      case 'TAX':
-        return t('fac.basis.tax', { percent: basis?.percent ?? 1 });
-      default: {
-        const fee = basis?.refusalFee ?? refusalFee;
-        return fee ? t('fac.basis.platform', { fee: money(fee) }) : t('fac.basis.platformPlain');
-      }
+      case 'AFFILIATE': return t('fac.basis.affiliatePlain');
+      case 'WHOLESALER': return t('fac.basis.wholesalerPlain');
+      case 'CALL_CENTER': return t('fac.basis.callCenterPlain');
+      case 'ELCHI': return t('fac.basis.elchiPlain');
+      case 'TAX': return t('fac.basis.tax', { percent: 1 });
+      default: return refusalFee ? t('fac.basis.platform', { fee: money(refusalFee) }) : t('fac.basis.platformPlain');
     }
   };
 }
 
 interface TypesProps {
-  data: AccountsSummary;
+  data: AccountsOverview;
   check: BalanceCheck | null;
   checkLabel: string;
   pilot: boolean;
   refusalFee: number | null;
 }
 
-const orderedTypes = (data: AccountsSummary) => TYPE_ORDER.map((type) => data.types.find((row) => row.type === type)).filter((row): row is AccountTypeSummary => Boolean(row));
-const holdText = (row: AccountTypeSummary) => (row.type === 'TAX' && row.hold === 0 ? '—' : money(row.hold));
+const orderedTypes = (data: AccountsOverview) => TYPE_ORDER.map((type) => data.types.find((row) => row.type === type)).filter((row): row is AccountTypeTotal => Boolean(row));
+const holdText = (row: AccountTypeTotal) => (row.type === 'TAX' && row.hold === 0 ? '—' : money(row.hold));
 
 function CheckCell({ check, type, checkLabel }: { check: BalanceCheck | null; type: AccountType; checkLabel: string }) {
   const diff = typeCheckDiff(check, type);
@@ -221,7 +209,7 @@ function TypesTable({ data, check, checkLabel, pilot, refusalFee, showCheck }: T
         <tbody>
           {orderedTypes(data).map((row) => {
             const diff = typeCheckDiff(check, row.type);
-            const sub = row.type === 'AFFILIATE' ? (pilot ? t('fac.types.noEntries') : t('fac.types.withEntries', { count: row.withEntries })) : pilot && row.ownerName ? row.ownerName : null;
+            const sub = row.ownerScoped ? (pilot || !row.accountCount ? t('fac.types.noEntries') : t('fac.types.withEntries', { count: row.accountCount })) : null;
             return (
               <tr key={row.type} data-tone={diff ? 'danger' : undefined} data-testid={`fac-type-${row.type}`}>
                 <td data-wrap>
@@ -233,8 +221,8 @@ function TypesTable({ data, check, checkLabel, pilot, refusalFee, showCheck }: T
                 </td>
                 <td data-align="right">
                   {sub ? (
-                    <span className={styles.cellStack} data-align="right"><span className={styles.cellMain}>{row.accounts}</span><span className={styles.cellSub}>{sub}</span></span>
-                  ) : row.accounts}
+                    <span className={styles.cellStack} data-align="right"><span className={styles.cellMain}>{row.accountCount}</span><span className={styles.cellSub}>{sub}</span></span>
+                  ) : row.accountCount}
                 </td>
                 <td data-align="right">{holdText(row)}</td>
                 <td data-align="right" data-strong>
@@ -263,9 +251,7 @@ function TypeCards({ data, check, checkLabel, pilot, refusalFee }: TypesProps) {
     <ul className={styles.mobileList} data-inset data-testid="fac-types">
       {orderedTypes(data).map((row) => {
         const diff = typeCheckDiff(check, row.type);
-        const meta = row.type === 'AFFILIATE'
-          ? t('fac.types.cardSellers', { count: row.accounts, with: row.withEntries })
-          : [t('fac.types.cardCount', { count: row.accounts }), row.ownerName].filter(Boolean).join(' · ');
+        const meta = t('fac.types.cardCount', { count: row.accountCount });
         return (
           <li key={row.type} className={styles.mobileItem} data-static data-tone={diff ? 'danger' : undefined} data-testid={`fac-type-${row.type}`}>
             <span className={styles.mobileItemHead}>

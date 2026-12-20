@@ -9,7 +9,10 @@ import { addDays, tashkentDate } from '../utils';
  *  - rad etildi → ORDER_REFUSED: PLATFORM −20 000, ELCHI +20 000 (HOLD; o'tkazmada AVAILABLE + ELCHI_KEPT);
  *  - mijoz qaytardi → asl yozuvlar REVERSED, ORDER_REVERSAL jurnalida −summa ko'zgu yozuvlar (balans manfiy bo'la oladi);
  *  - pul yechish to'landi → WITHDRAWAL_PAID: sotuvchi −summa, TAX +1%, COD +kartaga.
- * Hisob keshi = yozuvlar yig'indisi (MOL-1); `diff` ssenariysida qo'ng'iroq markazi keshi +12 000 (TC1).
+ * Hisob keshi = HOLD va AVAILABLE yozuvlar yig'indisi (REVERSED — asl va ko'zgu — balansga kirmaydi, MOL-1);
+ * `diff` ssenariysida qo'ng'iroq markazi keshi +12 000 (TC1). Hisob (`finance.account`) birinchi yozuv bilan ochiladi —
+ * yozuvi yo'q sotuvchining hisobi yo'q (BE-62 ro'yxatida ham yo'q).
+ * Ega ID si mock dunyosida `U-0102` (boshqa mocklar bilan bir xil); backendda — raqam.
  * Ssenariylar (`mockAccountsScenario`): `diff`, `pilot`, `late`, `missing` (taklif yo'llari 404), `error`, `slow`.
  */
 
@@ -20,32 +23,35 @@ export type AccountsScenario = 'diff' | 'pilot' | 'late';
 export interface MockLedgerAccount {
   id: string;
   type: MockAccountType;
+  /** Tizim hisobi — '' (backend `owner_id = ''`). */
   ownerId: string;
+  /** Faqat pul izi (taklif §5) uchun — BE-62 ism bermaydi. */
   ownerName: string | null;
-  streamCode: string | null;
-  productName: string | null;
-  cardMask: string | null;
-  cardSystem: 'UZCARD' | 'HUMO' | null;
-  openOrders: number | null;
+  createdAt: string;
 }
 
+/** `FinanceAccountEntryDto` + ichki `accountId`. */
 export interface MockLedgerEntry {
   id: string;
   journalId: string;
   journalKind: string;
+  lineKind: string;
+  state: MockState;
+  amount: number;
+  itemSeq: number;
+  productId: string | null;
+  quantity: number | null;
   orderId: string | null;
   orderNumber: string | null;
-  productName: string | null;
-  accountId: string;
-  lineKind: string;
-  amount: number;
-  state: MockState;
-  stateBeforeReversal: 'HOLD' | 'AVAILABLE' | null;
+  leadId: string | null;
+  referenceId: string;
   reversesEntryId: string | null;
+  occurredAt: string;
   createdAt: string;
   availableAt: string | null;
   reversedAt: string | null;
-  withdrawal: { id: string; cardMask: string | null; cardSystem: 'UZCARD' | 'HUMO' | null; taxAmount: number; netAmount: number } | null;
+  feeHoldStatus: 'HELD' | 'CANCELLED' | null;
+  accountId: string;
 }
 
 export interface MockLedgerOrder {
@@ -81,6 +87,9 @@ export interface MockLedger {
   check: { id: string; startedAt: string; finishedAt: string } | null;
 }
 
+/** Sotuvchi kartasi va ismi (pul izi taklifi, FE-20 namunasi bilan bir xil). */
+export interface MockSeller { userId: string; name: string; stream: string; card: string | null; system: 'UZCARD' | 'HUMO' | null }
+
 export const PRODUCTS = {
   Q: { id: 'P-1', name: 'Simsiz quloqchinlar', short: 'quloqchin', goods: 262_000, base: 140_000, weight: 300 },
   T: { id: 'P-2', name: 'Bolalar termos shishasi', short: 'termos', goods: 180_000, base: 60_000, weight: 450 },
@@ -102,8 +111,10 @@ export const ELCHI_ACCOUNT_ID = '3';
 const TAX_ID = '4';
 const COD_ID = '5';
 const WHOLESALER_ID = '6';
+/** Optovik egasi ID si (backend kabi raqam). */
+export const WHOLESALER_OWNER = '1';
 
-interface Seller { userId: string; name: string; stream: string; card: string | null; system: 'UZCARD' | 'HUMO' | null; product?: string; open?: number }
+type Seller = MockSeller;
 
 /** Sotuvchilar: ID va karta FE-20 namunasi bilan bir xil (`/finance/accounts?sotuvchi=U-0103`). */
 const SELLERS: Seller[] = [
@@ -118,10 +129,10 @@ const SELLERS: Seller[] = [
   { userId: 'U-0103', name: 'Davron Ergashev', stream: 'v5d8nq', card: '9860 **** **** 6672', system: 'HUMO' },
 ];
 const EMPTY_SELLERS: Seller[] = [
-  { userId: 'U-0140', name: 'Diyor Saidov', stream: 'm5t8kd', card: null, system: null, product: 'Elektr choynak', open: 7 },
-  { userId: 'U-0141', name: 'Ilhom Bakirov', stream: 'i3w9pa', card: null, system: null, open: 2 },
+  { userId: 'U-0140', name: 'Diyor Saidov', stream: 'm5t8kd', card: null, system: null },
+  { userId: 'U-0141', name: 'Ilhom Bakirov', stream: 'i3w9pa', card: null, system: null },
   { userId: 'U-0142', name: 'Firdavs Olimov', stream: 'f6r2kd', card: null, system: null },
-  { userId: 'U-0143', name: 'Bobur Yoqubov', stream: 'y8b3ms', card: null, system: null, open: 1 },
+  { userId: 'U-0143', name: 'Bobur Yoqubov', stream: 'y8b3ms', card: null, system: null },
   { userId: 'U-0135', name: 'Farrux Nurmatov', stream: 'f1n5qx', card: '8600 **** **** 5520', system: 'UZCARD' },
   { userId: 'U-0136', name: 'Anvar Jo‘rayev', stream: 'a2j7tv', card: '9860 **** **** 1184', system: 'HUMO' },
   { userId: 'U-0137', name: 'Shahlo Davletova', stream: 's4d1hz', card: '8600 **** **** 6093', system: 'UZCARD' },
@@ -168,16 +179,17 @@ export function mockLedger(scenario: AccountsScenario | null = null, now = Date.
   const at = (offset: number, clock: string) => (offset === 0 ? d0(clock) : iso(day(offset), clock));
   const pilotStart = day(15);
 
-  const accounts: MockLedgerAccount[] = [
-    { id: PLATFORM_ID, type: 'PLATFORM_SERVICE', ownerId: 'platform', ownerName: null, streamCode: null, productName: null, cardMask: null, cardSystem: null, openOrders: null },
-    { id: CALL_CENTER_ID, type: 'CALL_CENTER', ownerId: 'platform', ownerName: null, streamCode: null, productName: null, cardMask: null, cardSystem: null, openOrders: null },
-    { id: ELCHI_ACCOUNT_ID, type: 'ELCHI', ownerId: 'elchi', ownerName: null, streamCode: null, productName: null, cardMask: null, cardSystem: null, openOrders: null },
-    { id: TAX_ID, type: 'TAX', ownerId: 'platform', ownerName: null, streamCode: null, productName: null, cardMask: null, cardSystem: null, openOrders: null },
-    { id: COD_ID, type: 'COD_CLEARING', ownerId: 'platform', ownerName: null, streamCode: null, productName: null, cardMask: null, cardSystem: null, openOrders: null },
-    { id: WHOLESALER_ID, type: 'WHOLESALER', ownerId: 'W-01', ownerName: WHOLESALER_NAME, streamCode: null, productName: null, cardMask: null, cardSystem: null, openOrders: null },
+  const opened = iso(pilotStart, '09:00');
+  const system = (id: string, type: MockAccountType): MockLedgerAccount => ({ id, type, ownerId: '', ownerName: null, createdAt: opened });
+  let accounts: MockLedgerAccount[] = [
+    system(PLATFORM_ID, 'PLATFORM_SERVICE'),
+    system(CALL_CENTER_ID, 'CALL_CENTER'),
+    system(ELCHI_ACCOUNT_ID, 'ELCHI'),
+    system(TAX_ID, 'TAX'),
+    system(COD_ID, 'COD_CLEARING'),
+    { id: WHOLESALER_ID, type: 'WHOLESALER', ownerId: WHOLESALER_OWNER, ownerName: WHOLESALER_NAME, createdAt: opened },
     ...[...SELLERS, ...EMPTY_SELLERS].map((seller, index): MockLedgerAccount => ({
-      id: sellerAccountId(index), type: 'AFFILIATE', ownerId: seller.userId, ownerName: seller.name, streamCode: seller.stream,
-      productName: seller.product ?? (index < SELLERS.length ? PRODUCTS.Q.name : null), cardMask: seller.card, cardSystem: seller.system, openOrders: seller.open ?? null,
+      id: sellerAccountId(index), type: 'AFFILIATE', ownerId: seller.userId, ownerName: seller.name, createdAt: opened,
     })),
   ];
   const sellerAccount = new Map([...SELLERS, ...EMPTY_SELLERS].map((seller, index) => [seller.userId, sellerAccountId(index)]));
@@ -186,8 +198,8 @@ export function mockLedger(scenario: AccountsScenario | null = null, now = Date.
 
   const cache = new Map<string, { hold: number; available: number }>();
   if (scenario === 'pilot') {
-    for (const account of accounts) cache.set(account.id, { hold: 0, available: 0 });
-    return { now, today, pilotStart: today, accounts, entries: [], orders: [], cache, check: null };
+    // Pilot boshi: hali birorta yozuv yo'q — hisoblar ham ochilmagan.
+    return { now, today, pilotStart: today, accounts: [], entries: [], orders: [], cache, check: null };
   }
 
   // ── Buyurtmalar ──
@@ -283,9 +295,12 @@ export function mockLedger(scenario: AccountsScenario | null = null, now = Date.
   type Draft = Omit<MockLedgerEntry, 'id' | 'journalId' | 'reversesEntryId'> & { journal: string; mirrorOf?: Draft };
   const drafts: Draft[] = [];
   const line = (journal: string, journalKind: string, order: MockLedgerOrder | null, accountId: string, lineKind: string, amount: number, createdAt: string, extra: Partial<Draft> = {}): Draft => {
+    // Tovar qatori (optovik bazasi) — mahsulot va soni bilan, `item_seq` 1; qolganlari buyurtma darajasida (0).
+    const item = lineKind === 'WHOLESALER_BASE' && order;
     const draft: Draft = {
-      journal, journalKind, orderId: order?.id ?? null, orderNumber: order?.number ?? null, productName: order ? PRODUCTS[order.product].name : null, accountId, lineKind,
-      amount, state: 'HOLD', stateBeforeReversal: null, createdAt, availableAt: null, reversedAt: null, withdrawal: null, ...extra,
+      journal, journalKind, lineKind, state: 'HOLD', amount, itemSeq: item ? 1 : 0, productId: item ? PRODUCTS[order.product].id : null, quantity: item ? 1 : null,
+      orderId: order?.id ?? null, orderNumber: order?.number ?? null, leadId: order ? `lead-${order.id}` : null, referenceId: order?.id ?? '',
+      occurredAt: createdAt, createdAt, availableAt: null, reversedAt: null, feeHoldStatus: null, accountId, ...extra,
     };
     drafts.push(draft);
     return draft;
@@ -313,12 +328,12 @@ export function mockLedger(scenario: AccountsScenario | null = null, now = Date.
         line(settle, 'ELCHI_SETTLEMENT', order, COD_ID, 'ELCHI_KEPT', HIDDEN, order.remittedAt, { state: 'AVAILABLE', availableAt: order.remittedAt });
       }
       if (order.returnedAt) {
+        // Asl yozuvlar REVERSED (balansdan chiqadi), ORDER_REVERSAL jurnalida −summa ko'zgu — ham REVERSED.
         const reversal = `R-${order.id}`;
         for (const item of lines) {
-          const before = item.state === 'AVAILABLE' ? 'AVAILABLE' : 'HOLD';
-          Object.assign(item, { state: 'REVERSED', stateBeforeReversal: before, reversedAt: order.returnedAt });
+          Object.assign(item, { state: 'REVERSED', reversedAt: order.returnedAt });
           line(reversal, 'ORDER_REVERSAL', order, item.accountId, item.lineKind, -item.amount, order.returnedAt, {
-            state: 'REVERSED', stateBeforeReversal: before, reversedAt: order.returnedAt, mirrorOf: item,
+            state: 'REVERSED', reversedAt: order.returnedAt, referenceId: `9${order.id}`, mirrorOf: item,
           });
         }
       }
@@ -340,13 +355,11 @@ export function mockLedger(scenario: AccountsScenario | null = null, now = Date.
   const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
   for (const [id, seller, amount, paidAt] of [['101', DAVRON, 260_000, ago(1407)], ['102', ZAFAR, 1_300_000, ago(1267)], ['104', AKMAL, 650_000, ago(1197)]] as const) {
     const tax = Math.round((amount * TAX_PERCENT) / 100);
-    const info = SELLERS.find((item) => item.userId === seller);
-    const withdrawal = { id, cardMask: info?.card ?? null, cardSystem: info?.system ?? null, taxAmount: tax, netAmount: amount - tax };
     const journal = `W-${id}`;
-    const extra = { state: 'AVAILABLE' as const, availableAt: paidAt };
-    line(journal, 'WITHDRAWAL_PAID', null, sellerAccount.get(seller) ?? '', 'WITHDRAWAL', -amount, paidAt, { ...extra, withdrawal });
-    line(journal, 'WITHDRAWAL_PAID', null, TAX_ID, 'WITHDRAWAL_TAX', tax, paidAt, { ...extra, withdrawal });
-    line(journal, 'WITHDRAWAL_PAID', null, COD_ID, 'WITHDRAWAL_NET', amount - tax, paidAt, { ...extra, withdrawal });
+    const extra = { state: 'AVAILABLE' as const, availableAt: paidAt, referenceId: `withdrawal:${id}` };
+    line(journal, 'WITHDRAWAL_PAID', null, sellerAccount.get(seller) ?? '', 'WITHDRAWAL', -amount, paidAt, extra);
+    line(journal, 'WITHDRAWAL_PAID', null, TAX_ID, 'WITHDRAWAL_TAX', tax, paidAt, extra);
+    line(journal, 'WITHDRAWAL_PAID', null, COD_ID, 'WITHDRAWAL_NET', amount - tax, paidAt, extra);
   }
 
   // ID lar vaqt tartibida (bazadagi kabi): jurnal va yozuv.
@@ -362,12 +375,14 @@ export function mockLedger(scenario: AccountsScenario | null = null, now = Date.
     return { ...rest, id: entryIds.get(draft) ?? '', journalId: journalIds.get(journal) ?? '', reversesEntryId: mirrorOf ? entryIds.get(mirrorOf) ?? null : null };
   });
 
+  // Hisob birinchi yozuv bilan ochiladi: yozuvi yo'q egalar hisobi yo'q.
+  const touched = new Set(entries.map((entry) => entry.accountId));
+  accounts = accounts.filter((account) => touched.has(account.id));
   for (const account of accounts) cache.set(account.id, { hold: 0, available: 0 });
   for (const entry of entries) {
     const balance = cache.get(entry.accountId);
-    if (!balance) continue;
-    const bucket = entry.state === 'REVERSED' ? entry.stateBeforeReversal ?? 'HOLD' : entry.state;
-    if (bucket === 'HOLD') balance.hold += entry.amount;
+    if (!balance || entry.state === 'REVERSED') continue;
+    if (entry.state === 'HOLD') balance.hold += entry.amount;
     else balance.available += entry.amount;
   }
   if (scenario === 'diff') {
@@ -378,7 +393,7 @@ export function mockLedger(scenario: AccountsScenario | null = null, now = Date.
   return { now, today, pilotStart, accounts, entries, orders, cache, check: { id: '41', startedAt: checkStart, finishedAt: new Date(Date.parse(checkStart) + 42_000).toISOString() } };
 }
 
-/** Taklif §1–§3 yordamchilari. */
 export const sellerOf = (userId: string) => [...SELLERS, ...EMPTY_SELLERS].find((seller) => seller.userId === userId) ?? null;
-export const VISIBLE_TYPES: readonly MockAccountType[] = ['AFFILIATE', 'WHOLESALER', 'CALL_CENTER', 'ELCHI', 'TAX', 'PLATFORM_SERVICE'];
+/** Backend `FinanceAccountType` tartibi (BE-62 `types` — doim 7 qator shu tartibda). */
+export const ACCOUNT_TYPE_ORDER: readonly MockAccountType[] = ['PLATFORM_SERVICE', 'CALL_CENTER', 'WHOLESALER', 'AFFILIATE', 'ELCHI', 'TAX', 'COD_CLEARING'];
 export const COD_ACCOUNT_ID = COD_ID;

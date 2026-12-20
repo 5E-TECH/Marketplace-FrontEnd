@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AwaitingDay, RemittanceDay, RemittanceItem } from '../../financeReconciliation/model/reconciliationTypes';
-import { derivedAtElchi, lateFromItem, missedDay, openDiff, parcelFromAwaiting, parcelsPage, todayTransfer } from './elchiView';
-import { ageFromAwaiting, ageTotal } from './ledgerView';
+import type { ElchiBalance, ElchiParcel } from '../model/accountTypes';
+import { ageDays, elchiAccountLines, lastTransfer, lateFromItem, lateFromParcel, missedDay, monthOf, openDiff, todayTransfer } from './elchiView';
 
 const TODAY = '2027-01-14';
 
@@ -23,47 +23,30 @@ const remittanceDay = (patch: Partial<RemittanceDay>): RemittanceDay => ({
   ...patch,
 } as RemittanceDay);
 
-describe('elchiView — haqiqiy kutilayotgan posilkalardan', () => {
-  it('yetkazilgan posilka: kutiladi = yig\'ilgan − Elchi haqi, yoshi 1 kun', () => {
-    expect(parcelFromAwaiting(item({}), TODAY)).toMatchObject({
-      orderNumber: 'L-1086', kind: 'DELIVERED', ageDays: 1, collected: 292_000, elchiFee: 40_000, refusalFee: 0, expected: 252_000, state: 'PENDING',
-    });
-  });
+const parcel = (patch: Partial<ElchiParcel>): ElchiParcel => ({
+  orderId: '1108', orderNumber: 'L-1108', shipmentId: 'EL-1108', productName: 'Simsiz quloqchinlar', deliveryMode: 'CENTER', state: 'PARTIAL',
+  remittanceItemId: '6108', finishedAt: '2027-01-11T09:05:00.000Z', finishedOn: '2027-01-11', ageDays: 3, bucket: 'D3_7', sverkaDay: '2027-01-12',
+  lateDays: 3, expectedAmount: 252_000, paidAmount: 123_000, remaining: 129_000, systemCollected: 292_000, systemElchiFee: 40_000,
+  ...patch,
+});
 
-  it('rad etilgan posilka: backend `expectedAmount` — rad to\'lovi (musbat), kutiladi manfiy', () => {
-    const parcel = parcelFromAwaiting(item({ orderId: '1101', orderNumber: 'L-1101', kind: 'REFUSED', systemCollected: 0, systemElchiFee: 0, systemRefusalFee: 20_000, expectedAmount: 20_000 }), TODAY);
-    expect(parcel).toMatchObject({ kind: 'REFUSED', collected: 0, elchiFee: 0, refusalFee: 20_000, expected: -20_000 });
-  });
+const balance = (lines: ElchiBalance['lines']): ElchiBalance => ({ accountId: '3', hold: 290_000, available: -10_000, reversed: 0, balance: 280_000, lines, ok: true });
 
-  it('yakunlanmagan qator chiqmaydi; kechikkan — «LATE»', () => {
-    expect(parcelFromAwaiting(item({ finishedAt: null }), TODAY)).toBeNull();
-    expect(parcelFromAwaiting(item({ lateDays: 3, finishedAt: '2027-01-11T05:00:00.000Z' }), TODAY)).toMatchObject({ state: 'LATE', ageDays: 3 });
-  });
-
-  it('sahifa: tab, qidiruv, mahsulot, eskisi tepada, sonlar filtrdan keyin', () => {
-    const rows = [
-      parcelFromAwaiting(item({ orderId: '1099', orderNumber: 'L-1099', finishedAt: '2027-01-13T07:44:00.000Z' }), TODAY),
-      parcelFromAwaiting(item({}), TODAY),
-      parcelFromAwaiting(item({ orderId: '1101', orderNumber: 'L-1101', kind: 'REFUSED', systemRefusalFee: 20_000, expectedAmount: 20_000, finishedAt: '2027-01-13T12:05:00.000Z' }), TODAY),
-      parcelFromAwaiting(item({ orderId: '1110', orderNumber: 'L-1110', productName: 'Bolalar termos shishasi', finishedAt: '2027-01-13T11:30:00.000Z' }), TODAY),
-    ].filter((row) => row !== null);
-    const all = parcelsPage(rows, { tab: 'ALL', page: 1, limit: 10 });
-    expect(all.items.map((row) => row.orderNumber)).toEqual(['L-1086', 'L-1099', 'L-1110', 'L-1101']);
-    expect(all.counts).toEqual({ ALL: 4, DELIVERED: 3, REFUSED: 1, LATE: 0 });
-    expect(all.products.map((product) => product.name)).toEqual(['Bolalar termos shishasi', 'Simsiz quloqchinlar']);
-    expect(parcelsPage(rows, { tab: 'REFUSED', page: 1, limit: 10 }).items.map((row) => row.orderNumber)).toEqual(['L-1101']);
-    expect(parcelsPage(rows, { tab: 'ALL', search: '1110', page: 1, limit: 10 }).total).toBe(1);
-    expect(parcelsPage(rows, { tab: 'ALL', productId: 'Bolalar termos shishasi', page: 1, limit: 10 }).counts.ALL).toBe(1);
-    expect(parcelsPage(rows, { tab: 'ALL', page: 2, limit: 3 }).items).toHaveLength(1);
+describe('elchiView — ELCHI hisobi qatorlari (`balance.lines`)', () => {
+  it('yashirin yetkazish va rad to\'lovi — faqat ushlab turilganlari; har buyurtmaga — teng bo\'lsa', () => {
+    const lines = elchiAccountLines(balance([
+      { lineKind: 'HIDDEN_DELIVERY', state: 'HOLD', orders: 19, amount: 190_000 },
+      { lineKind: 'HIDDEN_DELIVERY', state: 'AVAILABLE', orders: 300, amount: 3_000_000 },
+      { lineKind: 'REFUSAL_FEE', state: 'HOLD', orders: 5, amount: 100_000 },
+      { lineKind: 'ELCHI_KEPT', state: 'AVAILABLE', orders: 310, amount: -3_010_000 },
+    ]));
+    expect(lines).toEqual({ hidden: { orders: 19, amount: 190_000 }, refusal: { orders: 5, amount: 100_000 }, perOrder: 10_000 });
+    expect(elchiAccountLines(balance([{ lineKind: 'HIDDEN_DELIVERY', state: 'HOLD', orders: 3, amount: 25_000 }])).perOrder).toBeNull();
+    expect(elchiAccountLines(balance([])).perOrder).toBeNull();
   });
 });
 
-describe('elchiView — Elchi’dagi pul va o\'tkazmalar', () => {
-  it('Elchi’dagi pul = kutilayotgan kunlar + qisman o\'tkazma qoldig\'i', () => {
-    const atElchi = derivedAtElchi([awaitingDay({})], [remittanceDay({ partialRemaining: 157_000 })]);
-    expect(atElchi).toMatchObject({ amount: 1_899_000 + 157_000, parcels: 11, delivered: 8, refused: 3, partial: 157_000 });
-  });
-
+describe('elchiView — o\'tkazmalar (FE-19 kunlari)', () => {
   it('bugungi o\'tkazma: kelgan bo\'lsa — kelgani, aks holda kutilayotgan kun', () => {
     const waiting = awaitingDay({});
     expect(todayTransfer([remittanceDay({})], [waiting], TODAY)).toEqual({ kind: 'awaiting', data: waiting });
@@ -71,29 +54,26 @@ describe('elchiView — Elchi’dagi pul va o\'tkazmalar', () => {
     expect(todayTransfer([arrived], [waiting], TODAY)).toEqual({ kind: 'arrived', data: arrived });
   });
 
-  it('ochiq farq va kelmagan kun', () => {
+  it('oxirgi o\'tkazma, ochiq farq va kelmagan kun', () => {
+    expect(lastTransfer([remittanceDay({ day: '2027-01-12' }), remittanceDay({}), remittanceDay({ day: TODAY, transferAt: null })])?.day).toBe('2027-01-13');
     expect(openDiff([remittanceDay({ diffCount: 1, openDiff: -4_000 }), remittanceDay({ day: '2027-01-12' })])).toMatchObject({ amount: -4_000 });
     expect(missedDay([awaitingDay({ day: '2027-01-13', missed: true }), awaitingDay({})])?.day).toBe('2027-01-13');
   });
 
-  it('kechikkan qator: qisman kelgan bo\'lsa — qoldig\'i', () => {
-    expect(lateFromItem(item({ orderNumber: 'L-1108', expectedAmount: 280_000, marketPaidAmount: 123_000, lateDays: 3 }))).toEqual({ orderNumber: 'L-1108', remaining: 157_000, partial: true, days: 3 });
+  it('yosh (Toshkent kalendar kuni) va oy', () => {
+    expect(ageDays('2027-01-13T20:00:00.000Z', TODAY)).toBe(0);
+    expect(ageDays('2027-01-11T05:00:00.000Z', TODAY)).toBe(3);
+    expect(monthOf(TODAY)).toBe('2027-01');
   });
 });
 
-describe('elchiView — Elchi fakti hali yo\'q (haqiqiy backend: collected/elchiFee null)', () => {
-  it('posilka: yig\'ilgan va Elchi haqi «—» (null), kutiladi — backend `expectedAmount`', () => {
-    const parcel = parcelFromAwaiting(item({ systemCollected: null, systemElchiFee: null, collectedFromCustomer: null, elchiFee: null, expectedAmount: 251_000, lateDays: 17 }), TODAY);
-    expect(parcel).toMatchObject({ collected: null, elchiFee: null, expected: 251_000, state: 'LATE' });
+describe('elchiView — kechikkan ogohlantirishi', () => {
+  it('backend posilkasi: qisman kelgan — qoldig\'i, kechikish kuni', () => {
+    expect(lateFromParcel(parcel({}))).toEqual({ orderNumber: 'L-1108', remaining: 129_000, partial: true, days: 3 });
+    expect(lateFromParcel(parcel({ orderNumber: null, orderId: '1110', paidAmount: 0, remaining: 252_000, state: 'PENDING' }))).toMatchObject({ remaining: 252_000, partial: false });
   });
 
-  it('yoshi bo\'yicha: fakt yo\'q kun — yig\'ilgan/haq null, jami ham null; kutiladi yig\'iladi', () => {
-    const rows = ageFromAwaiting([
-      awaitingDay({ day: '2027-01-12', finishedOn: '2027-01-11', orders: 2, delivered: 2, refused: 0, collected: null, elchiFee: null, refusalFee: 0, expectedTotal: 502_000 }),
-      awaitingDay({ day: '2027-01-11', finishedOn: '2027-01-10', orders: 1, delivered: 1, refused: 0, collected: 292_000, elchiFee: 40_000, refusalFee: 0, expectedTotal: 252_000 }),
-    ], TODAY);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ bucket: 2, delivered: 3, collected: null, elchiFee: null, expected: 754_000 });
-    expect(ageTotal(rows)).toMatchObject({ collected: null, elchiFee: null, expected: 754_000 });
+  it('FE-19 qatori (Elchi hisobi ochilmasa): qisman kelgan bo\'lsa — qoldig\'i', () => {
+    expect(lateFromItem(item({ orderNumber: 'L-1108', expectedAmount: 280_000, marketPaidAmount: 123_000, lateDays: 3 }))).toEqual({ orderNumber: 'L-1108', remaining: 157_000, partial: true, days: 3 });
   });
 });

@@ -7,38 +7,36 @@ import { useMinuteNow } from '../../features/adminFraud/ui/useMinuteNow';
 import { isRouteMissing } from '../../features/financeAccounts/api/accountsApi';
 import {
   useAccountsExportMutation,
-  useAccountsQuery,
-  useAccountsSummaryQuery,
-  useBalanceCheckQuery,
+  useAccountsOverviewQuery,
+  useLastWithdrawals,
   useOpenWithdrawalsQuery,
   useReturnWindowQuery,
 } from '../../features/financeAccounts/api/accountsQueries';
-import { diffTypes, money, TYPE_ORDER } from '../../features/financeAccounts/lib/ledgerView';
-import type { AccountRow, AccountsQuery, AccountType, BalanceCheck } from '../../features/financeAccounts/model/accountTypes';
+import { diffTypes, isOwnerId, money, parseRefKey, refKey, TYPE_ORDER } from '../../features/financeAccounts/lib/ledgerView';
+import type { AccountRef, AccountType, BalanceCheck, FinanceAccount } from '../../features/financeAccounts/model/accountTypes';
 import { EntriesPanel } from '../../features/financeAccounts/ui/EntriesPanel';
-import { isMissing, accountStyles as styles, useAccountName, useCheckLabel, useDelayed } from '../../features/financeAccounts/ui/helpers';
+import { accountStyles as styles, useAccountName, useCheckLabel, useDelayed } from '../../features/financeAccounts/ui/helpers';
 import { useTariffNoteQuery } from '../../features/financeReconciliation/api/reconciliationQueries';
 import { getApiErrorMessage } from '../../shared/api/apiError';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { useDebouncedValue } from '../../shared/lib/useDebouncedValue';
-import { shortPersonName } from '../../shared/lib/personName';
 import { tashkentClock, tashkentDate } from '../../shared/lib/tashkentTime';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
 import { Dialog } from '../../shared/ui/Dialog/Dialog';
 import { usePageBack, usePageTitle } from '../../shared/ui/PageHeader/pageTitle';
 import { SverkaBanner } from '../FinanceWithdrawalsPage/components/SverkaBanner';
 import { AccountCard } from './components/AccountCard';
-import { ACCOUNTS_PAGE, AccountsList } from './components/AccountsList';
+import { AccountsList } from './components/AccountsList';
 import { BalancesSummary } from './components/BalancesSummary';
 import { OrderTrail } from './components/OrderTrail';
+import { ACCOUNTS_PAGE, useAccountsList, visibleAccounts, type ListState } from './model/accountsList';
 
 type Section = 'BALANCES' | 'TRAIL';
 type ExportFormat = 'csv' | 'pdf';
 
 /** Ochiq yozuvlar paneli: hisob va sarlavha uchun balanslar. */
 interface PanelTarget {
-  id: string;
-  type: AccountType;
+  ref: AccountRef;
   name: string;
   hold: number;
   available: number;
@@ -47,13 +45,14 @@ interface PanelTarget {
 /** Telefonda ro'yxat «Yana 9 ta hisob» bilan o'sadi (bitta so'rovda 99 tagacha — `limit` ≤ 100). */
 const PHONE_MAX = 99;
 
-const DEFAULT_QUERY: AccountsQuery = { group: 'SELLERS', entries: 'WITH', sort: '-available', page: 1, limit: ACCOUNTS_PAGE };
+const DEFAULT_STATE: ListState = { group: 'SELLERS', entries: 'WITH', search: '', sortDesc: true, page: 1, limit: ACCOUNTS_PAGE };
 
 /**
  * Moliya «Hisoblar» (moliya-hisoblar №221, moliya-pul-izi №222): «Qoldiqlar» — har hisob qoldig'i yozuvlar
  * yig'indisiga teng (MOL-1), kechki tekshiruv belgisi, hisob turlari, hisoblar ro'yxati va tanlangan hisob kartasi;
  * «Pul izi» — buyurtma raqami bo'yicha taqsimot, hodisalar va Elchi o'tkazmasi. URL: `?bolim=izi&buyurtma=L-1071`,
- * `?hisob=<id>`, pul yechish sahifasidan `?sotuvchi=<affiliateId>`. Telefonda tanlangan hisob — to'liq sahifa (R8).
+ * `?hisob=AFFILIATE:42` (tizim hisobi — `ELCHI:-`), pul yechish sahifasidan `?sotuvchi=<affiliateId>` (backend havolasi
+ * `?type=AFFILIATE&ownerId=42` bilan bir xil hisob). Telefonda tanlangan hisob — to'liq sahifa (R8).
  */
 export default function FinanceAccountsPage() {
   const phone = useMediaQuery('(max-width: 767.98px)');
@@ -75,32 +74,30 @@ export default function FinanceAccountsPage() {
     }, { replace });
   };
 
-  // Pul yechish sahifasidan: `?sotuvchi=<affiliateId>` — shu sotuvchi hisobi tanlanadi.
-  const sellerLookup = useAccountsQuery({ group: 'SELLERS', search: sellerParam ?? '', sort: '-available', page: 1, limit: 1 }, Boolean(sellerParam));
-  const sellerRow = sellerParam && sellerLookup.data && !isMissing(sellerLookup.data) ? sellerLookup.data.items[0] ?? null : null;
-  const sellerDone = Boolean(sellerParam) && (sellerLookup.isSuccess || sellerLookup.isError);
+  // Pul yechish sahifasidan: `?sotuvchi=<affiliateId>` — shu sotuvchi hisobi (`AFFILIATE:<id>`) tanlanadi.
   useEffect(() => {
-    if (!sellerDone) return;
+    if (!sellerParam) return;
     setParams((current) => {
       const next = new URLSearchParams(current);
       next.delete('sotuvchi');
-      if (sellerRow) next.set('hisob', sellerRow.id);
+      if (isOwnerId(sellerParam)) next.set('hisob', refKey({ type: 'AFFILIATE', ownerId: sellerParam }));
       return next;
     }, { replace: true });
-  }, [sellerDone, sellerRow, setParams]);
+  }, [sellerParam, setParams]);
+  const accountRef = parseRefKey(accountParam);
 
-  if (phone && section === 'BALANCES' && accountParam) {
-    return <PhoneAccountPage accountId={accountParam} />;
+  if (phone && section === 'BALANCES' && accountRef) {
+    return <PhoneAccountPage account={accountRef} />;
   }
   return (
     <AccountsBoard
       phone={phone}
       section={section}
-      accountParam={accountParam}
+      accountRef={accountRef}
       orderParam={orderParam}
       canOpenOrder={role === 'SUPERADMIN'}
       onSection={(next) => patchParams({ bolim: next === 'TRAIL' ? 'izi' : null }, false)}
-      onAccount={(id, push) => patchParams({ hisob: id, bolim: null }, !push)}
+      onAccount={(ref, push) => patchParams({ hisob: refKey(ref), bolim: null }, !push)}
       onOrder={(number) => patchParams({ buyurtma: number, bolim: 'izi' }, false)}
     />
   );
@@ -109,21 +106,21 @@ export default function FinanceAccountsPage() {
 interface BoardProps {
   phone: boolean;
   section: Section;
-  accountParam: string | null;
+  accountRef: AccountRef | null;
   orderParam: string | null;
   canOpenOrder: boolean;
   onSection: (section: Section) => void;
-  onAccount: (id: string, push: boolean) => void;
+  onAccount: (ref: AccountRef, push: boolean) => void;
   onOrder: (number: string | null) => void;
 }
 
-function AccountsBoard({ phone, section, accountParam, orderParam, canOpenOrder, onSection, onAccount, onOrder }: BoardProps) {
+function AccountsBoard({ phone, section, accountRef, orderParam, canOpenOrder, onSection, onAccount, onOrder }: BoardProps) {
   const { t } = useTranslation();
   const { notification } = App.useApp();
   const nameOf = useAccountName();
   const checkLabel = useCheckLabel();
   const now = useMinuteNow();
-  const [query, setQuery] = useState<AccountsQuery>(DEFAULT_QUERY);
+  const [state, setState] = useState<ListState>(DEFAULT_STATE);
   const [search, setSearch] = useState('');
   const [phoneLimit, setPhoneLimit] = useState(ACCOUNTS_PAGE);
   const [panel, setPanel] = useState<PanelTarget | null>(null);
@@ -132,43 +129,44 @@ function AccountsBoard({ phone, section, accountParam, orderParam, canOpenOrder,
   const debounced = useDebouncedValue(search.trim(), 300);
 
   const balances = section === 'BALANCES';
-  const listQuery = useMemo<AccountsQuery>(() => ({
-    ...query,
-    search: debounced || undefined,
+  const listState = useMemo<ListState>(() => ({
+    ...state,
+    search: debounced,
     ...(phone ? { page: 1, limit: phoneLimit } : {}),
-  }), [query, debounced, phone, phoneLimit]);
+  }), [state, debounced, phone, phoneLimit]);
 
-  const summary = useAccountsSummaryQuery();
-  const check = useBalanceCheckQuery();
+  const overview = useAccountsOverviewQuery();
   const withdrawals = useOpenWithdrawalsQuery();
   const returnDays = useReturnWindowQuery().data ?? null;
   const refusalFee = useTariffNoteQuery().data?.refusalFee ?? null;
-  const list = useAccountsQuery(listQuery, balances);
+  const list = useAccountsList(overview.data, listState, balances);
+  const sellerIds = useMemo(() => (state.group === 'SELLERS' ? (list.data?.rows ?? []).map((row) => row.ref.ownerId ?? '').filter(Boolean) : []), [state.group, list.data]);
+  const lastWithdrawals = useLastWithdrawals(sellerIds);
   const exporter = useAccountsExportMutation();
-  const showSkeleton = useDelayed(summary.isPending || list.isPending);
+  const showSkeleton = useDelayed(overview.isPending || list.isPending);
 
-  const summaryData = summary.data && !isMissing(summary.data) ? summary.data : null;
-  const latestCheck = check.data && !isMissing(check.data) ? check.data : null;
-  const listData = list.data && !isMissing(list.data) ? list.data : null;
-  const pilot = Boolean(summaryData && summaryData.withEntries === 0);
+  const overviewData = overview.data ?? null;
+  const latestCheck = overviewData?.check ?? null;
+  const pilot = Boolean(overviewData && visibleAccounts(overviewData) === 0);
   const diffs = diffTypes(latestCheck, TYPE_ORDER);
 
   // Tanlangan hisob: URL dagi, bo'lmasa — mavjudi manfiy birinchi hisob, bo'lmasa ro'yxat boshi (faqat desktop/planshet).
-  const fallback = listData?.items.find((row) => row.available < 0) ?? listData?.items[0] ?? null;
-  const selectedId = accountParam ?? (phone ? null : fallback?.id ?? null);
-  const selectedRow = listData?.items.find((row) => row.id === selectedId) ?? null;
+  const rows = list.data?.rows ?? [];
+  const fallback = rows.find((row) => row.account.available < 0) ?? rows[0] ?? null;
+  const selected = accountRef ?? (phone ? null : fallback?.ref ?? null);
+  const selectedKey = selected ? refKey(selected) : null;
 
-  const changeQuery = (patch: Partial<AccountsQuery>) => {
-    setQuery((current) => ({ ...current, ...patch }));
+  const changeState = (patch: Partial<ListState>) => {
+    setState((current) => ({ ...current, ...patch }));
     if (patch.group || 'entries' in patch) setPhoneLimit(ACCOUNTS_PAGE);
   };
   const changeSearch = (value: string) => {
     setSearch(value);
-    setQuery((current) => ({ ...current, page: 1 }));
+    setState((current) => ({ ...current, page: 1 }));
     setPhoneLimit(ACCOUNTS_PAGE);
   };
-  const openPanel = (account: Pick<AccountRow, 'id' | 'type' | 'ownerName' | 'hold' | 'available'>) => {
-    setPanel({ id: account.id, type: account.type, name: nameOf(account.type, account.ownerName, shortPersonName), hold: account.hold, available: account.available });
+  const openPanel = (ref: AccountRef, account: Pick<FinanceAccount, 'hold' | 'available'>) => {
+    setPanel({ ref, name: nameOf(ref, true), hold: account.hold, available: account.available });
   };
 
   const runExport = (format: ExportFormat) => {
@@ -177,7 +175,7 @@ function AccountsBoard({ phone, section, accountParam, orderParam, canOpenOrder,
     exporter.mutate({ format, day: tashkentDate() }, {
       onSuccess: (file) => notification.success({
         title: t('fac.toast.exported'),
-        description: summaryData ? t('fac.toast.exportedAccounts', { file: file.fileName, count: summaryData.accounts }) : file.fileName,
+        description: overviewData ? t('fac.toast.exportedAccounts', { file: file.fileName, count: visibleAccounts(overviewData) }) : file.fileName,
         placement: phone ? 'top' : 'bottomRight',
         duration: 5,
       }),
@@ -253,16 +251,16 @@ function AccountsBoard({ phone, section, accountParam, orderParam, canOpenOrder,
   }
 
   const diffAccount = pickDiffAccount(latestCheck, diffs.map((row) => row.type));
+  const accountOf = (ref: AccountRef) => rows.find((row) => row.key === refKey(ref))?.account ?? null;
 
   let content;
   if (!balances) {
-    content = <OrderTrail number={orderParam} phone={phone} canOpenOrder={canOpenOrder} onFind={onOrder} onOpenAccount={(id) => onAccount(id, true)} />;
+    content = <OrderTrail number={orderParam} phone={phone} canOpenOrder={canOpenOrder} onFind={onOrder} onOpenAccount={(ref) => onAccount(ref, true)} />;
   } else {
     content = (
       <>
         <BalancesSummary
-          summary={summary}
-          check={check}
+          overview={overview}
           withdrawals={withdrawals}
           returnDays={returnDays}
           refusalFee={refusalFee}
@@ -282,21 +280,22 @@ function AccountsBoard({ phone, section, accountParam, orderParam, canOpenOrder,
           <div className={styles.split}>
             <div className={styles.splitMain}>
               <AccountsList
-                query={phone ? { ...query, page: 1, limit: phoneLimit } : query}
-                result={list}
-                search={search}
-                selectedId={selectedId}
+                state={{ ...listState, search }}
+                data={list.data}
+                status={list}
+                withdrawals={lastWithdrawals}
+                selectedKey={selectedKey}
                 phone={phone}
                 showSkeleton={showSkeleton}
                 onSearch={changeSearch}
-                onQuery={changeQuery}
-                onSelect={(row) => onAccount(row.id, phone)}
+                onState={changeState}
+                onSelect={(row) => onAccount(row.ref, phone)}
                 onMore={phone && phoneLimit < PHONE_MAX ? () => setPhoneLimit((value) => Math.min(PHONE_MAX, value + ACCOUNTS_PAGE)) : undefined}
               />
             </div>
-            {!phone && selectedId ? (
+            {!phone && selected ? (
               <div className={styles.splitSide}>
-                <AccountCard key={selectedId} accountId={selectedId} row={selectedRow} onAllEntries={openPanel} />
+                <AccountCard key={selectedKey} account={selected} onAllEntries={(account) => openPanel(selected, account)} />
               </div>
             ) : null}
           </div>
@@ -308,7 +307,7 @@ function AccountsBoard({ phone, section, accountParam, orderParam, canOpenOrder,
   return (
     <div className={styles.page} data-layout={phone ? 'phone' : 'wide'}>
       {diffAccount ? (
-        <DiffBanner diffs={diffs} label={checkLabel(latestCheck as BalanceCheck)} onOpen={() => openPanel(diffAccount)} />
+        <DiffBanner diffs={diffs} label={checkLabel(latestCheck as BalanceCheck)} onOpen={() => openPanel(diffAccount.ref, accountOf(diffAccount.ref) ?? diffAccount)} />
       ) : (
         <SverkaBanner now={now} canOpen />
       )}
@@ -320,10 +319,9 @@ function AccountsBoard({ phone, section, accountParam, orderParam, canOpenOrder,
       {panel ? (
         <EntriesPanel
           open
-          accountId={panel.id}
-          accountType={panel.type}
+          account={panel.ref}
           title={t('fac.entries.title', { name: panel.name })}
-          subtitle={t('fac.entries.sub', { type: t(`fac.typeOne.${panel.type}`), hold: money(panel.hold), available: money(panel.available) })}
+          subtitle={t('fac.entries.sub', { type: t(`fac.typeOne.${panel.ref.type}`), hold: money(panel.hold), available: money(panel.available) })}
           onClose={() => setPanel(null)}
         />
       ) : null}
@@ -331,7 +329,7 @@ function AccountsBoard({ phone, section, accountParam, orderParam, canOpenOrder,
         <Dialog
           open
           title={t('fac.actions.title')}
-          description={summaryData ? t('fac.actions.sub', { count: summaryData.accounts, time: tashkentClock(Date.parse(summaryData.asOf)) }) : undefined}
+          description={overviewData ? t('fac.actions.sub', { count: visibleAccounts(overviewData), time: tashkentClock(Date.parse(overviewData.generatedAt)) }) : undefined}
           icon={<EllipsisVertical />}
           onClose={() => setSheet(false)}
           testId="fac-actions-sheet"
@@ -352,12 +350,12 @@ function AccountsBoard({ phone, section, accountParam, orderParam, canOpenOrder,
   );
 }
 
-/** Kechki tekshiruvda farqi bor birinchi hisob (yozuvlar paneli shu hisobni ochadi). */
-function pickDiffAccount(check: BalanceCheck | null, types: readonly AccountType[]): Pick<AccountRow, 'id' | 'type' | 'ownerName' | 'hold' | 'available'> | null {
+/** Kechki tekshiruvda farqi bor birinchi hisob (yozuvlar paneli shu hisobni ochadi; ro'yxat farq kamayishi bo'yicha). */
+function pickDiffAccount(check: BalanceCheck | null, types: readonly AccountType[]): { ref: AccountRef; hold: number; available: number } | null {
   if (!check || !types.length) return null;
-  const row = check.details.accounts.find((account) => account.type === types[0] && (account.hold !== account.holdSum || account.available !== account.availableSum));
-  if (!row || row.type === 'COD_CLEARING') return null;
-  return { id: row.accountId, type: row.type, ownerName: null, hold: row.hold, available: row.available };
+  const row = check.accountDiffs.find((account) => account.type === types[0]);
+  if (!row) return null;
+  return { ref: { type: row.type, ownerId: row.ownerId }, hold: row.hold, available: row.available };
 }
 
 /**
@@ -377,29 +375,27 @@ function DiffBanner({ diffs, label, onOpen }: { diffs: Array<{ type: AccountType
 }
 
 /** Telefon (R8): tanlangan hisob — to'liq sahifa, yuqorida «orqaga: Hisoblar». */
-function PhoneAccountPage({ accountId }: { accountId: string }) {
+function PhoneAccountPage({ account }: { account: AccountRef }) {
   const { t } = useTranslation();
   const nameOf = useAccountName();
   const [panel, setPanel] = useState<PanelTarget | null>(null);
-  const [title, setTitle] = useState<string | null>(null);
-  const onLoaded = useCallback((account: AccountRow) => setTitle(nameOf(account.type, account.ownerName, shortPersonName)), [nameOf]);
+  const [loaded, setLoaded] = useState(false);
+  const onLoaded = useCallback(() => setLoaded(true), []);
   usePageBack({ path: '/finance/accounts', label: t('nav.accounts') });
-  usePageTitle(title ?? t('nav.accounts'));
+  usePageTitle(loaded ? nameOf(account, true) : t('nav.accounts'));
   return (
     <div className={styles.page} data-layout="phone">
       <AccountCard
-        accountId={accountId}
-        row={null}
+        account={account}
         onLoaded={onLoaded}
-        onAllEntries={(account) => setPanel({ id: account.id, type: account.type, name: nameOf(account.type, account.ownerName, shortPersonName), hold: account.hold, available: account.available })}
+        onAllEntries={(data) => setPanel({ ref: account, name: nameOf(account, true), hold: data.hold, available: data.available })}
       />
       {panel ? (
         <EntriesPanel
           open
-          accountId={panel.id}
-          accountType={panel.type}
+          account={panel.ref}
           title={t('fac.entries.title', { name: panel.name })}
-          subtitle={t('fac.entries.sub', { type: t(`fac.typeOne.${panel.type}`), hold: money(panel.hold), available: money(panel.available) })}
+          subtitle={t('fac.entries.sub', { type: t(`fac.typeOne.${panel.ref.type}`), hold: money(panel.hold), available: money(panel.available) })}
           onClose={() => setPanel(null)}
         />
       ) : null}

@@ -525,6 +525,7 @@ tr[data-selected='true'] .chev { color: var(--color-action); }
 .elchiCard { container-type: inline-size; }
 .elchiSplit { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .elchiSide { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.elchiSide > .stat { flex: 0 0 auto; }
 .page[data-layout='phone'] .elchiSplit, .page[data-layout='phone'] .elchiSide { gap: 12px; }
 @container (min-width: 640px) {
   .elchiSplit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 28px; align-items: start; }

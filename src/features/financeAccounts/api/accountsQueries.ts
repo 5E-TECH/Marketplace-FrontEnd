@@ -1,16 +1,15 @@
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery } from '@tanstack/react-query';
 import { getWithdrawals, PAGE_MAX } from '../../financeWithdrawals/api/withdrawalsApi';
 import type { Withdrawal, WithdrawalStatus } from '../../financeWithdrawals/model/withdrawalTypes';
-import type { AccountsQuery, ElchiParcelsQuery, EntryView } from '../model/accountTypes';
+import { refKey } from '../lib/ledgerView';
+import { ENTRY_STATES, type AccountRef, type AccountsQuery, type ElchiParcelsQuery, type EntriesQuery, type EntryState } from '../model/accountTypes';
 import {
   downloadAccountsExport,
   downloadElchiAct,
   downloadElchiExport,
   downloadEntriesExport,
   getAccountEntries,
-  getAccounts,
-  getAccountsSummary,
-  getBalanceCheck,
+  getAccountsOverview,
   getElchiAccount,
   getElchiParcels,
   getOrderTrail,
@@ -20,42 +19,63 @@ import {
 /** Kalitlar `finance-accounts` bilan boshlanadi (boshqa moliya so'rovlari bilan to'qnashmaydi). */
 export const accountKeys = {
   all: ['finance-accounts'] as const,
-  summary: ['finance-accounts', 'summary'] as const,
-  list: (query: AccountsQuery) => ['finance-accounts', 'list', query] as const,
-  entries: (id: string, view: EntryView | 'ALL', limit: number, page: number) => ['finance-accounts', 'entries', id, view, limit, page] as const,
-  check: ['finance-accounts', 'balance-check'] as const,
+  overview: (query: AccountsQuery) => ['finance-accounts', 'overview', query] as const,
+  entries: (ref: AccountRef | null, query: EntriesQuery) => ['finance-accounts', 'entries', ref ? refKey(ref) : '', query] as const,
+  entryCounts: (ref: AccountRef | null) => ['finance-accounts', 'entry-counts', ref ? refKey(ref) : ''] as const,
   trail: (number: string) => ['finance-accounts', 'trail', number] as const,
   elchi: ['finance-accounts', 'elchi'] as const,
   parcels: (query: ElchiParcelsQuery) => ['finance-accounts', 'parcels', query] as const,
   openWithdrawals: ['finance-accounts', 'open-withdrawals'] as const,
+  lastWithdrawal: (affiliateId: string) => ['finance-accounts', 'last-withdrawal', affiliateId] as const,
   returnWindow: ['finance-accounts', 'return-window'] as const,
 };
 
-/** Taklif yo'li yo'q (`MISSING`) — qayta urinilmaydi; boshqa xato — bir marta. */
+/** Kalit qismi sahifa raqamisiz (bo'sh maydonlar tashlanadi, tartib barqaror). */
+const withoutPage = (part: unknown) => (part && typeof part === 'object'
+  ? Object.entries(part as Record<string, unknown>).filter(([name, value]) => name !== 'page' && value !== undefined).sort(([a], [b]) => a.localeCompare(b))
+  : part);
+const scopeOf = (key: readonly unknown[]) => JSON.stringify(key.map(withoutPage));
+
+/**
+ * Oldingi natija faqat sahifa almashganda ko'rsatiladi (yangi sahifa kelguncha). Boshqa hisob, tab, guruh yoki qidiruvda —
+ * yuklanish holati: eski qatorlar yangi sarlavha ostida bir lahza ham chiqmasin.
+ */
+const samePageScope = <T>(previous: T | undefined, previousQuery: { queryKey: readonly unknown[] } | undefined, key: readonly unknown[]) =>
+  (previousQuery && scopeOf(previousQuery.queryKey) === scopeOf(key) ? previous : undefined);
+
+/** Xato — bir marta qayta urinish; taklif yo'li yo'q (`MISSING`) — natija, qayta urinilmaydi. */
 const retry = (count: number) => count < 1;
 /** Ma'lumot har 60 soniyada yangilanadi (xato holati ham 60 s da o'zi qayta urinadi — LoadError). */
 const live = { refetchInterval: 60_000, retry } as const;
 
-export function useAccountsSummaryQuery() {
-  return useQuery({ queryKey: accountKeys.summary, queryFn: ({ signal }) => getAccountsSummary(signal), ...live });
+/** Turlar, jami, kechki tekshiruv; `type=WHOLESALER|AFFILIATE` bilan — egalar sahifasi. */
+export function useAccountsOverviewQuery(query: AccountsQuery = {}, enabled = true) {
+  const queryKey = accountKeys.overview(query);
+  return useQuery({ queryKey, queryFn: ({ signal }) => getAccountsOverview(query, signal), enabled, placeholderData: (previous, previousQuery) => samePageScope(previous, previousQuery, queryKey), ...live });
 }
 
-export function useAccountsQuery(query: AccountsQuery, enabled = true) {
-  return useQuery({ queryKey: accountKeys.list(query), queryFn: ({ signal }) => getAccounts(query, signal), enabled, placeholderData: keepPreviousData, ...live });
-}
-
-export function useAccountEntriesQuery(id: string | null, view: EntryView | 'ALL', limit: number, page = 1) {
+export function useAccountEntriesQuery(ref: AccountRef | null, query: EntriesQuery) {
+  const queryKey = accountKeys.entries(ref, query);
   return useQuery({
-    queryKey: accountKeys.entries(id ?? '', view, limit, page),
-    queryFn: ({ signal }) => getAccountEntries(String(id), { view, page, limit }, signal),
-    enabled: Boolean(id),
-    placeholderData: keepPreviousData,
+    queryKey,
+    queryFn: ({ signal }) => getAccountEntries(ref as AccountRef, query, signal),
+    enabled: Boolean(ref),
+    placeholderData: (previous, previousQuery) => samePageScope(previous, previousQuery, queryKey),
     retry,
   });
 }
 
-export function useBalanceCheckQuery() {
-  return useQuery({ queryKey: accountKeys.check, queryFn: ({ signal }) => getBalanceCheck(signal), staleTime: 5 * 60_000, retry });
+/** Holat tablari soni: har holat bo'yicha `limit=1` so'rovning `total` i (backend sonlarni alohida bermaydi). */
+export function useEntryCountsQuery(ref: AccountRef | null) {
+  return useQuery({
+    queryKey: accountKeys.entryCounts(ref),
+    queryFn: async ({ signal }) => {
+      const totals = await Promise.all(ENTRY_STATES.map((state) => getAccountEntries(ref as AccountRef, { state, page: 1, limit: 1 }, signal).then((page) => page.total)));
+      return Object.fromEntries(ENTRY_STATES.map((state, index) => [state, totals[index]])) as Record<EntryState, number>;
+    },
+    enabled: Boolean(ref),
+    retry,
+  });
 }
 
 export function useOrderTrailQuery(number: string | null) {
@@ -67,7 +87,8 @@ export function useElchiAccountQuery() {
 }
 
 export function useElchiParcelsQuery(query: ElchiParcelsQuery, enabled = true) {
-  return useQuery({ queryKey: accountKeys.parcels(query), queryFn: ({ signal }) => getElchiParcels(query, signal), enabled, placeholderData: keepPreviousData, ...live });
+  const queryKey = accountKeys.parcels(query);
+  return useQuery({ queryKey, queryFn: ({ signal }) => getElchiParcels(query, signal), enabled, placeholderData: (previous, previousQuery) => samePageScope(previous, previousQuery, queryKey), ...live });
 }
 
 const OPEN: readonly WithdrawalStatus[] = ['REQUESTED', 'APPROVED', 'PAYING'];
@@ -98,6 +119,22 @@ export function useOpenWithdrawalsQuery() {
   });
 }
 
+/**
+ * Sotuvchining oxirgi pul yechish so'rovi (FE-20 `GET /admin/finance/withdrawals?affiliateId=`): «Pul yechish» ustuni
+ * va karta (`cardMask`). Hisob qatori bu ma'lumotni bermaydi — sahifadagi sotuvchilar uchun bittadan so'rov.
+ */
+export function useLastWithdrawals(affiliateIds: readonly string[]) {
+  return useQueries({
+    queries: affiliateIds.map((affiliateId) => ({
+      queryKey: accountKeys.lastWithdrawal(affiliateId),
+      queryFn: async ({ signal }: { signal: AbortSignal }) => (await getWithdrawals({ affiliateId, page: 1, limit: 1 }, signal)).items[0] ?? null,
+      staleTime: 60_000,
+      retry,
+    })),
+    combine: (results) => new Map(affiliateIds.map((id, index) => [id, results[index]?.data])),
+  });
+}
+
 /** Qaytarish muddati kamdan-kam o'zgaradi. */
 export function useReturnWindowQuery() {
   return useQuery({ queryKey: accountKeys.returnWindow, queryFn: ({ signal }) => getReturnWindowDays(signal), staleTime: 30 * 60_000, retry: false });
@@ -108,7 +145,7 @@ export function useAccountsExportMutation() {
 }
 
 export function useEntriesExportMutation() {
-  return useMutation({ mutationFn: ({ id, day }: { id: string; day: string }) => downloadEntriesExport(id, day) });
+  return useMutation({ mutationFn: ({ ref, day }: { ref: AccountRef; day: string }) => downloadEntriesExport(ref, day) });
 }
 
 export function useElchiExportMutation() {

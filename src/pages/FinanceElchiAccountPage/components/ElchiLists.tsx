@@ -1,18 +1,16 @@
-import { useQueries, type UseQueryResult } from '@tanstack/react-query';
 import { CalendarDays, ChevronDown, ChevronRight, FileText, Info, Search } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useElchiParcelsQuery } from '../../../features/financeAccounts/api/accountsQueries';
 import { money, moneyOrDash, signedMoney } from '../../../features/financeAccounts/lib/ledgerView';
-import { parcelFromAwaiting, parcelsPage } from '../../../features/financeAccounts/lib/elchiView';
-import type { ElchiParcel, ElchiParcelsPage, ElchiParcelsQuery, ParcelTab } from '../../../features/financeAccounts/model/accountTypes';
-import { NotServed, Pairs, SkeletonRows } from '../../../features/financeAccounts/ui/parts';
-import { isMissing, accountStyles as styles } from '../../../features/financeAccounts/ui/helpers';
-import { getAwaitingItems } from '../../../features/financeReconciliation/api/reconciliationApi';
+import type { AgeBucketKey, ElchiAwaiting, ElchiParcel, ElchiParcelsQuery } from '../../../features/financeAccounts/model/accountTypes';
+import { Pairs, SkeletonRows } from '../../../features/financeAccounts/ui/parts';
+import { accountStyles as styles } from '../../../features/financeAccounts/ui/helpers';
 import { dayChip, fullDay, shortDay, weekday } from '../../../features/financeReconciliation/lib/reconView';
-import type { AwaitingDay, DayEntry, RemittanceItemPage } from '../../../features/financeReconciliation/model/reconciliationTypes';
+import type { DayEntry } from '../../../features/financeReconciliation/model/reconciliationTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import type { TranslationKey } from '../../../shared/i18n/translations';
+import { leadNumber } from '../../../shared/lib/leadNumber';
 import { useDebouncedValue } from '../../../shared/lib/useDebouncedValue';
 import { tashkentClock, tashkentDate } from '../../../shared/lib/tashkentTime';
 import { Badge, type BadgeTone } from '../../../shared/ui/Badge/Badge';
@@ -21,66 +19,58 @@ import { Pager } from '../../../shared/ui/Pager/Pager';
 import { TONE_ICON } from '../../../shared/ui/StatusBadge/statusConfig';
 
 const PAGE = 10;
-const TABS: readonly ParcelTab[] = ['ALL', 'DELIVERED', 'REFUSED', 'LATE'];
+/** Backend sahifa chegarasi: tabdagi posilkalar shundan oshmasa — bitta so'rovda hammasi (mahsulot va kun filtri ekranda). */
+const FULL = 100;
+type ParcelTab = 'ALL' | AgeBucketKey;
+const TABS: readonly ParcelTab[] = ['ALL', 'D0_2', 'D3_7', 'D8_PLUS'];
 
 /** «13.01, 10:12» */
 const moment = (iso: string) => `${shortDay(tashkentDate(Date.parse(iso)))}, ${tashkentClock(Date.parse(iso))}`;
 
 interface ParcelsProps {
-  today: string;
-  awaiting: readonly AwaitingDay[];
-  finishedDays: readonly string[];
+  awaiting: ElchiAwaiting | null;
   phone: boolean;
   /** Pilot boshi: Elchi'da pul yo'q (holatlar «Bo‘sh»). */
   empty: boolean;
 }
 
 /**
- * Elchi'dagi posilkalar (yetkazilgan, puli o'tkazilmagan, rad etilganlari bilan): tablar, buyurtma/trek qidiruvi,
- * mahsulot va yakunlangan kun filtri, eskisi tepada; telefonda kartalar va «Yana 10 ta posilka». Taklif ro'yxati yo'q
- * bo'lsa — haqiqiy FE-19 kutilayotgan posilkalaridan (bugun yakunlanganlari kirmaydi, izohda aytiladi).
+ * Elchi'dan puli kelmagan posilkalar (backend `elchi-account/parcels`, eskisi tepada): yosh guruhi tablari (3 kundan
+ * oshgani — kechikkan), buyurtma/trek aniq qidiruvi; mahsulot va yakunlangan kun filtri — tabdagi posilkalar bitta
+ * sahifaga sig'sa (≤ 100) ekranda, aks holda o'chiq (server bu filtrlarni bermaydi). Telefonda kartalar va «Yana 10 ta».
  */
-export function ParcelsCard({ today, awaiting, finishedDays, phone, empty }: ParcelsProps) {
+export function ParcelsCard({ awaiting, phone, empty }: ParcelsProps) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<ParcelTab>('ALL');
   const [search, setSearch] = useState('');
-  const [productId, setProductId] = useState('');
+  const [product, setProduct] = useState('');
   const [finishedOn, setFinishedOn] = useState('');
   const [page, setPage] = useState(1);
   const [phoneLimit, setPhoneLimit] = useState(PAGE);
   const debounced = useDebouncedValue(search.trim(), 300);
+  const countOf = (value: ParcelTab) => (value === 'ALL' ? awaiting?.count ?? null : awaiting?.buckets.find((row) => row.bucket === value)?.count ?? null);
+  const tabCount = countOf(tab);
+  const complete = tabCount !== null && tabCount <= FULL;
+  const size = phone ? phoneLimit : PAGE;
   const query: ElchiParcelsQuery = {
-    tab,
+    bucket: tab === 'ALL' ? undefined : tab,
     search: debounced || undefined,
-    productId: productId || undefined,
-    finishedOn: finishedOn || undefined,
-    page: phone ? 1 : page,
-    limit: phone ? phoneLimit : PAGE,
+    page: complete ? 1 : phone ? 1 : page,
+    limit: complete ? FULL : size,
   };
-  const served = useElchiParcelsQuery(query);
-  const missing = isMissing(served.data);
-  // `combine` barqaror (today bo'yicha) — natija faqat ma'lumot o'zgarganda yangi bo'ladi.
-  const combine = useCallback((results: Array<UseQueryResult<RemittanceItemPage>>) => ({
-    rows: results.flatMap((result) => result.data?.items ?? []).map((item) => parcelFromAwaiting(item, today)).filter((row): row is ElchiParcel => row !== null),
-    ready: results.every((result) => result.isSuccess),
-    failed: results.find((result) => result.isError) ?? null,
-  }), [today]);
-  const real = useQueries({
-    queries: (missing ? awaiting : []).map((day) => ({
-      queryKey: ['finance-accounts', 'awaiting-items', day.day] as const,
-      queryFn: ({ signal }: { signal: AbortSignal }) => getAwaitingItems({ day: day.day, page: 1, limit: 100 }, signal),
-      staleTime: 60_000,
-    })),
-    combine,
-  });
-  const derived = missing && awaiting.length > 0 && real.ready;
-  const data: ElchiParcelsPage | null = served.data && !isMissing(served.data) ? served.data : derived ? parcelsPage(real.rows, query) : null;
+  const served = useElchiParcelsQuery(query, awaiting !== null);
+  const all = served.data?.items ?? null;
+  const filtered = all && complete ? all.filter((row) => (!product || row.productName === product) && (!finishedOn || row.finishedOn === finishedOn)) : all;
+  const total = complete ? filtered?.length ?? 0 : served.data?.total ?? 0;
+  const items = filtered ? (complete ? filtered.slice(phone ? 0 : (page - 1) * PAGE, phone ? phoneLimit : page * PAGE) : filtered) : null;
+  const products = complete && all ? [...new Set(all.map((row) => row.productName).filter((name): name is string => Boolean(name)))].sort() : [];
+  const days = complete && all ? [...new Set(all.map((row) => row.finishedOn))].sort().reverse() : [];
 
   const reset = () => { setPage(1); setPhoneLimit(PAGE); };
   const pick = (next: ParcelTab) => { setTab(next); reset(); };
 
   let body;
-  if (empty && !data?.counts.ALL) {
+  if (empty && !awaiting?.count) {
     body = (
       <div className={styles.empty} data-testid="fac-elchi-parcels-empty">
         <h3>{t('fac.elchi.parcels.emptyTitle')}</h3>
@@ -89,32 +79,26 @@ export function ParcelsCard({ today, awaiting, finishedDays, phone, empty }: Par
     );
   } else if (served.isError && !served.data) {
     body = <LoadError variant="row" title={t('fac.error.title')} error={served.error} onRetry={() => void served.refetch()} />;
-  } else if (missing && real.failed) {
-    body = <LoadError variant="row" title={t('fac.error.title')} error={real.failed.error} onRetry={() => void real.failed?.refetch()} />;
-  } else if (missing && !awaiting.length) {
-    body = <NotServed text={t('fac.notServed.parcels')} testId="fac-elchi-parcels-missing" />;
-  } else if (!data) {
+  } else if (!items) {
     body = <SkeletonRows rows={5} label={t('fac.loading.parcels')} />;
-  } else if (!data.items.length) {
+  } else if (!items.length) {
     body = <p className={styles.note} role="status">{t('fac.elchi.parcels.none')}</p>;
   } else if (phone) {
     body = (
       <ul className={styles.mobileList} data-testid="fac-elchi-parcels">
-        {data.items.map((row) => (
+        {items.map((row) => (
           <li key={row.orderId} data-testid="fac-elchi-parcel">
-            <Link className={styles.mobileItem} data-tone={row.state === 'LATE' ? 'danger' : undefined} to={trailLink(row.orderNumber)}>
+            <Link className={styles.mobileItem} data-tone={row.lateDays !== null ? 'danger' : undefined} to={trailLink(row)}>
               <span className={styles.mobileItemHead}>
-                <strong>{row.orderNumber}</strong>
+                <strong>{numberOf(row)}</strong>
                 <span><ParcelState row={row} /><ChevronRight aria-hidden className={styles.mobileChevron} /></span>
               </span>
               <span className={styles.mobileMeta}>{parcelSub(row, t)}</span>
               <span className={styles.mobileMeta}>{t('fac.elchi.parcels.finished', { at: moment(row.finishedAt), days: t('fac.elchi.days', { count: row.ageDays }) })}</span>
               <Pairs columns={3} items={[
-                { label: t('fac.elchi.col.collected'), value: moneyOrDash(row.collected) },
-                row.kind === 'REFUSED'
-                  ? { label: t('fac.elchi.col.refusal'), value: money(row.refusalFee) }
-                  : { label: t('fac.elchi.col.feeOnly'), value: moneyOrDash(row.elchiFee) },
-                { label: t('fac.elchi.col.expected'), value: signedMoney(row.expected).replace(/^\+/, ''), sub: row.paid ? t('fac.elchi.parcels.paid', { amount: money(row.paid) }) : null },
+                { label: t('fac.elchi.col.collected'), value: moneyOrDash(row.systemCollected) },
+                { label: t('fac.elchi.col.feeOnly'), value: moneyOrDash(row.systemElchiFee) },
+                { label: t('fac.elchi.col.expected'), value: money(row.remaining), sub: row.paidAmount ? t('fac.elchi.parcels.paidOf', { paid: money(row.paidAmount), expected: money(row.expectedAmount) }) : null },
               ]} />
             </Link>
           </li>
@@ -137,21 +121,21 @@ export function ParcelsCard({ today, awaiting, finishedDays, phone, empty }: Par
             </tr>
           </thead>
           <tbody>
-            {data.items.map((row) => (
-              <tr key={row.orderId} data-tone={row.state === 'LATE' ? 'danger' : undefined} data-testid="fac-elchi-parcel">
+            {items.map((row) => (
+              <tr key={row.orderId} data-tone={row.lateDays !== null ? 'danger' : undefined} data-testid="fac-elchi-parcel">
                 <td>
                   <span className={styles.cellStack}>
-                    <Link className={styles.orderLink} to={trailLink(row.orderNumber)}>{row.orderNumber}</Link>
+                    <Link className={styles.orderLink} to={trailLink(row)}>{numberOf(row)}</Link>
                     <span className={styles.cellSub}>{parcelSub(row, t)}</span>
                   </span>
                 </td>
                 <td><span className={styles.cellStack}><span className={styles.cellMain}>{moment(row.finishedAt)}</span><span className={styles.cellSub}>{t('fac.elchi.days', { count: row.ageDays })}</span></span></td>
-                <td data-align="right" className={styles.wideCol}>{moneyOrDash(row.collected)}</td>
-                <td data-align="right">{row.kind === 'REFUSED' ? t('fac.elchi.age.refusal', { amount: money(row.refusalFee) }) : moneyOrDash(row.elchiFee)}</td>
+                <td data-align="right" className={styles.wideCol}>{moneyOrDash(row.systemCollected)}</td>
+                <td data-align="right">{moneyOrDash(row.systemElchiFee)}</td>
                 <td data-align="right" data-strong>
                   <span className={styles.cellStack} data-align="right">
-                    <span>{signedMoney(row.expected).replace(/^\+/, '')}</span>
-                    {row.paid ? <span className={styles.cellSub}>{t('fac.elchi.parcels.paid', { amount: money(row.paid) })}</span> : null}
+                    <span>{money(row.remaining)}</span>
+                    {row.paidAmount ? <span className={styles.cellSub}>{t('fac.elchi.parcels.paidOf', { paid: money(row.paidAmount), expected: money(row.expectedAmount) })}</span> : null}
                   </span>
                 </td>
                 <td><ParcelState row={row} /></td>
@@ -163,7 +147,7 @@ export function ParcelsCard({ today, awaiting, finishedDays, phone, empty }: Par
     );
   }
 
-  const productOptions = data?.products ?? [];
+  const filtersOff = !complete;
   return (
     <section className={styles.card} aria-labelledby="fac-parcels-h" data-testid="fac-elchi-parcels-card">
       <div className={styles.cardHead}>
@@ -172,13 +156,13 @@ export function ParcelsCard({ today, awaiting, finishedDays, phone, empty }: Par
           <span>{phone ? t('fac.elchi.parcels.subPhone') : t('fac.elchi.parcels.sub')}</span>
         </div>
       </div>
-      {empty && !data?.counts.ALL ? null : (
+      {empty && !awaiting?.count ? null : (
         <>
           <div className={styles.tabs} role="tablist" aria-label={t('fac.elchi.parcels.tabs')}>
             {TABS.map((value) => (
-              <button key={value} type="button" role="tab" aria-selected={tab === value} className={styles.pill} onClick={() => pick(value)}>
+              <button key={value} type="button" role="tab" aria-selected={tab === value} className={styles.pill} onClick={() => pick(value)} data-testid={`fac-elchi-tab-${value}`}>
                 {t(`fac.elchi.tab.${value}`)}
-                {data ? <span className={styles.count}>{data.counts[value]}</span> : null}
+                {countOf(value) !== null ? <span className={styles.count}>{countOf(value)}</span> : null}
               </button>
             ))}
           </div>
@@ -186,23 +170,23 @@ export function ParcelsCard({ today, awaiting, finishedDays, phone, empty }: Par
             <label className={styles.search} style={{ flex: '1 1 220px', maxWidth: phone ? undefined : 280 }}>
               <Search aria-hidden />
               <span className={styles.visuallyHidden}>{t('fac.elchi.parcels.searchLabel')}</span>
-              <input type="search" value={search} maxLength={64} placeholder={t('fac.elchi.parcels.search')} onChange={(event) => { setSearch(event.target.value); reset(); }} />
+              <input type="search" value={search} maxLength={64} placeholder={t('fac.elchi.parcels.search')} onChange={(event) => { setSearch(event.target.value); reset(); }} data-testid="fac-elchi-search" />
             </label>
             <div className={styles.selectRow}>
-            <label className={styles.select}>
+            <label className={styles.select} title={filtersOff ? t('fac.elchi.parcels.filtersOff') : undefined}>
               <span>{t('fac.elchi.parcels.product')}</span>
-              <select value={productId} style={fitWidth(productOptions.find((product) => product.id === productId)?.name ?? t('fac.elchi.parcels.allProducts'))} onChange={(event) => { setProductId(event.target.value); reset(); }}>
+              <select value={product} disabled={filtersOff} style={fitWidth(product || t('fac.elchi.parcels.allProducts'))} onChange={(event) => { setProduct(event.target.value); reset(); }} data-testid="fac-elchi-product">
                 <option value="">{t('fac.elchi.parcels.allProducts')}</option>
-                {productOptions.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+                {products.map((name) => <option key={name} value={name}>{name}</option>)}
               </select>
               <ChevronDown aria-hidden className={styles.selectChevron} />
             </label>
-            <label className={styles.select}>
+            <label className={styles.select} title={filtersOff ? t('fac.elchi.parcels.filtersOff') : undefined}>
               <CalendarDays aria-hidden />
               <span>{t('fac.elchi.parcels.finishedOn')}</span>
-              <select value={finishedOn} style={fitWidth(finishedOn ? fullDay(finishedOn) : t('fac.elchi.parcels.allDays'))} onChange={(event) => { setFinishedOn(event.target.value); reset(); }}>
+              <select value={finishedOn} disabled={filtersOff} style={fitWidth(finishedOn ? fullDay(finishedOn) : t('fac.elchi.parcels.allDays'))} onChange={(event) => { setFinishedOn(event.target.value); reset(); }} data-testid="fac-elchi-day">
                 <option value="">{t('fac.elchi.parcels.allDays')}</option>
-                {finishedDays.map((day) => <option key={day} value={day}>{fullDay(day)}</option>)}
+                {days.map((day) => <option key={day} value={day}>{fullDay(day)}</option>)}
               </select>
               <ChevronDown aria-hidden className={styles.selectChevron} />
             </label>
@@ -211,20 +195,20 @@ export function ParcelsCard({ today, awaiting, finishedDays, phone, empty }: Par
         </>
       )}
       {body}
-      {data && data.total > 0 && phone && data.total > data.items.length ? (
+      {items && total > 0 && phone && total > items.length ? (
         <div className={styles.more}>
-          <button type="button" className={styles.button} disabled={served.isFetching || phoneLimit >= 100} onClick={() => setPhoneLimit((value) => Math.min(100, value + PAGE))} data-testid="fac-elchi-more">
+          <button type="button" className={styles.button} disabled={served.isFetching || phoneLimit >= FULL} onClick={() => setPhoneLimit((value) => Math.min(FULL, value + PAGE))} data-testid="fac-elchi-more">
             <ChevronDown aria-hidden />
-            {t('fac.elchi.parcels.more', { count: Math.min(PAGE, data.total - data.items.length) })}
+            {t('fac.elchi.parcels.more', { count: Math.min(PAGE, total - items.length) })}
           </button>
-          <p className={styles.note}>{t('fac.elchi.parcels.shown', { shown: data.items.length, total: data.total })}</p>
+          <p className={styles.note}>{t('fac.elchi.parcels.shown', { shown: items.length, total })}</p>
         </div>
       ) : null}
-      {data && !phone && data.total > 0 ? (
-        <Pager page={page} pageSize={PAGE} total={data.total} onPage={setPage} totalLabel={t('fac.elchi.parcels.range', { total: data.total })} />
+      {items && !phone && total > 0 ? (
+        <Pager page={page} pageSize={PAGE} total={total} onPage={setPage} totalLabel={t('fac.elchi.parcels.range', { total })} />
       ) : null}
-      {derived ? <p className={styles.noteIcon} data-testid="fac-elchi-parcels-derived"><Info aria-hidden /><span>{t('fac.elchi.parcels.derived')}</span></p> : null}
-      {empty && !data?.counts.ALL ? null : <p className={styles.noteIcon}><Info aria-hidden /><span>{t('fac.elchi.parcels.note')}</span></p>}
+      {filtersOff && awaiting?.count ? <p className={styles.noteIcon} data-testid="fac-elchi-filters-off"><Info aria-hidden /><span>{t('fac.elchi.parcels.filtersOff')}</span></p> : null}
+      {empty && !awaiting?.count ? null : <p className={styles.noteIcon}><Info aria-hidden /><span>{t('fac.elchi.parcels.note')}</span></p>}
     </section>
   );
 }
@@ -232,21 +216,21 @@ export function ParcelsCard({ today, awaiting, finishedDays, phone, empty }: Par
 /** Tanlangan qiymat kengligi (dizayn: «Mahsulot: Barchasi ˅» — eng uzun variantga cho'zilmaydi). */
 const fitWidth = (label: string) => ({ width: `calc(${label.length}ch + 4px)` });
 
-const trailLink = (number: string) => `/finance/accounts?bolim=izi&buyurtma=${encodeURIComponent(number)}`;
+const numberOf = (row: ElchiParcel) => row.orderNumber ?? leadNumber(row.orderId);
+const trailLink = (row: ElchiParcel) => `/finance/accounts?bolim=izi&buyurtma=${encodeURIComponent(numberOf(row))}`;
 
 type Translate = ReturnType<typeof useTranslation>['t'];
 
 function parcelSub(row: ElchiParcel, t: Translate): string {
   const parts = [row.productName ?? t('fac.elchi.parcels.noProduct')];
-  if (row.kind === 'REFUSED') parts.push(t('fac.elchi.parcels.refused'));
-  else if (row.deliveryPoint) parts.push(t(row.deliveryPoint === 'DOOR' ? 'fac.trail.point.door' : 'fac.trail.point.center'));
-  if (row.state === 'LATE' && row.paid == null && row.kind === 'DELIVERED') parts.push(t('fac.elchi.parcels.notIncluded'));
+  if (row.deliveryMode) parts.push(t(row.deliveryMode === 'DOOR' ? 'fac.trail.point.door' : 'fac.trail.point.center'));
+  if (row.state === 'NOT_REPORTED') parts.push(t('fac.elchi.parcels.notIncluded'));
   return parts.join(' · ');
 }
 
 function ParcelState({ row }: { row: ElchiParcel }) {
   const { t } = useTranslation();
-  if (row.state === 'LATE') return <Badge tone="danger" icon={TONE_ICON.danger}>{t('fac.elchi.parcels.late', { days: t('fac.elchi.days', { count: row.ageDays }) })}</Badge>;
+  if (row.lateDays !== null) return <Badge tone="danger" icon={TONE_ICON.danger}>{t('fac.elchi.parcels.late', { days: t('fac.elchi.days', { count: row.lateDays }) })}</Badge>;
   if (row.state === 'PARTIAL') return <Badge tone="warning" icon={TONE_ICON.warning}>{t('frc.state.PARTIAL')}</Badge>;
   return <Badge tone="warning" icon={TONE_ICON.warning}>{t('frc.state.PENDING')}</Badge>;
 }

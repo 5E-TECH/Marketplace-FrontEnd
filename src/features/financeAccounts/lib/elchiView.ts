@@ -1,8 +1,7 @@
-import { itemExpected } from '../../financeReconciliation/lib/reconView';
 import type { AwaitingDay, RemittanceDay, RemittanceItem } from '../../financeReconciliation/model/reconciliationTypes';
 import { leadNumber } from '../../../shared/lib/leadNumber';
 import { addDays, tashkentDate } from '../../../shared/lib/tashkentTime';
-import type { ElchiAccount, ElchiParcel, ElchiParcelsPage, ElchiParcelsQuery, ParcelTab } from '../model/accountTypes';
+import type { ElchiBalance, ElchiParcel } from '../model/accountTypes';
 
 /** Yakunlanganidan beri Toshkent kalendar kuni (0 — bugun). */
 export function ageDays(finishedAt: string, today: string): number {
@@ -11,84 +10,16 @@ export function ageDays(finishedAt: string, today: string): number {
 }
 
 /**
- * Haqiqiy FE-19 `…/reconciliation/awaiting/items` qatori → Elchi'dagi posilka. Tizim hisobi (`system*`) — Elchi
- * xabari hali yo'q. Kechikkan (`lateDays`) — «Kechikkan», aks holda «Kutilmoqda».
+ * ELCHI hisobi qatorlari (backend `balance.lines`, ushlab turilgan): yashirin yetkazish va rad to'lovlari — buyurtmalar
+ * soni va summasi; «har buyurtmaga» — yashirin yetkazish summasi / buyurtmalar (bir xil bo'lsa).
  */
-export function parcelFromAwaiting(item: RemittanceItem, today: string): ElchiParcel | null {
-  if (!item.finishedAt) return null;
-  const refusalFee = item.systemRefusalFee ?? item.refusalFee ?? 0;
-  const kind: ElchiParcel['kind'] = item.kind ?? (refusalFee > 0 ? 'REFUSED' : 'DELIVERED');
-  // Backend: rad etilgan qatorda `expectedAmount` — ushlanadigan rad to'lovi (musbat); kutiladi = −shu (FE-19 itemExpected).
-  const served = itemExpected({ ...item, kind });
-  // Fakt hali yo'q (`null`) — «—» bo'lib qoladi, «0» emas (FE-19 QA: kutilayotgan kunda fakt yo'q).
-  const collected = kind === 'REFUSED' ? 0 : item.systemCollected ?? item.collectedFromCustomer ?? null;
-  const elchiFee = kind === 'REFUSED' ? 0 : item.systemElchiFee ?? item.elchiFee ?? null;
-  return {
-    orderId: item.orderId,
-    orderNumber: item.orderNumber ?? leadNumber(item.orderId),
-    productName: item.productName ?? null,
-    deliveryPoint: item.deliveryMode ?? null,
-    kind,
-    finishedAt: item.finishedAt,
-    ageDays: ageDays(item.finishedAt, today),
-    collected,
-    elchiFee,
-    refusalFee: kind === 'REFUSED' ? refusalFee : 0,
-    expected: served ?? (collected ?? 0) - (elchiFee ?? 0) - (kind === 'REFUSED' ? refusalFee : 0),
-    paid: null,
-    state: item.lateDays ? 'LATE' : 'PENDING',
-  };
-}
-
-const matchesTab = (row: ElchiParcel, tab: ParcelTab) => tab === 'ALL' || (tab === 'LATE' ? row.state === 'LATE' : row.kind === tab);
-
-/**
- * Taklif ro'yxati yo'q bo'lsa — haqiqiy kutilayotgan posilkalardan sahifa: tab, mahsulot (nomi bo'yicha), yakunlangan
- * kun va buyurtma/trek qidiruvi; eskisi tepada (Elchi o'tkazmani shu tartibda taqsimlaydi).
- */
-export function parcelsPage(rows: readonly ElchiParcel[], query: ElchiParcelsQuery): ElchiParcelsPage {
-  const search = (query.search ?? '').trim().toUpperCase();
-  const base = rows
-    .filter((row) => !query.productId || row.productName === query.productId)
-    .filter((row) => !query.finishedOn || tashkentDate(Date.parse(row.finishedAt)) === query.finishedOn)
-    .filter((row) => !search || row.orderNumber.toUpperCase().includes(search) || row.orderId.toUpperCase() === search)
-    .sort((a, b) => a.finishedAt.localeCompare(b.finishedAt));
-  const list = base.filter((row) => matchesTab(row, query.tab));
-  const start = (query.page - 1) * query.limit;
-  const names = [...new Set(rows.map((row) => row.productName).filter((name): name is string => Boolean(name)))].sort();
-  return {
-    items: list.slice(start, start + query.limit),
-    total: list.length,
-    page: query.page,
-    limit: query.limit,
-    totalPages: Math.max(1, Math.ceil(list.length / query.limit)),
-    counts: {
-      ALL: base.length,
-      DELIVERED: base.filter((row) => matchesTab(row, 'DELIVERED')).length,
-      REFUSED: base.filter((row) => matchesTab(row, 'REFUSED')).length,
-      LATE: base.filter((row) => matchesTab(row, 'LATE')).length,
-    },
-    products: names.map((name) => ({ id: name, name })),
-  };
-}
-
-/**
- * «Elchi’da turgan pul» haqiqiy ma'lumotdan: kutilayotgan kunlar (FE-19 `awaiting`) va ochiq qisman o'tkazma qoldig'i
- * (`partialRemaining`). Bugun yakunlanganlar backend javobida yo'q (`day ≤ bugun`) — `todayMissing`.
- */
-export function derivedAtElchi(awaiting: readonly AwaitingDay[], days: readonly RemittanceDay[]): ElchiAccount['atElchi'] & { partial: number } {
-  const sum = (key: 'orders' | 'delivered' | 'refused' | 'refusalFee' | 'expectedTotal') => awaiting.reduce((total, day) => total + day[key], 0);
-  const partial = days.reduce((total, day) => total + (day.partialRemaining ?? 0), 0);
-  return {
-    amount: sum('expectedTotal') + partial,
-    parcels: sum('orders'),
-    delivered: sum('delivered'),
-    refused: sum('refused'),
-    collected: awaiting.reduce((total, day) => total + (day.collected ?? 0), 0),
-    elchiFee: awaiting.reduce((total, day) => total + (day.elchiFee ?? 0), 0),
-    refusalFee: sum('refusalFee'),
-    partial,
-  };
+export function elchiAccountLines(balance: ElchiBalance): { hidden: { orders: number; amount: number }; refusal: { orders: number; amount: number }; perOrder: number | null } {
+  const held = (kind: string) => balance.lines.filter((line) => line.lineKind === kind && line.state === 'HOLD')
+    .reduce((total, line) => ({ orders: total.orders + line.orders, amount: total.amount + line.amount }), { orders: 0, amount: 0 });
+  const hidden = held('HIDDEN_DELIVERY');
+  const refusal = held('REFUSAL_FEE');
+  const perOrder = hidden.orders && hidden.amount % hidden.orders === 0 ? hidden.amount / hidden.orders : null;
+  return { hidden, refusal, perOrder };
 }
 
 /** Oxirgi kelgan o'tkazma (vaqti bor kun), yangisi birinchi. */
@@ -141,5 +72,5 @@ export function lateFromItem(item: RemittanceItem): LateParcel {
 }
 
 export function lateFromParcel(parcel: ElchiParcel): LateParcel {
-  return { orderNumber: parcel.orderNumber, remaining: parcel.expected - (parcel.paid ?? 0), partial: (parcel.paid ?? 0) > 0, days: parcel.ageDays };
+  return { orderNumber: parcel.orderNumber ?? leadNumber(parcel.orderId), remaining: parcel.remaining, partial: parcel.paidAmount > 0, days: parcel.lateDays ?? parcel.ageDays };
 }
