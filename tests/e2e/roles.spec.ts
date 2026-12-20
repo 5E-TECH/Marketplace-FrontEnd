@@ -23,7 +23,7 @@ const ADMIN_MENU = [
 
 const roleCases = [
   { role: 'AFFILIATE', home: '/affiliate', title: 'Bosh sahifa', menu: ['Bosh sahifa', 'Offerlar', 'Mening sahifalarim', 'Statistika', 'Lidlar', 'Balans', 'Postback va API', 'Sifat va choralar', 'Profil'] },
-  // Optovik kabineti (FE-23): 8 band; «To‘lovlar va aktlar» — FE-24; «Buyurtmalar», «Qaytganlar va brak» — keyingi kartalarda.
+  // Optovik kabineti (FE-23): 8 band; «To‘lovlar va aktlar» — FE-24; «Buyurtmalar», «Qaytganlar va brak» — FE-41.
   { role: 'WHOLESALER', home: '/wholesaler', title: 'Bosh sahifa', menu: ['Bosh sahifa', 'Mahsulotlar', 'Postavkalar', 'Qoldiq', 'Buyurtmalar', 'Qaytganlar va brak', 'To‘lovlar va aktlar', 'Profil'] },
   { role: 'OPERATOR_LEAD', home: '/operator', title: 'Ish joyi', menu: ['Ish joyi', 'Rejalashtirilgan qo‘ng‘iroqlar', 'Mening qo‘ng‘iroqlarim', 'Mening buyurtmalarim', 'Statistikam'] },
   // FE-32: «Ish joyi» — nazoratchi ham operator ish joyida lid oladi (14-qaror «ha»).
