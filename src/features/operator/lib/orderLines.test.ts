@@ -8,7 +8,7 @@ const card = (items: LeadItem[]): LeadCard => ({
   id: 'L-1292', status: 'BOOKED', source: 'SITE', customerName: 'Laylo', phoneMasked: '+998 ** *** 11 22',
   product: { id: '501', name: 'Simsiz quloqchinlar', salePrice: 262_000 }, quantity: 1, items, confirmMode: 'CALL', address: null,
   price: { unitPrice: 262_000, quantity: 1, subtotal: 262_000, whereDeliver: 'CENTER', deliveryFee: 30_000, totalAmount: 292_000 },
-  rejectReason: null, callScript: null, stockShortage: false, blacklistRejections: null, attemptsCount: 0, bookedUntil: null,
+  rejectReason: null, callScript: null, callScriptLanguage: null, operatorLanguage: 'uz', stockShortage: false, blacklistRejections: null, attemptsCount: 0, bookedUntil: null,
   nextAttemptAt: null, orderId: null, attempts: [], history: [], previousLeads: [], createdAt: '2027-01-14T09:45:00.000Z',
 });
 
