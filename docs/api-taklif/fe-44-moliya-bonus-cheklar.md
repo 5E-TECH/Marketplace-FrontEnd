@@ -1,18 +1,25 @@
 # FE-44: moliya — operator bonuslari va fiskal cheklar — API taklifi
 
-**Holat:** backend be908a7 da bu sahifalar uchun endpoint **yo‘q**. Bor narsalar:
+**Holat (backend dev b0e9ab7, 2026-12-20):**
 
-- `GET /admin/operator-bonus` — upsell bonusi stavkasi (sozlama), faqat ADMIN/SUPERADMIN (FINANCE → 403);
-- `GET /operator/stats?from&to` — operatorning **o‘z** statistikasi (`upsellBonus`, `upsellBonusCount`,
-  `upsellBonusCancelled`), boshqa operatorni ko‘rib bo‘lmaydi;
-- `lead.operator_bonus` jadvali (`operator-bonus.service.ts`) — bonus yozish va bekor qilish;
-- chekni Elchi kuryeri chiqaradi (EQ-09); `elchi-integration` `fiscalProblem()` (parcel.service.ts:110) chek maydonlari
-  yetmasa posilkani chek maydonlarisiz yuboradi, lekin natija (chek raqami, summa, holat) saqlanmaydi.
+- **Bor (BE-51, `admin-operator-bonus-report.controller.ts`)** — frontend ulangan, taklifdan chiqarildi:
+  - `GET /admin/finance/operator-bonuses?month=YYYY-MM` — oylik hisobot (`OperatorBonusReportDto`);
+  - `GET /admin/finance/operator-bonuses/csv?month=YYYY-MM` — xuddi shu hisobot CSV da (UTF-8 BOM, «;», oxirida «Jami»),
+    yuklab olish auditga yoziladi (`finance.operator-bonus.export`), audit yozilmasa — 503.
+  - Rollar: FINANCE, SUPERADMIN; boshqasi — 403 «Bu amal uchun ruxsat yetarli emas». Query da faqat `month`
+    (gateway `forbidNonWhitelisted` — boshqa parametr 400 «property … should not exist»); `month` YYYY-MM emas — 400
+    `["month: YYYY-MM kerak"]`. Kelajak oy — 200 (bo‘sh), `to` — har doim oyning oxirgi kuni.
+- **Yo‘q** (taklif, quyida): bonuslar ro‘yxati (§2), vedomost PDF (§3), fiskal cheklar (§4–§6), hisobot qatoriga tasdiq
+  va rad sonlari (§1a).
+- `GET /admin/operator-bonus` (sozlama) FINANCE ga hali 403 — lekin endi kerak emas: hisobotda `saleBonusSetting` va
+  `upsellBonusSetting` bor (§7 yopildi).
+- Chekni Elchi kuryeri chiqaradi (EQ-09); `elchi-integration` `fiscalProblem()` (parcel.service.ts) chek maydonlari
+  yetmasa posilkani chek maydonlarisiz yuboradi, lekin natija (chek raqami, summa, holat) saqlanmaydi (b0e9ab7 da ham).
 
-Frontend quyidagi endpointlarga ulangan (`src/features/financeBonus/api/bonusApi.ts`,
-`src/features/financeReceipts/api/receiptsApi.ts`), mock — `src/mocks/handlers/financeBonus.ts`,
-`src/mocks/handlers/financeReceipts.ts` (backend qoidalari bilan aynan). Real backendda 404 yoki 403 kelsa sahifa
-«server hali bermaydi» holatini ko‘rsatadi — **soxta qator chizilmaydi**.
+Frontend: `src/features/financeBonus/api/bonusApi.ts`, `src/features/financeReceipts/api/receiptsApi.ts`; mock —
+`src/mocks/handlers/financeBonus.ts` (hisobot va CSV — backend bilan aynan), `src/mocks/handlers/financeReceipts.ts`.
+Taklif endpointi real backendda 404 qaytarsa sahifa «server hali bermaydi» holatini ko‘rsatadi — **soxta qator
+chizilmaydi**. 403 — «ruxsat yo‘q» xatosi (u «hali bermaydi» emas).
 
 Dizayn: `moliya-cheklar` (+ `.planshet`, `.mobil`, `.holatlar`), `hujjat-operator-bonus` (+ `.holatlar`) — lid repo,
 branch `dizayn/storefront-yonalishlar`. «Operator bonuslari» sahifasi uchun alohida dizayn (№228) chizilmagan — jadval
@@ -21,53 +28,35 @@ FE-24 uslubida, ustunlar `hujjat-operator-bonus` dan.
 Sahifalar: `/finance/operator-bonuses`, `/finance/receipts` — FINANCE va SUPERADMIN (menyuda faqat moliya). Operator,
 admin va boshqa rollar — 403 sahifasi.
 
-## 1. `GET /admin/finance/operator-bonuses?month=YYYY-MM` — oylik hisob
+## 1. Oylik hisobot — backendda bor (BE-51)
 
-Rollar: FINANCE, SUPERADMIN. `month` — Toshkent oyi; noto‘g‘ri yoki kelajak oy — 400 `VALIDATION_ERROR`
-(`details[].field = "month"`).
+Frontend shu maydonlarni ko‘rsatadi: `sales` («Mijoz oldi»), `salesBonusEarned` («Sotuv bonusi»), `upsells` va
+`upsellBonusEarned` («Upsell bonusi»), `cancelledCount`/`cancelled` («Qaytarib olingan», shundan `cancelledReturned` va
+`cancelledFraud`), `total` («Jami»); jami qatori — serverdagi `totals`; stavka — `saleBonusSetting`, `upsellBonusSetting`.
+CSV — server fayli (frontend o‘zi yasamaydi). Qabul mezoni 3: `salesBonus`/`upsellBonus` operatorning `/operator/stats`
+(shu oy davri) bilan bir xil — real backendda tekshirilgan.
+
+### 1a. Taklif — hisobot qatoriga tasdiq va rad sonlari
+
+`hujjat-operator-bonus` taxtasidagi «Tasdiqlangan», «Mijoz olmadi», «Yakunlanmagan», «Sotilish» ustunlari uchun
+`OperatorBonusReportRowDto` ga (va CSV ga) qo‘shish:
 
 ```json
-{
-  "month": "2026-12",
-  "from": "2026-12-01",
-  "to": "2026-12-19",
-  "closed": false,
-  "generatedAt": "2026-12-19T09:14:00.000Z",
-  "items": [
-    {
-      "operatorId": "22",
-      "operatorName": "Dilnoza Rahimova",
-      "confirmed": 48, "delivered": 30, "refused": 9, "pending": 9,
-      "saleRate": 77,
-      "salesBonus": null,
-      "upsellBonusEarned": 120000, "upsellBonusEarnedCount": 12,
-      "upsellBonusCancelled": 20000, "upsellBonusCancelledCount": 2,
-      "upsellBonus": 100000, "upsellBonusCount": 10,
-      "total": 100000
-    }
-  ]
-}
+{ "confirmed": 48, "refused": 9, "pending": 9, "saleRate": 77 }
 ```
 
-Qoidalar (`lead-stats.service.ts:405-485` bilan bir xil — frontend mock ham shu):
+- `confirmed` — shu oyda shu operator tasdiqlagan buyurtmalar (`lead.confirmed_by`, `confirmed_at` oy ichida);
+- `refused` — ulardan mijoz olmagani; `pending` — hali yakunlanmagani;
+- `saleRate = round(delivered × 100 / (delivered + refused))`, maxraj 0 — `null`.
 
-- `upsellBonusEarned/Count` — `earned_at` shu oyda bo‘lgan `lead.operator_bonus` qatorlari (operator = `operator_id`);
-- `upsellBonusCancelled/Count` — `cancelled_at` shu oyda bo‘lganlar (yozilgan oyi qanday bo‘lishidan qat’i nazar);
-- `upsellBonus = earned − cancelled`, `upsellBonusCount = earnedCount − cancelledCount` — `/operator/stats` dagi
-  `upsellBonus`, `upsellBonusCount`, `upsellBonusCancelled` bilan bir xil nom va qiymat (qabul mezoni 3);
-- o‘tgan oy hisobi keyingi qaytarishdan o‘zgarmaydi; oy jami manfiy bo‘lishi mumkin;
-- `confirmed/delivered/refused/pending` — operator tasdiqlagan buyurtmalar (shu oyda tasdiqlangan), `saleRate =
-  round(delivered × 100 / (delivered + refused))`, maxraj 0 — `null`;
-- `salesBonus` — sotuv bonusi (14-qoida) backendda hisoblanmaydi: hozircha `null`; qoida kelsa — so‘m;
-- `total = (salesBonus ?? 0) + upsellBonus` — ish haqiga o‘tadigan summa;
-- `closed` — oy tugagan (`to` = oyning oxirgi kuni), aks holda `to` — bugun;
-- operatorlar `operatorId` bo‘yicha, faqat shu oyda tasdig‘i yoki bonusi bor operatorlar.
-
-Frontend CSV ni shu qatorlardan o‘zi yasaydi (jami qatori yo‘q, «Jami» ustuni yig‘indisi ekrandagi jamiga teng — TC2).
+Kelmaguncha frontendda bu ustunlar qoladi, katakda «—» va izoh «oylik hisobotda hali yo‘q». FINANCE uchun boshqa manba
+yo‘q (`/admin/metrics` — 403). Eslatma: `sales` faqat sotuv bonusi yozilgan buyurtmalarni sanaydi — stavka 0 bo‘lgan
+paytda yetkazilganlar kirmaydi (sahifada qoida sifatida yozilgan).
 
 ## 2. `GET /admin/finance/operator-bonuses/{operatorId}/lines?month=YYYY-MM` — bonuslar ro‘yxati
 
-Rollar: FINANCE, SUPERADMIN. Shu oyda yozilgan **yoki** bekor qilingan qatorlar:
+Rollar: FINANCE, SUPERADMIN. `operatorId` — raqam. Shu oyda yozilgan **yoki** bekor qilingan `lead.operator_bonus`
+qatorlari (ikkala tur), hisobot qatori shulardan yig‘iladi:
 
 ```json
 {
@@ -75,14 +64,22 @@ Rollar: FINANCE, SUPERADMIN. Shu oyda yozilgan **yoki** bekor qilingan qatorlar:
     {
       "id": "981", "kind": "UPSELL", "leadId": "5512", "orderId": "7710", "orderNumber": "L-1155",
       "productId": "503", "productName": "Aqlli soat", "amount": 10000,
-      "earnedAt": "2026-11-28T10:12:00.000Z", "cancelledAt": "2026-12-03T08:00:00.000Z",
+      "earnedAt": "2026-11-28T10:12:00.000Z", "cancelledAt": "2026-12-03T08:00:00.000Z", "cancelReason": "RETURNED",
       "earnedInPeriod": false, "cancelledInPeriod": true
+    },
+    {
+      "id": "982", "kind": "SALE", "leadId": "5520", "orderId": "7731", "orderNumber": "L-1170",
+      "productId": "501", "productName": "Simsiz quloqchinlar", "amount": 5000,
+      "earnedAt": "2026-12-04T09:00:00.000Z", "cancelledAt": null, "cancelReason": null,
+      "earnedInPeriod": true, "cancelledInPeriod": false
     }
   ]
 }
 ```
 
-Kelmasa (404) — oynada faqat jami summalar va «server bonuslar ro‘yxatini hali bermaydi».
+`cancelReason` — `RETURNED` | `FRAUD` (bekor qilinmagan bo‘lsa `null`). Kelmasa (404) — oynada hisobot qatoridagi
+summalar (sotuv, upsell, qaytarib olingan: qaytarish / firibgarlik, oy jami) va «server bonuslar ro‘yxatini hali
+bermaydi».
 
 ## 3. `GET /admin/finance/operator-bonuses/statement?month=YYYY-MM` — vedomost (PDF)
 
@@ -149,13 +146,15 @@ Sarlavha («Bugun 11 ta chek: 8 tasi chiqarildi, 2 tasida muammo bor»), meta qa
 PDF (`application/pdf`, `Content-Disposition`), §4 filtrlari bilan. CSV frontendda §4 dan (100 tadan, ko‘pi bilan 10
 sahifa) yasaladi. Kelmasa (404) — toast «PDF hali tayyor emas».
 
-## 7. Taklif — FINANCE uchun stavkani o‘qish
+## 7. FINANCE uchun stavka — yopildi
 
-`GET /admin/operator-bonus` hozir FINANCE ga 403. Sahifadagi «Bitta upsell uchun» qatori uchun FINANCE ga o‘qish
-ruxsati (o‘zgartirish emas) kerak. Kelmaguncha FINANCE da «stavkani admin belgilaydi», SUPERADMIN da — summa.
+Hisobotda `saleBonusSetting` va `upsellBonusSetting` bor — sahifa stavkani shundan ko‘rsatadi, `GET /admin/operator-bonus`
+(FINANCE ga 403) chaqirilmaydi.
 
 ## 8. Xatolar
 
-- 401/403 — umumiy (sahifa 403 ekrani yoki «server hali bermaydi»);
+- 401 — umumiy; 403 — «ruxsat yo‘q» xato holati (sahifa marshruti boshqa rollarga 403 ekrani);
 - 404 — endpoint yo‘q → «server hali bermaydi» holati (soxta ma’lumot ko‘rsatilmaydi);
-- 400 `VALIDATION_ERROR` + `details[]` — noto‘g‘ri `month`/`date`/`status`/`issuer`/`page`/`limit`.
+- 400 `VALIDATION_ERROR` + `message[]` + `details[]` — noto‘g‘ri `month`/`date`/`status`/`issuer`/`page`/`limit`,
+  ortiqcha parametr — «property … should not exist» (backend `forbidNonWhitelisted`);
+- 503 — CSV auditi yozilmadi (backend matni toastda).

@@ -160,8 +160,9 @@ function createMockDb() {
       maxBookings: 5,
       leads: operatorLeads(),
     },
-    // BE-45 TC6: operatorning upsell bonusi (superadmin sozlamasi, OpenAPI misoli) — admin-offer juftlik oynasida.
-    operatorBonus: { upsellBonus: 10_000, updatedBy: 'U-0008', updatedAt: new Date(Date.now() - 20 * 86_400_000).toISOString() } as Schemas['OperatorBonusSettingsDto'],
+    // BE-45 TC6: operatorning upsell bonusi (superadmin sozlamasi, OpenAPI misoli) — admin-offer juftlik oynasida;
+    // BE-51: sotuv bonusi `saleBonus` (FE-44 oylik hisobotida `saleBonusSetting`).
+    operatorBonus: { upsellBonus: 10_000, saleBonus: 5_000, updatedBy: 'U-0008', updatedAt: new Date(Date.now() - 20 * 86_400_000).toISOString() } as Schemas['OperatorBonusSettingsDto'],
     // Kabinet xabarlari (FE-30): har foydalanuvchiga o'zi (`userId`).
     notifications: mockNotifications(),
     // Ombor (FE-16): optoviklar, SKU lar, postavkalar va skan jurnali.

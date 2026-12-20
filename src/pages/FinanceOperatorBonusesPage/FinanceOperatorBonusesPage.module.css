@@ -69,7 +69,7 @@
 
 .page[data-layout='phone'] .card { padding: 16px; }
 
-/* Davr · Tasdiqlangan · Upsell · Stavka (hujjat-operator-bonus katakchalari) */
+/* Davr · Sotuvlar · Qaytarib olingan · Stavka (hujjat-operator-bonus katakchalari) */
 .facts {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -87,6 +87,9 @@
 .sectionHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; min-width: 0; }
 .sectionHead h3 { margin: 0; font-size: 13px; line-height: 18px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .sectionHead > span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+/* «—» ustunlar izohi: tasdiq va rad sonlari server hisobotida hali yo'q */
+.gapNote { margin: -8px 0 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.dash { color: var(--color-text-secondary); }
 
 /* ── Jadval ── */
 .table tbody tr { cursor: pointer; }

@@ -1,50 +1,57 @@
-import { http } from 'msw';
+import { HttpResponse, http } from 'msw';
 import {
+  bonusReportRow,
   bonusTotals,
   cancelBonuses,
   earnBonuses,
   isMonthKey,
   monthBounds,
   monthOf,
-  percent,
-  rowTotal,
+  reportTotalsRow,
   shiftMonth,
   type BonusEntry,
   type BonusLead,
+  type BonusSetting,
 } from '../../features/financeBonus/lib/bonusRules';
-import type { MonthKey, OperatorBonusLine, OperatorBonusReport, OperatorBonusRow } from '../../features/financeBonus/model/bonusTypes';
+import type { MonthKey, OperatorBonusCancelReason, OperatorBonusLine, OperatorBonusReport, OperatorBonusRow } from '../../features/financeBonus/model/bonusTypes';
 import { db } from '../db';
 import { samplePdf } from '../samplePdf';
-import { API, fail, ok, seeded, tashkentDate } from '../utils';
+import { API, fail, ok, seeded } from '../utils';
 import { guard } from './staff';
 
 /**
- * Operator bonuslari (FE-44) — taklif endpointlari (docs/api-taklif/fe-44-moliya-bonus-cheklar.md §1–§3). Mock = backend:
- * bonus qatorlari `lead.operator_bonus` kabi saqlanadi va faqat backend qoidasi bilan yoziladi/bekor qilinadi
- * (`earnBonuses`, `cancelBonuses` — operator-bonus.service.ts); oylik hisobot `bonusTotals` (lead-stats.service.ts SQL i)
- * bilan — bir operator va oy uchun `/operator/stats` dagi `upsellBonus*` bilan teng. Sotuv bonusi (14-qoida) backendda
- * yo'q → `salesBonus: null`. Rollar: FINANCE, SUPERADMIN (taklif); qolgani 403.
+ * Operator bonuslari (FE-44). Mock = backend b0e9ab7 (BE-51):
+ * - `GET /admin/finance/operator-bonuses?month=` — `OperatorBonusReportDto`; `…/csv?month=` — backend CSV i aynan
+ *   (`operatorBonusCsv`: UTF-8 BOM, «;», CRLF, oxirida «Jami»), auditga yoziladi (`finance.operator-bonus.export`).
+ *   Rollar: FINANCE, SUPERADMIN; boshqasi — 403 «Bu amal uchun ruxsat yetarli emas». Query: faqat `month`
+ *   (`forbidNonWhitelisted`: boshqa parametr — 400 «property … should not exist»); `month` YYYY-MM emas — 400
+ *   `["month: YYYY-MM kerak"]`, `details[].field = ""`. Kelajak oy — 200 (bo'sh hisobot), `to` — oyning oxirgi kuni.
+ * - bonus qatorlari `lead.operator_bonus` kabi saqlanadi va faqat backend qoidasi bilan yoziladi/bekor qilinadi
+ *   (`earnBonuses`, `cancelBonuses` — operator-bonus.service.ts); hisobot — `bonusTotals` + `bonusReportRow`.
+ * - taklif (backendda hali yo'q, real — 404): `…/{operatorId}/lines` (§2) va `…/statement` (§3).
  */
 
 const VIEW_ROLES = ['FINANCE', 'SUPERADMIN'];
 const DAY = 86_400_000;
-/** Namunadagi bonuslar yozilgan paytdagi sozlama (OpenAPI misoli: 10 000). Keyingi yozuvlar — `db.operatorBonus`. */
-const SEED_SETTING = 10_000;
+const HOUR = 3_600_000;
+/** Namunadagi bonuslar yozilgan paytdagi sozlama; keyingi yozuvlar — `db.operatorBonus` dagi hozirgi summa. */
+const SEED_SETTING: BonusSetting = { saleBonus: 5_000, upsellBonus: 10_000 };
+const API_CLIENT_ONLY_MESSAGE = 'Eksport faqat panel orqali: X-Requested-With sarlavhasi kerak';
 
-/** Hisobotdagi operatorlar — mock xodimlar (fixtures/users, fixtures/staff). */
+/** Hisobotdagi operatorlar (hujjat-operator-bonus taxtasidagi jamoa), backenddagidek raqamli ID. */
 export const MOCK_BONUS_OPERATORS: ReadonlyArray<{ id: string; name: string }> = [
-  { id: 'U-0003', name: 'Dilnoza Rahimova' },
-  { id: 'U-1053', name: 'Jamshid Eshonqulov' },
-  { id: 'U-1054', name: 'Lola Azimova' },
-  { id: 'U-1055', name: 'Marjona Ismoilova' },
-  { id: 'U-1056', name: 'Ravshan To‘xtayev' },
-  { id: 'U-1057', name: 'Sabina Xolmatova' },
-  { id: 'U-1058', name: 'Sanjar Boboyev' },
-  { id: 'U-1059', name: 'Shohruh Mirzayev' },
-  { id: 'U-1060', name: 'Zarina Hamidova' },
-  { id: 'U-1061', name: 'Umida Sobirova' },
-  { id: 'U-1062', name: 'Temur Komilov' },
-  { id: 'U-1066', name: 'Feruza Yo‘ldosheva' },
+  { id: '1051', name: 'Dilnoza Rahimova' },
+  { id: '1052', name: 'Feruza Yo‘ldosheva' },
+  { id: '1053', name: 'Jamshid Eshonqulov' },
+  { id: '1054', name: 'Lola Azimova' },
+  { id: '1055', name: 'Marjona Ismoilova' },
+  { id: '1056', name: 'Ravshan To‘xtayev' },
+  { id: '1057', name: 'Sabina Xolmatova' },
+  { id: '1058', name: 'Sanjar Boboyev' },
+  { id: '1059', name: 'Shohruh Mirzayev' },
+  { id: '1060', name: 'Temur Komilov' },
+  { id: '1061', name: 'Umida Sobirova' },
+  { id: '1062', name: 'Zarina Hamidova' },
 ];
 
 const PRODUCTS: ReadonlyArray<{ id: string; name: string }> = [
@@ -58,7 +65,6 @@ const PRODUCTS: ReadonlyArray<{ id: string; name: string }> = [
 /** Mock lid: holat vaqtlari va qatorlar (`lead.lead`, `lead.lead_item`). */
 export interface MockBonusLead extends BonusLead {
   orderNumber: string;
-  confirmedBy: string;
   confirmedAt: string;
   deliveredAt: string | null;
   refusedAt: string | null;
@@ -66,19 +72,21 @@ export interface MockBonusLead extends BonusLead {
 }
 
 interface Store {
-  now: number;
   leads: MockBonusLead[];
   entries: BonusEntry[];
   seq: number;
 }
 
 const iso = (time: number) => new Date(time).toISOString();
-const productName = (id: string) => PRODUCTS.find((product) => product.id === id)?.name ?? null;
-const operatorName = (id: string) => MOCK_BONUS_OPERATORS.find((operator) => operator.id === id)?.name ?? id;
+const productName = (id: string | null) => PRODUCTS.find((product) => product.id === id)?.name ?? null;
+/** Identity ismi; topilmasa — backenddagidek `#ID`. */
+const operatorName = (id: string) => MOCK_BONUS_OPERATORS.find((operator) => operator.id === id)?.name ?? `#${id}`;
 
 let clockOffset = 0;
 const mockNow = () => Date.now() + clockOffset;
 let store: Store = seed(Date.now());
+/** Backend auditi (`finance.operator-bonus.export`): kim, qaysi oy — e2e tekshiradi. */
+let exportsLog: Array<{ actorId: string; month: string }> = [];
 
 function newLead(target: Store, operatorId: string, confirmedAt: number, upsell: number, productIndex: number): MockBonusLead {
   target.seq += 1;
@@ -95,6 +103,7 @@ function newLead(target: Store, operatorId: string, confirmedAt: number, upsell:
     orderNumber: `L-${2000 + seq}`,
     orderStatus: 'CONFIRMED',
     confirmedBy: operatorId,
+    productId: main.id,
     confirmedAt: iso(confirmedAt),
     deliveredAt: null,
     refusedAt: null,
@@ -105,7 +114,7 @@ function newLead(target: Store, operatorId: string, confirmedAt: number, upsell:
   return lead;
 }
 
-function deliver(target: Store, lead: MockBonusLead, at: number, setting: number): number {
+function deliver(target: Store, lead: MockBonusLead, at: number, setting: BonusSetting): number {
   lead.deliveredAt = iso(at);
   lead.orderStatus = 'DELIVERED';
   const added = earnBonuses(target.entries, lead, setting, iso(at), () => String(90_000 + target.entries.length + 1));
@@ -113,19 +122,22 @@ function deliver(target: Store, lead: MockBonusLead, at: number, setting: number
   return added.length;
 }
 
-function giveBack(target: Store, lead: MockBonusLead, at: number): void {
-  lead.returnedAt = iso(at);
-  lead.orderStatus = 'RETURNED_GRADED';
-  target.entries = cancelBonuses(target.entries, lead.id, iso(at));
+function cancel(target: Store, lead: MockBonusLead, at: number, reason: OperatorBonusCancelReason): void {
+  if (reason === 'RETURNED') {
+    lead.returnedAt = iso(at);
+    lead.orderStatus = 'RETURNED_GRADED';
+  }
+  target.entries = cancelBonuses(target.entries, lead.id, iso(at), reason);
 }
 
 /**
  * Namuna: joriy va oldingi 2 oy, har operatorga oyiga 14–30 tasdiq (joriy oyda — o'tgan kunlarga mutanosib). Taxminan
- * 68% mijoz oladi, 24% olmaydi, qolgani yakunlanmagan; har 7- yoki 11- lidda upsell tovar. Yetkazilgan upsell buyurtmalarning
- * bir qismi 3–9 kundan keyin qaytariladi — bonus qaytarilgan oyda bekor bo'ladi (oy chegarasidan o'tsa ham).
+ * 68% mijoz oladi (sotuv bonusi), 24% olmaydi, qolgani yakunlanmagan; har 7- yoki 11- lidda upsell tovar. Yetkazilgan
+ * buyurtmalarning bir qismi 3–9 kundan keyin qaytariladi — bonuslar qaytarilgan oyda bekor (oy chegarasidan o'tsa ham).
+ * Temur K. — firibgarlik qarori (soxta tasdiq): ikki buyurtmasi bonusi shu oyda `FRAUD` bilan bekor.
  */
 function seed(now: number): Store {
-  const target: Store = { now, leads: [], entries: [], seq: 0 };
+  const target: Store = { leads: [], entries: [], seq: 0 };
   const current = monthOf(now);
   for (const month of [shiftMonth(current, -2), shiftMonth(current, -1), current]) {
     const { start, end } = monthBounds(month);
@@ -144,7 +156,7 @@ function seed(now: number): Store {
         if (roll < 68) {
           deliver(target, lead, outcomeAt, SEED_SETTING);
           const backAt = outcomeAt + (3 + (roll % 7)) * DAY;
-          if (upsell && roll % 5 === 0 && backAt <= now) giveBack(target, lead, backAt);
+          if (roll % 9 === 0 && backAt <= now) cancel(target, lead, backAt, 'RETURNED');
         } else if (roll < 92) {
           lead.refusedAt = iso(outcomeAt);
           lead.orderStatus = 'REFUSED';
@@ -152,13 +164,20 @@ function seed(now: number): Store {
       }
     }
   }
-  // O'tgan oyda yetkazilib, shu oyda qaytarilgan upsell (Temur K.): o'tgan oy o'zgarmaydi, bekor — shu oyda.
   const { start } = monthBounds(current);
-  const backAt = start + 2 * DAY + 10 * 3_600_000;
+  // O'tgan oyda yetkazilib, shu oyda qaytarilgan upsell (Zarina H.): o'tgan oy o'zgarmaydi, bekor — shu oyda.
+  const backAt = start + 2 * DAY + 10 * HOUR;
   if (backAt <= now) {
-    const lead = newLead(target, 'U-1062', start - 6 * DAY, 1, 2);
+    const lead = newLead(target, '1062', start - 6 * DAY, 1, 2);
     deliver(target, lead, start - 4 * DAY, SEED_SETTING);
-    giveBack(target, lead, backAt);
+    cancel(target, lead, backAt, 'RETURNED');
+  }
+  // Firibgarlik qarori (REVOKE_BONUS): Temur K. ning shu oyda yetkazilgan ikki buyurtmasi bonusi bekor.
+  const decidedAt = start + 3 * DAY + 15 * HOUR;
+  if (decidedAt <= now) {
+    for (const lead of target.leads.filter((item) => item.confirmedBy === '1060' && item.deliveredAt !== null && Date.parse(item.deliveredAt) >= start && Date.parse(item.deliveredAt) < decidedAt).slice(0, 2)) {
+      cancel(target, lead, decidedAt, 'FRAUD');
+    }
   }
   return target;
 }
@@ -167,6 +186,7 @@ function seed(now: number): Store {
 export function resetMockFinanceBonus(now = Date.now()): void {
   clockOffset = now - Date.now();
   store = seed(now);
+  exportsLog = [];
 }
 
 /** e2e (TC4): operator tasdiqlagan yangi buyurtma, `upsell` ta qo'shimcha tovar bilan. */
@@ -174,93 +194,127 @@ export function addMockBonusLead(operatorId: string, confirmedAt: number, upsell
   return newLead(store, operatorId, confirmedAt, upsell, 0);
 }
 
-/** e2e: buyurtma yetkazildi — bonus `db.operatorBonus` dagi hozirgi summa bilan (backend `earn`). Qaytadi: yozilgan soni. */
-export function deliverMockBonusLead(leadId: string, at = mockNow()): number {
+const findLead = (leadId: string) => {
   const lead = store.leads.find((item) => item.id === leadId);
   if (!lead) throw new Error(`lid ${leadId} yo‘q`);
-  return deliver(store, lead, at, db.operatorBonus.upsellBonus);
+  return lead;
+};
+
+/** e2e: buyurtma yetkazildi — bonuslar `db.operatorBonus` dagi hozirgi summalar bilan (backend `earn`). Qaytadi: yozilgan soni. */
+export function deliverMockBonusLead(leadId: string, at = mockNow()): number {
+  return deliver(store, findLead(leadId), at, { saleBonus: db.operatorBonus.saleBonus, upsellBonus: db.operatorBonus.upsellBonus });
 }
 
 /** e2e: mijoz olmadi — bonus yo'q. */
 export function refuseMockBonusLead(leadId: string, at = mockNow()): void {
-  const lead = store.leads.find((item) => item.id === leadId);
-  if (!lead) throw new Error(`lid ${leadId} yo‘q`);
+  const lead = findLead(leadId);
   lead.refusedAt = iso(at);
   lead.orderStatus = 'REFUSED';
 }
 
-/** e2e: yetkazilgandan keyin qaytarildi — bonus bekor (backend `cancel`). */
+/** e2e: yetkazilgandan keyin qaytarildi — bonuslar bekor (backend `cancel`, `RETURNED`). */
 export function returnMockBonusLead(leadId: string, at = mockNow()): void {
-  const lead = store.leads.find((item) => item.id === leadId);
-  if (!lead) throw new Error(`lid ${leadId} yo‘q`);
-  giveBack(store, lead, at);
+  cancel(store, findLead(leadId), at, 'RETURNED');
+}
+
+/** e2e: firibgarlik qarori (REVOKE_BONUS) — lid bonuslari bekor (`FRAUD`). */
+export function revokeMockBonusLead(leadId: string, at = mockNow()): void {
+  cancel(store, findLead(leadId), at, 'FRAUD');
 }
 
 export const mockBonusEntries = (): readonly BonusEntry[] => store.entries;
+export const mockBonusExports = (): ReadonlyArray<{ actorId: string; month: string }> => exportsLog;
 
-const inRange = (value: string | null, start: number, end: number) => value !== null && Date.parse(value) >= start && Date.parse(value) < end;
-
-/** Oylik hisobot (taklif §1) — `GET /admin/finance/operator-bonuses?month=`. */
+/** Oylik hisobot (`OperatorBonusService.report`). */
 export function mockBonusReport(month: MonthKey): OperatorBonusReport {
   const now = mockNow();
   const { from, to, start, end } = monthBounds(month);
-  const closed = end <= now;
-  const ids = new Set<string>();
-  for (const lead of store.leads) if (inRange(lead.confirmedAt, start, end)) ids.add(lead.confirmedBy);
-  for (const entry of store.entries) if (inRange(entry.earnedAt, start, end) || inRange(entry.cancelledAt, start, end)) ids.add(entry.operatorId);
-  const items: OperatorBonusRow[] = [...ids].sort().map((operatorId) => {
-    const confirmed = store.leads.filter((lead) => lead.confirmedBy === operatorId && inRange(lead.confirmedAt, start, end));
-    const delivered = confirmed.filter((lead) => lead.deliveredAt !== null).length;
-    const refused = confirmed.filter((lead) => lead.refusedAt !== null && lead.deliveredAt === null).length;
-    const bonus = bonusTotals(store.entries, operatorId, start, end);
-    const row = {
-      operatorId,
-      operatorName: operatorName(operatorId),
-      confirmed: confirmed.length,
-      delivered,
-      refused,
-      pending: confirmed.length - delivered - refused,
-      saleRate: percent(delivered, delivered + refused),
-      salesBonus: null,
-      upsellBonusEarned: bonus.earned,
-      upsellBonusEarnedCount: bonus.earnedCount,
-      upsellBonusCancelled: bonus.upsellBonusCancelled,
-      upsellBonusCancelledCount: bonus.cancelledCount,
-      upsellBonus: bonus.upsellBonus,
-      upsellBonusCount: bonus.upsellBonusCount,
-    };
-    return { ...row, total: rowTotal(row) };
-  });
-  return { month, from, to: closed ? to : tashkentDate(now), closed, generatedAt: iso(now), items };
+  const items: OperatorBonusRow[] = bonusTotals(store.entries, start, end).map((totals) => bonusReportRow(totals, operatorName(totals.operatorId)));
+  return {
+    month, from, to, closed: end <= now, generatedAt: iso(now),
+    saleBonusSetting: db.operatorBonus.saleBonus, upsellBonusSetting: db.operatorBonus.upsellBonus,
+    items, totals: reportTotalsRow(items),
+  };
 }
 
-function monthError(month: string | null): Response | null {
-  if (!isMonthKey(month)) return fail(400, 'VALIDATION_ERROR', 'month — YYYY-MM bo‘lishi kerak', undefined, { details: [{ field: 'month', error: 'month — YYYY-MM' }] });
-  if (month > monthOf(mockNow())) return fail(400, 'VALIDATION_ERROR', 'Kelajak oy uchun hisobot yo‘q', undefined, { details: [{ field: 'month', error: 'kelajak oy' }] });
-  return null;
+/** Backend `csvCell` (libs/common/src/files/csv.ts): bo'lak boshidagi formula belgisi oldiga «'», «;»/qo'shtirnoq — qo'shtirnoqda. */
+function csvCell(value: string): string {
+  let text = value.replace(/(^|[,;\t\r\n])([ \t"]*)(?=[=+\-@])/g, "$1$2'");
+  if (/^[\t\r]/.test(text)) text = `'${text}`;
+  return /[;"\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
+
+/** Backend `operatorBonusCsv` aynan: sarlavha, `items`, oxirida «Jami»; summalar xom butun son (manfiy ham). */
+export function operatorBonusCsv(report: OperatorBonusReport): { fileName: string; content: string } {
+  const header = [
+    'Operator ID', 'Operator', 'Sotuvlar', 'Sotuv bonusi (yozilgan), so‘m', 'Upsell tovarlar', 'Upsell bonusi (yozilgan), so‘m',
+    'Bekor qilingan', 'Bekor qilingan, so‘m', 'shundan qaytarish, so‘m', 'shundan firibgarlik, so‘m', 'Sotuv bonusi (sof), so‘m',
+    'Upsell bonusi (sof), so‘m', 'Jami, so‘m',
+  ];
+  const line = (row: OperatorBonusRow, label?: string) => [
+    csvCell(row.operatorId ?? ''), csvCell(label ?? row.operatorName ?? ''), row.sales, row.salesBonusEarned, row.upsells,
+    row.upsellBonusEarned, row.cancelledCount, row.cancelled, row.cancelledReturned, row.cancelledFraud, row.salesBonus,
+    row.upsellBonus, row.total,
+  ].join(';');
+  return {
+    fileName: `operator-bonus_${report.month}.csv`,
+    content: `\ufeff${[header.join(';'), ...report.items.map((row) => line(row)), line(report.totals, 'Jami')].join('\r\n')}\r\n`,
+  };
+}
+
+/** `OperatorBonusReportQueryDto` + `forbidNonWhitelisted` — backend javobi aynan (ortiqcha parametr birinchi). */
+function monthQueryError(url: URL): Response | null {
+  const messages: string[] = [];
+  for (const key of new Set(url.searchParams.keys())) if (key !== 'month') messages.push(`property ${key} should not exist`);
+  if (!isMonthKey(url.searchParams.get('month'))) messages.push('month: YYYY-MM kerak');
+  if (!messages.length) return null;
+  const field = (message: string) => /^property\s+(\S+)\s+/.exec(message)?.[1] ?? '';
+  return fail(400, 'VALIDATION_ERROR', messages[0], undefined, { message: messages, details: messages.map((error) => ({ field: field(error), error })) });
+}
+
+/** Taklif endpointlari (§2, §3) uchun soddaroq tekshiruv. */
+function proposalMonthError(month: string | null): Response | null {
+  return isMonthKey(month) ? null : fail(400, 'VALIDATION_ERROR', 'month: YYYY-MM kerak', undefined, { message: ['month: YYYY-MM kerak'], details: [{ field: '', error: 'month: YYYY-MM kerak' }] });
+}
+
+const inRange = (value: string | null, start: number, end: number) => value !== null && Date.parse(value) >= start && Date.parse(value) < end;
 
 export const financeBonusHandlers = [
   http.get(`${API}/admin/finance/operator-bonuses`, ({ request, cookies }) => {
     const { denied } = guard(request, cookies, VIEW_ROLES);
     if (denied) return denied;
-    const month = new URL(request.url).searchParams.get('month');
-    const invalid = monthError(month);
+    const url = new URL(request.url);
+    const invalid = monthQueryError(url);
     if (invalid) return invalid;
-    return ok(mockBonusReport(String(month)));
+    return ok(mockBonusReport(String(url.searchParams.get('month'))));
+  }),
+
+  http.get(`${API}/admin/finance/operator-bonuses/csv`, ({ request, cookies }) => {
+    const { denied, actor } = guard(request, cookies, VIEW_ROLES);
+    if (denied) return denied;
+    const url = new URL(request.url);
+    const invalid = monthQueryError(url);
+    if (invalid) return invalid;
+    if (!request.headers.get('authorization') && !request.headers.get('x-requested-with')) return fail(403, 'FORBIDDEN', API_CLIENT_ONLY_MESSAGE);
+    const month = String(url.searchParams.get('month'));
+    const file = operatorBonusCsv(mockBonusReport(month));
+    exportsLog.push({ actorId: actor.id, month });
+    return new HttpResponse(file.content, {
+      headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${file.fileName}"`, 'Cache-Control': 'private, no-store' },
+    });
   }),
 
   http.get(`${API}/admin/finance/operator-bonuses/statement`, ({ request, cookies }) => {
     const { denied } = guard(request, cookies, VIEW_ROLES);
     if (denied) return denied;
     const month = new URL(request.url).searchParams.get('month');
-    const invalid = monthError(month);
+    const invalid = proposalMonthError(month);
     if (invalid) return invalid;
     const report = mockBonusReport(String(month));
     const pdf = samplePdf([
       `Operator bonus vedomosti ${report.from} - ${report.to}`,
       report.closed ? 'Oy yopildi' : 'Oraliq kesim',
-      ...report.items.map((row) => `${row.operatorName} ${row.operatorId}: ${row.total}`),
+      ...report.items.map((row) => `${row.operatorName ?? ''} ${row.operatorId ?? ''}: ${row.total}`),
     ]);
     return new Response(pdf.buffer as ArrayBuffer, {
       headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="operator-bonus_${String(month)}.pdf"` },
@@ -271,10 +325,10 @@ export const financeBonusHandlers = [
     const { denied } = guard(request, cookies, VIEW_ROLES);
     if (denied) return denied;
     const month = new URL(request.url).searchParams.get('month');
-    const invalid = monthError(month);
+    const invalid = proposalMonthError(month);
     if (invalid) return invalid;
     const operatorId = String(params.operatorId);
-    if (!MOCK_BONUS_OPERATORS.some((operator) => operator.id === operatorId)) return fail(404, 'NOT_FOUND', 'Operator topilmadi');
+    if (!/^\d{1,19}$/.test(operatorId)) return fail(400, 'VALIDATION_ERROR', 'operatorId: musbat son', undefined, { message: ['operatorId: musbat son'], details: [{ field: '', error: 'operatorId: musbat son' }] });
     const { start, end } = monthBounds(String(month));
     const items: OperatorBonusLine[] = store.entries
       .filter((entry) => entry.operatorId === operatorId && (inRange(entry.earnedAt, start, end) || inRange(entry.cancelledAt, start, end)))
@@ -291,11 +345,12 @@ export const financeBonusHandlers = [
           amount: entry.amount,
           earnedAt: entry.earnedAt,
           cancelledAt: entry.cancelledAt,
+          cancelReason: entry.cancelledAt ? (entry.cancelReason ?? 'RETURNED') : null,
           earnedInPeriod: inRange(entry.earnedAt, start, end),
           cancelledInPeriod: inRange(entry.cancelledAt, start, end),
         };
       })
-      .sort((a, b) => Date.parse(b.cancelledInPeriod ? String(b.cancelledAt) : b.earnedAt) - Date.parse(a.cancelledInPeriod ? String(a.cancelledAt) : a.earnedAt));
+      .sort((a, b) => Date.parse(b.cancelledInPeriod ? String(b.cancelledAt) : b.earnedAt) - Date.parse(a.cancelledInPeriod ? String(a.cancelledAt) : a.earnedAt) || Number(b.id) - Number(a.id));
     return ok({ items });
   }),
 ];

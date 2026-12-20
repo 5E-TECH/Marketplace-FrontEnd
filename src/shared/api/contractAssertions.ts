@@ -38,7 +38,7 @@ import type {
   SelfEmployedDetailProposed,
 } from '../../features/selfEmployedReview/model/selfEmployedTypes';
 import type { LeadItem, LeadUpsellOffer } from '../../features/operator/model/operatorTypes';
-import type { OperatorBonusRow } from '../../features/financeBonus/model/bonusTypes';
+import type { OperatorBonusReport, OperatorBonusRow } from '../../features/financeBonus/model/bonusTypes';
 import type { PayoutCard, PayoutCardInfo, PayoutCardSession, SellerBalance, Withdrawal, WithdrawalPage } from '../../features/sellerFinance/model/sellerFinanceTypes';
 import type { AppNotification, NotificationsPage } from '../../features/notifications/model/notificationTypes';
 import type { GradeInput, ReturnInspection } from '../../features/returns/model/returnTypes';
@@ -354,10 +354,19 @@ type _CreateWholesalerBody = Check<ExpectNoDrift<ReturnType<typeof wholesalerBod
 type _SuspendWholesalerBody = Check<ExpectNoDrift<Extract<WholesalerPatch, { status: 'SUSPENDED' }>, Schemas['UpdateWholesalerDto']>>;
 
 /**
- * Operator bonuslari (FE-44, qabul mezoni 3): hisobot qatoridagi upsell maydonlari `/operator/stats` dagi
- * `OperatorStatsDto` bilan bir xil nom va tur — moliya ko'rgan summa operator ko'rgan summaga teng bo'lishi uchun.
+ * Operator bonuslari (FE-44): hisobot qatori va hisobot — backend `OperatorBonusReportRowDto` / `OperatorBonusReportDto`
+ * (BE-51) bilan bir xil maydon va tur. Qabul mezoni 3: qatordagi sof summalar (`salesBonus`, `upsellBonus`)
+ * `/operator/stats` dagi `OperatorStatsDto` bilan bir xil nom va tur — moliya ko'rgan summa operator ko'rgan summaga teng.
  */
-type BonusStatsKeys = 'upsellBonus' | 'upsellBonusCount' | 'upsellBonusCancelled';
+type BonusStatsKeys = 'salesBonus' | 'upsellBonus';
+// prettier-ignore
+type _OperatorBonusRow = Check<ExpectNoDrift<OperatorBonusRow, Schemas['OperatorBonusReportRowDto']>>;
+// prettier-ignore
+type _OperatorBonusRowTypes = Check<ExpectAssignable<Schemas['OperatorBonusReportRowDto'], OperatorBonusRow>>;
+// prettier-ignore
+type _OperatorBonusReport = Check<ExpectNoDrift<OperatorBonusReport, Schemas['OperatorBonusReportDto']>>;
+// prettier-ignore
+type _OperatorBonusReportTypes = Check<ExpectAssignable<Schemas['OperatorBonusReportDto'], OperatorBonusReport>>;
 // prettier-ignore
 type _OperatorBonusStats = Check<ExpectNoDrift<Pick<OperatorBonusRow, BonusStatsKeys>, Schemas['OperatorStatsDto']>>;
 // prettier-ignore
@@ -451,6 +460,10 @@ export type ContractGuarded = [
   _ElchiRefresh,
   _ElchiRefreshValues,
   _ElchiResend,
+  _OperatorBonusRow,
+  _OperatorBonusRowTypes,
+  _OperatorBonusReport,
+  _OperatorBonusReportTypes,
   _OperatorBonusStats,
   _OperatorBonusStatsTypes,
 ];

@@ -131,7 +131,7 @@ function RulesCard() {
  * «Cheklar» (FE-44, moliya-cheklar + .planshet / .mobil / .holatlar; EQ-09 — chekni Elchi kuryeri chiqaradi): sverka
  * banneri, kunlik xulosa, muammoli cheklar (xato — «Qayta yuborish» yopiq va sababi; summa farqi; chek ma'lumoti yetmagan),
  * holat tablari (+ «Chek yo‘q»), eksport, qidiruv, davr va chiqaruvchi, jadval (telefonda kartalar), chek ko'rish va summa
- * farqi oynalari, «Chek qoidalari». Faqat o'qish (qabul mezoni 4). Ro'yxat endpointi hali yo'q (404/403) — soxta chek yo'q.
+ * farqi oynalari, «Chek qoidalari». Faqat o'qish (qabul mezoni 4). Ro'yxat endpointi hali yo'q (404) — soxta chek yo'q.
  */
 export default function FinanceReceiptsPage() {
   const { t } = useTranslation();

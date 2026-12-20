@@ -1,13 +1,16 @@
-import { buildCsv, csvFileName, formatCsvDate, type CsvColumn } from '../../../shared/lib/csv';
-import type { MonthKey, OperatorBonusLine, OperatorBonusRow } from '../model/bonusTypes';
+import type { MonthKey, OperatorBonusCancelReason, OperatorBonusKind, OperatorBonusLine, OperatorBonusRow } from '../model/bonusTypes';
 
 /**
- * Operator upsell bonusi qoidalari — backend be908a7 bilan aynan bir xil (mock va hisobot shu yerdan):
- * - `apps/lead-service/src/operator-bonus.service.ts`: har `is_upsell` lid qatori uchun bitta bonus, qatorni qo'shgan
- *   operatorga (`added_by`), buyurtma yetkazilganda (`earned_at`), summa — shu paytdagi sozlama (0 — yozilmaydi); rad
- *   etilgan buyurtmada bonus yo'q; yetkazilgandan keyin qaytarilsa `cancelled_at` (qayta yozilmaydi).
- * - `apps/lead-service/src/lead-stats.service.ts:405-485`: davr hisobi — shu davrda yozilganlar minus shu davrda bekor
- *   qilinganlar; o'tgan davr o'zgarmaydi, qaytarish qaytarilgan davrda ayiriladi; natija manfiy bo'lishi mumkin.
+ * Operator bonusi qoidalari — backend b0e9ab7 bilan aynan bir xil (MSW hisoboti shu yerdan hisoblaydi):
+ * - `apps/lead-service/src/operator-bonus.service.ts` `earn`: mijoz buyurtmani birinchi marta olganda — sotuv bonusi
+ *   (BE-51, 14-qoida) tasdiqlagan operatorga (`lead.confirmed_by`, lidga bitta) va upsell bonusi (BE-45) har `is_upsell`
+ *   qatorga, qatorni qo'shgan operatorga (`added_by`); summa — shu paytdagi sozlama, 0 bo'lsa yozilmaydi; qaytarish
+ *   hodisasi «yetkazildi» dan oldin kelgan bo'lsa — bonus yo'q.
+ * - `cancel`: yetkazilgandan keyin qaytarildi — lidning bekor qilinmagan bonuslari bekor (`RETURNED`), qayta
+ *   yozilmaydi; firibgarlik qarori (REVOKE_BONUS) — `FRAUD`.
+ * - `bonusTotals` + `bonusReportRow`: davrda yozilganlar (`earned_at`) minus davrda bekor qilinganlar (`cancelled_at`) —
+ *   bonus qaysi oyda yozilganidan qat'i nazar bekor qilingan oyda ayiriladi; o'tgan oy o'zgarmaydi; jami manfiy
+ *   bo'lishi mumkin. Operator statistikasi (`/operator/stats`) ham shu funksiyadan o'qiydi (qabul mezoni 3).
  */
 
 const TASHKENT_OFFSET_MS = 5 * 60 * 60 * 1000;
@@ -18,59 +21,70 @@ export const RETURNED_AFTER_DELIVERY: readonly string[] = ['RETURNING', 'RETURNE
 /** `lead.operator_bonus` qatori. */
 export interface BonusEntry {
   id: string;
-  kind: string;
+  kind: OperatorBonusKind;
   leadId: string;
-  leadItemId: string;
+  /** Upsell — lid qatori; sotuv bonusida bo'sh. */
+  leadItemId: string | null;
   operatorId: string;
   productId: string;
   orderId: string | null;
   amount: number;
   earnedAt: string;
   cancelledAt: string | null;
+  cancelReason: OperatorBonusCancelReason | null;
 }
 
-/** `earn` uchun lid: holat va qatorlar (`lead.lead_item`). */
+/** `earn` uchun lid: holat, tasdiqlagan operator va qatorlar (`lead.lead`, `lead.lead_item`). */
 export interface BonusLead {
   id: string;
   orderId: string | null;
   orderStatus: string | null;
+  /** `lead.confirmed_by` — SMS bilan tasdiqlangan sayt buyurtmasida bo'sh (sotuv bonusi yo'q). */
+  confirmedBy: string | null;
+  productId: string;
   items: ReadonlyArray<{ id: string; productId: string; isUpsell: boolean; addedBy: string | null }>;
 }
 
+/** Bonus sozlamasi (`lead.operator_bonus_setting`). */
+export interface BonusSetting {
+  saleBonus: number;
+  upsellBonus: number;
+}
+
 /**
- * Buyurtma yetkazildi (`OperatorBonusService.earn`): lidning `is_upsell` va `added_by` li qatorlariga bonus. Qaytarish
- * hodisasi «yetkazildi» dan oldin kelgan bo'lsa yoki sozlama 0 bo'lsa — hech narsa. Bir qatorga bir marta
- * (`UNIQUE (kind, lead_item_id)` — `ON CONFLICT DO NOTHING`). Qaytadi: yangi qatorlar.
+ * Buyurtma yetkazildi (`OperatorBonusService.earn`): sotuv bonusi (lidga bitta — `uq_lead_operator_bonus_sale`) va
+ * upsell bonuslari (qatorga bitta — `UNIQUE (kind, lead_item_id)`), `ON CONFLICT DO NOTHING`. Qaytadi: yangi qatorlar.
  */
 export function earnBonuses(
   existing: readonly BonusEntry[],
   lead: BonusLead,
-  setting: number,
+  setting: BonusSetting,
   at: string,
   nextId: () => string,
 ): BonusEntry[] {
   if (lead.orderStatus && RETURNED_AFTER_DELIVERY.includes(lead.orderStatus)) return [];
-  if (!(setting > 0)) return [];
-  const taken = new Set(existing.filter((entry) => entry.kind === 'UPSELL').map((entry) => entry.leadItemId));
-  return lead.items
-    .filter((item) => item.isUpsell && item.addedBy !== null && !taken.has(item.id))
-    .map((item) => ({
-      id: nextId(),
-      kind: 'UPSELL',
-      leadId: lead.id,
-      leadItemId: item.id,
-      operatorId: String(item.addedBy),
-      productId: item.productId,
-      orderId: lead.orderId,
-      amount: setting,
-      earnedAt: at,
-      cancelledAt: null,
-    }));
+  const created: BonusEntry[] = [];
+  const base = { leadId: lead.id, orderId: lead.orderId, earnedAt: at, cancelledAt: null, cancelReason: null };
+  if (setting.saleBonus > 0 && lead.confirmedBy !== null
+    && !existing.some((entry) => entry.kind === 'SALE' && entry.leadId === lead.id)) {
+    created.push({ ...base, id: nextId(), kind: 'SALE', leadItemId: null, operatorId: lead.confirmedBy, productId: lead.productId, amount: setting.saleBonus });
+  }
+  if (setting.upsellBonus > 0) {
+    const taken = new Set(existing.filter((entry) => entry.kind === 'UPSELL').map((entry) => entry.leadItemId));
+    for (const item of lead.items) {
+      if (!item.isUpsell || item.addedBy === null || taken.has(item.id)) continue;
+      created.push({ ...base, id: nextId(), kind: 'UPSELL', leadItemId: item.id, operatorId: String(item.addedBy), productId: item.productId, amount: setting.upsellBonus });
+    }
+  }
+  return created;
 }
 
-/** Yetkazilgan buyurtma qaytarildi (`OperatorBonusService.cancel`): lidning bekor qilinmagan bonuslari — `cancelledAt`. */
-export function cancelBonuses(entries: readonly BonusEntry[], leadId: string, at: string): BonusEntry[] {
-  return entries.map((entry) => (entry.leadId === leadId && entry.cancelledAt === null ? { ...entry, cancelledAt: at } : entry));
+/**
+ * Yetkazilgan buyurtma qaytarildi (`cancel`, `RETURNED`) yoki firibgarlik qarori (`FRAUD`): lidning bekor qilinmagan
+ * bonuslari (sotuv va upsell) bekor — vaqti va sababi bilan; bekor qilingani o'zgarmaydi.
+ */
+export function cancelBonuses(entries: readonly BonusEntry[], leadId: string, at: string, reason: OperatorBonusCancelReason = 'RETURNED'): BonusEntry[] {
+  return entries.map((entry) => (entry.leadId === leadId && entry.cancelledAt === null ? { ...entry, cancelledAt: at, cancelReason: reason } : entry));
 }
 
 /** Toshkent sanasi (`YYYY-MM-DD`) boshlanishi, ms (backend `tashkentDayStart`). */
@@ -79,7 +93,7 @@ export function tashkentDayStartMs(day: string, addDays = 0): number {
   return Date.UTC(year, month - 1, date + addDays) - TASHKENT_OFFSET_MS;
 }
 
-/** «2026-12» → oy chegaralari (Toshkent): `from`, `to` sanalari va `[start, end)` ms. */
+/** «2026-12» → oy chegaralari (Toshkent, backend `monthPeriod`): `from`, `to` sanalari va `[start, end)` ms. */
 export function monthBounds(month: MonthKey): { from: string; to: string; start: number; end: number } {
   const [year, index] = month.split('-').map(Number);
   const last = new Date(Date.UTC(year, index, 0)).getUTCDate();
@@ -105,142 +119,105 @@ export function monthOptions(current: MonthKey, count = 12): MonthKey[] {
   return Array.from({ length: count }, (_, index) => shiftMonth(current, -index));
 }
 
+/** Backend `OperatorBonusReportQueryDto` qoidasi: `^\d{4}-(0[1-9]|1[0-2])$`. */
 export const isMonthKey = (value: string | null): value is MonthKey => Boolean(value && /^\d{4}-(0[1-9]|1[0-2])$/.test(value));
 
-export interface BonusTotals {
-  earned: number;
-  earnedCount: number;
-  cancelled: number;
-  cancelledCount: number;
-  /** `/operator/stats` maydonlari. */
-  upsellBonus: number;
-  upsellBonusCount: number;
-  upsellBonusCancelled: number;
+/** Bir operatorning davrdagi hisobi (backend `OperatorBonusTotals`). */
+export interface OperatorBonusTotals {
+  operatorId: string;
+  saleCount: number;
+  saleEarned: number;
+  saleCancelledCount: number;
+  saleCancelled: number;
+  upsellCount: number;
+  upsellEarned: number;
+  upsellCancelledCount: number;
+  upsellCancelled: number;
+  cancelledReturned: number;
+  cancelledFraud: number;
 }
+
+export const emptyBonusTotals = (operatorId: string): OperatorBonusTotals => ({
+  operatorId, saleCount: 0, saleEarned: 0, saleCancelledCount: 0, saleCancelled: 0, upsellCount: 0, upsellEarned: 0,
+  upsellCancelledCount: 0, upsellCancelled: 0, cancelledReturned: 0, cancelledFraud: 0,
+});
 
 /**
- * Bir operatorning `[start, end)` davridagi bonusi — `lead-stats.service.ts` SQL i bilan aynan: yozilgan (`earned_at`
- * davrda) va bekor qilingan (`cancelled_at` davrda) alohida yig'iladi; `upsellBonus = earned − cancelled`.
+ * `[start, end)` davrda bonusi yozilgan yoki bekor qilingan har operator (`bonusTotals` SQL i): yozilganlar va bekor
+ * qilinganlar turlar bo'yicha alohida; bekor qilinganning sababi bo'lmasa — `RETURNED`. Tartib — `operator_id` (son).
  */
-export function bonusTotals(entries: readonly BonusEntry[], operatorId: string, start: number, end: number): BonusTotals {
-  const inRange = (value: string | null) => {
-    if (value === null) return false;
-    const time = Date.parse(value);
-    return time >= start && time < end;
-  };
-  let earned = 0;
-  let earnedCount = 0;
-  let cancelled = 0;
-  let cancelledCount = 0;
+export function bonusTotals(entries: readonly BonusEntry[], start: number, end: number, operatorId?: string): OperatorBonusTotals[] {
+  const inRange = (value: string | null) => value !== null && Date.parse(value) >= start && Date.parse(value) < end;
+  const byOperator = new Map<string, OperatorBonusTotals>();
   for (const entry of entries) {
-    if (entry.operatorId !== operatorId) continue;
-    if (inRange(entry.earnedAt)) {
-      earned += entry.amount;
-      earnedCount += 1;
+    if (operatorId !== undefined && entry.operatorId !== operatorId) continue;
+    const earned = inRange(entry.earnedAt);
+    const cancelled = inRange(entry.cancelledAt);
+    if (!earned && !cancelled) continue;
+    const totals = byOperator.get(entry.operatorId) ?? emptyBonusTotals(entry.operatorId);
+    const sale = entry.kind === 'SALE';
+    if (earned) {
+      if (sale) { totals.saleCount += 1; totals.saleEarned += entry.amount; } else { totals.upsellCount += 1; totals.upsellEarned += entry.amount; }
     }
-    if (inRange(entry.cancelledAt)) {
-      cancelled += entry.amount;
-      cancelledCount += 1;
+    if (cancelled) {
+      if (sale) { totals.saleCancelledCount += 1; totals.saleCancelled += entry.amount; } else { totals.upsellCancelledCount += 1; totals.upsellCancelled += entry.amount; }
+      if ((entry.cancelReason ?? 'RETURNED') === 'RETURNED') totals.cancelledReturned += entry.amount;
+      if (entry.cancelReason === 'FRAUD') totals.cancelledFraud += entry.amount;
     }
+    byOperator.set(entry.operatorId, totals);
   }
+  return [...byOperator.values()].sort((a, b) => compareIds(a.operatorId, b.operatorId));
+}
+
+/** `ORDER BY operator_id` (bigint): avval uzunlik, keyin matn — raqamli ID lar son tartibida. */
+const compareIds = (a: string, b: string) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
+
+/** Hisobot qatori (backend `bonusReportRow`): sof summalar statistikadagi `salesBonus`, `upsellBonus` formulasi. */
+export function bonusReportRow(totals: OperatorBonusTotals, operatorName: string | null): OperatorBonusRow {
+  const salesBonus = totals.saleEarned - totals.saleCancelled;
+  const upsellBonus = totals.upsellEarned - totals.upsellCancelled;
   return {
-    earned,
-    earnedCount,
-    cancelled,
-    cancelledCount,
-    upsellBonus: earned - cancelled,
-    upsellBonusCount: earnedCount - cancelledCount,
-    upsellBonusCancelled: cancelled,
+    operatorId: totals.operatorId,
+    operatorName,
+    sales: totals.saleCount,
+    salesBonusEarned: totals.saleEarned,
+    upsells: totals.upsellCount,
+    upsellBonusEarned: totals.upsellEarned,
+    cancelledCount: totals.saleCancelledCount + totals.upsellCancelledCount,
+    cancelled: totals.saleCancelled + totals.upsellCancelled,
+    cancelledReturned: totals.cancelledReturned,
+    cancelledFraud: totals.cancelledFraud,
+    salesBonus,
+    upsellBonus,
+    total: salesBonus + upsellBonus,
   };
 }
 
-/** Backend `percent`: maxraj 0 — null, aks holda butun foiz. */
-export function percent(part: number, whole: number): number | null {
-  return whole > 0 ? Math.round((part * 100) / whole) : null;
+const SUM_KEYS = [
+  'sales', 'salesBonusEarned', 'upsells', 'upsellBonusEarned', 'cancelledCount', 'cancelled', 'cancelledReturned',
+  'cancelledFraud', 'salesBonus', 'upsellBonus', 'total',
+] as const;
+
+/** Jami qatori (backend `report().totals`): har ustun — qatorlar yig'indisi, `operatorId` va `operatorName` — null. */
+export function reportTotalsRow(items: readonly OperatorBonusRow[]): OperatorBonusRow {
+  const totals = { operatorId: null, operatorName: null } as OperatorBonusRow;
+  for (const key of SUM_KEYS) totals[key] = items.reduce((sum, row) => sum + row[key], 0);
+  return totals;
 }
 
-/** Jami qatori: sonlar yig'indisi; sotilish % — yig'indilardan; sotuv bonusi — hech kimda bo'lmasa null. */
-export function reportTotals(items: readonly OperatorBonusRow[]): Omit<OperatorBonusRow, 'operatorId' | 'operatorName'> {
-  const sum = (pick: (row: OperatorBonusRow) => number) => items.reduce((total, row) => total + pick(row), 0);
-  const delivered = sum((row) => row.delivered);
-  const refused = sum((row) => row.refused);
-  const sales = items.some((row) => row.salesBonus !== null) ? sum((row) => row.salesBonus ?? 0) : null;
-  return {
-    confirmed: sum((row) => row.confirmed),
-    delivered,
-    refused,
-    pending: sum((row) => row.pending),
-    saleRate: percent(delivered, delivered + refused),
-    salesBonus: sales,
-    upsellBonusEarned: sum((row) => row.upsellBonusEarned),
-    upsellBonusEarnedCount: sum((row) => row.upsellBonusEarnedCount),
-    upsellBonusCancelled: sum((row) => row.upsellBonusCancelled),
-    upsellBonusCancelledCount: sum((row) => row.upsellBonusCancelledCount),
-    upsellBonus: sum((row) => row.upsellBonus),
-    upsellBonusCount: sum((row) => row.upsellBonusCount),
-    total: sum((row) => row.total),
-  };
+/** «Dilnoza Rahimova» → «Dilnoza R.»; ism kelmasa — «#22» (backend identity javob bermaganda ham shunday). */
+export function shortOperatorName(name: string | null, operatorId: string | null = null): string {
+  const text = (name ?? '').trim();
+  if (!text) return operatorId ? `#${operatorId}` : '—';
+  if (text.startsWith('#')) return text;
+  const [first, ...rest] = text.split(/\s+/);
+  const last = rest.at(-1);
+  return last ? `${first} ${last.charAt(0)}.` : first;
 }
 
-/** Ish haqiga jami: sotuv bonusi (bo'lsa) + upsell (yozilgan − bekor). */
-export const rowTotal = (row: Pick<OperatorBonusRow, 'salesBonus' | 'upsellBonus'>) => (row.salesBonus ?? 0) + row.upsellBonus;
-
-/** Qator hisobotga qanday ta'sir qilgan: shu oyda yozilgan (+) va bekor qilingan (−) summa. */
+/** Bonus qatori (taklif §2) hisobotga qanday ta'sir qilgan: shu oyda yozilgan (+) va bekor qilingan (−) summa. */
 export function lineEffect(line: Pick<OperatorBonusLine, 'amount' | 'earnedInPeriod' | 'cancelledInPeriod'>): { earned: number; cancelled: number; net: number } {
   const earned = line.earnedInPeriod ? line.amount : 0;
   const cancelled = line.cancelledInPeriod ? line.amount : 0;
   return { earned, cancelled, net: earned - cancelled };
 }
-
-/** «Dilnoza Rahimova» → «Dilnoza R.» (vedomost ustuni). */
-export function shortOperatorName(name: string): string {
-  const [first, ...rest] = name.trim().split(/\s+/);
-  const last = rest.at(-1);
-  return last ? `${first} ${last.charAt(0)}.` : (first ?? '');
-}
-
-export interface CsvLabels {
-  operator: string;
-  id: string;
-  period: string;
-  confirmed: string;
-  delivered: string;
-  refused: string;
-  pending: string;
-  saleRate: string;
-  salesBonus: string;
-  upsellBonus: string;
-  cancelled: string;
-  total: string;
-  note: string;
-  /** Izoh ustuni: bekor qilingan bo'lsa. */
-  cancelledNote: (count: number) => string;
-}
-
-/**
- * Ish haqi tizimi uchun CSV (hujjat-operator-bonus.holatlar §3): har operator — bitta qator, har maydon alohida ustunda,
- * summa — butun son, so'mda. Jami qatori yo'q (import qilinganda ikki marta qo'shilmasin): «Jami» ustuni yig'indisi
- * ekrandagi jamiga teng.
- */
-export function bonusCsv(items: readonly OperatorBonusRow[], period: { from: string; to: string }, labels: CsvLabels): string {
-  const davr = `${formatCsvDate(period.from)}-${formatCsvDate(period.to)}`;
-  const columns: CsvColumn<OperatorBonusRow>[] = [
-    { header: labels.operator, value: (row) => row.operatorName },
-    { header: labels.id, value: (row) => row.operatorId },
-    { header: labels.period, value: () => davr },
-    { header: labels.confirmed, value: (row) => row.confirmed },
-    { header: labels.delivered, value: (row) => row.delivered },
-    { header: labels.refused, value: (row) => row.refused },
-    { header: labels.pending, value: (row) => row.pending },
-    { header: labels.saleRate, value: (row) => row.saleRate },
-    { header: labels.salesBonus, value: (row) => row.salesBonus },
-    { header: labels.upsellBonus, value: (row) => row.upsellBonusEarned },
-    { header: labels.cancelled, value: (row) => row.upsellBonusCancelled },
-    { header: labels.total, value: (row) => row.total },
-    { header: labels.note, value: (row) => (row.upsellBonusCancelledCount > 0 ? labels.cancelledNote(row.upsellBonusCancelledCount) : null) },
-  ];
-  return buildCsv(columns, items);
-}
-
-/** `operator-bonus_01.12-31.12.2026.csv` */
-export const bonusCsvName = (period: { from: string; to: string }) => csvFileName('operator-bonus', period.from, period.to);

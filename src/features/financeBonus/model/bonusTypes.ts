@@ -1,68 +1,76 @@
 /**
- * Operator bonuslari oylik hisoboti (FE-44, BE-51, 14-qoida; EQ-14 — upsell bonusi). Backend be908a7 da faqat
- * sozlama (`GET /admin/operator-bonus`) va operatorning o'z statistikasi (`GET /operator/stats`) bor — hisobot, qatorlar
- * va vedomost taklif: docs/api-taklif/fe-44-moliya-bonus-cheklar.md §1–§3. Maydon nomlari `OperatorStatsDto` bilan bir
- * xil: `upsellBonus`, `upsellBonusCount`, `upsellBonusCancelled` — bir operator va bir oy uchun statistika bilan teng.
+ * Operator bonuslari oylik hisoboti (FE-44; backend BE-51, b0e9ab7): `GET /admin/finance/operator-bonuses?month=YYYY-MM`
+ * — `OperatorBonusReportDto` (libs/common/src/dto/operator-bonus.dto.ts). Sof summalar (`salesBonus`, `upsellBonus`)
+ * operatorning `GET /operator/stats` (shu oy davri) dagi maydonlar bilan bir xil nom va qiymat (qabul mezoni 3) —
+ * contractAssertions tekshiradi. Bonus qatorlari ro'yxati va vedomost PDF hali backendda yo'q — taklif:
+ * docs/api-taklif/fe-44-moliya-bonus-cheklar.md §2–§3.
  */
 
 /** Toshkent oyi: `2026-12`. */
 export type MonthKey = string;
 
+/** Bonus turi (`lead.operator_bonus.kind`): sotuv (14-qoida, tasdiqlagan operatorga) yoki upsell (qo'shilgan tovar). */
+export type OperatorBonusKind = 'SALE' | 'UPSELL';
+
+/** Bekor qilish sababi: yetkazilgandan keyin qaytarildi yoki firibgarlik qarori (REVOKE_BONUS). */
+export type OperatorBonusCancelReason = 'RETURNED' | 'FRAUD';
+
+/** Hisobotning bitta operatori (`OperatorBonusReportRowDto`); jami qatorida `operatorId` va `operatorName` — null. */
 export interface OperatorBonusRow {
-  operatorId: string;
-  operatorName: string;
-  /** Shu oyda tasdiqlagan buyurtmalari (`confirmed_at` oy ichida). */
-  confirmed: number;
-  /** Ulardan mijoz olgani (`delivered_at` bor). */
-  delivered: number;
-  /** Mijoz olmagani (rad, yetkazilmagan). */
-  refused: number;
-  /** Hali yakunlanmagan: `confirmed − delivered − refused`. */
-  pending: number;
-  /** Sotilish %: `delivered / (delivered + refused)`; maxraj 0 — null. */
-  saleRate: number | null;
-  /** Sotuv bonusi (14-qoida) — qoidasi tasdiqlanmagan; backendda yo'q → null (jamiga kirmaydi). */
-  salesBonus: number | null;
-  /** Shu oyda yozilgan upsell bonuslari (so'm) va soni. */
+  operatorId: string | null;
+  /** Identity javob bermasa — `#ID`. */
+  operatorName: string | null;
+  /** Shu oyda birinchi marta yetkazilgan va shu operator tasdiqlagan buyurtmalar — yozilgan sotuv bonuslari soni. */
+  sales: number;
+  /** Shu oyda yozilgan sotuv bonuslari, so'm. */
+  salesBonusEarned: number;
+  /** Shu oyda yozilgan upsell bonuslari soni va summasi. */
+  upsells: number;
   upsellBonusEarned: number;
-  upsellBonusEarnedCount: number;
-  /** Shu oyda qaytarish sababli bekor qilinganlari (so'm) — `OperatorStatsDto.upsellBonusCancelled` bilan bir xil. */
-  upsellBonusCancelled: number;
-  upsellBonusCancelledCount: number;
-  /** `upsellBonusEarned − upsellBonusCancelled` — `OperatorStatsDto.upsellBonus` bilan bir xil (manfiy bo'lishi mumkin). */
+  /** Shu oyda bekor qilinganlar (ikkala tur) — soni va summasi (`cancelledReturned + cancelledFraud`). */
+  cancelledCount: number;
+  cancelled: number;
+  cancelledReturned: number;
+  cancelledFraud: number;
+  /** Sof summalar: yozilgan − bekor (manfiy bo'lishi mumkin) — `/operator/stats` bilan bir xil. */
+  salesBonus: number;
   upsellBonus: number;
-  /** `upsellBonusEarnedCount − upsellBonusCancelledCount` — `OperatorStatsDto.upsellBonusCount`. */
-  upsellBonusCount: number;
-  /** Ish haqiga: `(salesBonus ?? 0) + upsellBonus`. */
+  /** Ish haqiga: `salesBonus + upsellBonus` (manfiy — keyingi to'lovdan ushlanadi). */
   total: number;
 }
 
 export interface OperatorBonusReport {
   month: MonthKey;
-  /** Davr: oyning 1-kuni … oxirgi kuni (oy yopilmagan bo'lsa — bugun). */
+  /** Oyning birinchi va oxirgi kuni (Toshkent). */
   from: string;
   to: string;
-  /** Oy yopilgan — ish haqi tizimiga topshiriladi; ochiq oy — oraliq kesim. */
+  /** Oy tugaganmi: `false` — raqamlar hali o'zgaradi. */
   closed: boolean;
   generatedAt: string;
+  /** Hozirgi sozlama (ma'lumot uchun), so'm. */
+  saleBonusSetting: number;
+  upsellBonusSetting: number;
   items: OperatorBonusRow[];
+  totals: OperatorBonusRow;
 }
 
-/** Hisobot holati: taklif endpointi 404/403 bersa — `available: false` (soxta qator yo'q). */
+/** Hisobot holati: server endpointi yo'q (404) bo'lsa — `available: false` (soxta qator yo'q). */
 export type ReportResult = { available: true; report: OperatorBonusReport } | { available: false; status: number };
 
+/** Taklif §2: operatorning shu oyda yozilgan yoki bekor qilingan bitta bonusi. */
 export interface OperatorBonusLine {
   id: string;
-  kind: string;
+  kind: OperatorBonusKind;
   leadId: string;
   orderId: string | null;
   /** «L-1155» */
   orderNumber: string | null;
-  productId: string;
+  productId: string | null;
   productName: string | null;
   amount: number;
   earnedAt: string;
   cancelledAt: string | null;
+  cancelReason: OperatorBonusCancelReason | null;
   /** Shu oyda yozilgan / bekor qilingan — hisobotdagi qatorga qanday ta'sir qilgani. */
   earnedInPeriod: boolean;
   cancelledInPeriod: boolean;

@@ -7,14 +7,13 @@ import type { Available, FiscalReceipt, ReceiptFilters, ReceiptPage, ReceiptSumm
 
 /**
  * Fiskal cheklar (FE-44) — taklif endpointlari (docs/api-taklif/fe-44-moliya-bonus-cheklar.md §4–§6), faqat GET:
- * moliya chekni o'zgartirmaydi (qabul mezoni 4). Backend be908a7 da yo'q: 404/403 → `available: false` — sahifa
- * «server hali bermaydi» holatida, soxta chek chizilmaydi.
+ * moliya chekni o'zgartirmaydi (qabul mezoni 4). Backend b0e9ab7 da ham yo'q: 404 → `available: false` — sahifa
+ * «server hali bermaydi» holatida, soxta chek chizilmaydi. 403 — ruxsat yo'q (xato holati), «hali bermaydi» emas.
  */
 
 const unavailableStatus = (error: unknown): number | null => {
   if (!axios.isAxiosError(error)) return null;
-  const status = error.response?.status ?? null;
-  return status === 404 || status === 403 ? status : null;
+  return error.response?.status === 404 ? 404 : null;
 };
 
 const ITEM_KEYS: readonly (keyof FiscalReceipt)[] = ['id', 'orderId', 'orderNumber', 'status', 'deliveredAt', 'items', 'orderAmount', 'receiptAmount'];

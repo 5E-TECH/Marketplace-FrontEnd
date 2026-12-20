@@ -17,14 +17,16 @@ interface Props {
 }
 
 /**
- * Operatorning shu oydagi bonus qatorlari (TC4): yetkazilgan upsell buyurtma — «Yozildi»; qaytarilsa — «Bekor qilindi»
- * (qaytarilgan oyda ayiriladi; o'tgan oyda yozilgan bo'lsa, o'sha oy o'zgarmaydi). Pastda — qatordagi jami bilan bir xil.
+ * Operatorning shu oydagi bonuslari (TC4). Pastki blok — server hisobotidagi qator (sotuv va upsell yozilgan,
+ * qaytarib olingan: qaytarish / firibgarlik, oy jami) — real backendda doim bor. Bonuslar ro'yxati (taklif §2): yetkazilgan
+ * buyurtma — «Yozildi»; qaytarilsa yoki firibgarlik qarori bo'lsa — «Bekor qilindi» (bekor qilingan oyda ayiriladi; o'tgan
+ * oyda yozilgan bo'lsa, o'sha oy o'zgarmaydi). Server ro'yxatni bermasa (404) — ochiq izoh, soxta qator yo'q.
  */
 export function BonusLinesDialog({ row, month, onClose }: Props) {
   const { t } = useTranslation();
   const lines = useOperatorBonusLinesQuery(row?.operatorId ?? null, month);
   if (!row) return null;
-  const name = shortOperatorName(row.operatorName);
+  const name = shortOperatorName(row.operatorName, row.operatorId);
 
   const state = (line: OperatorBonusLine) => {
     if (line.earnedInPeriod && line.cancelledInPeriod) return <Badge tone="danger">{t('obn.line.both')}</Badge>;
@@ -42,6 +44,12 @@ export function BonusLinesDialog({ row, month, onClose }: Props) {
       ? t('obn.line.whenLater', { earned: tashkentDateTime(line.earnedAt), cancelled: tashkentDateTime(line.cancelledAt) })
       : t('obn.line.whenEarned', { earned: tashkentDateTime(line.earnedAt) });
   };
+
+  const title = (line: OperatorBonusLine) => [
+    line.orderNumber ?? `#${line.leadId}`,
+    line.kind === 'SALE' ? t('obn.line.sale') : t('obn.line.upsell'),
+    line.kind === 'UPSELL' ? line.productName : null,
+  ].filter(Boolean).join(' · ');
 
   let body;
   if (lines.isError) {
@@ -63,10 +71,13 @@ export function BonusLinesDialog({ row, month, onClose }: Props) {
         {lines.data.items.map((line) => {
           const effect = lineEffect(line);
           return (
-            <li key={line.id} data-testid={`obn-line-${line.id}`} data-state={line.cancelledInPeriod ? 'cancelled' : 'earned'}>
+            <li key={line.id} data-testid={`obn-line-${line.id}`} data-state={line.cancelledInPeriod ? 'cancelled' : 'earned'} data-kind={line.kind}>
               <span className={styles.lineMain}>
-                <strong>{[line.orderNumber, line.productName].filter(Boolean).join(' · ') || line.leadId}</strong>
+                <strong>{title(line)}</strong>
                 <span className={styles.sub}>{when(line)}</span>
+                {line.cancelledInPeriod && line.cancelReason ? (
+                  <span className={styles.sub}>{line.cancelReason === 'FRAUD' ? t('obn.line.reasonFraud') : t('obn.line.reasonReturned')}</span>
+                ) : null}
               </span>
               <span className={styles.lineSide}>
                 {state(line)}
@@ -87,7 +98,7 @@ export function BonusLinesDialog({ row, month, onClose }: Props) {
     <Dialog
       open
       title={t('obn.lines.title', { name })}
-      description={t('obn.lines.sub', { month: monthLabel(month, t), earned: row.upsellBonusEarnedCount, cancelled: row.upsellBonusCancelledCount })}
+      description={t('obn.lines.sub', { month: monthLabel(month, t), sales: row.sales, upsells: row.upsells, cancelled: row.cancelledCount })}
       icon={<ListChecks />}
       width={560}
       onClose={onClose}
@@ -96,10 +107,17 @@ export function BonusLinesDialog({ row, month, onClose }: Props) {
     >
       <div className={styles.dialogStack}>
         {body}
-        <dl className={styles.lineTotals}>
+        <dl className={styles.lineTotals} data-testid="obn-lines-totals">
+          <div><dt>{t('obn.col.salesBonus')}</dt><dd>{money(row.salesBonusEarned)}</dd></div>
           <div><dt>{t('obn.col.upsell')}</dt><dd>{money(row.upsellBonusEarned)}</dd></div>
-          <div><dt>{t('obn.col.cancelled')}</dt><dd>{minusMoney(row.upsellBonusCancelled)}</dd></div>
-          <div data-strong><dt>{t('obn.lines.net')}</dt><dd data-testid="obn-lines-net">{t('obn.sum', { amount: money(row.upsellBonus) })}</dd></div>
+          <div>
+            <dt>{t('obn.col.cancelled')}</dt>
+            <dd data-testid="obn-lines-cancelled">{minusMoney(row.cancelled)}</dd>
+          </div>
+          {row.cancelled > 0 ? (
+            <div><dt>{t('obn.lines.split')}</dt><dd>{t('obn.cancelledSplit', { returned: money(row.cancelledReturned), fraud: money(row.cancelledFraud) })}</dd></div>
+          ) : null}
+          <div data-strong><dt>{t('obn.lines.net')}</dt><dd data-testid="obn-lines-net">{t('obn.sum', { amount: money(row.total) })}</dd></div>
         </dl>
       </div>
     </Dialog>

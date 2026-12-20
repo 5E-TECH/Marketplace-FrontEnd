@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { bonusTotals, monthBounds, reportTotals } from '../../src/features/financeBonus/lib/bonusRules';
+import { bonusReportRow, bonusTotals, monthBounds } from '../../src/features/financeBonus/lib/bonusRules';
 import { db } from '../../src/mocks/db';
 import {
   addMockBonusLead,
   deliverMockBonusLead,
   mockBonusEntries,
+  mockBonusExports,
   mockBonusReport,
   refuseMockBonusLead,
   resetMockFinanceBonus,
@@ -19,10 +20,11 @@ import { installMockApi } from './support/mockApi';
 import { logoutViaUserMenu, mainNav, pageTitle } from './support/shell';
 
 /**
- * FE-44 «Moliya: operator bonuslari va fiskal cheklar»: kartadagi TC1–TC5 va qabul mezonlari 1–4. Hisobot va cheklar
- * endpointlari backendda hali yo'q — MSW (mock = backend qoidasi: operator-bonus.service.ts, lead-stats.service.ts,
- * parcel.service.ts `fiscalProblem`). Real backendda 404 bo'lsa — «server hali bermaydi» holati (pastdagi testlar).
- * Vaqt — 19.12.2026, 14:14 (Toshkent).
+ * FE-44 «Moliya: operator bonuslari va fiskal cheklar»: kartadagi TC1–TC5 va qabul mezonlari 1–4. Bonus hisoboti va
+ * CSV — backend b0e9ab7 (BE-51) shaklida: mock = backend (`OperatorBonusReportDto`, CSV ustunlari, 400/403 matnlari,
+ * `forbidNonWhitelisted`); real backendda ham tekshirilgan (real/fe44-check.mjs). Bonuslar ro'yxati, vedomost PDF va
+ * cheklar — taklif (backendda yo'q): MSW (operator-bonus.service.ts, parcel.service.ts `fiscalProblem` qoidalari),
+ * real backenddagi 404 — «server hali bermaydi» holati (pastdagi testlar). Vaqt — 19.12.2026, 14:14 (Toshkent).
  */
 const NOW = Date.parse('2026-12-19T09:14:00Z');
 const DAY = 86_400_000;
@@ -32,10 +34,17 @@ const FINANCE = '900000006';
 const OPERATOR = '900000003';
 const ADMIN = '900000007';
 const SUPERADMIN = '900000008';
+/** Backend CSV sarlavhasi (operator-bonus.service.ts `operatorBonusCsv`). */
+const CSV_HEADER = [
+  'Operator ID', 'Operator', 'Sotuvlar', 'Sotuv bonusi (yozilgan), so‘m', 'Upsell tovarlar', 'Upsell bonusi (yozilgan), so‘m', 'Bekor qilingan',
+  'Bekor qilingan, so‘m', 'shundan qaytarish, so‘m', 'shundan firibgarlik, so‘m', 'Sotuv bonusi (sof), so‘m', 'Upsell bonusi (sof), so‘m', 'Jami, so‘m',
+];
 
 const money = (value: number) => (value < 0 ? `\u2212${formatMoneyNbsp(-value)}` : formatMoneyNbsp(value));
+const minus = (value: number) => (value > 0 ? `\u2212${formatMoneyNbsp(value)}` : '0');
 const toast = (page: Page, title: string) => page.locator('.ant-notification-notice').filter({ hasText: title });
 const unNbsp = (text: string) => Number(text.replace(/[\s\u00a0]|so‘m/g, '').replace('\u2212', '-'));
+const reportRow = (month: string, operatorId: string) => mockBonusReport(month).items.find((item) => item.operatorId === operatorId);
 
 test.use({ viewport: { width: 1440, height: 1000 } });
 
@@ -67,10 +76,14 @@ async function openReceipts(page: Page, query = '') {
 }
 
 test.describe('Operator bonuslari', () => {
-  test('TC1: oy tanlandi → har operator qatori va jami; qabul mezoni 1: summalar hisobot bilan bir xil', async ({ page }) => {
+  test('TC1: oy tanlandi → har operator qatori va jami; qabul mezoni 1: summalar BE-51 hisoboti bilan bir xil', async ({ page }) => {
     await signIn(page);
     await expect(mainNav(page).getByRole('link', { name: 'Operator bonuslari' })).toBeVisible();
-    await openBonuses(page);
+    const sent = page.waitForRequest((request) => request.url().includes('/api/v1/admin/finance/operator-bonuses?'));
+    await page.goto('/finance/operator-bonuses');
+    // Backend `forbidNonWhitelisted`: query da faqat `month`.
+    expect([...new URL((await sent).url()).searchParams.keys()]).toEqual(['month']);
+    await expect(page.getByTestId('obn-table')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Dekabr 2026 — operator bonuslari' })).toBeVisible();
     await expect(page.getByTestId('obn-stage')).toHaveText('Oy davom etmoqda');
 
@@ -84,119 +97,174 @@ test.describe('Operator bonuslari', () => {
     await expect(page.getByTestId('obn-table').locator('tbody tr')).toHaveCount(report.items.length);
     for (const row of report.items) {
       const line = page.getByTestId(`obn-row-${row.operatorId}`);
-      await expect(line).toContainText(row.operatorId);
-      await expect(line.locator('td').nth(1)).toHaveText(String(row.confirmed));
-      await expect(line.locator('td').nth(2)).toHaveText(String(row.delivered));
-      await expect(line.locator('td').last()).toHaveText(money(row.total));
+      const cells = line.locator('td');
+      await expect(line).toContainText(String(row.operatorId));
+      await expect(cells.nth(2)).toHaveText(String(row.sales));
+      await expect(cells.nth(6)).toContainText(money(row.salesBonusEarned));
+      await expect(cells.nth(7)).toContainText(money(row.upsellBonusEarned));
+      await expect(cells.nth(8)).toContainText(minus(row.cancelled));
+      await expect(cells.last()).toHaveText(money(row.total));
+      // Tasdiq va rad sonlari hisobotda yo'q — dizayn ustuni qoladi, «—».
+      await expect(cells.nth(1)).toHaveText('—');
     }
-    const totals = reportTotals(report.items);
     await expect(page.getByTestId('obn-totals')).toContainText(`Jami · ${report.items.length} ta operator`);
-    await expect(page.getByTestId('obn-total')).toHaveText(money(totals.total));
-    await expect(page.getByTestId('obn-report')).toContainText(`01.11.2026–30.11.2026`);
-    // Sotuv bonusi backendda hisoblanmaydi — «—», jami faqat upsell.
-    await expect(page.getByTestId(`obn-row-${report.items[0].operatorId}`).locator('td').nth(6)).toHaveText('—');
+    await expect(page.getByTestId('obn-total')).toHaveText(money(report.totals.total));
+    await expect(page.getByTestId('obn-totals').locator('td').nth(1)).toHaveText(String(report.totals.sales));
+    await expect(page.getByTestId('obn-report')).toContainText('01.11.2026–30.11.2026');
+    await expect(page.getByTestId('obn-fact-sales')).toHaveText(`${report.totals.sales} ta buyurtma · ${report.totals.upsells} ta upsell`);
+    await expect(page.getByTestId('obn-missing-note')).toContainText('oylik hisobotda hali yo‘q');
+    // Jami = sotuv + upsell − qaytarib olingan (har qatorda va jami qatorida).
+    for (const row of [...report.items, report.totals]) expect(row.total).toBe(row.salesBonusEarned + row.upsellBonusEarned - row.cancelled);
   });
 
-  test('TC2: CSV summasi ekrandagi jami bilan bir xil (har operator — bitta qator, jami qatori yo‘q)', async ({ page }) => {
+  test('TC2: server CSV si — «Jami» qatori va ustun yig‘indisi ekrandagi jami bilan bir xil; yuklab olish auditga yoziladi', async ({ page }) => {
     await signIn(page);
     await openBonuses(page);
+    const report = mockBonusReport(MONTH);
     const shown = unNbsp(await page.getByTestId('obn-total').innerText());
-    expect(shown).toBe(reportTotals(mockBonusReport(MONTH).items).total);
+    expect(shown).toBe(report.totals.total);
 
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('obn-csv').click()]);
-    expect(download.suggestedFilename()).toBe('operator-bonus_01.12-19.12.2026.csv');
+    expect(download.suggestedFilename()).toBe('operator-bonus_2026-12.csv');
     const csv = readFileSync(await download.path(), 'utf8');
-    const lines = csv.replace(/^\uFEFF/, '').trim().split('\r\n');
-    const header = lines[0].split(';');
-    expect(header).toEqual(['Operator', 'ID', 'Davr', 'Tasdiqlangan', 'Mijoz oldi', 'Mijoz olmadi', 'Yakunlanmagan', 'Sotilish, %', 'Sotuv bonusi', 'Upsell bonusi', 'Bekor qilingan', 'Jami', 'Izoh']);
+    expect(csv.startsWith('\uFEFF')).toBe(true);
+    const lines = csv.slice(1).replace(/\r\n$/, '').split('\r\n');
+    expect(lines[0].split(';')).toEqual(CSV_HEADER);
     const rows = lines.slice(1).map((line) => line.split(';'));
-    await expect(page.getByTestId('obn-table').locator('tbody tr')).toHaveCount(rows.length);
-    const column = (name: string) => rows.reduce((sum, row) => sum + Number(row[header.indexOf(name)]), 0);
-    expect(column('Jami')).toBe(shown);
-    expect(column('Upsell bonusi') - column('Bekor qilingan')).toBe(shown);
-    expect(rows.every((row) => row[2] === '01.12.2026-19.12.2026')).toBe(true);
+    const itemRows = rows.slice(0, -1);
+    const totalRow = rows.at(-1) ?? [];
+    expect(totalRow.slice(0, 2)).toEqual(['', 'Jami']);
+    await expect(page.getByTestId('obn-table').locator('tbody tr')).toHaveCount(itemRows.length);
+    const jami = CSV_HEADER.indexOf('Jami, so‘m');
+    expect(Number(totalRow[jami])).toBe(shown);
+    expect(itemRows.reduce((sum, row) => sum + Number(row[jami]), 0)).toBe(shown);
+    for (const row of itemRows) {
+      await expect(page.getByTestId(`obn-row-${row[0]}`).locator('td').last()).toHaveText(money(Number(row[jami])));
+    }
     await expect(toast(page, 'CSV yuklandi')).toContainText(`jami ${money(shown)} so‘m`);
+    const exports = mockBonusExports();
+    expect(exports).toHaveLength(1);
+    expect(typeof exports[0].actorId).toBe('string');
+    expect(exports[0].month).toBe(MONTH);
   });
 
   test('TC4: yetkazilgan upsell buyurtma → operator bonusida qator; qaytarilsa «bekor», jami kamayadi', async ({ page }) => {
-    const before = mockBonusReport(MONTH).items.find((row) => row.operatorId === 'U-0003');
-    const lead = addMockBonusLead('U-0003', NOW - 3 * DAY, 1);
-    expect(deliverMockBonusLead(lead.id, NOW - 2 * DAY)).toBe(1);
+    const before = reportRow(MONTH, '1051');
+    const lead = addMockBonusLead('1051', NOW - 3 * DAY, 1);
+    // Yetkazildi: sotuv bonusi (tasdiqlagan operatorga) + upsell bonusi (qo'shgan operatorga).
+    expect(deliverMockBonusLead(lead.id, NOW - 2 * DAY)).toBe(2);
     // Mijoz olmagan buyurtma — bonus yo'q.
-    const refused = addMockBonusLead('U-0003', NOW - 3 * DAY, 1);
+    const refused = addMockBonusLead('1051', NOW - 3 * DAY, 1);
     refuseMockBonusLead(refused.id, NOW - 2 * DAY);
 
     await signIn(page);
     await openBonuses(page);
-    const row = page.getByTestId('obn-row-U-0003');
-    const earned = mockBonusReport(MONTH).items.find((item) => item.operatorId === 'U-0003');
-    expect(earned?.upsellBonusEarned).toBe((before?.upsellBonusEarned ?? 0) + db.operatorBonus.upsellBonus);
+    const row = page.getByTestId('obn-row-1051');
+    const earned = reportRow(MONTH, '1051');
+    expect((earned?.upsellBonusEarned ?? 0) - (before?.upsellBonusEarned ?? 0)).toBe(db.operatorBonus.upsellBonus);
+    expect((earned?.salesBonusEarned ?? 0) - (before?.salesBonusEarned ?? 0)).toBe(db.operatorBonus.saleBonus);
+    await expect(row.locator('td').nth(7)).toContainText(money(earned?.upsellBonusEarned ?? 0));
     await expect(row.locator('td').last()).toHaveText(money(earned?.total ?? 0));
 
-    await row.getByRole('button', { name: 'Dilnoza Rahimova — upsell bonuslari' }).click();
+    await row.getByRole('button', { name: 'Dilnoza Rahimova — bonuslar' }).click();
     const dialog = page.getByTestId('obn-lines');
-    const line = dialog.locator('li').filter({ hasText: lead.orderNumber });
-    await expect(line).toHaveAttribute('data-state', 'earned');
-    await expect(line).toContainText('Yozildi');
-    await expect(line).toContainText(`+${money(db.operatorBonus.upsellBonus)}`);
+    const lines = dialog.locator('li').filter({ hasText: lead.orderNumber });
+    await expect(lines).toHaveCount(2);
+    await expect(lines.filter({ hasText: 'Upsell bonusi' })).toHaveAttribute('data-state', 'earned');
+    await expect(lines.filter({ hasText: 'Upsell bonusi' })).toContainText(`+${money(db.operatorBonus.upsellBonus)}`);
+    await expect(lines.filter({ hasText: 'Sotuv bonusi' })).toContainText('Yozildi');
     await expect(dialog.locator('li').filter({ hasText: refused.orderNumber })).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Yopish' }).last().click();
 
     returnMockBonusLead(lead.id, NOW - 3_600_000);
     await page.reload();
-    const after = mockBonusReport(MONTH).items.find((item) => item.operatorId === 'U-0003');
-    expect((earned?.total ?? 0) - (after?.total ?? 0)).toBe(db.operatorBonus.upsellBonus);
+    const after = reportRow(MONTH, '1051');
+    expect((earned?.total ?? 0) - (after?.total ?? 0)).toBe(db.operatorBonus.upsellBonus + db.operatorBonus.saleBonus);
+    expect((after?.cancelledReturned ?? 0) - (earned?.cancelledReturned ?? 0)).toBe(db.operatorBonus.upsellBonus + db.operatorBonus.saleBonus);
     await expect(row.locator('td').last()).toHaveText(money(after?.total ?? 0));
-    await expect(row.locator('td').nth(8)).toContainText(money(-(after?.upsellBonusCancelled ?? 0)));
+    await expect(row.locator('td').nth(8)).toContainText(minus(after?.cancelled ?? 0));
+    await expect(row).toHaveAttribute('data-cancelled', 'true');
 
-    await row.getByRole('button', { name: 'Dilnoza Rahimova — upsell bonuslari' }).click();
+    await row.getByRole('button', { name: 'Dilnoza Rahimova — bonuslar' }).click();
     const cancelled = page.getByTestId('obn-lines').locator('li').filter({ hasText: lead.orderNumber });
-    await expect(cancelled).toHaveAttribute('data-state', 'cancelled');
-    await expect(cancelled).toContainText('Yozildi va bekor qilindi');
-    await expect(page.getByTestId('obn-lines-net')).toHaveText(`${money(after?.upsellBonus ?? 0)} so‘m`);
+    await expect(cancelled).toHaveCount(2);
+    for (const item of await cancelled.all()) {
+      await expect(item).toHaveAttribute('data-state', 'cancelled');
+      await expect(item).toContainText('Yozildi va bekor qilindi');
+      await expect(item).toContainText('Sabab: buyurtma qaytarildi');
+    }
+    await expect(page.getByTestId('obn-lines-cancelled')).toHaveText(minus(after?.cancelled ?? 0));
+    await expect(page.getByTestId('obn-lines-net')).toHaveText(`${money(after?.total ?? 0)} so‘m`);
   });
 
   test('qaytarish qaytarilgan oyda ayiriladi — o‘tgan oy o‘zgarmaydi, oy jami manfiy bo‘lishi mumkin', async ({ page }) => {
-    // Temur K.: noyabrda yetkazilgan upsell 03.12 da qaytarilgan (namuna).
-    const nov = mockBonusReport(PREV).items.find((item) => item.operatorId === 'U-1062');
-    const lead = addMockBonusLead('U-1062', Date.parse('2026-11-20T07:00:00Z'), 2);
+    const nov = reportRow(PREV, '1062');
+    const lead = addMockBonusLead('1062', Date.parse('2026-11-20T07:00:00Z'), 2);
     deliverMockBonusLead(lead.id, Date.parse('2026-11-22T07:00:00Z'));
-    const novWith = mockBonusReport(PREV).items.find((item) => item.operatorId === 'U-1062');
+    const novWith = reportRow(PREV, '1062');
     returnMockBonusLead(lead.id, NOW - 2 * DAY);
-    expect(mockBonusReport(PREV).items.find((item) => item.operatorId === 'U-1062')).toEqual(novWith);
+    expect(reportRow(PREV, '1062')).toEqual(novWith);
     expect((novWith?.upsellBonusEarned ?? 0) - (nov?.upsellBonusEarned ?? 0)).toBe(2 * db.operatorBonus.upsellBonus);
 
     await signIn(page);
     await openBonuses(page);
-    const dec = mockBonusReport(MONTH).items.find((item) => item.operatorId === 'U-1062');
-    expect(dec?.upsellBonusCancelledCount).toBeGreaterThanOrEqual(3);
-    await expect(page.getByTestId('obn-row-U-1062').locator('td').last()).toHaveText(money(dec?.total ?? 0));
-    await page.getByTestId('obn-row-U-1062').getByRole('button', { name: /Temur Komilov/ }).click();
+    const dec = reportRow(MONTH, '1062');
+    expect(dec?.cancelledCount).toBeGreaterThanOrEqual(4);
+    await expect(page.getByTestId('obn-row-1062').locator('td').last()).toHaveText(money(dec?.total ?? 0));
+    await page.getByTestId('obn-row-1062').getByRole('button', { name: /Zarina Hamidova/ }).click();
     const line = page.getByTestId('obn-lines').locator('li').filter({ hasText: lead.orderNumber });
-    await expect(line).toHaveCount(2);
+    await expect(line).toHaveCount(3);
     await expect(line.first()).toHaveAttribute('data-state', 'cancelled');
     await expect(line.first()).toContainText('o‘tgan oyda yozilgan');
     await page.getByTestId('obn-lines').getByRole('button', { name: 'Yopish' }).last().click();
 
     await page.getByRole('combobox', { name: 'Oy:' }).selectOption(PREV);
-    await expect(page.getByTestId('obn-row-U-1062').locator('td').last()).toHaveText(money(novWith?.total ?? 0));
+    await expect(page.getByTestId('obn-row-1062').locator('td').last()).toHaveText(money(novWith?.total ?? 0));
   });
 
-  test('qabul mezoni 3: bonus summasi statistika API si bilan bir xil (upsellBonus, upsellBonusCount, upsellBonusCancelled)', async ({ page }) => {
+  test('firibgarlik qarori: bonus shu oyda qaytarib olinadi — «shundan firibgarlik» va sabab', async ({ page }) => {
+    const temur = reportRow(MONTH, '1060');
+    expect(temur?.cancelledFraud).toBeGreaterThan(0);
+    await signIn(page);
+    await openBonuses(page);
+    const row = page.getByTestId('obn-row-1060');
+    await expect(row.locator('td').nth(8)).toContainText(minus(temur?.cancelled ?? 0));
+    await expect(row.locator('td').nth(8)).toHaveAttribute('title', `qaytarish ${money(temur?.cancelledReturned ?? 0)} · firibgarlik ${money(temur?.cancelledFraud ?? 0)} so‘m`);
+    await row.getByRole('button', { name: /Temur Komilov/ }).click();
+    const dialog = page.getByTestId('obn-lines');
+    await expect(dialog.locator('li[data-state="cancelled"]').filter({ hasText: 'Sabab: firibgarlik qarori' }).first()).toBeVisible();
+    await expect(page.getByTestId('obn-lines-totals')).toContainText(`firibgarlik ${money(temur?.cancelledFraud ?? 0)} so‘m`);
+    await expect(page.getByTestId('obn-lines-net')).toHaveText(`${money(temur?.total ?? 0)} so‘m`);
+  });
+
+  test('qabul mezoni 3: bonus summasi statistika API si bilan bir xil (salesBonus, upsellBonus — bitta formula)', async ({ page }) => {
     await signIn(page);
     await openBonuses(page);
     const { start, end } = monthBounds(MONTH);
-    for (const operatorId of ['U-0003', 'U-1062', 'U-1053']) {
-      // `/operator/stats` maydonlari — backend SQL i bilan aynan (bonusRules.bonusTotals, real tekshiruvda isbotlangan).
-      const stats = bonusTotals(mockBonusEntries(), operatorId, start, end);
-      const row = mockBonusReport(MONTH).items.find((item) => item.operatorId === operatorId);
-      expect(row && { upsellBonus: row.upsellBonus, upsellBonusCount: row.upsellBonusCount, upsellBonusCancelled: row.upsellBonusCancelled })
-        .toEqual({ upsellBonus: stats.upsellBonus, upsellBonusCount: stats.upsellBonusCount, upsellBonusCancelled: stats.upsellBonusCancelled });
-      const line = page.getByTestId(`obn-row-${operatorId}`);
-      await expect(line.locator('td').nth(7)).toContainText(money(stats.earned));
-      await expect(line.locator('td').nth(8)).toContainText(stats.upsellBonusCancelled ? money(-stats.upsellBonusCancelled) : '0');
-      await expect(line.locator('td').last()).toHaveText(money(stats.upsellBonus));
+    for (const operatorId of ['1051', '1060', '1062']) {
+      // `/operator/stats` va hisobot backendda bitta `bonusTotals` dan o'qiydi (real tekshiruvda ikkalasi solishtirilgan).
+      const [stats] = bonusTotals(mockBonusEntries(), start, end, operatorId).map((totals) => bonusReportRow(totals, null));
+      const row = reportRow(MONTH, operatorId);
+      expect(row && { salesBonus: row.salesBonus, upsellBonus: row.upsellBonus }).toEqual({ salesBonus: stats.salesBonus, upsellBonus: stats.upsellBonus });
+      await expect(page.getByTestId(`obn-row-${operatorId}`).locator('td').last()).toHaveText(money(stats.salesBonus + stats.upsellBonus));
     }
+  });
+
+  test('mock = backend: ortiqcha parametr va noto‘g‘ri oy — 400 (backend matni), kelajak oy — 200 bo‘sh', async ({ page }) => {
+    await signIn(page);
+    await openBonuses(page);
+    const call = (query: string) => page.evaluate(async (url) => {
+      const response = await fetch(url, { credentials: 'include', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+      return { status: response.status, body: await response.json() as { message: unknown; errorCode?: string; details?: unknown; data?: { items: unknown[]; to: string } } };
+    }, `/api/v1/admin/finance/operator-bonuses${query}`);
+    const extra = await call('?month=2026-12&operatorId=1051');
+    expect(extra.status).toBe(400);
+    expect(extra.body).toMatchObject({ errorCode: 'VALIDATION_ERROR', message: ['property operatorId should not exist'], details: [{ field: 'operatorId', error: 'property operatorId should not exist' }] });
+    const bad = await call('?month=2026-13');
+    expect(bad.body).toMatchObject({ errorCode: 'VALIDATION_ERROR', message: ['month: YYYY-MM kerak'], details: [{ field: '', error: 'month: YYYY-MM kerak' }] });
+    const future = await call('?month=2027-03');
+    expect(future.status).toBe(200);
+    expect(future.body.data).toMatchObject({ items: [], to: '2027-03-31' });
   });
 
   test('vedomost PDF yuklanadi; server bermasa (404) — «hali tayyor emas», soxta fayl yo‘q', async ({ page }) => {
@@ -212,16 +280,20 @@ test.describe('Operator bonuslari', () => {
     await expect(page.getByTestId('obn-statement-missing')).toContainText('Hozircha CSV dan foydalaning');
   });
 
-  test('stavka: moliya uchun sozlama 403 → «stavkani admin belgilaydi»; superadmin — summa', async ({ page }) => {
+  test('stavka hisobotning o‘zidan (moliya ham ko‘radi); sozlama endpointi chaqirilmaydi; bonuslar ro‘yxati 404 — ochiq izoh', async ({ page }) => {
+    const settingCalls: string[] = [];
+    page.on('request', (request) => { if (request.url().includes('/api/v1/admin/operator-bonus')) settingCalls.push(request.url()); });
     await signIn(page);
     await openBonuses(page);
-    await expect(page.getByTestId('obn-rate')).toHaveText('stavkani admin belgilaydi');
+    await expect(page.getByTestId('obn-rate')).toHaveText(`sotuv ${money(db.operatorBonus.saleBonus)} · upsell ${money(db.operatorBonus.upsellBonus)} so‘m`);
+    expect(settingCalls).toEqual([]);
 
-    await logoutViaUserMenu(page);
-    await expect(page).toHaveURL(/\/login/);
-    await signIn(page, SUPERADMIN);
-    await openBonuses(page);
-    await expect(page.getByTestId('obn-rate')).toHaveText(`${money(db.operatorBonus.upsellBonus)} so‘m`);
+    await page.route('**/api/v1/admin/finance/operator-bonuses/*/lines**', (route) => route.fulfill({ status: 404, json: { statusCode: 404, message: 'Cannot GET', errorCode: 'NOT_FOUND' } }));
+    const row = mockBonusReport(MONTH).items[0];
+    await page.getByTestId(`obn-row-${row.operatorId}`).getByRole('button').click();
+    await expect(page.getByTestId('obn-lines-unavailable')).toContainText('Server bonuslar ro‘yxatini hali bermaydi');
+    await expect(page.getByTestId('obn-lines').locator('li')).toHaveCount(0);
+    await expect(page.getByTestId('obn-lines-net')).toHaveText(`${money(row.total)} so‘m`);
   });
 });
 
@@ -379,7 +451,7 @@ test.describe('Rollar (qabul mezoni 2) va real backend holati', () => {
     await expect(page).toHaveURL(/\/login/);
     await signIn(page, SUPERADMIN);
     await openBonuses(page);
-    await expect(page.getByTestId('obn-total')).toHaveText(money(reportTotals(mockBonusReport(MONTH).items).total));
+    await expect(page.getByTestId('obn-total')).toHaveText(money(mockBonusReport(MONTH).totals.total));
     await openReceipts(page);
     await expect(page.getByTestId('fck-table')).toBeVisible();
     await expect(mainNav(page).getByRole('link', { name: 'Operator bonuslari' })).toHaveCount(0);
@@ -390,7 +462,7 @@ test.describe('Rollar (qabul mezoni 2) va real backend holati', () => {
     await expect(mainNav(page).getByRole('link')).toHaveText(['Elchi sverkasi', 'Hisoblar', 'Pul yechish so‘rovlari', 'Cheklar', 'Operator bonuslari']);
   });
 
-  test('server endpointi yo‘q (404) — «server hali bermaydi», soxta qator ham, chek ham yo‘q', async ({ page }) => {
+  test('endpoint yo‘q (404) — «server hali bermaydi», soxta qator ham, chek ham yo‘q; 403 — ruxsat xatosi, «hali bermaydi» emas', async ({ page }) => {
     await page.route('**/api/v1/admin/finance/operator-bonuses**', (route) => route.fulfill({ status: 404, json: { message: 'Cannot GET' } }));
     await page.route('**/api/v1/admin/finance/receipts**', (route) => route.fulfill({ status: 404, json: { message: 'Cannot GET' } }));
     await signIn(page);
@@ -406,6 +478,11 @@ test.describe('Rollar (qabul mezoni 2) va real backend holati', () => {
     await expect(page.getByTestId('fck-table')).toHaveCount(0);
     await expect(page.getByRole('tab')).toHaveCount(0);
     await expect(page.getByTestId('fck-rules')).toContainText('Chekni Elchi kuryeri posilkani topshirish paytida');
+
+    await page.route('**/api/v1/admin/finance/operator-bonuses?**', (route) => route.fulfill({ status: 403, json: { statusCode: 403, message: 'Bu amal uchun ruxsat yetarli emas', errorCode: 'FORBIDDEN' } }));
+    await page.goto('/finance/operator-bonuses');
+    await expect(page.getByTestId('obn-error')).toContainText('Bonus hisobini faqat moliya va superadmin ko‘radi.');
+    await expect(page.getByTestId('obn-unavailable')).toHaveCount(0);
   });
 });
 
@@ -416,7 +493,7 @@ test.describe('Telefon (390)', () => {
     await signIn(page);
     await page.goto('/finance/operator-bonuses');
     await expect(page.getByTestId('obn-cards')).toBeVisible();
-    await expect(page.getByTestId('obn-total')).toHaveText(`${money(reportTotals(mockBonusReport(MONTH).items).total)} so‘m`);
+    await expect(page.getByTestId('obn-total')).toHaveText(`${money(mockBonusReport(MONTH).totals.total)} so‘m`);
     expect(await findClippedBlocks(page)).toEqual([]);
 
     await page.goto('/finance/receipts');

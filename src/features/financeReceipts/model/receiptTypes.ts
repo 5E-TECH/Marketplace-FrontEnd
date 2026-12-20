@@ -1,5 +1,5 @@
 /**
- * Fiskal cheklar (FE-44, BE-41, EQ-09: chekni Elchi kuryeri chiqaradi). Backend be908a7 chek holatini saqlamaydi va
+ * Fiskal cheklar (FE-44, BE-41, EQ-09: chekni Elchi kuryeri chiqaradi). Backend (b0e9ab7 da ham) chek holatini saqlamaydi va
  * gateway endpointi yo'q — ro'yxat, xulosa va eksport taklif: docs/api-taklif/fe-44-moliya-bonus-cheklar.md §4–§6.
  * Moliya uchun faqat o'qish (qabul mezoni 4): qayta yuborish, tuzatish amallari yo'q.
  */
