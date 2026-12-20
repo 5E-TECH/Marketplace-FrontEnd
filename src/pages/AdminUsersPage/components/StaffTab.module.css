@@ -77,6 +77,9 @@
 .personName { font-size: 14px; line-height: 20px; font-weight: 600; }
 .you { color: var(--color-text-secondary); font-weight: 500; }
 .personCode { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+/* FE-50: «· masofadan» — ruxsati bor operator. */
+.remoteMark { display: inline-flex; align-items: center; gap: 3px; color: var(--color-text); font-weight: 600; vertical-align: top; }
+.remoteMark > svg { display: block; flex: none; width: 13px; height: 13px; }
 .loginStack { display: flex; flex-direction: column; }
 .loginStack > span { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
 
