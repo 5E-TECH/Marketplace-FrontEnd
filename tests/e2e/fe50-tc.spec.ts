@@ -289,8 +289,11 @@ test('TC5 390 px: holat qatori, navbat, lid kartasi, pastki panel va natija vara
   const sheet = page.getByTestId('call-result-sheet');
   await expect(sheet).toBeVisible();
   // Varaq pastdan (R7): yuqorisi ekran o'rtasidan pastda boshlanmaydi, pastki cheti ekran pastida (16 px ichki chekka).
-  const sheetBox = await sheet.boundingBox();
-  expect(sheetBox && sheetBox.y > 80 && PHONE.height - (sheetBox.y + sheetBox.height) <= 24).toBe(true);
+  // Oyna ochilish animatsiyasi bilan chiqadi — sekin mashinada (CI) o'lchov joyiga tushguncha kutiladi.
+  await expect.poll(async () => {
+    const box = await sheet.boundingBox();
+    return Boolean(box && box.y > 80 && PHONE.height - (box.y + box.height) <= 24);
+  }).toBe(true);
   for (const name of ['Buyurtma tasdiqlandi', 'Keyinroq qiling', 'O‘ylab ko‘radi', 'Aniq rad etdi']) await expect(sheet.getByRole('radio', { name: new RegExp(name) })).toBeVisible();
   await sheet.getByRole('button', { name: 'Skriptga qaytish' }).click();
 
