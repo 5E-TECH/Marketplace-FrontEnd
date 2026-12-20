@@ -69,7 +69,8 @@ export const mockPolicyAudit = (): MockPolicyAudit[] => [{
 }];
 
 /** Global narx sozlamasi — sozlamalar ekrani (FE-14) o'zgartiradigan jonli obyekt (`../settingsStore`). */
-export const GLOBAL_POLICY: Schemas['PricePolicyDto'] = LIVE_POLICY;
+// Javobda izoh yo'q: backend `PricePolicyValues = Omit<PricePolicyDto, 'comment'>` — izoh faqat auditga yoziladi.
+export const GLOBAL_POLICY: Omit<Schemas['PricePolicyDto'], 'comment'> = LIVE_POLICY;
 
 /** Mock ichki maydonlari javobga chiqmaydi (`productResponse`). */
 export interface MockAdminProduct extends AdminProductListItem {
@@ -234,7 +235,7 @@ export function mockOfferContents(offers: readonly MockOffer[] = mockOffers()): 
   const contents: Record<string, OfferContent> = {};
   offers.forEach((offer) => {
     contents[offer.productId] = {
-      productId: offer.productId, callScript: null, highlights: HIGHLIGHTS[offer.productId] ?? [],
+      productId: offer.productId, callScript: null, callScriptRu: null, bothScriptsRequired: false, highlights: HIGHLIGHTS[offer.productId] ?? [],
       boxContents: (offer.boxContents ?? '').replace(/\.$/, '').split(',').map((item) => item.trim()).filter(Boolean),
       updatedAt: daysAgo(ON_SALE_DAYS[offer.productId] ?? 10),
     };
