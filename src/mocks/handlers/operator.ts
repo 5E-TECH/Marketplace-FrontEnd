@@ -291,6 +291,9 @@ function makeLead(seed: Seed): LeadCard {
     price: address ? priceFor(offer, quantity, 'CENTER', Boolean(seed.blacklist)) : null,
     rejectReason: null,
     callScript: null,
+    // BE-90: skript tili (skript yo'q — null) va operator profil tili (mock operatorlari — o'zbekcha).
+    callScriptLanguage: null,
+    operatorLanguage: 'uz',
     stockShortage: seed.stockShortage ?? false,
     blacklistRejections: seed.blacklist ?? null,
     attemptsCount: attempts.length,
@@ -319,7 +322,8 @@ function present(lead: LeadCard): LeadCard {
       return { ...item, quantity, lineTotal: item.unitPrice * quantity, weightGrams: offerOf(item.productId).weightGrams, available: mockStock(item.productId) };
     })
     : [];
-  return { ...lead, items, attempts: withCalls(lead.attempts), callScript: db.offerContents[lead.product.id]?.callScript ?? script(lead) };
+  const callScript = db.offerContents[lead.product.id]?.callScript ?? script(lead);
+  return { ...lead, items, attempts: withCalls(lead.attempts), callScript, callScriptLanguage: callScript ? 'uz' : null };
 }
 
 /** Qatorlar o'zgardi (BE-34, BE-45): karta narxi qayta hisoblanadi (manzil — yetkazish turi bo'lmasa narx yo'q). */
@@ -1125,7 +1129,9 @@ export const operatorHandlers = [
     if (denied) return denied;
     // Foizlar backenddagidek 0–100 (lead-service offer-math.ts; OpenAPI misoli approveRate 41). BE-45: `upsellRate` — qo'shimcha tovarli tasdiqlar / tasdiqlar;
     // `upsellBonus*` — upsell bonusi (so'm, soni, qaytarish sababli bekor qilingani), OpenAPI misolidagidek.
-    const stats: Schemas['OperatorStatsDto'] = { attempts: 38, confirmed: 9, approveRate: 41, saleRate: 72, firstCallMedianMinutes: 4, upsellRate: 15, upsellBonus: 20_000, upsellBonusCount: 2, upsellBonusCancelled: 0 };
+    const stats: Schemas['OperatorStatsDto'] = { attempts: 38, confirmed: 9, approveRate: 41, saleRate: 72, firstCallMedianMinutes: 4, upsellRate: 15, upsellBonus: 20_000, upsellBonusCount: 2, upsellBonusCancelled: 0,
+      // BE-51: sotuv bonusi (so'm, soni, bekor qilingani) va bekor qilingan bonuslar ro'yxati — bu mockda yozilmagan.
+      salesBonus: 0, salesBonusCount: 0, salesBonusCancelled: 0, bonusCancellations: [] };
     return ok(stats);
   }),
   // BE-15 (OPR-6, T6): server qo'ng'irog'i — lid shu operatorning bronida bo'lishi shart; raqam javobda yo'q.

@@ -76,7 +76,8 @@ export const wholesalerStockHandlers: HttpHandler[] = [
       const open = requests.get(lot.id);
       return {
         ...lot, stockLotId: lot.expiryDate ? lot.id : null, batch: null, expiryWarning: 'expiryWarning' in lot ? lot.expiryWarning : false,
-        returnRequest: open ? { id: open.id, quantity: open.quantity, status: open.status, createdAt: open.createdAt } : null,
+        // Mockdagi so'rov faqat REQUESTED — olib ketish kuni hali belgilanmagan (backend: `SCHEDULED` da sana).
+        returnRequest: open ? { id: open.id, quantity: open.quantity, status: open.status, createdAt: open.createdAt, pickupDate: null } : null,
       };
     });
     return ok({ items } satisfies Schemas['WholesalerStockLotsDto']);
