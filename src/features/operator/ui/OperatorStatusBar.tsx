@@ -11,6 +11,8 @@ import { DialogCancel, DialogPrimary, Dialog } from '../../../shared/ui/Dialog/D
 import { useCallbackReminders } from './useCallbackReminders';
 import { useOptionalSoftphone } from '../softphone/softphoneContext';
 import { softphoneStatus } from '../softphone/softphoneStatus';
+import { isRemoteOpen } from '../lib/remoteWork';
+import { useRemoteMode } from '../model/useRemoteMode';
 import styles from './OperatorStatusBar.module.css';
 import { StatusBadge } from '../../../shared/ui/StatusBadge/StatusBadge';
 import { leadNumber } from '../../../shared/lib/leadNumber';
@@ -27,8 +29,11 @@ const STATES: ReadonlyArray<{ value: OperatorState; label: 'operator.online' | '
  * bronlar navbatga qaytadi (3-bo'lim); bron yo'q bo'lsa — oynasiz, toast. `supervisor` — nazoratchi ish joyida (FE-32,
  * nazoratchi-ish-joyi.holatlar 3–4): «Oflayn» — kuzatish rejimi; onlayn va oflayn bo'lganda toast.
  */
-export function OperatorStateSwitch({ compact = false, supervisor = false }: { compact?: boolean; supervisor?: boolean }) {
+export function OperatorStateSwitch({ compact = false, readOnly = false, supervisor = false }: { compact?: boolean; readOnly?: boolean; supervisor?: boolean }) {
   const { t } = useTranslation();
+  // FE-50: telefon va planshetda ruxsatsiz (yoki ish joyi yopilgan) — holat o'zgarmaydi, faqat ko'rsatiladi.
+  const gate = useRemoteMode().gate;
+  const locked = readOnly || (gate !== 'desktop' && !isRemoteOpen(gate));
   const { message, notification } = App.useApp();
   const current = useOperatorStateQuery().data?.state ?? 'OFFLINE';
   const mine = useOperatorLeadsQuery().data ?? [];
@@ -87,6 +92,19 @@ export function OperatorStateSwitch({ compact = false, supervisor = false }: { c
   };
 
   const shownLabel = t(STATES.find((item) => item.value === shown)?.label ?? 'operator.offline');
+
+  // Planshet sarlavhasida (29, 30-kadrlar) ruxsatsiz holat tugmasi yo'q; telefon holat qatori `readOnly` bilan chaqiradi.
+  if (locked && compact && !readOnly) return null;
+  if (locked) {
+    return (
+      <div className={styles.state}>
+        <span className={styles.stateButton} data-state={current} data-readonly="" data-testid="operator-state-readonly">
+          <span className={styles.dot} aria-hidden />
+          {t(STATES.find((item) => item.value === current)?.label ?? 'operator.offline')}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.state}>
@@ -208,10 +226,20 @@ export function OperatorBookingsClock({ row = false }: { row?: boolean }) {
   useCallbackReminders(leads.data, now);
 
   const softphone = softphoneStatus(useOptionalSoftphone());
+  // FE-50 (operator-masofaviy.planshet): ruxsat bilan planshetda qo'ng'iroq provayder orqali telefonga keladi.
+  const gate = useRemoteMode().gate;
+  const remote = isRemoteOpen(gate);
+  // Planshetda ruxsatsiz yoki ish joyi yopilgan (operator-masofaviy 29, 30): pastki qator ko'rsatilmaydi.
+  if (row && gate !== 'desktop' && !remote) return null;
 
   return (
     <div className={styles.meta} data-row={row || undefined}>
-      {softphone ? (
+      {remote ? (
+        <span className={styles.softphone} data-testid="remote-call-status" data-status="connected">
+          <span className={styles.softphoneDot} aria-hidden />
+          {t('orw.callVia')} <strong>{t('orw.callViaPhone')}</strong>
+        </span>
+      ) : softphone ? (
         <span className={styles.softphone} data-testid="softphone-status" data-status={softphone}>
           <span className={styles.softphoneDot} aria-hidden />
           {t('osp.top.label')} <strong>{t(`osp.top.${softphone}`)}</strong>

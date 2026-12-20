@@ -187,6 +187,43 @@ test('TC5: qaror «yo‘q» (VITE_SUPERVISOR_WORKSPACE=false) — menyu bandi yo
   await expect(page.getByTestId('forbidden-page')).toBeVisible();
 });
 
+test('qurilma: nazoratchi telefonda «Faqat kompyuterda» (ruxsat qatorisiz), sensorli planshetda ish joyi ochiq', async ({ browser }) => {
+  // FE-50 masofaviy ruxsati faqat operatorga (taklif §1, §3): nazoratchi-ish-joyi.mobil — telefonda ochilmaydi,
+  // nazoratchi-ish-joyi.planshet — planshetda kompyuterdagidek.
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  await installMockApi(phone);
+  const onPhone = await phone.newPage();
+  await signIn(onPhone, '900000004');
+  await onPhone.goto('/operator');
+  const stub = onPhone.getByTestId('desktop-only');
+  await expect(stub).toContainText('Ish joyi faqat kompyuterda');
+  await expect(stub).toContainText('Kompyuter yoki planshetda oching');
+  await expect(stub).not.toContainText('Admin ruxsat bersa');
+  await expect(onPhone.getByTestId('operator-phone')).toContainText('Lid kompyuterdagi «Keyingi lid» orqali olinadi');
+  await expect(strip(onPhone)).toContainText('Nazorat');
+  await expect(onPhone.getByRole('heading', { name: 'Bugun — siz' })).toBeVisible();
+  await expect(nextButton(onPhone)).toHaveCount(0);
+  await phone.close();
+
+  const tablet = await browser.newContext({ viewport: { width: 900, height: 1200 }, hasTouch: true });
+  await installMockApi(tablet, { reset: false });
+  const onTablet = await tablet.newPage();
+  await signIn(onTablet, '900000004');
+  await onTablet.goto('/operator');
+  await expect(pageTitle(onTablet)).toHaveText('Ish joyi');
+  await expect(nextButton(onTablet)).toBeVisible();
+  await expect(onTablet.getByTestId('desktop-only')).toHaveCount(0);
+  await expect(onTablet.getByTestId('operator-state-readonly')).toHaveCount(0);
+  await expect(strip(onTablet)).toBeVisible();
+  // Sensorli planshetdan ham holat o'zgaradi va lid olinadi (`X-Client-Device: TABLET`; qurilma cheklovi faqat operatorga).
+  await onTablet.getByRole('button', { name: /Oflayn/ }).first().click();
+  await onTablet.getByRole('menuitemradio', { name: /Onlayn/ }).click();
+  await expect(onTablet.getByRole('button', { name: /Onlayn/ }).first()).toBeVisible();
+  await nextButton(onTablet).click();
+  await expect(card(onTablet).getByRole('heading', { level: 2 })).toHaveText('Sarvar');
+  await tablet.close();
+});
+
 test('mezon 2: operator menyusi va ish joyi o‘zgarmaydi', async ({ page }) => {
   await signIn(page, '900000003');
   await expect(page).toHaveURL(/\/operator$/);

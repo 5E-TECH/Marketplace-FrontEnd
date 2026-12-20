@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { App, Skeleton } from 'antd';
-import { ArrowRight, ChevronRight, CircleX, Coffee, Headset, Inbox, Monitor, Phone, Power, Search, Timer } from 'lucide-react';
+import { ArrowRight, ChevronRight, CircleX, Coffee, Headset, Inbox, Phone, Power, Search, Timer } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../app/store/hooks';
@@ -23,7 +23,10 @@ import {
 import { clock, durationLabel, outcomeLabel, rejectLabel, statusLabel } from '../../features/operator/lib/leadFormat';
 import { BOOKING_MINUTES, isNoAnswer } from '../../features/operator/lib/leadRules';
 import { isMultiItem } from '../../features/operator/lib/orderLines';
+import { isRemoteOpen, OPERATOR_PHONE_MISSING, REMOTE_WORK_ENDING, REMOTE_WORK_REQUIRED } from '../../features/operator/lib/remoteWork';
 import { forgetLeadCall } from '../../features/operator/model/useLeadCall';
+import { useRemoteMode, useRemoteRefusalWatcher } from '../../features/operator/model/useRemoteMode';
+import { OperatorPhoneStub } from '../../features/operator/ui/OperatorPhoneStub';
 import { useOptionalSoftphone } from '../../features/operator/softphone/softphoneContext';
 import { useNow } from '../../shared/lib/useNow';
 import type { LeadCard, LeadResultAccepted, LeadResultInput, LeadStatus, OperatorAttemptItem } from '../../features/operator/model/operatorTypes';
@@ -32,7 +35,6 @@ import { getApiErrorCode, getApiErrorFields, getApiErrorMessage, getApiRequestId
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { formatMinutes } from '../../shared/lib/duration';
 import { tashkentDate, tashkentDateTime } from '../../shared/lib/tashkentTime';
-import { useMediaQuery } from '../../shared/lib/useMediaQuery';
 import { shortPersonName } from '../../shared/lib/personName';
 import { formatMoney } from '../../shared/ui/MoneyText/formatMoney';
 import { ActiveLead, type ConfirmOrderRequest, type OrderDone } from './ActiveLead';
@@ -43,9 +45,20 @@ import { QueueColumn, TodayStatsList } from './QueueColumn';
 import { DevicePill, SupervisorPhoneStrip, SupervisorStrip, useRedLeadToast, WorkRules } from './SupervisorDesk';
 import { useRedListQuery } from '../../features/supervisor/api/supervisorQueries';
 import deskStyles from './SupervisorDesk.module.css';
+import {
+  RemoteClosedCard,
+  RemoteEndingNote,
+  RemoteGrantedCard,
+  RemoteInfoCard,
+  RemoteLoading,
+  RemoteNoCallCard,
+  RemoteOnlineFooter,
+  RemoteStatusRow,
+  type RemoteDevice,
+  type RemoteLastLead,
+} from './RemoteParts';
 import { confirmBlocked, RESULT_TILES, type DialogChoice, type ResultChoice } from './resultChoices';
 import styles from './OperatorWorkspace.module.css';
-import { DotLabel } from '../../shared/ui/Badge/Badge';
 import { StatusBadge } from '../../shared/ui/StatusBadge/StatusBadge';
 import { leadNumber } from '../../shared/lib/leadNumber';
 
@@ -85,7 +98,12 @@ export default function OperatorHomePage() {
   const selfId = authUser ? String(authUser.id) : null;
   const { message, notification } = App.useApp();
   const queryClient = useQueryClient();
-  const phone = useMediaQuery('(max-width: 767.98px)');
+  // FE-50 (DZ-11): kompyuter — ish joyi o'zgarmaydi; telefon va planshet — faqat admin ruxsati bilan (aks holda tushuntirish).
+  const { device, gate, remote } = useRemoteMode();
+  const phone = device === 'PHONE';
+  const remoteOpen = isRemoteOpen(gate);
+  const remoteDevice: RemoteDevice | null = remoteOpen && device !== 'DESKTOP' ? device : null;
+  useRemoteRefusalWatcher(remoteOpen);
   const now = useNow();
   const today = tashkentDate(now);
 
@@ -110,6 +128,8 @@ export default function OperatorHomePage() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [resultError, setResultError] = useState<string | null>(null);
   const [nextError, setNextError] = useState<{ at: number; requestId: string | null } | null>(null);
+  // Ish joyi yopilganda (5, 6, 30-kadrlar) oxirgi lid: buyurtma yoki natija saqlandi.
+  const [lastLead, setLastLead] = useState<RemoteLastLead | null>(null);
   const warned = useRef<string | null>(null);
   const expired = useRef<string | null>(null);
   const primaryRef = useRef<(() => void) | null>(null);
@@ -158,6 +178,8 @@ export default function OperatorHomePage() {
     setDone(null);
     resetConfirm();
   }, [resetConfirm]);
+  // Telefonda buyurtma saqlangach (suhbat tugagan) karta yopiladi — navbat ko'rinadi (operator-masofaviy 21).
+  const closeDone = useCallback(() => setActiveId(null), [setActiveId]);
 
   // Ochiq lid yo'qoldi: bron tugadi yoki lid boshqa joyda yopildi — karta yopiladi, bir marta xabar.
   const goneLead = gone && card.data?.id === activeId ? card.data : null;
@@ -166,9 +188,11 @@ export default function OperatorHomePage() {
     expired.current = activeId;
     storeActive(null);
     void queryClient.invalidateQueries({ queryKey: operatorKeys.leads });
+    // Ish joyi «Hozir» yopildi — lid navbatga qaytgani yopilish kartasida yozilgan, alohida xabar yo'q.
+    if (gate === 'closed') return;
     const label = goneLead ? `${leadNumber(goneLead.id)} · ${goneLead.customerName}. ` : '';
     notification.warning({ title: t(bookedLeftRaw !== null && bookedLeftRaw <= 0 ? 'opw.bookingEnded' : 'opw.cardGone'), description: `${label}${t('opw.bookingEndedText')}`, placement: 'bottomRight', duration: 6 });
-  }, [activeId, bookedLeftRaw, gone, goneLead, notification, queryClient, t]);
+  }, [activeId, bookedLeftRaw, gate, gone, goneLead, notification, queryClient, t]);
 
   // Bron tugashiga 1 daqiqa qolganda ogohlantirish (operator-lid-kartasi 1).
   useEffect(() => {
@@ -196,12 +220,16 @@ export default function OperatorHomePage() {
 
   const leastLeft = bookings[0];
   let blockedReason: string | null = null;
+  // Masofadan: telefoniya yoki mobil raqam yo'q bo'lsa lid berilmaydi (36-kadr) — aks holda bron bekorga ketadi.
+  const remoteNoCall = remoteOpen && (!stateQuery.data?.callEnabled || !remote?.callPhone);
   if (state === 'OFFLINE') blockedReason = t(supervisor ? 'nzw.reasonOffline' : 'opw.reasonOffline');
   else if (state === 'BREAK') blockedReason = t('opw.reasonBreak');
+  else if (gate === 'ending') blockedReason = t('orw.reason.ending');
+  else if (remoteNoCall) blockedReason = t('orw.reason.noCall');
   else if (bookings.length >= max) blockedReason = t('opw.reasonLimit', { max });
   else if (micGate) blockedReason = t(micGate === 'missing' ? 'osp.reason.missing' : micGate === 'requesting' ? 'osp.reason.asking' : 'osp.reason.denied');
   else if (linkFailed) blockedReason = t('osp.reason.link');
-  else if (queue.data && queue.data.newLeads + queue.data.dueCallbacks === 0) blockedReason = t('opw.reasonEmpty');
+  else if (queue.data && queue.data.newLeads + queue.data.dueCallbacks === 0) blockedReason = t(remoteOpen ? 'orw.reason.empty' : 'opw.reasonEmpty');
   const blockedTone = blockedReason && (micGate || linkFailed) && state === 'ONLINE' && bookings.length < max
     ? (micGate === 'missing' ? 'warning' as const : micGate === 'requesting' ? 'info' as const : 'danger' as const)
     : undefined;
@@ -226,6 +254,12 @@ export default function OperatorHomePage() {
       onSuccess: (lead) => setActiveId(lead.id),
       onError: (error) => {
         const code = getApiErrorCode(error);
+        // FE-50: masofadan ishlash o'chirilgan yoki mobil raqam yo'q — holat yangilanadi, sahifa o'zi ko'rsatadi.
+        if (code === REMOTE_WORK_REQUIRED || code === REMOTE_WORK_ENDING || code === OPERATOR_PHONE_MISSING) {
+          void queryClient.invalidateQueries({ queryKey: operatorKeys.state });
+          if (code !== REMOTE_WORK_REQUIRED) void message.info(getApiErrorMessage(error));
+          return;
+        }
         if (code === 'OPERATOR_ON_BREAK' || code === 'OPERATOR_OFFLINE' || code === 'BOOKING_LIMIT_REACHED' || code === 'LEAD_QUEUE_EMPTY') {
           void queryClient.invalidateQueries({ queryKey: operatorKeys.all });
           void message.info(getApiErrorMessage(error));
@@ -277,6 +311,9 @@ export default function OperatorHomePage() {
     submitResult.mutate({ id: activeCard.id, input }, {
       onSuccess: (result) => {
         savedToast(result, input.outcome);
+        setLastLead({ id: activeCard.id, name: activeCard.customerName, kind: 'result', at: Date.now() });
+        // «Suhbatdan keyin» o'chirilgan: natija kiritildi — ish joyi yopilgani darhol ko'rinadi.
+        if (gate === 'ending') void queryClient.invalidateQueries({ queryKey: operatorKeys.state });
         forgetLeadCall();
         setActiveId(null);
       },
@@ -306,6 +343,8 @@ export default function OperatorHomePage() {
         storeActive(null);
         forgetLeadCall();
         setDone({ ...request, card: confirmed, result, at });
+        setLastLead({ id: saved.id, name: saved.customerName, kind: 'order', at });
+        if (gate === 'ending') void queryClient.invalidateQueries({ queryKey: operatorKeys.state });
         const price = request.price;
         const fee = price ? (price.deliveryFee === 0 ? t('opo.free') : formatMoney(price.deliveryFee)) : null;
         notification.success({
@@ -395,13 +434,29 @@ export default function OperatorHomePage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [phone]);
 
-  if (phone) {
-    // Telefonda ish joyi ochilmaydi (karkas-E 4.7, operator-buyurtma-formasi.mobil): faol bron haqida eslatma,
-    // holat (telefondan o'zgarmaydi) va bugungi natija.
+  const todaySection = (
+    <section className={styles.phoneToday} aria-labelledby="operator-today-title">
+      <div className={styles.todayHead}>
+        <h2 id="operator-today-title">{t(supervisor ? 'nzw.todayTitle' : 'opw.todayTitle')}</h2>
+        {supervisor ? <span className={styles.todayLive}>{t('nzw.realtime')}</span> : null}
+      </div>
+      <TodayStatsList stats={stats.data} bonus={!supervisor} />
+    </section>
+  );
+
+  if (gate === 'blocked') {
+    // Ruxsatsiz telefon va planshet (karkas-E 4.7; operator-masofaviy 1, 29): ish joyi ochilmaydi — faol bron haqida
+    // eslatma, admin ruxsati yo'li, holat (bu qurilmadan o'zgarmaydi) va bugungi natija. Nazoratchi (FE-32,
+    // nazoratchi-ish-joyi.mobil): faqat telefonda; masofaviy ruxsat yo'q — ruxsat qatori o'rniga «Nazorat» qatori.
     const live = bookings[0];
     return (
-      <div className={styles.phonePage} data-testid="operator-phone">
-        {live ? (
+      <OperatorPhoneStub
+        tablet={device === 'TABLET'}
+        cardTestId="desktop-only"
+        text={supervisor ? t('shell.desktopOnlyText') : undefined}
+        permit={!supervisor}
+        note={t(supervisor ? 'nzw.phoneNote' : device === 'TABLET' ? 'orw.blocked.noteTablet' : 'opo.phoneStateNote')}
+        before={live ? (
           <div className={styles.phoneNote} role="note">
             <Headset aria-hidden />
             <div>
@@ -410,24 +465,26 @@ export default function OperatorHomePage() {
             </div>
           </div>
         ) : null}
-        <section className={styles.phoneCard} aria-labelledby="operator-desktop-only" data-testid="desktop-only">
-          <span className={styles.phoneIcon} aria-hidden><Monitor /></span>
-          <h2 id="operator-desktop-only">{t('shell.desktopOnlyTitle')}</h2>
-          <p>{t('shell.desktopOnlyText')}</p>
-        </section>
-        <section className={styles.phoneState} aria-label={t('opo.phoneStateLabel')}>
-          <div><span>{t('opo.phoneState')}</span><DotLabel tone={state === 'ONLINE' ? 'success' : state === 'BREAK' ? 'warning' : 'neutral'}>{t(state === 'ONLINE' ? 'operator.online' : state === 'BREAK' ? 'operator.break' : 'operator.offline')}</DotLabel></div>
-          <div><span>{t('opo.phoneBookings')}</span><strong>{bookings.length}/{max}</strong></div>
-          <p>{t(supervisor ? 'nzw.phoneNote' : 'opo.phoneStateNote')}</p>
-        </section>
+      >
         {supervisor ? <SupervisorPhoneStrip queue={queue.data} selfId={selfId} /> : null}
-        <section className={styles.phoneToday} aria-labelledby="operator-today-title">
-          <div className={styles.todayHead}>
-            <h2 id="operator-today-title">{t(supervisor ? 'nzw.todayTitle' : 'opw.todayTitle')}</h2>
-            {supervisor ? <span className={styles.todayLive}>{t('nzw.realtime')}</span> : null}
-          </div>
-          <TodayStatsList stats={stats.data} bonus={!supervisor} />
-        </section>
+        {todaySection}
+      </OperatorPhoneStub>
+    );
+  }
+
+  if (gate === 'loading') {
+    return <div className={styles.phonePage}><RemoteLoading /></div>;
+  }
+
+  if (gate === 'closed' && remote && device !== 'DESKTOP') {
+    // Ruxsat o'chirildi (TC4): shu qurilmadagi ish joyi yopildi, kompyuterdagisi ochiq. «Hozir» — suhbat uzilgan lid.
+    const dropped = remote.revokeMode === 'NOW' && activeId && !done
+      ? { id: activeId, name: card.data?.id === activeId ? card.data.customerName : '', kind: 'dropped' as const, at: remote.revokedAt ? Date.parse(remote.revokedAt) : now }
+      : null;
+    return (
+      <div className={styles.phonePage} data-testid="operator-remote-closed">
+        {phone ? <RemoteStatusRow readOnly /> : null}
+        <RemoteClosedCard remote={remote} device={device} last={dropped ?? lastLead} bookings={bookings.length} max={max} callbacks={callbacks.length} />
       </div>
     );
   }
@@ -451,9 +508,18 @@ export default function OperatorHomePage() {
     />
   );
 
+  // Masofadan ishlash tepasidagi eslatmalar: «Suhbatdan keyin» o'chirildi (4-kadr), qo'ng'iroq ulanmagan (36-kadr).
+  const remoteNotes = remoteDevice && remote ? (
+    <>
+      {gate === 'ending' ? <RemoteEndingNote remote={remote} device={remoteDevice} /> : null}
+      {remoteNoCall && gate !== 'ending' ? <RemoteNoCallCard /> : null}
+    </>
+  ) : null;
+
   if (activeCard) {
     return (
       <>
+        {remoteDevice === 'PHONE' ? <RemoteStatusRow /> : null}
         <ActiveLead
           key={activeCard.id}
           card={activeCard}
@@ -475,6 +541,10 @@ export default function OperatorHomePage() {
           callRef={callRef}
           detectedRef={detectedRef}
           modalRef={upsellModalRef}
+          remote={remoteDevice}
+          callPhone={remote?.callPhone ?? null}
+          top={remoteNotes}
+          onDoneClose={closeDone}
         />
         <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
       </>
@@ -482,6 +552,49 @@ export default function OperatorHomePage() {
   }
 
   const emptyQueue = queue.data !== undefined && queue.data.newLeads + queue.data.dueCallbacks === 0;
+
+  if (remoteDevice === 'PHONE' && remote) {
+    // Telefon (operator-masofaviy.mobil): «Oflayn» — ruxsat berildi kartasi va «Onlayn bo'lish» (2-kadr); aks holda
+    // navbat, rejalashtirilgan qo'ng'iroqlar va «Bugun» bir ustunda (3-kadr), kerak bo'lsa holat kartasi.
+    let phoneBlock: ReactNode = null;
+    if (activeId && card.isPending) {
+      phoneBlock = <div className={`${styles.panel} ${styles.idle}`} aria-busy="true" aria-label={t('opw.cardLoading')}><Skeleton active title paragraph={{ rows: 6 }} /></div>;
+    } else if (state === 'BREAK') {
+      const since = stateQuery.data?.since ? Date.parse(stateQuery.data.since) : null;
+      phoneBlock = (
+        <section className={`${styles.panel} ${styles.idle}`} aria-label={t('opw.breakTitle')}>
+          <StateBlock icon={<Coffee />} tone="warning" title={since ? t('opw.breakTitleSince', { duration: formatMinutes(t, (now - since) / 60_000) }) : t('opw.breakTitle')} text={t('opw.breakText')}>
+            <button type="button" className={styles.primaryButton} disabled={stateMutation.isPending} onClick={goOnline}><Power aria-hidden />{t('opw.backToWork')}</button>
+          </StateBlock>
+        </section>
+      );
+    } else if (emptyQueue && !remoteNoCall && gate !== 'ending') {
+      phoneBlock = <RemoteInfoCard icon={<Inbox />} title={t('opw.emptyTitle')} text={t('orw.empty.text')} testId="remote-empty" />;
+    }
+    return (
+      <>
+        <RemoteStatusRow />
+        <div className={styles.page} data-remote="PHONE">
+          <div className={styles.workspace} data-active="idle">
+            <div className={styles.remoteTop}>{remoteNotes}</div>
+            {state === 'OFFLINE' ? (
+              <>
+                <RemoteGrantedCard remote={remote} device="PHONE" max={max} now={now} />
+                {todaySection}
+              </>
+            ) : (
+              <>
+                {queueColumn}
+                {phoneBlock}
+              </>
+            )}
+          </div>
+          {state === 'OFFLINE' ? <RemoteOnlineFooter disabled={stateMutation.isPending} onOnline={goOnline} /> : null}
+        </div>
+      </>
+    );
+  }
+
   let stateBlock: ReactNode;
   let withAttempts = false;
   if (activeId && card.isPending) {
@@ -547,10 +660,11 @@ export default function OperatorHomePage() {
   }
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-remote={remoteDevice ?? undefined}>
       <div className={styles.workspace} data-active="idle">
         {softphone?.link === 'reconnecting' ? <LinkLostBanner stoppedAt={null} /> : null}
         {supervisor ? <SupervisorStrip queue={queue.data} selfId={selfId} /> : null}
+        {remoteDevice ? <div className={styles.remoteTop}>{remoteNotes}</div> : null}
         {queueColumn}
         <section className={`${styles.panel} ${styles.idle}`} aria-label={t('opw.idleTitle')}>
           {nextError ? (

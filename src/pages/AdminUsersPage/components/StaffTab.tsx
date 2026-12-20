@@ -33,7 +33,7 @@ interface StaffTabProps {
   onDialog: (state: StaffDialogState) => void;
 }
 
-const FILTER_KEYS = { role: 'role', status: 'status', login: 'login' } as const;
+const FILTER_KEYS = { role: 'role', status: 'status', login: 'login', place: 'place' } as const;
 
 /**
  * «Xodimlar» yorlig'i (FE-15, admin-foydalanuvchilar + .planshet/.mobil/.holatlar): roli noma'lum xodim banneri,
@@ -59,7 +59,7 @@ export function StaffTab({ query, viewer, phone, compact = false, selectedId, on
     }
     setParams(next, { replace: true });
   };
-  const resetFilters = () => update({ q: null, role: null, status: null, login: null });
+  const resetFilters = () => update({ q: null, role: null, status: null, login: null, place: null });
 
   const all = query.data ?? [];
   const rows = all.filter((user) => matchesStaff(user, filters));
@@ -67,7 +67,11 @@ export function StaffTab({ query, viewer, phone, compact = false, selectedId, on
   const filtered = hasFilters(filters);
   const blockedOnly = filters.status === 'BLOCKED';
   const unknown = all.find((user) => user.role === null);
-  const caption = t(blockedOnly ? 'staff.caption.blocked' : filtered ? 'staff.caption.search' : 'staff.caption.all');
+  // «Ish joyi» (FE-50) — backend ruxsat maydonini bersagina (aks holda hamma «faqat kompyuter» bo'lib ko'rinardi).
+  const placeKnown = all.some((user) => user.remoteWork !== undefined);
+  const placeLabel = filters.place ? t(filters.place === 'remote' ? 'arw.filter.remote' : 'arw.filter.desktop') : null;
+  const caption = placeLabel && !blockedOnly ? t('arw.filter.caption', { place: placeLabel })
+    : t(blockedOnly ? 'staff.caption.blocked' : filtered ? 'staff.caption.search' : 'staff.caption.all');
 
   const onAction = (user: UserAccount, action: StaffAction) => {
     if (action === 'open') onOpen(user);
@@ -79,10 +83,12 @@ export function StaffTab({ query, viewer, phone, compact = false, selectedId, on
   const roleOptions: PillOption[] = [anyOption, ...STAFF_ROLES.map((role) => ({ value: role, label: t(ROLE_LABEL_KEYS[role]) }))];
   const statusOptions: PillOption[] = [anyOption, ...STATUS_FILTERS.map((status) => ({ value: status, label: t(STATUS_LABEL[status]) }))];
   const loginOptions: PillOption[] = [anyOption, { value: 'password', label: t('staff.login.password') }, { value: 'passwordCode', label: t('staff.login.passwordCode') }];
+  const placeOptions: PillOption[] = [anyOption, { value: 'desktop', label: t('arw.filter.desktop') }, { value: 'remote', label: t('arw.filter.remote') }];
   const chips = ([
     ['role', filters.role ? t(ROLE_LABEL_KEYS[filters.role]) : null, 'staff.filter.roleRemove'],
     ['status', filters.status ? t(STATUS_LABEL[filters.status]) : null, 'staff.filter.statusRemove'],
     ['login', filters.login ? t(filters.login === 'password' ? 'staff.login.password' : 'staff.login.passwordCode') : null, 'staff.filter.loginRemove'],
+    ['place', placeLabel, 'arw.filter.remove'],
   ] as const).filter(([, label]) => label);
 
   const searchBox = (
@@ -93,21 +99,30 @@ export function StaffTab({ query, viewer, phone, compact = false, selectedId, on
     </span>
   );
 
+  const searchText = filters.search.trim();
+  // «Masofadan ishlaydigan Marjona yo‘q» (DZ-11 17): qidiruvga bitta xodim mos — «Marjona I. ga ruxsat berilmagan».
+  const remoteEmpty = filters.place === 'remote';
+  const named = remoteEmpty && searchText ? all.filter((user) => matchesStaff(user, { ...filters, place: '' })) : [];
+  const emptyTitle = remoteEmpty ? (searchText ? t('arw.filter.emptySearch', { query: searchText }) : t('arw.filter.empty'))
+    : searchText ? t('staff.empty.search', { query: searchText }) : t('staff.empty.filter');
+  const emptyHint = remoteEmpty ? (named.length === 1 ? t('arw.filter.emptyNamed', { name: displayName(named[0]) }) : t('arw.filter.emptyText'))
+    : t(searchText ? 'staff.empty.searchText' : 'staff.empty.filterText');
+  const clearSearchOnly = Boolean(searchText) && !remoteEmpty;
   const emptyRow: ReactNode = rows.length ? null : (
     <div className={styles.emptyRow} data-testid="staff-empty">
       <span className={styles.emptyIcon} aria-hidden><SearchX /></span>
       <span className={styles.emptyText}>
-        <span className={styles.emptyTitle}>{filters.search.trim() ? t('staff.empty.search', { query: filters.search.trim() }) : t('staff.empty.filter')}</span>
-        <span className={styles.emptyHint}>{t(filters.search.trim() ? 'staff.empty.searchText' : 'staff.empty.filterText')}</span>
+        <span className={styles.emptyTitle}>{emptyTitle}</span>
+        <span className={styles.emptyHint}>{emptyHint}</span>
       </span>
-      <button type="button" className={styles.ghostButton} onClick={filters.search.trim() ? () => update({ q: null }) : resetFilters}>
-        {t(filters.search.trim() ? 'staff.empty.clearSearch' : 'staff.filter.reset')}
+      <button type="button" className={styles.ghostButton} onClick={clearSearchOnly ? () => update({ q: null }) : resetFilters}>
+        {t(clearSearchOnly ? 'staff.empty.clearSearch' : 'staff.filter.reset')}
       </button>
     </div>
   );
 
   // Desktop va planshetda — panel ichida pastda; telefonda — kartalar ostida (admin-foydalanuvchilar).
-  const footnote = all.length && !compact ? (
+  const footnote = filters.place ? <p className={styles.footnote}>{t('arw.filter.footnote')}</p> : all.length && !compact ? (
     <p className={styles.footnote}>
       {t('staff.footnote', { count: all.length })}
       <span className={styles.tabletOnly}> {t('staff.footnoteTablet')}</span>
@@ -128,7 +143,7 @@ export function StaffTab({ query, viewer, phone, compact = false, selectedId, on
           onClick={() => setShowAll(true)}
         />
       ) : null;
-      return <StaffCards groups={slice?.groups ?? groups} viewerId={viewer.id} caption={caption} blockedOnly={blockedOnly} onGiveRole={(user) => onDialog({ kind: 'role', user })} more={more} />;
+      return <StaffCards groups={slice?.groups ?? groups} viewerId={viewer.id} caption={caption} blockedOnly={blockedOnly} place={filters.place} onGiveRole={(user) => onDialog({ kind: 'role', user })} more={more} />;
     }
     return (
       <StaffTable
@@ -138,6 +153,7 @@ export function StaffTab({ query, viewer, phone, compact = false, selectedId, on
         sort={sort}
         onSort={() => update({ sort: sort === 'name' ? 'lastLoginDesc' : sort === 'lastLoginDesc' ? 'lastLoginAsc' : null })}
         blockedOnly={blockedOnly}
+        place={filters.place}
         onOpen={onOpen}
         onAction={onAction}
         compact={compact}
@@ -183,6 +199,7 @@ export function StaffTab({ query, viewer, phone, compact = false, selectedId, on
             <PillSelect label={t('staff.filter.role')} value={filters.role} onChange={(value) => update({ role: value || null })} options={roleOptions} onClear={() => update({ role: null })} clearLabel={t('staff.filter.roleClear')} />
             <PillSelect label={t('staff.filter.status')} value={filters.status} onChange={(value) => update({ status: value || null })} options={statusOptions} onClear={() => update({ status: null })} clearLabel={t('staff.filter.statusClear')} />
             {compact ? null : <PillSelect label={t('staff.filter.login')} value={filters.login} onChange={(value) => update({ login: value || null })} options={loginOptions} onClear={() => update({ login: null })} clearLabel={t('staff.filter.loginClear')} />}
+            {placeKnown || filters.place ? <PillSelect label={t('arw.filter.label')} value={filters.place} onChange={(value) => update({ place: value || null })} options={placeOptions} onClear={() => update({ place: null })} clearLabel={t('arw.filter.clear')} /> : null}
             {filtered ? <button type="button" className={styles.resetButton} onClick={resetFilters}><RotateCcw aria-hidden />{t('staff.filter.reset')}</button> : null}
           </div>
           {list()}
@@ -207,7 +224,7 @@ export function StaffTab({ query, viewer, phone, compact = false, selectedId, on
           icon={<ListFilter />}
           footer={(
             <>
-              <DialogCancel onClick={() => update({ role: null, status: null, login: null })}>{t('staff.filters.clear')}</DialogCancel>
+              <DialogCancel onClick={() => update({ role: null, status: null, login: null, place: null })}>{t('staff.filters.clear')}</DialogCancel>
               <button type="button" className={styles.sheetPrimary} onClick={() => setFiltersOpen(false)}>{t('staff.filters.show', { count: rows.length })}</button>
             </>
           )}
@@ -215,6 +232,7 @@ export function StaffTab({ query, viewer, phone, compact = false, selectedId, on
           <SheetSelect label={t('staff.filter.role')} value={filters.role} options={roleOptions} onChange={(value) => update({ role: value || null })} />
           <SheetSelect label={t('staff.filter.status')} value={filters.status} options={statusOptions} onChange={(value) => update({ status: value || null })} />
           <SheetSelect label={t('staff.filter.login')} value={filters.login} options={loginOptions} hint={t('staff.filter.loginHint')} onChange={(value) => update({ login: value || null })} />
+          {placeKnown || filters.place ? <SheetSelect label={t('arw.filter.label')} value={filters.place} options={placeOptions} hint={t('arw.filter.hint')} onChange={(value) => update({ place: value || null })} /> : null}
         </Dialog>
       ) : null}
 
