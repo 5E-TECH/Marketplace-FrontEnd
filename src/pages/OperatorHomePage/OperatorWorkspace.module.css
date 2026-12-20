@@ -423,6 +423,8 @@
 .facts dt { font-size: 13px; line-height: 21px; font-weight: 600; color: var(--color-text-secondary); }
 .facts dd { margin: 0; min-width: 0; font-size: 14px; line-height: 21px; }
 .hidden { display: inline-flex; align-items: flex-start; gap: 8px; color: var(--color-text-secondary); }
+/* FE-50 (operator-masofaviy): telefon va planshetda «****4567» — belgilanmaydi, nusxalanmaydi. */
+.maskedPhone { font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .hidden > svg { flex: 0 0 16px; margin-top: 2px; }
 
 .linkButton {
@@ -932,3 +934,25 @@
   .footer[data-call] > .footerActions { order: 2; flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-left: auto; }
   .footer[data-call] .footerReason { flex: none; }
 }
+
+/*
+ * FE-50 (operator-masofaviy.mobil, .planshet): ruxsat bilan telefon va planshetdagi ish joyi. Tepada eslatma va
+ * qo'ng'iroq bosqichi to'liq kenglikda; telefonda bitta ustun — «Keyingi lid», «Bronlarim», lid kartasi, «Natija va
+ * buyurtma», rejalashtirilgan qo'ng'iroqlar, «Bugun»; kartalar 16 px, plitkalar bir ustunda, tezkor tugma belgilari yo'q.
+ */
+.remoteTop { display: flex; flex: 1 0 100%; flex-direction: column; gap: 12px; min-width: 0; order: -1; grid-column: 1 / -1; }
+.remoteTop:empty { display: none; }
+
+.page[data-remote='PHONE'] .workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.page[data-remote='PHONE'] .workspace > * { grid-column: 1 / -1; }
+.page[data-remote='PHONE'] .queue { display: contents; }
+.page[data-remote='PHONE'] .panel,
+.page[data-remote='PHONE'] .queue > .nextBlock,
+.page[data-remote='PHONE'] .queue > .queueBlock,
+.page[data-remote='PHONE'] .queue > .callbacks,
+.page[data-remote='PHONE'] .queue > .today { padding: 16px; }
+.page[data-remote='PHONE'] .remoteTop { order: 0; }
+.page[data-remote='PHONE'] .tiles { grid-template-columns: minmax(0, 1fr); }
+.page[data-remote='PHONE'] .tile { min-height: 48px; }
+.page[data-remote='PHONE'] .kbd { display: none; }
+.page[data-remote='PHONE'] .divider { margin: 16px -16px; }

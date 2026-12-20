@@ -258,6 +258,12 @@ export function startMockCall(input: { leadId: string; operatorId: string; opera
   return view(row);
 }
 
+/** Operatorning tugamagan qo'ng'irog'i (FE-50: «Hozir» o'chirishda uziladi; admin «Hozir» qatori). */
+export function mockLiveCall(operatorId: string): { id: string; leadId: string; requestedAt: string; answeredAt: string | null } | null {
+  const row = [...rows].reverse().find((item) => item.operatorId === operatorId && active(item));
+  return row ? { id: row.id, leadId: row.leadId, requestedAt: new Date(row.requestedAt).toISOString(), answeredAt: iso(row.answeredAt) } : null;
+}
+
 export function getMockCall(operatorId: string, callId: string): LeadCall | null {
   const row = rows.find((item) => item.id === callId && item.operatorId === operatorId);
   return row ? view(row) : null;

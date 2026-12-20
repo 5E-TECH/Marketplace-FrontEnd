@@ -25,6 +25,7 @@ import { tashkentDateTime, tashkentDay } from '../../../shared/lib/tashkentTime'
 import { Badge } from '../../../shared/ui/Badge/Badge';
 import { LoadError } from '../../../shared/ui/LoadError/LoadError';
 import { denialKey } from '../model/staffLabels';
+import { RemoteWorkSection } from './RemoteWorkSection';
 import styles from './StaffCard.module.css';
 
 export type CardVariant = 'panel' | 'drawer' | 'page';
@@ -68,7 +69,7 @@ export function StaffCard({ userId, initial, viewer, variant, onClose, onDialog 
       </aside>
     );
   }
-  return <CardBody user={user} viewer={viewer} variant={variant} onClose={onClose} onDialog={onDialog} />;
+  return <CardBody user={user} viewer={viewer} variant={variant} fetching={query.isFetching} onClose={onClose} onDialog={onDialog} />;
 }
 
 function CloseButton({ onClose }: { onClose: () => void }) {
@@ -93,7 +94,7 @@ function Section({ title, sub, action, actionBelow, children, labelledBy }: { ti
   );
 }
 
-function CardBody({ user, viewer, variant, onClose, onDialog }: { user: UserAccount; viewer: { id: string; role: UserRole }; variant: CardVariant; onClose?: () => void; onDialog: (state: StaffDialogState) => void }) {
+function CardBody({ user, viewer, variant, fetching, onClose, onDialog }: { user: UserAccount; viewer: { id: string; role: UserRole }; variant: CardVariant; fetching: boolean; onClose?: () => void; onDialog: (state: StaffDialogState) => void }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const status = accountStatus(user);
@@ -394,6 +395,8 @@ function CardBody({ user, viewer, variant, onClose, onDialog }: { user: UserAcco
       {note ? <div className={styles.noteWrap}>{note}</div> : null}
       {contact}
       {workplace}
+      {/* FE-50: operator telefon va planshetdan ishlashi — admin va superadmin ruxsati (taklif). */}
+      {operator && canManageOperatorPhone(viewer.role) ? <RemoteWorkSection user={user} viewerId={viewer.id} fetching={fetching} /> : null}
       {roleSection}
       {security}
       {sessionsSection}

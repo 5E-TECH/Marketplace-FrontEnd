@@ -1,4 +1,5 @@
 import type { components } from '../../../generated/api-types';
+import type { RemoteWork } from '../lib/remoteWork';
 
 type Schemas = components['schemas'];
 
@@ -115,7 +116,11 @@ export interface OperatorAttemptsPage {
  * `callEnabled` (BE-15): telefoniya ulangan va operatorga telefon biriktirilgan — «Qo'ng'iroq qilish» tugmasi;
  * false bo'lsa natija qo'lda kiritiladi (FE-08 dagidek).
  */
-export type OperatorStateInfo = Schemas['OperatorStateDto'] & { since?: string | null };
+export type OperatorStateInfo = Schemas['OperatorStateDto'] & {
+  since?: string | null;
+  /** Taklif (FE-50 §1): masofadan ishlash ruxsati; hozirgi backendda yo'q — telefon va planshetda ish joyi yopiq. */
+  remoteWork?: RemoteWork | null;
+};
 
 /**
  * Server qo'ng'irog'i (BE-15, T6): tizim avval operator telefonini (softfon yoki stol telefoni), keyin mijozni chaqiradi —

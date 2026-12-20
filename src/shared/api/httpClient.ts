@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { CLIENT_DEVICE_HEADER, currentClientDevice } from '../lib/clientDevice';
 
 const DEFAULT_API_URL = '/api';
 
@@ -37,4 +38,11 @@ export const httpClient = axios.create({
     // `<form>` bilan maxsus sarlavha yubora olmaydi — qiymati muhim emas.
     'X-Requested-With': 'XMLHttpRequest',
   },
+});
+
+// FE-50 (taklif §3): operator so'rovlarida qurilma turi — server telefon va planshetdan ruxsatsiz ish joyini yopadi.
+// Hozirgi backend sarlavhani e'tiborsiz qoldiradi (CORS so'rov sarlavhalarini qaytaradi, bir domen — proxy).
+httpClient.interceptors.request.use((config) => {
+  if (config.url?.startsWith('/operator/')) config.headers.set(CLIENT_DEVICE_HEADER, currentClientDevice());
+  return config;
 });
