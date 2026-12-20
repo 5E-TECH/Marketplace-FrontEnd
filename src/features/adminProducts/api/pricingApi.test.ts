@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../../mocks/db';
 import { mockTokenFor, mockUserByRole } from '../../../mocks/fixtures/users';
 import { server } from '../../../mocks/node';
@@ -99,14 +99,33 @@ describe('narx kalkulyatori va tasdiqlash + MSW', () => {
     expect(calls).toBe(1);
   });
 
-  // Backend b0e9ab7: `PUT /admin/products/{id}/price-policy` izohsiz — 400 (mock ham shunday); `setProductDeliveryMode`
-  // izoh yubormaydi — narx kalkulyatori kartasi tuzatguncha kutilgan yiqilish.
-  it.fails('yetkazish rejimi mahsulot uchun: alohida — tavsiya 251 000, manba PRODUCT', async () => {
+  // Backend b0e9ab7 `ProductPricePolicyDto`: `comment` majburiy (trim, 3–500). Izohsiz — 400 uch xabar (mock ham shunday).
+  it('yetkazish rejimi: izohsiz yoki 3 belgidan qisqa — 400, hech narsa yozilmaydi', async () => {
     asAdmin();
-    await setProductDeliveryMode({ id: '511', deliveryMode: 'SEPARATE' });
+    const missing = 'comment must be shorter than or equal to 500 characters; comment must be longer than or equal to 3 characters; comment must be a string';
+    const id = '511';
+    const noComment = await httpClient.put(`/admin/products/${id}/price-policy`, { deliveryMode: 'SEPARATE' }).catch((error: unknown) => error);
+    expect(noComment).toMatchObject({ response: { status: 400, data: { errorCode: 'VALIDATION_ERROR' } } });
+    const data = asJson(asJson(asJson(noComment).response).data);
+    expect((data.message as string[]).join('; ')).toBe(missing);
+    expect(data.details).toEqual(missing.split('; ').map((error) => ({ field: 'comment', error })));
+    await expect(setProductDeliveryMode({ id: '511', deliveryMode: 'SEPARATE', comment: '  ab  ' })).rejects.toMatchObject({
+      response: { status: 400, data: { details: [{ field: 'comment', error: 'comment must be longer than or equal to 3 characters' }] } },
+    });
+    expect((await getProductPricing({ id: '511' })).params).toMatchObject({ deliveryMode: 'PARTIAL', deliveryModeSource: 'GLOBAL' });
+  });
+
+  it('yetkazish rejimi izoh bilan: alohida — tavsiya 251 000, manba PRODUCT; izoh auditda', async () => {
+    asAdmin();
+    const put = vi.spyOn(httpClient, 'put');
+    await setProductDeliveryMode({ id: '511', deliveryMode: 'SEPARATE', comment: 'Raqobatchilarda yetkazish alohida' });
+    expect(put.mock.calls).toEqual([['/admin/products/511/price-policy', { deliveryMode: 'SEPARATE', comment: 'Raqobatchilarda yetkazish alohida' }]]);
+    put.mockRestore();
     const pricing = await getProductPricing({ id: '511' });
     expect(pricing.params).toMatchObject({ deliveryMode: 'SEPARATE', deliveryModeSource: 'PRODUCT' });
     expect(pricing.calculation.recommended).toBe(251_000);
+    const last = (await getProductAudit('511')).filter((entry) => entry.action === 'pricing.policy.update').at(-1);
+    expect(last?.meta).toMatchObject({ scope: 'PRODUCT', comment: 'Raqobatchilarda yetkazish alohida' });
   });
 
   it('rad etish navbatdan chiqaradi', async () => {

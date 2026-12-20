@@ -111,7 +111,7 @@ async function setLayer(scope: LayerScope, scopeId: string, request: Request, co
       entityType: scope === 'PRODUCT' ? 'Product' : 'PricePolicy', entityId: scopeId, meta: { scope, before: null, after: null, ...meta, comment, ip: '127.0.0.1' },
     });
     // Mahsulot kartasidagi «Audit» ham shu yozuvni ko'radi (backendda bitta jadval: entityType Product).
-    if (scope === 'PRODUCT') db.productAudit.unshift({ id: `A-${scopeId}-${String(now)}-${String(db.productAudit.length)}`, entityId: scopeId, at: iso, actorName: user.name, action: 'pricing.policy.update', meta });
+    if (scope === 'PRODUCT') db.productAudit.unshift({ id: `A-${scopeId}-${String(now)}-${String(db.productAudit.length)}`, entityId: scopeId, at: iso, actorName: user.name, action: 'pricing.policy.update', meta: { scope, ...meta, comment } });
   };
   if (at > now) {
     const entry: MockLayerChange = { scope, scopeId, values: sent, effectiveFrom: new Date(at).toISOString(), changedBy: user.id, changedByName: user.name, comment, createdAt: iso };
