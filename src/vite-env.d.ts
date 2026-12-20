@@ -5,6 +5,8 @@ interface ImportMetaEnv {
   /** `true` — dev rejimi backendsiz, MSW mock'lari bilan (`.env.development`). */
   readonly VITE_API_MOCKS?: string;
   readonly VITE_SITE_URL?: string;
+  /** `false` — nazoratchi ish joyi o'chiq (ega qarori «yo'q»): menyu bandi ham, `/operator` marshruti ham yo'q. */
+  readonly VITE_SUPERVISOR_WORKSPACE?: string;
 }
 
 interface ImportMeta {

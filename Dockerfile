@@ -12,6 +12,9 @@ COPY . .
 # build-arg majburiy. Bo'sh qolsa ilova noto'g'ri manzilga so'rov yuborardi.
 ARG VITE_API_URL
 ENV VITE_API_URL=${VITE_API_URL}
+# Nazoratchi ish joyi (ega qarori): bo'sh — yoqilgan, `false` — o'chiq.
+ARG VITE_SUPERVISOR_WORKSPACE=
+ENV VITE_SUPERVISOR_WORKSPACE=${VITE_SUPERVISOR_WORKSPACE}
 
 RUN test -n "$VITE_API_URL" || { \
       echo "XATO: VITE_API_URL build-arg berilmadi (masalan https://api.elchimarket.uz/api/v1)"; \

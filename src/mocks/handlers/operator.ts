@@ -370,6 +370,28 @@ interface OperatorStore {
   /** 12-qoida oynasi (`UPSELL_WINDOW`); egasi qoidani rad etgan — sukutda `null` (oyna yo'q). */
   upsellWindow: LeadUpsell['window'];
   itemSeq: number;
+  /** FE-32: operator bo'lmagan xodimlar (nazoratchi, superadmin) ish joyi — har biriga o'zi (backend `operator_state` qatori). */
+  desks: Map<string, OwnDesk>;
+}
+
+type DeskState = Schemas['OperatorStateDto']['state'];
+
+/**
+ * Ish joyi egasi (FE-32): holat, bronlar va urinishlar. Operatorlar — umumiy namuna (Dilnoza R., `db.operator.state`);
+ * nazoratchi va superadmin — o'z ish joyi: backenddagidek qator yo'q bo'lsa «Oflayn», bron va urinishlar faqat o'ziniki.
+ */
+interface Desk {
+  state: DeskState;
+  stateSince: string;
+  readonly owned: Set<string>;
+  readonly log: OperatorAttemptItem[];
+}
+
+interface OwnDesk extends Desk {
+  id: string;
+  name: string;
+  /** Holatni o'zi tanlagan — backendda `operator_state` qatori bor, queue-summary `operators` ida chiqadi. */
+  touched: boolean;
 }
 
 /** Bugungi urinishlar namunasi (operator-bosh jadvalidagidek); «jami» statistika bilan bir xil — 38. */
@@ -431,13 +453,38 @@ function createStore(): OperatorStore {
     leads, owned: new Set(['L-1284', 'L-1255', 'L-1253']), returned: [], stateSince: ago(20), log: seedLog(),
     stock: new Map(offers().map((offer) => [offer.id, offer.stock])), raceOnce: new Set(['L-1233']),
     originals: new Map([...leads.values()].map((lead) => [lead.id, lead.address])),
-    declined: new Map(), upsellWindow: null, itemSeq: 0,
+    declined: new Map(), upsellWindow: null, itemSeq: 0, desks: new Map(),
   };
 }
 
 // Kechiktirib yaratiladi: `db.ts` bu faylni reset uchun import qiladi (aylana import).
 let store: OperatorStore | null = null;
 const current = () => (store ??= createStore());
+
+/** Operatorlar ish joyi (namuna) — `db.operator.state` va store maydonlari orqali. */
+const sharedDesk: Desk = {
+  get state() { return db.operator.state; },
+  set state(value) { db.operator.state = value; },
+  get stateSince() { return current().stateSince; },
+  set stateSince(value) { current().stateSince = value; },
+  get owned() { return current().owned; },
+  get log() { return current().log; },
+};
+
+/** So'rov egasining ish joyi: operator — namuna; boshqa rol (backend SUPERVISOR, SUPERADMIN ga ham ochiq) — o'ziniki. */
+function deskOf(user: { id: string; name: string; role: string } | null): Desk {
+  if (!user || user.role === 'OPERATOR_LEAD') return sharedDesk;
+  let desk = current().desks.get(user.id);
+  if (!desk) {
+    desk = { id: user.id, name: user.name, state: 'OFFLINE', stateSince: new Date().toISOString(), owned: new Set(), log: [], touched: false };
+    current().desks.set(user.id, desk);
+  }
+  return desk;
+}
+
+const allDesks = (): Desk[] => [sharedDesk, ...current().desks.values()];
+/** Lid kimdadir (bron yoki o'zi rejalashtirgan qo'ng'iroq) — umumiy navbatda emas. */
+const taken = (id: string) => allDesks().some((desk) => desk.owned.has(id));
 
 export function resetMockOperator(): void {
   store = null;
@@ -484,6 +531,23 @@ export function mockQueueOperator(item: (typeof MOCK_OPERATORS)[number]) {
   };
 }
 export const mockOwnedByMe = (id: string) => current().owned.has(id);
+/** Lid kimda (FE-32): operator namunasi yoki o'z ish joyida lid olgan nazoratchi — admin ro'yxatidagi «Operator». */
+export function mockLeadHolder(id: string): { id: string; name: string } | null {
+  if (current().owned.has(id)) return { id: 'U-0003', name: OPERATOR };
+  const desk = [...current().desks.values()].find((item) => item.owned.has(id));
+  return desk ? { id: desk.id, name: shortName(desk.name) } : null;
+}
+/** queue-summary dagi o'z ish joyidagi xodimlar (FE-32: holatni tanlagan nazoratchi — backend `operator_state` qatorlari). */
+const deskOperators = () => [...current().desks.values()].filter((desk) => desk.touched).map((desk) => ({
+  operatorId: desk.id,
+  name: desk.name,
+  state: desk.state,
+  activeBookings: activeBookings(desk),
+  maxBookings: db.operator.maxBookings,
+  scheduledCalls: mine(desk).filter((lead) => lead.status === 'CALLBACK').length,
+  activity: null,
+  since: desk.stateSince,
+}));
 export const mockOriginalAddress = (id: string) => current().originals.get(id) ?? null;
 export const mockOfferOf = (productId: string) => offerOf(productId);
 export const mockStock = (productId: string) => current().stock.get(productId) ?? adminOffer(productId)?.stock ?? 0;
@@ -585,7 +649,10 @@ export function bookMockLead(id: string): void {
   current().declined.delete(id);
 }
 
-const guard = (request: Request, cookies: Record<string, string>, roles: readonly string[] = ['OPERATOR_LEAD']) => {
+// Backend `operator-leads`/`operator-calls` controller: `@Roles(OPERATOR_LEAD, SUPERVISOR, SUPERADMIN)` (FE-32: nazoratchi ish joyi).
+const WORKSPACE_ROLES = ['OPERATOR_LEAD', 'SUPERVISOR', 'SUPERADMIN'] as const;
+
+const guard = (request: Request, cookies: Record<string, string>, roles: readonly string[] = WORKSPACE_ROLES) => {
   const user = currentMockUser(request, cookies);
   if (!user) return { denied: fail(401, 'UNAUTHENTICATED', 'Sessiya tugagan'), user: null };
   if (!roles.includes(user.role)) return { denied: fail(403, 'FORBIDDEN', 'Bu bo‘lim operator uchun'), user };
@@ -599,14 +666,14 @@ const shortName = (name: string | undefined) => {
 };
 
 const all = () => [...current().leads.values()];
-const mine = () => all().filter((lead) => current().owned.has(lead.id));
-const activeBookings = () => mine().filter((lead) => lead.status === 'BOOKED').length;
+const mine = (desk: Desk = sharedDesk) => all().filter((lead) => desk.owned.has(lead.id));
+const activeBookings = (desk: Desk = sharedDesk) => mine(desk).filter((lead) => lead.status === 'BOOKED').length;
 const isOpen = (lead: LeadCard) => lead.status === 'NEW' || lead.status === 'CALLBACK';
 const isDue = (lead: LeadCard, now: number) => lead.status === 'CALLBACK' && (!lead.nextAttemptAt || Date.parse(lead.nextAttemptAt) <= now);
 
 /** `callEnabled` — shu operator uchun (backend `enabledFor(operatorId)`): provayder ulangan va telefon biriktirilgan. */
-function stateDto(operatorId: string): OperatorStateInfo {
-  return { state: db.operator.state, activeBookings: activeBookings(), maxBookings: db.operator.maxBookings, since: current().stateSince, callEnabled: mockCallEnabled(operatorId) };
+function stateDto(operatorId: string, desk: Desk = sharedDesk): OperatorStateInfo {
+  return { state: desk.state, activeBookings: activeBookings(desk), maxBookings: db.operator.maxBookings, since: desk.stateSince, callEnabled: mockCallEnabled(operatorId) };
 }
 
 function withStatus(lead: LeadCard, toStatus: LeadStatus, actor: string, note: string | null = null): LeadCard {
@@ -614,23 +681,25 @@ function withStatus(lead: LeadCard, toStatus: LeadStatus, actor: string, note: s
 }
 
 /** Bron navbatga qaytadi va navbat boshida turadi (5-qoida). */
-function release(lead: LeadCard, note: string) {
+function release(lead: LeadCard, note: string, desk: Desk = sharedDesk) {
   const status: LeadStatus = lead.attemptsCount ? 'CALLBACK' : 'NEW';
   const left = { ...withStatus(lead, status, 'Tizim', note), bookedUntil: null, nextAttemptAt: status === 'CALLBACK' ? new Date().toISOString() : null };
   current().leads.set(lead.id, dropUpsellLines(left, 'bron muddati tugadi'));
-  current().owned.delete(lead.id);
+  desk.owned.delete(lead.id);
   current().returned = [lead.id, ...current().returned.filter((id) => id !== lead.id)];
 }
 
 /** Muddati o'tgan bron (5-qoida) va 15 daqiqa kechikkan rejalashtirilgan qo'ng'iroq (4-qoida). */
 function sweep(): void {
   const now = Date.now();
-  for (const lead of mine()) {
-    if (lead.status === 'BOOKED' && lead.bookedUntil && Date.parse(lead.bookedUntil) <= now) {
-      release(lead, 'Bron muddati tugadi — navbatga qaytdi');
-    } else if (lead.status === 'CALLBACK' && lead.nextAttemptAt && Date.parse(lead.nextAttemptAt) + CALLBACK_GRACE_MINUTES * MINUTE <= now) {
-      current().leads.set(lead.id, withStatus(lead, 'CALLBACK', 'Tizim', 'Rejalashtirilgan vaqtdan 15 daqiqa o‘tdi — navbatga qaytdi'));
-      current().owned.delete(lead.id);
+  for (const desk of allDesks()) {
+    for (const lead of mine(desk)) {
+      if (lead.status === 'BOOKED' && lead.bookedUntil && Date.parse(lead.bookedUntil) <= now) {
+        release(lead, 'Bron muddati tugadi — navbatga qaytdi', desk);
+      } else if (lead.status === 'CALLBACK' && lead.nextAttemptAt && Date.parse(lead.nextAttemptAt) + CALLBACK_GRACE_MINUTES * MINUTE <= now) {
+        current().leads.set(lead.id, withStatus(lead, 'CALLBACK', 'Tizim', 'Rejalashtirilgan vaqtdan 15 daqiqa o‘tdi — navbatga qaytdi'));
+        desk.owned.delete(lead.id);
+      }
     }
   }
 }
@@ -639,14 +708,14 @@ function sweep(): void {
  * Navbat boshidagi lid: o'zimning vaqti kelgan qo'ng'irog'im → navbatga qaytgan bronlar →
  * umumiy vaqti kelgan qayta qo'ng'iroqlar → eng yangi lid.
  */
-function pickNext(): LeadCard | null {
+function pickNext(desk: Desk): LeadCard | null {
   const now = Date.now();
   const returned = current().returned
     .map((id) => current().leads.get(id))
-    .find((lead): lead is LeadCard => Boolean(lead) && !current().owned.has(lead?.id ?? '') && isOpen(lead as LeadCard));
+    .find((lead): lead is LeadCard => Boolean(lead) && !taken(lead?.id ?? '') && isOpen(lead as LeadCard));
   const byTime = (a: LeadCard, b: LeadCard) => Date.parse(a.nextAttemptAt ?? a.createdAt) - Date.parse(b.nextAttemptAt ?? b.createdAt);
-  const ownDue = mine().filter((lead) => isDue(lead, now)).sort(byTime);
-  const pool = all().filter((lead) => !current().owned.has(lead.id) && isOpen(lead));
+  const ownDue = mine(desk).filter((lead) => isDue(lead, now)).sort(byTime);
+  const pool = all().filter((lead) => !taken(lead.id) && isOpen(lead));
   const due = pool.filter((lead) => isDue(lead, now)).sort(byTime);
   const fresh = pool.filter((lead) => lead.status === 'NEW').sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   return ownDue[0] ?? returned ?? due[0] ?? fresh[0] ?? null;
@@ -729,7 +798,7 @@ function validateResult(lead: LeadCard, body: Partial<Schemas['SubmitLeadResultD
 const MAX_LEAD_LINES = 50;
 
 /** Qo'shish va olib tashlash — faqat bronlagan operator, faol suhbatda (natija kiritilgach yopiq). */
-const bookedLead = (id: string) => mine().find((item) => item.id === id && item.status === 'BOOKED') ?? null;
+const bookedLead = (id: string, desk: Desk) => mine(desk).find((item) => item.id === id && item.status === 'BOOKED') ?? null;
 
 function withNote(lead: LeadCard, actor: string, note: string): LeadCard {
   return { ...lead, history: [...lead.history, { at: new Date().toISOString(), fromStatus: lead.status, toStatus: lead.status, actor, note }] };
@@ -769,13 +838,42 @@ function upsellOf(lead: LeadCard): LeadUpsell {
   };
 }
 
+/** Backend `operatorStats` (lead-stats.service): urinishlar, tasdiq % — tasdiq / ishlangan yaroqli lid, birinchi qo'ng'iroq. */
+function deskStats(desk: Desk): Schemas['OperatorStatsDto'] {
+  const attempts = desk.log.length;
+  const confirmed = desk.log.filter((item) => item.outcome === 'CONFIRMED').length;
+  const worked = new Set(desk.log.filter((item) => item.outcome !== 'INVALID' && item.outcome !== 'DUPLICATE').map((item) => item.leadId)).size;
+  const firsts = desk.log
+    .filter((item) => current().leads.get(item.leadId)?.attempts[0]?.at === item.at)
+    .map((item) => (Date.parse(item.at) - Date.parse(current().leads.get(item.leadId)?.createdAt ?? item.at)) / MINUTE)
+    .sort((a, b) => a - b);
+  const median = firsts.length ? (firsts.length % 2 ? firsts[(firsts.length - 1) / 2] : (firsts[firsts.length / 2 - 1] + firsts[firsts.length / 2]) / 2) : null;
+  return {
+    attempts, confirmed, approveRate: worked ? Math.round((confirmed * 100) / worked) : null, saleRate: null,
+    firstCallMedianMinutes: median === null ? null : Math.round(median), upsellRate: confirmed ? 0 : null,
+    upsellBonus: 0, upsellBonusCount: 0, upsellBonusCancelled: 0,
+  };
+}
+
+/**
+ * BE-46 `groupBy=OPERATOR` (FE-32): backend qatorni urinish egasi bo'yicha beradi — o'z ish joyida urinish qilgan
+ * nazoratchi ham alohida qator bo'lib chiqadi (operatorlar qatoriga qo'shilmaydi).
+ */
+export function mockDeskCounts(): Array<{ id: string; attempts: number; confirmed: number; worked: number; firstCall: number | null }> {
+  return [...current().desks.values()].filter((desk) => desk.log.length).map((desk) => {
+    const stats = deskStats(desk);
+    const worked = new Set(desk.log.filter((item) => item.outcome !== 'INVALID' && item.outcome !== 'DUPLICATE').map((item) => item.leadId)).size;
+    return { id: desk.id, attempts: stats.attempts, confirmed: stats.confirmed, worked, firstCall: stats.firstCallMedianMinutes };
+  });
+}
+
 export const operatorHandlers = [
   // Taklif (BE-13): sahifa yangilanganda holat «Oflayn» dan boshlanmasin.
   http.get(`${API}/operator/state`, ({ request, cookies }) => {
     const { denied, user } = guard(request, cookies);
     if (denied) return denied;
     sweep();
-    return ok(stateDto(user?.id ?? ''));
+    return ok(stateDto(user?.id ?? '', deskOf(user)));
   }),
 
   http.put(`${API}/operator/state`, async ({ request, cookies }) => {
@@ -785,59 +883,65 @@ export const operatorHandlers = [
     if (body.state !== 'ONLINE' && body.state !== 'BREAK' && body.state !== 'OFFLINE') {
       return fail(400, 'VALIDATION_ERROR', 'state: ONLINE, BREAK yoki OFFLINE');
     }
-    if (body.state !== db.operator.state) current().stateSince = new Date().toISOString();
-    db.operator.state = body.state;
+    const desk = deskOf(user);
+    if (body.state !== desk.state) desk.stateSince = new Date().toISOString();
+    desk.state = body.state;
+    if ('touched' in desk) desk.touched = true;
     // Tanaffus va oflayn — bronlar navbatga qaytadi; rejalashtirilganlar operatorda qoladi (operator-karkas 3).
     if (body.state !== 'ONLINE') {
-      for (const lead of mine().filter((item) => item.status === 'BOOKED')) release(lead, 'Operator tanaffusga chiqdi — navbatga qaytdi');
+      for (const lead of mine(desk).filter((item) => item.status === 'BOOKED')) release(lead, 'Operator tanaffusga chiqdi — navbatga qaytdi', desk);
     }
-    return ok(stateDto(user?.id ?? ''));
+    return ok(stateDto(user?.id ?? '', desk));
   }),
 
   // Operator ham o'qiydi: «Navbatda: 14 ta lid — 6 qayta qo'ng'iroq, 8 yangi» (operator-bosh).
   http.get(`${API}/operator/queue-summary`, ({ request, cookies }) => {
-    const { denied } = guard(request, cookies, ['OPERATOR_LEAD', 'SUPERVISOR', 'ADMIN', 'SUPERADMIN']);
+    const { denied, user } = guard(request, cookies, ['OPERATOR_LEAD', 'SUPERVISOR', 'ADMIN', 'SUPERADMIN']);
     if (denied) return denied;
     sweep();
     const now = Date.now();
-    const pool = all().filter((lead) => !current().owned.has(lead.id) && isOpen(lead));
+    const desk = user?.role === 'ADMIN' ? sharedDesk : deskOf(user);
+    const pool = all().filter((lead) => !taken(lead.id) && isOpen(lead));
     const summary: Schemas['OperatorQueueSummaryDto'] = {
       newLeads: pool.filter((lead) => lead.status === 'NEW').length,
-      dueCallbacks: pool.filter((lead) => isDue(lead, now)).length + mine().filter((lead) => isDue(lead, now)).length,
-      booked: activeBookings(),
-      operators: MOCK_OPERATORS.map(mockQueueOperator),
+      dueCallbacks: pool.filter((lead) => isDue(lead, now)).length + mine(desk).filter((lead) => isDue(lead, now)).length,
+      booked: activeBookings(desk),
+      // Backend: hamma `operator_state` qatorlari — holatni tanlagan nazoratchi ham (FE-32).
+      operators: [...MOCK_OPERATORS.map(mockQueueOperator), ...deskOperators()],
     };
     return ok(summary);
   }),
 
   http.get(`${API}/operator/leads`, ({ request, cookies }) => {
-    const { denied } = guard(request, cookies);
+    const { denied, user } = guard(request, cookies);
     if (denied) return denied;
     sweep();
-    return ok(mine().filter((lead) => lead.status === 'BOOKED' || lead.status === 'CALLBACK').map(listItem));
+    return ok(mine(deskOf(user)).filter((lead) => lead.status === 'BOOKED' || lead.status === 'CALLBACK').map(listItem));
   }),
 
   http.post(`${API}/operator/leads/next`, ({ request, cookies }) => {
     const { denied, user } = guard(request, cookies);
     if (denied) return denied;
     sweep();
-    if (db.operator.state === 'BREAK') return fail(409, 'OPERATOR_ON_BREAK', 'Operator tanaffusda');
-    if (db.operator.state === 'OFFLINE') return fail(409, 'OPERATOR_OFFLINE', 'Operator oflayn');
-    if (activeBookings() >= db.operator.maxBookings) return fail(409, 'BOOKING_LIMIT_REACHED', 'Bronlar to‘la');
-    const lead = pickNext();
+    // Backend `takeNext`: rolga qaramaydi — tanaffus, oflayn va bron chegarasi nazoratchiga ham (FE-32).
+    const desk = deskOf(user);
+    if (desk.state === 'BREAK') return fail(409, 'OPERATOR_ON_BREAK', 'Operator tanaffusda');
+    if (desk.state === 'OFFLINE') return fail(409, 'OPERATOR_OFFLINE', 'Operator oflayn');
+    if (activeBookings(desk) >= db.operator.maxBookings) return fail(409, 'BOOKING_LIMIT_REACHED', 'Bronlar to‘la');
+    const lead = pickNext(desk);
     if (!lead) return fail(404, 'LEAD_QUEUE_EMPTY', 'Navbat bo‘sh');
     const booked: LeadCard = { ...withStatus(lead, 'BOOKED', shortName(user?.name), null), bookedUntil: ahead(BOOKING_MINUTES) };
     current().leads.set(lead.id, booked);
-    current().owned.add(lead.id);
+    desk.owned.add(lead.id);
     current().declined.delete(lead.id);
     return ok(present(booked));
   }),
 
   http.get(`${API}/operator/leads/:id`, ({ request, cookies, params }) => {
-    const { denied } = guard(request, cookies);
+    const { denied, user } = guard(request, cookies);
     if (denied) return denied;
     sweep();
-    const lead = mine().find((item) => item.id === String(params.id));
+    const lead = mine(deskOf(user)).find((item) => item.id === String(params.id));
     return lead ? ok(present(lead)) : fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bron muddati tugagan');
   }),
 
@@ -853,7 +957,8 @@ export const operatorHandlers = [
     const { denied, user } = guard(request, cookies);
     if (denied) return denied;
     sweep();
-    const lead = mine().find((item) => item.id === String(params.id) && (item.status === 'BOOKED' || item.status === 'CALLBACK'));
+    const desk = deskOf(user);
+    const lead = mine(desk).find((item) => item.id === String(params.id) && (item.status === 'BOOKED' || item.status === 'CALLBACK'));
     if (!lead) return fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bron muddati tugagan');
     const body = (await request.json().catch(() => ({}))) as Partial<Schemas['SubmitLeadResultDto']>;
     const invalid = validateResult(lead, body);
@@ -918,13 +1023,13 @@ export const operatorHandlers = [
     };
     // BE-45: tasdiqlanmagan suhbatdagi qo'shimcha tovar keyingi qo'ng'iroqqa o'tmaydi.
     current().leads.set(lead.id, outcome === 'CONFIRMED' ? closed : dropUpsellLines(closed, 'natija kiritildi, tasdiqlanmadi'));
-    current().log.unshift({
+    desk.log.unshift({
       at: new Date(now).toISOString(), leadId: lead.id, customerName: lead.customerName, productName: lead.product.name, outcome,
       comment, rejectReason: outcome === 'REJECTED' ? body.rejectReason ?? null : null, nextAttemptAt, durationSeconds: call?.durationSeconds ?? null,
       ...(call ? { call } : {}),
     });
     // «Keyinroq» va «O'ylab ko'radi» — lid operatorda qoladi; javobsiz — umumiy navbatga; qolgani yopiladi.
-    if (outcome !== 'CALL_LATER' && outcome !== 'THINKING') current().owned.delete(lead.id);
+    if (outcome !== 'CALL_LATER' && outcome !== 'THINKING') desk.owned.delete(lead.id);
     const accepted: LeadResultAccepted = { leadId: lead.id, status, nextAttemptAt, ...(outcome === 'CONFIRMED' ? { stockAvailable } : {}) };
     return ok(accepted);
   }),
@@ -933,7 +1038,7 @@ export const operatorHandlers = [
   http.patch(`${API}/operator/leads/:id/address`, async ({ request, cookies, params }) => {
     const { denied, user } = guard(request, cookies);
     if (denied) return denied;
-    const lead = mine().find((item) => item.id === String(params.id) && (item.status === 'BOOKED' || item.status === 'CALLBACK'));
+    const lead = mine(deskOf(user)).find((item) => item.id === String(params.id) && (item.status === 'BOOKED' || item.status === 'CALLBACK'));
     if (!lead) return fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bu operatorda emas');
     const body = (await request.json().catch(() => ({}))) as Partial<Schemas['UpdateLeadAddressDto']>;
     const fieldError = (field: keyof Schemas['UpdateLeadAddressDto'], message: string) =>
@@ -979,9 +1084,9 @@ export const operatorHandlers = [
 
   // Summa (BE-09): yetkazish jami og'irlikka qarab; lid o'zgarmaydi. Og'irlik bo'lmasa — 400 (backend kabi).
   http.post(`${API}/operator/leads/:id/quote`, async ({ request, cookies, params }) => {
-    const { denied } = guard(request, cookies);
+    const { denied, user } = guard(request, cookies);
     if (denied) return denied;
-    const lead = mine().find((item) => item.id === String(params.id));
+    const lead = mine(deskOf(user)).find((item) => item.id === String(params.id));
     if (!lead) return fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bu operatorda emas');
     const body = (await request.json().catch(() => ({}))) as Partial<Schemas['LeadPriceQuoteDto']>;
     const quantity = Number(body.quantity);
@@ -995,10 +1100,10 @@ export const operatorHandlers = [
   // ── FE-29: qo'shimcha taklif (BE-45) va ko'p tovarli lid qatorlari ──
 
   http.get(`${API}/operator/leads/:id/upsell`, ({ request, cookies, params }) => {
-    const { denied } = guard(request, cookies);
+    const { denied, user } = guard(request, cookies);
     if (denied) return denied;
     sweep();
-    const lead = mine().find((item) => item.id === String(params.id));
+    const lead = mine(deskOf(user)).find((item) => item.id === String(params.id));
     return lead ? ok(upsellOf(lead)) : fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bu operatorda emas');
   }),
 
@@ -1011,7 +1116,7 @@ export const operatorHandlers = [
     const body = (await request.json().catch(() => ({}))) as Partial<Schemas['AddLeadItemDto']>;
     const quantity = Number(body.quantity);
     if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000) return fail(400, 'VALIDATION_ERROR', 'Soni 1 dan 1000 gacha bo‘lishi kerak');
-    const lead = bookedLead(String(params.id));
+    const lead = bookedLead(String(params.id), deskOf(user));
     if (!lead) return fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bu operatorda emas');
     const productId = String(body.productId ?? '');
     if (lead.product.id === productId) return fail(409, 'CONFLICT', 'Bu tovar lidda bor — sonini buyurtma formasida o‘zgartiring');
@@ -1037,7 +1142,7 @@ export const operatorHandlers = [
     const { denied, user } = guard(request, cookies);
     if (denied) return denied;
     sweep();
-    const lead = bookedLead(String(params.id));
+    const lead = bookedLead(String(params.id), deskOf(user));
     if (!lead) return fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bu operatorda emas');
     const item = lead.items.find((line) => line.itemId === String(params.itemId));
     if (!item) return fail(404, 'NOT_FOUND', 'Qator topilmadi');
@@ -1054,7 +1159,7 @@ export const operatorHandlers = [
     const { denied, user } = guard(request, cookies);
     if (denied) return denied;
     sweep();
-    const lead = bookedLead(String(params.id));
+    const lead = bookedLead(String(params.id), deskOf(user));
     if (!lead) return fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bu operatorda emas');
     const updated = withNote(lead, shortName(user?.name), 'Qo‘shimcha taklif: mijoz olmadi');
     current().leads.set(lead.id, updated);
@@ -1064,9 +1169,9 @@ export const operatorHandlers = [
 
   // Taklif (fe-29 §1): qo'shimcha tovar bilan posilka summasi — lid o'zgarmaydi.
   http.post(`${API}/operator/leads/:id/items/quote`, async ({ request, cookies, params }) => {
-    const { denied } = guard(request, cookies);
+    const { denied, user } = guard(request, cookies);
     if (denied) return denied;
-    const lead = mine().find((item) => item.id === String(params.id));
+    const lead = mine(deskOf(user)).find((item) => item.id === String(params.id));
     if (!lead) return fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bu operatorda emas');
     const body = (await request.json().catch(() => ({}))) as { productId?: string; quantity?: number; leadQuantity?: number; whereDeliver?: string };
     const quantity = Number(body.quantity);
@@ -1090,7 +1195,7 @@ export const operatorHandlers = [
     const { denied, user } = guard(request, cookies);
     if (denied) return denied;
     sweep();
-    const lead = bookedLead(String(params.id));
+    const lead = bookedLead(String(params.id), deskOf(user));
     if (!lead) return fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bu operatorda emas');
     const index = lead.items.findIndex((line) => line.itemId === String(params.itemId));
     if (index < 0) return fail(404, 'NOT_FOUND', 'Qator topilmadi');
@@ -1109,20 +1214,25 @@ export const operatorHandlers = [
 
   // Taklif (BE-13): «Bugungi urinishlarim · oxirgi 10 tasi, jami N».
   http.get(`${API}/operator/attempts`, ({ request, cookies }) => {
-    const { denied } = guard(request, cookies);
+    const { denied, user } = guard(request, cookies);
     if (denied) return denied;
     const limit = Math.min(50, Math.max(1, Number(new URL(request.url).searchParams.get('limit')) || 10));
-    const items = current().log.slice(0, limit).map((item) => {
+    const desk = deskOf(user);
+    const items = desk.log.slice(0, limit).map((item) => {
       // BE-15: `call` — urinishga bog'langan qo'ng'iroq (yozuv holati so'rov paytidagi).
       const call = item.call ? mockAttemptCall(item.call.id) : null;
       return call ? { ...item, durationSeconds: call.durationSeconds, call } : item;
     });
-    return ok({ items, total: 28 + current().log.length });
+    // Namuna operatorining bugungi «jami» si statistika bilan bir xil (38); o'z ish joyida — faqat o'z urinishlari.
+    return ok({ items, total: (desk === sharedDesk ? 28 : 0) + desk.log.length });
   }),
 
   http.get(`${API}/operator/stats`, ({ request, cookies }) => {
-    const { denied } = guard(request, cookies);
+    const { denied, user } = guard(request, cookies);
     if (denied) return denied;
+    // FE-32: o'z ish joyidagi nazoratchi — backend `operatorStats` kabi faqat o'z urinishlari (operator_id = o'zi).
+    const desk = deskOf(user);
+    if (desk !== sharedDesk) return ok(deskStats(desk));
     // Foizlar backenddagidek 0–100 (lead-service offer-math.ts; OpenAPI misoli approveRate 41). BE-45: `upsellRate` — qo'shimcha tovarli tasdiqlar / tasdiqlar;
     // `upsellBonus*` — upsell bonusi (so'm, soni, qaytarish sababli bekor qilingani), OpenAPI misolidagidek.
     const stats: Schemas['OperatorStatsDto'] = { attempts: 38, confirmed: 9, approveRate: 41, saleRate: 72, firstCallMedianMinutes: 4, upsellRate: 15, upsellBonus: 20_000, upsellBonusCount: 2, upsellBonusCancelled: 0 };
@@ -1133,7 +1243,7 @@ export const operatorHandlers = [
     const { denied, user } = guard(request, cookies);
     if (denied) return denied;
     sweep();
-    const lead = mine().find((item) => item.id === String(params.id) && item.status === 'BOOKED');
+    const lead = mine(deskOf(user)).find((item) => item.id === String(params.id) && item.status === 'BOOKED');
     if (!lead) return fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bu operatorda emas');
     const started = startMockCall({ leadId: lead.id, operatorId: user?.id ?? '', operatorName: shortName(user?.name), customerName: lead.customerName });
     return 'errorCode' in started ? fail(started.status, started.errorCode, started.message) : ok(started, 201);
