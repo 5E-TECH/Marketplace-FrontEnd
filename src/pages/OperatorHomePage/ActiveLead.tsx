@@ -36,6 +36,7 @@ import { UpsellDialog } from './UpsellDialog';
 import { ProductDrawer } from './ProductDrawer';
 import { ResultDialog } from './ResultDialog';
 import { ResultPanel, type NoAnswerDraft } from './ResultPanel';
+import { CallResultSheet, RemotePhoneFooter, RemoteStageCard, type RemoteDevice } from './RemoteParts';
 import { confirmBlocked, type DialogChoice, type ResultChoice } from './resultChoices';
 import styles from './OperatorWorkspace.module.css';
 import { leadNumber } from '../../shared/lib/leadNumber';
@@ -81,6 +82,16 @@ interface ActiveLeadProps {
   detectedRef: { current: LeadResultInput['outcome'] | null };
   /** FE-29: «Qo'shimcha taklif» oynasi ochiq — sahifa tezkor tugmalari (F2, Alt + raqam, Ctrl+Enter) ishlamaydi. */
   modalRef: { current: boolean };
+  /**
+   * FE-50 (DZ-11): telefon yoki planshetdan masofadan ishlash — qo'ng'iroq provayder orqali operator telefoniga
+   * (`callPhone`), mijoz raqami `****4567`, qo'ng'iroq tugagach natija varag'i o'zi ochiladi. `null` — kompyuter.
+   */
+  remote?: RemoteDevice | null;
+  callPhone?: string | null;
+  /** Ish joyi tepasidagi eslatma («Admin masofadan ishlashni o'chirdi»). */
+  top?: ReactNode;
+  /** Telefonda buyurtma saqlangach (suhbat tugagan bo'lsa) karta yopiladi — 21-kadr. */
+  onDoneClose?: () => void;
 }
 
 /** Server maydoni → forma maydoni (`details[].field`, BE-38). */
@@ -96,7 +107,7 @@ const availableOf = (error: unknown): number | null => {
  * Faol lid (operator-lid-kartasi, operator-buyurtma-formasi): navbat | lid kartasi | «Natija va buyurtma», pastda
  * doimiy qator — mijozga aytiladigan summa (server hisobi) va asosiy amal. Shakl holati shu lidga tegishli.
  */
-export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen, saving, error, confirmError, done, onChoose, onCloseDialog, onProductOpen, onHelp, onSubmit, onConfirmOrder, primaryRef, callRef, detectedRef, modalRef }: ActiveLeadProps) {
+export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen, saving, error, confirmError, done, onChoose, onCloseDialog, onProductOpen, onHelp, onSubmit, onConfirmOrder, primaryRef, callRef, detectedRef, modalRef, remote = null, callPhone = null, top = null, onDoneClose }: ActiveLeadProps) {
   const { t } = useTranslation();
   const now = useNow();
   const { message, notification } = App.useApp();
@@ -123,10 +134,11 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
   // «Qo'ng'iroq ulanmadi» toasti (18-kadr) — yopilguncha turadi; yangi qo'ng'iroqda yopiladi.
   const failedKey = call.phase === 'failed' ? call.call?.id ?? 'start' : null;
   useEffect(() => {
-    if (!failedKey || failedToast.current === failedKey) return;
+    // Masofadan ishlashda sabab ish joyi tepasidagi eslatmada (11, 12-kadrlar) — toast yo'q.
+    if (remote || !failedKey || failedToast.current === failedKey) return;
     failedToast.current = failedKey;
     notification.error({ key: 'call-failed', title: t('osp.failed'), description: t('osp.failedToast'), placement: 'bottomRight', duration: 0 });
-  }, [failedKey, notification, t]);
+  }, [failedKey, notification, remote, t]);
   useEffect(() => () => notification.destroy('call-failed'), [notification]);
 
   const f3 = () => {
@@ -309,6 +321,32 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
   const reason = reasonLong ?? reasonShort;
   const quoteFailed = selected === 'CONFIRMED' && !blocked && quoteState === 'failed';
 
+  // FE-50 (DZ-11 3-qaror, TC3): masofadan ishlashda qo'ng'iroq tugagach natija varag'i o'zi ochiladi — har qo'ng'iroqqa
+  // bir marta; yopilsa skriptga qaytiladi, natija pastki tugma yoki plitkalardan kiritiladi.
+  const [sheetSeen, setSheetSeen] = useState<string | null>(null);
+  const endedCallId = remote && showCall && !done && !live && call.call && (call.phase === 'ended' || call.phase === 'detected') ? call.call.id : null;
+  const sheetOpen = endedCallId !== null && sheetSeen !== endedCallId && dialog === null && !productOpen && pair === null && (!saving || Boolean(detected));
+  const closeSheet = () => setSheetSeen(endedCallId);
+  const pickFromSheet = (choice: 'CONFIRMED' | DialogChoice) => {
+    closeSheet();
+    onChoose(choice);
+    if (choice === 'CONFIRMED') window.setTimeout(() => document.getElementById('lead-result')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 0);
+  };
+  // Telefonda buyurtma saqlangach karta yopiladi, navbat ko'rinadi (21-kadr); suhbat davom etsa — tugagach.
+  useEffect(() => {
+    if (remote === 'PHONE' && done && !live) onDoneClose?.();
+  }, [done, live, onDoneClose, remote]);
+
+  const doneStatus = done ? (
+    <div className={styles.doneStatus} role="status" data-testid="order-done-status">
+      <CircleCheck aria-hidden />
+      <div>
+        <p>{t('opo.doneStatusTitle', { lead: leadNumber(done.card.id) })}</p>
+        <p>{t('opo.doneStatusText')}</p>
+      </div>
+    </div>
+  ) : null;
+
   const orderForm = (
     <OrderForm
       card={card}
@@ -337,11 +375,17 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
   );
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-remote={remote ?? undefined}>
       <div className={styles.workspace} data-active="lead">
         {lostAt !== null ? <LinkLostBanner stoppedAt={stoppedAt} /> : null}
+        {remote ? (
+          <div className={styles.remoteTop}>
+            {top}
+            {showCall ? <RemoteStageCard model={call} card={card} callPhone={callPhone} /> : null}
+          </div>
+        ) : null}
         {queue}
-        <LeadCardView card={card} onProductInfo={() => onProductOpen(true)} onHelp={onHelp} call={showCall ? call : null} lost={softphone?.link === 'reconnecting'} />
+        <LeadCardView card={card} onProductInfo={() => onProductOpen(true)} onHelp={onHelp} call={showCall ? call : null} lost={softphone?.link === 'reconnecting'} remote={Boolean(remote)} />
         <ResultPanel
           card={card}
           selected={selected}
@@ -350,25 +394,30 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
           noAnswer={noAnswer}
           busy={saving}
           orderForm={orderForm}
-          callSection={showCall && softphone && !done ? <CallSection model={call} softphone={softphone} now={now} /> : null}
+          callSection={showCall && softphone && !done && !remote ? <CallSection model={call} softphone={softphone} now={now} /> : null}
           done={done ? <OrderDoneCard done={done} /> : null}
           onChoose={onChoose}
           onNoAnswerChange={(patch) => setNoAnswer((current) => ({ ...current, ...patch }))}
         />
       </div>
 
+      {remote === 'PHONE' ? (
+        <RemotePhoneFooter
+          model={call}
+          now={now}
+          callable={showCall}
+          total={price?.totalAmount ?? null}
+          action={{ label: t(primaryLabel), enabled: primaryEnabled, saving, reason: reasonShort ?? reasonLong, onClick: primary }}
+          done={doneStatus}
+          onCall={f3}
+        />
+      ) : (
       <footer className={styles.footer} aria-label={t('opw.footerLabel')} data-call={showCall && softphone ? '' : undefined}>
-        {showCall && softphone ? <CallControls model={call} softphone={softphone} now={now} onF3={f3} /> : null}
+        {showCall && softphone ? <CallControls model={call} softphone={softphone} now={now} onF3={f3} remote={Boolean(remote)} /> : null}
         {detected ? (
           <SystemResult card={card} outcome={detected} now={now} />
         ) : done ? (
-          <div className={styles.doneStatus} role="status" data-testid="order-done-status">
-            <CircleCheck aria-hidden />
-            <div>
-              <p>{t('opo.doneStatusTitle', { lead: leadNumber(done.card.id) })}</p>
-              <p>{t('opo.doneStatusText')}</p>
-            </div>
-          </div>
+          doneStatus
         ) : quoteFailed ? (
           <div className={styles.sumError} role="alert" data-testid="quote-error">
             <CircleX aria-hidden />
@@ -425,6 +474,22 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
           </div>
         )}
       </footer>
+      )}
+      {remote ? (
+        <CallResultSheet
+          key={endedCallId ?? 'none'}
+          open={sheetOpen}
+          card={card}
+          model={call}
+          now={now}
+          saving={saving}
+          error={sheetOpen && !dialog ? error : null}
+          initial={chosen === 'CONFIRMED' ? 'CONFIRMED' : null}
+          onClose={closeSheet}
+          onPick={pickFromSheet}
+          onConfirmDetected={primary}
+        />
+      ) : null}
 
       <ResultDialog card={card} choice={dialog} saving={saving} error={dialog ? error : null} onSubmit={onSubmit} onClose={onCloseDialog} />
       <ProductDrawer card={card} open={productOpen} onClose={() => onProductOpen(false)} />

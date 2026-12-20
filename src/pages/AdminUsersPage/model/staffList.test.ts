@@ -12,8 +12,8 @@ const NONE = parseFilters(new URLSearchParams());
 
 describe('xodimlar ro‘yxati', () => {
   it('URL filtrlari: noto‘g‘ri qiymat — «Barchasi»', () => {
-    expect(parseFilters(new URLSearchParams('q=lola&role=SUPERVISOR&status=BLOCKED&login=passwordCode'))).toEqual({ search: 'lola', role: 'SUPERVISOR', status: 'BLOCKED', login: 'passwordCode' });
-    expect(parseFilters(new URLSearchParams('role=SELLER&status=x&login=sms'))).toEqual(NONE);
+    expect(parseFilters(new URLSearchParams('q=lola&role=SUPERVISOR&status=BLOCKED&login=passwordCode&place=remote'))).toEqual({ search: 'lola', role: 'SUPERVISOR', status: 'BLOCKED', login: 'passwordCode', place: 'remote' });
+    expect(parseFilters(new URLSearchParams('role=SELLER&status=x&login=sms&place=phone'))).toEqual(NONE);
   });
 
   it('qidiruv: ism, ID va telefon raqamlari; holat va kirish usuli', () => {
@@ -30,6 +30,20 @@ describe('xodimlar ro‘yxati', () => {
     // Roli noma'lum — faqat rol va kirish filtrisiz.
     expect(matchesStaff(user({ role: null }), NONE)).toBe(true);
     expect(matchesStaff(user({ role: null }), { ...NONE, role: 'OPERATOR_LEAD' })).toBe(false);
+  });
+
+  it('«Ish joyi» (FE-50): faqat operatorlar — kompyuterda yoki ruxsati bor (kutilayotgan o‘chirish ham)', () => {
+    const remote = (allowed: boolean, pending = false) => ({
+      allowed, pending: pending ? { at: '2027-01-14T09:39:00.000Z', by: { id: 'U-1002', name: 'Nodira K.', role: 'ADMIN' }, comment: null } : null, grantedAt: null, grantedBy: null,
+      revokedAt: null, revokedBy: null, revokeMode: null, closedAt: null, lastRemoteAt: null, callPhone: null, activity: null,
+    });
+    const on = user({ remoteWork: remote(true) });
+    const ending = user({ remoteWork: remote(true, true) });
+    const off = user({ remoteWork: remote(false) });
+    const admin = user({ role: 'ADMIN' });
+    expect([on, ending, off, admin, user({})].map((item) => matchesStaff(item, { ...NONE, place: 'remote' }))).toEqual([true, true, false, false, false]);
+    expect([on, ending, off, admin, user({})].map((item) => matchesStaff(item, { ...NONE, place: 'desktop' }))).toEqual([false, false, true, false, true]);
+    expect(matchesStaff(user({ role: null }), { ...NONE, place: 'desktop' })).toBe(false);
   });
 
   it('guruhlar dizayn tartibida; ichida ism yoki oxirgi kirish bo‘yicha', () => {

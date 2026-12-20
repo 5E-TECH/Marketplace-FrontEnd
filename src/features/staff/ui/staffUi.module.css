@@ -180,3 +180,15 @@
 .sessionText { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
 .sessionName { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--color-text); }
 .sessionLine { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+
+/* FE-50 «Masofadan ishlash» oynalari (admin-operator-ruxsat.holatlar 9–12): ro'yxat qutisi, «Qo'ng'iroq keladi». */
+.remoteLabel { margin: 0 0 -6px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--color-text); }
+.remoteBox { padding: 12px 14px; border-radius: 12px; background: var(--color-sunken); }
+.remoteList { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 21px; color: var(--color-text); }
+.remoteList li { display: flex; align-items: flex-start; gap: 10px; }
+.remoteList li > svg { width: 16px; height: 16px; flex: 0 0 16px; margin-top: 3px; color: var(--color-text-secondary); }
+.consequences .remoteList li > svg { color: var(--color-danger); }
+.remoteList strong { font-weight: 700; }
+.remoteDanger { color: var(--color-danger); }
+.ddHint { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--color-text-secondary); }
+.remoteCall dt { flex-basis: 118px; }
