@@ -75,6 +75,8 @@ function streams(): Schemas['AffiliateStreamDto'][] {
     postbackUrl: index === 0 ? FIRST_STREAM_URL : null,
     hasPostbackSecret: index === 0,
     hasCapiToken: index === 0,
+    postbackSecretSetAt: null,
+    capiTokenSetAt: null,
     clicks: stream.clicks,
     leads: stream.leads,
     sales: stream.sales,
