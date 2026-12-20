@@ -1,11 +1,14 @@
 # FE-14: Sozlamalar (ADM-2) — yetkazish, Elchi tarifi, narx, pul va lid qoidalari — API taklifi
 
-**Holat:** ekran mavjud backend API sini ishlatadi (BE-09 narx sozlamasi va Elchi tarifi, BE-27 moliya sozlamalari
-va audit). Kartadagi qolgan imkoniyatlar uchun backendda API yo'q — quyida taklif. Taklif endpointi 404 qaytarsa,
-ekran ishlashda davom etadi (pastdagi «404 bo'lsa» bandlari).
+**Holat (backend b0e9ab7, 2026-12-20):** §1–§3 backendda bor (BE-25), §4 — BE-48 (13 kalit, 9-qoida kaliti
+`finished_order_new_lead` — BE-50). Hamma yozishda izoh (`comment`, 3–500) majburiy (BE-27 QA), faqat kelgusi tarifni
+bekor qilishda ixtiyoriy. Hali yo'q: §5 kalitlari, §4 dagi `duplicate_window_days`, `rejected_reopen_days`,
+`no_answer_sms_attempt` (ekranda «tizimda belgilangan» deb faqat o'qish), moliya sozlamasi qiymatida ism va izoh
+(tarix audit jurnalidan). Eski backend (prod hozir) uchun 404 zaxira yo'llari qoldi.
 
-Mock — `src/mocks/handlers/platformSettings.ts`, holat `src/mocks/settingsStore.ts`. Cookie: `mockSettingsApi=real`
-— faqat hozirgi backend (taklif endpointlari 404, `scheduled` yo'q, `PUT policy` da `effectiveFrom` → 400);
+Mock — `src/mocks/handlers/platformSettings.ts`, holat `src/mocks/settingsStore.ts` — b0e9ab7 dagidek (xabarlar,
+status kodlari, `message[]` + `details[]`). Cookie: `mockSettingsApi=old` — eski backend be908a7 (lid qoidalari,
+rejalashtirish, ta'sir hisobi va kelgusi tarifni tuzatish 404, `scheduled` yo'q, `effectiveFrom` → 400);
 `mockSettings` = `error` | `slow` | `saveError`. Frontend — `src/features/platformSettings/*`, sahifalar
 `src/pages/AdminSettingsPage/platform/*`.
 
@@ -17,7 +20,7 @@ Dizayn: Panel 2 — `superadmin-sozlama-narx`, `superadmin-sozlama-qoidalar`, `a
 | Endpoint | Rol | Ekranda |
 | --- | --- | --- |
 | `GET /admin/pricing/policy` | ADMIN, SUPERADMIN | Narx kalkulyatori, ustama chegarasi, yetkazish rejimi va summasi |
-| `PUT /admin/pricing/policy` | SUPERADMIN | O'zgartirish (izoh ixtiyoriy 3–500); NRX-8 serverda (400) |
+| `PUT /admin/pricing/policy` | SUPERADMIN | O'zgartirish (izoh majburiy 3–500); NRX-8 serverda (400) |
 | `GET /admin/pricing/elchi-tariffs` | ADMIN, FINANCE, SUPERADMIN | Elchi tarifi: amaldagi, kelgusi, tarix |
 | `POST /admin/pricing/elchi-tariffs` | SUPERADMIN | Yangi tarif `effectiveFrom` bilan (TC3) |
 | `GET /admin/finance/settings` | ADMIN, FINANCE, SUPERADMIN | Rad to'lovi, minimal yechish |

@@ -29,7 +29,16 @@ import type {
   RemittanceItemPage,
 } from '../../features/financeReconciliation/model/reconciliationTypes';
 import type { ApiKey, IntegrationStream, JournalRow } from '../../features/affiliateIntegrations/model/integrationTypes';
-import type { ElchiTariffInput, FinanceSettingUpdate, PolicyUpdate, SettingState, SettingValue } from '../../features/platformSettings/model/platformSettingsTypes';
+import type {
+  ElchiTariffInput,
+  FinanceSettingUpdate,
+  LeadSettingCancel,
+  LeadSettingState,
+  LeadSettingUpdate,
+  PolicyUpdate,
+  SettingState,
+  SettingValue,
+} from '../../features/platformSettings/model/platformSettingsTypes';
 import type { Withdrawal as FinanceWithdrawal, WithdrawalApproval, WithdrawalProposed } from '../../features/financeWithdrawals/model/withdrawalTypes';
 import type {
   SelfEmployedApplication,
@@ -224,15 +233,27 @@ type _OperatorPhone = Check<ExpectNoDrift<OperatorPhone, Schemas['OperatorPhoneD
 type _OperatorPhoneInput = Check<ExpectNoDrift<OperatorPhoneInput, Schemas['SetOperatorPhoneDto']>>;
 
 /**
- * FE-14 taklifi (docs/api-taklif/fe-14-sozlamalar.md): narx sozlamasini kelajak vaqtga saqlash (`effectiveFrom`, §1);
- * sozlama qiymatida ism, izoh va kiritilgan vaqt (§4) — kelmasa tarix audit jurnalidan olinadi.
+ * FE-14 (backend b0e9ab7): global narx sozlamasi `GlobalPricePolicyDto` (izoh majburiy, `effectiveFrom` — BE-25), Elchi
+ * tarifi (izoh majburiy), lid qoidalari (BE-48). Moliya sozlamasi qiymatida ism, izoh va kiritilgan vaqt yo'q — tarix
+ * audit jurnalidan olinadi (lid qoidalarida bor).
  */
-type PolicyUpdateProposed = 'effectiveFrom';
 type SettingValueProposed = 'changedByName' | 'comment' | 'createdAt';
 // prettier-ignore
-type _PolicyUpdate = Check<ExpectNoDrift<PolicyUpdate, Schemas['PricePolicyDto'], PolicyUpdateProposed>>;
+type _PolicyUpdate = Check<ExpectNoDrift<PolicyUpdate, Schemas['GlobalPricePolicyDto']>>;
+// prettier-ignore
+type _PolicyUpdateComment = Check<ExpectAssignable<PolicyUpdate['comment'], Schemas['GlobalPricePolicyDto']['comment']>>;
 // prettier-ignore
 type _ElchiTariffInput = Check<ExpectNoDrift<ElchiTariffInput, Schemas['ElchiTariffDto']>>;
+// prettier-ignore
+type _ElchiTariffComment = Check<ExpectAssignable<ElchiTariffInput['comment'], Schemas['ElchiTariffDto']['comment']>>;
+// prettier-ignore
+type _LeadSettingState = Check<ExpectNoDrift<LeadSettingState, Schemas['LeadRuleSettingStateDto']>>;
+// prettier-ignore
+type _LeadSettingValue = Check<ExpectNoDrift<SettingValue, Schemas['LeadRuleSettingValueDto']>>;
+// prettier-ignore
+type _LeadSettingUpdate = Check<ExpectNoDrift<LeadSettingUpdate, Schemas['UpdateLeadRuleSettingDto']>>;
+// prettier-ignore
+type _LeadSettingCancel = Check<ExpectNoDrift<LeadSettingCancel, Schemas['CancelLeadRuleSettingDto']>>;
 // prettier-ignore
 type _FinanceSettingUpdate = Check<ExpectNoDrift<FinanceSettingUpdate, Schemas['UpdateFinanceSettingDto']>>;
 // prettier-ignore
@@ -369,7 +390,13 @@ export type ContractGuarded = [
   _ApiKey,
   _IntegrationStream,
   _PolicyUpdate,
+  _PolicyUpdateComment,
   _ElchiTariffInput,
+  _ElchiTariffComment,
+  _LeadSettingState,
+  _LeadSettingValue,
+  _LeadSettingUpdate,
+  _LeadSettingCancel,
   _FinanceSettingUpdate,
   _SettingValue,
   _SettingState,

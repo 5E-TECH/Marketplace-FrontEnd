@@ -4,16 +4,17 @@ import { groupMoneyDigits } from '../../../shared/lib/money';
 
 /**
  * Sozlamalar katalogi (FE-14, ADM-2): har sozlanadigan qiymatning manbasi, birligi va chegarasi. Chegaralar —
- * backend DTO dan (BE-09 `PricePolicyDto`, BE-27 `UpdateFinanceSettingDto`); taklif kalitlari uchun [taklif].
- * `codeDefault` — backend kodidagi qiymat: API hali bermasa (404) ekran shuni faqat o'qish uchun ko'rsatadi.
+ * backend DTO dan (BE-09 `PricePolicyDto`, BE-27 `UpdateFinanceSettingDto`, BE-48 `lead-rule-settings.ts`); lid
+ * qoidalarida API javobidagi `min`/`max` ustun (`usePlatformSettings.limitsOf`). `codeDefault` — backend kodidagi
+ * qiymat: API bermasa (kalit backendda yo'q yoki eski backend 404) ekran shuni faqat o'qish uchun ko'rsatadi.
  */
 export type SettingSource = 'policy' | 'finance' | 'lead';
 
 /**
  * `sum` — so'm; `percent` — foiz (API da ulush bo'lsa `scale: 100`); `coef` — koeffitsient; `clock` — «09:00»;
- * `mode` — yetkazish rejimi (tarix ro'yxatlari uchun son kodi: `MODE_CODE`).
+ * `mode` — yetkazish rejimi (tarix ro'yxatlari uchun son kodi: `MODE_CODE`); `flag` — o'chirib-yoqish (0/1, BE-50).
  */
-export type SettingUnit = 'sum' | 'percent' | 'coef' | 'minutes' | 'hours' | 'days' | 'count' | 'times' | 'clock' | 'mode';
+export type SettingUnit = 'sum' | 'percent' | 'coef' | 'minutes' | 'hours' | 'days' | 'count' | 'times' | 'clock' | 'mode' | 'flag';
 
 export interface SettingSpec {
   key: string;
@@ -62,7 +63,11 @@ export const MONEY_SPECS: readonly SettingSpec[] = [
   finance('withdrawal_dual_approval_above', 'pst.dualApproval', 5_000_000),
 ];
 
-/** «Lid qoidalari» (TZ 5-bo'lim): raqamlar backend kodida (`QUEUE_RULES`, `LEAD_RULES`) — taklif API. */
+/**
+ * «Lid qoidalari» (TZ 5-bo'lim): BE-48 kalitlari (`GET /admin/settings/leads`); chegaralar va kod sukuti —
+ * `lead-rule-settings.ts` dagidek. `duplicate_window_days`, `rejected_reopen_days`, `no_answer_sms_attempt` backendda
+ * hali sozlama emas (EQ-04 javobidan keyin) — kod qiymati faqat ko'rish uchun.
+ */
 export const LEAD_SPECS: readonly SettingSpec[] = [
   lead('retry_1_minutes', 'pst.lr.retry1', 'minutes', 1, 1_440, 15),
   lead('retry_2_hours', 'pst.lr.retry2', 'hours', 1, 24, 1),
@@ -71,9 +76,11 @@ export const LEAD_SPECS: readonly SettingSpec[] = [
   lead('max_attempts', 'pst.lr.maxAttempts', 'count', 1, 50, 6),
   lead('contact_window_days', 'pst.lr.contactDays', 'days', 1, 30, 3),
   lead('callback_grace_minutes', 'pst.lr.grace', 'minutes', 1, 240, 15),
-  lead('booking_minutes', 'pst.lr.booking', 'minutes', 1, 120, 10),
+  lead('booking_minutes', 'pst.lr.booking', 'minutes', 1, 60, 10),
   lead('max_new_bookings', 'pst.lr.maxBookings', 'count', 1, 50, 5),
   lead('reminder_minutes', 'pst.lr.reminder', 'minutes', 1, 120, 5),
+  // 9-qoida (BE-50): avvalgi buyurtmasi yakunlangan bo'lsa yangi ariza yangi lid ochadi — 1; 0 — avvalgisiga qo'shiladi.
+  lead('finished_order_new_lead', 'pst.lr.finishedNew', 'flag', 0, 1, 1),
   lead('duplicate_window_days', 'pst.lr.duplicate', 'days', 1, 365, 30),
   lead('rejected_reopen_days', 'pst.lr.reopen', 'days', 1, 90, 3),
   // 13-qoida: backendda hali yo'q — kod qiymati yo'q (taklif; dizayndagi 2-urinish).
@@ -87,7 +94,7 @@ export const LEAD_SPECS: readonly SettingSpec[] = [
  */
 export const CALL_SPECS: readonly SettingSpec[] = [
   lead('call_window_start', 'pst.ch.callStart', 'clock', 0, 1_439, 540),
-  lead('call_window_end', 'pst.ch.callEnd', 'clock', 0, 1_440, 1_260),
+  lead('call_window_end', 'pst.ch.callEnd', 'clock', 1, 1_440, 1_260),
 ];
 
 /**
@@ -158,6 +165,7 @@ export function plainValue(spec: SettingSpec, value: number | null): string {
   if (value === null) return '—';
   if (spec.unit === 'clock') return clockText(value);
   if (spec.unit === 'mode') return MODE_BY_CODE[value] ?? '—';
+  if (spec.unit === 'flag') return value === 1 ? '1' : '0';
   const shown = displayNumber(spec, value);
   if (spec.unit === 'sum') {
     const [whole, fraction] = decimalText(shown, spec.decimals).split('.');
@@ -166,7 +174,7 @@ export function plainValue(spec: SettingSpec, value: number | null): string {
   return decimalText(shown, Math.max(spec.decimals, 2));
 }
 
-const UNIT_TEXT: Record<Exclude<SettingUnit, 'clock' | 'coef' | 'percent' | 'mode'>, TranslationKey> = {
+const UNIT_TEXT: Record<Exclude<SettingUnit, 'clock' | 'coef' | 'percent' | 'mode' | 'flag'>, TranslationKey> = {
   sum: 'pst.unit.sum',
   minutes: 'pst.unit.minutes',
   hours: 'pst.unit.hours',
@@ -179,6 +187,7 @@ const UNIT_TEXT: Record<Exclude<SettingUnit, 'clock' | 'coef' | 'percent' | 'mod
 export function valueText(spec: SettingSpec, value: number | null, t: Translate): string {
   if (value === null) return '—';
   if (spec.unit === 'mode') return MODE_BY_CODE[value] ? t(MODE_LABEL[MODE_BY_CODE[value]]) : '—';
+  if (spec.unit === 'flag') return t(value === 1 ? 'pst.flag.on' : 'pst.flag.off');
   const plain = plainValue(spec, value);
   if (spec.unit === 'percent') return `${plain}%`;
   if (spec.unit === 'coef' || spec.unit === 'clock') return plain;
@@ -188,7 +197,7 @@ export function valueText(spec: SettingSpec, value: number | null, t: Translate)
 /** Birlik yorlig'i maydon o'ngida («so‘m», «%», «daq»); koeffitsient va vaqtda — yo'q. */
 export function unitLabel(spec: SettingSpec, t: Translate): string | null {
   if (spec.unit === 'percent') return '%';
-  if (spec.unit === 'coef' || spec.unit === 'clock' || spec.unit === 'mode') return null;
+  if (spec.unit === 'coef' || spec.unit === 'clock' || spec.unit === 'mode' || spec.unit === 'flag') return null;
   return t(UNIT_TEXT[spec.unit]);
 }
 
