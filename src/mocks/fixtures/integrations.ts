@@ -46,7 +46,7 @@ export type MockApiKey = Schemas['AffiliateApiKeyDto'] & {
   key: string;
   name: string | null;
   last4: string;
-  throttledToday: number | null;
+  throttledToday: number;
   lastThrottledAt: string | null;
 };
 
@@ -187,15 +187,15 @@ export function mockApiKeys(now = Date.now()): MockApiKey[] {
   return [
     {
       id: '42', ownerId: 'U-0001', prefix: 'elk_7Qm2', key: 'elk_7Qm2xK9pL3vN8rT1wY6zB4cD0fG5hJ2s', name: 'Asosiy landing', last4: 'hJ2s',
-      rateLimitPerMinute: 60, createdAt: day(-12), lastUsedAt: iso(now - 40 * MINUTE), revokedAt: null, throttledToday: null, lastThrottledAt: null,
+      rateLimitPerMinute: 60, createdAt: day(-12), lastUsedAt: iso(now - 40 * MINUTE), revokedAt: null, throttledToday: 0, lastThrottledAt: null,
     },
     {
       id: '37', ownerId: 'U-0001', prefix: 'elk_Pq8v', key: 'elk_Pq8vR2mT6yW1zA9cE4gH7kL3nB5dF0sX', name: 'Eski sayt', last4: 'F0sX',
-      rateLimitPerMinute: 60, createdAt: day(-40), lastUsedAt: day(-21), revokedAt: day(-20), throttledToday: null, lastThrottledAt: null,
+      rateLimitPerMinute: 60, createdAt: day(-40), lastUsedAt: day(-21), revokedAt: day(-20), throttledToday: 0, lastThrottledAt: null,
     },
     {
       id: '45', ownerId: SECOND_SELLER_ID, prefix: 'elk_Sv4n', key: 'elk_Sv4n8yDsEvArAyUsUpOvA0kEy00001aa', name: 'Sevara landing', last4: '01aa',
-      rateLimitPerMinute: 60, createdAt: day(-3), lastUsedAt: null, revokedAt: null, throttledToday: null, lastThrottledAt: null,
+      rateLimitPerMinute: 60, createdAt: day(-3), lastUsedAt: null, revokedAt: null, throttledToday: 0, lastThrottledAt: null,
     },
   ];
 }
@@ -205,7 +205,7 @@ export function secondSellerStreams(now = Date.now()): Schemas['AffiliateStreamD
   return [{
     id: '3391', code: 's4n8yd', link: 'https://elchi.example/s4n8yd', productId: '502', productName: 'Oshxona tarozisi', template: 'STANDART',
     salePrice: 189_000, status: 'ACTIVE', sub1: null, sub2: null, sub3: null, sub4: null, sub5: null, metaPixelId: null, tiktokPixelId: null,
-    postbackUrl: SECOND_STREAM_URL, hasPostbackSecret: true, hasCapiToken: false, clicks: 120, leads: 9, sales: 2,
+    postbackUrl: SECOND_STREAM_URL, hasPostbackSecret: true, hasCapiToken: false, postbackSecretSetAt: null, capiTokenSetAt: null, clicks: 120, leads: 9, sales: 2,
     createdAt: iso(now - 9 * DAY),
   }];
 }

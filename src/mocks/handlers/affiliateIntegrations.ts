@@ -263,7 +263,7 @@ export const affiliateIntegrationHandlers = [
     const created: MockApiKey = {
       id: String(Math.max(0, ...db.apiKeys.map((item) => Number(item.id))) + 1), ownerId: user.id, key, prefix: key.slice(0, 8),
       last4: key.slice(-4), name: typeof body.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 60) : null,
-      rateLimitPerMinute: 60, createdAt: new Date().toISOString(), lastUsedAt: null, revokedAt: null, throttledToday: null, lastThrottledAt: null,
+      rateLimitPerMinute: 60, createdAt: new Date().toISOString(), lastUsedAt: null, revokedAt: null, throttledToday: 0, lastThrottledAt: null,
     };
     db.apiKeys.unshift(created);
     return ok({ ...keyDto(created), key }, 201);
@@ -288,7 +288,7 @@ export const affiliateIntegrationHandlers = [
     const window = windows.get(key.id);
     if (!window || now - window.start >= MINUTE) windows.set(key.id, { start: now, count: 1 });
     else if (window.count >= key.rateLimitPerMinute) {
-      key.throttledToday = (key.throttledToday ?? 0) + 1;
+      key.throttledToday += 1;
       key.lastThrottledAt = new Date(now).toISOString();
       return fail(429, 'RATE_LIMITED', `Daqiqasiga ${key.rateLimitPerMinute} tadan ortiq so‘rov`);
     } else window.count += 1;
