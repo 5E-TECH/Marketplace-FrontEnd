@@ -4,6 +4,8 @@ import { getApiErrorCode, getApiErrorStatus, getApiRequestId } from '../../../sh
 import { getSoftphoneConfig } from '../api/operatorApi';
 import { operatorKeys, useOperatorStateQuery } from '../api/operatorQueries';
 import type { CallDevice } from '../lib/callRules';
+import { isRemoteOpen } from '../lib/remoteWork';
+import { useRemoteMode } from '../model/useRemoteMode';
 import { SoftphoneContext, type SoftphoneDialog, type SoftphoneModel } from './softphoneContext';
 import type { SoftphoneEngine, SoftphoneLink } from './engine';
 import { createSoftphoneEngine, engineSupports } from './createEngine';
@@ -23,6 +25,9 @@ const isUnavailable = (error: unknown) => getApiErrorStatus(error) === 404 || ge
  */
 export function SoftphoneProvider({ children }: { children: ReactNode }) {
   const enabled = Boolean(useOperatorStateQuery().data?.callEnabled);
+  // FE-50: telefon va planshetdan ishlashda qo'ng'iroq provayder orqali operatorning telefoniga keladi — brauzer
+  // softfoni va mikrofon ishlatilmaydi.
+  const remote = isRemoteOpen(useRemoteMode().gate);
   const [prefs, setPrefsState] = useState<SoftphonePrefs>(readSoftphonePrefs);
   const [muted, setMutedState] = useState(false);
   const [dialog, setDialog] = useState<SoftphoneDialog>(null);
@@ -34,7 +39,7 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
   const config = useQuery({
     queryKey: operatorKeys.softphone,
     queryFn: ({ signal }) => getSoftphoneConfig(signal),
-    enabled: enabled && prefs.device === 'BROWSER',
+    enabled: enabled && prefs.device === 'BROWSER' && !remote,
     retry: (count, error) => !isUnavailable(error) && count < 2,
     staleTime: 10 * 60_000,
     // Qisqa muddatli parol: muddati tugashidan oldin yangilanadi.
@@ -48,7 +53,7 @@ export function SoftphoneProvider({ children }: { children: ReactNode }) {
   const softphoneAvailable = engineSupports(config.data);
   // Sozlama serveri javob bermadi (404 emas) — softfon xato holatida (operator-bosh 13): stol telefoniga jimgina o'tilmaydi.
   const configFailed = config.isError && !config.data && !isUnavailable(config.error);
-  const device: CallDevice = prefs.device === 'BROWSER' && (softphoneAvailable || config.isPending || configFailed) ? 'BROWSER' : 'DESK';
+  const device: CallDevice = !remote && prefs.device === 'BROWSER' && (softphoneAvailable || config.isPending || configFailed) ? 'BROWSER' : 'DESK';
   const usesBrowser = enabled && device === 'BROWSER';
   const mic = useMicrophone(usesBrowser);
   const micBlocked = usesBrowser && (mic.state === 'denied' || mic.state === 'missing' || mic.state === 'unsupported');

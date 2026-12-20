@@ -174,3 +174,6 @@
 .confirmCallbacks li > span:last-child { color: var(--color-text-secondary); text-align: right; }
 .confirmCallbacks b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .confirmNote { margin: 0; font-size: 12px; line-height: 18px; color: var(--color-text-secondary); }
+
+/* FE-50: telefon va planshetda ruxsatsiz yoki ish joyi yopilgan — holat faqat ko'rsatiladi (operator-masofaviy 5). */
+.stateButton[data-readonly] { gap: 7px; height: auto; padding: 0; border: 0; border-radius: 0; background: transparent; cursor: default; }
