@@ -98,16 +98,6 @@ export function mockStockDefects(today: string, receivedAt: (shipmentId: string)
   };
 }
 
-/**
- * Taklif fe-41 §4: brak rasmlari (omborchi saralashda oladi) — ochiq havola. Namuna: choynak (BA-0042) — 2 ta rasm,
- * termos qabulda — 1 ta, tarozi — rasm yo'q.
- */
-const photo = (label: string, tone: string) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="320" height="240" fill="${tone}"/><text x="160" y="128" font-family="sans-serif" font-size="20" text-anchor="middle" fill="#3a4256">${label}</text></svg>`)}`;
-export const MOCK_DEFECT_PHOTOS: Record<string, string[]> = {
-  'DF-0042': [photo('Korpusda yoriq', '#e8edfd'), photo('Qopqoq yopilmaydi', '#f4f6fa')],
-  'DF-0098': [photo('Qopqoq singan', '#f4f6fa')],
-};
-
 /** Hozir sanalayotgan postavka (dizayn: P-0112 — 100 e'lon, 98 sanaldi, 2 brak) va bandni ushlagan buyurtmalar. */
 export const MOCK_COUNTING = [{ shipmentId: '112', number: 'P-0112', productId: '501', productName: NAMES['501'], declared: 100, counted: 98, defective: 2 }];
 

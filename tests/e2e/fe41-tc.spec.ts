@@ -7,7 +7,9 @@ import { installMockApi } from './support/mockApi';
 import { pageTitle } from './support/shell';
 
 /**
- * FE-41 kartasi: optovik «Buyurtmalar» (optovik-buyurtmalar №242) va «Qaytgan tovar va brak» (№246 — chizilmagan).
+ * FE-41 kartasi: optovik «Buyurtmalar» (optovik-buyurtmalar №242) va «Qaytgan tovar va brak» (№246 — chizilmagan),
+ * backend BE-61 (b0e9ab7) shakli: qator — buyurtma × mahsulot, tablar Omborda / Yo'lda / Yetkazildi / Mijoz olmadi /
+ * Mijoz qaytardi / Bekor qilindi, `/wholesaler/returns` (tur, bosqich, saralash, OT-aktlar).
  * TC1 — holat tabi faqat shu holatni ko'rsatadi; TC2 — brak akti PDF ochiladi; TC3 — 360 px; TC4 — yetkazilgan
  * buyurtma sotilganga kiradi, summa moliya bilan bir xil; TC5 — optovik boshqa optovik tovarini ko'rmaydi.
  * Mezonlar: 1 — sonlar API bilan bir xil; 2 — raqamlar panel (FE-23) sotilgan va qaytgan soni bilan bir xil (OPT-3).
@@ -43,23 +45,28 @@ async function openOrders(page: Page, path = '/wholesaler/orders') {
 }
 
 /** Sessiya cookie'si bilan API (brauzer orqali — mock ushlaydi). */
-async function api<T>(page: Page, path: string): Promise<{ status: number; data: T; errorCode?: string }> {
+async function api<T>(page: Page, path: string): Promise<{ status: number; data: T; errorCode?: string; message?: unknown; details?: unknown }> {
   return page.evaluate(async (url) => {
     const response = await fetch(url);
-    const json = (await response.json()) as { data: T; errorCode?: string; error?: { code?: string } };
-    return { status: response.status, data: json.data, errorCode: json.errorCode ?? json.error?.code };
+    const json = (await response.json()) as { data: T; errorCode?: string; message?: unknown; details?: unknown };
+    return { status: response.status, data: json.data, errorCode: json.errorCode, message: json.message, details: json.details };
   }, path);
 }
 
-interface Counts { ALL: number; WAREHOUSE: number; TRANSIT: number; DELIVERED: number; RETURN: number; CANCELLED: number }
-interface OrderPage { items: { number: string; status: string; lines: { productName: string }[] }[]; total: number; counts: Counts }
-interface Sales { delivered: number; refused: number; saleRate: number | null; credited: { amount: number; units: number }; inProgress: { warehouse: number; transit: number } }
+type TabKey = 'ALL' | 'WAREHOUSE' | 'TRANSIT' | 'DELIVERED' | 'REFUSED' | 'RETURNED' | 'CANCELLED';
+type Counts = Record<TabKey, number>;
+interface OrderRow { orderId: string; orderNumber: string; productId: string; productName: string; quantity: number; regionName: string | null; status: TabKey; orderStatus: string; amount: number | null }
+interface OrderPage { items: OrderRow[]; total: number; counts: Counts; units: Counts }
+interface ReturnsPage { items: { orderNumber: string; productId: string; kind: string; stage: string }[]; total: number; counts: { ALL: number; REFUSED: number; CUSTOMER_RETURN: number }; acts: { number: string; status: string }[] }
+interface Sales { delivered: number; refused: number; saleRate: number | null; credited: { amount: number; units: number }; inProgress: { warehouse: number; transit: number }; lifetime: { units: number; amount: number } }
 
+const TABS: [string, TabKey][] = [['Hammasi', 'ALL'], ['Omborda', 'WAREHOUSE'], ['Yo‘lda', 'TRANSIT'], ['Yetkazildi', 'DELIVERED'], ['Mijoz olmadi', 'REFUSED'], ['Mijoz qaytardi', 'RETURNED'], ['Bekor qilindi', 'CANCELLED']];
 const table = (page: Page) => page.getByTestId('orders-table');
 const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Buyurtma holatlari' }).getByRole('tab', { name: new RegExp(`^${name}`) });
 const kpi = (page: Page, id: string) => page.getByTestId(`kpi-${id}`);
 /** Jadval qatoridagi holat belgisi (4-ustun: Buyurtma, Mahsulot, Viloyat, Holat). */
 const statusCells = (page: Page) => table(page).locator('tbody tr td:nth-child(4) [data-tone]');
+const rowIds = (page: Page) => table(page).locator('tbody tr').evaluateAll((list) => list.map((row) => row.getAttribute('data-testid')?.replace('order-row-', '')));
 const noHorizontalScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
 async function expectStatuses(page: Page, allowed: string[]) {
@@ -69,22 +76,37 @@ async function expectStatuses(page: Page, allowed: string[]) {
   for (const text of texts) expect(allowed).toContain(text.trim());
 }
 
-test('TC1 Holat tabi → faqat shu holat: Omborda, Yo‘lda, Yetkazildi, Qaytish, Bekor qilindi', async ({ page }) => {
+/** Butun ro'yxat (sahifalab, `limit` ≤ 100 — backend chegarasi). */
+async function allRows(page: Page, query: string): Promise<OrderRow[]> {
+  const rows: OrderRow[] = [];
+  for (let next = 1; ; next += 1) {
+    const response = await api<OrderPage>(page, `/api/v1/wholesaler/orders?${query}${query ? '&' : ''}page=${next}&limit=100`);
+    expect(response.status).toBe(200);
+    rows.push(...response.data.items);
+    if (rows.length >= response.data.total || !response.data.items.length) return rows;
+  }
+}
+
+test('TC1 Holat tabi → faqat shu holat: Omborda, Yo‘lda, Yetkazildi, Mijoz olmadi, Mijoz qaytardi, Bekor qilindi', async ({ page }) => {
   await openOrders(page, '/wholesaler/orders?product=501');
-  // Dizayn (optovik-buyurtmalar): Simsiz quloqchinlar, 08.01–14.01.2027 — 102 / 8 / 3 / 61 / 29 / 1.
+  // Simsiz quloqchinlar, 08.01–14.01.2027 — 102 / 8 / 3 / 62 / 27 / 1 / 1 (BE-61: «Qaytish» ikkiga bo'lingan).
   await expect(page.getByRole('navigation', { name: 'Buyurtmalar bo‘limlari' })).toContainText('Buyurtmalar102');
-  for (const [name, count] of [['Hammasi', 102], ['Omborda', 8], ['Yo‘lda', 3], ['Yetkazildi', 61], ['Qaytish', 29], ['Bekor qilindi', 1]] as const) {
+  for (const [name, count] of [['Hammasi', 102], ['Omborda', 8], ['Yo‘lda', 3], ['Yetkazildi', 62], ['Mijoz olmadi', 27], ['Mijoz qaytardi', 1], ['Bekor qilindi', 1]] as const) {
     await expect(tab(page, name)).toContainText(String(count));
   }
+  // Tartib — backend kabi: buyurtma sanasi bo'yicha yangisi tepada.
   await expect(table(page).locator('tbody tr')).toHaveCount(10);
-  await expect(table(page).locator('tbody tr').first()).toContainText('L-1276');
-  await expect(table(page).locator('tbody tr').first()).toContainText('14:36 dan');
+  const first = await api<OrderPage>(page, `/api/v1/wholesaler/orders?productId=501&from=${WEEK.from}&to=${WEEK.to}&limit=10`);
+  expect(await rowIds(page)).toEqual(first.data.items.map((item) => `${item.orderNumber}-${item.productId}`));
+  await expect(table(page).locator('tbody tr').first()).toContainText('L-1262');
+  await expect(table(page).locator('tbody tr').first()).toContainText('bugun, 14:24');
 
   const cases: [string, string[], number][] = [
     ['Omborda', ['Tasdiqlandi', 'Yig‘ilmoqda', 'Qadoqlandi'], 8],
     ['Yo‘lda', ['Elchi’ga topshirildi', 'Yo‘lda'], 3],
-    ['Yetkazildi', ['Yetkazildi', 'Pul o‘tkazildi', 'Yopildi'], 61],
-    ['Qaytish', ['Qaytarish so‘raldi', 'Rad etildi', 'Qaytmoqda', 'Qaytib keldi'], 29],
+    ['Yetkazildi', ['Yetkazildi', 'Pul o‘tkazildi', 'Yopildi', 'Qaytarish so‘raldi'], 62],
+    ['Mijoz olmadi', ['Rad etildi', 'Qaytmoqda', 'Qaytib keldi'], 27],
+    ['Mijoz qaytardi', ['Qaytmoqda', 'Qaytib keldi'], 1],
     ['Bekor qilindi', ['Bekor qilindi'], 1],
   ];
   for (const [name, allowed, count] of cases) {
@@ -95,56 +117,118 @@ test('TC1 Holat tabi → faqat shu holat: Omborda, Yo‘lda, Yetkazildi, Qaytish
     if (count <= 10) await expect(table(page).locator('tbody tr')).toHaveCount(count);
     else await expect(page.getByText(`/ ${count} ta buyurtma`)).toBeVisible();
   }
-  // «Qaytish» izohi — tab tarkibi serverdan (returnCounts).
-  await tab(page, 'Qaytish').click();
-  // Mock tarkibi: bugun rad etilgan yo'q, Elchi'da 13.01 dan 2 + omborda saralanmoqda 2 (dizaynda 2 · 2 · 4 · 21 — hisobotda).
-  await expect(page.getByTestId('orders-return-foot')).toContainText('Qaytish — 29 ta: qaytarish so‘raldi 2 · rad etildi (mijoz olmadi) 0 · qaytmoqda 4 · qaytib keldi 23.');
+  // «Mijoz olmadi» izohi: jami serverdan; tarkib faqat hamma qator qo'lda bo'lganda.
+  await tab(page, 'Mijoz olmadi').click();
+  await expect(page.getByTestId('orders-return-foot')).toHaveText('Mijoz olmadi — 27 ta. Ro‘yxatda oxirgi 10 tasi.');
+  await tab(page, 'Mijoz qaytardi').click();
+  await expect(page.getByTestId('orders-return-foot')).toHaveText('Mijoz qaytardi — 1 ta: qaytib keldi 1.');
   // Mijoz ma'lumoti yo'q: telefon va manzil hech qayerda.
   await expect(page.locator('main')).not.toContainText(/\+?998\s?\d{2}/);
 });
 
-test('TC2 Brak akti PDF ochiladi: jadvaldan va brak oynasidan (sabab, rasm, olib ketish)', async ({ page }) => {
+test('TC2 Brak akti PDF ochiladi: qaytgan posilka qatori, oyna va «Brak» tabi (sabab, rasm, olib ketish)', async ({ page }) => {
   await smsLogin(page);
   await page.goto('/wholesaler/returns');
   await expect(pageTitle(page)).toHaveText('Qaytganlar va brak');
-  await page.getByTestId('returns-tab-DEFECT').click();
+  const api40 = await api<ReturnsPage>(page, '/api/v1/wholesaler/returns?limit=1');
+  for (const [key, count] of [['ALL', api40.data.counts.ALL], ['REFUSED', api40.data.counts.REFUSED], ['CUSTOMER_RETURN', api40.data.counts.CUSTOMER_RETURN], ['DEFECT', 3], ['PICKED_UP', 0]] as const) {
+    await expect(page.getByTestId(`returns-tab-${key}`)).toContainText(String(count));
+  }
+  expect(api40.data.counts).toEqual({ ALL: 40, REFUSED: 39, CUSTOMER_RETURN: 1 });
   const rows = page.getByTestId('returns-table').locator('tbody tr');
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(20);
+  await expect(page.getByText('/ 40 ta qator')).toBeVisible();
 
-  // Jadvaldagi akt tugmasi.
-  const first = page.waitForEvent('download');
-  await page.getByTestId('return-act-BA-0041').click();
-  expect((await first).suggestedFilename()).toBe('BA-0041.pdf');
+  // Qidiruv (100 tagacha qatorda): L-1031 — mijoz olmagan choynak, saralashda brak.
+  await page.getByRole('search').getByLabel('Qidiruv').fill('1031');
+  await expect(rows).toHaveCount(1);
+  const row = page.getByTestId('return-row-1031:503');
+  await expect(row).toContainText('Brak');
+  await expect(row).toContainText('Mijoz olmadi');
+  await expect(row).toContainText('OT-0001 · imzo kutilmoqda');
+  const fromRow = page.waitForEvent('download');
+  await row.getByTestId('return-act-BA-0042').click();
+  expect((await fromRow).suggestedFilename()).toBe('BA-0042.pdf');
 
-  // Oyna: qaytgan posilkadan brak — rasmlar, akt PDF, olib ketish holati.
-  await page.getByTestId('return-row-defect-DF-0042').click();
+  // Oyna: tur, viloyat, sabab (ombor brak yozuvidan), rasmlar, akt PDF, olib ketish (OT-akt `/returns` javobidan).
+  await row.click();
   const panel = page.getByTestId('return-panel');
-  await expect(panel).toContainText('Brak — Elektr choynak');
   await expect(panel).toContainText('Posilka L-1031');
+  await expect(panel.getByTestId('return-kind')).toHaveText('Mijoz olmadi');
   await expect(panel.getByTestId('return-reason')).toHaveText('omborchi izoh yozmagan');
-  await expect(panel.getByTestId('return-photos').getByRole('img')).toHaveCount(2);
+  // Rasm backendda yo'q (`WholesalerStockDefectsDto` da `photos` maydoni yo'q) — blok bor, izoh rost.
+  await expect(panel.getByTestId('return-photos')).toHaveText('rasmlarni server hali bermaydi');
   await expect(panel.getByTestId('return-pickup')).toHaveText('OT-0001 · imzo kutilmoqda');
-  const second = page.waitForEvent('download');
+  const fromPanel = page.waitForEvent('download');
   await panel.getByTestId('return-act-pdf').click();
-  expect((await second).suggestedFilename()).toBe('BA-0042.pdf');
+  expect((await fromPanel).suggestedFilename()).toBe('BA-0042.pdf');
   await panel.getByRole('button', { name: 'Yopish' }).click();
   await expect(panel).toBeHidden();
+  await page.getByRole('search').getByLabel('Qidiruv').fill('');
 
+  // «Mijoz qaytardi»: L-0912 — teskari yozilgan, saralashda yaroqli.
+  await page.getByTestId('returns-tab-CUSTOMER_RETURN').click();
+  await expect(rows).toHaveCount(1);
+  await expect(page.getByTestId('return-row-912:501')).toContainText('Omborga qaytdi');
+  await expect(page.getByTestId('return-row-912:501')).toContainText('140 000 so‘m teskari yozildi');
+
+  // «Brak» tabi — ombordagi brak (qabulda va qaytgan posilkadan).
+  await page.getByTestId('returns-tab-DEFECT').click();
+  await expect(rows).toHaveCount(3);
+  const third = page.waitForEvent('download');
+  await page.getByTestId('return-act-BA-0041').click();
+  expect((await third).suggestedFilename()).toBe('BA-0041.pdf');
+  await page.getByTestId('return-row-defect-DF-0042').click();
+  await expect(panel).toContainText('Brak — Elektr choynak');
+  await expect(panel).toContainText('Posilka L-1031');
+  await expect(panel.getByTestId('return-pickup')).toHaveText('OT-0001 · imzo kutilmoqda');
+  await panel.getByRole('button', { name: 'Yopish' }).click();
   // Qabuldagi brak — sabab omborchi izohidan, asos — postavka qabul akti.
   await page.getByTestId('return-row-defect-DF-0098').click();
   await expect(panel).toContainText('Qabul akti P-0098');
   await expect(panel.getByTestId('return-reason')).toHaveText('2 ta shishaning qopqog‘i singan');
-  await expect(panel.getByTestId('return-photos').getByRole('img')).toHaveCount(1);
+  await expect(panel.getByTestId('return-photos')).toHaveText('rasmlarni server hali bermaydi');
   await panel.getByRole('button', { name: 'Yopish' }).click();
 
-  // «Olib ketildi»: imzolangan akt yo'q, tayyori — OT-0001.
+  // Taklif §4 (backend `photos` qo'shsa): javobni shu testda kengaytiramiz — rasmlar ko'rinadi, bo'sh ro'yxat — «rasm yo'q».
+  const defects = await api<{ items: { id: string }[] }>(page, '/api/v1/wholesaler/stock/defects');
+  const svg = `data:image/svg+xml;utf8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="24"><rect width="32" height="24" fill="#e8edfd"/></svg>')}`;
+  await page.route('**/api/v1/wholesaler/stock/defects', (route) => route.fulfill({ json: { data: { ...defects.data, items: defects.data.items.map((item) => ({ ...item, photos: item.id === 'DF-0098' ? [svg] : [] })) } } }));
+  await page.reload();
+  await page.getByTestId('return-row-defect-DF-0098').click();
+  await expect(panel.getByTestId('return-photos').getByRole('img')).toHaveCount(1);
+  await panel.getByRole('button', { name: 'Yopish' }).click();
+  await page.getByTestId('return-row-defect-DF-0042').click();
+  await expect(panel.getByTestId('return-photos')).toHaveText('rasm yo‘q');
+  await panel.getByRole('button', { name: 'Yopish' }).click();
+  await page.unroute('**/api/v1/wholesaler/stock/defects');
+  await page.reload();
+
+  // «Olib ketildi»: topshirilgan akt yo'q, imzo kutayotgani — OT-0001.
   await page.getByTestId('returns-tab-PICKED_UP').click();
   await expect(page.getByTestId('returns-picked-empty')).toContainText('Hali olib ketilgan brak yo‘q');
   await expect(page.getByTestId('returns-picked-empty')).toContainText('Tayyor akt: OT-0001 · 4 dona');
 });
 
+test('TC2 «Olib ketildi»: topshirilgan OT-akt — jadval va PDF', async ({ page, context }) => {
+  await context.addCookies([{ name: 'mockReturnActs', value: 'handed', url: test.info().project.use.baseURL }]);
+  await smsLogin(page);
+  await page.goto('/wholesaler/returns?tab=PICKED_UP');
+  await expect(page.getByTestId('returns-tab-PICKED_UP')).toContainText('1');
+  const act = page.getByTestId('returns-act-OT-0002');
+  await expect(act).toContainText('1 ta qator');
+  await expect(act).toContainText('qaytarib olish 5');
+  await expect(act).toContainText('5 dona');
+  await expect(page.getByTestId('returns-picked-ready')).toHaveText('Tayyor akt: OT-0001 · 4 dona — vakilingiz imzosi kutilmoqda.');
+  const pdf = page.waitForEvent('download');
+  await act.getByRole('button', { name: 'OT-0002 — PDF' }).click();
+  expect((await pdf).suggestedFilename()).toBe('OT-0002.pdf');
+});
+
 test('TC3 360 px: gorizontal aylantirish yo‘q — ro‘yxat, filtr varag‘i, buyurtma sahifasi, hisobot, qaytganlar', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
+  const requests: string[] = [];
+  page.on('request', (request) => { if (request.url().includes('/api/v1/wholesaler/orders?')) requests.push(request.url()); });
   await openOrders(page);
   await expect(table(page).getByRole('listitem').first()).toBeVisible();
   expect(await noHorizontalScroll(page)).toBe(true);
@@ -163,6 +247,9 @@ test('TC3 360 px: gorizontal aylantirish yo‘q — ro‘yxat, filtr varag‘i, 
   await page.getByRole('button', { name: 'Yana 10 ta buyurtma' }).click();
   await expect(page.getByText('20 / 102 ta ko‘rsatildi')).toBeVisible();
   expect(await noHorizontalScroll(page)).toBe(true);
+  // «Yana 10 ta» — keyingi sahifa, `limit` 10 dan oshmaydi (backend chegarasi 100).
+  expect(requests.some((url) => /[?&]page=2(&|$)/.test(url) && /[?&]limit=10(&|$)/.test(url))).toBe(true);
+  expect(requests.every((url) => Number(new URL(url).searchParams.get('limit') ?? '20') <= 100)).toBe(true);
 
   // Buyurtma — alohida sahifa (3.1), «‹ Buyurtmalar» filtrlarga qaytaradi.
   await table(page).getByRole('link', { name: /^L-1183,/ }).click();
@@ -187,11 +274,15 @@ test('TC3 360 px: gorizontal aylantirish yo‘q — ro‘yxat, filtr varag‘i, 
 });
 
 test('TC4 Yetkazilgan buyurtma → sotilganga kiradi, summa moliya yozuvi bilan bir xil', async ({ page }) => {
-  await openOrders(page, '/wholesaler/orders?product=501&tab=DELIVERED&q=1183');
-  const row = page.getByTestId('order-row-L-1183');
+  await openOrders(page, '/wholesaler/orders?product=501&tab=DELIVERED');
+  const row = page.getByTestId('order-row-L-1183-501');
   await expect(row).toContainText('Yetkazildi');
   await expect(row).toContainText('+140 000 so‘m');
-  await expect(row).toContainText('ushlab turilgan');
+  await expect(row).toContainText('sizga yozildi');
+  // Yetkazildi tabidagi har qator: summa (bazaviy narx × dona) va «sizga yozildi» / «qaror kutilmoqda».
+  const delivered = await allRows(page, `status=DELIVERED&productId=501&from=${WEEK.from}&to=${WEEK.to}`);
+  expect(delivered).toHaveLength(62);
+  expect(delivered.every((item) => item.amount === 140_000 * item.quantity)).toBe(true);
 
   await row.click();
   const panel = page.getByTestId('order-panel');
@@ -209,21 +300,32 @@ test('TC4 Yetkazilgan buyurtma → sotilganga kiradi, summa moliya yozuvi bilan 
   const sale = detail.data.entries[0];
   const day = new Date(Date.parse(sale.at) + 5 * 3_600_000).toISOString().slice(0, 10);
   const finance = await api<{ items: { unitPrice: number; state: string; day: string }[] }>(page, `/api/v1/wholesaler/money/movements?from=${day}&to=${day}&productId=501`);
-  // Shu kunning sotuv qatori (teskari yozuv qatori — L-0912 — alohida).
   const sales = finance.data.items.filter((item) => item.state !== 'REVERSED');
   expect(sales).toHaveLength(1);
   expect(sales[0]).toMatchObject({ day, unitPrice: sale.unitPrice, state: sale.state });
   expect(sale.amount).toBe(sales[0].unitPrice);
 
-  // Sotilganga kiradi: KPI «Yetkazilgan» va «Sizga yozildi» shu davr sotuvidan (server hisobi).
+  // Sotilganga kiradi: KPI «Yetkazilgan» = Yetkazildi + Mijoz qaytardi (bitta kogorta), «Sizga yozildi» — server sotuvi.
   await panel.getByRole('button', { name: 'Yopish' }).click();
   await expect(kpi(page, 'delivered')).toContainText('63 ta');
   await expect(kpi(page, 'credited')).toContainText('8 680 000 so‘m');
   await expect(kpi(page, 'credited')).toContainText('62 × 140 000 · 1 tasi keyin qaytarildi');
 
-  // Teskari yozilgan (L-0912): ikki yozuv, natija 0.
-  await page.goto('/wholesaler/orders?product=501&tab=RETURN&q=0912');
-  await page.getByTestId('order-row-L-0912').click();
+  // Pilot boshidan: Yetkazildi qatorlari summasi = `/sales` lifetime (panel «Sotilgan» va moliya bilan bir xil).
+  const lifetime = await allRows(page, 'status=DELIVERED');
+  const products = await api<{ items: { id: string; status: string }[] }>(page, '/api/v1/wholesaler/products?page=1&limit=100');
+  const today = '2027-01-14';
+  const life = await Promise.all(products.data.items.filter((item) => item.status === 'ACTIVE').map((item) => api<Sales>(page, `/api/v1/wholesaler/products/${item.id}/sales?from=${today}&to=${today}`)));
+  expect(lifetime.reduce((sum, item) => sum + (item.amount ?? 0), 0)).toBe(life.reduce((sum, item) => sum + item.data.lifetime.amount, 0));
+  expect(lifetime.reduce((sum, item) => sum + item.quantity, 0)).toBe(life.reduce((sum, item) => sum + item.data.lifetime.units, 0));
+
+  // Mijoz qaytardi (L-0912): «Sizga» — teskari, oynada ikki yozuv, natija 0.
+  await page.goto('/wholesaler/orders?product=501&tab=RETURNED');
+  const reversed = page.getByTestId('order-row-L-0912-501');
+  await expect(reversed).toContainText('−140 000 so‘m');
+  await expect(reversed).toContainText('teskari yozildi');
+  await expect(reversed).toContainText('saralandi — natija «Qaytganlar»da');
+  await reversed.click();
   await expect(panel.getByTestId('order-entries')).toContainText('−140 000 so‘m');
   await expect(panel.getByTestId('order-entries')).toContainText('mijoz qaytardi — yozuv teskari qilindi');
   await expect(panel).toContainText('Natija: sizga 0 so‘m');
@@ -263,14 +365,16 @@ async function signContract(page: Page) {
   await expect(page).toHaveURL(/\/wholesaler$/);
 }
 
-test('TC5 Optovik boshqa optovik tovarini ko‘rmaydi: ro‘yxat, buyurtma, sotuv va brak faqat o‘ziniki', async ({ page, browser }) => {
+test('TC5 Optovik boshqa optovik tovarini ko‘rmaydi: ro‘yxat, qaytganlar, buyurtma, sotuv va brak faqat o‘ziniki', async ({ page, browser }) => {
   // Namuna Savdo (7): ro'yxatda faqat o'z mahsulotlari.
   await smsLogin(page);
-  const own = await api<{ items: { name: string }[] }>(page, '/api/v1/wholesaler/products?page=1&limit=100');
-  const ownNames = new Set(own.data.items.map((item) => item.name));
-  const list = await api<OrderPage>(page, `/api/v1/wholesaler/orders?from=${WEEK.from}&to=${WEEK.to}&limit=100`);
-  expect(list.data.items.length).toBeGreaterThan(0);
-  for (const order of list.data.items) for (const line of order.lines) expect(ownNames.has(line.productName)).toBe(true);
+  const own = await api<{ items: { id: string; name: string }[] }>(page, '/api/v1/wholesaler/products?page=1&limit=100');
+  const ownIds = new Set(own.data.items.map((item) => item.id));
+  const list = await allRows(page, `from=${WEEK.from}&to=${WEEK.to}`);
+  expect(list.length).toBeGreaterThan(0);
+  for (const row of list) expect(ownIds.has(row.productId)).toBe(true);
+  const returns = await api<ReturnsPage>(page, '/api/v1/wholesaler/returns?limit=100');
+  for (const row of returns.data.items) expect(ownIds.has(row.productId)).toBe(true);
 
   // Namuna Farm (8) — boshqa optovik, alohida brauzer kontekstida (o'sha mock bazasi).
   const admin = await inviteToCabinet(browser, '8');
@@ -284,12 +388,19 @@ test('TC5 Optovik boshqa optovik tovarini ko‘rmaydi: ro‘yxat, buyurtma, sotu
   await expect(farm.getByTestId('orders-empty')).toContainText('Hali buyurtma yo‘q');
   await expect(farm.locator('main')).not.toContainText('L-1276');
   await expect(farm.locator('main')).not.toContainText('Simsiz quloqchinlar');
-  // Begona buyurtma — 404 (borligi bilinmaydi), begona mahsulot — 403.
+  // Begona mahsulot bo'yicha ro'yxat — backend kabi 200 va bo'sh (403 emas); begona buyurtma — 404 (taklif §2).
+  const foreignList = await api<OrderPage>(farm, '/api/v1/wholesaler/orders?productId=501');
+  expect(foreignList.status).toBe(200);
+  expect(foreignList.data.items).toEqual([]);
+  expect(foreignList.data.counts.ALL).toBe(0);
+  const foreignReturns = await api<ReturnsPage>(farm, '/api/v1/wholesaler/returns?productId=501');
+  expect(foreignReturns.status).toBe(200);
+  expect(foreignReturns.data).toMatchObject({ items: [], total: 0, acts: [] });
   const foreign = await api<unknown>(farm, '/api/v1/wholesaler/orders/1276');
   expect(foreign.status).toBe(404);
   expect(foreign.errorCode).toBe('ORDER_NOT_FOUND');
-  expect((await api<unknown>(farm, '/api/v1/wholesaler/orders?productId=501')).status).toBe(403);
   expect((await api<unknown>(farm, `/api/v1/wholesaler/products/501/sales?from=${WEEK.from}&to=${WEEK.to}`)).status).toBe(403);
+  expect(await farm.evaluate(async () => (await fetch('/api/v1/wholesaler/stock/acts/BA-0042.pdf')).status)).toBe(404);
   await farm.goto('/wholesaler/orders/1276');
   await expect(farm.getByTestId('order-detail-not-found')).toContainText('Buyurtma topilmadi');
   await farm.goto('/wholesaler/returns');
@@ -299,19 +410,19 @@ test('TC5 Optovik boshqa optovik tovarini ko‘rmaydi: ro‘yxat, buyurtma, sotu
   await admin.close();
 });
 
-test('mezon 1: sonlar API bilan bir xil — tablar, KPI va «Sotuv hisoboti»', async ({ page }) => {
+test('mezon 1: sonlar API bilan bir xil — tablar, KPI, «Sotuv hisoboti» va qaytganlar', async ({ page }) => {
   await openOrders(page);
   const list = await api<OrderPage>(page, `/api/v1/wholesaler/orders?from=${WEEK.from}&to=${WEEK.to}&limit=1`);
-  for (const [name, key] of [['Hammasi', 'ALL'], ['Omborda', 'WAREHOUSE'], ['Yo‘lda', 'TRANSIT'], ['Yetkazildi', 'DELIVERED'], ['Qaytish', 'RETURN'], ['Bekor qilindi', 'CANCELLED']] as const) {
-    await expect(tab(page, name)).toHaveText(`${name}${money(list.data.counts[key])}`);
-  }
+  for (const [name, key] of TABS) await expect(tab(page, name)).toHaveText(`${name}${money(list.data.counts[key])}`);
   await expect(page.getByText(`/ ${money(list.data.counts.ALL)} ta buyurtma`)).toBeVisible();
 
-  // KPI = har mahsulot `/sales` yig'indisi (sahifa o'zi sanamaydi).
+  // KPI = har mahsulot `/sales` yig'indisi; bitta kogorta: yetkazilgan = Yetkazildi + Mijoz qaytardi, rad = Mijoz olmadi.
   const products = await api<{ items: { id: string; status: string }[] }>(page, '/api/v1/wholesaler/products?page=1&limit=100');
   const ids = products.data.items.filter((item) => ['ACTIVE', 'OUT_OF_STOCK', 'ARCHIVED'].includes(item.status)).map((item) => item.id);
   const sales = await Promise.all(ids.map((id) => api<Sales>(page, `/api/v1/wholesaler/products/${id}/sales?from=${WEEK.from}&to=${WEEK.to}`)));
   const sum = (pick: (row: Sales) => number) => sales.reduce((total, row) => total + pick(row.data), 0);
+  expect(sum((row) => row.delivered)).toBe(list.data.counts.DELIVERED + list.data.counts.RETURNED);
+  expect(sum((row) => row.refused)).toBe(list.data.counts.REFUSED);
   await expect(kpi(page, 'credited')).toContainText(`${money(sum((row) => row.credited.amount))} so‘m`);
   await expect(kpi(page, 'delivered')).toContainText(`${money(sum((row) => row.delivered))} ta`);
   await expect(kpi(page, 'refused')).toContainText(`${money(sum((row) => row.refused))} ta`);
@@ -330,11 +441,23 @@ test('mezon 1: sonlar API bilan bir xil — tablar, KPI va «Sotuv hisoboti»', 
   await page.getByTestId('report-csv').click();
   expect((await csv).suggestedFilename()).toBe('sotuv-hisoboti_08.01-14.01.2027.csv');
 
-  // Viloyat filtri: server sotuvni viloyat kesimida bermaydi — KPI «—» va izoh (soxta son yo'q).
+  // Viloyat filtri: sotuv viloyat kesimida yo'q — KPI «—» va izoh; ro'yxat 100 dan ko'p — ochiq izoh, tab soni «—».
   await page.goto('/wholesaler/orders');
   await page.getByRole('combobox', { name: /Viloyat/ }).selectOption({ label: 'Buxoro viloyati' });
   await expect(kpi(page, 'credited')).toContainText('viloyat kesimidagi hisobni server hali bermaydi');
   await expect(kpi(page, 'delivered')).toContainText('— ta');
+  await expect(page.getByTestId('orders-local-limit')).toContainText(`Bu davrda ${money(list.data.counts.ALL)} ta qator bor`);
+  await expect(tab(page, 'Hammasi')).toHaveText('Hammasi—');
+
+  // Qaytganlar: tablar = `/returns` counts, «Brak» = `stock/defects`, «Olib ketildi» = topshirilgan aktlar.
+  await page.goto('/wholesaler/returns');
+  const returns = await api<ReturnsPage>(page, '/api/v1/wholesaler/returns?limit=1');
+  const defects = await api<{ items: unknown[] }>(page, '/api/v1/wholesaler/stock/defects');
+  await expect(page.getByTestId('returns-tab-ALL')).toHaveText(`Hammasi${returns.data.counts.ALL}`);
+  await expect(page.getByTestId('returns-tab-REFUSED')).toHaveText(`Mijoz olmadi${returns.data.counts.REFUSED}`);
+  await expect(page.getByTestId('returns-tab-CUSTOMER_RETURN')).toHaveText(`Mijoz qaytardi${returns.data.counts.CUSTOMER_RETURN}`);
+  await expect(page.getByTestId('returns-tab-DEFECT')).toHaveText(`Brak${defects.data.items.length}`);
+  await expect(page.getByTestId('returns-tab-PICKED_UP')).toHaveText(`Olib ketildi${returns.data.acts.filter((act) => act.status === 'HANDED').length}`);
 });
 
 test('mezon 2: raqamlar panel (FE-23) bilan bir xil — sotilgan, qaytgan, brak', async ({ page }) => {
@@ -343,6 +466,9 @@ test('mezon 2: raqamlar panel (FE-23) bilan bir xil — sotilgan, qaytgan, brak'
   await expect(stock).toContainText(/Sotilgan\s*187/);
   await expect(stock).toContainText(/Qaytgan\s*5/);
   await expect(stock).toContainText(/Brak\s*4/);
+  // BE-61: pilot boshidan «Yetkazildi» donasi = panel «Sotilgan».
+  const all = await api<OrderPage>(page, '/api/v1/wholesaler/orders?limit=1');
+  expect(all.data.units.DELIVERED).toBe(187);
 
   // «Barchasi» (pilot boshidan): sizga yozilgan donalar 141 + 46 = panel «Sotilgan» 187 (narx — mahsulot bazaviy narxi).
   await page.goto('/wholesaler/orders?period=all');
@@ -352,6 +478,86 @@ test('mezon 2: raqamlar panel (FE-23) bilan bir xil — sotilgan, qaytgan, brak'
   await expect(kpi(page, 'returned')).toContainText('5 dona');
   await expect(kpi(page, 'defective')).toContainText('4 dona');
   await expect(kpi(page, 'defective')).toContainText('qabulda 2, qaytgan tovardan 2');
+});
+
+test('BE-61: qidiruv va viloyat sahifada (100 tagacha), ko‘p mahsulotli buyurtma — ikki qator, holat izohlari', async ({ page }) => {
+  // Bugun (8 qator) — qidiruv ishlaydi.
+  await openOrders(page, '/wholesaler/orders?product=501&period=today&q=1276');
+  await expect(table(page).locator('tbody tr')).toHaveCount(1);
+  await expect(page.getByTestId('order-row-L-1276-501')).toBeVisible();
+  await expect(tab(page, 'Hammasi')).toHaveText('Hammasi1');
+  // Hafta (102 qator > 100) — soxta natija o'rniga izoh.
+  await page.goto('/wholesaler/orders?product=501&q=1276');
+  await expect(page.getByTestId('orders-local-limit')).toContainText('Bu davrda 102 ta qator bor');
+  await expect(page.getByTestId('orders-table')).toHaveCount(0);
+
+  // Viloyat (termos, 31 qator): faqat shu viloyat qatorlari, soni API qatorlaridan.
+  const rows504 = await allRows(page, `productId=504&from=${WEEK.from}&to=${WEEK.to}`);
+  const region = rows504[0].regionName ?? '';
+  const inRegion = rows504.filter((item) => item.regionName === region);
+  await page.goto('/wholesaler/orders?product=504');
+  await page.getByRole('combobox', { name: /Viloyat/ }).selectOption({ label: region });
+  await expect(tab(page, 'Hammasi')).toHaveText(`Hammasi${inRegion.length}`);
+  await expect(table(page).locator('tbody tr')).toHaveCount(Math.min(10, inRegion.length));
+  for (const text of await table(page).locator('tbody tr td:nth-child(3)').allInnerTexts()) expect(text.trim()).toBe(region);
+
+  // Ko'p mahsulotli L-0950 (pilot davrida bekor): bitta buyurtma — ikki qator.
+  await page.goto('/wholesaler/orders?period=all&tab=CANCELLED');
+  await expect(page.getByTestId('order-row-L-0950-501')).toContainText('× 1 dona');
+  await expect(page.getByTestId('order-row-L-0950-504')).toContainText('× 2 dona');
+  await expect(page.getByTestId('order-row-L-0950-504')).toContainText('yozilmaydi');
+  await page.getByTestId('order-row-L-0950-504').click();
+  await expect(page.getByTestId('order-panel')).toContainText('+ yana 1 ta mahsulot');
+  await page.keyboard.press('Escape');
+
+  // Holat izohlari (holatlar 1.5, vaqtsiz — BE-61 qatorida `statusAt` yo'q).
+  await page.goto('/wholesaler/orders?product=501&tab=REFUSED&period=all');
+  await expect(page.getByTestId('order-row-L-1101-501')).toContainText('Rad etildi');
+  await expect(page.getByTestId('order-row-L-1101-501')).toContainText('Elchi’da — omborga qaytadi');
+  await expect(page.getByTestId('order-row-L-1101-501')).toContainText('yozilmaydi');
+  // Qaytarish so'ralgan (L-1093) — «Yetkazildi» tabida (BE-61), summa «qaror kutilmoqda»; 2-sahifada (yaratilgan vaqt bo'yicha).
+  await page.goto('/wholesaler/orders?product=501&tab=DELIVERED&page=2');
+  const requested = page.getByTestId('order-row-L-1093-501');
+  await expect(requested).toContainText('Qaytarish so‘raldi');
+  await expect(requested).toContainText('mijoz qaytarishni so‘radi · ko‘rib chiqilmoqda');
+  await expect(requested).toContainText('+140 000 so‘m');
+  await expect(requested).toContainText('qaror kutilmoqda');
+});
+
+test('QA: so‘rovlar backend tekshiruvidan o‘tadi — 400 yo‘q, `limit` ≤ 100; mock xatolari backend kabi', async ({ page }) => {
+  const bad: string[] = [];
+  page.on('response', (response) => { if (response.url().includes('/api/v1/') && response.status() === 400) bad.push(response.url()); });
+  await openOrders(page, '/wholesaler/orders?product=501');
+  for (const [name] of TABS) await tab(page, name).click();
+  await page.getByRole('search').getByLabel('Qidiruv').fill('1183');
+  await expect(page.getByTestId('orders-local-limit')).toBeVisible();
+  await page.goto('/wholesaler/orders?period=today&q=12');
+  await expect(table(page).locator('tbody tr').first()).toBeVisible();
+  await page.goto('/wholesaler/returns');
+  for (const key of ['REFUSED', 'CUSTOMER_RETURN', 'DEFECT', 'PICKED_UP', 'ALL']) await page.getByTestId(`returns-tab-${key}`).click();
+  await page.getByRole('search').getByLabel('Qidiruv').fill('BA-0042');
+  await expect(page.getByTestId('returns-table').locator('tbody tr')).toHaveCount(1);
+  expect(bad).toEqual([]);
+
+  // Mock = backend b0e9ab7: ortiqcha parametr, noto'g'ri qiymatlar, `from > to` (matn), begona mahsulot — 200 bo'sh.
+  const search = await api<unknown>(page, '/api/v1/wholesaler/orders?status=ALL&search=1');
+  expect(search).toMatchObject({
+    status: 400, errorCode: 'VALIDATION_ERROR',
+    message: ['property search should not exist', 'status — WAREHOUSE, TRANSIT, DELIVERED, REFUSED, RETURNED, CANCELLED dan biri'],
+    details: [{ field: 'search', error: 'property search should not exist' }, { field: 'status', error: 'status — WAREHOUSE, TRANSIT, DELIVERED, REFUSED, RETURNED, CANCELLED dan biri' }],
+  });
+  expect(await api<unknown>(page, '/api/v1/wholesaler/orders?page=abc')).toMatchObject({ status: 400, message: ['page juda katta', 'page kamida 1', 'page butun son bo‘lsin'] });
+  expect(await api<unknown>(page, '/api/v1/wholesaler/orders?limit=101&page=0')).toMatchObject({ status: 400, message: ['page kamida 1', 'limit 100 dan oshmasin'] });
+  expect(await api<unknown>(page, '/api/v1/wholesaler/orders?regionCode=1703')).toMatchObject({ status: 400, message: ['property regionCode should not exist'] });
+  expect(await api<unknown>(page, '/api/v1/wholesaler/orders?productId=abc')).toMatchObject({ status: 400, message: ['productId musbat son bo‘lishi kerak'] });
+  expect(await api<unknown>(page, '/api/v1/wholesaler/orders?from=2027-13-01')).toMatchObject({ status: 400, message: ['from YYYY-MM-DD sana bo‘lishi kerak'] });
+  expect(await api<unknown>(page, '/api/v1/wholesaler/orders?from=2027-02-01&to=2027-01-01')).toMatchObject({
+    status: 400, errorCode: 'VALIDATION_ERROR', message: 'from to dan keyin bo‘lmasin', details: [{ field: 'from', error: 'from to dan keyin bo‘lmasin' }],
+  });
+  expect(await api<unknown>(page, '/api/v1/wholesaler/returns?kind=X')).toMatchObject({ status: 400, message: ['kind — REFUSED, CUSTOMER_RETURN dan biri'] });
+  expect(await api<unknown>(page, '/api/v1/wholesaler/returns?status=REFUSED')).toMatchObject({ status: 400, message: ['property status should not exist'] });
+  const other = await api<OrderPage>(page, '/api/v1/wholesaler/orders?productId=999999');
+  expect(other).toMatchObject({ status: 200, data: { items: [], total: 0, counts: { ALL: 0 }, units: { ALL: 0 } } });
 });
 
 test('holatlar: yuklanish, xato, server bermaydi (404), bo‘sh filtr', async ({ page }) => {
@@ -364,7 +570,7 @@ test('holatlar: yuklanish, xato, server bermaydi (404), bo‘sh filtr', async ({
   await page.getByTestId('orders-error').getByRole('button', { name: 'Qayta urinish' }).click();
   await expect(table(page).locator('tbody tr').first()).toBeVisible();
 
-  // Yo'l yo'q (404 «Cannot GET») — izoh; KPI, filtrlar va izoh joyida, soxta qator yo'q.
+  // Yo'l yo'q (404 «Cannot GET», eski backend) — izoh; KPI, filtrlar va izoh joyida, soxta qator yo'q.
   const missing = { status: 404, contentType: 'application/json', body: JSON.stringify({ statusCode: 404, message: 'Cannot GET /api/v1/wholesaler/orders', errorCode: 'NOT_FOUND' }) };
   await page.route('**/api/v1/wholesaler/orders?**', (route) => route.fulfill(missing));
   await page.goto('/wholesaler/orders');
@@ -374,26 +580,30 @@ test('holatlar: yuklanish, xato, server bermaydi (404), bo‘sh filtr', async ({
   await expect(page.getByTestId('orders-table')).toHaveCount(0);
   await page.unroute('**/api/v1/wholesaler/orders?**');
 
-  // Buyurtma tafsiloti yo'q (404 «Cannot GET») — oynada izoh, holat va summa ro'yxatdan.
+  // Buyurtma tafsiloti yo'q (b0e9ab7 da 404 «Cannot GET») — oynada izoh, holat va «Sizga» ro'yxat qatoridan.
   await page.route('**/api/v1/wholesaler/orders/*', (route) => route.fulfill({ ...missing, body: JSON.stringify({ statusCode: 404, message: 'Cannot GET', errorCode: 'NOT_FOUND' }) }));
-  await page.goto('/wholesaler/orders');
+  await page.goto('/wholesaler/orders?tab=DELIVERED');
   await table(page).locator('tbody tr').first().click();
   await expect(page.getByTestId('order-detail-unsupported')).toContainText('Holat tarixi va pul yozuvlarini server hali bermaydi');
-  await expect(page.getByTestId('order-panel')).toContainText('Buyurtma L-1276');
+  await expect(page.getByTestId('order-row-money')).toContainText(/Sizga: \+[\d\s]+so‘m · (sizga yozildi|qaror kutilmoqda)/);
   await page.keyboard.press('Escape');
   await page.unroute('**/api/v1/wholesaler/orders/*');
 
-  // Bo'sh filtr.
-  await page.goto('/wholesaler/orders?q=L-99999');
+  // Bo'sh filtr (bugun — qatorlar 100 dan kam, qidiruv sahifada).
+  await page.goto('/wholesaler/orders?period=today&q=L-99999');
   await expect(page.getByTestId('orders-empty-filter')).toContainText('Bu filtrda buyurtma yo‘q');
 
-  // Qaytganlar: topshirish aktlari yo'li yo'q — «Olib ketildi» izohi, qolgan tablar ishlaydi.
-  await page.route('**/api/v1/wholesaler/stock/return-acts', (route) => route.fulfill({ ...missing, body: JSON.stringify({ statusCode: 404, message: 'Cannot GET', errorCode: 'NOT_FOUND' }) }));
-  await page.goto('/wholesaler/returns?tab=PICKED_UP');
+  // Qaytganlar yo'li yo'q (eski backend) — ro'yxat va «Olib ketildi» izohi, KPI va «Brak» tabi ishlaydi.
+  await page.route('**/api/v1/wholesaler/returns**', (route) => route.fulfill({ ...missing, body: JSON.stringify({ statusCode: 404, message: 'Cannot GET', errorCode: 'NOT_FOUND' }) }));
+  await page.goto('/wholesaler/returns');
+  await expect(page.getByTestId('returns-unsupported')).toContainText('Qaytgan posilkalar ro‘yxatini server hali bermaydi');
+  await expect(page.getByTestId('returns-tab-ALL')).toContainText('—');
+  await page.getByTestId('returns-tab-PICKED_UP').click();
   await expect(page.getByTestId('returns-picked-unsupported')).toContainText('Olib ketilgan brak ro‘yxatini server hali bermaydi');
-  await expect(page.getByTestId('returns-tab-PICKED_UP')).toContainText('—');
-  await page.getByTestId('returns-tab-ALL').click();
-  await expect(page.getByTestId('returns-table').locator('tbody tr').first()).toBeVisible();
+  await page.getByTestId('returns-tab-DEFECT').click();
+  await expect(page.getByTestId('returns-table').locator('tbody tr')).toHaveCount(3);
+  await expect(kpi(page, 'defective')).toContainText('4 dona');
+  await page.unroute('**/api/v1/wholesaler/returns**');
 
   // Yuklanish — sekin javob.
   await page.route('**/api/v1/wholesaler/orders?**', async (route) => {
@@ -402,33 +612,5 @@ test('holatlar: yuklanish, xato, server bermaydi (404), bo‘sh filtr', async ({
   });
   await page.goto('/wholesaler/orders?tab=CANCELLED');
   await expect(page.getByTestId('orders-table').getByRole('status')).toContainText('Yuklanmoqda…');
-  await expect(page.getByTestId('order-row-L-1258')).toBeVisible();
+  await expect(page.getByTestId('order-row-L-1258-501')).toBeVisible();
 });
-
-test('dizayn holati 1.5: qaytish yo‘li va vaqt matnlari (Qaytish tabi)', async ({ page }) => {
-  await openOrders(page, '/wholesaler/orders?product=501&tab=RETURN');
-  // Tartib — holat o'zgargan vaqti bo'yicha, dizayndagidek; oldin rad etilib Elchi'da turgani — «Qaytmoqda».
-  const rows = page.getByTestId('orders-table').locator('tbody tr');
-  await expect(rows).toHaveCount(10);
-  const numbers = (await rows.evaluateAll((list) => list.map((row) => row.getAttribute('data-testid')))).map((id) => id?.replace('order-row-', ''));
-  expect(numbers.slice(0, 8)).toEqual(['L-1056', 'L-1044', 'L-0912', 'L-1029', 'L-1093', 'L-1101', 'L-1078', 'L-0981']);
-  await expect(page.getByTestId('order-row-L-1101')).toContainText('Qaytmoqda');
-  await expect(page.getByTestId('order-row-L-1101')).toContainText('Elchi’da · 13.01 dan');
-  await expect(page.getByTestId('order-row-L-1101')).not.toContainText('Rad etildi');
-  // «Hammasi» 1-sahifa: dizayndagi tartib; L-1056 / L-1044 (omborda 14:21 / 14:20 — 1.5 taxtasi) vaqt bo'yicha shu yerga tushadi.
-  await page.goto('/wholesaler/orders?product=501');
-  await expect(rows).toHaveCount(10);
-  const all = (await rows.evaluateAll((list) => list.map((row) => row.getAttribute('data-testid')))).map((id) => id?.replace('order-row-', ''));
-  expect(all).toEqual(['L-1276', 'L-1233', 'L-1262', 'L-1056', 'L-1044', 'L-1222', 'L-1209', 'L-1245', 'L-1183', 'L-1157']);
-  for (const [number, text] of [
-    ['1056', 'omborda 14:21 · saralanmoqda'],
-    ['1029', '10:21 · yaroqli, omborga'],
-    ['1093', '10:12 · ko‘rib chiqilmoqda'],
-    ['0912', '−140 000 so‘m'],
-  ] as const) {
-    await page.goto(`/wholesaler/orders?product=501&tab=RETURN&q=${number}`);
-    await expect(page.getByTestId(`order-row-L-${number}`)).toContainText(text);
-  }
-  await expect(page.getByTestId('order-row-L-0912')).toContainText('teskari yozildi');
-});
-
