@@ -34,14 +34,12 @@ export interface Withdrawal extends Omit<Schemas['WithdrawalDto'], 'approvals'> 
   cardSystem?: CardSystem | null;
   /** Taklif §2: «To‘landi» belgisini qo'ygan xodim ismi. */
   paidByName?: string | null;
-  /** Taklif §2: rad etilgan vaqt va kim rad etgani. */
-  rejectedAt?: string | null;
-  rejectedBy?: string | null;
+  /** Taklif §2: rad etgan xodim ismi (`rejectedAt`, `rejectedBy` — BE-25 dan). */
   rejectedByName?: string | null;
 }
 
 /** Taklif maydonlari — `contractAssertions` shu ro'yxat bilan tekshiradi. */
-export type WithdrawalProposed = 'affiliateName' | 'selfEmployedStatus' | 'available' | 'affiliateCardMask' | 'cardSystem' | 'paidByName' | 'rejectedAt' | 'rejectedBy' | 'rejectedByName';
+export type WithdrawalProposed = 'affiliateName' | 'selfEmployedStatus' | 'available' | 'affiliateCardMask' | 'cardSystem' | 'paidByName' | 'rejectedByName';
 
 export interface WithdrawalPage {
   items: Withdrawal[];

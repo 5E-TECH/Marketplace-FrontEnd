@@ -169,7 +169,7 @@ function parseApiKey(value: unknown): ApiKey {
     revokedAt: text(record.revokedAt),
     name: text(record.name),
     last4: text(record.last4),
-    throttledToday: num(record.throttledToday),
+    throttledToday: num(record.throttledToday) ?? 0,
     lastThrottledAt: text(record.lastThrottledAt),
   };
 }
