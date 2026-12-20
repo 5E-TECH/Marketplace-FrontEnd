@@ -210,7 +210,7 @@ function leadCard(id: string, admin: boolean): AdminLeadCard | null {
     address: order ? { regionSoato: order.regionSoato, regionName: districtOf(order.districtSoato).regionName, districtSoato: order.districtSoato, districtName: districtOf(order.districtSoato).districtName, addressLine: order.addressLine, whereDeliver: order.whereDeliver, confirmedAt: order.confirmedBy.at, editedByOperator: Boolean(order.original) }
       : place && extra ? { regionSoato: place.regionSoato, regionName: place.regionName, districtSoato: extra.district, districtName: place.districtName, addressLine: extra.street, whereDeliver: 'CENTER', confirmedAt: null, editedByOperator: false } : null,
     price: { unitPrice: row.salePrice ?? 262_000, quantity: 1, subtotal: row.salePrice ?? 262_000, whereDeliver: 'CENTER', deliveryFee: 30_000, totalAmount: (row.salePrice ?? 262_000) + 30_000 },
-    rejectReason: null, callScript: null, stockShortage: false, blacklistRejections: null, attemptsCount: row.attemptsCount ?? 0,
+    rejectReason: null, callScript: null, callScriptLanguage: null, operatorLanguage: 'uz', stockShortage: false, blacklistRejections: null, attemptsCount: row.attemptsCount ?? 0,
     bookedUntil: null, nextAttemptAt: row.callbackAt ?? null, orderId: order?.id ?? null,
     attempts: Array.from({ length: Math.min(row.attemptsCount ?? 0, 6) }, (_, index) => ({ at: ago((extra?.minutesAgo ?? 60) - 4 - index * 30), operatorName: row.operatorName ?? 'Dilnoza R.', outcome: ({ NO_CONTACT: 'NO_ANSWER', CONFIRMED: 'CONFIRMED', REJECTED: 'REJECTED', INVALID: 'INVALID', MERGED: 'DUPLICATE' } as const)[row.status as 'NO_CONTACT'] ?? 'CALL_LATER' as const, comment: null })),
     history: [

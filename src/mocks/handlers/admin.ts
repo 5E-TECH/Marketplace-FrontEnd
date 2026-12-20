@@ -614,7 +614,9 @@ export const adminHandlers = [
     const { denied } = guard(request, cookies);
     if (denied) return denied;
     const productId = String(params.productId);
-    const empty: OfferContent = { productId, callScript: null, highlights: [], boxContents: [], updatedAt: new Date(0).toISOString() };
+    const empty: OfferContent = {
+      productId, callScript: null, callScriptRu: null, bothScriptsRequired: false, highlights: [], boxContents: [], updatedAt: new Date(0).toISOString(),
+    };
     return ok(db.offerContents[productId] ?? empty);
   }),
 
@@ -627,12 +629,15 @@ export const adminHandlers = [
     if (!Array.isArray(body.highlights) || !Array.isArray(body.boxContents)) return fail(400, 'VALIDATION_ERROR', 'highlights va boxContents ro‘yxat bo‘lishi kerak');
     if (body.highlights.length > 10 || body.boxContents.length > 20) return fail(400, 'VALIDATION_ERROR', 'Qatorlar soni chegaradan ko‘p');
     if ([...body.highlights, ...body.boxContents].some((line) => line.length > 200)) return fail(400, 'VALIDATION_ERROR', 'Har qator 200 belgigacha');
-    if ((body.callScript?.length ?? 0) > 5000) return fail(400, 'VALIDATION_ERROR', 'Skript 5 000 belgigacha');
+    if ((body.callScript?.length ?? 0) > 5000 || (body.callScriptRu?.length ?? 0) > 5000) return fail(400, 'VALIDATION_ERROR', 'Skript 5 000 belgigacha');
     const clean = (lines: string[]) => lines.map((line) => line.trim()).filter(Boolean);
     const previous = db.offerContents[productId];
     const saved: OfferContent = {
       productId,
       callScript: body.callScript === undefined ? previous?.callScript ?? null : body.callScript?.trim() || null,
+      // BE-90: rus skripti ham xuddi shunday; `OFFER_SCRIPTS_REQUIRED` sukut o'chiq — majburiy emas.
+      callScriptRu: body.callScriptRu === undefined ? previous?.callScriptRu ?? null : body.callScriptRu?.trim() || null,
+      bothScriptsRequired: false,
       highlights: clean(body.highlights),
       boxContents: clean(body.boxContents),
       updatedAt: new Date().toISOString(),
