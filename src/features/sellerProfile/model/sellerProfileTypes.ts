@@ -28,6 +28,12 @@ export interface AgreementAcceptance {
   current: boolean;
 }
 
+/** Joriy e'lon qilingan, lekin hali qabul qilinmagan versiya (backend `pendingAgreements`) — kirishda qayta qabul oynasi. */
+export interface PendingAgreement {
+  type: AgreementAcceptance['type'];
+  version: string;
+}
+
 export interface SellerProfile {
   id: string;
   firstName: string;
@@ -36,6 +42,8 @@ export interface SellerProfile {
   registeredAt: string;
   lastLoginAt: string | null;
   agreements: AgreementAcceptance[];
+  /** Qayta qabul kerak bo'lgan hujjatlar (oferta, rozilik); javobda bo'lmasa — bo'sh. */
+  pendingAgreements: PendingAgreement[];
   selfEmployed: SelfEmployedInfo;
   /** To'liq raqam saqlanmaydi — provayder belgisi va oxirgi 4 raqam (FE-07 da qo'shiladi). */
   card: { brand: 'UZCARD' | 'HUMO'; last4: string; addedAt: string } | null;

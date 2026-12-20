@@ -17,6 +17,8 @@ interface DialogProps {
   footer?: ReactNode;
   children: ReactNode;
   testId?: string;
+  /** `false` — yuqoridagi yopish (×) yo'q (umumiy-oferta-qayta: «Keyinroq» tugmasi yopadi). */
+  closeButton?: boolean;
 }
 
 /**
@@ -24,7 +26,7 @@ interface DialogProps {
  * va yopish; pastda chiziq va tugmalar. Desktopda markazda, telefonda pastdan varaq (R7): tutqich, sarlavha
  * 18/24 ikonkasiz, yopish 44, mazmun aylanadi, tugmalar teng kenglikda.
  */
-export function Dialog({ open, title, description, icon, tone = 'action', width = 480, locked = false, onClose, footer, children, testId }: DialogProps) {
+export function Dialog({ open, title, description, icon, tone = 'action', width = 480, locked = false, onClose, footer, children, testId, closeButton = true }: DialogProps) {
   const { t } = useTranslation();
   return (
     <SheetModal
@@ -47,9 +49,11 @@ export function Dialog({ open, title, description, icon, tone = 'action', width 
             <h3>{title}</h3>
             {description ? <p>{description}</p> : null}
           </div>
-          <button type="button" className={styles.close} aria-label={t('dialog.close')} title={t('dialog.close')} onClick={onClose} disabled={locked}>
-            <X size={18} aria-hidden />
-          </button>
+          {closeButton ? (
+            <button type="button" className={styles.close} aria-label={t('dialog.close')} title={t('dialog.close')} onClick={onClose} disabled={locked}>
+              <X size={18} aria-hidden />
+            </button>
+          ) : null}
         </div>
         <div className={styles.body}>{children}</div>
         {footer ? <div className={styles.footer}>{footer}</div> : null}
