@@ -143,6 +143,8 @@ const users = () => import('../../pages/AdminUsersPage/AdminUsersPage');
 // Pul yechish so'rovlari va JShShIR tekshiruvi (FE-20).
 const withdrawals = () => import('../../pages/FinanceWithdrawalsPage/FinanceWithdrawalsPage');
 const selfEmployed = () => import('../../pages/AdminSelfEmployedPage/AdminSelfEmployedPage');
+// Optovik «Buyurtmalar» va «Sotuv hisoboti» (FE-41).
+const wholesalerOrders = () => import('../../pages/WholesalerOrdersPage/WholesalerOrdersPage');
 
 export const appRoutes: readonly AppRoute[] = [
   // ── Sotuvchi (karkas-E 2.1) ────────────────────────────────────────────────
@@ -213,7 +215,7 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/finance/withdrawals/:withdrawalId', load: withdrawals, roles: ['FINANCE', 'SUPERADMIN'], label: 'nav.withdrawals', section: '/finance/withdrawals' },
   { path: '/finance/receipts', load: pending, roles: ['FINANCE'], label: 'nav.receipts', navIcon: <ReceiptText /> },
 
-  // ── Optovik (2.8, FE-23) — «Buyurtmalar» va «Qaytganlar va brak» sahifasi keyingi kartada, «To‘lovlar va aktlar» — FE-24 ──
+  // ── Optovik (2.8, FE-23) — «Buyurtmalar» va «Qaytganlar va brak» — FE-41, «To‘lovlar va aktlar» — FE-24 ──
   { path: '/wholesaler', load: () => import('../../pages/WholesalerHomePage/WholesalerHomePage'), roles: ['WHOLESALER'], label: 'nav.home', navIcon: <House /> },
   { path: '/wholesaler/products', load: () => import('../../pages/WholesalerProductsPage/WholesalerProductsPage'), roles: ['WHOLESALER'], label: 'nav.products', navIcon: <Package /> },
   { path: '/wholesaler/products/new', load: () => import('../../pages/WholesalerProposalPage/WholesalerProposalPage'), roles: ['WHOLESALER'], label: 'wc.offer.title', section: '/wholesaler/products' },
@@ -222,8 +224,11 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/wholesaler/shipments/new', load: () => import('../../pages/WholesalerShipmentFormPage/WholesalerShipmentFormPage'), roles: ['WHOLESALER'], label: 'wc.shipNew.title', section: '/wholesaler/shipments' },
   { path: '/wholesaler/shipments/:shipmentId', load: () => import('../../pages/WholesalerShipmentPage/WholesalerShipmentPage'), roles: ['WHOLESALER'], label: 'staff.menuItem.supplies', section: '/wholesaler/shipments' },
   { path: '/wholesaler/stock', load: () => import('../../pages/WholesalerStockPage/WholesalerStockPage'), roles: ['WHOLESALER'], label: 'nav.stock', navIcon: <Warehouse /> },
-  { path: '/wholesaler/orders', load: pending, roles: ['WHOLESALER'], label: 'nav.orders', navIcon: <ShoppingBag /> },
-  { path: '/wholesaler/returns', load: pending, roles: ['WHOLESALER'], label: 'staff.menuItem.returns', navIcon: <Undo2 /> },
+  // «Buyurtmalar» va «Sotuv hisoboti» (FE-41) — bitta sahifa, bo'lim tablari alohida manzil; telefonda buyurtma — sahifa (R8).
+  { path: '/wholesaler/orders', load: wholesalerOrders, roles: ['WHOLESALER'], label: 'nav.orders', navIcon: <ShoppingBag /> },
+  { path: '/wholesaler/orders/report', load: wholesalerOrders, roles: ['WHOLESALER'], label: 'nav.orders', section: '/wholesaler/orders' },
+  { path: '/wholesaler/orders/:orderId', load: () => import('../../pages/WholesalerOrderPage/WholesalerOrderPage'), roles: ['WHOLESALER'], label: 'nav.orders', section: '/wholesaler/orders' },
+  { path: '/wholesaler/returns', load: () => import('../../pages/WholesalerReturnsPage/WholesalerReturnsPage'), roles: ['WHOLESALER'], label: 'staff.menuItem.returns', navIcon: <Undo2 /> },
   { path: '/wholesaler/payments', load: () => import('../../pages/WholesalerPaymentsPage/WholesalerPaymentsPage'), roles: ['WHOLESALER'], label: 'staff.menuItem.payments', navIcon: <ReceiptText /> },
   { path: '/wholesaler/payments/acts', load: () => import('../../pages/WholesalerPaymentsPage/WholesalerPaymentsPage'), roles: ['WHOLESALER'], label: 'staff.menuItem.payments', section: '/wholesaler/payments' },
   { path: '/wholesaler/payments/transfers', load: () => import('../../pages/WholesalerPaymentsPage/WholesalerPaymentsPage'), roles: ['WHOLESALER'], label: 'staff.menuItem.payments', section: '/wholesaler/payments' },

@@ -7,7 +7,8 @@ import type { MockInboundWholesaler, MockShipment } from '../fixtures/inbound';
 import type { MockAccount } from '../fixtures/users';
 import { profileExtras } from '../fixtures/wholesalerProfile';
 import { currentLegalRow, mockLegalVersion, mockNowOf } from '../legalStore';
-import { MOCK_PRODUCT_SALES, MOCK_SALES_STATS, mockProductReturns, mockWholesalerMoney } from '../fixtures/wholesalerFinance';
+import { MOCK_PRODUCT_SALES, mockProductReturns, mockWholesalerMoney } from '../fixtures/wholesalerFinance';
+import { mockOrderSales, mockWholesalerOrders } from '../fixtures/wholesalerOrders';
 import { samplePdf } from '../samplePdf';
 import { API, fail, ok, pageOf, periodError, tashkentDate } from '../utils';
 import { currentMockUser } from './auth';
@@ -178,20 +179,13 @@ export function cabinetLots(wholesaler: MockInboundWholesaler, productId?: strin
   })).filter((lot) => !productId || lot.productId === productId);
 }
 
+/** Davr statistikasi — optovik buyurtmalari mockidan (FE-41), backend `WholesalerProductSalesDto` hisobi bilan. */
 function salesOf(product: MockAdminProduct, from: string, to: string) {
-  const stats = MOCK_SALES_STATS[product.id];
   const price = product.basePrice ?? 0;
-  if (!stats || product.status !== 'ACTIVE') {
+  if (product.status !== 'ACTIVE') {
     return { from, to, orders: 0, delivered: 0, refused: 0, saleRate: null, inProgress: { warehouse: 0, transit: 0 }, cancelled: 0, credited: { amount: 0, units: 0, unitPrice: price, reversedOrders: [] }, lifetime: { units: 0, amount: 0 } };
   }
-  const units = stats.delivered - stats.reversed.length;
-  const decided = stats.delivered + stats.refused;
-  return {
-    from, to, orders: stats.orders, delivered: stats.delivered, refused: stats.refused, saleRate: decided ? Math.round((stats.delivered / decided) * 100) : null,
-    inProgress: { warehouse: stats.warehouse, transit: stats.transit }, cancelled: stats.cancelled,
-    credited: { amount: units * price, units, unitPrice: price, reversedOrders: stats.reversed },
-    lifetime: { units: stats.lifetime, amount: stats.lifetime * price },
-  };
+  return mockOrderSales(mockWholesalerOrders(), product.id, from, to, price);
 }
 
 // ── Postavkalar ─────────────────────────────────────────────────────────────

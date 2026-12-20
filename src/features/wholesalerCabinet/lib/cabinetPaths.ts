@@ -20,3 +20,16 @@ export const paymentSectionOf = (pathname: string): PaymentSection =>
   pathname.replace(/\/+$/, '') === PAYMENT_SECTIONS.acts ? 'acts' : pathname.replace(/\/+$/, '') === PAYMENT_SECTIONS.transfers ? 'transfers' : 'payments';
 
 export const settlementPath = (id: string) => `${PAYMENT_SECTIONS.acts}/${encodeURIComponent(id)}`;
+
+/** «Buyurtmalar» (FE-41): ro'yxat va «Sotuv hisoboti» — alohida manzil; telefonda buyurtma — `orders/:id`. */
+export const ORDER_SECTIONS = {
+  orders: '/wholesaler/orders',
+  report: '/wholesaler/orders/report',
+} as const;
+export type OrderSection = keyof typeof ORDER_SECTIONS;
+
+export const orderSectionOf = (pathname: string): OrderSection => (pathname.replace(/\/+$/, '') === ORDER_SECTIONS.report ? 'report' : 'orders');
+
+export const orderPath = (id: string) => `${ORDER_SECTIONS.orders}/${encodeURIComponent(id)}`;
+
+export const RETURNS_PATH = '/wholesaler/returns';
