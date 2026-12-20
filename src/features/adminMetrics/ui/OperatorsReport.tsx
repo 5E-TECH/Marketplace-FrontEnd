@@ -35,6 +35,28 @@ const idle = (key: string): MetricsRow => ({
   firstCallMedianMinutes: null, averageCheck: null, affiliateIncome: null, epc: null,
 });
 
+type DeskCount = 'attempts' | 'confirmed' | 'worked' | 'delivered' | 'refused';
+
+/**
+ * Operatorlar jamisi (FE-32): backend `totals` ish joyida lid olgan nazoratchilarning urinishlarini ham qo'shadi —
+ * qo'shiladigan sanoqlardan ular ayiriladi, foizlar backend formulasi bilan qayta hisoblanadi. Birinchi qo'ng'iroq
+ * medianasini ayirib bo'lmaydi: operatorlar urinishi yo'q bo'lsa «—», bo'lsa — backend medianasi.
+ */
+function withoutDesk(totals: MetricsRow | undefined, desk: readonly MetricsRow[]): MetricsRow | undefined {
+  if (!totals || !desk.length) return totals;
+  const minus = (field: DeskCount): number | null => {
+    const value = totals[field];
+    return typeof value === 'number' ? Math.max(0, value - desk.reduce((sum, row) => sum + (row[field] ?? 0), 0)) : null;
+  };
+  const [attempts, confirmed, worked, delivered, refused] = [minus('attempts'), minus('confirmed'), minus('worked'), minus('delivered') ?? 0, minus('refused') ?? 0];
+  return {
+    ...totals, attempts, confirmed: confirmed ?? 0, worked, delivered, refused,
+    approveRate: typeof worked === 'number' ? share(confirmed ?? 0, worked) : totals.approveRate,
+    saleRate: share(delivered, delivered + refused),
+    firstCallMedianMinutes: attempts ? totals.firstCallMedianMinutes : null,
+  };
+}
+
 /**
  * Operatorlar hisoboti (admin-hisobot-operatorlar): BE-46 `groupBy=OPERATOR` (BE-28 operator qoidalari) — urinish,
  * tasdiq (tasdiqlagan / ishlagan yaroqli — maxraj taklif `worked`), sotilish, «Mijoz olmadi», birinchi qo'ng'iroq.
@@ -146,7 +168,7 @@ export function OperatorsReport({ period, today, admin, toolbar }: OperatorsRepo
     );
   };
 
-  const totals = data?.totals;
+  const totals = useMemo(() => withoutDesk(data?.totals, deskRows), [data, deskRows]);
   const table = data && totals ? (
     <div className={shared.tableWrap}>
       <table className={`${shared.table} ${styles.sticky}`} data-testid="operators-table">
@@ -172,7 +194,7 @@ export function OperatorsReport({ period, today, admin, toolbar }: OperatorsRepo
             </tr>
           ))}
           <tr data-total data-testid="operators-total">
-            {/* Backend jami — hamma urinishlar: nazoratchi qatorlari bo'lsa, buni ochiq aytadi (FE-32). */}
+            {/* Jami — faqat operatorlar (FE-32): nazoratchi qatorlari ayirilgan, buni ochiq aytadi. */}
             <td>{isToday ? t('rep.o.totalToday', { count: worked }) : t('rep.o.total', { count: rows.length })}{deskRows.length ? <span className={styles.deskNote}>{t('nzw.report.totalWithDesk', { count: deskRows.length })}</span> : null}</td>
             {cells(totals)}
           </tr>

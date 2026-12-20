@@ -236,7 +236,15 @@ test('mezon 3: nazoratchi natijalari operator statistikasida alohida', async ({ 
   await expect(desk).toContainText('Rustam Q.');
   await expect(desk).toContainText('Nazoratchi');
   await expect(table.getByTestId('supervisor-rows')).toContainText('Nazoratchilar — ish joyida');
-  await expect(table.getByTestId('operators-total')).toContainText('Jamiga 1 nazoratchi urinishlari ham kiradi');
+  // Operatorlar jamisi va KPI — nazoratchisiz: backend jamisidan (nazoratchi urinishi bilan) 1 ayirilgan.
+  const total = table.getByTestId('operators-total');
+  await expect(total).toContainText('1 nazoratchi urinishlari jamiga qo‘shilmagan');
+  await expect(desk.locator('td').nth(1)).toHaveText('1');
+  const teamAttempts = (await total.locator('td').nth(1).innerText()).trim();
+  const backend = await apiAs(page, '900000007', `/admin/metrics?from=${today()}&to=${today()}&groupBy=OPERATOR`);
+  const backendTotal = (backend.body?.data?.leads as { totals: { attempts: number } }).totals.attempts;
+  expect(Number(teamAttempts.replace(/\s/g, ''))).toBe(backendTotal - 1);
+  await expect(admin.getByTestId('kpi-attempts')).toContainText(teamAttempts);
   await admin.context().close();
 });
 

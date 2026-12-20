@@ -73,7 +73,7 @@ const uz = {
   'nzw.report.supervisors': 'Nazoratchilar — ish joyida',
   'nzw.report.supervisorsHint': 'Nazoratchi lid olib natija kiritgan bo‘lsa — operatorlar qatoriga qo‘shilmaydi, alohida.',
   'nzw.report.tag': 'Nazoratchi',
-  'nzw.report.totalWithDesk': 'Jamiga {count} nazoratchi urinishlari ham kiradi',
+  'nzw.report.totalWithDesk': '{count} nazoratchi urinishlari jamiga qo‘shilmagan',
 };
 
 const ru: Record<keyof typeof uz, string> = {
@@ -147,7 +147,7 @@ const ru: Record<keyof typeof uz, string> = {
   'nzw.report.supervisors': 'Супервайзеры — на рабочем месте',
   'nzw.report.supervisorsHint': 'Если супервайзер брал лиды и вводил результаты — это отдельно, не в строках операторов.',
   'nzw.report.tag': 'Супервайзер',
-  'nzw.report.totalWithDesk': 'В итог входят и попытки супервайзеров: {count}',
+  'nzw.report.totalWithDesk': 'Попытки супервайзеров ({count}) в итог не входят',
 };
 
 const en: Record<keyof typeof uz, string> = {
@@ -221,7 +221,7 @@ const en: Record<keyof typeof uz, string> = {
   'nzw.report.supervisors': 'Supervisors — at the workspace',
   'nzw.report.supervisorsHint': 'If a supervisor took leads and entered results, they are shown separately, not in the operator rows.',
   'nzw.report.tag': 'Supervisor',
-  'nzw.report.totalWithDesk': 'The total also includes attempts by {count} supervisor(s)',
+  'nzw.report.totalWithDesk': 'Attempts by {count} supervisor(s) are not included in the total',
 };
 
 export const supervisorWorkspaceTranslations = { uz, ru, en } as const;
