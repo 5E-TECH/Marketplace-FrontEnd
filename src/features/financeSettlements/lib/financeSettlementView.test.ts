@@ -10,6 +10,7 @@ import {
   payerMissing,
   payoutSum,
   periodChoices,
+  settingsCommentValid,
   settingsErrors,
   settingsForm,
   settingsPatch,
@@ -100,6 +101,14 @@ describe('moliya: optoviklar bilan hisob-kitob (FE-51)', () => {
     expect(settingsPatch({ ...form, returnWindowDays: '14', payerName: '  Elchi Market MChJ ' }, SETTINGS)).toEqual({ returnWindowDays: 14 });
     // bo'sh maydon — o'zgarmaydi (backend o'chirishni qabul qilmaydi)
     expect(settingsPatch({ ...settingsForm(null), payerMfo: '00450' }, { ...SETTINGS, payerMfo: null })).toEqual({ payerMfo: '00450' });
+  });
+
+  it('sozlama izohi (BE-27): majburiy, trim dan keyin 3–500 belgi', () => {
+    expect(settingsCommentValid('')).toBe(false);
+    expect(settingsCommentValid('  ab  ')).toBe(false);
+    expect(settingsCommentValid(' abc ')).toBe(true);
+    expect(settingsCommentValid('x'.repeat(500))).toBe(true);
+    expect(settingsCommentValid('x'.repeat(501))).toBe(false);
   });
 
   it('keyingi avtomatik hisob-kitob — dushanba 09:00 Toshkent', () => {

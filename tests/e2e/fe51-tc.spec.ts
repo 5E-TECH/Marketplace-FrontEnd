@@ -300,22 +300,41 @@ test('TC3: to‘lovchi rekvizitlari yo‘q — fayl tugmasi yopiq, sabab yozilad
   expect((await api(page, '/api/v1/admin/finance/settlements/settings', { method: 'PUT', body: JSON.stringify({ payerTin: '309876543' }) })).status).toBe(403);
 });
 
-test('superadmin: hisob-kitob sozlamalari — tekshiruv, faqat o‘zgargani yuboriladi', async ({ page }) => {
+test('superadmin: hisob-kitob sozlamalari — tekshiruv, izoh majburiy, faqat o‘zgargani yuboriladi', async ({ page }) => {
   Object.assign(paymentsStore.settings, { payerTin: null, paymentPurposeCode: null });
   await staffSignIn(page, SUPERADMIN);
   await page.goto(PATH);
+  // Server (BE-27): izohsiz — class-validator 400; izoh bor, maydon yo'q — 400
+  const noComment = await api(page, '/api/v1/admin/finance/settlements/settings', { method: 'PUT', body: JSON.stringify({ payerTin: '309876543' }) });
+  expect(noComment.status).toBe(400);
+  expect(noComment.message).toContain('comment must be longer than or equal to 3 characters');
+  const noField = await api(page, '/api/v1/admin/finance/settlements/settings', { method: 'PUT', body: JSON.stringify({ comment: 'Bank hisobi almashdi' }) });
+  expect(noField.status).toBe(400);
+  expect(noField.message).toBe('O‘zgartiriladigan sozlama berilmagan (kamida bitta maydon kerak)');
+  expect(paymentsStore.settings.payerTin).toBeNull();
+
   await page.getByTestId('fws-settings-edit').click();
   const dialog = page.getByTestId('fws-settings-dialog');
+  await expect(dialog).toContainText('Majburiy: kim so‘radi va nima uchun. Audit jurnaliga yoziladi.');
   await dialog.getByRole('textbox', { name: 'STIR' }).fill('30987654');
   await dialog.getByRole('textbox', { name: 'To‘lov maqsadi kodi' }).fill('00668');
   await dialog.getByRole('button', { name: 'Saqlash' }).click();
   await expect(dialog).toContainText('STIR 9 raqam bo‘lishi kerak');
+  await expect(dialog).toContainText('Izoh yozing: kamida 3 belgi');
   expect(paymentsStore.settings.payerTin).toBeNull();
   await dialog.getByRole('textbox', { name: 'STIR' }).fill('309876543');
+  await dialog.getByRole('textbox', { name: 'Izoh' }).fill('  ab ');
   await dialog.getByRole('button', { name: 'Saqlash' }).click();
+  await expect(dialog).toContainText('Izoh yozing: kamida 3 belgi');
+  expect(paymentsStore.settings.payerTin).toBeNull();
+  await dialog.getByRole('textbox', { name: 'Izoh' }).fill('  Moliya bo‘limi so‘rovi: STIR va kod kiritildi ');
+  const sent = page.waitForRequest((r) => r.url().endsWith('/admin/finance/settlements/settings') && r.method() === 'PUT');
+  await dialog.getByRole('button', { name: 'Saqlash' }).click();
+  expect((await sent).postDataJSON()).toEqual({ payerTin: '309876543', paymentPurposeCode: '00668', comment: 'Moliya bo‘limi so‘rovi: STIR va kod kiritildi' });
   await expect(toast(page, 'Sozlamalar saqlandi')).toBeVisible();
   await expect(page.getByTestId('fws-settings-missing')).toHaveCount(0);
   expect(paymentsStore.settings).toMatchObject({ payerTin: '309876543', paymentPurposeCode: '00668', payerName: 'Elchi Market MChJ' });
+  expect(paymentsStore.settings).not.toHaveProperty('comment');
 });
 
 test('Mezon 1: akt summasi optovik kabinetidagi bilan bir xil (ro‘yxat, akt sahifasi, optovik akti, API)', async ({ page, browser }) => {

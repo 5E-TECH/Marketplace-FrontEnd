@@ -1,5 +1,5 @@
 import { payoutOf } from '../../wholesalerCabinet/lib/settlementView';
-import type { FinanceDispute, FinanceSettlement, SettlementSettings, SettlementSettingsInput, SettlementStatus } from '../model/financeSettlementTypes';
+import type { FinanceDispute, FinanceSettlement, SettlementSettings, SettlementSettingsValues, SettlementStatus } from '../model/financeSettlementTypes';
 
 /**
  * Moliya hisob-kitobi qoidalari (FE-51). Summa — optovik kabinetidagi `payoutOf` (backend `PAYOUT`): bank fayliga
@@ -15,6 +15,12 @@ export const SETTLEMENT_STATUSES: readonly SettlementStatus[] = ['READY', 'EXPOR
 /** Backend `SettlementCommentDto`: 3–2000 belgi (trim). */
 export const COMMENT_MIN = 3;
 export const COMMENT_MAX = 2000;
+/** Sozlama o'zgarishi izohi (BE-27 `UpdateSettlementSettingsDto.comment`): majburiy, trim dan keyin 3–500 belgi. */
+export const SETTINGS_COMMENT_MAX = 500;
+export const settingsCommentValid = (comment: string) => {
+  const length = comment.trim().length;
+  return length >= COMMENT_MIN && length <= SETTINGS_COMMENT_MAX;
+};
 
 /** «To'landi» faqat bank faylidan keyin (backend: EXPORTED dan boshqasi — 409 INVALID_STATE). */
 export const canMarkPaid = (settlement: Pick<FinanceSettlement, 'status'>) => settlement.status === 'EXPORTED';
@@ -150,9 +156,9 @@ export function settingsErrors(form: SettingsForm): Partial<Record<keyof Setting
 }
 
 /** Faqat o'zgargan va to'ldirilgan maydonlar (`PUT` — berilmagani o'zgarmaydi). */
-export function settingsPatch(form: SettingsForm, current: SettlementSettings | undefined | null): SettlementSettingsInput {
+export function settingsPatch(form: SettingsForm, current: SettlementSettings | undefined | null): SettlementSettingsValues {
   const before = settingsForm(current);
-  const patch: SettlementSettingsInput = {};
+  const patch: SettlementSettingsValues = {};
   const days = form.returnWindowDays.trim();
   if (days && days !== before.returnWindowDays) patch.returnWindowDays = Number(days);
   for (const field of PAYER_FIELDS) {

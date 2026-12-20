@@ -123,10 +123,22 @@ function bankCsv(rows: MockSettlement[], settings: MockSettlementSettings, today
 
 const money = (value: number) => String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
-/** `UpdateSettlementSettingsDto` (whitelist, forbidNonWhitelisted) + servis tekshiruvi. */
+const SETTING_FIELDS = ['returnWindowDays', 'payerName', 'payerTin', 'payerAccount', 'payerMfo', 'payerBankName', 'paymentPurposeCode'] as const;
+
+/**
+ * `UpdateSettlementSettingsDto` (whitelist, forbidNonWhitelisted) + servis tekshiruvi. BE-27: `comment` majburiy —
+ * trim, satr, 3–500 belgi (class-validator xatolari dekoratorlar teskari tartibida: max, min, satr).
+ */
 function settingsErrors(body: Record<string, unknown>): FieldError[] {
   const errors: FieldError[] = [];
-  const known = ['returnWindowDays', 'payerName', 'payerTin', 'payerAccount', 'payerMfo', 'payerBankName', 'paymentPurposeCode'];
+  const known: readonly string[] = ['comment', ...SETTING_FIELDS];
+  const comment = typeof body.comment === 'string' ? body.comment.trim() : body.comment;
+  if (typeof comment !== 'string') {
+    errors.push({ field: 'comment', error: 'comment must be shorter than or equal to 500 characters' });
+    errors.push({ field: 'comment', error: 'comment must be longer than or equal to 3 characters' });
+    errors.push({ field: 'comment', error: 'comment must be a string' });
+  } else if (comment.length > 500) errors.push({ field: 'comment', error: 'comment must be shorter than or equal to 500 characters' });
+  else if (comment.length < 3) errors.push({ field: 'comment', error: 'comment must be longer than or equal to 3 characters' });
   for (const key of Object.keys(body)) if (!known.includes(key)) errors.push({ field: key, error: `property ${key} should not exist` });
   const days = body.returnWindowDays;
   if (days !== undefined) {
@@ -166,14 +178,17 @@ export const financeSettlementHandlers = [
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     const errors = settingsErrors(body ?? {});
     if (errors.length) return validation(errors);
+    // Gateway (BE-27): izoh faqat auditga; kamida bitta sozlama maydoni kerak
+    if (!SETTING_FIELDS.some((key) => body[key] !== undefined)) return fail(400, 'VALIDATION_ERROR', 'O‘zgartiriladigan sozlama berilmagan (kamida bitta maydon kerak)');
     // Servis: nom va bank nomi trim dan keyin ham kamida 2 belgi
     for (const [key, column] of [['payerName', 'payer_name'], ['payerBankName', 'payer_bank_name']] as const) {
       const value = body[key];
       if (typeof value === 'string' && value.trim().length < 2) return fail(400, 'VALIDATION_ERROR', `${column}: qiymat noto‘g‘ri`);
     }
     const next = { ...paymentsStore.settings };
-    for (const key of Object.keys(body) as (keyof MockSettlementSettings)[]) {
+    for (const key of SETTING_FIELDS) {
       const value = body[key];
+      if (value === undefined) continue;
       if (key === 'returnWindowDays') next.returnWindowDays = value as number;
       else next[key] = key === 'payerName' || key === 'payerBankName' ? (value as string).trim() : (value as string);
     }

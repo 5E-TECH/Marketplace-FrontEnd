@@ -1,6 +1,6 @@
 import { App } from 'antd';
 import { Banknote, CalendarClock, Check, CircleX, FileSpreadsheet, MessageSquareReply, Send, Settings } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { getApiErrorMessage } from '../../../shared/api/apiError';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { useMediaQuery } from '../../../shared/lib/useMediaQuery';
@@ -24,6 +24,8 @@ import {
   COMMENT_MIN,
   PAYER_FIELDS,
   payerMissing,
+  SETTINGS_COMMENT_MAX,
+  settingsCommentValid,
   settingsErrors,
   settingsForm,
   settingsPatch,
@@ -362,7 +364,8 @@ export function RunSettlementsDialog({ open, onClose }: { open: boolean; onClose
 
 /**
  * Hisob-kitob sozlamalari (BE-33 `PUT /admin/finance/settlements/settings`, faqat SUPERADMIN): qaytarish muddati va
- * to'lovchi rekvizitlari. Bo'sh maydon yuborilmaydi (backend: berilmagani o'zgarmaydi).
+ * to'lovchi rekvizitlari. Bo'sh maydon yuborilmaydi (backend: berilmagani o'zgarmaydi). Izoh majburiy (BE-27: kim
+ * so'radi va sabab, 3–500 belgi) — backend uni eski va yangi qiymat bilan audit jurnaliga yozadi.
  */
 export function SettlementSettingsDialog({ open, settings, onClose }: { open: boolean; settings: SettlementSettings | undefined; onClose: () => void }) {
   const { t } = useTranslation();
@@ -370,28 +373,38 @@ export function SettlementSettingsDialog({ open, settings, onClose }: { open: bo
   const placement = useToastPlacement();
   const save = useUpdateSettlementSettingsMutation();
   const [form, setForm] = useState<SettingsForm>(() => settingsForm(settings));
+  const [comment, setComment] = useState('');
+  const commentRef = useRef<HTMLTextAreaElement>(null);
   const [tried, setTried] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const errors = tried ? settingsErrors(form) : {};
+  const commentInvalid = tried && !settingsCommentValid(comment);
   const close = () => {
     if (save.isPending) return;
     setFailure(null);
     setTried(false);
+    setComment('');
     onClose();
   };
   const submit = () => {
     setTried(true);
     setFailure(null);
     if (Object.keys(settingsErrors(form)).length) return;
+    if (!settingsCommentValid(comment)) {
+      // Telefonda izoh maydoni oyna pastida — xatoni ko'rsatish uchun unga o'tiladi
+      commentRef.current?.focus();
+      return;
+    }
     const patch = settingsPatch(form, settings);
     if (!Object.keys(patch).length) {
       setFailure(t('fws.settingsDialog.nothing'));
       return;
     }
-    save.mutate(patch, {
+    save.mutate({ ...patch, comment: comment.trim() }, {
       onSuccess: () => {
         notification.success({ title: t('fws.settingsDialog.done'), placement, duration: 4 });
         setTried(false);
+        setComment('');
         onClose();
       },
       onError: (error) => setFailure(cleanServerMessage(getApiErrorMessage(error))),
@@ -432,9 +445,39 @@ export function SettlementSettingsDialog({ open, settings, onClose }: { open: bo
           {field('returnWindowDays', t('fws.settingsDialog.daysHint'), 'numeric')}
           {PAYER_FIELDS.map((key) => field(key, undefined, key === 'payerName' || key === 'payerBankName' ? undefined : 'numeric'))}
         </div>
+        <SettingsComment ref={commentRef} value={comment} onChange={setComment} invalid={commentInvalid} />
         {failure ? <Failure title={t('fws.settingsDialog.failed')} text={failure} /> : null}
       </div>
     </Dialog>
+  );
+}
+
+/** O'zgarish izohi (majburiy): kim so'radi va sabab — audit jurnaliga yoziladi. */
+function SettingsComment({ ref, value, onChange, invalid }: { ref: Ref<HTMLTextAreaElement>; value: string; onChange: (value: string) => void; invalid: boolean }) {
+  const { t } = useTranslation();
+  const id = useId();
+  return (
+    <div className={ui.field}>
+      <div className={ui.labelRow}>
+        <label htmlFor={id}>{t('fws.settingsDialog.comment')}</label>
+        <span className={styles.counter} aria-hidden>{t('fws.answer.counter', { count: value.length, max: SETTINGS_COMMENT_MAX })}</span>
+      </div>
+      <textarea
+        ref={ref}
+        id={id}
+        className={`${ui.textarea} ${styles.textarea} ${styles.short}`}
+        value={value}
+        maxLength={SETTINGS_COMMENT_MAX}
+        placeholder={t('fws.settingsDialog.commentPlaceholder')}
+        aria-required
+        aria-invalid={invalid || undefined}
+        aria-describedby={`${id}-h`}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {invalid
+        ? <p className={ui.fieldError} id={`${id}-h`}><CircleX aria-hidden />{t('fws.settingsErr.comment')}</p>
+        : <p className={styles.hint} id={`${id}-h`}>{t('fws.settingsDialog.commentHint')}</p>}
+    </div>
   );
 }
 

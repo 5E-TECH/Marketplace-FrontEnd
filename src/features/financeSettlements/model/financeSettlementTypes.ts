@@ -22,7 +22,13 @@ export type FinanceActItem = FinanceAct['settlement']['items'][number];
 
 export type FinanceDispute = Schemas['SettlementDisputeDto'];
 export type SettlementSettings = Schemas['SettlementSettingsDto'];
-export type SettlementSettingsInput = Schemas['UpdateSettlementSettingsDto'];
+/** Sozlama qiymatlari — izohsiz (formadan o'zgargan maydonlar). */
+export type SettlementSettingsValues = Omit<Schemas['UpdateSettlementSettingsDto'], 'comment'>;
+/**
+ * `PUT …/settings` tanasi: backend b0e9ab7 (BE-27) dan izoh majburiy (3–500 belgi, auditga). Frontend kontrakti hali
+ * eski — maydon shu yerda qo'shilgan; kontrakt yangilansa ham tip o'zgarmaydi.
+ */
+export type SettlementSettingsInput = SettlementSettingsValues & { comment: string };
 export type SettlementRunResult = Schemas['SettlementRunResultDto'];
 
 export interface SettlementListParams {

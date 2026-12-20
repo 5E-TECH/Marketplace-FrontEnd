@@ -1,7 +1,9 @@
 # FE-51: moliya — optoviklar bilan haftalik hisob-kitob, akt va e'tirozlar — API va taklif
 
 **Holat:** frontend BE-33 (`admin/finance/settlements`) va BE-46 (`admin/finance/act-responses`) ga to'liq ulangan —
-backend `dev` be908a7, `contract/openapi.json` da hammasi bor, yangi endpoint kutilmaydi. Mock —
+backend `dev` be908a7 kontrakti (`contract/openapi.json`), real tekshiruv — backend `dev` b0e9ab7 da; yangi endpoint
+kutilmaydi. b0e9ab7 da `PUT …/settings` ga majburiy `comment` qo'shilgan — frontend kontrakti yangilanguncha maydon
+`SettlementSettingsInput` tipida qo'lda. Mock —
 `src/mocks/handlers/financeSettlements.ts` (ishga tushirish, bank fayli, «To‘landi», sozlamalar) va
 `src/mocks/handlers/wholesalerPayments.ts` (ro'yxat, akt, e'tirozlar) — backend qoidalari, status kodlari va xato
 matnlari bilan bir xil.
@@ -23,9 +25,11 @@ Rollar: FINANCE va SUPERADMIN (FINANCE menyusida). TZ: 6.8 MOL-7.
 | «To‘landi» | `POST /admin/finance/settlements/{id}/paid` | FINANCE, SUPERADMIN | faqat EXPORTED; optovikka «Pul o‘tkazildi» (BE-47, `dedupeKey`) |
 | Qo'lda tuzish | `POST /admin/finance/settlements/run` | FINANCE, SUPERADMIN | `skipped` sababi xabarda |
 | Sozlamalar | `GET /admin/finance/settlements/settings` | FINANCE, SUPERADMIN | qaytarish muddati, to'lovchi rekvizitlari |
-| Sozlamalarni o'zgartirish | `PUT /admin/finance/settlements/settings` | SUPERADMIN | faqat o'zgargan maydonlar yuboriladi |
+| Sozlamalarni o'zgartirish | `PUT /admin/finance/settlements/settings {…, comment}` | SUPERADMIN | faqat o'zgargan maydonlar + majburiy izoh (BE-27: 3–500 belgi, auditga `finance.settlement-settings.update`); izohsiz yoki maydonsiz — 400 |
 
 Optovikka xabar (`wholesaler_paid`, `data: {settlementId, number}`) bosilsa — `/wholesaler/payments/acts/{settlementId}`.
+BE-68 dan xabar «To‘landi» tranzaksiyasida finance outboxiga yoziladi va relay orqali (bir necha soniyada) keladi —
+takror bosish yangi hodisa bermaydi.
 
 ## 1. Ro'yxatda optovik nomi (`wholesalerName`)
 
