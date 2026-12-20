@@ -6,8 +6,8 @@ import { useProductNamesQuery } from '../../features/adminMetrics/api/metricsQue
 import { presetRange, rangeText } from '../../features/adminMetrics/lib/period';
 import { usePeriod, usePeriodLabel } from '../../features/adminMetrics/lib/usePeriod';
 import { PeriodPicker } from '../../features/adminMetrics/ui/PeriodPicker';
-import { getAllSellers } from '../../features/adminSellers/api/sellersApi';
-import { useSellersBaseCache, useSellersQuery } from '../../features/adminSellers/api/sellersQueries';
+import { SELLERS_PERIOD_DAYS, getAllSellers } from '../../features/adminSellers/api/sellersApi';
+import { useSellersCache, useSellersQuery } from '../../features/adminSellers/api/sellersQueries';
 import { maskSellerPhone } from '../../features/adminSellers/lib/sellerRules';
 import { SELLER_SORTS, type SelfEmployedFilter, type SellerRow, type SellerSort, type SellerStatus } from '../../features/adminSellers/model/sellerTypes';
 import { STATUS_VIEW } from '../../features/adminSellers/ui/SellerBadges';
@@ -45,7 +45,7 @@ export function toSubject(row: SellerRow, range: string): SellerSubject {
     balance: row.balance,
     stats: row.stats,
     sanction: row.status === 'WARNING' || row.status === 'HOLD' ? { kind: row.status, since: row.statusSince ?? '', until: null, by: null, reason: null } : null,
-    block: row.status === 'BLOCKED' ? { at: row.statusSince ?? '', by: null, reason: null } : null,
+    block: row.status === 'BLOCKED' ? { at: row.statusSince, by: null, reason: null } : null,
     range,
   };
 }
@@ -88,7 +88,7 @@ export default function AdminSellersPage() {
   // 9 ustunli jadval 1400 px dan boshlab sig'adi; undan torda — planshet jadvali (admin-sotuvchilar.planshet).
   const tablet = useMediaQuery('(max-width: 1399.98px)');
   const [params, setParams] = useSearchParams();
-  const { period, today, setPeriod } = usePeriod('last7');
+  const { period, today, setPeriod } = usePeriod('last7', SELLERS_PERIOD_DAYS);
   const [openedAt] = useState(() => Date.now());
   const periodLabel = usePeriodLabel(period);
   const searchId = useId();
@@ -96,7 +96,7 @@ export default function AdminSellersPage() {
   const [phoneLimit, setPhoneLimit] = useState(PAGE_SIZE);
   const [dialog, setDialog] = useState<SellerDialogState | null>(null);
   const [exporting, setExporting] = useState(false);
-  const cache = useSellersBaseCache();
+  const cache = useSellersCache();
 
   const search = params.get('q') ?? '';
   const debounced = useDebouncedValue(search.trim(), 300);
@@ -207,7 +207,7 @@ export default function AdminSellersPage() {
     </span>
   );
 
-  const periodPill = <PeriodPicker period={period} today={today} onChange={(next) => { setPeriod(next); setPhoneLimit(PAGE_SIZE); }} icon={CalendarDays} />;
+  const periodPill = <PeriodPicker period={period} today={today} maxDays={SELLERS_PERIOD_DAYS} onChange={(next) => { setPeriod(next); setPhoneLimit(PAGE_SIZE); }} icon={CalendarDays} />;
   const title = status ? t('sel.table.titleStatus', { status: t(STATUS_VIEW[status].key), count: total }) : t('sel.table.title', { count: total });
   const sub = [
     phone ? range : null,
@@ -282,7 +282,8 @@ export default function AdminSellersPage() {
     <p className={styles.footnote}>
       {t('sel.foot', { range })}{' '}
       {data?.source === 'composed' ? t('sel.foot.noBalance') : t('sel.foot.balance', { time: tashkentClock(query.dataUpdatedAt || openedAt) })}
-      {data?.dropped.includes('productId') ? ` ${t('sel.foot.noProduct')}` : ''}
+      {data?.dropped.includes('productId') ? ` ${t('sel.foot.noProduct')}` : product && data?.source === 'server' ? ` ${t('sel.foot.product')}` : ''}
+      {data?.unapplied.length ? ` ${t(data.unapplied.includes('selfEmployed') ? 'sel.foot.unappliedSe' : 'sel.foot.unappliedSort')}` : ''}
       {phone ? ` ${t('sel.foot.phone')}` : ''}
     </p>
   );

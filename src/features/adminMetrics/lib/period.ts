@@ -49,13 +49,16 @@ export function presetRange(preset: PeriodPreset, today: string): { from: string
   }
 }
 
-/** URL dan davr: noto'g'ri, kelajak yoki 366 kundan uzun «Boshqa davr» — sukut davriga qaytadi. */
-export function readPeriod(params: URLSearchParams, today: string, fallback: PeriodPreset): Period {
+/**
+ * URL dan davr: noto'g'ri, kelajak yoki `maxDays` (sukut — 366) kundan uzun «Boshqa davr» — sukut davriga qaytadi.
+ * Sotuvchilar ro'yxati (BE-55) — ko'pi bilan 92 kun.
+ */
+export function readPeriod(params: URLSearchParams, today: string, fallback: PeriodPreset, maxDays: number = MAX_PERIOD_DAYS): Period {
   const kind = params.get('davr');
   if (kind === 'custom') {
     const from = params.get('dan');
     const to = params.get('gacha');
-    if (isIsoDay(from) && isIsoDay(to) && from <= to && to <= today && periodLength(from, to) <= MAX_PERIOD_DAYS) {
+    if (isIsoDay(from) && isIsoDay(to) && from <= to && to <= today && periodLength(from, to) <= maxDays) {
       return { kind: 'custom', from, to };
     }
   }

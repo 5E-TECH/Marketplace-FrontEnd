@@ -1,102 +1,83 @@
-# FE-35: admin «Sotuvchilar», sotuvchi kartasi va «Sahifalar» — API taklifi
+# FE-35: admin «Sotuvchilar», sotuvchi kartasi va «Sahifalar» — API (BE-55) va qolgan taklif
 
-**Holat:** backendda (dev, `be908a7`) sotuvchilar bo'limi uchun alohida API **yo'q** (BE-55 hali qilinmagan):
-`/admin/sellers*` va `/admin/streams*` — 404. Frontend avval taklif endpointini so'raydi, 404 bo'lsa — mavjud
-endpointlardan yig'adi (§11). Yig'ib bo'lmaydigan bloklar (balans yozuvlari, sahifalar ro'yxati, lid API kalitlari)
-joyida qoladi va «server tomonidan hali berilmaydi» deb yoziladi — soxta son chiqmaydi, dizayn bloki tashlanmaydi.
+**Holat (backend dev `b0e9ab7`):** BE-55 qilingan — `GET /admin/sellers`, `GET /admin/sellers/{id}`, `GET /admin/streams`,
+`POST /admin/streams/{id}/stop`, `POST /admin/streams/{id}/resume`; bloklash tanasi `AdminUserBlockDto { reason? }`.
+Frontend shularga moslandi (§1–§3, §7, §8). Bu hujjatda — backend bermaydigan, dizayn talab qiladigan qismlar (taklif,
+§2.1, §3.1, §4–§6, §7.1, §9). Eski backend (yo'l yo'q, 404 «Cannot GET») — frontend mavjud endpointlardan yig'adi (§11).
 
-Rollar: hamma endpoint — `ADMIN`, `SUPERADMIN` (boshqa rol — 403 `FORBIDDEN`). Har bir o'zgartiruvchi amal sababi
-bilan auditga (`GET /admin/audit?entityType=User&entityId={sotuvchi}`) va choralar tarixiga (`GET /admin/fraud/actions`)
-yoziladi. Sabab bo'sh bo'lsa — 400 (frontend bo'sh sabab bilan so'rov yubormaydi).
+Rollar: hamma endpoint — `ADMIN`, `SUPERADMIN` (boshqa rol — 403 `FORBIDDEN`). So'rovda ruxsat etilmagan parametr yoki
+maydon — 400 `VALIDATION_ERROR` «property X should not exist» (`forbidNonWhitelisted`): frontend backend qabul
+qilmaydigan parametrni **yubormaydi**.
 
 Dizayn: `admin-sotuvchilar` (№150: ro'yxat, planshet, mobil, holatlar), `admin-sotuvchi-karta` (№151: karta,
 planshet, mobil, holatlar va 7 ta tasdiq oynasi). `admin-sahifalar` (№153) chizilmagan (DZ-13) — «Sahifalar» bo'limi
 mavjud taxtalar naqshidan (ro'yxat sahifasi + kartadagi «Sahifalar» bloki) №153 mazmuni bilan qurilgan.
 
-Mock — `src/mocks/handlers/adminSellers.ts` + `src/mocks/fixtures/adminSellers.ts` (statistika — BE-46 mock'i
-`platformMetrics`, mavjud balans — FE-20 mock'i, blok — FE-15 mock'i: sonlar bo'limlar orasida bir xil). Frontend —
-`src/features/adminSellers/*`, sahifalar `src/pages/AdminSellersPage/*`, `src/pages/AdminSellerPage/*`,
-`src/pages/AdminSellerPagesPage/*`.
+Mock — `src/mocks/handlers/adminSellers.ts` + `src/mocks/fixtures/adminSellers.ts` — backend bilan bir xil (status
+kodlari, xabarlar, `errorCode`, DTO). Frontend — `src/features/adminSellers/*`, sahifalar `src/pages/AdminSellersPage/*`,
+`src/pages/AdminSellerPage/*`, `src/pages/AdminSellerPagesPage/*`.
 
 ## 1. Ishlatilgan endpointlar
 
 | Endpoint | Holat | Ekranda |
 |---|---|---|
-| `GET /admin/users?role=AFFILIATE&page&limit` | bor (BE-05) | ro'yxat yig'ilganda: sotuvchi hisoblari (ism, telefon, blok) |
-| `GET /admin/users/{id}` | bor (BE-05; topilmasa 409) | karta yig'ilganda: hisob, blok |
-| `POST /admin/users/{id}/block`, `…/unblock` | bor (BE-05; tanasiz) | «Bloklash», «Blokdan chiqarish» (+ taklif maydonlari §9) |
+| `GET /admin/sellers?search&status&productId&from&to&page&limit` | bor (BE-55) | ro'yxat, holat kartalari (`limit=1` so'rovlari), qidiruv |
+| `GET /admin/sellers/{id}` | bor (BE-55) | karta: holat, blok, oferta, JShShIR, balans (sotuvchi kabinetidagi bilan bir xil), sahifalar (100 tagacha) |
+| `GET /admin/streams?affiliateId&productId&status&code&page&limit` | bor (BE-55) | «Sahifalar» bo'limi, holat kartalari (`limit=1` so'rovlari) |
+| `POST /admin/streams/{id}/stop`, `…/resume` | bor (BE-55) | «Sahifani to'xtatish», «Sahifani yoqish» (firibgarlik qarori — `overrideFraud`) |
+| `POST /admin/users/{id}/block` `{ reason? }`, `…/unblock` (tanasiz) | bor (BE-05, BE-55) | «Bloklash», «Blokdan chiqarish» |
 | `POST /admin/users/{id}/impersonate` | bor (faqat SUPERADMIN) | karta sarlavhasidagi «Nomidan ko'rish» |
-| `GET /admin/metrics?from&to&groupBy=AFFILIATE&productId` | bor (BE-46) | ro'yxat ustunlari (lid, foizlar), kartadagi «Natija» — FE-22 «Hisobot: sotuvchi» bilan bir manba |
-| `GET /admin/finance/self-employed`, `…/{id}` | bor (BE-22) | JShShIR ustuni va filtri, navbat banneri, kartadagi «Mavjud» (`available`), JShShIR oxirgi 4 raqami, faoliyat turi |
+| `GET /admin/metrics?from&to&groupBy=AFFILIATE` | bor (BE-46) | kartadagi «Natija» — FE-22 «Hisobot: sotuvchi» bilan bir manba |
+| `GET /admin/finance/self-employed` | bor (BE-22) | navbat banneri |
 | `GET /admin/finance/withdrawals?affiliateId` | bor | kartadagi «Pul yechish» qatori |
-| `GET /admin/fraud/actions?affiliateId` | bor (BE-35) | holat (ogohlantirilgan), kartadagi «Choralar» |
+| `GET /admin/fraud/actions?affiliateId` | bor (BE-35) | kartadagi «Choralar» |
 | `POST /admin/fraud/incidents` + `POST /admin/fraud/incidents/{id}/decision` (`WARN`) | bor (BE-35) | «Ogohlantirish» (§10) |
 | `GET /admin/leads?affiliateId&from&to` | bor | kartadagi «Lidlar» (mijoz raqami niqoblangan) |
 | `GET /admin/audit?entityType=User&entityId` | bor | kartadagi «Audit jurnalidan» |
-| `GET /admin/sellers` | **taklif** (§2) | ro'yxat: balans, sahifalar soni, oferta versiyasi, holat sanasi, server sahifalashi |
-| `GET /admin/sellers/{id}` | **taklif** (§3) | karta: ushlab turilgan haq, oferta, to'lov kartasi, jazo tafsiloti |
 | `GET /admin/sellers/{id}/ledger` | **taklif** (§4) | «Balans» → oxirgi yozuvlar |
 | `POST /admin/sellers/{id}/fee-hold`, `…/fee-hold/release` | **taklif** (§5) | «Haqni ushlab turish», «Haqni qo'yib yuborish» |
 | `GET /admin/sellers/{id}/api-keys`, `POST …/api-keys/{keyId}/revoke` | **taklif** (§6) | «Lid API kalitlari va postback», «Kalitni bekor qilish» |
-| `GET /admin/streams` | **taklif** (§7) | «Sahifalar» bo'limi va kartadagi «Sahifalar» bloki |
-| `POST /admin/streams/{id}/pause`, `…/resume` | **taklif** (§8) | «Sahifani to'xtatish», «Sahifani yoqish» |
 
-## 2. `GET /admin/sellers` — sotuvchilar ro'yxati
+## 2. `GET /admin/sellers` — sotuvchilar ro'yxati (BE-55)
 
-```
-GET /admin/sellers?from=2027-01-08&to=2027-01-14&status=WARNING&selfEmployed=NOT_VERIFIED&productId=501
-                  &search=k7m2&sort=leads&page=1&limit=25
-```
+Parametrlar: `search` (≤ 100: ism qismi, telefon raqamlari ≥ 4 ta, ID `U-123`/`123`, aniq 6 belgili sahifa kodi),
+`status` (`ACTIVE | WARNING | HOLD | BLOCKED`), `productId` (shu mahsulotda sahifasi bor sotuvchilar — ko'rsatkichlar
+mahsulot bo'yicha **emas**), `from`+`to` (birga; ≤ 92 kun; sukut — bugun va oldingi 29 kun), `page`, `limit` (1–100,
+sukut 20). Tartib — ro'yxatdan o'tgan sanasi bo'yicha, yangisi oldin. Javob: `{ items, total, page, limit, totalPages,
+period, unavailable }`; qator — `AdminSellerDto` (telefon faqat `phoneMasked: "****2233"`, `stats` — BE-46 qatori,
+`affiliateIncome` va `epc` — `null`; `quality`; `balance { hold, available, reserved, withdrawable }`).
 
-| Parametr | Turi | Izoh |
-|---|---|---|
-| `from`, `to` | `YYYY-MM-DD` (majburiy) | statistika davri, Toshkent kuni; ≤ 366 kun; xato — 400 `details[field]` |
-| `status` | `ACTIVE \| WARNING \| HOLD \| BLOCKED` | holat (kartalar) |
-| `selfEmployed` | `VERIFIED \| NOT_VERIFIED` | NOT_VERIFIED — kiritilmagan, tekshiruvda, rad etilgan, bekor qilingan |
-| `productId` | string | faqat shu mahsulot bo'yicha lidi bor sotuvchilar; statistika ham shu mahsulot bo'yicha |
-| `search` | string | ism (qism), telefon raqamlari (≥ 3 raqam), aniq ID, sahifa kodi (qism) |
-| `sort` | `leads \| validRate \| approveRate \| saleRate \| balance` | `leads`, `balance` — ko'pi tepada; foizlar — pasti tepada (`null` oxirida); teng bo'lsa — ism |
-| `page`, `limit` | number | `limit` ≤ 100 |
+Frontend: ro'yxat 100 tagacha bo'lsa (bitta `limit=100` so'rovi) — holat sonlari, JShShIR filtri va tarkibi, saralash
+va sahifalash brauzerda (sonlar serverdagi bilan bir xil). 100 tadan ko'p bo'lsa — server sahifalashi va holat filtri;
+holat sonlari — har holat bo'yicha `limit=1` so'rovining `total` i; saralash va JShShIR filtri qo'llanmaydi, ro'yxat
+ostida izoh chiqadi.
 
-```jsonc
-200 {
-  "items": [{
-    "id": "U-0001", "name": "Jasur Toshmatov", "phone": "+998901234567",
-    "status": "ACTIVE",                  // ACTIVE | WARNING | HOLD | BLOCKED
-    "statusSince": null,                 // jazo yoki blok sanasi (ISO)
-    "streams": 3, "stoppedStreams": 0,
-    "offerVersion": "1.2",
-    "selfEmployed": { "status": "VERIFIED", "applicationId": "41", "submittedAt": "2027-01-02T09:00:00Z" }, // NONE | PENDING | VERIFIED | REJECTED | REVOKED
-    "stats": { /* BE-46 groupBy=AFFILIATE qatori: clicks, leads, invalid, duplicates, validLeads, validLeadRate, confirmed,
-                  approveRate, delivered, refused, saleRate, inTransit, inReview, affiliateIncome, epc */ },   // davrda qator yo'q — null
-    "balance": { "available": 692500, "hold": 302500, "at": "2027-01-14T09:37:00Z" },                      // BE-22 hisobi
-    "createdAt": "2026-11-01T08:00:00Z"
-  }],
-  "total": 41, "page": 1, "limit": 25,
-  "counts": { "ALL": 41, "ACTIVE": 38, "WARNING": 1, "HOLD": 1, "BLOCKED": 1 },   // hamma sotuvchilar bo'yicha, filtrlarsiz
-  "notVerified": { "NONE": 24, "PENDING": 4, "REJECTED": 1 }                     // «kiritilmagan 24 · tekshiruvda 4 · rad etilgan 1»
-}
-```
+### 2.1. Taklif — ro'yxatga qo'shimcha
 
-Holat qoidasi: `BLOCKED` — hisob bloklangan; aks holda faol jazo (`HOLD` — §5 ushlash, `WARNING` — oxirgi `WARN`
-qarori); aks holda `ACTIVE`. Telefon to'liq keladi — frontend hamma joyda niqoblaydi (`+998 90 *** 45 67`), CSV da ham.
+| Parametr / maydon | Izoh |
+|---|---|
+| `sort=leads \| validRate \| approveRate \| saleRate \| balance` | dizayn: «Lidlar — ko'pi tepada», foizlar — pasti tepada (`null` oxirida); hozir 400 |
+| `selfEmployed=VERIFIED \| NOT_VERIFIED` | JShShIR filtri; hozir 400 |
+| `counts { ALL, ACTIVE, WARNING, HOLD, BLOCKED }` | holat kartalari — hozir 4 ta qo'shimcha `limit=1` so'rov |
+| `notVerified { NONE, PENDING, REJECTED }` | «kiritilmagan 24 · tekshiruvda 4 · rad etilgan 1» — 100 tadan ko'p sotuvchida chiqmaydi |
+| telefon niqobi `+998 97 *** 22 86` (operator kodi bilan) | dizayn shakli; hozir faqat oxirgi 4 raqam — ekranda `+998 ** *** 22 86` |
 
-## 3. `GET /admin/sellers/{id}` — sotuvchi kartasi
+## 3. `GET /admin/sellers/{id}` — sotuvchi kartasi (BE-55)
 
-```jsonc
-200 {
-  "id": "U-0001", "name": "Jasur Toshmatov", "phone": "+998901234567", "status": "HOLD", "createdAt": "…",
-  "sanction": { "kind": "HOLD", "since": "…", "until": "…", "by": "Akmal Sobirov", "reason": "…" },   // yoki null
-  "block": { "at": "…", "by": "Akmal Sobirov", "reason": "Aldovli reklama" },                          // yoki null
-  "selfEmployed": { "status": "VERIFIED", "applicationId": "41", "submittedAt": "…", "pinflLast4": "3079",
-                    "activity": "SMM va internet-marketing", "checkedAt": "…" },
-  "balance": { "available": 692500, "hold": 302500, "at": "…" },
-  "offer": { "version": "1.2", "acceptedAt": "…" },
-  "payoutCard": { "mask": "8600 **** **** 7731", "system": "UZCARD", "addedAt": "…" },                  // yoki null
-  "phoneVerifiedAt": "…"
-}
-404 SELLER_NOT_FOUND — bunday sotuvchi yo'q yoki hisob sotuvchi emas
-```
+Javob: `{ seller (AdminSellerDto), period, balance (AffiliateBalanceDto — sotuvchi kabinetidagi bilan bir xil), streams
+(100 tagacha, yangisi oldin), streamsTotal, withdrawals (10), measures (20), blocks (bloklash/blokdan chiqarish tarixi,
+20), selfEmployed { status, pinflLast4, activity, submittedAt, checkedAt, reason, comment, documentName }, unavailable }`.
+Javob bermagan manba bloki `null` (sahifalar — bo'sh ro'yxat) va nomi `unavailable` da — frontend blokni joyida «…yuklanmadi»
+izohi bilan qoldiradi. Topilmasa — 404 `NOT_FOUND` «Sotuvchi topilmadi»; ID son emas — 400 «id musbat son bo‘lishi kerak».
+
+### 3.1. Taklif — kartaga qo'shimcha
+
+| Maydon | Izoh |
+|---|---|
+| `payoutCard { mask, system, addedAt }` | «Profil va hujjatlar» → «To'lov kartasi»; hozir «server tomonidan hali berilmaydi» |
+| `phoneVerifiedAt` | «Telefon» ostidagi «tasdiqlangan sana»; hozir «SMS bilan tasdiqlangan» |
+| `sanction.by`, `sanction.reason`, `sanction.until` | «Haqi ushlangan» banneri; hozir `measures` dagi shu turdagi oxirgi qarordan |
+| `measures[].actorName` | «Choralar» blokida kim; hozir ID dan ism alohida so'raladi |
 
 ## 4. `GET /admin/sellers/{id}/ledger?page&limit` — balans yozuvlari
 
@@ -145,73 +126,60 @@ POST /admin/sellers/{id}/api-keys/{keyId}/revoke   { "reason": "…" }
 
 Kalit hech qachon to'liq qaytmaydi. Auditga `seller.api-key.revoke` (`meta: { reason, key }`).
 
-## 7. `GET /admin/streams` — sahifalar (oqimlar)
+## 7. `GET /admin/streams` — sahifalar (BE-55)
 
-```
-GET /admin/streams?from&to&affiliateId=U-0001&status=STOPPED&productId=501&search=k7m2&page=1&limit=25
-```
+Parametrlar: `affiliateId`, `productId` (musbat son), `status` (`ACTIVE | STOPPED`), `code` (aniq 6 belgi
+`/^[A-Za-z0-9]{6}$/`, aks holda 400 «code 6 belgili sahifa kodi»), `page`, `limit` (≤ 100). Davr, qidiruv, `NO_STOCK` —
+400. Javob `{ items, total, page, limit, totalPages }`, tartib — `id` kamayish. Qator: `{ id, code, link, affiliateId,
+affiliateName, productId, productName, template, salePrice, status, stop { source: ADMIN | FRAUD | SELLER_BLOCKED, at
+(sotuvchi blokida null), by, byName, reason } | null, clicks, leads (hamma vaqt), createdAt }`.
 
-| Parametr | Izoh |
+Frontend: «Sahifalar» bo'limida qidiruv faqat aniq sahifa kodi bo'yicha (6 belgi to'liq kiritilganda yuboriladi;
+boshqa matnda — izoh), holat kartalari «Hammasi / Faol / To'xtatilgan» — har biri `limit=1` so'rovi. Davr tanlagichi
+yo'q (kliklar va lidlar — sahifa ochilgandan beri).
+
+### 7.1. Taklif — sahifalarga qo'shimcha
+
+| Parametr / maydon | Izoh |
 |---|---|
-| `from`, `to` | kliklar, lidlar, sotuvlar davri (majburiy, ≤ 366 kun) |
-| `affiliateId` | bitta sotuvchining sahifalari (kartadagi blok, «Sotuvchi: …» filtri) |
-| `status` | `ACTIVE` — ariza qabul qiladi; `STOPPED` — admin, blok yoki firibgarlik qarori bilan; `NO_STOCK` — faol, lekin offer qoldig'i 0 |
-| `productId`, `search` | mahsulot; sahifa kodi (qism), sotuvchi ismi yoki telefon raqamlari |
+| `markup` | narx ostidagi «tasdiqlangan narx» / «ustama +25 000 (+10%)»; hozir ko'rsatilmaydi |
+| `integrations { postback, metaPixel, capi, tiktokPixel }` | kartadagi «Integratsiya» ustuni; hozir «—» |
+| `sales` (yetkazilgan) | «Sotuvlar» ustuni va «… sotuv»; hozir «—» |
+| `outOfStock` va `status=NO_STOCK` + holat kartasi «Qoldiq 0» | offer qoldig'i tugagan sahifalar |
+| `counts { ALL, ACTIVE, STOPPED }` | holat kartalari — hozir 3 ta `limit=1` so'rov |
+| `search` (sahifa kodi qismi, sotuvchi ismi yoki telefoni) | hozir faqat aniq `code` |
+| `from`, `to` | kliklar, lidlar, sotuvlar davr bo'yicha (dizayn: «Sahifalar» bloki davr bilan) |
 
-```jsonc
-200 {
-  "items": [{
-    "id": "7001", "code": "k7m2qa", "link": "https://…/k7m2qa",
-    "affiliateId": "U-0001", "affiliateName": "Jasur Toshmatov",
-    "productId": "501", "productName": "Simsiz quloqchinlar",
-    "salePrice": 262000, "markup": 0,
-    "status": "ACTIVE",                                                   // ACTIVE | STOPPED
-    "stop": { "at": "…", "by": "Akmal Sobirov", "reason": "…", "kind": "ADMIN" },   // ADMIN | BLOCK | FRAUD; faol — null
-    "outOfStock": false,
-    "integrations": { "postback": true, "metaPixel": true, "capi": true, "tiktokPixel": false },
-    "clicks": 500, "leads": 40, "sales": 10,                              // davr bo'yicha; sotuvlar — yetkazilgan
-    "createdAt": "…"
-  }],
-  "total": 3, "page": 1, "limit": 25,
-  "counts": { "ALL": 3, "ACTIVE": 3, "STOPPED": 0, "NO_STOCK": 0 }       // affiliateId va productId bo'yicha, holat va qidiruvsiz
-}
-```
-
-Saralash: yangilari tepada (`createdAt` kamayish), teng bo'lsa — lidlar ko'pi. Hozir backendda admin uchun sahifalar ro'yxati yo'q
-(`/affiliate/streams` — faqat sotuvchining o'zi; BE-46 da sahifa kesimi yo'q, FE-22 taklifi `GET /admin/metrics/streams`
-ham hali yo'q).
-
-## 8. Sahifani to'xtatish va yoqish
+## 8. Sahifani to'xtatish va yoqish (BE-55)
 
 ```
-POST /admin/streams/{id}/pause    { "reason": "Sifatsiz trafik: …" }
-→ 200 sahifa (§7 qatori, status STOPPED, stop.kind ADMIN)
-400 VALIDATION_ERROR — reason bo'sh (frontend bunday so'rov yubormaydi)
-404 — sahifa topilmadi; 409 STREAM_ALREADY_STOPPED
+POST /admin/streams/{id}/stop     { "reason": "…" }                       // 1–500 belgi (qirqiladi)
+→ 200 sahifa (status STOPPED, stop.source ADMIN)
+400 VALIDATION_ERROR ["reason sabab majburiy"] / ["reason 500 belgidan oshmasin"]
+404 NOT_FOUND «Sahifa topilmadi»; 409 STREAM_ALREADY_STOPPED «Sahifa allaqachon to‘xtatilgan» (admin belgisi bor)
 
-POST /admin/streams/{id}/resume   { "reason": "…" }
-→ 200 sahifa (ACTIVE)
-400 — reason bo'sh; 409 STREAM_OWNER_BLOCKED — sotuvchi bloklangan (avval blokdan chiqariladi);
-409 STREAM_NOT_STOPPED — sahifa admin tomonidan to'xtatilmagan
+POST /admin/streams/{id}/resume   { "reason": "…", "overrideFraud"?: boolean }
+→ 200 sahifa (ACTIVE; admin va firibgarlik belgilari tozalanadi)
+409 STREAM_NOT_STOPPED «Sahifa to‘xtatilmagan — qayta ochish shart emas»
+409 STREAM_FRAUD_STOPPED «Sahifa firibgarlik qarori bilan to‘xtatilgan — qayta ochishni tasdiqlang» (overrideFraud siz)
+409 AFFILIATE_BLOCKED «Sotuvchi bloklangan yoki o‘chirilgan: avval blokdan chiqaring»
 ```
 
-To'xtatilgan sahifa yangi ariza qabul qilmaydi (landingda «Buyurtma vaqtincha qabul qilinmaydi»), kelgan lidlar
-operatorlarda qoladi, sotuvchining boshqa sahifalari ishlaydi. Choralar tarixiga `STOP_STREAM` (`incidentId: null`,
-`targetType: STREAM`), auditga `stream.pause` / `stream.resume` (`meta: { reason, code }`, `entityId` — sotuvchi).
+Frontend: sabab bo'sh bo'lsa so'rov yuborilmaydi; firibgarlik qarori bilan to'xtatilgan sahifani yoqish oynasida
+alohida belgi («qarorni bekor qilib, sahifani qayta ochaman») — belgilanmasa so'rov yuborilmaydi, belgilansa
+`overrideFraud: true`. Choralar tarixiga `STOP_STREAM` / `RESUME_STREAM`, auditga `stream.stop` / `stream.resume`
+(`entityType: Stream`, `meta: { reason, code, affiliateId, targetName, before, after, overrideFraud?, ip }`).
 
-## 9. Bloklash va blokdan chiqarish — qo'shimcha maydonlar
+## 9. Bloklash va blokdan chiqarish
 
-Backend `POST /admin/users/{id}/block|unblock` tanasiz ishlaydi (qo'shimcha maydonlar e'tiborsiz qoladi). Taklif:
+`POST /admin/users/{id}/block` tanasi — `AdminUserBlockDto { reason? }` (≤ 500): boshqa maydon (`rule`) — 400 «property
+rule should not exist». Frontend buzilgan qoidani sabab boshiga yozadi: `{ "reason": "Aldovli reklama: …" }` (oynadagi
+sabab maydoni qoida nomi uzunligiga qisqaradi). Bloklashda sotuvchining hamma sahifasi `STOPPED` (`stop.source:
+SELLER_BLOCKED`); blokdan chiqarishda qayta ochiladi — admin yoki firibgarlik qarori bilan to'xtatilgani bundan mustasno.
 
-| Maydon | Endpoint | Izoh |
-|---|---|---|
-| `reason` (majburiy) | block, unblock | auditga `meta.reason`; kartadagi «Bloklangan · sana · sabab» banneri |
-| `rule` | block | buzilgan qoida (`FraudRule`) — auditga `meta.rule` |
-
-Backenddagi hozirgi ta'sir (o'zgarmaydi): bloklashda sotuvchining hamma sahifasi `STOPPED`; blokdan chiqarishda
-qayta ochiladi — firibgarlik qarori bilan to'xtatilgani (`fraudStoppedAt`) bundan mustasno. Tasdiq oynasidagi matn shunga
-mos: «Bloklashda to'xtagan sahifalar qayta ishlaydi; alohida to'xtatilgan sahifa to'xtaganicha qoladi». Taklif: admin
-to'xtatgan sahifa (§8) ham blokdan chiqarishda yopiqligicha qolsin.
+Taklif: `POST /admin/users/{id}/unblock` `{ reason }` — sabab auditga (`meta.reason`) va kartadagi blok tarixiga
+(hozir tana o'qilmaydi — frontend sababni so'raydi va yuboradi, server e'tiborsiz qoldiradi); `rule` — alohida maydon
+(`meta.rule`).
 
 ## 10. Ogohlantirish (1-qadam) — mavjud API bilan
 
@@ -220,28 +188,29 @@ darhol `POST /admin/fraud/incidents/{id}/decision { action: "WARN", reason }` yu
 bo'lsa — 409 (oynada xabar va «Firibgarlik markazida ochish» havolasi). Holat «Ogohlantirilgan» choralar tarixidagi
 oxirgi `WARN` dan chiqadi. Taklif: §2/§3 dagi `status` va `sanction` shu qoidani serverda qo'llasin.
 
-## 11. Server bermasa (404) — frontend nima qiladi
+## 11. Server yo'lni bilmasa (eski backend, 404 «Cannot GET») — frontend nima qiladi
 
 | Blok | Kelmasa |
 |---|---|
-| Ro'yxat (§2) | `/admin/users?role=AFFILIATE` (≤ 1000) + BE-46 + JShShIR arizalari + choralar tarixi brauzerda birlashtiriladi; ostida izoh «Ro'yxat hisoblar, statistika va choralardan yig'ildi…»; balans ustuni «—» (izoh bilan), sahifalar soni ko'rinmaydi, qidiruv sahifa kodini bilmaydi |
-| Karta (§3) | `/admin/users/{id}` + JShShIR arizasi (`available` — «Mavjud») + choralar; «Ushlab turilgan», oferta, to'lov kartasi — «server tomonidan hali berilmaydi» |
+| Ro'yxat (§2) | `/admin/users?role=AFFILIATE` (≤ 1000) + BE-46 + JShShIR arizalari + choralar tarixi brauzerda birlashtiriladi; balans ustuni «—» (izoh bilan) |
+| Karta (§3) | `/admin/users/{id}` + JShShIR arizasi + choralar; «Ushlab turilgan», oferta, to'lov kartasi — «server tomonidan hali berilmaydi» |
 | Balans yozuvlari (§4) | blok joyida, «Balans yozuvlari server tomonidan hali berilmaydi» |
-| Sahifalar (§7) | kartadagi blok va «Sahifalar» bo'limi joyida, «…server tomonidan hali berilmaydi»; bir sotuvchining natijasi — «Hisobot: sotuvchi»da |
+| Sahifalar (§7) | kartadagi blok va «Sahifalar» bo'limi joyida, «…server tomonidan hali berilmaydi» |
 | Kalitlar (§6) | blok joyida, «…server tomonidan hali berilmaydi» |
-| Ushlash, to'xtatish, kalitni bekor qilish | oynada «Server bu amalni hali qabul qilmaydi» (so'rov 404) |
+| Ushlash, kalitni bekor qilish | oynada «Server bu amalni hali qabul qilmaydi» (so'rov 404 «Cannot POST») |
 
 ## 12. Lidlar bloki — `sub1`
 
 Dizayn kartadagi lidlar jadvalida `sub1` ustunini ko'rsatadi; `GET /admin/leads` qatorida `sub1` yo'q. Taklif:
 `AdminLeadDto.sub1: string | null` (sahifa havolasidagi `sub1` belgisi). Kelmasa — «—».
 
-## 13. Audit yozuvlari (yangi)
+## 13. Audit yozuvlari
 
-| `action` | `entityType` / `entityId` | `meta` |
-|---|---|---|
-| `seller.fee.hold` | User / sotuvchi | `reason`, `rule`, `days` |
-| `seller.fee.release` | User / sotuvchi | `reason` |
-| `stream.pause`, `stream.resume` | User / sotuvchi | `reason`, `code` |
-| `seller.api-key.revoke` | User / sotuvchi | `reason`, `key` |
-| `user.block` (+ `rule`), `user.unblock` (+ `reason`) | User / sotuvchi | §9 |
+| `action` | `entityType` / `entityId` | `meta` | Holat |
+|---|---|---|---|
+| `stream.stop`, `stream.resume` | Stream / sahifa | `reason`, `code`, `affiliateId`, `targetName`, `before`, `after`, `overrideFraud?` | bor (BE-55) |
+| `user.block` | User / sotuvchi | `reason` | bor |
+| `user.unblock` | User / sotuvchi | — (taklif: `reason`) | bor |
+| `seller.fee.hold` | User / sotuvchi | `reason`, `rule`, `days` | taklif (§5) |
+| `seller.fee.release` | User / sotuvchi | `reason` | taklif (§5) |
+| `seller.api-key.revoke` | User / sotuvchi | `reason`, `key` | taklif (§6) |

@@ -40,6 +40,14 @@ export function guard(request: Request, cookies: Record<string, string>, roles: 
 
 export const invalid = (field: string, message: string) => fail(400, 'VALIDATION_ERROR', message, undefined, { details: [{ field, error: message }] });
 
+/** `ValidationPipe` xatosi (backend): `message` — massiv, `details` — har maydon. */
+export const rejected = (errors: ReadonlyArray<{ field: string; error: string }>) =>
+  fail(400, 'VALIDATION_ERROR', errors.map((item) => item.error), undefined, { details: errors.map((item) => ({ ...item })) });
+
+/** `forbidNonWhitelisted`: ruxsat etilmagan maydon — «property X should not exist». */
+export const extraFields = (keys: Iterable<string>, allowed: readonly string[]) =>
+  [...new Set(keys)].filter((key) => !allowed.includes(key)).map((field) => ({ field, error: `property ${field} should not exist` }));
+
 export function audit(actor: MockAccount, action: string, target: MockAccount, meta: Record<string, unknown> = {}) {
   const entry: MockAuditEntry = {
     id: `UA-${Date.now().toString(36)}-${db.userAudit.length.toString()}`, createdAt: new Date().toISOString(),
@@ -318,20 +326,25 @@ export const staffHandlers = [
     return ok(shortView(target));
   }),
 
-  // Backend: tanasiz (sabab yo'q), 201; o'zini — 409; admin/superadminni faqat superadmin. Taklif: `reason`, blok
-  // paytida sessiyalar ham bekor (backendda yo'q — blokdan chiqqach eski refresh qayta ishlaydi).
+  // Backend: bloklash tanasi `AdminUserBlockDto` — faqat `reason` (ixtiyoriy, ≤ 500; boshqa maydon — 400, tekshiruv
+  // birinchi); blokdan chiqarish tanani o'qimaydi (sabab auditga yozilmaydi). 201; o'zini — 409; admin/superadminni
+  // faqat superadmin. Blok paytida sessiyalar ham bekor (taklif — backendda yo'q).
   ...(['block', 'unblock'] as const).map((action) => http.post(`${API}/admin/users/:id/${action}`, async ({ request, cookies, params }) => {
     const { actor, denied } = guard(request, cookies);
     if (denied) return denied;
+    const blocking = action === 'block';
+    const body = blocking ? ((await request.json().catch(() => ({}))) as Record<string, unknown>) : {};
+    if (blocking) {
+      const errors = extraFields(Object.keys(body ?? {}), ['reason']);
+      if (body.reason !== undefined && body.reason !== null && typeof body.reason !== 'string') errors.push({ field: 'reason', error: 'reason must be a string' });
+      if (typeof body.reason === 'string' && body.reason.trim().length > 500) errors.push({ field: 'reason', error: 'reason 500 belgidan oshmasin' });
+      if (errors.length) return rejected(errors);
+    }
     const target = targetOf(params.id);
     if (!target) return fail(409, 'CONFLICT', 'Foydalanuvchi topilmadi');
-    const blocking = action === 'block';
     if (blocking && target.id === actor.id) return fail(409, 'CONFLICT', 'O‘zingizni bloklay olmaysiz');
     if (PRIVILEGED.includes(target.role) && actor.role !== 'SUPERADMIN') return fail(403, 'FORBIDDEN', 'Admin yoki superadmin hisobini faqat superadmin bloklaydi');
-    const body = (await request.json().catch(() => ({}))) as { reason?: unknown; rule?: unknown };
     const reason = typeof body.reason === 'string' && body.reason.trim() ? body.reason.trim() : null;
-    // Taklif (fe-35 §9): sotuvchini bloklashda buzilgan qoida — auditga.
-    const rule = blocking && typeof body.rule === 'string' && body.rule ? body.rule : null;
     target.isBlocked = blocking;
     bumpAuth(target);
     if (blocking) revokeMockSessions(target);
@@ -340,7 +353,7 @@ export const staffHandlers = [
     if (target.seller) target.seller.block = block;
     // Nazoratchining bloklash / blokdan chiqarish so'rovi admin amali bilan yopiladi (taklif §14).
     if (target.staff) target.staff.request = null;
-    audit(actor, blocking ? 'user.block' : 'user.unblock', target, { ...(reason ? { reason } : {}), ...(rule ? { rule } : {}) });
+    audit(actor, blocking ? 'user.block' : 'user.unblock', target, reason ? { reason } : {});
     // Taklif (FE-50 §7): blok masofadan ishlashni «Hozir» o'chiradi; blokdan chiqarilganda o'chiq qoladi.
     if (blocking && target.role === 'OPERATOR_LEAD' && mockRemoteWork(target.id).allowed) {
       revokeMockRemoteWork(target.id, { id: actor.id, name: actor.name, role: actor.role }, 'NOW', null, false);

@@ -23,7 +23,7 @@ const stats = (patch: Partial<SellerStats> = {}): SellerStats => ({
 
 const row = (patch: Partial<SellerRow> = {}): SellerRow => ({
   id: 'U-1', name: 'Jasur Toshmatov', phone: '+998901234567', status: 'ACTIVE', statusSince: null, streams: null, stoppedStreams: null,
-  offerVersion: null, selfEmployed: { status: 'VERIFIED', applicationId: '1', submittedAt: null }, stats: stats(), balance: null, createdAt: '2026-11-01T08:00:00Z',
+  offerVersion: null, selfEmployed: { status: 'VERIFIED', applicationId: '1', submittedAt: null }, stats: stats(), balance: null, quality: null, lastLoginAt: null, createdAt: '2026-11-01T08:00:00Z',
   ...patch,
 });
 
@@ -37,6 +37,11 @@ describe('telefon niqobi (mezon 5)', () => {
     expect(maskSellerPhone('+998973152286')).toBe('+998 97 *** 22 86');
     expect(maskSellerPhone('998973152286')).toBe('+998 97 *** 22 86');
     expect(maskSellerPhone('973152286')).toBe('+998 97 *** 22 86');
+  });
+
+  it('server niqobi (BE-55 `****2286`) — faqat oxirgi 4 raqam, dizayn shaklida', () => {
+    expect(maskSellerPhone('****2286')).toBe('+998 ** *** 22 86');
+    expect(maskSellerPhone('*******2455')).toBe('+998 ** *** 24 55');
   });
 
   it('boshqa shakl — faqat oxirgi 4 raqam; bo‘sh — «—»', () => {

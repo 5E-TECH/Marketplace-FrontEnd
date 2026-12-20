@@ -6,7 +6,7 @@ import { asRecord, readItems, readNumber, readText, type UnknownRecord } from '.
 import { createFraudIncident, decideFraudIncident, getFraudActions } from '../../adminFraud/api/fraudApi';
 import type { FraudAction, FraudRule } from '../../adminFraud/model/fraudTypes';
 import { getAffiliateMetrics } from '../../adminMetrics/api/metricsApi';
-import { MISSING, type Missing } from '../../adminMetrics/model/metricsTypes';
+import { MISSING, isMissing, type Missing } from '../../adminMetrics/model/metricsTypes';
 import { getSelfEmployed, getSellerDirectory } from '../../selfEmployedReview/api/selfEmployedApi';
 import type { SellerEntry } from '../../selfEmployedReview/model/selfEmployedTypes';
 import { getAccountsPage, getUserAccount } from '../../staff/api/staffApi';
@@ -25,9 +25,11 @@ import type {
   SelfEmployedState,
   SellerApiKey,
   SellerBalance,
+  SellerCounts,
   SellerIntegrations,
   SellerLedgerEntry,
   SellerProfile,
+  SellerQuality,
   SellerRow,
   SellerSanction,
   SellersPage,
@@ -35,30 +37,51 @@ import type {
   SellerStats,
   SellerStatus,
   SellerStream,
+  StreamCounts,
   StreamsPage,
   StreamsQuery,
-  StreamView,
+  StreamStopKind,
 } from '../model/sellerTypes';
 
 /**
- * Admin «Sotuvchilar» API (FE-35). Taklif (BE-55, docs/api-taklif/fe-35-admin-sotuvchilar.md): `GET /admin/sellers`,
- * `GET /admin/sellers/{id}`, `…/ledger`, `…/api-keys`, `GET /admin/streams`, sahifani to'xtatish/yoqish, ogohlantirish,
- * haqni ushlash, kalitni bekor qilish. Server ro'yxat va kartani bermasa (404) — mavjud endpointlardan yig'iladi:
- * `GET /admin/users?role=AFFILIATE`, `GET /admin/metrics?groupBy=AFFILIATE` (BE-46 — FE-22 hisoboti bilan bir manba),
- * `GET /admin/finance/self-employed` (FE-20), `GET /admin/fraud/actions` (FE-21). Balans, sahifalar va kalitlar —
- * faqat taklif: 404 da `MISSING` (ekranda «server hali bermaydi», soxta son yo'q).
+ * Admin «Sotuvchilar» API (FE-35) — backend BE-55: `GET /admin/sellers` (ro'yxat), `GET /admin/sellers/{id}` (karta),
+ * `GET /admin/streams` (sahifalar), `POST /admin/streams/{id}/stop|resume` (sabab bilan). Backend gateway DTO da yo'q
+ * parametrni (masalan `sort`, `selfEmployed`, `from` sahifalarda) 400 bilan rad etadi — shuning uchun so'rovga faqat
+ * DTO maydonlari ketadi; saralash va JShShIR filtri ro'yxat bir sahifaga sig'sa brauzerda qo'llanadi.
+ * Taklif (docs/api-taklif/fe-35-admin-sotuvchilar.md, hali backendda yo'q): `…/ledger`, `…/api-keys`, `…/fee-hold`.
+ * Eski backend yo'lni bilmasa (404 «Cannot GET …») ro'yxat va karta mavjud endpointlardan yig'iladi:
+ * `GET /admin/users?role=AFFILIATE`, `GET /admin/metrics?groupBy=AFFILIATE` (BE-46), `GET /admin/finance/self-employed`
+ * (FE-20), `GET /admin/fraud/actions` (FE-21).
  */
 
 const isNotFound = (error: unknown) => axios.isAxiosError(error) && error.response?.status === 404;
+
+/**
+ * Server bu yo'lni bilmaydi (eski backend): NestJS 404 «Cannot GET /api/v1/…». Backend bergan 404 («Sotuvchi topilmadi»,
+ * «Sahifa topilmadi») — boshqa holat, yig'ishga o'tilmaydi.
+ */
+export function isRouteMissing(error: unknown): boolean {
+  if (!isNotFound(error) || !axios.isAxiosError(error)) return false;
+  const message = asRecord(error.response?.data).message;
+  return typeof message === 'string' && /^Cannot (GET|POST|PATCH|PUT|DELETE)\b/.test(message);
+}
+
 const STATUSES: readonly SellerStatus[] = ['ACTIVE', 'WARNING', 'HOLD', 'BLOCKED'];
 const SE_STATES: readonly SelfEmployedState[] = ['NONE', 'PENDING', 'VERIFIED', 'REJECTED', 'REVOKED'];
+const QUALITIES: readonly SellerQuality[] = ['NOT_RATED', 'OK', 'LOW'];
 const date = (value: unknown) => (typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : null);
 const numOrNull = (record: UnknownRecord, key: string) => {
   const value = record[key];
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 };
+const objectOrNull = (value: unknown): UnknownRecord | null => (value && typeof value === 'object' && !Array.isArray(value) ? value as UnknownRecord : null);
 
-// ── Taklif javoblarini o'qish ──
+/** Bir so'rovda eng ko'pi (backend `limit` ≤ 100). Ro'yxat shunga sig'sa — saralash va JShShIR filtri brauzerda. */
+export const SELLERS_PAGE_MAX = 100;
+/** `GET /admin/sellers` davri — ko'pi bilan 92 kun (uzunrog'i 400 «Davr 92 kundan oshmasin»). */
+export const SELLERS_PERIOD_DAYS = 92;
+
+// ── Backend javoblarini o'qish ──
 
 function parseStats(value: unknown): SellerStats | null {
   if (value === null || value === undefined) return null;
@@ -77,29 +100,30 @@ function parseStats(value: unknown): SellerStats | null {
     saleRate: numOrNull(row, 'saleRate'),
     inTransit: numOrNull(row, 'inTransit'),
     inReview: numOrNull(row, 'inReview'),
+    // BE-55 ro'yxat qatorida daromad va EPC yo'q (null) — ekranda «Natija» BE-46 dan olinadi.
     income: readNumber(row, ['affiliateIncome', 'income']),
     epc: numOrNull(row, 'epc'),
   };
 }
 
+/** BE-55 balansi: `{hold, available, reserved, withdrawable}` (kartada — `AffiliateBalanceDto`); `null` — moliya javob bermadi. */
 function parseBalance(value: unknown): SellerBalance | null {
-  if (value === null || value === undefined) return null;
-  const row = asRecord(value);
-  return { available: numOrNull(row, 'available'), hold: numOrNull(row, 'hold'), at: date(row.at) };
+  const row = objectOrNull(value);
+  if (!row) return null;
+  return {
+    available: numOrNull(row, 'available'),
+    hold: numOrNull(row, 'hold'),
+    reserved: numOrNull(row, 'reserved'),
+    withdrawable: numOrNull(row, 'withdrawable'),
+    at: date(row.at),
+  };
 }
 
-function parseSelfEmployed(value: unknown) {
-  if (value === null || value === undefined) return null;
-  const row = asRecord(value);
-  const status = readText(row, 'status').toUpperCase() as SelfEmployedState;
-  return {
-    status: SE_STATES.includes(status) ? status : 'NONE',
-    applicationId: readText(row, 'applicationId') || null,
-    submittedAt: date(row.submittedAt),
-    pinflLast4: readText(row, 'pinflLast4') || null,
-    activity: readText(row, 'activity') || null,
-    checkedAt: date(row.checkedAt),
-  };
+/** JShShIR holati: backend `NOT_SUBMITTED` — «kiritilmagan» (`NONE`). */
+function seState(value: unknown): SelfEmployedState {
+  const status = (typeof value === 'string' ? value.toUpperCase() : '');
+  if (status === 'NOT_SUBMITTED') return 'NONE';
+  return SE_STATES.includes(status as SelfEmployedState) ? status as SelfEmployedState : 'NONE';
 }
 
 function parseStatus(value: unknown): SellerStatus {
@@ -107,49 +131,101 @@ function parseStatus(value: unknown): SellerStatus {
   return STATUSES.includes(status) ? status : 'ACTIVE';
 }
 
+/** `AdminSellerDto` (BE-55) → ro'yxat qatori. Telefon — faqat niqoblangan (`****2233`). */
 export function parseSellerRow(value: unknown): SellerRow {
   const row = asRecord(value);
   const id = readText(row, 'id');
   if (!id) throw new Error('Sotuvchi qatori kutilgan formatda emas');
+  const affiliate = asRecord(row.affiliate);
+  const offer = asRecord(row.offer);
+  const se = row.selfEmployedStatus;
+  const quality = readText(row, 'quality').toUpperCase() as SellerQuality;
   return {
     id,
     name: readText(row, 'name').trim(),
-    phone: readText(row, 'phone', 'phoneMasked'),
+    phone: readText(row, 'phoneMasked'),
     status: parseStatus(row.status),
     statusSince: date(row.statusSince),
-    streams: numOrNull(row, 'streams'),
-    stoppedStreams: numOrNull(row, 'stoppedStreams'),
-    offerVersion: readText(row, 'offerVersion') || null,
-    selfEmployed: parseSelfEmployed(row.selfEmployed),
+    streams: numOrNull(affiliate, 'streams'),
+    stoppedStreams: numOrNull(affiliate, 'stoppedStreams'),
+    offerVersion: readText(offer, 'version') || null,
+    selfEmployed: typeof se === 'string' && se ? { status: seState(se), applicationId: null, submittedAt: null } : null,
     stats: parseStats(row.stats),
     balance: parseBalance(row.balance),
+    quality: QUALITIES.includes(quality) ? quality : null,
+    lastLoginAt: date(row.lastLoginAt),
     createdAt: readText(row, 'createdAt'),
   };
 }
 
-function parseCounts(value: unknown, fallback: SellerRow[]): SellersPage['counts'] {
-  const row = asRecord(value);
-  if (!('ALL' in row)) return countSellers(fallback);
-  return { ALL: readNumber(row, ['ALL']), ACTIVE: readNumber(row, ['ACTIVE']), WARNING: readNumber(row, ['WARNING']), HOLD: readNumber(row, ['HOLD']), BLOCKED: readNumber(row, ['BLOCKED']) };
+/** `GET /admin/sellers` so'rovi — faqat `AdminSellersQueryDto` maydonlari (contractAssertions bilan tekshiriladi). */
+export interface SellersServerParams {
+  search?: string;
+  status?: SellerStatus;
+  productId?: string;
+  from?: string;
+  to?: string;
+  page?: number;
+  limit?: number;
 }
 
-async function getServerSellers(query: SellersQuery, signal?: AbortSignal): Promise<SellersPage> {
-  const params = { ...query, search: query.search?.trim() || undefined };
+interface ServerSellers {
+  items: SellerRow[];
+  total: number;
+}
+
+async function fetchSellers(params: SellersServerParams, signal?: AbortSignal): Promise<ServerSellers> {
   const { data } = await httpClient.get<unknown>('/admin/sellers', { params, signal });
   const value = unwrapApiData(data);
   const items = readItems(value, 'items');
   if (!items) throw new Error('Sotuvchilar ro‘yxati kutilgan formatda emas');
-  const record = asRecord(value);
   const rows = items.map(parseSellerRow);
-  const parts = asRecord(record.notVerified);
+  return { items: rows, total: readNumber(asRecord(value), ['total'], rows.length) };
+}
+
+const complete = (page: ServerSellers) => page.total <= page.items.length;
+
+/** Kesh: qidiruv, tab va saralash almashganda bir xil so'rov qayta yuborilmaydi (`useSellersCache`). */
+export type SellersCache = <T>(key: readonly string[], load: (signal?: AbortSignal) => Promise<T>) => Promise<T>;
+
+const loadVia = <T>(cache: SellersCache | undefined, key: readonly string[], load: (signal?: AbortSignal) => Promise<T>, signal?: AbortSignal) =>
+  (cache ? cache(key, load) : load(signal));
+
+/** Holat kartalari: ro'yxat 100 tadan katta bo'lsa — har holat bo'yicha `limit=1` so'rovining `total` i. */
+async function serverCounts(scope: SellersServerParams, all: number, signal?: AbortSignal): Promise<SellerCounts> {
+  const totals = await Promise.all(STATUSES.map((status) => fetchSellers({ ...scope, status, page: 1, limit: 1 }, signal).then((page) => page.total)));
+  return { ALL: all, ACTIVE: totals[0], WARNING: totals[1], HOLD: totals[2], BLOCKED: totals[3] };
+}
+
+/**
+ * BE-55 ro'yxati. (1) Davr va mahsulot bo'yicha hamma sotuvchi (holat va qidiruvsiz, 100 tagacha) — holat kartalari
+ * va JShShIR tarkibi; (2) qidiruv bo'lsa — server qidiruvi (ism, raqam, ID, 6 belgili sahifa kodi). Natija 100 tagacha
+ * bo'lsa holat, JShShIR filtri, saralash va sahifalash brauzerda (sonlar serverdagi bilan bir xil). Katta ro'yxatda —
+ * server sahifalashi, holat filtri serverda; saralash va JShShIR filtri qo'llanmaydi (`unapplied`, sahifada izoh).
+ */
+async function getServerSellersPage(query: SellersQuery, signal?: AbortSignal, cache?: SellersCache): Promise<SellersPage> {
+  const scope: SellersServerParams = { from: query.from, to: query.to, productId: query.productId || undefined };
+  const base = await loadVia(cache, ['server', query.from, query.to, query.productId ?? ''], (inner) => fetchSellers({ ...scope, page: 1, limit: SELLERS_PAGE_MAX }, inner), signal);
+  const baseComplete = complete(base);
+  const counts = baseComplete ? countSellers(base.items) : await serverCounts(scope, base.total, signal);
+  const notVerified = baseComplete ? notVerifiedParts(base.items) : null;
+  const search = query.search?.trim() || undefined;
+  const pool = search ? await fetchSellers({ ...scope, search, page: 1, limit: SELLERS_PAGE_MAX }, signal) : base;
+  if (complete(pool)) {
+    const filtered = sortSellers(pool.items.filter((row) => (!query.status || row.status === query.status) && matchesSelfEmployed(row, query.selfEmployed)), query.sort);
+    const start = (query.page - 1) * query.limit;
+    return { items: filtered.slice(start, start + query.limit), total: filtered.length, page: query.page, limit: query.limit, counts, notVerified, source: 'server', unapplied: [], dropped: [] };
+  }
+  const page = await fetchSellers({ ...scope, search, status: query.status, page: query.page, limit: Math.min(query.limit, SELLERS_PAGE_MAX) }, signal);
   return {
-    items: rows,
-    total: readNumber(record, ['total'], rows.length),
-    page: readNumber(record, ['page'], query.page),
-    limit: readNumber(record, ['limit'], query.limit),
-    counts: parseCounts(record.counts, rows),
-    notVerified: 'NONE' in parts ? { NONE: readNumber(parts, ['NONE']), PENDING: readNumber(parts, ['PENDING']), REJECTED: readNumber(parts, ['REJECTED']) } : null,
+    items: page.items,
+    total: page.total,
+    page: query.page,
+    limit: query.limit,
+    counts,
+    notVerified,
     source: 'server',
+    unapplied: ['sort', ...(query.selfEmployed ? ['selfEmployed' as const] : [])],
     dropped: [],
   };
 }
@@ -197,6 +273,8 @@ export function composeRow(user: UserAccount, stats: SellerStats | null, directo
     selfEmployed: selfEmployedOf(directory, user.id),
     stats,
     balance: null,
+    quality: null,
+    lastLoginAt: null,
     createdAt: user.createdAt,
   };
 }
@@ -216,9 +294,6 @@ export interface SellersScope {
   to: string;
   productId?: string;
 }
-
-/** Kesh: sahifa xom ma'lumotni bir daqiqa saqlaydi (`useSellersQuery`); testda — to'g'ridan-to'g'ri. */
-export type SellersBaseCache = (scope: SellersScope, load: (signal?: AbortSignal) => Promise<SellersBase>) => Promise<SellersBase>;
 
 const keepCancel = (error: unknown) => (axios.isCancel(error) ? Promise.reject(error) : null);
 
@@ -255,9 +330,9 @@ export async function loadSellersBase(scope: SellersScope, signal?: AbortSignal)
  * holatlari va choralar — brauzerda birlashtirilib filtrlanadi, saralanadi va sahifalanadi. Sonlar (lid, foiz) —
  * serverdan, qayta hisoblanmaydi. JShShIR yoki choralar olinmasa — ro'yxat baribir chiqadi (ustunda «—»).
  */
-export async function composeSellersPage(query: SellersQuery, signal?: AbortSignal, cache?: SellersBaseCache): Promise<SellersPage> {
+export async function composeSellersPage(query: SellersQuery, signal?: AbortSignal, cache?: SellersCache): Promise<SellersPage> {
   const scope: SellersScope = { from: query.from, to: query.to, productId: query.productId };
-  const base = cache ? await cache(scope, (inner) => loadSellersBase(scope, inner)) : await loadSellersBase(scope, signal);
+  const base = await loadVia(cache, ['base', query.from, query.to, query.productId ?? ''], (inner) => loadSellersBase(scope, inner), signal);
   const all = base.users
     .filter((user) => !base.productApplied || base.stats.has(user.id))
     .map((user) => composeRow(user, base.stats.get(user.id) ?? null, base.directory, base.actions));
@@ -274,25 +349,40 @@ export async function composeSellersPage(query: SellersQuery, signal?: AbortSign
     counts: countSellers(all),
     notVerified: base.directory ? notVerifiedParts(all) : null,
     source: 'composed',
+    unapplied: [],
     dropped: base.dropped,
   };
 }
 
-/** Sotuvchilar ro'yxati: taklif `GET /admin/sellers`; 404 — mavjud endpointlardan. */
-export async function getSellersPage(query: SellersQuery, signal?: AbortSignal, cache?: SellersBaseCache): Promise<SellersPage> {
+/** Sotuvchilar ro'yxati: BE-55 `GET /admin/sellers`; eski backend (yo'l yo'q) — mavjud endpointlardan. */
+export async function getSellersPage(query: SellersQuery, signal?: AbortSignal, cache?: SellersCache): Promise<SellersPage> {
   try {
-    return await getServerSellers(query, signal);
+    return await getServerSellersPage(query, signal, cache);
   } catch (error) {
-    if (!isNotFound(error)) throw error;
+    if (!isRouteMissing(error)) throw error;
     return composeSellersPage(query, signal, cache);
   }
 }
 
-/** Eksport: joriy filtrlar bo'yicha hamma qator (sahifama-sahifa, eng ko'pi 1000). */
-export async function getAllSellers(query: Omit<SellersQuery, 'page' | 'limit'>, signal?: AbortSignal, cache?: SellersBaseCache): Promise<SellerRow[]> {
+/**
+ * Eksport: joriy filtrlar bo'yicha hamma qator (100 talik sahifalar, eng ko'pi 1000). Holat va qidiruv — serverda;
+ * JShShIR filtri va saralash — to'liq ro'yxat ustida brauzerda.
+ */
+export async function getAllSellers(query: Omit<SellersQuery, 'page' | 'limit'>, signal?: AbortSignal, cache?: SellersCache): Promise<SellerRow[]> {
   const rows: SellerRow[] = [];
+  try {
+    const params: SellersServerParams = { from: query.from, to: query.to, productId: query.productId || undefined, search: query.search?.trim() || undefined, status: query.status };
+    for (let page = 1; page <= 10; page += 1) {
+      const result = await fetchSellers({ ...params, page, limit: SELLERS_PAGE_MAX }, signal);
+      rows.push(...result.items);
+      if (rows.length >= result.total || !result.items.length) break;
+    }
+    return sortSellers(rows.filter((row) => matchesSelfEmployed(row, query.selfEmployed)), query.sort);
+  } catch (error) {
+    if (!isRouteMissing(error)) throw error;
+  }
   for (let page = 1; page <= 10; page += 1) {
-    const result = await getSellersPage({ ...query, page, limit: 100 }, signal, cache);
+    const result = await composeSellersPage({ ...query, page, limit: SELLERS_PAGE_MAX }, signal, cache);
     rows.push(...result.items);
     if (rows.length >= result.total || !result.items.length) break;
   }
@@ -301,7 +391,7 @@ export async function getAllSellers(query: Omit<SellersQuery, 'page' | 'limit'>,
 
 // ── Sotuvchi kartasi ──
 
-/** Karta topilmadi (backend `/admin/users/{id}`: 409 «Foydalanuvchi topilmadi»; yoki sotuvchi emas). */
+/** Karta topilmadi: BE-55 404 «Sotuvchi topilmadi», noto'g'ri ID (400) yoki yig'ishda hisob yo'q / sotuvchi emas. */
 export class SellerNotFoundError extends Error {
   constructor() {
     super('Sotuvchi topilmadi');
@@ -309,35 +399,62 @@ export class SellerNotFoundError extends Error {
   }
 }
 
-function parseSanction(value: unknown): SellerSanction | null {
-  if (value === null || value === undefined) return null;
-  const row = asRecord(value);
+const SANCTION_ACTION = { WARNING: 'WARN', HOLD: 'HOLD_FEE' } as const;
+
+/**
+ * BE-55 `seller.sanction` — faqat tur va sana; sabab va kim — kartadagi choralar (`measures`) ichidagi shu turdagi
+ * oxirgi qarordan (bo'lmasa — `null`).
+ */
+function parseSanction(value: unknown, measures: readonly UnknownRecord[]): SellerSanction | null {
+  const row = objectOrNull(value);
+  if (!row) return null;
   const kind = readText(row, 'kind').toUpperCase();
   const since = date(row.since);
   if ((kind !== 'WARNING' && kind !== 'HOLD') || !since) return null;
-  return { kind, since, until: date(row.until), by: readText(row, 'by') || null, reason: readText(row, 'reason') || null };
+  const action = measures.find((item) => readText(item, 'action') === SANCTION_ACTION[kind]);
+  return { kind, since, until: null, by: action ? readText(action, 'actorName') || null : null, reason: action ? readText(action, 'reason') || null : null };
 }
 
-export function parseSellerProfile(value: unknown): SellerProfile {
-  const row = asRecord(unwrapApiData(value));
-  const id = readText(row, 'id');
-  if (!id) throw new Error('Sotuvchi kartasi kutilgan formatda emas');
-  const block = asRecord(row.block);
-  const offer = asRecord(row.offer);
-  const card = asRecord(row.payoutCard);
+/**
+ * `AdminSellerCardDto` (BE-55) → karta: `seller` (holat, blok, oferta), `balance` (sotuvchi kabinetidagi bilan bir xil),
+ * `streams` (100 tagacha), `selfEmployed` (JShShIR oxirgi 4 raqami, faoliyat), `unavailable` (javob bermagan manbalar).
+ * To'lov kartasi va raqam tasdiqlangan sana — backendda yo'q (`undefined` — «server tomonidan hali berilmaydi»).
+ */
+export function parseSellerCard(value: unknown): SellerProfile {
+  const card = asRecord(unwrapApiData(value));
+  const seller = objectOrNull(card.seller);
+  if (!seller) throw new Error('Sotuvchi kartasi kutilgan formatda emas');
+  const row = parseSellerRow(seller);
+  const measures = (readItems(card.measures, 'items') ?? []).map(asRecord);
+  const block = objectOrNull(seller.block);
+  const offer = objectOrNull(seller.offer);
+  const se = objectOrNull(card.selfEmployed);
+  const unavailable = Array.isArray(card.unavailable) ? card.unavailable.filter((item): item is string => typeof item === 'string') : [];
+  const streams = Array.isArray(card.streams) && !unavailable.includes('streams') ? card.streams.map(parseStream).filter((item) => item.id) : null;
+  const blockSource = block ? readText(block, 'source').toUpperCase() : '';
   return {
-    id,
-    name: readText(row, 'name').trim(),
-    phone: readText(row, 'phone', 'phoneMasked'),
-    status: parseStatus(row.status),
-    createdAt: readText(row, 'createdAt'),
-    sanction: parseSanction(row.sanction),
-    block: date(block.at) ? { at: String(block.at), by: readText(block, 'by') || null, reason: readText(block, 'reason') || null } : null,
-    selfEmployed: parseSelfEmployed(row.selfEmployed),
-    balance: parseBalance(row.balance) ?? { available: null, hold: null, at: null },
-    offer: 'offer' in row ? (readText(offer, 'version') ? { version: readText(offer, 'version'), acceptedAt: readText(offer, 'acceptedAt') } : null) : undefined,
-    payoutCard: 'payoutCard' in row ? (readText(card, 'mask') ? { mask: readText(card, 'mask'), system: readText(card, 'system') || null, addedAt: date(card.addedAt) } : null) : undefined,
-    phoneVerifiedAt: 'phoneVerifiedAt' in row ? date(row.phoneVerifiedAt) : undefined,
+    id: row.id,
+    name: row.name,
+    phone: row.phone,
+    status: row.status,
+    createdAt: row.createdAt,
+    sanction: row.status === 'BLOCKED' ? null : parseSanction(seller.sanction, measures),
+    block: row.status === 'BLOCKED' ? {
+      at: block ? date(block.at) : null,
+      by: block ? readText(block, 'by') || null : null,
+      reason: block ? readText(block, 'reason') || null : null,
+      source: blockSource === 'FRAUD' ? 'FRAUD' : 'ADMIN',
+    } : null,
+    selfEmployed: se
+      ? { status: seState(se.status), applicationId: null, submittedAt: date(se.submittedAt), pinflLast4: readText(se, 'pinflLast4') || null, activity: readText(se, 'activity') || null, checkedAt: date(se.checkedAt) }
+      : row.selfEmployed ? { ...row.selfEmployed, pinflLast4: null, activity: null, checkedAt: null } : null,
+    balance: parseBalance(card.balance) ?? row.balance ?? { available: null, hold: null, at: null },
+    offer: offer && readText(offer, 'version') ? { version: readText(offer, 'version'), acceptedAt: readText(offer, 'acceptedAt'), current: offer.current === true } : null,
+    payoutCard: undefined,
+    phoneVerifiedAt: undefined,
+    streams,
+    streamsTotal: streams ? readNumber(card, ['streamsTotal'], streams.length) : null,
+    unavailable,
     source: 'server',
   };
 }
@@ -381,19 +498,23 @@ async function composeSellerProfile(id: string, signal?: AbortSignal): Promise<S
       }
       : null,
     balance: { available: detail ? detail.available : null, hold: null, at: detail ? new Date().toISOString() : null },
+    streams: null,
+    streamsTotal: null,
+    unavailable: [],
     source: 'composed',
   };
 }
 
+/** Karta davrsiz so'raladi (server sukuti — 30 kun): «Natija» va «Lidlar» davri BE-46 va `/admin/leads` dan olinadi. */
 export async function getSellerProfile(id: string, signal?: AbortSignal): Promise<SellerProfile> {
   try {
     const { data } = await httpClient.get<unknown>(`/admin/sellers/${encodeURIComponent(id)}`, { signal });
-    return parseSellerProfile(data);
+    return parseSellerCard(data);
   } catch (error) {
-    if (!isNotFound(error)) throw error;
-    // Taklif: sotuvchi yo'q — 404 `SELLER_NOT_FOUND`; boshqa 404 — endpoint hali yo'q, karta yig'iladi.
-    if (axios.isAxiosError(error) && asRecord(error.response?.data).errorCode === 'SELLER_NOT_FOUND') throw new SellerNotFoundError();
-    return composeSellerProfile(id, signal);
+    if (isRouteMissing(error)) return composeSellerProfile(id, signal);
+    // 404 «Sotuvchi topilmadi»; 400 «id musbat son bo‘lishi kerak» — havoladagi ID noto'g'ri.
+    if (axios.isAxiosError(error) && [400, 404].includes(error.response?.status ?? 0)) throw new SellerNotFoundError();
+    throw error;
   }
 }
 
@@ -425,11 +546,19 @@ export async function getSellerLedger(id: string, limit: number, signal?: AbortS
 
 // ── Sahifalar (oqimlar) ──
 
-function parseStream(value: unknown): SellerStream {
+/** `stop.source` (BE-55): ADMIN, FRAUD yoki SELLER_BLOCKED (sotuvchi bloklangani). */
+function stopKind(value: string): StreamStopKind {
+  if (value === 'FRAUD') return 'FRAUD';
+  if (value === 'SELLER_BLOCKED' || value === 'BLOCK') return 'BLOCK';
+  return 'ADMIN';
+}
+
+/** `AdminStreamDto` (BE-55) → sahifa. Ustama, qoldiq, integratsiyalar va sotuvlar backendda yo'q — `null`. */
+export function parseStream(value: unknown): SellerStream {
   const row = asRecord(value);
-  const stop = asRecord(row.stop);
-  const integrations = asRecord(row.integrations);
-  const kind = readText(stop, 'kind').toUpperCase();
+  const stop = objectOrNull(row.stop);
+  const integrations = objectOrNull(row.integrations);
+  const status = readText(row, 'status').toUpperCase() === 'STOPPED' ? 'STOPPED' : 'ACTIVE';
   return {
     id: readText(row, 'id'),
     code: readText(row, 'code'),
@@ -439,55 +568,90 @@ function parseStream(value: unknown): SellerStream {
     productId: readText(row, 'productId'),
     productName: readText(row, 'productName'),
     salePrice: readNumber(row, ['salePrice']),
-    markup: readNumber(row, ['markup']),
-    status: readText(row, 'status').toUpperCase() === 'STOPPED' ? 'STOPPED' : 'ACTIVE',
-    stop: date(stop.at) ? { at: String(stop.at), by: readText(stop, 'by') || null, reason: readText(stop, 'reason') || null, kind: kind === 'BLOCK' || kind === 'FRAUD' ? kind : 'ADMIN' } : null,
-    outOfStock: row.outOfStock === true,
-    integrations: { postback: integrations.postback === true, metaPixel: integrations.metaPixel === true, capi: integrations.capi === true, tiktokPixel: integrations.tiktokPixel === true },
+    markup: numOrNull(row, 'markup'),
+    status,
+    stop: status === 'STOPPED' && stop
+      ? { at: date(stop.at), by: readText(stop, 'byName') || null, reason: readText(stop, 'reason') || null, kind: stopKind(readText(stop, 'source', 'kind').toUpperCase()) }
+      : null,
+    outOfStock: typeof row.outOfStock === 'boolean' ? row.outOfStock : null,
+    integrations: integrations
+      ? { postback: integrations.postback === true, metaPixel: integrations.metaPixel === true, capi: integrations.capi === true, tiktokPixel: integrations.tiktokPixel === true }
+      : null,
     clicks: readNumber(row, ['clicks']),
     leads: readNumber(row, ['leads']),
-    sales: readNumber(row, ['sales']),
+    sales: numOrNull(row, 'sales'),
     createdAt: readText(row, 'createdAt'),
   };
 }
 
-const STREAM_VIEWS: readonly StreamView[] = ['ACTIVE', 'STOPPED', 'NO_STOCK'];
+/** Sahifa kodi formati (backend `STREAM_CODE_PATTERN`): aniq 6 belgi — `code` filtri faqat shunda yuboriladi. */
+export const STREAM_CODE = /^[A-Za-z0-9]{6}$/;
 
-/** Hamma sahifa yoki bitta sotuvchiniki — taklif `GET /admin/streams`; 404 — `MISSING`. */
+/** `GET /admin/streams` so'rovi — faqat `AdminStreamsQueryDto` maydonlari (davr, qidiruv yo'q — 400). */
+export type StreamsServerParams = Partial<Pick<StreamsQuery, 'affiliateId' | 'status' | 'productId' | 'code'>> & { page?: number; limit?: number };
+
+function streamParams(query: StreamsQuery): StreamsServerParams {
+  return {
+    affiliateId: query.affiliateId || undefined,
+    productId: query.productId || undefined,
+    status: query.status,
+    code: query.code && STREAM_CODE.test(query.code) ? query.code : undefined,
+    page: query.page,
+    limit: Math.min(query.limit, 100),
+  };
+}
+
+/** Hamma sahifa yoki bitta sotuvchiniki — BE-55 `GET /admin/streams` (yangisi oldin); eski backend — `MISSING`. */
 export async function getStreams(query: StreamsQuery, signal?: AbortSignal): Promise<StreamsPage | Missing> {
   try {
-    const params = { ...query, search: query.search?.trim() || undefined };
-    const { data } = await httpClient.get<unknown>('/admin/streams', { params, signal });
+    const { data } = await httpClient.get<unknown>('/admin/streams', { params: streamParams(query), signal });
     const value = unwrapApiData(data);
     const items = readItems(value, 'items');
     if (!items) throw new Error('Sahifalar ro‘yxati kutilgan formatda emas');
     const record = asRecord(value);
-    const counts = asRecord(record.counts);
     const streams = items.map(parseStream).filter((item) => item.id);
     return {
       items: streams,
       total: readNumber(record, ['total'], streams.length),
       page: readNumber(record, ['page'], query.page),
       limit: readNumber(record, ['limit'], query.limit),
-      counts: {
-        ALL: readNumber(counts, ['ALL'], streams.length),
-        ...Object.fromEntries(STREAM_VIEWS.map((view) => [view, readNumber(counts, [view])])) as Record<StreamView, number>,
-      },
     };
   } catch (error) {
-    if (isNotFound(error)) return MISSING;
+    if (isRouteMissing(error)) return MISSING;
     throw error;
   }
 }
 
-/** Sahifani to'xtatish — sabab majburiy (bo'sh sabab yuborilmaydi; server ham 400 qaytaradi). */
-export async function pauseStream({ id, reason }: { id: string; reason: string }): Promise<SellerStream> {
-  const { data } = await httpClient.post<unknown>(`/admin/streams/${encodeURIComponent(id)}/pause`, { reason: reason.trim() }, { timeout: REQUEST_TIMEOUT.action });
+/** Holat kartalari («Hammasi», «Faol», «To‘xtatilgan»): backend sanoq bermaydi — har biri `limit=1` so'rovining `total` i. */
+export async function getStreamCounts(scope: Pick<StreamsQuery, 'affiliateId' | 'productId' | 'code'>, signal?: AbortSignal): Promise<StreamCounts | Missing> {
+  const pages = await Promise.all(([undefined, 'ACTIVE', 'STOPPED'] as const).map((status) => getStreams({ ...scope, status, page: 1, limit: 1 }, signal)));
+  if (pages.some((page) => isMissing(page))) return MISSING;
+  const [all, active, stopped] = pages as StreamsPage[];
+  return { ALL: all.total, ACTIVE: active.total, STOPPED: stopped.total };
+}
+
+/** `POST /admin/streams/{id}/stop` va `…/resume` tanalari (contractAssertions — `AdminStream*BodyDto` bilan solishtiriladi). */
+export interface StreamStopBody {
+  reason: string;
+}
+export interface StreamResumeBody extends StreamStopBody {
+  overrideFraud?: boolean;
+}
+
+/** Sahifani to'xtatish (`POST …/stop`): sabab majburiy, 1–500 belgi (bo'sh sabab yuborilmaydi; server ham 400). */
+export async function stopStream({ id, reason }: { id: string; reason: string }): Promise<SellerStream> {
+  const body: StreamStopBody = { reason: reason.trim() };
+  const { data } = await httpClient.post<unknown>(`/admin/streams/${encodeURIComponent(id)}/stop`, body, { timeout: REQUEST_TIMEOUT.action });
   return parseStream(unwrapApiData(data));
 }
 
-export async function resumeStream({ id, reason }: { id: string; reason: string }): Promise<SellerStream> {
-  const { data } = await httpClient.post<unknown>(`/admin/streams/${encodeURIComponent(id)}/resume`, { reason: reason.trim() }, { timeout: REQUEST_TIMEOUT.action });
+/**
+ * Qayta ochish: sabab majburiy. Firibgarlik qarori bilan to'xtatilgan sahifa — faqat `overrideFraud: true` bilan
+ * (aks holda 409 `STREAM_FRAUD_STOPPED`); sotuvchi bloklangan — 409 `AFFILIATE_BLOCKED`; to'xtatilmagan — 409 `STREAM_NOT_STOPPED`.
+ */
+export async function resumeStream({ id, reason, overrideFraud = false }: { id: string; reason: string; overrideFraud?: boolean }): Promise<SellerStream> {
+  const body: StreamResumeBody = overrideFraud ? { reason: reason.trim(), overrideFraud: true } : { reason: reason.trim() };
+  const { data } = await httpClient.post<unknown>(`/admin/streams/${encodeURIComponent(id)}/resume`, body, { timeout: REQUEST_TIMEOUT.action });
   return parseStream(unwrapApiData(data));
 }
 
@@ -513,7 +677,7 @@ export async function releaseSellerFee({ id, reason }: { id: string; reason: str
   await httpClient.post(`/admin/sellers/${encodeURIComponent(id)}/fee-hold/release`, { reason: reason.trim() }, { timeout: REQUEST_TIMEOUT.action });
 }
 
-/** Blokdan chiqarish (backend: tanasiz; `reason` — taklif, FE-15 bloklashdagidek). */
+/** Blokdan chiqarish (backend tanani o'qimaydi — sabab auditga yozilmaydi; `reason` — taklif, bloklashdagidek). */
 export async function unblockSeller({ id, reason }: { id: string; reason: string }): Promise<void> {
   await httpClient.post(`/admin/users/${encodeURIComponent(id)}/unblock`, { reason: reason.trim() }, { timeout: REQUEST_TIMEOUT.action });
 }
