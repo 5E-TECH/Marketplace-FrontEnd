@@ -30,12 +30,12 @@ interface OperatorsReportProps {
 const idle = (key: string): MetricsRow => ({
   key, clicks: null, leads: null, invalid: null, duplicates: null, validLeads: null, noContact: null, attempts: null,
   confirmed: 0, delivered: 0, refused: 0, validLeadRate: null, approveRate: null, saleRate: null, lostLeadRate: null,
-  firstCallMedianMinutes: null, averageCheck: null, affiliateIncome: null, epc: null,
+  firstCallMedianMinutes: null, averageCheck: null, affiliateIncome: null, epc: null, worked: null,
 });
 
 /**
  * Operatorlar hisoboti (admin-hisobot-operatorlar): BE-46 `groupBy=OPERATOR` (BE-28 operator qoidalari) — urinish,
- * tasdiq (tasdiqlagan / ishlagan yaroqli — maxraj taklif `worked`), sotilish, «Mijoz olmadi», birinchi qo'ng'iroq.
+ * tasdiq (tasdiqlagan / ishlagan yaroqli — maxraj BE-55 `worked`), sotilish, «Mijoz olmadi», birinchi qo'ng'iroq.
  * Nazoratchi ham shu ko'rinishda ko'radi (ega qarori: nazoratchi-hisobot chizilmagan) — eksportsiz, hodisa belgisisiz.
  */
 export function OperatorsReport({ period, today, admin, toolbar }: OperatorsReportProps) {

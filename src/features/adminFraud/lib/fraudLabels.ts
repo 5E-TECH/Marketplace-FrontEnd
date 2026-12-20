@@ -26,6 +26,8 @@ export const ACTION_META: Record<FraudActionKind, Meta> = {
   RELEASE_FEE: { tone: 'success', icon: LockOpen },
   BLOCK_AFFILIATE: { tone: 'danger', icon: Ban },
   STOP_STREAM: { tone: 'danger', icon: CirclePause },
+  RESUME_STREAM: { tone: 'success', icon: CircleCheck },
+  REMOVE_CREATIVE: { tone: 'danger', icon: Ban },
   WARN: { tone: 'warning', icon: TriangleAlert },
   REVOKE_BONUS: { tone: 'warning', icon: CircleMinus },
   DISMISS: { tone: 'neutral', icon: CircleMinus },

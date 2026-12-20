@@ -17,8 +17,6 @@ export type MetricsGroupBy = Schemas['PlatformMetricsDto']['groupBy'];
 export type MetricsRow = Schemas['PlatformLeadMetricsRowDto'] & {
   /** Sotuvchi, operator yoki offer nomi («Kamola N.», «Simsiz quloqchinlar»). */
   name?: string | null;
-  /** Operator kesimida: shu davrda ishlagan yaroqli lidlar — tasdiq foizi maxraji («94 / 216»). */
-  worked?: number | null;
   /** Yo‘lda: tasdiqlangan, hali yakunlanmagan buyurtmalar. */
   inTransit?: number | null;
   /** O‘rtacha chek asosi: yetkazilgan buyurtmalar tovar summasi (yetkazishsiz). */
