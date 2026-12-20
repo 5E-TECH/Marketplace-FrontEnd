@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { getApiErrorStatus } from '../../../shared/api/apiError';
 import { useLiveQuery } from '../../../shared/api/liveQuery';
 import type { LeadCard, LeadPrice, LeadResultAccepted, LeadResultInput, WhereDeliver } from '../model/operatorTypes';
+import { currentClientDevice } from '../../../shared/lib/clientDevice';
 import {
   addLeadItem,
   confirmLeadAddress,
@@ -91,7 +92,8 @@ export function useOperatorStateQuery() {
     queryKey: operatorKeys.state,
     queryFn: ({ signal }) => getOperatorState(signal),
     retry: 1,
-    refetchInterval: 30_000,
+    // FE-50: telefon yoki planshetda — 10 s (admin ruxsat bersa ish joyi ochiladi, o'chirsa tez yopiladi; SSE yo'q).
+    refetchInterval: () => (currentClientDevice() !== 'DESKTOP' ? 10_000 : 30_000),
   });
 }
 

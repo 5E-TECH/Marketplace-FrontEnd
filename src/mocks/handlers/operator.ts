@@ -26,13 +26,14 @@ import type {
   OperatorStateInfo,
   WhereDeliver,
 } from '../../features/operator/model/operatorTypes';
-import { addDays } from '../../shared/lib/tashkentTime';
+import { addDays, tashkentDate } from '../../shared/lib/tashkentTime';
 import { db, MOCK_PRODUCTS } from '../db';
 import { mockPricingParams, TARIFF } from '../fixtures/adminProducts';
 import { layerOf } from '../policyLayers';
 import { REGION_TREE } from '../fixtures/regions';
 import { createOrderFromLead, MOCK_OPERATORS, mockOperatorLoad, mockOperatorOverride, type MockOrderExtraItem } from '../orderStore';
-import { checkMockCallResult, getMockCall, hangupMockCall, mockAttemptCall, mockCallEnabled, mockOperatorPhone, mockTelephony, resetMockTelephony, startMockCall } from '../telephony';
+import { checkMockCallResult, getMockCall, hangupMockCall, mockAttemptCall, mockCallEnabled, mockLiveCall, mockOperatorPhone, mockTelephony, resetMockTelephony, startMockCall } from '../telephony';
+import { closeMockRemotePending, mockRemoteSeen, mockRemoteWork, remoteDeviceOf, remoteWorkAbsent, remoteWorkDto, resetMockRemoteWork, touchMockRemote } from '../remoteWork';
 import { deliveryView, elchiTariffFor } from '../pricingCalculator';
 import { API, fail, ok, seeded } from '../utils';
 import { currentMockUser } from './auth';
@@ -265,6 +266,8 @@ interface Seed {
   quantity?: number;
   /** Ketma-ket rad etgan mijoz (TZ 7): `blacklistRejections`. */
   blacklist?: number;
+  /** Mijoz raqamining oxirgi 4 raqami (dizayndagi Aziza — 4567); bo'lmasa lid ID sidan barqaror. */
+  last4?: string;
 }
 
 function makeLead(seed: Seed): LeadCard {
@@ -283,7 +286,8 @@ function makeLead(seed: Seed): LeadCard {
     status: seed.status ?? (attempts.length ? 'CALLBACK' : 'NEW'),
     source: seed.source ?? 'LANDING',
     customerName: seed.name,
-    phoneMasked: `+998 ** *** ${seeded(seed.id, 10, 99)} ${seeded(`${seed.id}:2`, 10, 99)}`,
+    // Backend `maskPhone` (lead-card.service): faqat oxirgi 4 raqam — `****4567`.
+    phoneMasked: `****${seed.last4 ?? String(seeded(seed.id, 1000, 9999))}`,
     product: { id: offer.id, name: offer.name, salePrice: offer.salePrice },
     quantity,
     address: address && { ...address, whereDeliver: 'CENTER', confirmedAt: null, editedByOperator: false },
@@ -400,7 +404,7 @@ function createStore(): OperatorStore {
   const noAnswer = (minutesAgo: number, operatorName = OPERATOR): LeadCard['attempts'][number] => ({ at: ago(minutesAgo), operatorName, outcome: 'NO_ANSWER', comment: null });
   const seeds: Seed[] = [
     {
-      id: 'L-1284', name: 'Aziza', product: 0, address: 0, status: 'BOOKED', createdMinutesAgo: 6, bookedUntil: ahead(8),
+      id: 'L-1284', name: 'Aziza', product: 0, address: 0, status: 'BOOKED', createdMinutesAgo: 6, bookedUntil: ahead(8), last4: '4567',
       previousLeads: [{ id: 'L-0736', createdAt: ago(13 * 24 * 60), productName: MOCK_PRODUCTS[2].name, status: 'REJECTED', orderId: null, orderStatus: null, rejectReason: 'TOO_EXPENSIVE' }],
     },
     {
@@ -446,6 +450,7 @@ const current = () => (store ??= createStore());
 export function resetMockOperator(): void {
   store = null;
   resetMockTelephony();
+  resetMockRemoteWork();
 }
 
 // ── FE-26: admin/nazoratchi lidlar va buyurtmalar shu store'dan o'qiydi ──
@@ -589,10 +594,19 @@ export function bookMockLead(id: string): void {
   current().declined.delete(id);
 }
 
-const guard = (request: Request, cookies: Record<string, string>, roles: readonly string[] = ['OPERATOR_LEAD']) => {
+/**
+ * Taklif (FE-50 §3): telefon yoki planshetdan (`X-Client-Device`) ruxsatsiz so'rov — 403 `REMOTE_WORK_REQUIRED`.
+ * `free` — «Ish joyi faqat kompyuterda» sahifasi o'qiydiganlari (holat, bronlar, navbat soni, «Bugun»).
+ */
+const guard = (request: Request, cookies: Record<string, string>, roles: readonly string[] = ['OPERATOR_LEAD'], remote: 'gated' | 'free' = 'gated') => {
   const user = currentMockUser(request, cookies);
   if (!user) return { denied: fail(401, 'UNAUTHENTICATED', 'Sessiya tugagan'), user: null };
   if (!roles.includes(user.role)) return { denied: fail(403, 'FORBIDDEN', 'Bu bo‘lim operator uchun'), user };
+  const device = user.role === 'OPERATOR_LEAD' && !remoteWorkAbsent(cookies) ? remoteDeviceOf(request) : null;
+  if (device) {
+    if (mockRemoteWork(user.id).allowed) touchMockRemote(user.id, device);
+    else if (remote === 'gated') return { denied: fail(403, 'REMOTE_WORK_REQUIRED', 'Ish joyi telefon va planshetda faqat admin ruxsati bilan ochiladi'), user };
+  }
   return { denied: null, user };
 };
 
@@ -608,9 +622,79 @@ const activeBookings = () => mine().filter((lead) => lead.status === 'BOOKED').l
 const isOpen = (lead: LeadCard) => lead.status === 'NEW' || lead.status === 'CALLBACK';
 const isDue = (lead: LeadCard, now: number) => lead.status === 'CALLBACK' && (!lead.nextAttemptAt || Date.parse(lead.nextAttemptAt) <= now);
 
-/** `callEnabled` — shu operator uchun (backend `enabledFor(operatorId)`): provayder ulangan va telefon biriktirilgan. */
-function stateDto(operatorId: string): OperatorStateInfo {
-  return { state: db.operator.state, activeBookings: activeBookings(), maxBookings: db.operator.maxBookings, since: current().stateSince, callEnabled: mockCallEnabled(operatorId) };
+/**
+ * `callEnabled` — shu operator uchun (backend `enabledFor(operatorId)`): provayder ulangan va telefon biriktirilgan.
+ * Taklif (FE-50 §1): `remoteWork` — masofadan ishlash ruxsati (`mockRemoteWork=absent` — hozirgi backend, maydon yo'q).
+ */
+function stateDto(operatorId: string, cookies: Record<string, string>): OperatorStateInfo {
+  const dto: OperatorStateInfo = { state: db.operator.state, activeBookings: activeBookings(), maxBookings: db.operator.maxBookings, since: current().stateSince, callEnabled: mockCallEnabled(operatorId) };
+  return remoteWorkAbsent(cookies) ? dto : { ...dto, remoteWork: remoteWorkDto(operatorId, mockOperatorPhone(operatorId)) };
+}
+
+const OWN_OPERATOR = 'U-0003';
+const ownRemoteBusy = (operatorId: string) => operatorId === OWN_OPERATOR && (activeBookings() > 0 || mockLiveCall(operatorId) !== null);
+
+/** Taklif (FE-50 §5) audit: «Tizim» telefondagi ish joyini yopdi. */
+function remoteCloseAudit(operatorId: string, meta: Record<string, unknown>) {
+  db.userAudit.unshift({
+    id: `UA-${Date.now().toString(36)}-${db.userAudit.length.toString()}`, createdAt: new Date().toISOString(),
+    actorId: 'system', actorName: 'Tizim', action: 'user.remote_work.close', entityType: 'User', entityId: operatorId, meta,
+  });
+}
+
+/**
+ * «Suhbatdan keyin» (taklif §4): bron qolmagan va qo'ng'iroq tugagan bo'lsa telefondagi ish joyi yopiladi, holat —
+ * «Oflayn» (telefondan navbat olinmaydi; kompyuterda qayta «Onlayn» bo'lish mumkin).
+ */
+export function settleMockRemote(operatorId: string, leadId: string | null = null): void {
+  if (!mockRemoteWork(operatorId).pending || ownRemoteBusy(operatorId)) return;
+  if (!closeMockRemotePending(operatorId)) return;
+  remoteCloseAudit(operatorId, { mode: 'AFTER_CALL', leadId });
+  offlineIfOnRemote(operatorId);
+}
+
+/** Telefondagi ish joyi yopildi: operator hozir telefon yoki planshetda bo'lsa — «Oflayn» (navbatdan lid kelmaydi). */
+export function offlineIfOnRemote(operatorId: string): void {
+  if (operatorId === OWN_OPERATOR && mockRemoteSeen(operatorId) && db.operator.state !== 'OFFLINE') setMockOwnOperatorState('OFFLINE');
+}
+
+/** «Suhbatdan keyin» kutiladimi: operatorda bron yoki tugamagan qo'ng'iroq bor. */
+export const mockRemoteWaits = (operatorId: string) => ownRemoteBusy(operatorId);
+
+/**
+ * «Hozir» (taklif §4): qo'ng'iroq provayderda uziladi, bronlar natijasiz navbat boshiga qaytadi, holat — «Oflayn».
+ * Urinish yozilmaydi (natija yo'q).
+ */
+export function closeMockRemoteNow(operatorId: string): void {
+  if (operatorId !== OWN_OPERATOR) return;
+  const live = mockLiveCall(operatorId);
+  if (live) hangupMockCall(operatorId, live.id);
+  const leadId = mine().find((lead) => lead.status === 'BOOKED')?.id ?? null;
+  setMockOwnOperatorState('OFFLINE', 'Masofadan ishlash «Hozir» o‘chirildi — suhbat uzildi, lid navbat boshiga qaytdi');
+  remoteCloseAudit(operatorId, { mode: 'NOW', leadId });
+}
+
+/** Admin kartasidagi «Hozir» (taklif §1 `activity`): oxirgi 2 daqiqada telefon yoki planshetdan so'rov bo'lgan bo'lsa. */
+export function mockRemoteActivity(operatorId: string) {
+  const seen = mockRemoteSeen(operatorId);
+  if (!seen) return null;
+  const own = operatorId === OWN_OPERATOR;
+  const booked = own ? mine().filter((lead) => lead.status === 'BOOKED').sort((a, b) => (a.bookedUntil ?? '').localeCompare(b.bookedUntil ?? '')) : [];
+  const call = own ? mockLiveCall(operatorId) : null;
+  const lead = (call && current().leads.get(call.leadId)) || booked[0];
+  const today = tashkentDate();
+  return {
+    device: seen.device,
+    seenAt: seen.at,
+    state: mockOperatorState(operatorId),
+    bookings: booked.length,
+    maxBookings: db.operator.maxBookings,
+    lead: lead ? { id: lead.id, customerName: lead.customerName, bookedUntil: lead.bookedUntil } : null,
+    call: call ? { requestedAt: call.requestedAt, answeredAt: call.answeredAt } : null,
+    callbacksToday: own
+      ? mine().filter((item) => item.status === 'CALLBACK' && item.nextAttemptAt && tashkentDate(Date.parse(item.nextAttemptAt)) === today).map((item) => item.nextAttemptAt ?? '').sort()
+      : [],
+  };
 }
 
 function withStatus(lead: LeadCard, toStatus: LeadStatus, actor: string, note: string | null = null): LeadCard {
@@ -637,6 +721,8 @@ function sweep(): void {
       current().owned.delete(lead.id);
     }
   }
+  // «Suhbatdan keyin»: bron muddati tugadi yoki qo'ng'iroq tugadi — telefondagi ish joyi yopiladi.
+  settleMockRemote(OWN_OPERATOR);
 }
 
 /**
@@ -776,10 +862,10 @@ function upsellOf(lead: LeadCard): LeadUpsell {
 export const operatorHandlers = [
   // Taklif (BE-13): sahifa yangilanganda holat «Oflayn» dan boshlanmasin.
   http.get(`${API}/operator/state`, ({ request, cookies }) => {
-    const { denied, user } = guard(request, cookies);
+    const { denied, user } = guard(request, cookies, undefined, 'free');
     if (denied) return denied;
     sweep();
-    return ok(stateDto(user?.id ?? ''));
+    return ok(stateDto(user?.id ?? '', cookies));
   }),
 
   http.put(`${API}/operator/state`, async ({ request, cookies }) => {
@@ -794,13 +880,14 @@ export const operatorHandlers = [
     // Tanaffus va oflayn — bronlar navbatga qaytadi; rejalashtirilganlar operatorda qoladi (operator-karkas 3).
     if (body.state !== 'ONLINE') {
       for (const lead of mine().filter((item) => item.status === 'BOOKED')) release(lead, 'Operator tanaffusga chiqdi — navbatga qaytdi');
+      settleMockRemote(user?.id ?? '');
     }
-    return ok(stateDto(user?.id ?? ''));
+    return ok(stateDto(user?.id ?? '', cookies));
   }),
 
   // Operator ham o'qiydi: «Navbatda: 14 ta lid — 6 qayta qo'ng'iroq, 8 yangi» (operator-bosh).
   http.get(`${API}/operator/queue-summary`, ({ request, cookies }) => {
-    const { denied } = guard(request, cookies, ['OPERATOR_LEAD', 'SUPERVISOR', 'ADMIN', 'SUPERADMIN']);
+    const { denied } = guard(request, cookies, ['OPERATOR_LEAD', 'SUPERVISOR', 'ADMIN', 'SUPERADMIN'], 'free');
     if (denied) return denied;
     sweep();
     const now = Date.now();
@@ -815,7 +902,7 @@ export const operatorHandlers = [
   }),
 
   http.get(`${API}/operator/leads`, ({ request, cookies }) => {
-    const { denied } = guard(request, cookies);
+    const { denied } = guard(request, cookies, undefined, 'free');
     if (denied) return denied;
     sweep();
     return ok(mine().filter((lead) => lead.status === 'BOOKED' || lead.status === 'CALLBACK').map(listItem));
@@ -825,6 +912,12 @@ export const operatorHandlers = [
     const { denied, user } = guard(request, cookies);
     if (denied) return denied;
     sweep();
+    // Taklif (FE-50 §3): «Suhbatdan keyin» o'chirilgan — telefondan yangi lid berilmaydi.
+    if (remoteDeviceOf(request) && !remoteWorkAbsent(cookies)) {
+      if (mockRemoteWork(user?.id ?? '').pending) return fail(409, 'REMOTE_WORK_ENDING', 'Masofadan ishlash o‘chirildi — yangi lid berilmaydi');
+      // Telefon va planshetda qo'ng'iroq faqat mobil raqamga keladi — mobil raqamsiz lid berilmaydi.
+      if (mockOperatorPhone(user?.id ?? '')?.kind !== 'MOBILE') return fail(409, 'OPERATOR_PHONE_MISSING', 'Mobil raqam biriktirilmagan — telefondan lid olib bo‘lmaydi');
+    }
     if (db.operator.state === 'BREAK') return fail(409, 'OPERATOR_ON_BREAK', 'Operator tanaffusda');
     if (db.operator.state === 'OFFLINE') return fail(409, 'OPERATOR_OFFLINE', 'Operator oflayn');
     if (activeBookings() >= db.operator.maxBookings) return fail(409, 'BOOKING_LIMIT_REACHED', 'Bronlar to‘la');
@@ -930,6 +1023,8 @@ export const operatorHandlers = [
     // «Keyinroq» va «O'ylab ko'radi» — lid operatorda qoladi; javobsiz — umumiy navbatga; qolgani yopiladi.
     if (outcome !== 'CALL_LATER' && outcome !== 'THINKING') current().owned.delete(lead.id);
     const accepted: LeadResultAccepted = { leadId: lead.id, status, nextAttemptAt, ...(outcome === 'CONFIRMED' ? { stockAvailable } : {}) };
+    // «Suhbatdan keyin»: oxirgi bron natijasi saqlandi — telefondagi ish joyi yopiladi (taklif §4).
+    settleMockRemote(user?.id ?? '', lead.id);
     return ok(accepted);
   }),
 
@@ -1113,7 +1208,7 @@ export const operatorHandlers = [
 
   // Taklif (BE-13): «Bugungi urinishlarim · oxirgi 10 tasi, jami N».
   http.get(`${API}/operator/attempts`, ({ request, cookies }) => {
-    const { denied } = guard(request, cookies);
+    const { denied } = guard(request, cookies, undefined, 'free');
     if (denied) return denied;
     const limit = Math.min(50, Math.max(1, Number(new URL(request.url).searchParams.get('limit')) || 10));
     const items = current().log.slice(0, limit).map((item) => {
@@ -1125,7 +1220,7 @@ export const operatorHandlers = [
   }),
 
   http.get(`${API}/operator/stats`, ({ request, cookies }) => {
-    const { denied } = guard(request, cookies);
+    const { denied } = guard(request, cookies, undefined, 'free');
     if (denied) return denied;
     // Foizlar backenddagidek 0–100 (lead-service offer-math.ts; OpenAPI misoli approveRate 41). BE-45: `upsellRate` — qo'shimcha tovarli tasdiqlar / tasdiqlar;
     // `upsellBonus*` — upsell bonusi (so'm, soni, qaytarish sababli bekor qilingani), OpenAPI misolidagidek.

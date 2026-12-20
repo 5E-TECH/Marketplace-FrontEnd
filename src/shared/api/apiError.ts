@@ -41,7 +41,12 @@ type ApiErrorCode =
   | 'CALL_REQUIRED'
   | 'CALL_OUTCOME_MISMATCH'
   | 'RECORDING_NOT_READY'
-  | 'SOFTPHONE_NOT_AVAILABLE';
+  | 'SOFTPHONE_NOT_AVAILABLE'
+  // Masofadan ishlash (FE-50 taklifi): telefon/planshetdan ish joyi faqat admin ruxsati bilan.
+  | 'REMOTE_WORK_REQUIRED'
+  | 'REMOTE_WORK_ENDING'
+  | 'REMOTE_WORK_NOT_OPERATOR'
+  | 'REMOTE_WORK_USER_BLOCKED';
 
 const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'VALIDATION_ERROR',
@@ -77,6 +82,10 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'CALL_OUTCOME_MISMATCH',
   'RECORDING_NOT_READY',
   'SOFTPHONE_NOT_AVAILABLE',
+  'REMOTE_WORK_REQUIRED',
+  'REMOTE_WORK_ENDING',
+  'REMOTE_WORK_NOT_OPERATOR',
+  'REMOTE_WORK_USER_BLOCKED',
 ];
 
 const MAX_MESSAGE_LENGTH = 160;
@@ -181,6 +190,10 @@ const CODE_MESSAGES: Record<ApiErrorCode, string> = {
   CALL_OUTCOME_MISMATCH: 'Natija qo‘ng‘iroq holatiga mos emas. Tizim aniqlagan natijani tasdiqlang.',
   RECORDING_NOT_READY: 'Yozuv hali tayyor emas. Birozdan keyin qayta oching.',
   SOFTPHONE_NOT_AVAILABLE: 'Brauzer softfoni berilmagan. Qo‘ng‘iroq stol telefoniga keladi.',
+  REMOTE_WORK_REQUIRED: 'Ish joyi telefon va planshetda faqat admin ruxsati bilan ochiladi.',
+  REMOTE_WORK_ENDING: 'Masofadan ishlash o‘chirildi — yangi lid berilmaydi.',
+  REMOTE_WORK_NOT_OPERATOR: 'Masofadan ishlash faqat operatorga beriladi.',
+  REMOTE_WORK_USER_BLOCKED: 'Bloklangan xodimga ruxsat berib bo‘lmaydi.',
 };
 
 const MISSING_ROUTE_MESSAGE = 'Bu amal serverda hali yoqilmagan. Keyinroq qayta urinib ko‘ring.';
