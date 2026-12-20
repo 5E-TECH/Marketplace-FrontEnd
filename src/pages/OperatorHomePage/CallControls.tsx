@@ -19,13 +19,18 @@ interface CallControlsProps {
   now: number;
   /** F3 — sahifa tezkor tugmasi shu orqali chaqiradi (qo'ng'iroq, tugatish yoki qayta ulanish). */
   onF3: () => void;
+  /**
+   * FE-50 (operator-masofaviy.planshet, 31-kadr): planshetdan masofadan ishlash — qo'ng'iroq provayder orqali operator
+   * telefoniga keladi: ulanishda «Bekor qilish», yozuv «telefoningizda», ovoz sozlamasi yo'q.
+   */
+  remote?: boolean;
 }
 
 /**
  * Pastki paneldagi softfon guruhi (operator-softfon): raqam terilmaydi — «Qo'ng'iroq qilish» (F3) tizim orqali,
  * bosqich serverdan. Brauzer softfonida «Ovozsiz», stol telefonida — yo'q (ovoz telefonning o'zida).
  */
-export function CallControls({ model, softphone, now, onF3 }: CallControlsProps) {
+export function CallControls({ model, softphone, now, onF3, remote = false }: CallControlsProps) {
   const { t } = useTranslation();
   const { call, phase } = model;
   const browser = softphone.device === 'BROWSER';
@@ -37,7 +42,7 @@ export function CallControls({ model, softphone, now, onF3 }: CallControlsProps)
   const noticePlaying = noticeProgress(call, now);
 
   const key = <kbd className={styles.kbd}>F3</kbd>;
-  const deviceButton = (bad: boolean) => (
+  const deviceButton = (bad: boolean) => (remote ? null : (
     <button
       type="button"
       className={styles.device}
@@ -50,7 +55,7 @@ export function CallControls({ model, softphone, now, onF3 }: CallControlsProps)
       <Headphones aria-hidden />
       <span className={styles.deviceDot} data-tone={bad ? 'danger' : undefined} aria-hidden />
     </button>
-  );
+  ));
   const hangup = (
     <button type="button" className={`${styles.button} ${styles.hangup}`} aria-keyshortcuts="F3" data-testid="call-hangup" disabled={model.hangingUp} onClick={onF3}>
       <PhoneOff aria-hidden />{t('osp.hangup')}{key}
@@ -127,6 +132,26 @@ export function CallControls({ model, softphone, now, onF3 }: CallControlsProps)
   } else {
     switch (phase) {
       case 'connecting':
+        if (remote) {
+          // Provayder avval operatorning telefoniga qiladi — mijozgacha yetmagan qo'ng'iroq bekor qilinadi.
+          const waited = call?.requestedAt ? callClock(Math.max(0, Math.floor((now - Date.parse(call.requestedAt)) / 1000))) : '00:00';
+          controls = (
+            <button type="button" className={`${styles.button} ${styles.outline}`} data-testid="call-hangup" disabled={model.hangingUp || model.starting} onClick={onF3}>
+              {t('orw.footer.cancel')}
+            </button>
+          );
+          status = (
+            <>
+              <span className={styles.statusTop}>
+                <span className={styles.spinner} aria-hidden />
+                <span className={styles.label}>{t('orw.footer.connecting')}</span>
+                <span className={styles.timer} role="timer" aria-label={t('orw.footer.connectingTimer', { time: waited })}>{waited}</span>
+              </span>
+              <span className={styles.sub}>{t('orw.footer.toPhone')}</span>
+            </>
+          );
+          break;
+        }
         controls = <>{hangup}{mute(true)}</>;
         status = <>{head(t('osp.connecting'))}{line(t('osp.connectingSub'), 'warning')}</>;
         break;
@@ -155,7 +180,7 @@ export function CallControls({ model, softphone, now, onF3 }: CallControlsProps)
         else if (supervisor) sub = line(<span className={styles.supervisor}>{t(`osp.supervisor.${supervisor.mode}` as TranslationKey, { name: supervisor.name })}</span>, 'danger');
         else if (!canMute && call?.channel === 'OFFICE') sub = line(t('osp.recordingDesk'), 'danger');
         else if (call?.notice?.state === 'SKIPPED') sub = line(t('osp.recordingNoNotice'), 'danger');
-        else sub = line(t('osp.recording'), 'danger');
+        else sub = line(t(remote ? 'orw.recordingOnPhone' : 'osp.recording'), 'danger');
         const aria = supervisor ? `${t('osp.talkTimer', { time: clock ?? '00:00' })}. ${t(`osp.supervisor.${supervisor.mode}` as TranslationKey, { name: supervisor.name })}` : t('osp.talkTimer', { time: clock ?? '00:00' });
         status = <>{head(t('osp.talk'), { value: clock ?? '00:00', aria })}{sub}</>;
         break;

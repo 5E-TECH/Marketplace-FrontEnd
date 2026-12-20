@@ -27,6 +27,7 @@ import {
   resendWelcomeSms,
   resetUserPassword,
   resetUserTwoFactor,
+  setRemoteWork,
   unblockUser,
 } from './staffApi';
 
@@ -206,3 +207,5 @@ export const useResetPasswordMutation = () => useStaffMutation(resetUserPassword
 export const useResendWelcomeSmsMutation = () => useStaffMutation(resendWelcomeSms);
 export const useEndSessionMutation = () => useStaffMutation(endUserSession);
 export const useEndAllSessionsMutation = () => useStaffMutation(endAllUserSessions);
+/** FE-50 (taklif): «Masofadan ishlash» — ruxsat berish yoki o'chirish («Suhbatdan keyin» / «Hozir»). */
+export const useSetRemoteWorkMutation = () => useStaffMutation(setRemoteWork);
