@@ -2,6 +2,8 @@ import { App, Dropdown } from 'antd';
 import { AudioLines, Ban, ChevronRight, Ellipsis, ListChecks, MoonStar, Power, TriangleAlert, UserRound } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useAppSelector } from '../../../app/store/hooks';
+import { selectAuthUser } from '../../../features/auth/model/authSlice';
 import { useOperatorsStatsQuery, useSupervisorTeamQuery } from '../../../features/staff/api/staffQueries';
 import type { StatsPeriod } from '../../../features/staff/model/operatorTypes';
 import { Avatar } from '../../../features/staff/ui/StaffBadges';
@@ -56,7 +58,11 @@ export function NowTab({ layout, onOpen, onChangeState }: NowTabProps) {
   const stats = useOperatorsStatsQuery(period, 'supervisor');
   const leadsQuery = useQueueLeadsQuery();
 
-  const operators = operatorsQuery.data ?? null;
+  const selfId = useAppSelector(selectAuthUser)?.id;
+  const operatorsData = operatorsQuery.data;
+  // FE-32: nazoratchi o'z ish joyida lid olsa, backend uni ham `queue-summary` ga qo'shadi — operatorlar ro'yxati va jamoa
+  // jamisiga kirmaydi: natijalari alohida (ish joyidagi «Bugun — siz», admin hisobotida «Nazoratchilar»).
+  const operators = useMemo(() => operatorsData?.filter((item) => String(item.operatorId) !== String(selfId)) ?? null, [operatorsData, selfId]);
   const members = team.data?.team ? team.data.members : null;
   const live = useChangedOperators(operators, now);
   const { isChanged } = live;

@@ -3,7 +3,7 @@ import type { TranslationKey } from '../../shared/i18n/translations';
 /**
  * Sozlamalar bo'limlari (P-SA1 karkasi, «Bo‘limlar»): 4 guruh, 16 bo'lim. `external` — dizaynda alohida sahifa
  * (↗). Qurilganlari: `price`, `money`, `delivery`, `lead-rules`, `call-hours` (FE-14), `fraud` (FE-21), `price-levels`
- * (FE-48: kategoriya va mahsulot darajasi); qolgani — o'ng ustunda «Bo‘lim tayyorlanmoqda».
+ * (FE-48: kategoriya va mahsulot darajasi), `offers` (FE-49: ofertalar va shartnomalar versiyalari); qolgani — o'ng ustunda «Bo‘lim tayyorlanmoqda».
  */
 export interface SettingsSection {
   slug: string;

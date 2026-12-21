@@ -1,0 +1,225 @@
+/*
+ * Nazoratchi ish joyi (FE-32; nazoratchi-ish-joyi, .planshet, .mobil — dizayn qiymatlari aynan):
+ * «Nazorat» qatori 56 px, oq, chegara, radius 16; qurilma qatori; «Ish qoidalari — qisqa».
+ */
+.strip {
+  flex: 1 1 100%;
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 8px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 8px 12px 8px 20px;
+  box-sizing: border-box;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  color: var(--color-text);
+}
+
+.stripTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+}
+
+.stripTitle > svg { flex: none; width: 18px; height: 18px; color: var(--color-text-secondary); }
+
+.stripItem {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.stripItem strong { font-weight: 700; color: var(--color-text); font-variant-numeric: tabular-nums; }
+
+.stripAlert {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--color-danger);
+  white-space: nowrap;
+}
+
+.stripAlert > svg { flex: none; width: 16px; height: 16px; }
+.divider { display: block; width: 1px; height: 20px; background: var(--color-border); }
+
+.stripLinks { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+
+.stripLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--color-action);
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.stripLink:hover { color: var(--color-action-hover); }
+.stripLink > svg { flex: none; width: 16px; height: 16px; }
+
+/* Telefon (nazoratchi-ish-joyi.mobil): karta — sarlavha, qatorlar, ikki havola to'liq kenglikda. */
+.phoneStrip {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.phoneStrip > .stripTitle { padding: 16px 16px 4px; font-size: 15px; line-height: 22px; }
+.phoneRows { margin: 0; padding: 0 16px; }
+.phoneRows > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 49px; border-bottom: 1px solid var(--color-border); }
+.phoneRows > div:last-child { border-bottom: 0; }
+.phoneRows dt { font-size: 15px; line-height: 22px; color: var(--color-text-secondary); }
+.phoneRows dd { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.phoneRows dd[data-tone='danger'] { color: var(--color-danger); }
+.phoneRows dd > svg { flex: none; width: 16px; height: 16px; }
+
+.phoneLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 16px;
+  border-top: 1px solid var(--color-border);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--color-action);
+  text-decoration: none;
+}
+
+.phoneLink > svg { flex: none; width: 18px; height: 18px; }
+
+/* Qurilma qatori: «● Mikrofon: ruxsat bor · ● Telefoniya: ulangan · Ovoz sozlamasi». */
+.devices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 20px;
+  row-gap: 8px;
+  margin-top: 12px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--color-sunken);
+}
+
+.device {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-text-secondary);
+}
+
+.device strong { font-weight: 600; color: var(--color-text); }
+.dot { display: block; flex: 0 0 8px; width: 8px; height: 8px; border-radius: 999px; background: var(--color-text-faint); }
+.dot[data-tone='success'] { background: var(--color-success); }
+.dot[data-tone='danger'] { background: var(--color-danger); }
+
+.deviceButton,
+.rulesLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--color-action);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.deviceButton:hover,
+.rulesLink:hover { color: var(--color-action-hover); }
+.deviceButton > svg,
+.rulesLink > svg { flex: 0 0 16px; width: 16px; height: 16px; }
+
+/* «Ish qoidalari — qisqa»: kulrang blok, 6 px navy nuqtalar. */
+.rules {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--color-sunken);
+}
+
+.rules h3 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
+.rules ul { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 19px; color: var(--color-text); }
+.rules li { display: flex; gap: 10px; }
+.rules strong { font-weight: 600; }
+.bullet { display: block; flex: 0 0 6px; width: 6px; height: 6px; margin-top: 8px; border-radius: 999px; background: var(--color-nav); }
+
+/* Bo'sh «Bugungi urinishlarim» (jadval ostida): qidiruv belgisi, sarlavha va izoh. */
+.attemptsEmptyRow > td.attemptsEmptyCell { padding: 0 14px; border-bottom: 0; }
+.attemptsEmpty { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 0 16px; white-space: normal; }
+.attemptsEmptyIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--color-sunken);
+  color: var(--color-text-secondary);
+}
+
+.attemptsEmptyIcon > svg { width: 20px; height: 20px; }
+.attemptsEmptyText { display: flex; flex: 1 1 300px; flex-direction: column; min-width: 0; text-align: left; }
+.attemptsEmptyText > strong { font-size: 14px; line-height: 20px; font-weight: 600; }
+.attemptsEmptyText > span { font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+
+.toastAction {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-action);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-white);
+  cursor: pointer;
+}
+
+/* «Chapdagi» / «Yuqoridagi»: ish joyi kengligiga qarab (planshetda navbat paneli tepada). */
+.narrowOnly { display: none; }
+
+@container content (max-width: 919.98px) {
+  .wideOnly { display: none; }
+  .narrowOnly { display: inline; }
+  /* Planshetda «Nazorat» ikki qatorga o'raladi — ajratgichlarsiz (nazoratchi-ish-joyi.planshet). */
+  .divider { display: none; }
+}
