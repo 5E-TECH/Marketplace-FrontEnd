@@ -268,9 +268,11 @@ Dizayn: `admin-operatorlar-jamoasi` (+ .planshet, .mobil, .holatlar).
 **Taklif:**
 1. `queue-summary` operatoriga `since` — holat qachondan boshlangan («13:15 dan», «tanaffus 22 daq»). Operatorning
    o'z holatida (`OperatorStateDto.since`) bu maydon allaqachon bor.
-2. `GET /admin/operators/stats?from&to` (Toshkent sanasi) → `[{operatorId, attempts, confirmed, valid, approveRate,
-   firstCallMedianMinutes}]`. Bu `lead.stats.operator` ning admin uchun ro'yxat ko'rinishi. Qo'shimcha `valid` — tasdiq
-   foizi maxraji (yaroqli lidlar). Davr: «Bugun» yoki «Oxirgi 7 kun».
+2. ~~`GET /admin/operators/stats`~~ — kerak emas (QA 12-21): backendda (b0e9ab7) `GET /admin/metrics?from&to&groupBy=OPERATOR`
+   (ADMIN, SUPERADMIN) bor va frontend shundan o'qiydi. `leads.rows[]`: `key` — operator id, `attempts`, `confirmed`,
+   `worked` (yaroqli lidlar — tasdiq foizi maxraji), `approveRate`, `firstCallMedianMinutes`, `delivered`, `refused`.
+   Hisob operatorning o'z «Statistikam» i bilan bir xil SQL. Qator faqat davrda faoliyati bo'lgan operatorga keladi —
+   qatori yo'q operator ustunida «—» (dizayndagi «bugun kirmagan» kabi). `TOTAL` qatori olinmaydi.
 3. `PATCH /admin/users/{id}/team` `{teamId | null}` — operatorni jamoaga biriktirish yoki jamoadan chiqarish.
    Faqat OPERATOR_LEAD. Audit: `user.team.update`.
 4. `POST /admin/teams` `{supervisorId}` va `PATCH /admin/teams/{id}` `{supervisorId}`. Nazoratchi — faol, SUPERVISOR
