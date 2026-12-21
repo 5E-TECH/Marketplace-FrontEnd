@@ -49,7 +49,7 @@ export function OrderDoneCard({ done }: { done: OrderDone }) {
         {price ? (
           <>
             <dt>{t('opo.doneSum')}</dt>
-            <dd><span className={styles.num}>{`${formatMoney(price.subtotal)} + ${fee} = ${sum(price.totalAmount)}`}</span></dd>
+            <dd><span className={styles.num}>{`${formatMoney(price.subtotal)} + ${fee} = ${sum(price.totalAmount, t)}`}</span></dd>
           </>
         ) : null}
         {address ? (

@@ -25,12 +25,12 @@ import { RecordingDialog, type RecordingTarget } from './RecordingDialog';
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * Skriptdagi o'zgaruvchi qiymatlari qalin (dizayndagidek): summalar «262 000 so‘m», 4-qadamda manzil va yetkazish
- * turi («yetkazish markazgacha»). Qiymatlarni server qo'yadi — ekran faqat ma'lum qiymatlarni ajratadi.
+ * Skriptdagi o'zgaruvchi qiymatlari qalin (dizayndagidek): summalar «262 000 so‘m» («262 000 сум»), 4-qadamda manzil va
+ * yetkazish turi («yetkazish markazgacha», «доставка до центра»). Ekran faqat ma'lum qiymatlarni ajratadi.
  */
 function withValues(text: string, address: string | null) {
-  const parts = ['\\d[\\d\\s\\u00a0]*\\d\\s?so[‘\']m', '(?<=yetkazish )(?:markazgacha|eshikkacha)', ...(address ? [escape(address)] : [])];
-  return text.split(new RegExp(`(${parts.join('|')})`)).map((part, index) => (index % 2 ? <strong key={index} className={/so[‘']m$/.test(part) ? styles.amount : styles.scriptValue}>{part}</strong> : part));
+  const parts = ['\\d[\\d\\s\\u00a0]*\\d\\s?(?:so[‘\']m|сум)', '(?<=yetkazish )(?:markazgacha|eshikkacha)', '(?<=доставка )(?:до центра|до двери)', ...(address ? [escape(address)] : [])];
+  return text.split(new RegExp(`(${parts.join('|')})`)).map((part, index) => (index % 2 ? <strong key={index} className={/(?:so[‘']m|сум)$/.test(part) ? styles.amount : styles.scriptValue}>{part}</strong> : part));
 }
 
 const preventCopy = (event: SyntheticEvent) => event.preventDefault();
@@ -232,7 +232,7 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = 
               {card.items.map((item) => (
                 <li key={item.itemId}>
                   <span className={styles.itemListName}>{item.name}</span>
-                  <span className={styles.itemListPrice}>{t('opm.itemLine', { qty: item.quantity, price: sum(item.unitPrice) })}</span>
+                  <span className={styles.itemListPrice}>{t('opm.itemLine', { qty: item.quantity, price: sum(item.unitPrice, t) })}</span>
                   {item.upsell ? <span className={styles.itemListTag}>{t('opm.upsellTag')}</span> : null}
                 </li>
               ))}
@@ -247,17 +247,21 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = 
         )}
         <dt>{t('opw.price')}</dt>
         <dd>
-          <span className={`${styles.tabular} ${styles.nowrap}`}>{sum(card.price?.subtotal ?? card.product.salePrice)}</span>
-          {card.price ? <> + {t('opw.deliveryWord')} <span className={`${styles.tabular} ${styles.nowrap}`}>{card.price.deliveryFee === 0 ? t('opo.free') : sum(card.price.deliveryFee)}</span></> : null}
+          <span className={`${styles.tabular} ${styles.nowrap}`}>{sum(card.price?.subtotal ?? card.product.salePrice, t)}</span>
+          {card.price ? <> + {t('opw.deliveryWord')} <span className={`${styles.tabular} ${styles.nowrap}`}>{card.price.deliveryFee === 0 ? t('opo.free') : sum(card.price.deliveryFee, t)}</span></> : null}
           {card.price?.deliveryMode ? <> <span className={styles.formMark}>({t(`opo.mode.${card.price.deliveryMode}` as TranslationKey)})</span></> : null}
         </dd>
       </dl>
 
       <div className={styles.section}>
         <h3>{t('opw.script')}</h3>
+        {/* BE-90 (OPR-10): operator tilidagi skript yo'q — server o'zbekchasini berdi. */}
+        {steps.length && card.callScriptLanguage && card.operatorLanguage && card.callScriptLanguage !== card.operatorLanguage ? (
+          <p className={styles.note} data-testid="script-fallback">{t('opw.scriptFallback')}</p>
+        ) : null}
         {steps.length ? (
           <ol className={styles.script}>
-            {steps.map((step, index) => <li key={index}><span>{index + 1}.</span><span>{withValues(step, addressText)}</span></li>)}
+            {steps.map((step, index) => <li key={index} lang={card.callScriptLanguage === 'ru' ? 'ru' : card.callScriptLanguage === 'uz' ? 'uz-Latn' : undefined}><span>{index + 1}.</span><span>{withValues(step, addressText)}</span></li>)}
           </ol>
         ) : (
           <p className={styles.emptyBox}>{t('opw.scriptEmpty')}</p>

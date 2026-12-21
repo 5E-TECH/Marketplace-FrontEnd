@@ -48,16 +48,16 @@ export function ProductDrawer({ card, open, onClose }: { card: LeadCard; open: b
           <section>
             <h3>{t('opw.productPrice')} <span>{t('opw.productPriceNote')}</span></h3>
             <dl className={styles.priceBox}>
-              <div><dt>{t('opw.sumGoods')}</dt><dd>{sum(info.salePrice)}</dd></div>
+              <div><dt>{t('opw.sumGoods')}</dt><dd>{sum(info.salePrice, t)}</dd></div>
               {info.deliveryFee ? (
                 <>
                   <div>
                     <dt>{t('opw.delivery')}</dt>
-                    <dd>{sum(info.deliveryFee.CENTER)} {t('opw.whereDeliver.CENTER')}<small>{t('opw.whereDeliver.ADDRESS')} {sum(info.deliveryFee.ADDRESS)}</small></dd>
+                    <dd>{sum(info.deliveryFee.CENTER, t)} {t('opw.whereDeliver.CENTER')}<small>{t('opw.whereDeliver.ADDRESS')} {sum(info.deliveryFee.ADDRESS, t)}</small></dd>
                   </div>
                   <div>
                     <dt>{t('opw.productTotal')}</dt>
-                    <dd data-total="true">{sum(info.salePrice + info.deliveryFee.CENTER)}<small>{t('opw.whereDeliver.ADDRESS')} {sum(info.salePrice + info.deliveryFee.ADDRESS)}</small></dd>
+                    <dd data-total="true">{sum(info.salePrice + info.deliveryFee.CENTER, t)}<small>{t('opw.whereDeliver.ADDRESS')} {sum(info.salePrice + info.deliveryFee.ADDRESS, t)}</small></dd>
                   </div>
                 </>
               ) : (

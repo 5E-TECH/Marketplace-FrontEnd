@@ -314,6 +314,15 @@ function createState(): OrderStoreState {
 
 export const orderStore = () => (state ??= createState());
 
+/** Backenddagi raqamli buyurtma ID si («O-1245» → «1245», «O-0964» → «964»; FE-74 muammoli buyurtmalar ro'yxati). */
+export const mockOrderNumericId = (order: Pick<MockOrder, 'id'>) => String(Number(order.id.replace(/^\D+/, '')));
+
+/** Buyurtma: mock kaliti («O-1245») yoki backend ID si («1245») bo'yicha. */
+export function findMockOrder(id: string): MockOrder | null {
+  const orders = orderStore().orders;
+  return orders.get(id) ?? (/^\d+$/.test(id) ? [...orders.values()].find((order) => mockOrderNumericId(order) === id) ?? null : null);
+}
+
 const resetters: Array<() => void> = [];
 /** Boshqa mock modullari o'z holatini shu yerda tozalaydi (`resetMockDb` → har e2e test boshida). */
 export function onMockOrdersReset(reset: () => void): void {

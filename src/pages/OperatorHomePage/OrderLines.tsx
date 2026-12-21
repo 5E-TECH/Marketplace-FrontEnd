@@ -48,7 +48,7 @@ export function LineCard({ line, inputId, availableTestId, busy, locked = false,
           {line.upsell ? <span className={own.addedTag}>{t('opm.added')}</span> : null}
         </span>
         <span className={own.lineEnd}>
-          <span className={styles.itemPrice}>{line.quantity > 1 ? t('opo.unitTimes', { price: sum(line.unitPrice), qty: line.quantity }) : sum(line.unitPrice)}</span>
+          <span className={styles.itemPrice}>{line.quantity > 1 ? t('opo.unitTimes', { price: sum(line.unitPrice, t), qty: line.quantity }) : sum(line.unitPrice, t)}</span>
           {onRemove ? (
             <button type="button" className={own.remove} aria-label={t('opm.remove', { name: line.name })} title={t('opm.remove', { name: line.name })} disabled={busy} onClick={onRemove}>
               <X aria-hidden />
@@ -109,7 +109,7 @@ export function ParcelWeightNote({ lines, price, initial }: { lines: readonly Or
   if (weight.grams <= BASE_WEIGHT_GRAMS || !price) {
     return <Note icon={<Scale aria-hidden />}>{rich(t('opm.parcelLight'), { kg, base })}</Note>;
   }
-  const fee = <strong>{price.deliveryFee === 0 ? t('opo.free') : sum(price.deliveryFee)}</strong>;
+  const fee = <strong>{price.deliveryFee === 0 ? t('opo.free') : sum(price.deliveryFee, t)}</strong>;
   const from = initial?.whereDeliver === price.whereDeliver ? initial.deliveryFee : null;
   const heavier = initial?.weightGrams == null || weight.grams > initial.weightGrams;
   if (from !== null && from !== price.deliveryFee && heavier) {
@@ -197,7 +197,7 @@ export function UpsellBlock({ state, now, busy, onOffer, onRetry }: { state: Ups
         <>
           <span className={own.blockText}>
             <PackagePlus aria-hidden />
-            <span className={own.blockName}><span>{state.pair.name}</span><span>{state.pair.price === null ? '—' : sum(state.pair.price)}</span></span>
+            <span className={own.blockName}><span>{state.pair.name}</span><span>{state.pair.price === null ? '—' : sum(state.pair.price, t)}</span></span>
           </span>
           <button type="button" className={own.outline} aria-haspopup="dialog" aria-label={t('opm.offerLabel', { name: state.pair.name })} disabled={busy} onClick={onOffer}>{t('opm.offer')}</button>
         </>

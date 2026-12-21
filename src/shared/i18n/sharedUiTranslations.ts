@@ -3,7 +3,11 @@
  * grafik, manzil kaskadi.
  */
 const uz = {
+  // Parol maydonidagi ko'z belgisi (FE-65: operator profili ham rus tilida).
+  'password.show': 'Parolni ko‘rsatish',
+  'password.hide': 'Parolni yashirish',
   'money.currency': 'so‘m',
+  'unit.kg': 'kg',
   'date.placeholder': 'kk.oo.yyyy',
   'calendar.prev': 'Oldingi oy',
   'calendar.next': 'Keyingi oy',
@@ -108,7 +112,10 @@ const uz = {
 export type SharedUiTranslationKey = keyof typeof uz;
 
 const ru: Record<SharedUiTranslationKey, string> = {
+  'password.show': 'Показать пароль',
+  'password.hide': 'Скрыть пароль',
   'money.currency': 'сум',
+  'unit.kg': 'кг',
   'date.placeholder': 'дд.мм.гггг',
   'calendar.prev': 'Предыдущий месяц',
   'calendar.next': 'Следующий месяц',
@@ -211,7 +218,10 @@ const ru: Record<SharedUiTranslationKey, string> = {
 };
 
 const en: Record<SharedUiTranslationKey, string> = {
+  'password.show': 'Show password',
+  'password.hide': 'Hide password',
   'money.currency': 'sum',
+  'unit.kg': 'kg',
   'date.placeholder': 'dd.mm.yyyy',
   'calendar.prev': 'Previous month',
   'calendar.next': 'Next month',

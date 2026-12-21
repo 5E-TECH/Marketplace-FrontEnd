@@ -1,27 +1,32 @@
 import { ChevronRight, CircleMinus, CircleX } from 'lucide-react';
 import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
-import { rowQuality, type RowQuality } from '../../../features/sellerQuality/lib/sellerQualityLogic';
-import type { QualityThresholds, SellerQuality, SellerQualityRow } from '../../../features/sellerQuality/model/sellerQualityTypes';
+import type { StreamExtras } from '../../../features/sellerQuality/api/sellerQualityApi';
+import { rowQuality, salesPercent, sinceDecision, type RowQuality } from '../../../features/sellerQuality/lib/sellerQualityLogic';
+import type { QualityRules, SellerOverview, SellerStreamQuality } from '../../../features/sellerQuality/model/sellerQualityTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
-import { tashkentClock, tashkentDate } from '../../../shared/lib/tashkentTime';
+import { tashkentDate } from '../../../shared/lib/tashkentTime';
 import { Badge } from '../../../shared/ui/Badge/Badge';
 import { leadsSince, rowBadge, type Translate } from '../model/qualityText';
 import styles from '../AffiliateQualityPage.module.css';
-import { CardError, CardSkeleton } from './CardStates';
+import { CardError, CardMissing, CardSkeleton } from './CardStates';
 
 interface QualityCardProps {
   phone: boolean;
   loading: boolean;
   error: boolean;
   onRetry: () => void;
-  data: { source: 'check' | 'stats'; quality: SellerQuality } | undefined;
+  /** Server sahifalar sifatini bermaydi (404 — eski backend). */
+  missing: boolean;
+  overview: SellerOverview | null;
+  /** Mahsulot nomi va sotilish (kelmasa — nomsiz, «—»). */
+  extras: StreamExtras | undefined;
   now: number;
 }
 
 const clamp = (value: number) => `${Math.max(0, Math.min(100, value)).toFixed(2)}%`;
 
-function StateBadge({ quality, thresholds }: { quality: RowQuality; thresholds: QualityThresholds }) {
+function StateBadge({ quality, thresholds }: { quality: RowQuality; thresholds: QualityRules }) {
   const { t } = useTranslation();
   const badge = rowBadge(t, quality, thresholds);
   const icon = badge.icon === 'x' ? CircleX : badge.icon === 'minus' ? CircleMinus : badge.icon;
@@ -56,7 +61,7 @@ function Meter({ label, value, limit }: { label: string; value: number; limit: n
   );
 }
 
-function Meters({ quality, thresholds, code, prefix }: { quality: RowQuality; thresholds: QualityThresholds; code: string; prefix: boolean }) {
+function Meters({ quality, thresholds, code, prefix }: { quality: RowQuality; thresholds: QualityRules; code: string; prefix: boolean }) {
   const { t } = useTranslation();
   const label = (text: string) => (prefix ? `${code} · ${text}` : text);
   return (
@@ -68,22 +73,37 @@ function Meters({ quality, thresholds, code, prefix }: { quality: RowQuality; th
 }
 
 interface RowView {
-  row: SellerQualityRow;
+  row: SellerStreamQuality;
+  productName: string | null;
   quality: RowQuality;
   since: string;
+  delivered: number;
+  refused: number;
+  sales: number | null;
 }
 
-function rowsOf(t: Translate, data: SellerQuality, now: number): RowView[] {
+function rowsOf(t: Translate, overview: SellerOverview, extras: StreamExtras | undefined, now: number): RowView[] {
   const today = tashkentDate(now);
   const dayOf = (iso: string) => tashkentDate(Date.parse(iso));
-  return data.items.map((row) => ({
-    row,
-    quality: rowQuality(row, data.thresholds),
-    since: leadsSince(t, row, data.thresholds.windowDays, today, dayOf),
-  }));
+  const { rules } = overview;
+  return overview.streams.map((row) => {
+    const info = extras?.streams[row.streamId];
+    const sale = extras?.sales[row.code];
+    const delivered = sale?.delivered ?? 0;
+    const refused = sale?.refused ?? 0;
+    return {
+      row,
+      productName: info?.productName ?? null,
+      quality: rowQuality(row, rules),
+      since: leadsSince(t, { decision: sinceDecision(row.from, rules.windowDays, now), from: row.from, createdAt: info?.createdAt ?? null, leads: row.leads }, rules.windowDays, today, dayOf),
+      delivered,
+      refused,
+      sales: salesPercent(delivered, refused),
+    };
+  });
 }
 
-function QualityTable({ rows, thresholds }: { rows: RowView[]; thresholds: QualityThresholds }) {
+function QualityTable({ rows, thresholds }: { rows: RowView[]; thresholds: QualityRules }) {
   const { t } = useTranslation();
   const below = rows.filter((item) => item.quality.state === 'below');
   return (
@@ -102,12 +122,12 @@ function QualityTable({ rows, thresholds }: { rows: RowView[]; thresholds: Quali
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ row, quality, since }) => (
+            {rows.map(({ row, productName, quality, since, delivered, refused, sales }) => (
               <tr key={row.streamId} data-testid={`sq-quality-${row.code}`}>
                 <td>
                   <span className={styles.stack}>
                     <span className={styles.strong}>{row.code}</span>
-                    <span className={styles.sub}>{row.productName}</span>
+                    {productName ? <span className={styles.sub}>{productName}</span> : null}
                   </span>
                 </td>
                 <td data-num>
@@ -116,9 +136,9 @@ function QualityTable({ rows, thresholds }: { rows: RowView[]; thresholds: Quali
                     <span className={styles.sub}>{since}</span>
                   </span>
                 </td>
-                <td data-num><Rate value={row.leads ? quality.validPercent : null} part={row.valid} whole={row.leads} low={quality.validBelow} /></td>
-                <td data-num><Rate value={row.valid ? quality.confirmPercent : null} part={row.confirmed} whole={row.valid} low={quality.confirmBelow} /></td>
-                <td data-num><Rate value={quality.salesPercent} part={row.delivered} whole={row.delivered + row.refused} low={false} /></td>
+                <td data-num><Rate value={quality.validPercent} part={row.validLeads} whole={row.leads} low={quality.validBelow} /></td>
+                <td data-num><Rate value={quality.confirmPercent} part={row.confirmed} whole={row.validLeads} low={quality.confirmBelow} /></td>
+                <td data-num><Rate value={sales} part={delivered} whole={delivered + refused} low={false} /></td>
                 <td><StateBadge quality={quality} thresholds={thresholds} /></td>
               </tr>
             ))}
@@ -131,11 +151,11 @@ function QualityTable({ rows, thresholds }: { rows: RowView[]; thresholds: Quali
 }
 
 /** Telefon (sotuvchi-sifat-choralar.mobil): baholangan sahifa — karta va shkala; baholanmagan — ixcham qator. */
-function QualityPhone({ rows, thresholds }: { rows: RowView[]; thresholds: QualityThresholds }) {
+function QualityPhone({ rows, thresholds }: { rows: RowView[]; thresholds: QualityRules }) {
   const { t } = useTranslation();
   return (
     <ul className={styles.qualityList} data-testid="sq-quality-list">
-      {rows.map(({ row, quality, since }) => {
+      {rows.map(({ row, productName, quality, since, delivered, refused, sales }) => {
         if (quality.state === 'noLeads' || quality.state === 'notRated') {
           const line = quality.state === 'noLeads'
             ? [t('sq.leads.none'), since].join(' — ')
@@ -150,14 +170,14 @@ function QualityPhone({ rows, thresholds }: { rows: RowView[]; thresholds: Quali
         return (
           <li key={row.streamId} className={styles.qualityItem} data-testid={`sq-quality-${row.code}`}>
             <span className={styles.itemHead}>
-              <span className={styles.itemTitle}>{row.code} · {row.productName}</span>
+              <span className={styles.itemTitle}>{[row.code, productName].filter(Boolean).join(' · ')}</span>
               <StateBadge quality={quality} thresholds={thresholds} />
             </span>
             <dl className={styles.dl}>
               <div><dt>{t('sq.col.leads')}</dt><dd>{row.leads} · {since}</dd></div>
-              <div><dt>{t('sq.col.valid')}</dt><dd><Rate value={quality.validPercent} part={row.valid} whole={row.leads} low={quality.validBelow} /></dd></div>
-              <div><dt>{t('sq.col.confirm')}</dt><dd><Rate value={row.valid ? quality.confirmPercent : null} part={row.confirmed} whole={row.valid} low={quality.confirmBelow} /></dd></div>
-              <div><dt>{t('sq.col.sales')}</dt><dd><Rate value={quality.salesPercent} part={row.delivered} whole={row.delivered + row.refused} low={false} /></dd></div>
+              <div><dt>{t('sq.col.valid')}</dt><dd><Rate value={quality.validPercent} part={row.validLeads} whole={row.leads} low={quality.validBelow} /></dd></div>
+              <div><dt>{t('sq.col.confirm')}</dt><dd><Rate value={quality.confirmPercent} part={row.confirmed} whole={row.validLeads} low={quality.confirmBelow} /></dd></div>
+              <div><dt>{t('sq.col.sales')}</dt><dd><Rate value={sales} part={delivered} whole={delivered + refused} low={false} /></dd></div>
             </dl>
             {quality.state === 'below' ? <Meters quality={quality} thresholds={thresholds} code={row.code} prefix={false} /> : null}
           </li>
@@ -167,35 +187,36 @@ function QualityPhone({ rows, thresholds }: { rows: RowView[]; thresholds: Quali
   );
 }
 
-/** «Sahifalaringiz sifati»: har sahifa — lidlar, yaroqli, tasdiq, sotilish va holat; past sahifa uchun shkala. */
-export function QualityCard({ phone, loading, error, onRetry, data, now }: QualityCardProps) {
+/**
+ * «Sahifalaringiz sifati»: har sahifa — lidlar, yaroqli, tasdiq (server `streams`, davr va baho serverniki), sotilish
+ * (BE-28) va holat; past sahifa uchun shkala. Server tekshiruv vaqtini bermaydi — sarlavha ostida davr.
+ */
+export function QualityCard({ phone, loading, error, onRetry, missing, overview, extras, now }: QualityCardProps) {
   const { t } = useTranslation();
-  const thresholds = data?.quality.thresholds;
-  const lastCheck = data?.quality.lastCheckAt ? tashkentClock(Date.parse(data.quality.lastCheckAt)) : null;
-  const subtitle = !data ? null
-    : lastCheck ? t(phone ? 'sq.quality.checkShort' : 'sq.quality.check', { time: lastCheck })
-      : t('sq.quality.window', { days: data.quality.thresholds.windowDays });
+  const rules = overview?.rules;
+  const subtitle = rules ? t('sq.quality.window', { days: rules.windowDays }) : null;
   let body;
-  if (error && !data) body = <CardError onRetry={onRetry} testId="sq-quality-error" />;
-  else if (loading || !data || !thresholds) body = <CardSkeleton />;
-  else if (!data.quality.items.length) body = <p className={styles.muted}>{t('sq.quality.empty')}</p>;
+  if (error && !overview) body = <CardError onRetry={onRetry} testId="sq-quality-error" />;
+  else if (loading) body = <CardSkeleton />;
+  else if (missing || !overview || !rules) body = <CardMissing text={t('sq.quality.missing')} testId="sq-quality-missing" />;
+  else if (!overview.streams.length) body = <p className={styles.muted}>{t('sq.quality.empty')}</p>;
   else {
-    const rows = rowsOf(t, data.quality, now);
+    const rows = rowsOf(t, overview, extras, now);
     body = (
       <Fragment>
-        {phone ? <QualityPhone rows={rows} thresholds={thresholds} /> : <QualityTable rows={rows} thresholds={thresholds} />}
-        <p className={styles.muted}>{t('sq.quality.foot', { min: thresholds.minLeads, valid: thresholds.validPercent, confirm: thresholds.confirmPercent })}</p>
+        {phone ? <QualityPhone rows={rows} thresholds={rules} /> : <QualityTable rows={rows} thresholds={rules} />}
+        <p className={styles.muted}>{t('sq.quality.foot', { min: rules.minLeads, valid: rules.validPercent, confirm: rules.confirmPercent })}</p>
       </Fragment>
     );
   }
   return (
-    <section className={styles.card} aria-labelledby="sq-quality" data-testid="sq-quality" data-source={data?.source}>
+    <section className={styles.card} aria-labelledby="sq-quality" data-testid="sq-quality">
       <div className={styles.cardHead}>
         <div className={styles.cardTitle}>
           <h2 id="sq-quality">{t('sq.quality.title')}</h2>
           {subtitle ? <span data-testid="sq-quality-check">{subtitle}</span> : null}
         </div>
-        {phone || !data ? null : <Link className={styles.headLink} to="/affiliate/stats">{t('sq.quality.stats')}<ChevronRight aria-hidden /></Link>}
+        {phone || !overview ? null : <Link className={styles.headLink} to="/affiliate/stats">{t('sq.quality.stats')}<ChevronRight aria-hidden /></Link>}
       </div>
       {body}
     </section>

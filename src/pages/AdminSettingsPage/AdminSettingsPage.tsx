@@ -4,6 +4,7 @@ import { useFraudSettingsQuery } from '../../features/fraudSettings/api/fraudSet
 import { lastChange } from '../../features/fraudSettings/lib/fraudRules';
 import { CALL_SPECS, LEAD_SPECS, MONEY_SPECS, PRICE_SPECS } from '../../features/platformSettings/lib/settingsCatalog';
 import { useShellLayout } from '../../layouts/AppShell/useShellLayout';
+import { useTranslation } from '../../shared/i18n/useTranslation';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
 import { usePageBack } from '../../shared/ui/PageHeader/pageTitle';
 import PlaceholderPage from '../PlaceholderPage/PlaceholderPage';
@@ -83,10 +84,13 @@ function PlatformSettingsPage({ group, section }: { group: SettingsGroup; sectio
 
 function OtherSettingsPage({ group, section }: { group: SettingsGroup; section: SettingsSection }) {
   const layout = layoutOf(useShellLayout());
+  const { t } = useTranslation();
   const fraud = section.slug === 'fraud';
   const query = useFraudSettingsQuery();
   const latest = fraud ? lastChange(query.data) : null;
-  const last: LastChangeInfo | null = latest ? { at: latest.createdAt, name: latest.changedByName, comment: latest.comment } : null;
+  // Tizim kiritgan boshlang'ich qiymatlar (migratsiya: kim yo'q, izohi ichki) — «Tizim · boshlang‘ich qiymatlar».
+  const comment = latest?.comment ?? (latest?.system ? t('fs.lastInitial') : null);
+  const last: LastChangeInfo | null = latest ? { at: latest.createdAt, name: latest.system ? t('fs.hist.system') : latest.changedByName, comment } : null;
   return (
     <SettingsFrame group={group} section={section} last={last}>
       {fraud ? <FraudSection layout={layout} /> : <PlaceholderPage />}

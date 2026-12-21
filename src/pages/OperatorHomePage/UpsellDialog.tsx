@@ -86,8 +86,8 @@ export function UpsellDialog({ card, pair, window, lines, draftQuantity, whereDe
   const description = window
     ? t('opm.dialogSubWindow', { main: card.product.name, from: window.from, to: window.to, now: clock(now) })
     : t('opm.dialogSub', { main: card.product.name });
-  const unit = (line: Pick<OrderLine, 'unitPrice' | 'quantity'>) => (line.quantity > 1 ? t('opo.unitTimes', { price: sum(line.unitPrice), qty: line.quantity }) : sum(line.unitPrice));
-  const amount = (value: number | undefined) => (value === undefined ? (pending ? '…' : '—') : value === 0 ? t('opo.free') : sum(value));
+  const unit = (line: Pick<OrderLine, 'unitPrice' | 'quantity'>) => (line.quantity > 1 ? t('opo.unitTimes', { price: sum(line.unitPrice, t), qty: line.quantity }) : sum(line.unitPrice, t));
+  const amount = (value: number | undefined) => (value === undefined ? (pending ? '…' : '—') : value === 0 ? t('opo.free') : sum(value, t));
 
   let footer;
   if (reason) {
@@ -111,7 +111,7 @@ export function UpsellDialog({ card, pair, window, lines, draftQuantity, whereDe
         {reason ? null : (
           <div className={styles.script}>
             <MessageSquareText aria-hidden />
-            <p>{rich(t('opm.script'), { name: pair.name, price: <strong>{pair.price === null ? '—' : sum(pair.price)}</strong> })}</p>
+            <p>{rich(t('opm.script'), { name: pair.name, price: <strong>{pair.price === null ? '—' : sum(pair.price, t)}</strong> })}</p>
           </div>
         )}
 
@@ -137,7 +137,7 @@ export function UpsellDialog({ card, pair, window, lines, draftQuantity, whereDe
                 <span>{pair.name}</span>
                 <span>{pair.category ? t('opm.kindWith', { category: pair.category }) : t('opm.kind')}</span>
               </span>
-              <span className={styles.productPrice}>{pair.price === null ? '—' : sum(pair.price)}</span>
+              <span className={styles.productPrice}>{pair.price === null ? '—' : sum(pair.price, t)}</span>
             </div>
             <div className={form.itemGrid}>
               <div>
@@ -198,9 +198,9 @@ export function UpsellDialog({ card, pair, window, lines, draftQuantity, whereDe
               <div className={form.box} data-tone="info" data-testid="upsell-preview-missing"><Scale aria-hidden /><span>{t('opm.previewMissing')}</span></div>
             ) : weight ? (
               heavy && price && from !== null && from !== price.deliveryFee ? (
-                <div className={form.box} data-tone="warning" data-testid="upsell-weight"><TriangleAlert aria-hidden /><span>{rich(t('opm.dialogHeavy'), { kg: <strong>{weight.text}</strong>, base: kgLabel(BASE_WEIGHT_GRAMS), from: formatMoney(from), fee: <strong>{sum(price.deliveryFee)}</strong> })}</span></div>
+                <div className={form.box} data-tone="warning" data-testid="upsell-weight"><TriangleAlert aria-hidden /><span>{rich(t('opm.dialogHeavy'), { kg: <strong>{weight.text}</strong>, base: kgLabel(BASE_WEIGHT_GRAMS), from: formatMoney(from), fee: <strong>{sum(price.deliveryFee, t)}</strong> })}</span></div>
               ) : heavy && price ? (
-                <div className={form.box} data-tone="info" data-testid="upsell-weight"><Scale aria-hidden /><span>{rich(t('opm.dialogHeavySame'), { kg: <strong>{weight.text}</strong>, base: kgLabel(BASE_WEIGHT_GRAMS), fee: <strong>{price.deliveryFee === 0 ? t('opo.free') : sum(price.deliveryFee)}</strong> })}</span></div>
+                <div className={form.box} data-tone="info" data-testid="upsell-weight"><Scale aria-hidden /><span>{rich(t('opm.dialogHeavySame'), { kg: <strong>{weight.text}</strong>, base: kgLabel(BASE_WEIGHT_GRAMS), fee: <strong>{price.deliveryFee === 0 ? t('opo.free') : sum(price.deliveryFee, t)}</strong> })}</span></div>
               ) : (
                 <div className={form.box} data-testid="upsell-weight"><Scale aria-hidden /><span>{rich(t('opm.dialogLight'), { kg: <strong>{weight.text}</strong>, base: kgLabel(BASE_WEIGHT_GRAMS) })}</span></div>
               )
