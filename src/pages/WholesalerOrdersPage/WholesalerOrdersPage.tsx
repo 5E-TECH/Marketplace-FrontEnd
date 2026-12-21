@@ -45,7 +45,7 @@ export default function WholesalerOrdersPage() {
   const [total, setTotal] = useState<{ value: number | null; failed: boolean }>({ value: null, failed: false });
   const onTotal = useCallback((value: number | null, failed: boolean) => setTotal({ value, failed }), []);
   const reportCount = useWholesalerOrdersQuery(
-    { status: 'ALL', search: '', productId: '', regionCode: '', ...listRange(filters.period, today), page: 1, limit: 1 },
+    { status: 'ALL', productId: '', ...listRange(filters.period, today), page: 1, limit: 1 },
     section === 'report',
   );
   const count = section === 'orders' ? total : { value: reportCount.data?.counts.ALL ?? null, failed: reportCount.isError };

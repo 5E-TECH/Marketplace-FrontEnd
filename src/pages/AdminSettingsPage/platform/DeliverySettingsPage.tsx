@@ -380,6 +380,7 @@ function GlobalEditPanel({ ref, layout, data, tariff, inEffect, onClose }: {
   const [date, setDate] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>('00:00');
   const [confirming, setConfirming] = useState(false);
+  const [comment, setComment] = useState('');
   const [openedAt] = useState(() => Date.now());
   const save = useSettingsMutation((input: PolicyUpdate) => settingsWriters.savePricingPolicy(input));
   const canSchedule = Array.isArray(policy?.scheduled);
@@ -392,7 +393,11 @@ function GlobalEditPanel({ ref, layout, data, tariff, inEffect, onClose }: {
   const check = checkVisible(mode, numberBad(centerValue) ? null : centerValue, numberBad(addressValue) ? null : addressValue, tariff);
   const centerError = numberBad(centerValue) ? t('pst.err.number') : fieldError(check.center, t, tariffCenter, null);
   const addressError = numberBad(addressValue) ? t('pst.err.number') : fieldError(check.address, t, tariffAddress, check.expectedAddress);
-  const errors = [centerError, addressError].filter(Boolean).length;
+  // BE-27 QA (backend 0f38b17): `PUT /admin/pricing/policy` izohsiz — 400; izoh 3–500 belgi (bo'shliqsiz).
+  const trimmed = comment.trim();
+  const commentError = trimmed.length > 0 && trimmed.length < 3 ? t('pst.err.comment') : null;
+  const commentMissing = trimmed.length === 0;
+  const errors = [centerError, addressError, commentError].filter(Boolean).length;
 
   const at = later && date && time ? tashkentIso(date, time) : null;
   const past = at !== null && Date.parse(at) <= openedAt;
@@ -401,8 +406,8 @@ function GlobalEditPanel({ ref, layout, data, tariff, inEffect, onClose }: {
     { spec: DELIVERY_SPECS[1], before: policy.visibleCenter, after: centerValue ?? Number.NaN },
     { spec: DELIVERY_SPECS[2], before: policy.visibleAddress, after: addressValue ?? Number.NaN },
   ].filter((change) => !Number.isNaN(change.after) && change.before !== change.after) : [];
-  const blocked = errors > 0 || changes.length === 0 || (later && (at === null || past));
-  const draftPreview = usePolicyPreviewQuery(errors === 0 && changes.length > 0
+  const blocked = errors > 0 || changes.length === 0 || commentMissing || (later && (at === null || past));
+  const draftPreview = usePolicyPreviewQuery([centerError, addressError].every((error) => !error) && changes.length > 0
     ? { params: { deliveryMode: mode, visibleCenter: centerValue ?? undefined, visibleAddress: addressValue ?? undefined }, samples: [{ ...SAMPLE, deliveryMode: mode }] }
     : null);
   const draft = draftPreview.data?.items[0]?.calculation.delivery;
@@ -414,7 +419,7 @@ function GlobalEditPanel({ ref, layout, data, tariff, inEffect, onClose }: {
   const doorVisible = check.address === null && addressValue !== null ? addressValue : null;
 
   const submit = () => {
-    const body: PolicyUpdate = {};
+    const body: PolicyUpdate = { comment: trimmed };
     for (const change of changes) {
       if (change.spec.key === 'deliveryMode') body.deliveryMode = MODE_BY_CODE[change.after];
       if (change.spec.key === 'visibleCenter') body.visibleCenter = change.after;
@@ -511,6 +516,24 @@ function GlobalEditPanel({ ref, layout, data, tariff, inEffect, onClose }: {
             </div>
           </div>
         ) : null}
+        <div className={base.field}>
+          <div className={base.commentHead}>
+            <label htmlFor="delivery-comment" className={base.commentLabel}>{t('fs.dlg.comment')}</label>
+            <span className={base.commentHint}>{t('pst.dlg.commentRequired')}</span>
+          </div>
+          <textarea
+            id="delivery-comment"
+            className={base.textarea}
+            placeholder={t('pst.dv.commentPlaceholder')}
+            value={comment}
+            maxLength={500}
+            onChange={(event) => setComment(event.target.value)}
+            disabled={save.isPending}
+            aria-invalid={commentError ? true : undefined}
+            aria-describedby={commentError ? 'delivery-comment-error' : undefined}
+          />
+          {commentError ? <p id="delivery-comment-error" className={base.error}><CircleX aria-hidden /><span>{commentError}</span></p> : null}
+        </div>
         <fieldset className={styles.whenSet}>
           <legend className={styles.whenLegend}>{t('pst.dv.when')}</legend>
           <div className={styles.radios}>
@@ -562,7 +585,7 @@ function GlobalEditPanel({ ref, layout, data, tariff, inEffect, onClose }: {
           <button type="button" className={`${base.button} ${base.secondary} ${base.large}`} onClick={onClose}>{t('dialog.close')}</button>
         </div>
         <p className={styles.smallNote} data-testid="delivery-save-reason">
-          {changes.length === 0 ? t('pst.dv.noChange') : errors > 0 ? t('fs.foot.errors', { count: errors }) : t('pst.dv.confirmNote')}
+          {changes.length === 0 ? t('pst.dv.noChange') : errors > 0 ? t('fs.foot.errors', { count: errors }) : commentMissing ? t('pst.dv.commentMissing') : t('pst.dv.confirmNote')}
         </p>
         <p className={styles.smallNote}>{t('pst.dv.auditNote')}</p>
       </div>
@@ -594,6 +617,7 @@ function GlobalEditPanel({ ref, layout, data, tariff, inEffect, onClose }: {
                 <dt>{t('pst.dv.check')}</dt>
                 <dd><span className={styles.checkOk}><CircleCheck aria-hidden /><span>{t('pst.dv.checkLine', { center: formatMoney(centerValue ?? 0), tariffCenter: formatMoney(tariffCenter), address: formatMoney(addressValue ?? 0), tariffAddress: formatMoney(tariffAddress) })}</span></span></dd>
               </div>
+              <div><dt>{t('fs.dlg.comment')}</dt><dd>{trimmed}</dd></div>
             </dl>
             <div className={styles.impactBox}><p><strong>{t('pst.dv.impact')}</strong> {t('pst.dv.impactText')}</p></div>
             <p className={styles.confirmNote}>{at ? t('pst.dv.confirmScheduled', { at: tashkentDateTime(at) }) : t('pst.dv.confirmAudit')}</p>
@@ -751,8 +775,10 @@ function TariffDialog({ current, editing, layout, onClose }: { current: ElchiTar
   const missing = [centerValue, perKgValue, extraValue].some((value) => value === null);
   const bad = (value: number | null) => value !== null && (Number.isNaN(value) || value <= 0);
   const weightBad = weightValue === null || Number.isNaN(weightValue) || weightValue <= 0 || Math.round(weightValue * 1000) % 100 !== 0;
+  // BE-27 QA (backend 0f38b17): tarif qo'shish va tuzatishda izoh («Asos») majburiy, 3–500 belgi.
   const basisShort = basis.trim().length > 0 && basis.trim().length < 3;
-  const ready = !missing && !bad(centerValue) && !bad(perKgValue) && !(extraValue !== null && Number.isNaN(extraValue)) && !weightBad && at !== null && !past && !basisShort;
+  const basisMissing = basis.trim().length === 0;
+  const ready = !missing && !bad(centerValue) && !bad(perKgValue) && !(extraValue !== null && Number.isNaN(extraValue)) && !weightBad && at !== null && !past && !basisShort && !basisMissing;
 
   const submit = () => {
     if (!ready || centerValue === null || perKgValue === null || extraValue === null || weightValue === null || !at) return;
@@ -762,7 +788,7 @@ function TariffDialog({ current, editing, layout, onClose }: { current: ElchiTar
       perExtraKg: perKgValue,
       addressExtra: extraValue,
       effectiveFrom: at,
-      ...(basis.trim() ? { comment: basis.trim() } : {}),
+      comment: basis.trim(),
     }, {
       onSuccess: () => {
         onClose();
@@ -796,7 +822,7 @@ function TariffDialog({ current, editing, layout, onClose }: { current: ElchiTar
       testId="tariff-dialog"
       footer={(
         <>
-          {missing ? <span className={styles.footHint}>{t('pst.dv.tMissing')}</span> : null}
+          {missing ? <span className={styles.footHint}>{t('pst.dv.tMissing')}</span> : basisMissing ? <span className={styles.footHint}>{t('pst.dv.tBasisMissing')}</span> : null}
           <DialogCancel onClick={onClose} disabled={save.isPending}>{t('fs.cancel')}</DialogCancel>
           <DialogPrimary onClick={submit} disabled={!ready} saving={save.isPending} savingLabel={t('fs.dlg.saving')} shortcut={false}>{t('pst.dv.tSave')}</DialogPrimary>
         </>
@@ -833,9 +859,9 @@ function TariffDialog({ current, editing, layout, onClose }: { current: ElchiTar
         <div className={base.field}>
           <div className={base.commentHead}>
             <label htmlFor="tariff-basis" className={base.commentLabel}>{t('pst.dv.tBasis')}</label>
-            <span className={base.commentHint}>{t('pst.dv.optional')}</span>
+            <span className={base.commentHint}>{t('pst.dv.required')}</span>
           </div>
-          <input id="tariff-basis" className={styles.textInput} type="text" placeholder={t('pst.dv.tBasisPlaceholder')} value={basis} maxLength={500} onChange={(event) => setBasis(event.target.value)} disabled={save.isPending} aria-invalid={basisShort || undefined} />
+          <input id="tariff-basis" className={styles.textInput} type="text" placeholder={t('pst.dv.tBasisPlaceholder')} value={basis} maxLength={500} onChange={(event) => setBasis(event.target.value)} disabled={save.isPending} aria-invalid={basisShort || undefined} aria-required />
           {basisShort ? <p className={base.error}><CircleX aria-hidden /><span>{t('pst.err.comment')}</span></p> : null}
         </div>
         <div className={styles.infoNote} role="note">

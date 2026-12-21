@@ -62,9 +62,11 @@ interface AuditChange {
 
 /**
  * Bitta audit yozuvidan bo'lim kalitlari bo'yicha o'zgarishlar:
- * - `pricing.policy.update` / `pricing.policy.cancel` [taklif] — `meta.before`/`meta.after` (narx sozlamasi ko'rinishi);
- * - `finance.setting.update` / `lead.setting.update` [taklif] — `entityId` = kalit, `meta.before`/`meta.after` (son);
- * - `*.cancel` — `meta.cancelled` (bekor qilingan qiymat).
+ * - `pricing.policy.update` — `meta.before`/`meta.after` (narx sozlamasi ko'rinishi), `pricing.policy.cancel` —
+ *   `meta.cancelled` (bekor qilingan `values` va `effectiveFrom`);
+ * - `finance.setting.update` / `lead.setting.update` — `entityId` = kalit, `meta.before`/`meta.after` (son);
+ * - `finance.setting.cancel` — `meta.cancelled` (bekor qilingan qiymat); `lead.setting.cancel` (BE-48) —
+ *   `meta.before` (bekor qilingan qiymat), `meta.after` (qaytgan qiymat), `meta.effectiveFrom`.
  */
 export function auditChanges(record: SettingsAuditRecord, specs: readonly SettingSpec[]): AuditChange | null {
   const meta = record.meta;
@@ -92,8 +94,10 @@ export function auditChanges(record: SettingsAuditRecord, specs: readonly Settin
   const spec = specs.find((item) => item.key === record.entityId && item.source !== 'policy');
   if (!spec) return null;
   if (cancellation) {
-    const cancelled = (meta.cancelled ?? {}) as Record<string, unknown>;
-    return { changes: [{ spec, before: numberOf(cancelled.value), after: null }], effectiveFrom: text(cancelled.effectiveFrom) ?? record.createdAt, comment, cancellation };
+    const cancelled = meta.cancelled && typeof meta.cancelled === 'object' ? (meta.cancelled as Record<string, unknown>) : null;
+    const value = cancelled ? numberOf(cancelled.value) : numberOf(meta.before);
+    const effectiveFrom = (cancelled ? text(cancelled.effectiveFrom) : null) ?? text(meta.effectiveFrom) ?? record.createdAt;
+    return { changes: [{ spec, before: value, after: null }], effectiveFrom, comment, cancellation };
   }
   const after = numberOf(meta.after);
   if (after === null) return null;

@@ -43,7 +43,9 @@ export interface MockTariffRow {
   effectiveFrom: string;
   createdBy: string;
   createdAt: string;
-  /** Taklif: rejalashtirilgan tarif bekor qilingan (ro'yxatda ko'rinmaydi). */
+  /** Backend `updatedAt`; testlar qo'shgan qatorda yo'q bo'lsa — javobda `createdAt`. */
+  updatedAt?: string;
+  /** Kelgusi tarif bekor qilingan (BE-25): ro'yxatda va hisobda yo'q, audit qoladi. */
   isDeleted: boolean;
 }
 
@@ -57,7 +59,7 @@ interface SettingsState {
 const seedState = (): SettingsState => ({
   scheduled: [],
   // FE-19 sverka izohi shu sanani ko'rsatadi (tarif 01.11.2026 dan).
-  tariffs: [{ id: '1', ...TARIFF_SEED, effectiveFrom: '2026-11-01T00:00:00.000+05:00', createdBy: SEED_ACTOR.id, createdAt: '2026-10-31T04:00:00.000Z', isDeleted: false }],
+  tariffs: [{ id: '1', ...TARIFF_SEED, effectiveFrom: '2026-11-01T00:00:00.000+05:00', createdBy: SEED_ACTOR.id, createdAt: '2026-10-31T04:00:00.000Z', updatedAt: '2026-10-31T04:00:00.000Z', isDeleted: false }],
   updatedAt: SEED_AT,
   updatedBy: SEED_ACTOR.id,
 });
