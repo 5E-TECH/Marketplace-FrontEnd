@@ -40,6 +40,8 @@ export default function SupervisorOperatorsPage() {
   const viewer = { id: auth?.id ?? '', code: userCode(auth?.id ?? ''), name: auth?.name ?? '' };
   const tablet = narrow && !phone;
   const [stateRow, setStateRow] = useState<NowRow | null>(null);
+  // «Hisobot» (FE-54): desktopda «Real vaqtda yangilanadi · Eksport» tablar qatorining o'ng tomonida (admin hisobotidek).
+  const [reportActions, setReportActions] = useState<HTMLDivElement | null>(null);
   const live = useQueueOperatorsQuery(tab === 'now');
   // Operator profili — `?operator=` (FE-15 «Jamoa» dan «Hozir» ga o'tish ham shu): desktopda o'ng panel, telefonda sahifa.
   const operatorId = tab === 'now' ? params.get('operator') : null;
@@ -97,6 +99,7 @@ export default function SupervisorOperatorsPage() {
             <button type="button" className={styles.primaryAction} onClick={() => setAdding(true)}><UserPlus aria-hidden />{t('staff.ops.add')}</button>
           </div>
         ) : null}
+        {tab === 'report' && !narrow ? <div ref={setReportActions} className={styles.actions} data-testid="report-actions" /> : null}
       </div>
       {tab === 'team' ? (
         <TeamTab
@@ -109,7 +112,7 @@ export default function SupervisorOperatorsPage() {
         />
       ) : tab === 'now' ? (
         <NowTab layout={phone ? 'phone' : narrow ? 'tablet' : 'desktop'} onOpen={openOperator} onChangeState={setStateRow} />
-      ) : tab === 'report' ? <ReportTab /> : <PlaceholderPage />}
+      ) : tab === 'report' ? <ReportTab actions={narrow ? null : reportActions} /> : <PlaceholderPage />}
       {tab === 'now' && !phone ? (
         <Drawer
           open={Boolean(operatorId)}
