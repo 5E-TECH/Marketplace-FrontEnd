@@ -202,6 +202,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/supervisor/leads', load: leads, roles: ['SUPERVISOR'], label: 'nav.leads', navIcon: <Inbox /> },
   { path: '/supervisor/leads/:leadId', load: lead, roles: ['SUPERVISOR'], label: 'nav.leads', section: '/supervisor/leads' },
   { path: '/supervisor/orders', load: orders, roles: ['SUPERVISOR'], label: 'nav.orders', navIcon: <ShoppingBag /> },
+  // «Muammoli» tabi (FE-74, karkas-E 3.2.4 `nazoratchi-muammoli`): Buyurtmalar sahifasi, sabab bo'yicha ro'yxat (`?reason=`).
+  { path: '/supervisor/orders/problems', load: orders, roles: ['SUPERVISOR'], label: 'nav.orders', section: '/supervisor/orders' },
   { path: '/supervisor/orders/:orderId', load: order, roles: ['SUPERVISOR'], label: 'nav.orders', section: '/supervisor/orders' },
   { path: '/supervisor/operators', load: () => import('../../pages/SupervisorOperatorsPage/SupervisorOperatorsPage'), roles: ['SUPERVISOR'], label: 'nav.operators', navIcon: <Headset /> },
   // Operator profili (FE-21, nazoratchi-operator-profili): «Operatorlar» ichki sahifasi.

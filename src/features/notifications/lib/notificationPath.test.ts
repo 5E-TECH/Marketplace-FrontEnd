@@ -80,8 +80,11 @@ describe('bildirishnoma bosilsa ochiladigan sahifa (umumiy-bildirishnomalar §4)
       expect(getNotificationPath(item(type, { actId: 'OT-000012' }), 'WHOLESALER')).toBe('/wholesaler/returns');
       expect(getNotificationPath(item(type, { actId: 'OT-000012' }), 'ADMIN')).toBeNull();
     }
+    // BE-96 (FE-74): nazoratchiga kunlik muammoli buyurtmalar → «Buyurtmalar» → «Muammoli» (backend `path` emas)
+    expect(getNotificationPath(item('problem_orders_daily', { date: '2026-12-16', total: 4, path: '/supervisor/problem-orders' }), 'SUPERVISOR')).toBe('/supervisor/orders/problems');
+    expect(getNotificationPath(item('problem_orders_daily', { path: '/supervisor/problem-orders' }), 'ADMIN')).toBeNull();
     // sahifasi yo'q turlar — matni backenddan, havolasiz (backend `path` ham ishlatilmaydi)
-    for (const [type, role] of [['broadcast', 'AFFILIATE'], ['broadcast', 'ADMIN'], ['problem_orders_daily', 'SUPERVISOR'], ['lot_return_requested', 'ADMIN'], ['lot_blocked', 'WHOLESALER'], ['lot_expiry_warning', 'ADMIN']] as const) {
+    for (const [type, role] of [['broadcast', 'AFFILIATE'], ['broadcast', 'ADMIN'], ['broadcast', 'SUPERVISOR'], ['lot_return_requested', 'ADMIN'], ['lot_blocked', 'WHOLESALER'], ['lot_expiry_warning', 'ADMIN']] as const) {
       expect(getNotificationPath(item(type, { path: '/supervisor/problem-orders' }), role)).toBeNull();
     }
   });

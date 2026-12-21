@@ -1,4 +1,5 @@
 import type { UserRole } from '../../auth/model/authTypes';
+import { PROBLEM_ORDERS_PATH } from '../../problemOrders/lib/problemOrderView';
 import type { AppNotification } from '../model/notificationTypes';
 
 const id = (value: unknown): string | null => {
@@ -37,10 +38,11 @@ export const withdrawalsPath = (withdrawalId: string | null): string =>
  *    (BE-58, BE-98, BE-57 `lot_expiry_warning`, `lot_blocked_wholesaler`, `lot_stale_weekly`, `lot_return_scheduled`,
  *    `lot_return_rejected`) → optovikka «Qoldiq» (§4: «Qoldiq → «Muddat»; partiya»);
  *  - optovikka topshirish akti tayyor, topshirildi, bekor qilindi (BE-57 `wholesaler_return_ready|handed|cancelled`,
- *    `{actId}`) → optovikka «Qaytgan tovar va brak» (OT-aktlar).
- * Sahifasi yo'q tur (umumiy e’lon `broadcast`, nazoratchiga muammoli buyurtmalar `problem_orders_daily`, adminga
- * qaytarib olish so‘rovi `lot_return_requested`, boshqa rollar) — null: xabar faqat o'qilgan bo'ladi, matni
- * backenddan.
+ *    `{actId}`) → optovikka «Qaytgan tovar va brak» (OT-aktlar);
+ *  - nazoratchiga kunlik muammoli buyurtmalar (BE-96 `problem_orders_daily`, `{date, total, counts, path}`) →
+ *    «Buyurtmalar» → «Muammoli» tabi (FE-74; backend `path` `/supervisor/problem-orders` — frontendda yo'l boshqa).
+ * Sahifasi yo'q tur (umumiy e’lon `broadcast`, adminga qaytarib olish so‘rovi `lot_return_requested`, boshqa rollar)
+ * — null: xabar faqat o'qilgan bo'ladi, matni backenddan.
  */
 export function getNotificationPath(notification: AppNotification, role: UserRole | undefined): string | null {
   const { data } = notification;
@@ -80,6 +82,7 @@ export function getNotificationPath(notification: AppNotification, role: UserRol
     }
   }
   if (role === 'OPERATOR_LEAD') return notification.type === 'lead_callback_reminder' ? '/operator' : null;
+  if (role === 'SUPERVISOR') return notification.type === 'problem_orders_daily' ? PROBLEM_ORDERS_PATH : null;
   if (role === 'WHOLESALER') {
     switch (notification.type) {
       case 'base_price_approved':
