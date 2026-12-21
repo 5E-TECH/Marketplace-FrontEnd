@@ -132,6 +132,8 @@ export interface OperatorRoster {
   names: NameMap;
   active: string[];
   blocked: string[];
+  /** FE-32: nazoratchilar (admin ko'rinishi) — ish joyida lid olib natija kiritgan bo'lsa, hisobotda alohida guruh. */
+  supervisors: ReadonlySet<string>;
 }
 
 /** Operatorlar: admin — xodimlar ro'yxati (bloklangan ham), nazoratchi — `queue-summary` ismlari. */
@@ -139,15 +141,18 @@ export const useOperatorNamesQuery = (enabled: boolean, admin: boolean) => useQu
   queryKey: metricsKeys.names(admin ? 'OPERATOR' : 'OPERATOR_LIVE'),
   queryFn: async ({ signal }): Promise<OperatorRoster> => {
     if (admin) {
-      const staff = await getStaff({ roles: ['OPERATOR_LEAD'] }, signal);
+      // Nazoratchilar ham (FE-32): backend `groupBy=OPERATOR` urinish egasi bo'yicha — nazoratchi qatorini ajratish uchun.
+      const staff = await getStaff({ roles: ['OPERATOR_LEAD', 'SUPERVISOR'] }, signal);
+      const operators = staff.filter((item) => item.role !== 'SUPERVISOR');
       return {
         names: new Map(staff.map((item) => [item.id, shortPersonName(item.name || item.code)])),
-        active: staff.filter((item) => !item.isBlocked).map((item) => item.id),
-        blocked: staff.filter((item) => item.isBlocked).map((item) => shortPersonName(item.name || item.code)),
+        active: operators.filter((item) => !item.isBlocked).map((item) => item.id),
+        blocked: operators.filter((item) => item.isBlocked).map((item) => shortPersonName(item.name || item.code)),
+        supervisors: new Set(staff.filter((item) => item.role === 'SUPERVISOR').map((item) => item.id)),
       };
     }
     const live = await getOperatorsLive(signal);
-    return { names: new Map(live.map((item) => [item.operatorId, shortPersonName(item.name)])), active: live.map((item) => item.operatorId), blocked: [] };
+    return { names: new Map(live.map((item) => [item.operatorId, shortPersonName(item.name)])), active: live.map((item) => item.operatorId), blocked: [], supervisors: new Set() };
   },
   enabled,
   staleTime: 5 * 60_000,

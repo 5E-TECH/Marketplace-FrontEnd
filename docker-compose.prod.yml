@@ -11,6 +11,8 @@ services:
       dockerfile: Dockerfile
       args:
         VITE_API_URL: ${VITE_API_URL:?VITE_API_URL kerak — masalan https://api.elchimarket.uz/api/v1}
+        # Nazoratchi ish joyi (ega qarori): bo'sh — yoqilgan, `false` — menyu bandi va marshrut yo'q.
+        VITE_SUPERVISOR_WORKSPACE: ${VITE_SUPERVISOR_WORKSPACE:-}
     image: marketplace-frontend:latest
     restart: unless-stopped
     # Domen bo'lmasa SPA shu port orqali ochiladi (http://SERVER_IP:8080).

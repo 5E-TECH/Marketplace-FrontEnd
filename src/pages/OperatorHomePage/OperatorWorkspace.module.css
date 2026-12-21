@@ -218,6 +218,8 @@
 .today { display: flex; flex-direction: column; margin-top: auto; }
 .todayHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .todayHead h2 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
+/* FE-32: nazoratchining «Bugun — siz» yonida — «real vaqtda». */
+.todayLive { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
 
 .textLink {
   display: inline-flex;
