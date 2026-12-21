@@ -67,7 +67,7 @@ function queryErrors(url: URL): FieldError[] {
   return errors;
 }
 
-const invalid = (errors: FieldError[]) => fail(400, 'VALIDATION_ERROR', errors.map(([, text]) => text) as unknown as string, undefined, {
+const invalid = (errors: FieldError[]) => fail(400, 'VALIDATION_ERROR', errors.map(([, text]) => text), undefined, {
   details: errors.map(([field, error]) => ({ field, error })),
 });
 

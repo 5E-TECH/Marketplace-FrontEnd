@@ -189,7 +189,7 @@ const readBody = async (request: Request): Promise<Record<string, unknown>> => {
 type FieldError = [field: string, message: string];
 
 /** 400 VALIDATION_ERROR — `message` massivi va `details[{field, error}]` (global filtr shakli). */
-const invalid = (errors: FieldError[]) => fail(400, 'VALIDATION_ERROR', errors.map(([, text]) => text) as unknown as string, undefined, {
+const invalid = (errors: FieldError[]) => fail(400, 'VALIDATION_ERROR', errors.map(([, text]) => text), undefined, {
   details: errors.map(([field, error]) => ({ field, error })),
 });
 
