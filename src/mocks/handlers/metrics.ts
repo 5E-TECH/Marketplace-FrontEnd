@@ -1,15 +1,16 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import { findMockUserById } from '../fixtures/users';
+import { db } from '../db';
+import { allMockAccounts, findMockUserById } from '../fixtures/users';
 import {
   AFFILIATE_ROWS, BALANCES, FINANCE, OFFER_RANGE, OFFER_TODAY, OPERATORS_RANGE, OPERATORS_TODAY, RANGE_TOTALS, REFUSALS_501, REGIONS_501,
   STREAMS, TODAY_TOTALS, VARIANTS, type Counts, type OperatorCounts,
 } from '../fixtures/metrics';
-import { API, addDays, ok, tashkentDate } from '../utils';
+import { API, addDays, fail, ok, tashkentDate } from '../utils';
 import { guard, invalid } from './staff';
 
 /**
- * Ko'rsatkichlar (FE-22): BE-46 `GET /admin/metrics` (ADMIN/SUPERADMIN), BE-39 `GET /admin/reports/s1-s3` (+ CSV) va
- * taklif endpointlari — `/supervisor/metrics`, `/admin/metrics/streams`, `/admin/reports/offers/{id}/refusals|regions`,
+ * Ko'rsatkichlar (FE-22): BE-46 `GET /admin/metrics` (ADMIN/SUPERADMIN), BE-55 `GET /supervisor/metrics` (SUPERVISOR),
+ * BE-39 `GET /admin/reports/s1-s3` (+ CSV) va taklif endpointlari — `/admin/metrics/streams`, `/admin/reports/offers/{id}/refusals|regions`,
  * `/admin/finance/affiliate-balances` (docs/api-taklif/fe-22-dashboard-hisobotlar.md). Javob shakli — backend DTO.
  */
 
@@ -79,6 +80,12 @@ const sumOps = (list: readonly OperatorCounts[]): OperatorCounts => list.reduce<
   delivered: total.delivered + c.delivered, refused: total.refused + c.refused, firstCall: 5,
 }), { attempts: 0, confirmed: 0, worked: 0, delivered: 0, refused: 0, firstCall: 5 });
 
+/** Operator kesimi sanoqlari: davrda ishlagan operatorlar (backend ishlamaganiga qator bermaydi). */
+function operatorCounts(scope: Scope): Array<{ id: string; counts: OperatorCounts }> {
+  const source = scope.kind === 'range' ? OPERATORS_RANGE : OPERATORS_TODAY;
+  return Object.entries(source).map(([id, counts]) => ({ id, counts: scope.kind === 'range' ? scale(counts, scope.factor) : scope.kind === 'day' ? scale(counts, 0.9) : counts }));
+}
+
 const PRODUCT_PRICE: Record<string, number> = { '501': 262_000, '502': 221_000, '503': 323_000, '504': 180_000 };
 const PRODUCT_NAME: Record<string, string> = { '501': 'Simsiz quloqchinlar', '502': 'Oshxona tarozisi', '503': 'Elektr choynak', '504': 'Bolalar termos shishasi' };
 
@@ -124,8 +131,7 @@ export function platformMetrics(url: URL) {
     };
   }
   if (groupBy === 'OPERATOR') {
-    const source = scope.kind === 'range' ? OPERATORS_RANGE : OPERATORS_TODAY;
-    const rows = Object.entries(source).map(([id, counts]) => ({ id, counts: scope.kind === 'range' ? scale(counts, scope.factor) : scope.kind === 'day' ? scale(counts, 0.9) : counts }));
+    const rows = operatorCounts(scope);
     const totals = sumOps(rows.map((row) => row.counts));
     return {
       from, to, groupBy,
@@ -169,7 +175,75 @@ function offerShare(productId: string, url: URL) {
   return row ? (row.validLeads * factor) / base.validLeads : 0;
 }
 
+// ── BE-79 operatorlar KPI fayli (`GET /admin/metrics/operators/export`) — backend `metrics-report.ts` va `report-file.ts` ──
+
+const KPI_COLUMNS = [
+  'Operator ID si', 'Operator', 'Urinishlar', 'Ishlagan yaroqli lidlar', 'Tasdiqlangan', 'Sotuv (mijoz oldi)', 'Rad etilgan', 'Tasdiq, %',
+  'Sotilish, %', 'Birinchi qo‘ng‘iroq (median), daq', 'Upsell, %', 'Upsell bonusi, so‘m', 'Upsell bonusi, dona',
+];
+const KPI_METRICS = ['attempts', 'worked', 'confirmed', 'delivered', 'refused', 'approveRate', 'saleRate', 'firstCallMedianMinutes'] as const;
+type KpiCell = string | number | null;
+/** Backend `csvCell` (formula himoyasi va qo'shtirnoq). */
+const kpiText = (value: string) => {
+  let text = value.replace(/(^|[,;\t\r\n])([ \t"]*)(?=[=+\-@])/g, "$1$2'");
+  if (/^[\t\r]/.test(text)) text = `'${text}`;
+  return /[;"\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+};
+const kpiCell = (value: KpiCell, numeric: boolean) => {
+  if (value === null) return '';
+  if (numeric && typeof value === 'number') return Number.isInteger(value) ? String(value) : String(value).replace('.', ',');
+  return kpiText(String(value));
+};
+const KPI_QUERY = ['from', 'to', 'format'];
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const realDay = (value: string) => {
+  const day = new Date(`${value}T00:00:00Z`);
+  return DAY_RE.test(value) && !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === value;
+};
+
+/**
+ * Backend tartibi: guard (401/403, faqat ADMIN va SUPERADMIN) → DTO (`OperatorKpiExportQueryDto`: `from`, `to` —
+ * `@Matches`, `format` — csv|pdf; ortiqcha parametr — 400, `message` massiv) → faqat API mijozidan (`X-Requested-With`
+ * yoki `Authorization`, aks holda 403) → lead-service davr qoidasi (400, matn) → fayl (UTF-8 BOM, «;», CRLF). Upsell —
+ * operator «Mening statistikam» hisobi; namunada upsell yo'q (foiz bo'sh, bonus 0).
+ */
+function operatorKpiExport(request: Request, cookies: Record<string, string>) {
+  const { denied } = guard(request, cookies);
+  if (denied) return denied;
+  const url = new URL(request.url);
+  const params = url.searchParams;
+  const errors = [...new Set(params.keys())].filter((key) => !KPI_QUERY.includes(key)).map((field) => ({ field, error: `property ${field} should not exist` }));
+  for (const field of ['from', 'to']) if (!DAY_RE.test(params.get(field) ?? '')) errors.push({ field, error: `${field} must match /^\\d{4}-\\d{2}-\\d{2}$/ regular expression` });
+  const format = params.get('format') ?? 'csv';
+  if (!['csv', 'pdf'].includes(format)) errors.push({ field: 'format', error: 'format must be one of the following values: csv, pdf' });
+  if (errors.length) return fail(400, 'VALIDATION_ERROR', '', undefined, { message: errors.map((item) => item.error), details: errors });
+  const fromClient = request.headers.get('x-requested-with')?.toLowerCase() === 'xmlhttprequest' || Boolean(request.headers.get('authorization'));
+  if (!fromClient) return fail(403, 'FORBIDDEN', 'Eksport faqat panel orqali: X-Requested-With sarlavhasi kerak');
+  const from = params.get('from') ?? '';
+  const to = params.get('to') ?? '';
+  for (const [field, value] of [['from', from], ['to', to]] as const) if (!realDay(value)) return fail(400, 'VALIDATION_ERROR', `${field}: YYYY-MM-DD sana kerak`);
+  if (from > to) return fail(400, 'VALIDATION_ERROR', 'from to dan katta');
+  if (dayIndex(to) - dayIndex(from) >= MAX_DAYS) return fail(400, 'VALIDATION_ERROR', 'Davr bir yildan oshmasin');
+  if (format === 'pdf') {
+    return new HttpResponse('%PDF-1.4\n% namuna\n', { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="operatorlar-kpi_${from}_${to}.pdf"`, 'Cache-Control': 'private, no-store' } });
+  }
+  // Backend `loadPlatformMetrics(..., groupBy: OPERATOR)` — `GET /admin/metrics?groupBy=OPERATOR` bilan bitta hisob.
+  const metricsUrl = new URL(url);
+  metricsUrl.search = new URLSearchParams({ from, to, groupBy: 'OPERATOR' }).toString();
+  const metrics = platformMetrics(metricsUrl);
+  const metricCells = (row: Record<string, unknown>): KpiCell[] => KPI_METRICS.map((key) => (row[key] as KpiCell | undefined) ?? null);
+  const rows: KpiCell[][] = metrics.leads.rows.map((row) => [row.key, findMockUserById(row.key)?.name || `#${row.key}`, ...metricCells(row), null, 0, 0]);
+  const total: KpiCell[] = ['Jami', '', ...metricCells(metrics.leads.totals), null, 0, 0];
+  const line = (cells: KpiCell[]) => cells.map((cell, index) => kpiCell(cell, index >= 2)).join(';');
+  const csv = `\uFEFF${[KPI_COLUMNS.map(kpiText).join(';'), ...rows.map(line), line(total)].join('\r\n')}\r\n`;
+  return new HttpResponse(csv, {
+    headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="operatorlar-kpi_${from}_${to}.csv"`, 'Cache-Control': 'private, no-store' },
+  });
+}
+
 export const metricsHandlers: HttpHandler[] = [
+  http.get(`${API}/admin/metrics/operators/export`, ({ request, cookies }) => operatorKpiExport(request, cookies)),
+
   http.get(`${API}/admin/metrics/streams`, ({ request, cookies }) => {
     const { denied } = guard(request, cookies);
     if (denied) return denied;
@@ -194,14 +268,33 @@ export const metricsHandlers: HttpHandler[] = [
     return checkRange(url) ?? ok(platformMetrics(url));
   }),
 
-  // Taklif: nazoratchi ko'rsatkichlari — shu jamoaning (namunada hamma operator) DAY va OPERATOR kesimi.
+  // BE-55 `GET /supervisor/metrics` (faqat SUPERVISOR): o'z jamoasi — DAY va OPERATOR kesimi, moliya null, `team` va
+  // `operators` (jamoa ro'yxati). Operator kesimida faqat jamoa operatorlari va `name`; jamoa yoki operator yo'q — nol.
   http.get(`${API}/supervisor/metrics`, ({ request, cookies }) => {
-    const { denied } = guard(request, cookies, ['SUPERVISOR', 'ADMIN', 'SUPERADMIN']);
+    const { actor, denied } = guard(request, cookies, ['SUPERVISOR']);
     if (denied) return denied;
     const url = new URL(request.url);
     const groupBy = url.searchParams.get('groupBy') ?? 'DAY';
-    if (!['DAY', 'OPERATOR'].includes(groupBy)) return invalid('groupBy', 'Nazoratchiga faqat DAY va OPERATOR');
-    return checkRange(url) ?? ok({ ...platformMetrics(url), finance: null });
+    if (!['DAY', 'OPERATOR'].includes(groupBy)) return invalid('groupBy', 'groupBy faqat DAY yoki OPERATOR');
+    const error = checkRange(url);
+    if (error) return error;
+    const team = db.teams.find((item) => item.supervisorId === actor.id) ?? null;
+    const members = team ? allMockAccounts().filter((account) => account.role === 'OPERATOR_LEAD' && !account.isDeleted && account.staff?.teamId === team.id) : [];
+    const base = {
+      team: team ? { id: team.id, supervisorId: actor.id, supervisorName: actor.name } : null,
+      operators: members.map((account) => ({ id: account.id, name: account.name })),
+      finance: null,
+    };
+    if (groupBy !== 'OPERATOR') return ok({ ...platformMetrics(url), ...base });
+    const names = new Map(members.map((account) => [account.id, account.name]));
+    const from = url.searchParams.get('from') ?? '';
+    const to = url.searchParams.get('to') ?? '';
+    const rows = operatorCounts(scopeOf(from, to)).filter((row) => names.has(row.id));
+    const totals = rows.length ? sumOps(rows.map((row) => row.counts)) : { attempts: 0, confirmed: 0, worked: 0, delivered: 0, refused: 0, firstCall: null };
+    return ok({
+      from, to, groupBy, ...base,
+      leads: { rows: rows.map(({ id, counts }) => operatorRow(id, counts, { name: names.get(id) ?? null })), totals: operatorRow('TOTAL', totals) },
+    });
   }),
 
   http.get(`${API}/admin/reports/offers/:productId/refusals`, ({ request, cookies, params }) => {
