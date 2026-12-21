@@ -45,6 +45,11 @@
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding-top: 4px; }
 .actions > p { margin: 0; flex: 1 1 200px; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
 .actions > button[data-wide-phone] { flex: 1 1 100%; }
+.actions > p.signedScan { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; color: var(--color-text); }
+.signedScan > svg { width: 16px; height: 16px; flex: none; color: var(--color-success); }
+/* Topshirilgan aktlar: akt raqami — kartani ochadi; imzoli skan bori — ostida kichik matn. */
+.actLink { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--color-action); cursor: pointer; text-align: start; }
+.actLink:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; border-radius: 4px; }
 .grow { flex: 1 1 auto; min-width: 0; }
 .finishCount { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 8px; box-sizing: border-box; border-radius: 999px; background: rgb(255 255 255 / 18%); font-size: 13px; line-height: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 

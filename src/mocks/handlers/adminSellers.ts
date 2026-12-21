@@ -1,39 +1,56 @@
 import { http, type HttpHandler } from 'msw';
+import type { FraudAction } from '../../features/adminFraud/model/fraudTypes';
 import { FRAUD_RULES } from '../../features/adminFraud/model/fraudTypes';
 import { db } from '../db';
 import { SELLER_HOLD, SELLER_PROFILE, streamSeed } from '../fixtures/adminSellers';
 import { AFFILIATE_ROWS, STREAMS as METRIC_STREAMS } from '../fixtures/metrics';
 import { allMockAccounts, type MockAccount } from '../fixtures/users';
-import { API, fail, ok, pageOf, periodError, tashkentDate } from '../utils';
+import { API, fail, ok, pageOf, tashkentDate } from '../utils';
 import { streamsOf } from './affiliate';
-import { mockSelfEmployedOf, mockSellerAvailable } from './financeWithdrawals';
+import { mockReservedOf, mockSelfEmployedOf, mockSellerAvailable, mockWithdrawalsPageOf } from './financeWithdrawals';
 import { addMockFraudAction, mockFraudActionsOf } from './fraud';
 import { leadRow, platformMetrics } from './metrics';
-import { audit, guard, invalid, targetOf, view } from './staff';
+import { audit, extraFields, guard, invalid, rejected, targetOf, view } from './staff';
 
 /**
- * Admin «Sotuvchilar» (FE-35) — taklif endpointlari (docs/api-taklif/fe-35-admin-sotuvchilar.md, backendda hali yo'q):
- * `GET /admin/sellers`, `GET /admin/sellers/{id}`, `…/ledger`, `…/api-keys`, `…/api-keys/{keyId}/revoke`, `…/fee-hold`,
- * `…/fee-hold/release`, `GET /admin/streams`, `POST /admin/streams/{id}/pause|resume`. Faqat ADMIN va SUPERADMIN.
- * Statistika — BE-46 mock'i (`platformMetrics`) bilan bir manba, mavjud balans — FE-20/BE-22 mock'i, blok — FE-15 mock'i.
+ * Admin «Sotuvchilar» (FE-35) — backend BE-55 (b0e9ab7) bilan bir xil: `GET /admin/sellers` (ro'yxat), `GET /admin/sellers/{id}`
+ * (karta), `GET /admin/streams` (sahifalar), `POST /admin/streams/{id}/stop|resume`. Faqat ADMIN va SUPERADMIN. So'rovda
+ * ortiqcha parametr yoki maydon — 400 «property X should not exist» (`forbidNonWhitelisted`). Statistika — BE-46 mock'i
+ * (`platformMetrics`) bilan bir manba, mavjud balans — FE-20/BE-22 mock'i, blok — FE-15 mock'i.
+ * Taklif endpointlari (backendda yo'q, docs/api-taklif/fe-35-admin-sotuvchilar.md): `…/ledger`, `…/api-keys`,
+ * `…/api-keys/{keyId}/revoke`, `…/fee-hold`, `…/fee-hold/release`.
+ * Farq: mock ID lari `U-0001` ko'rinishida — backend `:id` va `affiliateId` ni musbat son sifatida tekshiradi (400), mockda
+ * `U-…` ID lar o'tkaziladi. Sahifa kliklari va lidlari «hamma vaqt» — mockda oxirgi 30 kun.
  */
 
 const STATUSES = ['ACTIVE', 'WARNING', 'HOLD', 'BLOCKED'] as const;
-const SORTS = ['leads', 'validRate', 'approveRate', 'saleRate', 'balance'] as const;
-const SE_FILTERS = ['VERIFIED', 'NOT_VERIFIED'];
-const STREAM_VIEWS = ['ACTIVE', 'STOPPED', 'NO_STOCK'] as const;
+const STREAM_STATUSES = ['ACTIVE', 'STOPPED'] as const;
+const SELLER_QUERY = ['search', 'status', 'productId', 'from', 'to', 'page', 'limit'] as const;
+const CARD_QUERY = ['from', 'to'] as const;
+const STREAM_QUERY = ['affiliateId', 'productId', 'status', 'code', 'page', 'limit'] as const;
+const STREAM_CODE = /^[A-Za-z0-9]{6}$/;
+const BIGINT = /^[1-9]\d*$/;
 const PRODUCT_PRICE: Record<string, number> = { '501': 262_000, '502': 221_000, '503': 323_000, '504': 180_000 };
 const DEFAULT_PRODUCT = { productId: '501', product: 'Simsiz quloqchinlar' };
 const DAY = 86_400_000;
+/** Backend: davr sukuti — bugun va oldingi 29 kun; ko'pi bilan 92 kun. */
+const DEFAULT_DAYS = 30;
+const MAX_DAYS = 92;
+/** Sifat chegarasi (TZ 7): kamida 50 lid; yaroqli ≥ 60% (barchadan), tasdiq ≥ 25% (yaroqlidan). */
+const QUALITY = { minLeads: 50, valid: 60, confirm: 25 };
 
 type StatsRow = ReturnType<typeof leadRow>;
-type Sanction = { kind: 'WARNING' | 'HOLD'; since: string; until: string | null; by: string | null; reason: string | null };
+type StopMark = { at: string; by: string | null; byName: string | null; reason: string | null };
+type FieldError = { field: string; error: string };
 
 interface StreamState {
-  pause: { at: string; by: string; reason: string; kind: 'ADMIN' } | null;
+  /** Admin belgisi (`admin_stopped_at`): sotuvchi blokdan chiqarilganda ham sahifa yopiq qoladi. */
+  admin: StopMark | null;
+  /** Firibgarlik qarori (`fraud_stopped_at`): qayta ochish faqat `overrideFraud: true` bilan. */
+  fraud: StopMark | null;
 }
 
-/** Mock holati: sahifani to'xtatish, haqni ushlash tafsiloti (seed `resetMockAdminSellers` bilan qaytadi). */
+/** Mock holati: sahifa belgilari, haqni ushlash tafsiloti (seed `resetMockAdminSellers` bilan qaytadi). */
 let streamState = new Map<string, StreamState>();
 let holdMeta = new Map<string, { until: string | null; by: string | null; reason: string | null }>();
 
@@ -42,62 +59,138 @@ export function resetMockAdminSellers(): void {
   holdMeta = new Map();
 }
 
+const bodyOf = async (request: Request): Promise<Record<string, unknown>> => {
+  const body = (await request.json().catch(() => ({}))) as unknown;
+  return body && typeof body === 'object' && !Array.isArray(body) ? body as Record<string, unknown> : {};
+};
 const reasonOf = async (request: Request) => {
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = await bodyOf(request);
   return { body, reason: typeof body.reason === 'string' ? body.reason.trim() : '' };
 };
 const needReason = () => invalid('reason', 'reason — sabab majburiy');
 const conflict = (code: string, message: string) => fail(409, code, message);
+const notFound = (message: string) => fail(404, 'NOT_FOUND', message);
 
 const sellerAccounts = () => allMockAccounts().filter((account) => account.role === 'AFFILIATE' && !account.isDeleted);
 const sellerById = (id: unknown) => {
   const account = targetOf(id);
-  return account?.role === 'AFFILIATE' ? account : null;
+  return account?.role === 'AFFILIATE' && !account.isDeleted ? account : null;
 };
+const accountIdByName = (name: string | null) => (name ? allMockAccounts().find((item) => item.name === name)?.id ?? null : null);
+
+// ── So'rov tekshiruvi (`ValidationPipe`) ──
+
+/** Sahifalash: `page ≥ 1`, `1 ≤ limit ≤ 100`. */
+function pagingErrors(url: URL): FieldError[] {
+  const errors: FieldError[] = [];
+  for (const [field, max] of [['page', null], ['limit', 100]] as const) {
+    const raw = url.searchParams.get(field);
+    if (raw === null) continue;
+    const value = Number(raw);
+    if (!Number.isInteger(value)) errors.push({ field, error: `${field} must be an integer number` });
+    else if (value < 1) errors.push({ field, error: `${field} must not be less than 1` });
+    else if (max !== null && value > max) errors.push({ field, error: `${field} must not be greater than ${max.toString()}` });
+  }
+  return errors;
+}
+
+/** `IsLeadBigintId`: musbat son. Mock sotuvchi ID lari (`U-0001`) — o'tkaziladi (fayl boshidagi farq). */
+function bigintError(url: URL, field: string): FieldError[] {
+  const raw = url.searchParams.get(field);
+  return raw !== null && !BIGINT.test(raw) && !raw.startsWith('U-') ? [{ field, error: `${field} musbat son bo‘lishi kerak` }] : [];
+}
+
+const validDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`))
+  && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+const addDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
+
+/** Backend `sellerPeriod`: ikkalasi yo'q — sukut; bittasi — 400; sana, tartib, 92 kun. Xato — biznes 400 (matn). */
+function periodOf(url: URL): { period: { from: string; to: string }; error?: undefined } | { error: Response; period?: undefined } {
+  const from = url.searchParams.get('from');
+  const to = url.searchParams.get('to');
+  if (from === null && to === null) {
+    const today = tashkentDate(Date.now());
+    return { period: { from: addDays(today, 1 - DEFAULT_DAYS), to: today } };
+  }
+  if (from === null) return { error: invalid('from', 'from va to birga beriladi') };
+  if (to === null) return { error: invalid('to', 'from va to birga beriladi') };
+  if (!validDay(from)) return { error: invalid('from', 'from YYYY-MM-DD sana') };
+  if (!validDay(to)) return { error: invalid('to', 'to YYYY-MM-DD sana') };
+  if (from > to) return { error: invalid('from', 'from to dan katta bo‘lmasin') };
+  const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY + 1;
+  if (days > MAX_DAYS) return { error: invalid('to', `Davr ${MAX_DAYS.toString()} kundan oshmasin`) };
+  return { period: { from, to } };
+}
+
+// ── Sotuvchi qatori ──
+
+type Sanction = { kind: 'WARNING' | 'HOLD'; since: string };
 
 /** Jazo: ushlash (sotuvchi bo'yicha) — saqlangan; ogohlantirish — choralar tarixidagi oxirgi `WARN`. */
 function sanctionOf(account: MockAccount): Sanction | null {
-  if (account.isBlocked) return null;
   const stored = account.seller?.sanction;
-  if (stored) return { kind: stored.kind, since: stored.since, until: null, by: null, reason: null, ...(stored.kind === 'HOLD' ? holdMeta.get(account.id) : {}) };
+  if (stored) return { kind: stored.kind, since: stored.since };
   const warn = mockFraudActionsOf(account.id).find((action) => action.action === 'WARN');
-  return warn ? { kind: 'WARNING', since: warn.createdAt, until: null, by: warn.actorName ?? null, reason: warn.reason } : null;
+  return warn ? { kind: 'WARNING', since: warn.createdAt } : null;
 }
 
+/** Holat ustunligi: BLOCKED > HOLD > WARNING > ACTIVE. */
 const statusOf = (account: MockAccount): (typeof STATUSES)[number] => (account.isBlocked ? 'BLOCKED' : sanctionOf(account)?.kind ?? 'ACTIVE');
 
-function selfEmployedOf(id: string) {
+/** JShShIR holati (finance): ariza yo'q — `NOT_SUBMITTED`. */
+function selfEmployedStatusOf(id: string) {
   const item = mockSelfEmployedOf(id);
-  if (!item) return { status: 'NONE', applicationId: null, submittedAt: null, pinflLast4: null, activity: null, checkedAt: null };
-  return { ...item, status: item.status === 'SUPERSEDED' ? 'PENDING' : item.status, applicationId: item.id };
+  if (!item) return 'NOT_SUBMITTED';
+  return item.status === 'SUPERSEDED' ? 'PENDING' : item.status;
 }
 
-const balanceOf = (account: MockAccount) => ({
-  available: mockSellerAvailable(account.id) ?? 0,
-  // Bloklashda ushlab turilgan haq bekor qilinadi.
-  hold: account.isBlocked ? 0 : SELLER_HOLD[account.id] ?? 0,
-  at: new Date().toISOString(),
-});
+/** Ro'yxatdagi balans ustunlari (finance BALANCES): ushlab turilgan, mavjud, band, yechish mumkin. */
+function balanceOf(account: MockAccount) {
+  const available = mockSellerAvailable(account.id) ?? 0;
+  const reserved = mockReservedOf(account.id);
+  return {
+    // Bloklashda ushlab turilgan haq bekor qilinadi.
+    hold: account.isBlocked ? 0 : SELLER_HOLD[account.id] ?? 0,
+    available,
+    reserved,
+    withdrawable: Math.max(0, available - reserved),
+  };
+}
 
-/** BE-46 `groupBy=AFFILIATE` qatorlari — «Hisobot: sotuvchi» bilan bir xil sonlar. */
-function statsOf(from: string, to: string, productId: string | null): Map<string, StatsRow> {
+/** BE-46 `groupBy=AFFILIATE` qatorlari — «Hisobot: sotuvchi» bilan bir xil sonlar (mahsulot filtrisiz). */
+function statsOf(from: string, to: string): Map<string, StatsRow> {
   const url = new URL('http://mock/admin/metrics');
   url.searchParams.set('groupBy', 'AFFILIATE');
   url.searchParams.set('from', from);
   url.searchParams.set('to', to);
-  if (productId) url.searchParams.set('productId', productId);
   return new Map(platformMetrics(url).leads.rows.map((row) => [String(row.key), row as StatsRow]));
 }
 
-const statsDto = (row: StatsRow | undefined) => (row ? {
-  clicks: row.clicks, leads: row.leads, invalid: row.invalid, duplicates: row.duplicates, validLeads: row.validLeads, validLeadRate: row.validLeadRate,
-  confirmed: row.confirmed, approveRate: row.approveRate, delivered: row.delivered, refused: row.refused, saleRate: row.saleRate,
-  inTransit: row.inTransit, inReview: row.inReview, affiliateIncome: row.affiliateIncome, epc: row.epc,
-} : null);
+/** BE-46 qatori (`platformRow`): daromad va EPC ro'yxatda hisoblanmaydi — `null`; davrda lid yo'q — nollar. */
+function statsDto(id: string, row: StatsRow | undefined) {
+  const value = (row ?? {}) as Partial<Record<string, number | null>>;
+  const num = (key: string) => value[key] ?? 0;
+  const orNull = (key: string) => value[key] ?? null;
+  return {
+    key: id,
+    clicks: num('clicks'), leads: num('leads'), invalid: num('invalid'), duplicates: num('duplicates'), validLeads: num('validLeads'),
+    noContact: orNull('noContact'), attempts: orNull('attempts'), worked: orNull('worked'),
+    confirmed: num('confirmed'), delivered: num('delivered'), refused: num('refused'),
+    validLeadRate: orNull('validLeadRate'), approveRate: orNull('approveRate'), saleRate: orNull('saleRate'),
+    lostLeadRate: orNull('lostLeadRate'), firstCallMedianMinutes: orNull('firstCallMedianMinutes'), averageCheck: orNull('averageCheck'),
+    affiliateIncome: null, epc: null,
+  };
+}
+
+function qualityOf(stats: ReturnType<typeof statsDto>) {
+  if (stats.leads < QUALITY.minLeads) return 'NOT_RATED';
+  return stats.validLeads * 100 < QUALITY.valid * stats.leads || stats.confirmed * 100 < QUALITY.confirm * stats.validLeads ? 'LOW' : 'OK';
+}
 
 // ── Sahifalar (oqimlar) ──
 
 const codesOf = (account: MockAccount) => [...new Set([...(account.seller?.codes ?? []), ...(METRIC_STREAMS[account.id] ?? []).map((item) => item.code)])];
+const productOf = (account: MockAccount) => AFFILIATE_ROWS[account.id] ?? DEFAULT_PRODUCT;
 
 /** Barqaror sahifa ID si: hisoblar tartibida (mock seed'i o'zgarmaydi). */
 function streamIds(): Map<string, string> {
@@ -106,14 +199,25 @@ function streamIds(): Map<string, string> {
   return ids;
 }
 
-function streamsOfSeller(account: MockAccount, stats: Map<string, StatsRow>, ids: Map<string, string>) {
+/** Sahifa belgilari: saqlangan holat yoki seed (admin to'xtatgani, firibgarlik qarori). */
+function marksOf(code: string): StreamState {
+  const stored = streamState.get(code);
+  if (stored) return stored;
+  const seed = streamSeed(code);
+  const mark = (value: { daysAgo: number; by: string; reason: string } | null): StopMark | null => (value ? {
+    at: new Date(Date.now() - value.daysAgo * DAY).toISOString(), by: accountIdByName(value.by), byName: value.by, reason: value.reason,
+  } : null);
+  return { admin: mark(seed.pause), fraud: mark(seed.fraud) };
+}
+
+/** Kliklar va lidlar — sotuvchi qatoridan ulush bo'yicha (yig'indisi sotuvchinikiga teng). */
+function streamsOfSeller(account: MockAccount, ids: Map<string, string>, lifetime: Map<string, StatsRow>) {
   const codes = codesOf(account);
-  const product = AFFILIATE_ROWS[account.id] ?? DEFAULT_PRODUCT;
-  const row = stats.get(account.id);
+  const product = productOf(account);
+  const row = lifetime.get(account.id);
   const seeds = codes.map(streamSeed);
   const weightSum = seeds.reduce((sum, seed) => sum + seed.weight, 0);
   const firstWeighted = seeds.findIndex((seed) => seed.weight > 0);
-  /** Sotuvchi qatorini sahifalarga ulush bo'yicha bo'lish (qoldiq — birinchisiga): yig'indisi natijaga teng. */
   const split = (total: number | null | undefined, index: number) => {
     const value = total ?? 0;
     if (!weightSum) return index === 0 ? value : 0;
@@ -123,117 +227,149 @@ function streamsOfSeller(account: MockAccount, stats: Map<string, StatsRow>, ids
   };
   return codes.map((code, index) => {
     const seed = seeds[index];
-    const state = streamState.get(code)?.pause ?? null;
-    const seedPause = streamState.has(code) ? null : seed.pause;
-    const pause = state ?? (seedPause ? { at: new Date(Date.now() - seedPause.daysAgo * DAY).toISOString(), by: seedPause.by, reason: seedPause.reason, kind: 'ADMIN' as const } : null);
-    const block = account.isBlocked ? account.seller?.block ?? null : null;
-    const stop = pause ?? (account.isBlocked ? { at: block?.at ?? new Date().toISOString(), by: block?.by ?? null, reason: block?.reason ?? null, kind: 'BLOCK' as const } : null);
-    const price = (PRODUCT_PRICE[product.productId] ?? 0) + seed.markup;
+    const marks = marksOf(code);
+    // Backend `stopOf`: admin belgisi, keyin firibgarlik qarori, keyin sotuvchi bloki (sanasiz).
+    const stop = marks.admin ? { source: 'ADMIN' as const, at: marks.admin.at, by: marks.admin.by, byName: marks.admin.byName, reason: marks.admin.reason }
+      : marks.fraud ? { source: 'FRAUD' as const, at: marks.fraud.at, by: marks.fraud.by, byName: marks.fraud.byName, reason: marks.fraud.reason }
+        : account.isBlocked ? { source: 'SELLER_BLOCKED' as const, at: null, by: null, byName: null, reason: null } : null;
     return {
       id: ids.get(code) ?? code,
       code,
-      link: `https://elchi.example/${code}`,
+      link: `/${code}`,
       affiliateId: account.id,
       affiliateName: account.name,
       productId: product.productId,
       productName: product.product,
-      salePrice: price,
-      markup: seed.markup,
-      status: stop ? 'STOPPED' : 'ACTIVE',
+      template: 'STANDART',
+      salePrice: (PRODUCT_PRICE[product.productId] ?? 0) + seed.markup,
+      status: stop ? 'STOPPED' as const : 'ACTIVE' as const,
       stop,
-      // Offer qoldig'i 0 (katalog) yoki namunadagi belgi — landing buyurtma qabul qilmaydi.
-      outOfStock: seed.outOfStock || db.offers.find((offer) => offer.productId === product.productId)?.stock === 0,
-      integrations: seed.integrations,
       clicks: split(row?.clicks, index),
       leads: split(row?.leads, index),
-      sales: split(row?.delivered, index),
       createdAt: new Date(Date.now() - seed.createdDaysAgo * DAY - 3_600_000).toISOString(),
     };
   });
 }
 
 type StreamDto = ReturnType<typeof streamsOfSeller>[number];
-const viewOf = (stream: StreamDto) => (stream.status === 'STOPPED' ? 'STOPPED' : stream.outOfStock ? 'NO_STOCK' : 'ACTIVE');
 
-/** Sahifa holati o'zgargach — mock seed pauzasi bir marta o'qiladi, keyin holat saqlanadi. */
-function setPause(code: string, pause: StreamState['pause']) {
-  streamState.set(code, { pause });
+function allStreams(): StreamDto[] {
+  const ids = streamIds();
+  const today = tashkentDate(Date.now());
+  const lifetime = statsOf(addDays(today, 1 - DEFAULT_DAYS), today);
+  return sellerAccounts().flatMap((account) => streamsOfSeller(account, ids, lifetime));
 }
 
 function findStream(id: unknown) {
-  const ids = streamIds();
-  const code = [...ids.entries()].find(([, value]) => value === String(id))?.[0];
-  const owner = code ? sellerAccounts().find((account) => codesOf(account).includes(code)) : undefined;
-  if (!code || !owner) return null;
-  const today = tashkentDate(Date.now());
-  const stream = streamsOfSeller(owner, statsOf(today, today, null), ids).find((item) => item.code === code);
-  return stream ? { code, owner, stream } : null;
+  const stream = allStreams().find((item) => item.id === String(id));
+  const owner = stream ? sellerAccounts().find((account) => account.id === stream.affiliateId) : undefined;
+  return stream && owner ? { stream, owner } : null;
 }
 
 // ── Ro'yxat qatori va karta ──
 
-function rowOf(account: MockAccount, stats: Map<string, StatsRow>, ids: Map<string, string>) {
-  const streams = streamsOfSeller(account, stats, ids);
+/** Blok: admin (FE-15 bloki) — vaqt, kim (ism va ID), sabab. */
+function blockOf(account: MockAccount) {
+  if (!account.isBlocked) return null;
+  const block = account.seller?.block ?? null;
+  const by = block?.by ?? null;
+  return { at: block?.at ?? null, by, byId: accountIdByName(by), reason: block?.reason ?? null, source: 'ADMIN' as const };
+}
+
+/** `AdminSellerDto`: telefon faqat niqoblangan (`****2233`). */
+function rowOf(account: MockAccount, stats: Map<string, StatsRow>, streams: readonly StreamDto[]) {
   const sanction = sanctionOf(account);
-  const se = selfEmployedOf(account.id);
-  return {
-    id: account.id,
-    name: account.name,
-    phone: account.phone,
-    status: statusOf(account),
-    statusSince: account.isBlocked ? account.seller?.block?.at ?? null : sanction?.since ?? null,
-    streams: streams.length,
-    stoppedStreams: streams.filter((item) => item.status === 'STOPPED').length,
-    offerVersion: SELLER_PROFILE[account.id]?.offerVersion ?? '1.2',
-    selfEmployed: { status: se.status, applicationId: se.applicationId, submittedAt: se.submittedAt },
-    stats: statsDto(stats.get(account.id)),
-    balance: balanceOf(account),
-    createdAt: view(account).createdAt,
-  };
-}
-
-type Row = ReturnType<typeof rowOf>;
-
-function matchesSearch(account: MockAccount, query: string) {
-  const text = query.trim().toLowerCase();
-  if (!text) return true;
-  const digits = text.replace(/\D/g, '');
-  return account.name.toLowerCase().includes(text)
-    || account.id.toLowerCase() === text
-    || (digits.length >= 3 && account.phone.replace(/\D/g, '').includes(digits))
-    || codesOf(account).some((code) => code.toLowerCase().includes(text));
-}
-
-const rateKey = (value: number | null | undefined) => (typeof value === 'number' ? value : 101);
-function compare(sort: (typeof SORTS)[number]) {
-  return (a: Row, b: Row) => {
-    const primary = sort === 'leads' ? (b.stats?.leads ?? 0) - (a.stats?.leads ?? 0)
-      : sort === 'balance' ? (b.balance.available ?? 0) - (a.balance.available ?? 0)
-        : sort === 'validRate' ? rateKey(a.stats?.validLeadRate) - rateKey(b.stats?.validLeadRate)
-          : sort === 'approveRate' ? rateKey(a.stats?.approveRate) - rateKey(b.stats?.approveRate)
-            : rateKey(a.stats?.saleRate) - rateKey(b.stats?.saleRate);
-    return primary || a.name.localeCompare(b.name);
-  };
-}
-
-function profileOf(account: MockAccount) {
+  const status = statusOf(account);
+  const block = blockOf(account);
+  const own = streams.filter((item) => item.affiliateId === account.id);
+  const [first = '', ...rest] = account.name.split(' ');
+  const row = statsDto(account.id, stats.get(account.id));
   const createdAt = view(account).createdAt;
-  const extra = SELLER_PROFILE[account.id];
-  const block = account.isBlocked ? account.seller?.block ?? null : null;
+  const offerVersion = SELLER_PROFILE[account.id]?.offerVersion ?? '1.2';
   return {
     id: account.id,
     name: account.name,
-    phone: account.phone,
-    status: statusOf(account),
+    firstName: first || null,
+    lastName: rest.join(' ') || null,
+    phoneMasked: `****${account.phone.replace(/\D/g, '').slice(-4)}`,
+    status,
+    statusSince: status === 'BLOCKED' ? block?.at ?? null : status === 'ACTIVE' ? null : sanction?.since ?? null,
+    isActive: account.isActive,
+    isBlocked: account.isBlocked,
     createdAt,
-    sanction: sanctionOf(account),
-    block: account.isBlocked ? { at: block?.at ?? createdAt, by: block?.by ?? null, reason: block?.reason ?? null } : null,
-    selfEmployed: selfEmployedOf(account.id),
+    lastLoginAt: account.seller?.lastLoginAt ?? null,
+    sanction,
+    block,
+    offer: { version: offerVersion, acceptedAt: createdAt, current: offerVersion === '1.2' },
+    selfEmployedStatus: selfEmployedStatusOf(account.id),
+    affiliate: { streams: own.length, stoppedStreams: own.filter((item) => item.status === 'STOPPED').length },
+    stats: row,
+    quality: qualityOf(row),
     balance: balanceOf(account),
-    offer: { version: extra?.offerVersion ?? '1.2', acceptedAt: createdAt },
-    payoutCard: extra?.card ? { ...extra.card, addedAt: new Date(Date.parse(createdAt) + DAY).toISOString() } : null,
-    phoneVerifiedAt: createdAt,
   };
+}
+
+/** Sotuvchi kabinetidagi balans (`finance.withdrawal.balance`) shakli. */
+function cardBalance(account: MockAccount) {
+  const balance = balanceOf(account);
+  const selfEmployed = selfEmployedStatusOf(account.id) === 'VERIFIED';
+  const blockReason = !selfEmployed ? 'NOT_SELF_EMPLOYED' : balance.withdrawable < 50_000 ? 'BELOW_MIN' : null;
+  return { ...balance, minAmount: 50_000, taxPercent: 1, twoApprovalAbove: 5_000_000, selfEmployed, blockReason, review: 0, reviewLeads: 0, returnedOrders: 0 };
+}
+
+/** Bloklash va blokdan chiqarish tarixi (audit `user.block` / `user.unblock`), yangisi oldin, 20 ta. */
+function blockHistory(account: MockAccount) {
+  return db.userAudit
+    .filter((entry) => entry.entityType === 'User' && entry.entityId === account.id && (entry.action === 'user.block' || entry.action === 'user.unblock'))
+    .slice(0, 20)
+    .map((entry) => ({
+      action: entry.action === 'user.block' ? 'BLOCK' : 'UNBLOCK',
+      at: entry.createdAt,
+      by: entry.actorName || null,
+      byId: entry.actorId || null,
+      reason: typeof entry.meta.reason === 'string' ? entry.meta.reason : null,
+    }));
+}
+
+/** `FraudActionDto` — ism maydonlarisiz (backend kartasidagi `measures`). */
+const measureDto = (item: FraudAction) => ({
+  id: item.id, incidentId: item.incidentId, action: item.action, rule: item.rule, targetType: item.targetType, target: item.target,
+  affiliateId: item.affiliateId, reason: item.reason, evidence: item.evidence, actorId: item.actorId, createdAt: item.createdAt,
+});
+
+function cardOf(account: MockAccount, period: { from: string; to: string }) {
+  const streams = allStreams();
+  const own = streams.filter((item) => item.affiliateId === account.id).sort((a, b) => Number(b.id) - Number(a.id));
+  const se = mockSelfEmployedOf(account.id);
+  const measures = mockFraudActionsOf(account.id).map(measureDto);
+  return {
+    seller: rowOf(account, statsOf(period.from, period.to), streams),
+    period,
+    balance: cardBalance(account),
+    streams: own.slice(0, 100),
+    streamsTotal: own.length,
+    withdrawals: mockWithdrawalsPageOf(account.id, 10),
+    measures: { items: measures.slice(0, 20), total: measures.length, page: 1, limit: 20, totalPages: Math.ceil(measures.length / 20) },
+    blocks: blockHistory(account),
+    selfEmployed: se ? {
+      status: selfEmployedStatusOf(account.id), pinflLast4: se.pinflLast4, activity: se.activity, submittedAt: se.submittedAt, checkedAt: se.checkedAt,
+      reason: se.reason, comment: se.comment, documentName: null,
+    } : null,
+    unavailable: [],
+  };
+}
+
+/** Qidiruv: ism (qism), telefon raqamlari (kamida 4 ta), ID (`U-0001` / `0001`) yoki aniq 6 belgili sahifa kodi. */
+function matchesSearch(account: MockAccount, query: string, streams: readonly StreamDto[]) {
+  const text = query.trim();
+  if (!text) return true;
+  const lower = text.toLowerCase();
+  const digits = text.replace(/\D/g, '');
+  const id = account.id.toLowerCase();
+  return account.name.toLowerCase().includes(lower)
+    || (digits.length >= 4 && account.phone.replace(/\D/g, '').includes(digits))
+    || id === lower || id === `u-${lower}`
+    || (STREAM_CODE.test(text) && streams.some((item) => item.code === text && item.affiliateId === account.id));
 }
 
 /** Balans yozuvlari: yetkazilgan buyurtma haqi, qaytarilgani, Elchi o'tkazmasi va pul yechish (namuna). */
@@ -275,58 +411,81 @@ function integrationsOf(account: MockAccount) {
   };
 }
 
-function periodOf(url: URL) {
-  const from = url.searchParams.get('from');
-  const to = url.searchParams.get('to');
-  return { from: from ?? '', to: to ?? '', error: periodError(from, to, 366) };
+/** Sahifa audit yozuvi (`entityType: 'Stream'`) — backend meta bilan bir xil. */
+function streamAudit(actor: MockAccount, action: 'stream.stop' | 'stream.resume', before: StreamDto, after: StreamDto, reason: string, overrideFraud?: boolean) {
+  db.userAudit.unshift({
+    id: `UA-${Date.now().toString(36)}-${db.userAudit.length.toString()}`, createdAt: new Date().toISOString(), actorId: actor.id, actorName: actor.name,
+    action, entityType: 'Stream', entityId: after.id,
+    meta: {
+      reason, code: after.code, affiliateId: after.affiliateId, targetName: after.affiliateName, before: { status: before.status }, after: { status: after.status },
+      ...(overrideFraud !== undefined ? { overrideFraud } : {}), ip: '127.0.0.1',
+    },
+  });
+}
+
+/** `AdminStreamStopBodyDto` / `AdminStreamResumeBodyDto`: sabab 1–500 (qirqilgan), `overrideFraud` — boolean. */
+function streamBodyErrors(body: Record<string, unknown>, resume: boolean) {
+  const errors = extraFields(Object.keys(body), resume ? ['reason', 'overrideFraud'] : ['reason']);
+  const reason = typeof body.reason === 'string' ? body.reason.trim() : null;
+  if (reason === null) errors.push({ field: 'reason', error: 'reason 500 belgidan oshmasin' }, { field: 'reason', error: 'reason sabab majburiy' }, { field: 'reason', error: 'reason sabab majburiy' });
+  else if (!reason) errors.push({ field: 'reason', error: 'reason sabab majburiy' });
+  else if (reason.length > 500) errors.push({ field: 'reason', error: 'reason 500 belgidan oshmasin' });
+  if (resume && body.overrideFraud !== undefined && typeof body.overrideFraud !== 'boolean') errors.push({ field: 'overrideFraud', error: 'overrideFraud must be a boolean value' });
+  return { errors, reason: reason ?? '' };
 }
 
 export const adminSellersHandlers: HttpHandler[] = [
-  // Ro'yxat: davr (BE-46 bilan bir xil sonlar), holat, JShShIR, mahsulot, qidiruv (ism, telefon, ID, sahifa kodi), saralash.
-  // `counts` va `notVerified` — hamma sotuvchilar bo'yicha (filtrlarsiz): holat kartalari doim to'liq ko'rinadi.
+  // Ro'yxat: ro'yxatdan o'tgan sanasi bo'yicha (yangisi oldin); holat, mahsulot (shu mahsulotda sahifasi borlar),
+  // qidiruv. Saralash, JShShIR filtri, holat sonlari — backendda yo'q (parametr — 400).
   http.get(`${API}/admin/sellers`, ({ request, cookies }) => {
     const { denied } = guard(request, cookies);
     if (denied) return denied;
     const url = new URL(request.url);
-    const { from, to, error } = periodOf(url);
-    if (error) return error;
     const status = url.searchParams.get('status');
-    const sort = url.searchParams.get('sort') ?? 'leads';
-    const selfEmployed = url.searchParams.get('selfEmployed');
-    const productId = url.searchParams.get('productId');
     const search = url.searchParams.get('search') ?? '';
-    if (status && !(STATUSES as readonly string[]).includes(status)) return invalid('status', `status must be one of the following values: ${STATUSES.join(', ')}`);
-    if (!(SORTS as readonly string[]).includes(sort)) return invalid('sort', `sort must be one of the following values: ${SORTS.join(', ')}`);
-    if (selfEmployed && !SE_FILTERS.includes(selfEmployed)) return invalid('selfEmployed', 'selfEmployed must be one of the following values: VERIFIED, NOT_VERIFIED');
-    const stats = statsOf(from, to, productId);
-    const ids = streamIds();
-    const accounts = sellerAccounts();
-    const all = accounts.map((account) => ({ account, row: rowOf(account, stats, ids) }));
-    const rows = all
-      .filter(({ account }) => !productId || stats.has(account.id))
-      .filter(({ row }) => !status || row.status === status)
-      .filter(({ row }) => !selfEmployed || (selfEmployed === 'VERIFIED') === (row.selfEmployed.status === 'VERIFIED'))
-      .filter(({ account }) => matchesSearch(account, search))
-      .map(({ row }) => row)
-      .sort(compare(sort as (typeof SORTS)[number]));
-    const counts = { ALL: all.length, ACTIVE: 0, WARNING: 0, HOLD: 0, BLOCKED: 0 };
-    all.forEach(({ row }) => { counts[row.status] += 1; });
-    const notVerified = { NONE: 0, PENDING: 0, REJECTED: 0 };
-    all.forEach(({ row }) => {
-      const state = row.selfEmployed.status;
-      if (state === 'NONE' || state === 'PENDING') notVerified[state] += 1;
-      if (state === 'REJECTED' || state === 'REVOKED') notVerified.REJECTED += 1;
+    const errors = [
+      ...extraFields(url.searchParams.keys(), SELLER_QUERY),
+      ...(search.length > 100 ? [{ field: 'search', error: 'search must be shorter than or equal to 100 characters' }] : []),
+      ...(status !== null && !(STATUSES as readonly string[]).includes(status) ? [{ field: 'status', error: `status must be one of the following values: ${STATUSES.join(', ')}` }] : []),
+      ...bigintError(url, 'productId'),
+      ...pagingErrors(url),
+    ];
+    if (errors.length) return rejected(errors);
+    const { period, error } = periodOf(url);
+    if (error) return error;
+    const productId = url.searchParams.get('productId');
+    const stats = statsOf(period.from, period.to);
+    const streams = allStreams();
+    const rows = sellerAccounts()
+      .filter((account) => !status || statusOf(account) === status)
+      .filter((account) => !productId || streams.some((item) => item.affiliateId === account.id && item.productId === productId))
+      .filter((account) => matchesSearch(account, search, streams))
+      .sort((a, b) => view(b).createdAt.localeCompare(view(a).createdAt) || b.id.localeCompare(a.id));
+    const page = pageOf(rows, url, 20);
+    return ok({
+      items: page.items.map((account) => rowOf(account, stats, streams)),
+      total: page.total,
+      page: page.page,
+      limit: page.limit,
+      totalPages: Math.ceil(page.total / page.limit),
+      period,
+      unavailable: [],
     });
-    const page = pageOf(rows, url, 25);
-    return ok({ items: page.items, total: page.total, page: page.page, limit: page.limit, counts, notVerified });
   }),
 
   http.get(`${API}/admin/sellers/:id`, ({ request, cookies, params }) => {
     const { denied } = guard(request, cookies);
     if (denied) return denied;
+    const url = new URL(request.url);
+    const errors = extraFields(url.searchParams.keys(), CARD_QUERY);
+    if (errors.length) return rejected(errors);
+    const { period, error } = periodOf(url);
+    if (error) return error;
     const account = sellerById(params.id);
-    return account ? ok(profileOf(account)) : fail(404, 'SELLER_NOT_FOUND', 'Sotuvchi topilmadi');
+    return account ? ok(cardOf(account, period)) : notFound('Sotuvchi topilmadi');
   }),
+
+  // ── Taklif (backendda yo'q) ──
 
   http.get(`${API}/admin/sellers/:id/ledger`, ({ request, cookies, params }) => {
     const { denied } = guard(request, cookies);
@@ -353,7 +512,7 @@ export const adminSellersHandlers: HttpHandler[] = [
     holdMeta.set(account.id, { until: new Date(Date.now() + body.days * DAY).toISOString(), by: actor.name, reason });
     addMockFraudAction({ incidentId: null, action: 'HOLD_FEE', rule: body.rule as (typeof FRAUD_RULES)[number], targetType: 'AFFILIATE', target: account.id, affiliateId: account.id, actorId: actor.id, reason, evidence: { days: body.days } });
     audit(actor, 'seller.fee.hold', account, { reason, rule: body.rule, days: body.days });
-    return ok(profileOf(account), 201);
+    return ok(rowOf(account, new Map(), allStreams()), 201);
   }),
 
   http.post(`${API}/admin/sellers/:id/fee-hold/release`, async ({ request, cookies, params }) => {
@@ -368,7 +527,7 @@ export const adminSellersHandlers: HttpHandler[] = [
     holdMeta.delete(account.id);
     addMockFraudAction({ incidentId: null, action: 'RELEASE_FEE', rule: null, targetType: 'AFFILIATE', target: account.id, affiliateId: account.id, actorId: actor.id, reason, evidence: {} });
     audit(actor, 'seller.fee.release', account, { reason });
-    return ok(profileOf(account));
+    return ok(rowOf(account, new Map(), allStreams()));
   }),
 
   http.get(`${API}/admin/sellers/:id/api-keys`, ({ request, cookies, params }) => {
@@ -393,64 +552,76 @@ export const adminSellersHandlers: HttpHandler[] = [
     return ok({ id: key.id, name: key.name ?? key.prefix, last4: key.last4, createdAt: key.createdAt, revokedAt: key.revokedAt });
   }),
 
-  // Hamma sahifalar yoki bitta sotuvchiniki. `counts` — sotuvchi va mahsulot filtri bo'yicha (holat va qidiruvsiz).
+  // ── Sahifalar ──
+
+  // Hamma sahifalar yoki bitta sotuvchiniki: sotuvchi, mahsulot, holat (ACTIVE | STOPPED), aniq kod; yangisi oldin.
+  // Davr, qidiruv va holat sonlari yo'q (parametr — 400).
   http.get(`${API}/admin/streams`, ({ request, cookies }) => {
     const { denied } = guard(request, cookies);
     if (denied) return denied;
     const url = new URL(request.url);
-    const { from, to, error } = periodOf(url);
-    if (error) return error;
     const status = url.searchParams.get('status');
-    if (status && !(STREAM_VIEWS as readonly string[]).includes(status)) return invalid('status', `status must be one of the following values: ${STREAM_VIEWS.join(', ')}`);
+    const code = url.searchParams.get('code');
+    const errors = [
+      ...extraFields(url.searchParams.keys(), STREAM_QUERY),
+      ...bigintError(url, 'affiliateId'),
+      ...bigintError(url, 'productId'),
+      ...(status !== null && !(STREAM_STATUSES as readonly string[]).includes(status) ? [{ field: 'status', error: `status must be one of the following values: ${STREAM_STATUSES.join(', ')}` }] : []),
+      ...(code !== null && !STREAM_CODE.test(code) ? [{ field: 'code', error: 'code 6 belgili sahifa kodi' }] : []),
+      ...pagingErrors(url),
+    ];
+    if (errors.length) return rejected(errors);
     const affiliateId = url.searchParams.get('affiliateId');
     const productId = url.searchParams.get('productId');
-    const search = (url.searchParams.get('search') ?? '').trim().toLowerCase();
-    const stats = statsOf(from, to, null);
-    const ids = streamIds();
-    const scoped = sellerAccounts()
-      .filter((account) => !affiliateId || account.id === affiliateId)
-      .flatMap((account) => streamsOfSeller(account, stats, ids).map((stream) => ({ stream, account })))
-      .filter(({ stream }) => !productId || stream.productId === productId);
-    const counts = { ALL: scoped.length, ACTIVE: 0, STOPPED: 0, NO_STOCK: 0 };
-    scoped.forEach(({ stream }) => { counts[viewOf(stream)] += 1; });
-    const digits = search.replace(/\D/g, '');
-    const items = scoped
-      .filter(({ stream }) => !status || viewOf(stream) === status)
-      .filter(({ stream, account }) => !search || stream.code.toLowerCase().includes(search) || account.name.toLowerCase().includes(search)
-        || (digits.length >= 3 && account.phone.replace(/\D/g, '').includes(digits)))
-      .map(({ stream }) => stream)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.leads - a.leads);
-    const page = pageOf(items, url, 25);
-    return ok({ items: page.items, total: page.total, page: page.page, limit: page.limit, counts });
+    const items = allStreams()
+      .filter((stream) => (!affiliateId || stream.affiliateId === affiliateId) && (!productId || stream.productId === productId)
+        && (!status || stream.status === status) && (!code || stream.code === code))
+      .sort((a, b) => Number(b.id) - Number(a.id));
+    const page = pageOf(items, url, 20);
+    return ok({ items: page.items, total: page.total, page: page.page, limit: page.limit, totalPages: Math.ceil(page.total / page.limit) });
   }),
 
-  // To'xtatish: sabab majburiy (400); allaqachon to'xtagan — 409. Choralar tarixiga `STOP_STREAM`, auditga yoziladi.
-  http.post(`${API}/admin/streams/:id/pause`, async ({ request, cookies, params }) => {
+  // To'xtatish: sabab 1–500; admin allaqachon to'xtatgan — 409. Firibgarlik yoki blok bilan yopilgan sahifaga ham admin
+  // belgisi qo'yiladi. Choralar tarixiga `STOP_STREAM`, auditga `stream.stop`.
+  http.post(`${API}/admin/streams/:id/stop`, async ({ request, cookies, params }) => {
     const { actor, denied } = guard(request, cookies);
     if (denied) return denied;
+    const body = await bodyOf(request);
+    const { errors, reason } = streamBodyErrors(body, false);
+    if (errors.length) return rejected(errors);
     const found = findStream(params.id);
-    if (!found) return fail(404, 'NOT_FOUND', 'Sahifa topilmadi');
-    const { reason } = await reasonOf(request);
-    if (!reason) return needReason();
-    if (found.stream.status === 'STOPPED') return conflict('STREAM_ALREADY_STOPPED', 'Sahifa allaqachon to‘xtatilgan');
-    setPause(found.code, { at: new Date().toISOString(), by: actor.name, reason, kind: 'ADMIN' });
-    addMockFraudAction({ incidentId: null, action: 'STOP_STREAM', rule: null, targetType: 'STREAM', target: found.stream.id, affiliateId: found.owner.id, actorId: actor.id, reason, evidence: {} }, found.code);
-    audit(actor, 'stream.pause', found.owner, { reason, code: found.code });
-    return ok(findStream(params.id)?.stream);
+    if (!found) return notFound('Sahifa topilmadi');
+    const marks = marksOf(found.stream.code);
+    if (marks.admin) return conflict('STREAM_ALREADY_STOPPED', 'Sahifa allaqachon to‘xtatilgan');
+    streamState.set(found.stream.code, { ...marks, admin: { at: new Date().toISOString(), by: actor.id, byName: actor.name, reason } });
+    addMockFraudAction({ incidentId: null, action: 'STOP_STREAM', rule: null, targetType: 'STREAM', target: found.stream.id, affiliateId: found.owner.id, actorId: actor.id, reason, evidence: { source: 'ADMIN' } }, found.stream.code);
+    const after = findStream(params.id)?.stream ?? found.stream;
+    streamAudit(actor, 'stream.stop', found.stream, after, reason);
+    return ok(after);
   }),
 
-  // Yoqish: sabab majburiy; sotuvchi bloklangan — 409 (blokdan chiqarish bilan qaytadi); to'xtatilmagan — 409.
+  // Qayta ochish: faol — 409 STREAM_NOT_STOPPED; firibgarlik qarori — `overrideFraud: true` siz 409; sotuvchi
+  // bloklangan — 409 AFFILIATE_BLOCKED. Admin va firibgarlik belgilari tozalanadi.
   http.post(`${API}/admin/streams/:id/resume`, async ({ request, cookies, params }) => {
     const { actor, denied } = guard(request, cookies);
     if (denied) return denied;
+    const body = await bodyOf(request);
+    const { errors, reason } = streamBodyErrors(body, true);
+    if (errors.length) return rejected(errors);
     const found = findStream(params.id);
-    if (!found) return fail(404, 'NOT_FOUND', 'Sahifa topilmadi');
-    const { reason } = await reasonOf(request);
-    if (!reason) return needReason();
-    if (found.owner.isBlocked) return conflict('STREAM_OWNER_BLOCKED', 'Sotuvchi bloklangan — avval blokdan chiqaring');
-    if (found.stream.stop?.kind !== 'ADMIN') return conflict('STREAM_NOT_STOPPED', 'Sahifa to‘xtatilmagan');
-    setPause(found.code, null);
-    audit(actor, 'stream.resume', found.owner, { reason, code: found.code });
-    return ok(findStream(params.id)?.stream);
+    if (!found) return notFound('Sahifa topilmadi');
+    if (found.stream.status === 'ACTIVE') return conflict('STREAM_NOT_STOPPED', 'Sahifa to‘xtatilmagan — qayta ochish shart emas');
+    const marks = marksOf(found.stream.code);
+    const overrideFraud = body.overrideFraud === true;
+    if (marks.fraud && !overrideFraud) return conflict('STREAM_FRAUD_STOPPED', 'Sahifa firibgarlik qarori bilan to‘xtatilgan — qayta ochishni tasdiqlang');
+    if (found.owner.isBlocked) return conflict('AFFILIATE_BLOCKED', 'Sotuvchi bloklangan yoki o‘chirilgan: avval blokdan chiqaring');
+    streamState.set(found.stream.code, { admin: null, fraud: null });
+    addMockFraudAction({
+      incidentId: null, action: 'RESUME_STREAM', rule: null, targetType: 'STREAM', target: found.stream.id, affiliateId: found.owner.id, actorId: actor.id, reason,
+      evidence: { source: 'ADMIN', cleared: { admin: Boolean(marks.admin), fraud: Boolean(marks.fraud) } },
+    }, found.stream.code);
+    const after = findStream(params.id)?.stream ?? found.stream;
+    streamAudit(actor, 'stream.resume', found.stream, after, reason, typeof body.overrideFraud === 'boolean' ? body.overrideFraud : undefined);
+    return ok(after);
   }),
 ];

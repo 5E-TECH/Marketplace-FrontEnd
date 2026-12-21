@@ -8,7 +8,7 @@ import { downloadCabinetShipmentAct } from '../../../features/wholesalerCabinet/
 import { downloadStockAct } from '../../../features/wholesalerCabinet/api/stockApi';
 import { useStockMovementsQuery } from '../../../features/wholesalerCabinet/api/stockQueries';
 import type { CabinetShipment } from '../../../features/wholesalerCabinet/model/cabinetTypes';
-import type { StockMovement, StockMovementType } from '../../../features/wholesalerCabinet/model/stockTypes';
+import type { StockMovement } from '../../../features/wholesalerCabinet/model/stockTypes';
 import { getApiErrorMessage } from '../../../shared/api/apiError';
 import { saveCsv } from '../../../shared/api/download';
 import type { TranslationKey } from '../../../shared/i18n/translations';
@@ -19,7 +19,7 @@ import { Dialog, DialogCancel, DialogPrimary } from '../../../shared/ui/Dialog/D
 import dialogStyles from '../../../shared/ui/Dialog/Dialog.module.css';
 import { shipmentPath } from '../../../features/wholesalerCabinet/lib/cabinetPaths';
 import { hasAct, useShipmentActDownload } from '../../../features/wholesalerCabinet/lib/shipmentView';
-import { lotDay, lotReserved, MOVEMENT_PERIODS, movementRange, signed, type LotRow, type MovementPeriod, type SkuRow } from '../model/stockView';
+import { lotDay, lotReserved, MOVEMENT_PERIODS, movementKind, movementRange, signed, type LotRow, type MovementKind, type MovementPeriod, type SkuRow } from '../model/stockView';
 import styles from '../WholesalerStockPage.module.css';
 import { useMovementText, usePeriodLabel } from './useMovementText';
 
@@ -101,11 +101,13 @@ export function LotDialog({ row, shipment, barcode, category, reserved, lots, on
 
 // ── Harakat manbasi (holatlar 2.2) ─────────────────────────────────────────
 
-const SOURCE_ICON: Record<StockMovementType, LucideIcon> = {
+const SOURCE_ICON: Record<MovementKind, LucideIcon> = {
   RECEIVED: PackageCheck, RESERVED: ShoppingBag, RELEASED: Undo2, SHIPPED: Truck, RETURNED: Undo2, DEFECT: CircleX, WRITTEN_OFF: CircleMinus,
+  TO_WHOLESALER: Truck,
 };
-const SOURCE_TONE: Record<StockMovementType, 'success' | 'action' | 'neutral' | 'warning' | 'danger'> = {
+const SOURCE_TONE: Record<MovementKind, 'success' | 'action' | 'neutral' | 'warning' | 'danger'> = {
   RECEIVED: 'success', RESERVED: 'action', RELEASED: 'neutral', SHIPPED: 'warning', RETURNED: 'neutral', DEFECT: 'danger', WRITTEN_OFF: 'danger',
+  TO_WHOLESALER: 'warning',
 };
 
 export function SourceDialog({ movement, returnAct, onClose }: { movement: StockMovement | null; returnAct: string | null; onClose: () => void }) {
@@ -114,13 +116,21 @@ export function SourceDialog({ movement, returnAct, onClose }: { movement: Stock
   const text = useMovementText();
   const [busy, setBusy] = useState(false);
   // Noma'lum harakat turi (backend yangi tur qo'shsa) — umumiy ikonka, oyna yiqilmaydi.
-  const Icon = (movement ? SOURCE_ICON[movement.type] : undefined) ?? Info;
+  const kind = movement ? movementKind(movement) : null;
+  const Icon = (kind ? SOURCE_ICON[kind] : undefined) ?? Info;
   const act = movement?.act ?? null;
   const defect = movement?.type === 'DEFECT';
+  // Optovikka topshirish (OT-…): manba va hujjat — optovikka topshirish akti, Elchi'ga topshirish (T-…) emas.
+  const toWholesaler = kind === 'TO_WHOLESALER';
   const sourceNote = movement
-    ? defect ? t(movement.source.kind === 'SHIPMENT' ? 'wc.stock.sourceNote.defectReceiving' : 'wc.stock.sourceNote.defectReturn') : t(`wc.stock.sourceNote.${movement.type}` as TranslationKey)
+    ? defect ? t(movement.source.kind === 'SHIPMENT' ? 'wc.stock.sourceNote.defectReceiving' : 'wc.stock.sourceNote.defectReturn') : t(`wc.stock.sourceNote.${kind}` as TranslationKey)
     : '';
-  const actLabel = act ? (act.kind === 'DEFECT' ? 'wc.stock.source.openDefectAct' : act.kind === 'HANDOVER' ? 'wc.stock.source.openHandoverAct' : 'wc.stock.source.openReceivingAct') : null;
+  const actLabel = act
+    ? toWholesaler ? 'wc.stock.source.openWholesalerAct' : act.kind === 'DEFECT' ? 'wc.stock.source.openDefectAct' : act.kind === 'HANDOVER' ? 'wc.stock.source.openHandoverAct' : 'wc.stock.source.openReceivingAct'
+    : null;
+  const sourceText = movement
+    ? toWholesaler ? t('wc.stock.sourceKind.TO_WHOLESALER', { number: movement.source.number }) : t(`wc.stock.sourceKind.${movement.source.kind}` as TranslationKey, { number: movement.source.number })
+    : '';
 
   const openAct = () => {
     if (!act) return;
@@ -135,9 +145,9 @@ export function SourceDialog({ movement, returnAct, onClose }: { movement: Stock
     <Dialog
       open={movement !== null}
       title={t('wc.stock.source.title')}
-      description={movement ? t('wc.stock.source.sub', { type: text.label(movement.type), product: movement.productName, time: tashkentDateTime(movement.at).slice(-5) }) : undefined}
+      description={movement ? t('wc.stock.source.sub', { type: text.labelOf(movement), product: movement.productName, time: tashkentDateTime(movement.at).slice(-5) }) : undefined}
       icon={<Icon size={20} />}
-      tone={movement ? SOURCE_TONE[movement.type] : 'action'}
+      tone={kind ? SOURCE_TONE[kind] : 'action'}
       width={480}
       onClose={onClose}
       testId="stock-source-dialog"
@@ -156,7 +166,7 @@ export function SourceDialog({ movement, returnAct, onClose }: { movement: Stock
             <div><dt>{t('wc.stock.source.time')}</dt><dd>{tashkentDateTime(movement.at)}</dd></div>
             <div>
               <dt>{t('wc.stock.source.action')}</dt>
-              <dd>{`${text.label(movement.type)} · ${signed(movement.quantity)}`}<span>{t(`wc.stock.effect.${movement.type}` as TranslationKey)}</span></dd>
+              <dd>{`${text.labelOf(movement)} · ${signed(movement.quantity)}`}<span>{t(`wc.stock.effect.${kind}` as TranslationKey)}</span></dd>
             </div>
             <div>
               <dt>{t('wc.stock.source.product')}</dt>
@@ -164,10 +174,10 @@ export function SourceDialog({ movement, returnAct, onClose }: { movement: Stock
             </div>
             <div>
               <dt>{t('wc.stock.source.source')}</dt>
-              <dd>{t(`wc.stock.sourceKind.${movement.source.kind}` as TranslationKey, { number: movement.source.number })}<span>{sourceNote}</span></dd>
+              <dd>{sourceText}<span>{sourceNote}</span></dd>
             </div>
             {act ? (
-              <div><dt>{t('wc.stock.source.document')}</dt><dd>{t(`wc.stock.actKind.${act.kind}` as TranslationKey, { number: act.number })}</dd></div>
+              <div><dt>{t('wc.stock.source.document')}</dt><dd>{toWholesaler ? t('wc.stock.actKind.TO_WHOLESALER', { number: act.number }) : t(`wc.stock.actKind.${act.kind}` as TranslationKey, { number: act.number })}</dd></div>
             ) : null}
           </dl>
           {defect ? (
@@ -235,7 +245,7 @@ function CsvDialogBody({ rows, asOf, movesAvailable, initialPeriod, onClose }: O
     const list = items;
     const csv = buildCsv<StockMovement>([
       { header: t('wc.stock.csvCol.time'), value: (item) => tashkentDateTime(item.at) },
-      { header: t('wc.stock.csvCol.type'), value: (item) => text.label(item.type) },
+      { header: t('wc.stock.csvCol.type'), value: (item) => text.labelOf(item) },
       { header: t('wc.stock.csvCol.product'), value: (item) => item.productName },
       { header: t('wc.stock.csvCol.quantity'), value: (item) => item.quantity },
       { header: t('wc.stock.csvCol.onHand'), value: (item) => item.onHand },

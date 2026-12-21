@@ -14,22 +14,42 @@ import styles from './streams.module.css';
 
 export type StreamAction = 'open' | 'pause' | 'resume';
 
-/** «262 000 so‘m» va ostida «tasdiqlangan narx» yoki «ustama +25 000 (+10%)». */
+/** «262 000 so‘m» va ostida «tasdiqlangan narx» yoki «ustama +25 000 (+10%)»; ustama noma'lum bo'lsa — faqat narx. */
 function usePrice() {
   const { t } = useTranslation();
   return (stream: SellerStream) => {
-    const base = stream.salePrice - stream.markup;
-    const share = base > 0 ? Math.round((stream.markup * 100) / base) : null;
+    const markup = stream.markup;
+    if (markup === null) return { price: t('sel.sum', { amount: formatMoney(stream.salePrice) }), sub: null };
+    const base = stream.salePrice - markup;
+    const share = base > 0 ? Math.round((markup * 100) / base) : null;
     return {
       price: t('sel.sum', { amount: formatMoney(stream.salePrice) }),
-      sub: stream.markup > 0 ? t('sel.stream.markup', { amount: formatMoney(stream.markup), share: share === null ? '' : ` (+${share}%)` }) : t('sel.stream.basePrice'),
+      sub: markup > 0 ? t('sel.stream.markup', { amount: formatMoney(markup), share: share === null ? '' : ` (+${share}%)` }) : t('sel.stream.basePrice'),
     };
   };
+}
+
+/** Sahifa nega yopiq va qachondan: «admin to‘xtatgan, 12.12.2026»; sotuvchi bloki sababli — sanasiz. */
+export function useStopText() {
+  const { t } = useTranslation();
+  return (stream: Pick<SellerStream, 'stop'>) => {
+    const stop = stream.stop;
+    if (!stop) return null;
+    return stop.at ? t(`sel.stream.stop.${stop.kind}`, { at: tashkentDay(stop.at) }) : t(`sel.stream.stopNow.${stop.kind}`);
+  };
+}
+
+/** «1 240 klik · 37 lid · 9 sotuv»; sotuvlar soni server bermasa — faqat kliklar va lidlar (hamma vaqt). */
+export function streamResult(stream: Pick<SellerStream, 'clicks' | 'leads' | 'sales'>, t: ReturnType<typeof useTranslation>['t']): string {
+  return stream.sales === null
+    ? t('sel.stream.resultNoSales', { clicks: formatMoney(stream.clicks), leads: formatMoney(stream.leads) })
+    : t('sel.stream.result', { clicks: stream.clicks, leads: stream.leads, sales: stream.sales });
 }
 
 function useIntegrations() {
   const { t } = useTranslation();
   return (stream: SellerStream) => {
+    if (!stream.integrations) return '—';
     const parts = [
       stream.integrations.postback ? t('sel.stream.int.postback') : null,
       stream.integrations.metaPixel ? t('sel.stream.int.metaPixel') : null,
@@ -91,6 +111,7 @@ export function StreamsTable({ items, variant, compact = false, sellerInline = f
   const [now] = useState(() => Date.now());
   const price = usePrice();
   const integrations = useIntegrations();
+  const stopText = useStopText();
   return (
     <div className={styles.tableWrap}>
       <table className={styles.table} data-testid="streams-table">
@@ -132,17 +153,17 @@ export function StreamsTable({ items, variant, compact = false, sellerInline = f
                 {compact ? null : (
                   <td className={styles.stackCell}>
                     <span><StreamStatusBadge stream={stream} /></span>
-                    {stream.stop ? <span className={styles.sub}>{t(`sel.stream.stop.${stream.stop.kind}`, { at: tashkentDay(stream.stop.at) })}</span> : null}
+                    {stream.stop ? <span className={styles.sub}>{stopText(stream)}</span> : null}
                   </td>
                 )}
                 <td data-num className={styles.stackCell}>
                   <span className={styles.main}>{value.price}</span>
-                  <span className={styles.sub}>{value.sub}</span>
+                  {value.sub ? <span className={styles.sub}>{value.sub}</span> : null}
                 </td>
                 {variant === 'card' && !compact ? <td className={styles.integrations}>{integrations(stream)}</td> : null}
                 <td data-num>{formatMoney(stream.clicks)}</td>
                 <td data-num>{formatMoney(stream.leads)}</td>
-                <td data-num>{formatMoney(stream.sales)}</td>
+                <td data-num>{stream.sales === null ? '—' : formatMoney(stream.sales)}</td>
                 <td className={styles.actionsCol}><StreamMenu stream={stream} onAction={(action) => onAction(stream, action)} /></td>
               </tr>
             );
@@ -170,10 +191,10 @@ export function StreamsCards({ items, variant, onSelect }: { items: SellerStream
               </span>
               <span className={styles.cardLine}>
                 <CodeBadge>{stream.code}</CodeBadge>
-                <span className={styles.sub}>{variant === 'all' ? shortPersonName(stream.affiliateName) : value.sub}</span>
+                <span className={styles.sub}>{variant === 'all' ? shortPersonName(stream.affiliateName) : value.sub ?? ''}</span>
               </span>
               <span className={styles.cardBottom}>
-                <span>{t('sel.stream.result', { clicks: stream.clicks, leads: stream.leads, sales: stream.sales })}</span>
+                <span>{streamResult(stream, t)}</span>
                 <strong>{value.price}</strong>
               </span>
             </button>

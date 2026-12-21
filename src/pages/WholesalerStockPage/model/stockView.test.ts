@@ -3,7 +3,7 @@ import type { CabinetShipment, StockRow, StockTotals } from '../../../features/w
 import type { StockDefect, StockDefects, StockInProgress, StockLotView, StockMovement } from '../../../features/wholesalerCabinet/model/stockTypes';
 import {
   activeFilterCount, barcodeOf, chipCounts, defectRef, filterMovements, filterSkuRows, incomingSummary, isEmptyStock, lotRows, lotReserved,
-  movementRange, quantityKey, returningSummary, signed, skuRows, skuTotals,
+  movementKind, movementRange, quantityKey, returningSummary, signed, skuRows, skuTotals,
 } from './stockView';
 
 const row = (productId: string, values: Partial<StockRow> = {}): StockRow => ({
@@ -169,6 +169,18 @@ describe('movements', () => {
     expect(quantityKey('RELEASED')).toBe('wc.stock.moves.qtyReserved');
     expect(quantityKey('DEFECT')).toBe('wc.stock.moves.qtyDefect');
     expect(quantityKey('SHIPPED')).toBe('wc.stock.moves.qtyUnit');
+  });
+
+  it('shows a wholesaler OT handover as its own kind, other write-offs stay WRITTEN_OFF', () => {
+    const move = (type: StockMovement['type'], kind: StockMovement['source']['kind'], act: StockMovement['act'] = null) => ({
+      type, source: { kind, id: 'X', number: 'X' }, act,
+    });
+    expect(movementKind(move('WRITTEN_OFF', 'HANDOVER', { kind: 'HANDOVER', id: 'OT-000001', number: 'OT-000001' }))).toBe('TO_WHOLESALER');
+    expect(movementKind(move('WRITTEN_OFF', 'HANDOVER'))).toBe('TO_WHOLESALER');
+    expect(movementKind(move('WRITTEN_OFF', 'ADJUSTMENT'))).toBe('WRITTEN_OFF');
+    // Elchi'ga topshirish (T-…) — chiqim, optovikka emas.
+    expect(movementKind(move('SHIPPED', 'HANDOVER', { kind: 'HANDOVER', id: 'T-0230', number: 'T-0230' }))).toBe('SHIPPED');
+    expect(movementKind(move('DEFECT', 'RETURN'))).toBe('DEFECT');
   });
 
   it('counts active phone filters (today is the default period)', () => {
