@@ -21,6 +21,8 @@ export const mockPaymentFailures = { movements: false, pdf: false };
 /** Namuna «hozir»i: e2e sahifa soati (14.01.2027) bilan Node soati farqi — qabul va e'tiroz vaqti (fraud.ts naqshi). */
 let clockOffset = 0;
 const nowIso = () => new Date(Date.now() + clockOffset).toISOString();
+/** Moliya hisob-kitobi (FE-51) ham shu soatda: `run`, bank fayli va «To‘landi». */
+export const mockPaymentsNow = () => Date.now() + clockOffset;
 
 /** e2e: qabul, e'tiroz va javob vaqtini sahifa soatiga tenglash. */
 export function setMockPaymentsClock(now: number): void {
@@ -67,11 +69,12 @@ function ownSettlement(wholesalerId: string, id: unknown): { item: MockSettlemen
 
 const FINANCE_READ = ['ADMIN', 'SUPERADMIN', 'FINANCE'];
 const FINANCE_WRITE = ['FINANCE', 'SUPERADMIN'];
+const SETTLEMENT_STATES = ['READY', 'EXPORTED', 'PAID', 'NETTED', 'VOID'];
 
-function staff(request: Request, cookies: Record<string, string>, roles: readonly string[]) {
+export function staff(request: Request, cookies: Record<string, string>, roles: readonly string[]) {
   const user = currentMockUser(request, cookies);
   if (!user) return { denied: fail(401, 'UNAUTHENTICATED', 'Sessiya tugagan'), user: null };
-  if (!roles.includes(user.role)) return { denied: fail(403, 'FORBIDDEN', 'Bu bo‘lim moliya uchun'), user: null };
+  if (!roles.includes(user.role)) return { denied: fail(403, 'FORBIDDEN', 'Bu amal uchun ruxsat yetarli emas'), user: null };
   return { denied: null, user };
 }
 
@@ -228,28 +231,38 @@ export const wholesalerPaymentHandlers = [
     return item ? ok(actDto(item, false)) : fail(404, 'NOT_FOUND', 'Akt topilmadi');
   }),
 
+  // Backend tartibi: rol (403) → `SettlementCommentDto` (trim, 3–2000; class-validator 400) → topilmadi (404) → javob bor (409).
   http.post(`${API}/admin/finance/act-responses/disputes/:id/answer`, async ({ request, cookies, params }) => {
     const { denied, user } = staff(request, cookies, FINANCE_WRITE);
     if (denied) return denied;
-    const dispute = allDisputes().find((item) => item.id === String(params.id));
-    if (!dispute) return fail(404, 'NOT_FOUND', 'E’tiroz topilmadi');
-    if (dispute.status !== 'OPEN') return fail(409, 'CONFLICT', 'E’tirozga javob berilgan');
     const body = (await request.json().catch(() => ({}))) as { comment?: unknown };
     const comment = text(body.comment);
-    if (comment.length < 3 || comment.length > 2000) return fail(400, 'VALIDATION_ERROR', 'Izoh majburiy (3–2000 belgi)');
+    if (typeof body.comment !== 'string' || comment.length < 3 || comment.length > 2000) {
+      const error = comment.length > 2000 ? 'comment must be shorter than or equal to 2000 characters' : 'comment must be longer than or equal to 3 characters';
+      return fail(400, 'VALIDATION_ERROR', error, undefined, { message: [error], details: [{ field: 'comment', error }] });
+    }
+    const dispute = allDisputes().find((item) => item.id === String(params.id));
+    if (!dispute) return fail(404, 'NOT_FOUND', 'E’tiroz topilmadi');
+    if (dispute.status !== 'OPEN') return fail(409, 'CONFLICT', 'E’tirozga allaqachon javob berilgan');
     Object.assign(dispute, { status: 'ANSWERED', answer: comment, answeredBy: user.id, answeredAt: nowIso() });
     return ok(dispute);
   }),
 
-  // Moliya ro'yxati (BE-33) — admin kartasidagi «Pul va aktlar».
+  // Moliya ro'yxati (BE-33) — admin kartasidagi «Pul va aktlar» va moliya «Optoviklar bilan hisob» (FE-51): holat, optovik,
+  // davr oxiri; `WholesalerSettlementQueryDto` dagi kabi tekshiruv.
   http.get(`${API}/admin/finance/settlements`, ({ request, cookies }) => {
     const { denied } = staff(request, cookies, FINANCE_READ);
     if (denied) return denied;
     const url = new URL(request.url);
     const wholesalerId = url.searchParams.get('wholesalerId');
     const status = url.searchParams.get('status');
+    const periodEnd = url.searchParams.get('periodEnd');
+    const queryError = (field: string, error: string) => fail(400, 'VALIDATION_ERROR', error, undefined, { message: [error], details: [{ field, error }] });
+    if (status !== null && !SETTLEMENT_STATES.includes(status)) return queryError('status', `status must be one of the following values: ${SETTLEMENT_STATES.join(', ')}`);
+    if (wholesalerId !== null && !/^\d{1,19}$/.test(wholesalerId)) return queryError('wholesalerId', 'wholesalerId must match /^\\d{1,19}$/ regular expression');
+    if (periodEnd !== null && !DAY.test(periodEnd)) return queryError('periodEnd', 'periodEnd must match /^\\d{4}-\\d{2}-\\d{2}$/ regular expression');
     const items = paymentsStore.settlements
-      .filter((item) => (!wholesalerId || item.wholesalerId === wholesalerId) && (!status || item.status === status))
+      .filter((item) => (!wholesalerId || item.wholesalerId === wholesalerId) && (!status || item.status === status) && (!periodEnd || item.periodEnd === periodEnd))
       .sort((a, b) => b.periodEnd.localeCompare(a.periodEnd) || Number(b.id) - Number(a.id))
       .map((item) => settlementDto(item));
     return ok(pageOf(items, url));
