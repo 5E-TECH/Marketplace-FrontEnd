@@ -366,6 +366,8 @@ async function signContract(page: Page) {
 }
 
 test('TC5 Optovik boshqa optovik tovarini ko‘rmaydi: ro‘yxat, qaytganlar, buyurtma, sotuv va brak faqat o‘ziniki', async ({ page, browser }) => {
+  // Uch kontekst (optovik, admin taklifi, ikkinchi optovik) va 6 ta sahifa: CI da ~31 s — 30 s ga sig'maydi.
+  test.setTimeout(60_000);
   // Namuna Savdo (7): ro'yxatda faqat o'z mahsulotlari.
   await smsLogin(page);
   const own = await api<{ items: { id: string; name: string }[] }>(page, '/api/v1/wholesaler/products?page=1&limit=100');
