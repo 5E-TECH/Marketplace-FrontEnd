@@ -1,0 +1,167 @@
+/*
+ * «Soliq hisobotlari» (FE-43): moliya-soliq chizilmagan — moliya-cheklar sahifa naqshi (sarlavha 20/28, izoh qatori,
+ * pill tablar va eksport tugmalari, oq karta ichida filtr va jadval, pastda «qoidalar» kartasi uch ustunda). Kontent
+ * < 1000 px (container `content`) — planshet: № va «Kartaga» yashiriladi; telefon — `data-layout='phone'`: kartalar.
+ */
+.page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.page[data-layout='phone'] { gap: 16px; }
+
+/* ── Sarlavha ── */
+.head { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.head h2 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; min-width: 0; }
+.meta > span { display: inline-flex; align-items: flex-start; gap: 6px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.meta > span > svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+
+/* ── Soliq turlari va eksport ── */
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; min-width: 0; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.page[data-layout='phone'] .actions { width: 100%; }
+.page[data-layout='phone'] .actions > button { flex: 1 1 0; min-width: 0; }
+.soonTab { opacity: 0.6; }
+.soon {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--color-sunken);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: var(--color-warning-soft);
+}
+
+.notice > svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--color-warning); }
+.notice p { margin: 0; font-size: 14px; line-height: 20px; }
+.notice strong { color: var(--color-warning); font-weight: 700; }
+
+/* ── Karta ── */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+}
+
+.page[data-layout='phone'] .card { padding: 16px; }
+
+.filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-width: 0; }
+.pill { max-width: 100%; }
+.count { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+/* Davr · To'lovlar · To'langan · Ushlangan soliq */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.facts > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 12px; }
+.facts > div + div { border-left: 1px solid var(--color-border); }
+.facts dt { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.facts dd { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* ── Jadval ── */
+.table td { height: 60px; vertical-align: middle; font-variant-numeric: tabular-nums; }
+.table tbody tr:hover td { background: var(--color-row-hover); }
+.table tfoot th, .table tfoot td {
+  height: 52px;
+  padding: 0 14px;
+  border-bottom: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: none;
+  white-space: nowrap;
+  box-shadow: inset 0 2px 0 var(--color-text);
+}
+
+.table tfoot td[data-num] { text-align: right; }
+.muted { color: var(--color-text-secondary); }
+.amount { display: inline-flex; flex-direction: column; align-items: flex-end; }
+.tax { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.pinflCell { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.pinfl { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.noPinfl { color: var(--color-danger); font-size: 13px; line-height: 18px; font-weight: 600; }
+.warn { display: inline-flex; align-items: center; gap: 4px; color: var(--color-warning); font-size: 12px; line-height: 16px; font-weight: 600; white-space: normal; }
+.warn > svg { flex: none; width: 14px; height: 14px; }
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-action);
+  cursor: pointer;
+}
+
+.iconButton > svg { width: 18px; height: 18px; }
+.iconButton:hover { background: var(--color-action-soft); }
+.iconButton:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.iconButton:disabled { opacity: 0.5; cursor: wait; }
+
+/* Planshet: № va «Kartaga» yashiriladi */
+@container content (max-width: 999.98px) {
+  .table [data-wide] { display: none; }
+}
+
+/* ── Holatlar ── */
+.skeleton { display: flex; flex-direction: column; gap: 14px; padding: 8px 0; }
+.empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 24px; box-sizing: border-box; text-align: center; }
+.empty h3 { margin: 4px 0 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.empty > p { max-width: 560px; margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+
+/* ── Telefon kartalari ── */
+.cards { margin: 0 -16px; padding: 0; border-top: 1px solid var(--color-border); list-style: none; }
+.cardRow { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-bottom: 1px solid var(--color-border); }
+.cardTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-width: 0; }
+.cardTop strong { font-size: 15px; line-height: 22px; }
+.cardBottom { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.cardTotals { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: -16px -16px 0; padding: 14px 16px; box-shadow: inset 0 2px 0 var(--color-text); font-size: 15px; line-height: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* ── Reestr qoidalari (moliya-cheklar «Chek qoidalari») ── */
+.rulesTitle { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; min-width: 0; }
+.rules > div { display: flex; gap: 12px; min-width: 0; }
+.ruleIcon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); }
+.ruleIcon > svg { width: 18px; height: 18px; }
+.ruleTitle { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; }
+.ruleText { margin: 2px 0 0; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+.page[data-layout='phone'] .rules { grid-template-columns: minmax(0, 1fr); }
+
+@container content (max-width: 767.98px) {
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .facts > div:nth-child(3) { border-left: 0; }
+  .facts > div:nth-child(n + 3) { border-top: 1px solid var(--color-border); }
+}

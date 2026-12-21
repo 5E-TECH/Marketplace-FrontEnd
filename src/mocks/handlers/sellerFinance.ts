@@ -138,6 +138,13 @@ export function mockSellerIncome(user: MockAccount, cookies: Record<string, stri
   return all.incomeHold + all.incomeAvailable;
 }
 
+/** FE-43 (taklif §3, daromad ma'lumotnomasi): sotuvchining so'rovlari — `GET /affiliate/withdrawals` bilan bir manba. */
+export function mockSellerWithdrawals(user: MockAccount, cookies: Record<string, string>): readonly Withdrawal[] {
+  return stateOf(user, cookies).withdrawals;
+}
+
+export const mockSellerNow = () => mockNow();
+
 const sellerOnly = (request: Request, cookies: Record<string, string>) => {
   const user = currentMockUser(request, cookies);
   if (!user) return { error: fail(401, 'UNAUTHENTICATED', 'Sessiya tugagan') };

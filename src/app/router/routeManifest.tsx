@@ -21,6 +21,7 @@ import {
   Package,
   PackageCheck,
   PackagePlus,
+  Percent,
   Phone,
   Plug,
   ReceiptText,
@@ -242,6 +243,9 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/finance/withdrawals/:withdrawalId', load: withdrawals, roles: ['FINANCE', 'SUPERADMIN'], label: 'nav.withdrawals', section: '/finance/withdrawals' },
   // Cheklar (FE-44): faqat o'qish — chekni Elchi kuryeri chiqaradi; superadmin ham ko'radi (menyuda faqat moliya).
   { path: '/finance/receipts', load: () => import('../../pages/FinanceReceiptsPage/FinanceReceiptsPage'), roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'nav.receipts', navIcon: <ReceiptText /> },
+  // Soliq hisobotlari (FE-43, karkas-E §2.9 «Cheklar» dan keyin): 1% reestri — superadmin ham (JShShIR ochish backendda
+  // FINANCE va SUPERADMIN), menyuda faqat moliya.
+  { path: '/finance/tax', load: () => import('../../pages/FinanceTaxPage/FinanceTaxPage'), roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'nav.taxReports', navIcon: <Percent /> },
   // Optoviklar bilan haftalik hisob-kitob (FE-51, MOL-7): aktlar, bank fayli, «To'landi», e'tirozga javob. Superadmin ham
   // (backend amallari FINANCE va SUPERADMIN); menyuda faqat moliya.
   { path: '/finance/wholesaler-settlements', load: () => import('../../pages/FinanceSettlementsPage/FinanceSettlementsPage'), roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'staff.menuItem.wholesalerAccounts', navIcon: <Building2 /> },

@@ -2,6 +2,7 @@ import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { CardSystem, Withdrawal, WithdrawalStatus } from '../../features/financeWithdrawals/model/withdrawalTypes';
 import type { RejectReason, SelfEmployedApplication, SelfEmployedDetail, SelfEmployedStatus } from '../../features/selfEmployedReview/model/selfEmployedTypes';
 import { REJECT_REASONS } from '../../features/selfEmployedReview/model/selfEmployedTypes';
+import { db } from '../db';
 import { findMockUserById, type MockAccount } from '../fixtures/users';
 import { samplePdf } from '../samplePdf';
 import { addDays, API, fail, ok, pageOf, tashkentDate } from '../utils';
@@ -436,11 +437,19 @@ export const financeWithdrawalsHandlers: HttpHandler[] = [
     return item ? ok(applicationDetail(item)) : fail(404, 'NOT_FOUND', 'Ariza topilmadi');
   }),
 
+  // Backend kabi: avval audit (`self-employed.reveal`, yozilmasa — ochilmaydi), keyin eskirgan ariza — 409.
   http.post(`${BASE}/self-employed/:id/reveal`, ({ request, cookies, params }) => {
-    const { denied } = guard(request, cookies, ACT);
+    const { actor, denied } = guard(request, cookies, ACT);
     if (denied) return denied;
     const item = store.applications.find((row) => row.id === String(params.id));
-    return item ? ok({ pinfl: item.pinfl }) : fail(404, 'NOT_FOUND', 'Ariza yoki JShShIR yo‘q');
+    if (!item) return fail(404, 'NOT_FOUND', 'Ariza topilmadi');
+    db.userAudit.unshift({
+      id: `UA-${Date.now().toString(36)}-${db.userAudit.length.toString()}`, createdAt: new Date(mockNow()).toISOString(), actorId: actor.id,
+      actorName: actor.name, action: 'self-employed.reveal', entityType: 'SelfEmployed', entityId: item.id,
+      meta: { affiliateId: item.affiliateId, role: actor.role, ip: '127.0.0.1' },
+    });
+    if (latestApplication(item.affiliateId)?.id !== item.id) return conflict('Ariza eskirgan — sotuvchining yangi arizasini oching');
+    return ok({ pinfl: item.pinfl });
   }),
 
   http.get(`${BASE}/self-employed/:id/document`, ({ request, cookies, params }) => {
@@ -512,4 +521,50 @@ export function addMockWithdrawal(affiliateId: string, amount: number, minutesAg
     failReason: null, failedAt: null, autoPayout: false,
   });
   return id;
+}
+
+/**
+ * FE-43 e2e: to'langan so'rov qo'shish (soliq reestri — bir necha oy, bir sotuvchining bir nechta to'lovi). `paidAt` —
+ * ISO; so'rov `paidAt` dan `hoursBefore` soat oldin yaratilgan (backend tartibi `createdAt` kamayishi).
+ */
+export function addMockPaidWithdrawal(affiliateId: string, amount: number, paidAt: string, hoursBefore = 3): string {
+  nextId += 1;
+  const id = String(nextId);
+  const createdAt = new Date(Date.parse(paidAt) - hoursBefore * 3_600_000).toISOString();
+  store.withdrawals.push({
+    id, affiliateId, amount, status: 'PAID', createdAt, approvals: [{ approvedBy: 'U-0006', approvedAt: createdAt }],
+    rejectReason: null, rejectedAt: null, rejectedBy: null, paidAt, paidBy: 'U-0006', payoutMode: 'MANUAL', payoutSentAt: null,
+    failReason: null, failedAt: null, autoPayout: false,
+  });
+  return id;
+}
+
+/** FE-43 e2e: sotuvchiga yangi JShShIR arizasi (masalan, to'lovdan keyin qayta yuborilgan yoki bekor qilingan maqom). */
+export function addMockApplication(affiliateId: string, status: SelfEmployedStatus, pinfl: string, submittedAt: string): string {
+  const id = String(500 + store.applications.length);
+  store.applications.push({ id, affiliateId, status, pinfl, submittedAt, documentAt: submittedAt, checkedAt: status === 'PENDING' ? null : submittedAt, checkedBy: status === 'PENDING' ? null : 'U-0006', reason: null, comment: null });
+  return id;
+}
+
+/** FE-43: JShShIR ochilishlari audit jurnalida (backend `self-employed.reveal`, `entityType=SelfEmployed`). */
+export function mockRevealAudit() {
+  return db.userAudit.filter((entry) => entry.action === 'self-employed.reveal');
+}
+
+/**
+ * FE-43 soliq reestri fayli (taklif §2) uchun manba: to'langan so'rovlar (backend ko'rinishida) va har sotuvchining
+ * amaldagi arizasi to'liq JShShIR bilan.
+ */
+export function mockTaxSources() {
+  const paid = store.withdrawals.filter((item) => item.status === 'PAID').map(withdrawalView);
+  const applications = new Map<string, { applicationId: string; fullName: string; status: SelfEmployedStatus; pinfl: string; pinflLast4: string; submittedAt: string }>();
+  for (const affiliateId of new Set(store.applications.map((item) => item.affiliateId))) {
+    const item = latestApplication(affiliateId);
+    if (!item || item.status === 'SUPERSEDED') continue;
+    applications.set(affiliateId, {
+      applicationId: item.id, fullName: sellerOf(affiliateId)?.fullName ?? affiliateId, status: item.status, pinfl: item.pinfl,
+      pinflLast4: item.pinfl.slice(-4), submittedAt: item.submittedAt,
+    });
+  }
+  return { paid, applications };
 }

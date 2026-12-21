@@ -45,17 +45,20 @@ export async function rejectSelfEmployed({ id, reason, comment }: { id: string; 
 const DIRECTORY_PAGES = 5;
 
 /**
- * Sotuvchi ma'lumotnomasi: har sotuvchining oxirgi arizasi (ism, maqom) — pul yechish ro'yxatida ism va JShShIR
- * holati uchun (taklif maydonlari kelmaganda). Ariza yubormagan sotuvchi bu yerda yo'q — u «JShShIR yo'q».
+ * Sotuvchi ma'lumotnomasi: har sotuvchining oxirgi arizasi (ism, maqom, JShShIR oxirgi 4 raqami) — pul yechish
+ * ro'yxatida ism va JShShIR holati uchun (taklif maydonlari kelmaganda). Ariza yubormagan sotuvchi bu yerda yo'q — u
+ * «JShShIR yo'q». `maxPages` — 100 talik sahifalar chegarasi; soliq reestri (FE-43) hammasini o'qiydi (`Infinity`).
  */
-export async function getSellerDirectory(signal?: AbortSignal): Promise<Map<string, SellerEntry>> {
+export async function getSellerDirectory(signal?: AbortSignal, maxPages = DIRECTORY_PAGES): Promise<Map<string, SellerEntry>> {
   const map = new Map<string, SellerEntry>();
-  for (let page = 1; page <= DIRECTORY_PAGES; page += 1) {
+  for (let page = 1; page <= maxPages; page += 1) {
     const result = await getSelfEmployedPage({ page, limit: 100 }, signal);
     for (const item of result.items) {
-      if (!map.has(String(item.affiliateId))) map.set(String(item.affiliateId), { applicationId: String(item.id), fullName: item.fullName, status: item.status });
+      if (!map.has(String(item.affiliateId))) {
+        map.set(String(item.affiliateId), { applicationId: String(item.id), fullName: item.fullName, status: item.status, pinflLast4: item.pinflLast4, submittedAt: item.submittedAt });
+      }
     }
-    if (page * 100 >= result.total) break;
+    if (page * 100 >= result.total || !result.items.length) break;
   }
   return map;
 }

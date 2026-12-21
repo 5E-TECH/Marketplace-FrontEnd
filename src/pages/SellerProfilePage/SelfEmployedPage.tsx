@@ -22,6 +22,7 @@ import { PageActionBar } from '../../shared/ui/PageActionBar/PageActionBar';
 import { usePhoneActionBar } from '../../shared/ui/PageActionBar/usePhoneActionBar';
 import { SheetModal } from '../../shared/ui/SheetModal/SheetModal';
 import { useSellerBalanceQuery } from '../../features/sellerFinance/api/sellerFinanceQueries';
+import { IncomeStatementCard, WithheldTaxRow } from './IncomeStatement';
 import e from './profileE.module.css';
 import styles from './sellerProfile.module.css';
 
@@ -73,6 +74,7 @@ export default function SelfEmployedPage() {
       <div className={e.cols}>
         <div className={e.colMain}>
           <TaxCard />
+          <IncomeStatementCard />
           {info.documentName ? <DocumentCard name={info.documentName} /> : null}
         </div>
         <div className={e.colSide}>
@@ -124,7 +126,10 @@ const GUIDE_ITEMS = [
   ['selfEmployed.guideName', 'selfEmployed.guideNameText'],
 ] as const;
 
-/** «Soliq — 1%»: misol hozirgi «Mavjud» summa bilan (50 000 dan kam bo'lsa — eng kam summa bilan). */
+/**
+ * «Soliq — 1%»: misol hozirgi «Mavjud» summa bilan (50 000 dan kam bo'lsa — eng kam summa bilan); pastda «Ushlangan
+ * soliq» — to'langan so'rovlardagi 1% yig'indisi (FE-43).
+ */
 function TaxCard() {
   const { t } = useTranslation();
   const balance = useSellerBalanceQuery();
@@ -148,6 +153,7 @@ function TaxCard() {
           <div><dt>{t('selfEmployed.taxNet')}</dt><dd className={styles.taxNet}>{money(amount - fee)}</dd></div>
         </dl>
       </div>
+      <WithheldTaxRow />
     </section>
   );
 }

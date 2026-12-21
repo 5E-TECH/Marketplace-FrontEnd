@@ -61,4 +61,8 @@ export interface SellerEntry {
   applicationId: string;
   fullName: string;
   status: SelfEmployedStatus;
+  /** JShShIR oxirgi 4 raqami (soliq reestri — FE-43). */
+  pinflLast4?: string | null;
+  /** Ariza yuborilgan vaqt: to'lovdan keyin yuborilgan bo'lsa — reestrda JShShIR tekshiriladi (FE-43). */
+  submittedAt?: string;
 }

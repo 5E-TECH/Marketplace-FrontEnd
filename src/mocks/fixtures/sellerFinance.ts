@@ -6,9 +6,11 @@ import type { BalanceMovement, PayoutCard, Withdrawal } from '../../features/sel
  * - `design` — Jasur T.: mavjud 692 500, ushlab turilgan 302 500, jami 995 000 (14 yetkazilgan), so'rov yo'q;
  * - `rich` — Kamola N.: mavjud 6 175 000 (5 mln+ izohi, FE-07 TC2);
  * - `negative` — Davron E.: L-0912 teskari yozilgan, mavjud −65 000, 260 000 kartaga yechilgan;
- * - `statuses` — har holatdagi so'rovlar (So'raldi, 2-tasdiq va 24 soatdan oshgan, Tasdiqlandi, O'tkazilmoqda, To'landi, Rad etildi, O'tmadi).
+ * - `statuses` — har holatdagi so'rovlar (So'raldi, 2-tasdiq va 24 soatdan oshgan, Tasdiqlandi, O'tkazilmoqda, To'landi, Rad etildi, O'tmadi);
+ * - `taxes` — FE-43 daromad ma'lumotnomasi: noyabr 1 000 000, dekabr 650 000 + 692 500 (rad etilgani hisoblanmaydi),
+ *   yanvar 390 000 — hammasi to'langan; dekabr jami 1 342 500, ushlangan 13 425; 2026 yili 2 342 500 / 23 425.
  */
-export const SELLER_FINANCE_SCENARIOS = ['design', 'rich', 'negative', 'statuses'] as const;
+export const SELLER_FINANCE_SCENARIOS = ['design', 'rich', 'negative', 'statuses', 'taxes'] as const;
 export type SellerFinanceScenario = (typeof SELLER_FINANCE_SCENARIOS)[number];
 
 /** Namuna lahza — 14.01.2027, 14:37 (Toshkent). */
@@ -157,6 +159,18 @@ export function scenarioSeed(scenario: SellerFinanceScenario): ScenarioSeed {
         card: card(HUMO_6672, 'HUMO', tk('2027-01-08', '12:30')),
       };
     }
+    case 'taxes':
+      return {
+        movements: feeSeries(5000, 45, '2026-11-01'),
+        withdrawals: [
+          { id: 'wd-5005', amount: 390_000, status: 'PAID', createdAt: tk('2027-01-12', '09:10'), cardMask: UZCARD_7731, approvals: [tk('2027-01-12', '10:00')], payoutSentAt: tk('2027-01-12', '10:05'), paidAt: tk('2027-01-12', '10:20') },
+          { id: 'wd-5004', amount: 692_500, status: 'PAID', createdAt: tk('2026-12-19', '11:40'), cardMask: UZCARD_7731, approvals: [tk('2026-12-19', '12:30')], payoutSentAt: tk('2026-12-19', '12:35'), paidAt: tk('2026-12-19', '12:50') },
+          { id: 'wd-5003', amount: 120_000, status: 'REJECTED', createdAt: tk('2026-12-11', '15:00'), cardMask: UZCARD_7731, rejectReason: 'Karta ma’lumoti noto‘g‘ri' },
+          { id: 'wd-5002', amount: 650_000, status: 'PAID', createdAt: tk('2026-12-05', '10:15'), cardMask: UZCARD_7731, approvals: [tk('2026-12-05', '11:00')], payoutSentAt: tk('2026-12-05', '11:05'), paidAt: tk('2026-12-05', '11:30') },
+          { id: 'wd-5001', amount: 1_000_000, status: 'PAID', createdAt: tk('2026-11-18', '16:20'), cardMask: UZCARD_7731, approvals: [tk('2026-11-18', '17:00')], payoutSentAt: tk('2026-11-18', '17:05'), paidAt: tk('2026-11-18', '17:40') },
+        ],
+        card: card(UZCARD_7731, 'UZCARD', tk('2026-11-02', '10:02')),
+      };
     case 'statuses':
     default:
       return {
