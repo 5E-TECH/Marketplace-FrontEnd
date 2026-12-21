@@ -82,7 +82,7 @@ export function CategoryFormDialog({ category, parentId, tree, layer, global, ta
   const [serverSlugError, setServerSlugError] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  /** FE-48: izoh — faqat auditga (backend `comment`, 3–500 belgi, ixtiyoriy). */
+  /** Narx sozlamasi izohi — faqat auditga; sozlama o'zgarsa majburiy (backend `PricePolicyDto.comment`, 3–500 belgi). */
   const [comment, setComment] = useState('');
 
   const slug = slugTouched ? values.slug : categorySlug(values.name);
@@ -115,7 +115,7 @@ export function CategoryFormDialog({ category, parentId, tree, layer, global, ta
     errors.door = t('pst.dv.errPartial', { expected: formatMoney(expectedDoor) });
   }
   const trimmedComment = comment.trim();
-  const commentError = policyChanged && trimmedComment.length > 0 && trimmedComment.length < 3 ? t('pst.err.comment') : '';
+  const commentError = !policyChanged ? '' : trimmedComment.length === 0 ? t('plv.commentRequired') : trimmedComment.length < 3 ? t('pst.err.comment') : '';
   const invalid = Object.values(errors).some(Boolean) || Boolean(commentError);
 
   /** Meros qiymatiga teng — `null` (otadan); saqlangan qiymatdan farq qilsagina yuboriladi. */
@@ -161,7 +161,7 @@ export function CategoryFormDialog({ category, parentId, tree, layer, global, ta
       if (!saved) saved = await create.mutateAsync({ name: values.name.trim(), ...patch });
       else if (Object.keys(patch).length) saved = await update.mutateAsync({ id: saved.id, payload: patch });
       setTarget(saved);
-      if (policyChanged) await savePolicy.mutateAsync({ id: saved.id, values: policy, comment: trimmedComment || undefined });
+      if (policyChanged) await savePolicy.mutateAsync({ id: saved.id, values: policy, comment: trimmedComment });
       onSaved(saved, !category);
     } catch (caught) {
       if (getApiErrorCode(caught) === 'CONFLICT') setServerSlugError(t('acat.form.slugTakenServer'));
@@ -292,10 +292,12 @@ export function CategoryFormDialog({ category, parentId, tree, layer, global, ta
             value={comment}
             placeholder={t('plv.commentPlaceholder')}
             disabled={policyLocked || !policyChanged}
-            aria-invalid={Boolean(commentError)}
+            aria-required={policyChanged}
+            aria-invalid={Boolean(commentError) && (showErrors || trimmedComment.length > 0)}
             onChange={(event) => setComment(event.target.value)}
           />
-          {fieldError(commentError, true) ?? <p className={styles.hint}>{t('plv.commentHint')}</p>}
+          {/* Bo'sh izoh — saqlashga urinilgach; 1–2 belgi — darhol. */}
+          {fieldError(commentError, trimmedComment.length > 0) ?? <p className={styles.hint}>{t('plv.commentHint')}</p>}
         </Field>
       ) : null}
       <div className={styles.checks}>

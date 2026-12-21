@@ -52,6 +52,7 @@ import { financeAccountsTranslations } from './financeAccountsTranslations';
 import { selfEmployedReviewTranslations } from './selfEmployedReviewTranslations';
 import { supervisorTranslations } from './supervisorTranslations';
 import { redListTranslations } from './redListTranslations';
+import { supervisorWorkspaceTranslations } from './supervisorWorkspaceTranslations';
 import { operatorProfileTranslations } from './operatorProfileTranslations';
 import { callsPagesTranslations } from './callsPagesTranslations';
 import { fraudTranslations } from './fraudTranslations';
@@ -152,6 +153,7 @@ export const translations = {
     ...selfEmployedReviewTranslations.uz,
     ...supervisorTranslations.uz,
     ...redListTranslations.uz,
+    ...supervisorWorkspaceTranslations.uz,
     ...operatorProfileTranslations.uz,
     ...callsPagesTranslations.uz,
     ...fraudTranslations.uz,
@@ -251,6 +253,7 @@ export const translations = {
     ...selfEmployedReviewTranslations.ru,
     ...supervisorTranslations.ru,
     ...redListTranslations.ru,
+    ...supervisorWorkspaceTranslations.ru,
     ...operatorProfileTranslations.ru,
     ...callsPagesTranslations.ru,
     ...fraudTranslations.ru,
@@ -350,6 +353,7 @@ export const translations = {
     ...selfEmployedReviewTranslations.en,
     ...supervisorTranslations.en,
     ...redListTranslations.en,
+    ...supervisorWorkspaceTranslations.en,
     ...operatorProfileTranslations.en,
     ...callsPagesTranslations.en,
     ...fraudTranslations.en,

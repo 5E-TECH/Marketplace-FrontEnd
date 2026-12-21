@@ -26,7 +26,7 @@ import type { DeliveryMode, PriceStatus } from '../../model/adminProductTypes';
 import { ProductAudit } from '../ProductAudit';
 import { PriceCalculation } from './PriceCalculation';
 import { PriceDecision } from './PriceDecision';
-import { FeeDialog, MarketDialog, PriceRejectDialog } from './PriceDialogs';
+import { DeliveryModeDialog, FeeDialog, MarketDialog, PriceRejectDialog } from './PriceDialogs';
 import styles from './Price.module.css';
 
 export interface PriceWorkbenchProduct {
@@ -60,6 +60,7 @@ type DialogState =
   | { kind: 'market' }
   | { kind: 'fee'; initial: number | null }
   | { kind: 'reject'; reason: string }
+  | { kind: 'mode'; to: DeliveryMode }
   | null;
 
 /**
@@ -156,13 +157,21 @@ export function PriceWorkbench({ product, phone, next = null, onDecisionStart, o
       .catch((error: unknown) => notification.error({ title: t('anarx.market.error'), description: getApiErrorMessage(error), placement }));
   };
 
+  // Rejim tugmasi darhol yubormaydi: backend izohsiz 400 beradi — avval izoh oynasi (DeliveryModeDialog).
   const changeMode = (value: DeliveryMode) => {
-    mode.mutateAsync({ id: product.id, deliveryMode: value })
+    mode.reset();
+    setDialog({ kind: 'mode', to: value });
+  };
+
+  const saveMode = (value: DeliveryMode, comment: string) => {
+    mode.mutateAsync({ id: product.id, deliveryMode: value, comment })
       .then(() => {
+        setDialog(null);
         // Tavsiya o'zgaradi — admin narxini yozmagan bo'lsa, yangi tavsiya bilan qoladi.
         notification.success({ title: t('anarx.delivery.saved'), description: t('anarx.delivery.savedText', { name: product.name, mode: t(`anarx.mode.${value}` as TranslationKey) }), placement, duration: 4 });
       })
-      .catch((error: unknown) => notification.error({ title: t('anarx.delivery.error'), description: getApiErrorMessage(error), placement }));
+      // Xato oynada ko'rinadi (izoh saqlanib qoladi, qayta urinish mumkin).
+      .catch(() => undefined);
   };
 
   const cancel = () => {
@@ -334,6 +343,17 @@ export function PriceWorkbench({ product, phone, next = null, onDecisionStart, o
             setDialog(null);
             notification.info({ title: t('anarx.toast.feeApplied'), description: t('anarx.toast.feeAppliedText', { fee: formatMoney(fee) }), placement, duration: 4 });
           }}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog?.kind === 'mode' ? (
+        <DeliveryModeDialog
+          name={product.name}
+          from={pricing.params.deliveryMode}
+          to={dialog.to}
+          saving={mode.isPending}
+          error={mode.error}
+          onConfirm={(comment) => saveMode(dialog.to, comment)}
           onClose={() => setDialog(null)}
         />
       ) : null}
