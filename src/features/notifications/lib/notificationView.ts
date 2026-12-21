@@ -2,9 +2,9 @@ import { Ban, CircleCheck, CircleDot, CircleMinus, CirclePause, CircleX, Lock, L
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { addDays, tashkentClock, tashkentDate, tashkentDateTime, tashkentDay } from '../../../shared/lib/tashkentTime';
 import { formatMoneyNbsp } from '../../../shared/ui/MoneyText/formatMoney';
-import { FRAUD_RULES } from '../../adminFraud/model/fraudTypes';
 import type { UserRole } from '../../auth/model/authTypes';
 import type { AppNotification } from '../model/notificationTypes';
+import { maskPhones } from '../../sellerQuality/lib/sellerQualityLogic';
 
 type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
 
@@ -36,8 +36,8 @@ const KINDS: Record<string, NotificationKind> = {
 export const notificationKind = (type: string): NotificationKind | null => KINDS[type] ?? null;
 
 /**
- * Firibgarlik chorasi (taklif fe-46 §4, `fraud_measure`; xabar-sotuvchi «3 · Choralar»): belgi chora turidan — nomi
- * FE-21 admin qarori bilan bir xil. Backend hozir bu xabarni yubormaydi.
+ * Firibgarlik chorasi (`fraud_measure`, BE-66; xabar-sotuvchi «3 · Choralar»): belgi chora turidan — nomi FE-21 admin
+ * qarori bilan bir xil. Backend xabarni ogohlantirish, sahifani to'xtatish va bloklashda yuboradi.
  */
 const FRAUD_KINDS: Record<string, NotificationKind> = {
   WARN: { label: 'fr.action.WARN', tone: 'warning', icon: TriangleAlert },
@@ -153,21 +153,13 @@ export function describeNotification(notification: AppNotification, role: UserRo
       };
     }
     case 'fraud_measure': {
+      // Backend BE-66 (`lead-messages.ts`): sarlavha va matn tayyor (sabab va keyingi qadam bilan) — o'zgarishsiz;
+      // `data` — `{action, streamId, streamCode}`. Sahifa kodi bo'lsa — «Sahifa m5t8kd» (xabar-sotuvchi «3 · Choralar»).
       const action = text(data.action) ?? '';
-      const rule = text(data.rule);
-      const ruleName = rule && (FRAUD_RULES as readonly string[]).includes(rule) ? t(`fr.rule.${rule as (typeof FRAUD_RULES)[number]}`) : null;
-      const ruleLower = ruleName ? ruleName.charAt(0).toLocaleLowerCase('uz') + ruleName.slice(1) : null;
-      const lead = text(typeof data.leadId === 'number' ? String(data.leadId) : data.leadId);
-      const heading = lead && stream ? t('sq.notif.headingLead', { lead, code: stream })
-        : stream && ruleLower ? t('sq.notif.headingStream', { code: stream, rule: ruleLower })
-          : text(notification.title) ?? body ?? '';
-      const next = action === 'WARN' && rule === 'QUALITY' ? t('sq.notif.warnNext')
-        : action === 'STOP_STREAM' ? t('sq.notif.stopNext')
-          : action === 'HOLD_FEE' ? (typeof data.maxDays === 'number' && data.maxDays > 0 ? t('sq.notif.holdNext', { days: data.maxDays }) : t('sq.notif.holdNextShort')) : null;
-      return {
-        kind: FRAUD_KINDS[action] ?? null, amount: null, short: stream ?? (lead ? `L-${lead}` : heading),
-        heading, text: [body ? (/[.!?…]$/.test(body) ? body : `${body}.`) : null, next].filter(Boolean).join(' ') || null,
-      };
+      const title = text(notification.title);
+      const heading = stream ? t('sq.notif.heading', { code: stream }) : title ?? body ?? '';
+      // Mijoz raqami ko'rinmaydi (FE-46 3-mezon): sabab ichidagi telefon niqoblanadi.
+      return { kind: FRAUD_KINDS[action] ?? null, amount: null, short: stream ?? title ?? heading, heading, text: body ? maskPhones(body) : null };
     }
     default:
       // Boshqa kartalarning turlari: backend sarlavhasi va matni o'zgarishsiz.

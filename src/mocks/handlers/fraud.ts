@@ -13,7 +13,6 @@ import { shortPersonName } from '../../shared/lib/personName';
 import { FRAUD_LEADS, FRAUD_PEOPLE, FRAUD_STREAMS, fraudSeed, type FraudSeed } from '../fixtures/fraud';
 import { API, addDays, fail, ok, pageOf, tashkentDate } from '../utils';
 import { pushMockFraudMeasureNotification } from './common';
-import { mockFraudSettingValue } from './fraudSettings';
 import { guard, invalid } from './staff';
 
 /** Firibgarlik markazi va ushlab turilgan haqlar (FE-21, BE-35 `admin/fraud/*` + taklif `admin/fraud/fee-holds`). */
@@ -115,8 +114,11 @@ function record(value: Omit<FraudAction, 'id' | 'createdAt' | 'affiliateName' | 
   return action;
 }
 
-/** Sotuvchiga ko'rinadigan choralar (taklif fe-46 §1) — shular bo'yicha sotuvchiga kabinet xabari (§4). */
-const SELLER_MEASURES = ['WARN', 'STOP_STREAM', 'HOLD_FEE', 'RELEASE_FEE', 'BLOCK_AFFILIATE'] as const;
+/**
+ * Backend BE-66: sotuvchiga kabinet xabari faqat ogohlantirish, sahifani to'xtatish va bloklashda (`SELLER_MEASURES`;
+ * haq ushlash va qo'yib yuborishda xabar yo'q). `streamId` — hodisa sahifasi (bloklashda yo'q).
+ */
+const SELLER_MEASURES = ['WARN', 'STOP_STREAM', 'BLOCK_AFFILIATE'] as const;
 type SellerMeasureKind = (typeof SELLER_MEASURES)[number];
 const isSellerMeasure = (action: string): action is SellerMeasureKind => (SELLER_MEASURES as readonly string[]).includes(action);
 
@@ -124,17 +126,12 @@ function notifySeller(action: FraudAction): void {
   if (!action.affiliateId || !isSellerMeasure(action.action)) return;
   const incident = store.incidents.find((item) => item.id === action.incidentId);
   const streamId = action.action === 'BLOCK_AFFILIATE' ? null
-    : action.targetType === 'STREAM' ? action.target : action.targetType === 'LEAD' ? FRAUD_LEADS[action.target] ?? incident?.streamId ?? null : incident?.streamId ?? null;
+    : action.targetType === 'STREAM' ? action.target : incident?.streamId ?? null;
   pushMockFraudMeasureNotification({
     userId: action.affiliateId,
-    actionId: action.id,
-    incidentId: action.incidentId,
     action: action.action,
-    rule: action.rule ?? incident?.rule ?? null,
     streamId,
     streamCode: streamId ? FRAUD_STREAMS[streamId]?.code ?? null : null,
-    leadId: action.targetType === 'LEAD' ? action.target : null,
-    maxDays: action.action === 'HOLD_FEE' ? mockFraudSettingValue('fee_hold_max_days') : null,
     reason: action.reason,
     createdAt: action.createdAt,
   });

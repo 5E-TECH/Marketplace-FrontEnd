@@ -44,9 +44,9 @@ export function getNotificationPath(notification: AppNotification, role: UserRol
         const productId = id(data.productId);
         return productId ? `/affiliate/offers/${encodeURIComponent(productId)}` : '/affiliate/offers';
       }
-      // Firibgarlik chorasi (taklif fe-46 §4) → «Sifat va choralar», shu chora oynasi ochiq.
+      // Firibgarlik chorasi (BE-66: `data` — `{action, streamId, streamCode}`, chora ID si yo'q) → «Sifat va choralar».
       case 'fraud_measure':
-        return withQuery('/affiliate/quality', 'measure', id(data.actionId));
+        return '/affiliate/quality';
       default:
         return null;
     }

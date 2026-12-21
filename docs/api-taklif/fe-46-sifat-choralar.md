@@ -1,154 +1,80 @@
-# FE-46: sotuvchi «Sifat va choralar» va firibgarlik chegaralari auditi — API taklifi
+# FE-46: sotuvchi «Sifat va choralar» — qolgan API taklifi
 
-**Holat (backend be908a7):** firibgarlik hodisalari va choralari (BE-35, `apps/lead-service/src/fraud.*`) faqat admin
-uchun bor: `GET /admin/fraud/incidents`, `GET /admin/fraud/actions` — ADMIN, SUPERADMIN. Sotuvchi o'z choralarini,
-ushlab turilgan haqini va sifat tekshiruvi natijasini ko'radigan endpoint **yo'q** (§1–§3). Sotuvchiga xabar ham
-yo'q: `fraud.measure.applied` hodisasi outbox ga yoziladi, lekin notification-service uni tinglamaydi (§4).
-Firibgarlik chegaralari kodda (`FRAUD_RULES`, `LEAD_RULES`) — sozlama va uning auditi yo'q (FE-21 taklifi
-`docs/api-taklif/fe-21-sozlamalar.md`, bu yerda §5 — audit yozuvi).
+**Holat (backend b0e9ab7):** asosiy yo'llar bor va ekran shularga ulangan (BE-66 / BE-65):
 
-Bor va ishlatiladigani: `GET /affiliate/stats?from&to&groupBy=STREAM` (BE-28) va `GET /affiliate/streams` — §3 javobi
-kelmasa (404) «Sahifalaringiz sifati» jadvali shulardan, oxirgi 7 kun bo'yicha chiziladi.
+| Yo'l | Ekranda |
+|---|---|
+| `GET /affiliate/measures?page=1&limit=100` (`AffiliateMeasuresPageDto`) | «Choralar — N ta», «Tafsilot», banner va jazo zinasi |
+| `GET /affiliate/measures/overview` (`sanction`, `heldFees`, `streams`, `rules`) | zina qadami, «Ushlab turilgan haq», «Sahifalaringiz sifati», «Qoidalar» |
+| `GET /affiliate/streams?page=1&limit=100` | sifat jadvalida mahsulot nomi va «bugun ochildi» |
+| `GET /affiliate/stats?from&to&groupBy=STREAM` (BE-28) | «Sotilish» ustuni (oxirgi `windowDays` Toshkent kuni) |
+| `fraud_measure` kabinet xabari (WARN, STOP_STREAM, BLOCK_AFFILIATE) | «Bildirishnomalar»: sarlavha va matn o'zgarishsiz, bosilsa `/affiliate/quality` |
+| `PUT /admin/settings/fraud/{key}`, `POST …/{key}/cancel` (izoh majburiy, 3–500) | superadmin «Firibgarlik qoidalari»; audit `fraud.setting.update` / `.cancel` |
 
-**404 da ekran:** sotuvchi sahifasi soxta qator ko'rsatmaydi — «Choralar», «Ushlab turilgan haq» bloklarida «server bu
-ro'yxatni hali bermaydi» degan ochiq matn; jazo zinasida joriy qadam ko'rsatilmaydi.
+`GET /affiliate/quality` ham bor, lekin ekranda alohida blok yo'q (dizaynda umumiy sifat kartasi chizilmagan): qoidalar,
+jazo, ushlangan haq va oxirgi choralar `overview` va `measures` da bor — ortiqcha so'rov yuborilmaydi.
 
-Mock — `src/mocks/handlers/sellerQuality.ts` (manba — FE-21 mock firibgarlik ombori `src/mocks/handlers/fraud.ts`:
-admin qarori shu zahoti sotuvchi sahifasida ko'rinadi); frontend — `src/features/sellerQuality/*`,
-`src/pages/AffiliateQualityPage/*`. Dizayn: Panel 2 — `sotuvchi-sifat-choralar` (№87), `.planshet`, `.mobil`,
-`.holatlar`; xabar — `xabar-sotuvchi` («3 · Choralar»).
+Server bermaydigan narsalar frontendda hisoblanadi (backend ta'riflari bilan) — quyidagi bo'shliqlar to'ldirilsa, hisob
+olib tashlanadi. Mock — `src/mocks/handlers/sellerQuality.ts` (backend shakli va tekshiruvlari bilan).
 
-Hamma endpoint — faqat **AFFILIATE**, sotuvchi JWT `sub` dan olinadi (so'rovda sotuvchi ID si yo'q — boshqa sotuvchining
-choralarini so'rab bo'lmaydi). Xatolar: 401 `UNAUTHENTICATED`, 403 `FORBIDDEN` (boshqa rol), 400 `VALIDATION_ERROR`.
+## 1. Chora holati va dalili (`AffiliateMeasureDto`)
 
-## 1. Choralar — `GET /affiliate/fraud/measures`
-
-```
-GET /affiliate/fraud/measures?page=1&limit=50        (AFFILIATE; limit 1–100, aks holda 400; yangisi tepada — createdAt DESC)
-→ {
-  items: SellerMeasureDto[], total, page, limit, totalPages,
-  stage: 0 | 1 | 2 | 3,              — jazo zinasidagi joriy qadam (faol choralar bo'yicha eng yuqorisi; 0 — chora yo'q)
-}
-
-SellerMeasureDto = {
-  id: string,                        — fraud_action.id
-  incidentId: string | null,
-  action: 'WARN' | 'STOP_STREAM' | 'HOLD_FEE' | 'RELEASE_FEE' | 'BLOCK_AFFILIATE' | 'REMOVE_CREATIVE',
-  rule: FraudRule | null,            — HOLD_FEE / RELEASE_FEE da ham hodisa qoidasi
-  streamId: string | null, streamCode: string | null, productName: string | null,
-  leadId: string | null,             — HOLD_FEE / RELEASE_FEE: lid
-  creativeName: string | null,       — REMOVE_CREATIVE: o'chirilgan kreativ nomi
-  reason: string,                    — admin qarori matni o'zgarishsiz (FE-21 «Sabab va dalil»); telefon raqamlari niqoblangan (****4567)
-  evidence: Record<string, number | string>,   — faqat sonlar va vaqt: QUALITY — leads, valid, confirmed, validRate, confirmRate, from, to
-  status: 'ACTIVE' | 'DONE' | 'ENDED',         — «Amalda» · «Bajarildi» (keyingi qadam bilan almashgan) · «Tugadi»
-  by: 'SYSTEM' | 'ADMIN',            — admin ismi berilmaydi
-  createdAt: string, endedAt: string | null,
-}
-```
-
-- **Ro'yxatga kirmaydi:** `REVIEW_HOLD`, `REVIEW_QUEUE`, `REVIEW_SPAM`, `BLACKLIST` (mijoz telefoni), `REVOKE_BONUS`
-  (operator), `DISMISS` (hodisa asossiz — sotuvchiga chora emas).
-- **evidence dan olib tashlanadi:** `ip`, `note`, telefon, mijoz ismi, `thresholds` (chegaralar §3 da).
-- **status:** `WARN` — keyingi qadam (`STOP_STREAM`, `HOLD_FEE`, `BLOCK_AFFILIATE`) kelguncha `ACTIVE`, keyin `DONE`;
-  `STOP_STREAM` — sahifa `STOPPED` ekan `ACTIVE`; `HOLD_FEE` — `finance.fee_hold` `HELD` ekan `ACTIVE`, keyin `ENDED`;
-  `RELEASE_FEE` — `ENDED`; `BLOCK_AFFILIATE`, `REMOVE_CREATIVE` — `ACTIVE`.
-- **stage:** `BLOCK_AFFILIATE` faol — 3; `HOLD_FEE` faol — 2; `WARN`, `STOP_STREAM`, `REMOVE_CREATIVE` faol — 1; aks
-  holda 0. Kelmasa frontend shu qoidani `items` dan o'zi hisoblaydi.
-- **REMOVE_CREATIVE** — yangi chora turi (TZ 7 «aldovli reklama → kreativni o'chirish»): hozir `FraudActionType` da yo'q,
-  admin kreativni moderatsiyada o'chiradi, firibgarlik tarixiga yozilmaydi. Taklif: `FRAUD_DECISIONS` ga qo'shish yoki
-  kreativ o'chirilganda `MISLEADING_AD` hodisasiga `fraud_action` yozish.
-
-Ekranda: jazo zinasi va «Hozir: …», yuqori banner (eng yuqori faol chora), «Choralar — N ta» jadvali, «Tafsilot» oynasi.
-
-## 2. Ushlab turilgan haq — `GET /affiliate/fraud/fee-holds`
+Hozir: `{id, action, streamId, streamCode, leadId, reason, createdAt}`. Dizayn (№87) ko'rsatadigan, lekin kelmaydigan
+maydonlar:
 
 ```
-GET /affiliate/fraud/fee-holds           (AFFILIATE; heldAt DESC, 50 tagacha)
-→ {
-  items: SellerFeeHoldDto[],
-  heldAmount: number,                — HELD lardagi yozilgan haq yig'indisi, so'm (yozilmaganlari qo'shilmaydi)
-  heldCount: number,
-  maxDays: number,                   — «30 kungacha» (sozlama `fee_hold_max_days`, FE-21 taklifi)
-}
-
-SellerFeeHoldDto = {
-  leadId: string, streamCode: string | null, productName: string | null,
-  rule: FraudRule | null,
-  status: 'HELD' | 'RELEASED' | 'CANCELLED',
-  amount: number | null,             — so'm; buyurtma yetkazilmaguncha null («hali yozilmagan»)
-  delivered: boolean,
-  heldAt: string, decidedAt: string | null,
-  decidedVia: 'RELEASE_FEE' | 'BLOCK_AFFILIATE' | 'DISMISS' | 'CANCEL' | null,
-}
+status: 'ACTIVE' | 'DONE' | 'ENDED',   — «Amalda» · «Bajarildi» · «Tugadi»
+endedAt: string | null,
+rule: FraudRule | null,                — sarlavhada «sifatsiz trafik», «o‘z buyurtmasi»
+evidence: { leads, valid, confirmed, validRate, confirmRate, from, to } | null   — faqat sonlar (QUALITY)
+by: 'SYSTEM' | 'ADMIN',                — «Kim» (admin ismi berilmaydi)
 ```
 
-Manba — `finance.fee_hold` (lead_id, affiliate_id, status) + summa: shu lid buyurtmasining `ORDER_DELIVERED` jurnalidagi
-AFFILIATE yozuvi (yetkazilmagan bo'lsa `null`). Ushlash sababi va admin ismi berilmaydi (sabab — §1 choralarida).
+Hozir frontend: holat tarixdan (ogohlantirish — keyin zinaning keyingi qadami amalda bo'lsa «Bajarildi», aks holda 30 kun
+ichida «Amalda» — server jazosi WARNING bilan bir xil;
+to'xtatish — sahifa qayta ochilmaguncha; haq — backend `activeHolds` ta'rifi), «Dalil» — admin qarori matni,
+«Kim» — «Platforma», qoida nomi sarlavhada yo'q.
 
-## 3. Sifat tekshiruvi — `GET /affiliate/fraud/quality`
+## 2. Haqni ushlash muddati sotuvchiga
 
-```
-GET /affiliate/fraud/quality             (AFFILIATE)
-→ {
-  lastCheckAt: string | null,        — oxirgi soatlik tekshiruv (`fraud-detector` cron)
-  nextCheckAt: string | null,
-  thresholds: { minLeads: 50, validPercent: 60, confirmPercent: 25, windowDays: 7, feeHoldMaxDays: 30 },
-  items: SellerQualityRowDto[],      — sotuvchining hamma sahifasi (o'chirilmaganlar), id ASC
-}
+`AffiliateQualityRulesDto` ga `feeHoldMaxDays` (sozlama `fee_hold_max_days`) va `feeHoldAutoRelease`
+(`fee_hold_auto_release`) qo'shilsin. Hozir ekranda «admin qaroriga qadar · 30 kungacha» — sozlama sukuti (superadmin
+muddatni o'zgartirsa yoki avtomatik qo'yib yuborishni yoqsa, sotuvchi eski matnni ko'radi).
 
-SellerQualityRowDto = {
-  streamId: string, code: string, productName: string,
-  status: 'ACTIVE' | 'STOPPED',
-  createdAt: string,
-  from: string,                      — o'lchov boshi: max(hozir − windowDays, shu sahifaga oxirgi ogohlantirish (QUALITY bo'yicha WARN qarori))
-  since: 'WINDOW' | 'DECISION',      — DECISION — «11.01, 16:05 dan» (ogohlantirishdan keyin faqat yangi trafik)
-  leads: number, valid: number, confirmed: number,   — `detectQuality` dagi sanash bilan bir xil (yaroqli = lid − INVALID − MERGED)
-  delivered: number, refused: number,                — «Sotilish» = yetkazilgan / (yetkazilgan + rad)
-}
-```
+## 3. Qaror qilingan ushlashlar
 
-Nega kerak: `detectQuality` lidlarni `/affiliate/stats` dan boshqacha sanaydi (tekshiruvdagi lidlar, ogohlantirishdan
-keyingi oyna) — ekrandagi son tizim qaror qilgan son bilan bir xil bo'lishi kerak. **Kelmasa (404):** jadval
-`GET /affiliate/stats?groupBy=STREAM` (oxirgi 7 kun, Toshkent kunlari) va `GET /affiliate/streams` dan; ustun
-ostida «7 kun», tekshiruv vaqti ko'rsatilmaydi, chegaralar — kod qiymatlari (50 lid, 60 %, 25 %).
+`heldFees` faqat faol ushlashlarni beradi. Dizayn holatlari «qo‘yib yuborildi» va «Bekor qilindi — [summa]» uchun oxirgi
+qaror (lid, summa, qachon, qanday: `RELEASE_FEE` | `BLOCK_AFFILIATE`) kerak. Hozir frontend qaror vaqti va lidni choralar
+tarixidan oladi, bekor qilingan summa ko'rsatilmaydi.
 
-## 4. Sotuvchiga xabar — `fraud_measure`
+## 4. Tekshiruv vaqti
 
-notification-service `fraud.measure.applied` ni tinglasin va sotuvchiga **kabinet** xabarini yozsin (SMS ketmaydi —
-`xabar-sotuvchi` «kabinet · SMS ketmaydi»):
+`overview` ga `lastCheckAt`, `nextCheckAt` (soatlik `fraud-detector`). Hozir sarlavha ostida «oxirgi 7 kun · har soatda
+tekshiriladi» (dizayn: «oxirgi tekshiruv 14:20 · keyingisi bir soatdan keyin»).
 
-```
-type: 'fraud_measure'
-title: chora nomi («Ogohlantirish», «Sahifa to‘xtatildi», «Haq ushlab turildi», «Haq qo‘yib yuborildi», «Hisobingiz bloklandi»)
-body: reason (§1 dagidek, telefonlar niqoblangan)
-data: { actionId, incidentId, action, rule, streamId, streamCode, leadId, maxDays }   — actionId — fraud_action.id (bosilsa shu chora oynasi ochiladi);
-      maxDays — faqat HOLD_FEE da: `fraud.fee_hold_max_days` (qolganlarida null)
-dedupe_key: `fraud:<fraud_action.id>`
-```
+## 5. Xabar
 
-lead-service `fraud.measure.applied` ni hozir faqat `WARN`, `STOP_STREAM`, `BLOCK_AFFILIATE` da chiqaradi — `HOLD_FEE`
-(tizim ushlaganda ham) va `RELEASE_FEE` da ham chiqarsin, payload ga `rule`, `leadId` qo'shilsin. Bloklangan sotuvchi
-kabinetga kira oladimi (xabarni qayerda ko'radi) — egaga savol. Frontend: xabar bosilsa — `/affiliate/quality`.
+- `HOLD_FEE` va `RELEASE_FEE` da ham kabinet xabari (dizayn xabar-sotuvchi: «Haq ushlab turildi», «Haq qo‘yib yuborildi»).
+- `data` ga `measureId` (`fraud_action.id`): bosilganda shu chora oynasi ochiladi (`/affiliate/quality?measure=<id>`).
 
-## 5. Chegara o'zgarishi auditi
+## 5a. Mijoz telefoni (3-mezon)
 
-FE-21 taklifidagi `PUT /admin/settings/fraud/{key}` va `POST …/{key}/cancel` (faqat SUPERADMIN) `audit_log` ga yozsin
-(BE-27 `finance.setting.update` naqshida):
+Choralar tarixi (`reason`) va xabar matni (`body`) admin yozgan sababni o'zgarishsiz beradi — sababda telefon raqami
+bo'lsa, javobda ham bor. Frontend raqamni ekranda `****4567` qilib ko'rsatadi; taklif — backend ham sotuvchiga
+beriladigan `reason` va xabar matnida raqamni niqoblasin (`maskPhone`).
 
-| action | entityType | entityId | meta |
-|---|---|---|---|
-| `fraud.setting.update` | `FraudSetting` | kalit (`quality_min_valid_percent` …) | `{ before, after, effectiveFrom, comment, ip }` |
-| `fraud.setting.cancel` | `FraudSetting` | kalit | `{ value, effectiveFrom, comment, ip }` |
+## 6. Firibgarlik sozlamalari
 
-`GET /admin/audit?action=fraud.setting.update` va `?entityType=FraudSetting&entityId=<kalit>` — «Audit jurnali».
-Hozir chegaralar kodda: o'zgartirish faqat deploy bilan, audit yo'q.
+- Ekranda backenddagi 21 kalitning hammasi (`GET /admin/settings/fraud` dagi `value`, `min`, `max`); dizayndagi «chegara
+  TZ’da yo‘q» qatorlari (bir qurilma, bir manzil, rad foizi) endi server qiymati bilan — son va davr alohida qatorda.
+- Boshlang'ich qatorlar izohi (`lead.fraud_setting`, migratsiya): «Boshlang‘ich qiymat — TZ 7-bo‘lim va [taklif]
+  (BE-65 migratsiyasi)» ichki belgili — ekran migratsiya qatorini «Tizim · boshlang‘ich qiymatlar» deb ko'rsatadi, izohini
+  ko'rsatmaydi. Taklif: migratsiya izohi foydalanuvchiga mos matn bo'lsin («Boshlang‘ich qiymat»).
+- Dizaynda izoh «ixtiyoriy», backendda majburiy — ekran backendga moslandi («majburiy · audit jurnaliga yoziladi»).
 
-## 6. Savollar
+## 7. Savollar
 
-1. «E’tiroz bildirish» (dizaynda `[TZ’da yo‘q]`, 38-savol) — kim ko'radi, javob muddati; javobgacha tugma va oyna
-   ko'rsatilmaydi.
-2. Bloklangan sotuvchi kabinetga kiradimi: hozir backend bloklanganni kiritmaydi (401) — «Hisobingiz bloklangan» holati
-   faqat kirish ruxsat etilsa ko'rinadi. Yordam kanali (dizaynda `[yordam kanali — TZ’da yo‘q]`) — matnga qo'shilmadi.
-3. Ogohlantirish va sahifa to'xtatish muddati (dizaynda `[muddat — TZ’da yo‘q]`) — «Muddat: —».
-4. «Oxirgi ogohlantirish» (2-qadamdan keyin keyingisi bloklash) — dizaynda taklif matni; admin haqni ushlaganda
-   ko'rsatiladi, tizim avtomatik ushlaganda (o'z buyurtmasi, tekshiruvgacha) ko'rsatilmaydi.
+1. «E’tiroz bildirish» (dizaynda, 38-savol) — kim ko'radi, javob muddati; javobgacha tugma ko'rsatilmaydi.
+2. Bloklangan sotuvchi kabinetga kiradimi — «Hisobingiz bloklangan» holati faqat kirish ruxsat etilsa ko'rinadi.
+3. «Kreativ o‘chirildi» (TZ 7 «aldovli reklama») — `FraudActionType` da yo'q; dizayndagi bu holat chizilmaydi.
+4. Ogohlantirish va to'xtatish muddati (dizaynda belgilanmagan) — «Muddat: —».

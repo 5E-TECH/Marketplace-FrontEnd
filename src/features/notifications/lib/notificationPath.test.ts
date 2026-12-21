@@ -45,11 +45,10 @@ describe('bildirishnoma bosilsa ochiladigan sahifa (umumiy-bildirishnomalar §4)
     expect(getNotificationPath(item('offer_out_of_stock'), 'AFFILIATE')).toBe('/affiliate/offers');
   });
 
-  it('sotuvchi: firibgarlik chorasi — «Sifat va choralar», shu chora oynasi', () => {
-    expect(getNotificationPath(item('fraud_measure', { actionId: '4', action: 'WARN' }), 'AFFILIATE')).toBe('/affiliate/quality?measure=4');
-    expect(getNotificationPath(item('fraud_measure', { actionId: 7 }), 'AFFILIATE')).toBe('/affiliate/quality?measure=7');
+  it('sotuvchi: firibgarlik chorasi — «Sifat va choralar» (BE-66 `data` da chora ID si yo‘q)', () => {
+    expect(getNotificationPath(item('fraud_measure', { action: 'WARN', streamId: '2', streamCode: 'rtBcsZ' }), 'AFFILIATE')).toBe('/affiliate/quality');
     expect(getNotificationPath(item('fraud_measure'), 'AFFILIATE')).toBe('/affiliate/quality');
-    expect(getNotificationPath(item('fraud_measure', { actionId: '4' }), 'ADMIN')).toBeNull();
+    expect(getNotificationPath(item('fraud_measure', { action: 'WARN' }), 'ADMIN')).toBeNull();
   });
 
   it('admin va superadmin: qoldiq tugadi → «Qoldiq»; boshqa tur va rol — sahifasiz', () => {

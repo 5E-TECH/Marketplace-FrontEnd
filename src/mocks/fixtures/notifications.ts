@@ -132,38 +132,32 @@ export function withdrawalNotification(id: string, result: 'PAID' | 'FAILED', ev
 export interface FraudMeasureEvent {
   /** Sotuvchi (`fraud_action.affiliate_id`). */
   userId: string;
-  actionId: string;
-  incidentId: string | null;
-  action: 'WARN' | 'STOP_STREAM' | 'HOLD_FEE' | 'RELEASE_FEE' | 'BLOCK_AFFILIATE';
-  rule: string | null;
+  /** Xabar faqat shu choralarda (backend `SELLER_MEASURES`); haq ushlash va qo'yib yuborishda xabar yo'q. */
+  action: 'WARN' | 'STOP_STREAM' | 'BLOCK_AFFILIATE';
   streamId: string | null;
   streamCode: string | null;
-  leadId: string | null;
-  /** Faqat HOLD_FEE da — ushlab turish muddati (`fraud.fee_hold_max_days`), qolganlarida null. */
-  maxDays: number | null;
-  /** Admin qarori matni (telefonlar niqoblangan). */
+  /** Admin qarori matni (o'zgarishsiz). */
   reason: string;
   createdAt: string;
 }
 
-const FRAUD_TITLES: Record<FraudMeasureEvent['action'], string> = {
-  WARN: 'Ogohlantirish',
-  STOP_STREAM: 'Sahifa to‘xtatildi',
-  HOLD_FEE: 'Haq ushlab turildi',
-  RELEASE_FEE: 'Haq qo‘yib yuborildi',
-  BLOCK_AFFILIATE: 'Hisobingiz bloklandi',
-};
-
 /**
- * Taklif (docs/api-taklif/fe-46-sifat-choralar.md §4): notification-service `fraud.measure.applied` → sotuvchiga kabinet
- * xabari `fraud_measure` (SMS ketmaydi). Backend hozir bu hodisani tinglamaydi — real backendda xabar kelmaydi.
+ * Backend BE-66 (`notification-service/src/lead-messages.ts`, `fraudMeasureMessage`): `fraud.measure.applied` →
+ * sotuvchiga kabinet xabari `fraud_measure`; sarlavha va matn — chora va sabab bilan, `data` — `{action, streamId,
+ * streamCode}` (sahifa kodi faqat xavfsiz belgilar bo'lsa).
  */
 export function fraudMeasureNotification(id: string, event: FraudMeasureEvent): MockNotification {
-  const { userId, actionId, incidentId, action, rule, streamId, streamCode, leadId, maxDays, reason, createdAt } = event;
-  return {
-    id, userId, type: 'fraud_measure', title: FRAUD_TITLES[action], body: reason, isRead: false,
-    data: { actionId, incidentId, action, rule, streamId, streamCode, leadId, maxDays }, createdAt,
-  };
+  const { userId, action, streamId, reason: raw, createdAt } = event;
+  const reason = raw.trim().slice(0, 1000);
+  const because = reason ? ` Sabab: ${reason}` : '';
+  const dot = reason && !/[.!?]$/.test(reason) ? '.' : '';
+  const code = event.streamCode && /^[A-Za-z0-9_-]{1,32}$/.test(event.streamCode.trim()) ? event.streamCode.trim() : null;
+  const message = action === 'WARN'
+    ? { title: 'Ogohlantirish', body: `${code ? `Sahifa ${code} bo‘yicha sizga` : 'Sizga'} ogohlantirish berildi.${because}${dot} Takrorlansa sahifa to‘xtatilishi mumkin.` }
+    : action === 'STOP_STREAM'
+      ? { title: 'Sahifa to‘xtatildi', body: `${code ? `Sahifa ${code}` : 'Sahifangiz'} to‘xtatildi — yangi buyurtma qabul qilinmaydi.${because}${dot}` }
+      : { title: 'Hisobingiz bloklandi', body: `Hisobingiz bloklandi, hamma sahifalaringiz to‘xtatildi.${because}${dot} Savol bo‘lsa — qo‘llab-quvvatlashga yozing.` };
+  return { id, userId, type: 'fraud_measure', ...message, isRead: false, data: { action, streamId, streamCode: code }, createdAt };
 }
 
 /** Javobdagi ko'rinish (`NotificationDto`) — qabul qiluvchisiz. */
