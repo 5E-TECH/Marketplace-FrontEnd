@@ -213,7 +213,8 @@ export const appRoutes: readonly AppRoute[] = [
   // «Bugun» (ombor-bugun, karkas: yangi band, bosqich «? [taklif]») — menyuda birinchi; bosh sahifa o'zgarmaydi (Qabul).
   { path: '/warehouse/today', load: () => import('../../pages/WarehouseTodayPage/WarehouseTodayPage'), roles: ['WAREHOUSE'], label: 'nav.today', navIcon: <House />, railLabel: 'rail.today' },
   { path: '/warehouse', load: () => import('../../pages/WarehouseInboundPage/WarehouseInboundPage'), roles: ['WAREHOUSE'], label: 'nav.inbound', navIcon: <PackagePlus />, railLabel: 'rail.inbound' },
-  { path: '/warehouse/sku', load: pending, roles: ['WAREHOUSE'], label: 'nav.skuCells', navIcon: <ScanBarcode />, railLabel: 'rail.sku' },
+  // «SKU va yacheykalar» (FE-39, ombor-sku + ombor-yacheykalar): yacheykalar — shu sahifadagi tab (`?tab=cells`).
+  { path: '/warehouse/sku', load: () => import('../../pages/WarehouseSkuPage/WarehouseSkuPage'), roles: ['WAREHOUSE'], label: 'nav.skuCells', navIcon: <ScanBarcode />, railLabel: 'rail.sku' },
   { path: '/warehouse/stock', load: () => import('../../pages/WarehouseStockPage/WarehouseStockPage'), roles: ['WAREHOUSE'], label: 'nav.stock', navIcon: <Warehouse />, railLabel: 'rail.stock' },
   { path: '/warehouse/picking', load: () => import('../../pages/WarehousePickingPage/WarehousePickingPage'), roles: ['WAREHOUSE'], label: 'nav.pickPack', navIcon: <PackageCheck />, railLabel: 'rail.pick' },
   { path: '/warehouse/handover', load: () => import('../../pages/WarehouseHandoverPage/WarehouseHandoverPage'), roles: ['WAREHOUSE'], label: 'nav.handover', navIcon: <Truck />, railLabel: 'rail.handover' },
