@@ -12,16 +12,16 @@ const ADMIN_GROUPS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [stri
   ['Ish', [['Boshqaruv paneli', '/admin/dashboard'], ['Hisobotlar', '/admin/reports'], ['Moderatsiya', '/admin/moderation'], ['Lidlar', '/admin/leads'], ['Buyurtmalar', '/admin/orders']]],
   ['Katalog', [['Mahsulotlar', '/admin/products'], ['Kategoriyalar', '/admin/categories'], ['Qoldiq', '/admin/inventory']]],
   ['Hamkorlar', [['Sotuvchilar', '/admin/sellers'], ['Optoviklar', '/admin/wholesalers']]],
-  ['Nazorat', [['Firibgarlik markazi', '/admin/fraud'], ['Qo‘ng‘iroq yozuvlari', '/admin/recordings'], ['Audit jurnali', '/admin/audit-logs']]],
+  ['Nazorat', [['Firibgarlik markazi', '/admin/fraud'], ['Qo‘ng‘iroq yozuvlari', '/admin/recordings'], ['Murojaatlar', '/admin/complaints'], ['Audit jurnali', '/admin/audit-logs']]],
   ['Tizim', [['Foydalanuvchilar', '/admin/users'], ['Integratsiyalar', '/admin/integrations'], ['Sozlamalar', '/admin/settings']]],
 ];
 const ADMIN_ITEMS = ADMIN_GROUPS.flatMap(([, items]) => items);
 
 /** Sahifa o'z aniqroq nomini bersa, `h1` — o'sha nom (masalan Qoldiq → «Platforma qoldig‘i»). */
-const PAGE_TITLES: Record<string, string> = { Qoldiq: 'Platforma qoldig‘i' };
+const PAGE_TITLES: Record<string, string> = { Qoldiq: 'Platforma qoldig‘i', Murojaatlar: 'Mijoz shikoyatlari' };
 
 /** M2 va «?» bandlari M1 build'da chiqmaydi (karkas-E 1.9). */
-const HIDDEN_ITEMS = ['Sayt kontenti', 'Murojaatlar', 'Moliya', 'Dashboard'];
+const HIDDEN_ITEMS = ['Sayt kontenti', 'Moliya', 'Dashboard'];
 
 async function mockAdminEndpoints(page: Page) {
   await page.route('**/api/v1/admin/users**', (route) => route.fulfill({ status: 200, json: { data: { items: [], total: 0, page: 1, limit: 20, totalPages: 1 } } }));

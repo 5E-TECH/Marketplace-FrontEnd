@@ -1,0 +1,27 @@
+/* Lid va buyurtma kartasidagi «Mijoz shikoyatlari» bo'limi (RecordCard bo'limi ichida). */
+.write { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; margin: 0; padding: 0 14px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 10px; background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: 13px; font-weight: 600; line-height: 18px; white-space: nowrap; cursor: pointer; }
+.write > svg { flex: none; width: 16px; height: 16px; }
+.write:hover { border-color: var(--color-border-hover); }
+.write:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+.muted { margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.note { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.note > svg { flex: 0 0 16px; width: 16px; height: 16px; margin-top: 1px; }
+.partial { margin: 10px 0 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+
+.error { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 14px; border-radius: 12px; background: var(--color-danger-soft); color: var(--color-danger); font-size: 14px; font-weight: 600; line-height: 20px; }
+.retry { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--color-border-strong); border-radius: 10px; background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.retry > svg { width: 14px; height: 14px; }
+
+.list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.list li { border-bottom: 1px solid var(--color-border); }
+.list li:last-child { border-bottom: 0; }
+.item { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 0; color: var(--color-text); text-decoration: none; }
+.list li:first-child .item { padding-top: 0; }
+.list li:last-child .item { padding-bottom: 0; }
+.item:hover .itemTitle { color: var(--color-action); text-decoration: underline; }
+.item:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); border-radius: 8px; }
+.itemTop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-width: 0; }
+.itemTitle { min-width: 0; font-size: 14px; font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
+.itemMeta { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.itemComment { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }

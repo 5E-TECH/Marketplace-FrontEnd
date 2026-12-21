@@ -1,5 +1,5 @@
 import {
-  CreditCard, LayoutTemplate, MessageSquareText, Phone,
+  CreditCard, LayoutTemplate, Phone,
   Stamp, type LucideIcon,
 } from 'lucide-react';
 import type { UserRole } from '../../auth/model/authTypes';
@@ -22,7 +22,7 @@ const later = (label: TranslationKey, icon: LucideIcon, stage: MenuStage = 'M2')
 const ADMIN_TAIL: readonly MenuPlanItem[] = [
   m1('nav.moderation'), m1('nav.leads'), m1('nav.orders'), m1('nav.products'), m1('adminNav.categories'), m1('nav.stock'),
   later('staff.menuItem.siteContent', LayoutTemplate), m1('adminNav.sellerList'), m1('nav.wholesalers'),
-  m1('staff.menuItem.fraud'), m1('nav.callRecordings'), later('staff.menuItem.tickets', MessageSquareText, 'TBD'),
+  m1('staff.menuItem.fraud'), m1('nav.callRecordings'), m1('staff.menuItem.tickets'),
   m1('nav.auditJournal'), m1('adminNav.users'), m1('nav.integrations'), m1('nav.settings'),
 ];
 

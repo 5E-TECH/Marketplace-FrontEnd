@@ -4,6 +4,7 @@ import { Ban, Ellipsis, ExternalLink, Flag, Inbox, MapPin, MessageSquare, Printe
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useCurrentUserQuery } from '../../features/auth/api/useCurrentUserQuery';
+import { RelatedComplaints } from '../../features/complaints/ui/RelatedComplaints';
 import { useCloseDisputeMutation, useOrderQuery, useRefreshFromElchiMutation } from '../../features/orders/api/ordersQueries';
 import { AT_ELCHI, isCancelable, RETURNABLE } from '../../features/orders/lib/orderStatus';
 import { cancelBlock, orderListItem } from '../../features/orders/lib/orderView';
@@ -153,6 +154,19 @@ export default function AdminOrderPage() {
           <PickingSection order={order} phone={phone} now={now} />
           <ReceiptSection order={order} phone={phone} />
           <SourceSection order={order} phone={phone} now={now} leadHref={leadHref} />
+          {admin && order.lead ? (
+            <RelatedComplaints
+              kind="order"
+              leadId={order.lead.leadId}
+              orderId={order.id}
+              affiliateId={order.lead.affiliateId ?? order.stream?.affiliateId ?? null}
+              noSeller={order.lead.source === 'SITE'}
+              customerName={order.buyerName}
+              productId={order.product?.id ?? order.sellerOrders[0]?.items[0]?.productId ?? null}
+              productName={order.product?.name ?? order.sellerOrders[0]?.items[0]?.productName ?? ''}
+              phone={phone}
+            />
+          ) : null}
         </div>
       </div>
 
