@@ -5,6 +5,7 @@ import { useAppSelector } from '../../../app/store/hooks';
 import { selectAuthUser } from '../../auth/model/authSlice';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { formatMinutes, isLongMinutes } from '../../../shared/lib/duration';
+import { shortPersonName } from '../../../shared/lib/personName';
 import { buildCsv, csvFileName } from '../../../shared/lib/csv';
 import { useMediaQuery } from '../../../shared/lib/useMediaQuery';
 import { tashkentClock } from '../../../shared/lib/tashkentTime';
@@ -80,7 +81,11 @@ export function OperatorsReport({ period, today, admin, toolbar }: OperatorsRepo
   const isToday = isSingleDay(period) && period.to === today;
   const days = periodLength(period.from, period.to);
   const range = rangeText(period.from, period.to);
-  const nameOf = (key: string) => data?.rows.find((row) => row.key === key)?.name ?? roster.data?.names.get(key) ?? `#${key}`;
+  // BE-55 nazoratchi qatoridagi `name` — to'liq ism («Temur Komilov»); jadvalda boshqa ismlar kabi qisqa («Temur K.»).
+  const nameOf = (key: string) => {
+    const name = data?.rows.find((row) => row.key === key)?.name;
+    return name ? shortPersonName(name) : roster.data?.names.get(key) ?? `#${key}`;
+  };
 
   const incidentOf = useMemo(() => {
     const map = new Map<string, string>();

@@ -47,7 +47,11 @@ export interface Softphone {
 
 export type StatsPeriod = 'today' | 'week';
 
-/** Operator ko'rsatkichlari (BE-13 `OperatorStatsDto` bilan bir xil maydonlar; `valid` — taklif). */
+/**
+ * Operator ko'rsatkichlari — BE-46/BE-55 `groupBy=OPERATOR` qatoridan (`operatorsApi.parseOperatorMetricsRow`): `valid` —
+ * `worked`, `sold` / `shipped` — `delivered` / `delivered + refused`. Backend qatorni faqat davrda faoliyati bo'lgan operatorga beradi; qatori yo'q
+ * operator ustunlarida «—» (dizayn: «bugun kirmagan» — «—»).
+ */
 export interface OperatorStatsRow {
   operatorId: string;
   attempts: number;
