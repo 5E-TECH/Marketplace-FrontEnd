@@ -22,4 +22,15 @@
 .passwordHeading > div { display: grid; gap: 2px; }
 .passwordHeading strong { color: var(--color-text); }
 .passwordHeading span { color: var(--color-text-secondary); font-size: 12px; }
+/* «Til» (umumiy-profil): alohida karta, segment 44 / 36 px; telefonda 52 / 44 px, tugmalar teng. */
+.languageCard { display: flex; margin-top: 20px; padding: 20px; flex-direction: column; gap: 12px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; }
+.languageCard h2 { margin: 0; color: var(--color-text); font-size: 16px; font-weight: 700; line-height: 24px; }
+.languageCard p { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.languageField { display: flex; flex-direction: column; gap: 8px; }
+.languageField > span { color: var(--color-text); font-size: 13px; font-weight: 600; line-height: 18px; }
+.languageSegment { display: inline-flex; width: fit-content; height: 44px; padding: 3px; box-sizing: border-box; align-items: center; gap: 2px; background: var(--color-sunken); border: 1px solid var(--color-border); border-radius: 12px; }
+.languageSegment > button { display: inline-flex; height: 36px; margin: 0; padding: 0 14px; box-sizing: border-box; align-items: center; justify-content: center; color: var(--color-text-secondary); font: inherit; font-size: 14px; font-weight: 500; line-height: 20px; white-space: nowrap; background: transparent; border: 1px solid transparent; border-radius: 9px; cursor: pointer; }
+.languageSegment > button[aria-checked='true'] { color: var(--color-text); font-weight: 600; background: var(--color-surface); border-color: var(--color-border-strong); box-shadow: 0 1px 2px rgb(16 23 51 / 6%); }
+.languageSegment > button:disabled { cursor: progress; }
+@container content (max-width: 575px) { .languageCard { padding: 16px; } .languageSegment { display: flex; width: 100%; height: 52px; } .languageSegment > button { min-width: 0; height: 44px; flex: 1 1 0; } }
 @container content (max-width: 575px) { .identity { padding: 20px 16px; align-items: flex-start; flex-direction: column; } .editButton { width: 100%; margin-left: 0; } .sectionTitle { padding: 20px 16px 14px; } .infoGrid { padding: 0 16px 20px; grid-template-columns: 1fr; } }

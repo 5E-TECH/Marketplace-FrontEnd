@@ -1,6 +1,7 @@
 import { httpClient } from '../../../shared/api/httpClient';
 import { unwrapApiData } from '../../../shared/api/apiResponse';
 import {
+  isUserLanguage,
   isUserRole,
   type AuthUser,
   type AuthSession,
@@ -69,9 +70,12 @@ function parseAuthUser(value: unknown): AuthUser {
   const team = 'team' in value && typeof value.team === 'object' && value.team !== null && 'supervisorName' in value.team && typeof value.team.supervisorName === 'string' && value.team.supervisorName.trim()
     ? { supervisorName: value.team.supervisorName.trim() }
     : null;
+  // BE-90: til faqat ma'lum qiymatda; maydon yo'q (eski backend) — `language` ham yo'q, til serverga yozilmaydi.
+  const language = 'language' in value && isUserLanguage(value.language) ? value.language : undefined;
   return {
     ...(roleChange ? { roleChange } : {}),
     ...(team ? { team } : {}),
+    ...(language ? { language } : {}),
     id: value.id as string,
     role: value.role as UserRole,
     name: value.name as string,

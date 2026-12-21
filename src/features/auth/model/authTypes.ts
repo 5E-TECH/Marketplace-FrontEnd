@@ -50,6 +50,20 @@ export interface AuthUser {
   roleChange?: RoleChangeInfo | null;
   /** Taklif (fe-15 §15): operator jamoasi — «Jamoa: nazoratchi Rustam Q.». */
   team?: { supervisorName: string } | null;
+  /**
+   * BE-90 (OPR-10): profil tili — interfeys shu tilda ochiladi, operator lid kartasidagi skript ham shu tilda.
+   * Yo'q — backend maydonni bermadi (eski versiya): til faqat brauzerda saqlanadi va serverga yuborilmaydi.
+   */
+  language?: UserLanguage;
+}
+
+/** BE-90: profil tillari (`identity.users.language`, sukut `uz`). Interfeysdagi `en` — faqat brauzerda. */
+export const USER_LANGUAGES = ['uz', 'ru'] as const;
+
+export type UserLanguage = (typeof USER_LANGUAGES)[number];
+
+export function isUserLanguage(value: unknown): value is UserLanguage {
+  return value === 'uz' || value === 'ru';
 }
 
 /** Rol o'zgarishi: `before` — `null`, agar oldin frontend bilmagan rol bo'lgan («Noma’lum rol»). */
@@ -66,6 +80,8 @@ export interface UpdateAuthProfilePayload {
   phone?: string;
   avatarUrl?: string;
   password?: string;
+  /** BE-90: `uz` | `ru`; boshqa qiymat — 400. */
+  language?: UserLanguage;
 }
 
 export interface AuthSession extends LoginResponse {

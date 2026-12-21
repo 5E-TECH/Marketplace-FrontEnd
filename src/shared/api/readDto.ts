@@ -1,6 +1,9 @@
+import { activeLanguage } from '../i18n/activeLanguage';
+import { translate } from '../i18n/useTranslation';
 import { unwrapApiData } from './apiResponse';
 
-const FORMAT_ERROR = 'Server javobi kutilgan formatda emas';
+/** Interfeys tilida (FE-65): xato `LoadError` da foydalanuvchiga ko'rinadi. */
+const formatError = () => new Error(translate(activeLanguage(), 'apiError.format'));
 
 const hasKeys = (data: unknown, keys: readonly string[]): data is object =>
   typeof data === 'object' && data !== null && keys.every((key) => key in data);
@@ -13,13 +16,13 @@ const hasKeys = (data: unknown, keys: readonly string[]): data is object =>
  */
 export function readDto<T extends object>(value: unknown, requiredKeys: readonly (keyof T & string)[]): T {
   const data = unwrapApiData(value);
-  if (!hasKeys(data, requiredKeys)) throw new Error(FORMAT_ERROR);
+  if (!hasKeys(data, requiredKeys)) throw formatError();
   return data as T;
 }
 
 export function readDtoList<T extends object>(value: unknown, requiredKeys: readonly (keyof T & string)[]): T[] {
   const data = unwrapApiData(value);
-  if (!Array.isArray(data)) throw new Error(FORMAT_ERROR);
+  if (!Array.isArray(data)) throw formatError();
   return data.map((item) => readDto<T>(item, requiredKeys));
 }
 
@@ -34,6 +37,6 @@ export function readDtoPage<P extends { items: readonly object[] }>(
   itemKeys: readonly (keyof P['items'][number] & string)[],
 ): P {
   const page = readDto<P>(value, requiredKeys);
-  if (!Array.isArray(page.items) || !page.items.every((item) => hasKeys(item, itemKeys))) throw new Error(FORMAT_ERROR);
+  if (!Array.isArray(page.items) || !page.items.every((item) => hasKeys(item, itemKeys))) throw formatError();
   return page;
 }

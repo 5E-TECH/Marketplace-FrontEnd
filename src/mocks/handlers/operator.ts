@@ -249,6 +249,46 @@ function script(lead: LeadCard): string {
   ].join('\n');
 }
 
+const WHERE_TEXT_RU: Record<WhereDeliver, string> = { CENTER: 'до центра', ADDRESS: 'до двери' };
+
+/** Namuna skriptning ruschasi (BE-90): offerda ikkala skript bor deb — rus tilidagi operator shuni oladi. */
+function scriptRu(lead: LeadCard): string {
+  const { customerName: name, product, price, address } = lead;
+  const fee = price?.deliveryFee ?? null;
+  const multi = lead.items.length > 1;
+  const goods = multi ? price?.subtotal ?? lead.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0) : product.salePrice;
+  const label = multi ? 'Товары' : 'Цена';
+  const priceLine = fee === null
+    ? `${label} ${money(goods)} сум. Оплата при получении.`
+    : fee === 0
+      ? `${label} ${money(goods)} сум, доставка бесплатно. Оплата при получении.`
+      : `${label} ${money(goods)} сум, доставка до центра области и района ${money(fee)} сум, итого ${money(goods + fee)} сум. Оплата при получении.`;
+  const site = lead.source === 'SITE' && multi;
+  return [
+    `Здравствуйте, ${name}! Звоню из Elchi Market. Разговор записывается для контроля качества.`,
+    site
+      ? `Вы оформили на сайте заказ: ${lead.items.filter((item) => !item.upsell).map((item) => `«${item.name}»`).join(' и ')}. Оформляем?`
+      : `Вы оставили заявку на «${product.name}». Оформляем заказ?`,
+    priceLine,
+    address
+      ? `Подтверждаем адрес: ${addressText(address)}, доставка ${WHERE_TEXT_RU[address.whereDeliver]}. Верно?`
+      : 'Уточним адрес: область, район или город, улица и дом; до центра или до двери.',
+  ].join('\n');
+}
+
+/**
+ * BE-90 `pickCallScript`: operator tili `ru` va ruscha skript bor — ruscha; aks holda o'zbekcha (yo'q — `null`). Admin
+ * offerda yozgani (FE-12, `PUT /admin/offer-content`) ustun; birorta skript yozilmagan bo'lsa — namuna (ikkala tilda).
+ */
+function pickScript(lead: LeadCard, operatorLanguage: 'uz' | 'ru'): { text: string | null; language: 'uz' | 'ru' | null } {
+  const content = db.offerContents[lead.product.id];
+  const written = Boolean(content?.callScript || content?.callScriptRu);
+  const uz = written ? content?.callScript ?? null : script(lead);
+  const ru = written ? content?.callScriptRu ?? null : scriptRu(lead);
+  if (operatorLanguage === 'ru' && ru) return { text: ru, language: 'ru' };
+  return uz ? { text: uz, language: 'uz' } : { text: null, language: null };
+}
+
 interface Seed {
   id: string;
   name: string;
@@ -316,9 +356,9 @@ function makeLead(seed: Seed): LeadCard {
 
 /**
  * Javobdagi karta: skript — admin offer sozlamasida yozilgani (FE-12 TC3, `PUT /admin/offer-content`), bo'lmasa
- * namuna skript joriy narx va manzil bilan (o'zgaruvchilarni server qo'yadi).
+ * namuna skript joriy narx va manzil bilan. BE-90: skript lid operatorining (so'rovchi) profil tilida.
  */
-function present(lead: LeadCard): LeadCard {
+function present(lead: LeadCard, operator: { language: 'uz' | 'ru' } | null = null): LeadCard {
   // Backend: `items` faqat 2+ qatorda; birinchi qator soni — lidning o'z soni. Taklif (fe-29 §3): og'irlik va qoldiq.
   const items: LeadItem[] = lead.items.length > 1
     ? lead.items.map((item, index) => {
@@ -326,8 +366,9 @@ function present(lead: LeadCard): LeadCard {
       return { ...item, quantity, lineTotal: item.unitPrice * quantity, weightGrams: offerOf(item.productId).weightGrams, available: mockStock(item.productId) };
     })
     : [];
-  const callScript = db.offerContents[lead.product.id]?.callScript ?? script(lead);
-  return { ...lead, items, attempts: withCalls(lead.attempts), callScript, callScriptLanguage: callScript ? 'uz' : null };
+  const operatorLanguage = operator?.language ?? 'uz';
+  const picked = pickScript(lead, operatorLanguage);
+  return { ...lead, items, attempts: withCalls(lead.attempts), callScript: picked.text, callScriptLanguage: picked.language, operatorLanguage };
 }
 
 /** Qatorlar o'zgardi (BE-34, BE-45): karta narxi qayta hisoblanadi (manzil — yetkazish turi bo'lmasa narx yo'q). */
@@ -1035,7 +1076,7 @@ export const operatorHandlers = [
     current().leads.set(lead.id, booked);
     desk.owned.add(lead.id);
     current().declined.delete(lead.id);
-    return ok(present(booked));
+    return ok(present(booked, user));
   }),
 
   http.get(`${API}/operator/leads/:id`, ({ request, cookies, params }) => {
@@ -1043,7 +1084,7 @@ export const operatorHandlers = [
     if (denied) return denied;
     sweep();
     const lead = mine(deskOf(user)).find((item) => item.id === String(params.id));
-    return lead ? ok(present(lead)) : fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bron muddati tugagan');
+    return lead ? ok(present(lead, user)) : fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bron muddati tugagan');
   }),
 
   // Taklif (BE-13 / OPT-2): «Mahsulot ma'lumoti» paneli.
@@ -1182,7 +1223,7 @@ export const operatorHandlers = [
       history: [...lead.history, ...(before && changes.length ? [entry('Operator manzilni tuzatdi', changes)] : []), entry('Operator manzilni tasdiqladi', [])],
     };
     current().leads.set(lead.id, updated);
-    return ok(present(updated));
+    return ok(present(updated, user));
   }),
 
   // Summa (BE-09): yetkazish jami og'irlikka qarab; lid o'zgarmaydi. Og'irlik bo'lmasa — 400 (backend kabi).
@@ -1238,7 +1279,7 @@ export const operatorHandlers = [
     const note = `Qo‘shimcha tovar qo‘shildi: ${offer.name} × ${quantity}, ${money(offer.salePrice)} so‘m`;
     const updated = withLines(withNote(lead, shortName(user?.name), note), [...base, lineOf(offer.id, offer.name, offer.salePrice, quantity, true)]);
     current().leads.set(lead.id, updated);
-    return ok(present(updated), 201);
+    return ok(present(updated, user), 201);
   }),
 
   http.delete(`${API}/operator/leads/:id/items/:itemId`, ({ request, cookies, params }) => {
@@ -1255,7 +1296,7 @@ export const operatorHandlers = [
     const items = lead.source !== 'SITE' && !left.some((line) => line.upsell) ? [] : left;
     const updated = withLines(withNote(lead, shortName(user?.name), `Qo‘shimcha tovar olib tashlandi: ${item.name} × ${item.quantity}`), items);
     current().leads.set(lead.id, updated);
-    return ok(present(updated));
+    return ok(present(updated, user));
   }),
 
   http.post(`${API}/operator/leads/:id/upsell/decline`, ({ request, cookies, params }) => {
@@ -1312,7 +1353,7 @@ export const operatorHandlers = [
     const items = lead.items.map((line, at) => (at === index ? { ...line, quantity, lineTotal: line.unitPrice * quantity } : line));
     const updated = withLines(withNote(lead, shortName(user?.name), `Soni o‘zgartirildi: ${item.name} × ${item.quantity} → ${quantity}`), items);
     current().leads.set(lead.id, updated);
-    return ok(present(updated));
+    return ok(present(updated, user));
   }),
 
   // Taklif (BE-13): «Bugungi urinishlarim · oxirgi 10 tasi, jami N».

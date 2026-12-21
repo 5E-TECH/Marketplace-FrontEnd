@@ -330,14 +330,21 @@ export async function changeAffiliateFee({ id, price, affiliateFee, reason }: { 
   await httpClient.post<unknown>(`/admin/products/${encodeURIComponent(id)}/price-decision`, { price, affiliateFee, reason });
 }
 
-export async function getOfferContent(productId: string, signal?: AbortSignal): Promise<OfferContent> {
-  const { data } = await httpClient.get<unknown>(`/admin/offer-content/${encodeURIComponent(productId)}`, { signal });
-  return readDto<OfferContent>(data, ['productId', 'callScript', 'highlights', 'boxContents']);
+/** BE-90 maydonlari kelmasa (eski backend) — rus skripti yo'q, OPR-10 bayrog'i o'chiq. */
+function readOfferContent(data: unknown): OfferContent {
+  const content = readDto<OfferContent>(data, ['productId', 'callScript', 'highlights', 'boxContents']);
+  return { ...content, callScriptRu: content.callScriptRu ?? null, bothScriptsRequired: content.bothScriptsRequired === true };
 }
 
-export async function saveOfferContent({ productId, content }: { productId: string; content: Pick<OfferContent, 'highlights' | 'boxContents'> & { callScript?: string | null } }): Promise<OfferContent> {
+export async function getOfferContent(productId: string, signal?: AbortSignal): Promise<OfferContent> {
+  const { data } = await httpClient.get<unknown>(`/admin/offer-content/${encodeURIComponent(productId)}`, { signal });
+  return readOfferContent(data);
+}
+
+/** `callScript` — o'zbekcha, `callScriptRu` — ruscha (BE-90): berilmagan skript o'zgarmaydi, `null` — o'chiriladi. */
+export async function saveOfferContent({ productId, content }: { productId: string; content: Pick<OfferContent, 'highlights' | 'boxContents'> & { callScript?: string | null; callScriptRu?: string | null } }): Promise<OfferContent> {
   const { data } = await httpClient.put<unknown>(`/admin/offer-content/${encodeURIComponent(productId)}`, content);
-  return readDto<OfferContent>(data, ['productId', 'callScript', 'highlights', 'boxContents']);
+  return readOfferContent(data);
 }
 
 const CREATIVE_KEYS = ['id', 'type', 'url', 'position'] as const;

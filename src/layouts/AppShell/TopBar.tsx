@@ -2,8 +2,8 @@ import { Dropdown, type MenuProps } from 'antd';
 import { Check, ChevronDown, ChevronLeft, Languages, LogOut, Menu, UserRound } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useAppDispatch } from '../../app/store/hooks';
-import { languageChanged, type Language } from '../../features/preferences/model/preferencesSlice';
+import type { Language } from '../../features/preferences/model/preferencesSlice';
+import { useChangeLanguage } from '../../features/preferences/model/useChangeLanguage';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { initials } from '../../shared/lib/initials';
 import { LanguageSwitcher } from '../../shared/ui/LanguageSwitcher/LanguageSwitcher';
@@ -25,7 +25,7 @@ interface UserMenuProps {
 /** Foydalanuvchi tugmasi va menyusi (karkas-E 1.6, 1.10). «Yordam» — bosqich «?», M1 da yo'q. */
 export function UserMenu({ name, roleLabel, touch, profilePath, onLogout }: UserMenuProps) {
   const { language, t } = useTranslation();
-  const dispatch = useAppDispatch();
+  const { change } = useChangeLanguage();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const languageName = LANGUAGE_OPTIONS.find(({ key }) => key === language)?.label;
@@ -48,7 +48,7 @@ export function UserMenu({ name, roleLabel, touch, profilePath, onLogout }: User
   const onClick: MenuProps['onClick'] = ({ key }) => {
     if (key === 'profile' && profilePath) void navigate(profilePath);
     else if (key === 'logout') onLogout();
-    else if (key.startsWith('language:')) dispatch(languageChanged(key.slice(9) as Language));
+    else if (key.startsWith('language:')) void change(key.slice(9) as Language);
     setOpen(false);
   };
 
