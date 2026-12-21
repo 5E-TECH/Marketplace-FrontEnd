@@ -4,7 +4,6 @@ import { useLiveQuery } from '../../../shared/api/liveQuery';
 import type { BlacklistQuery } from '../model/blacklistTypes';
 import type { FeeHoldQuery, FraudActionQuery, FraudIncidentQuery } from '../model/fraudTypes';
 import {
-  addBlacklist,
   cancelFeeHold,
   createFraudIncident,
   decideFraudIncident,
@@ -18,7 +17,7 @@ import {
   getMetrics,
   getPeople,
   getPersonName,
-  removeBlacklist,
+  releaseBlacklist,
 } from './fraudApi';
 
 export const fraudKeys = {
@@ -113,27 +112,20 @@ export function useCancelHoldMutation() {
   return useMutation({ mutationFn: cancelFeeHold, onSettled: invalidate });
 }
 
-/** Qora ro'yxat — taklif endpointi; 404 da choralar tarixidan (`fromActions`). */
+/** Qora ro'yxat (BE-64). */
 export function useBlacklistQuery(query: BlacklistQuery) {
   return useQuery({ queryKey: fraudKeys.blacklist(query), queryFn: ({ signal }) => getBlacklist(query, signal), placeholderData: keepPreviousData, retry: 1 });
 }
 
-/** Qo'shish va chiqarishdan keyin: ro'yxat, choralar tarixi va audit (`entityType=Blacklist`) qayta so'raladi. */
-function useInvalidateBlacklist() {
+/** Chiqarishdan keyin: ro'yxat, choralar tarixi va audit (`lead.blacklist.release`) qayta so'raladi. */
+export function useReleaseBlacklistMutation() {
   const invalidateFraud = useInvalidateFraud();
   const client = useQueryClient();
-  return () => {
-    invalidateFraud();
-    void client.invalidateQueries({ queryKey: ['moderation-lists', 'audit', 'Blacklist'] });
-  };
-}
-
-export function useAddBlacklistMutation() {
-  const invalidate = useInvalidateBlacklist();
-  return useMutation({ mutationFn: addBlacklist, onSettled: invalidate });
-}
-
-export function useRemoveBlacklistMutation() {
-  const invalidate = useInvalidateBlacklist();
-  return useMutation({ mutationFn: removeBlacklist, onSettled: invalidate });
+  return useMutation({
+    mutationFn: releaseBlacklist,
+    onSettled: () => {
+      invalidateFraud();
+      void client.invalidateQueries({ queryKey: ['moderation-lists', 'audit', 'blacklist'] });
+    },
+  });
 }

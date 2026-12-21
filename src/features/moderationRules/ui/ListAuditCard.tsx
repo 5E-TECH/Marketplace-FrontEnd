@@ -3,22 +3,23 @@ import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { shortPersonName } from '../../../shared/lib/personName';
 import { useListAuditQuery } from '../api/moderationRulesQueries';
 import { auditChange, auditReason, listStamp } from '../lib/moderationRules';
+import type { ListAuditSource } from '../model/moderationRulesTypes';
 import styles from './ListAuditCard.module.css';
 
 interface ListAuditCardProps {
-  /** `ModerationList` — taqiqlar va reklama qoidalari; `Blacklist` — qora ro'yxat. */
-  entityType: 'ModerationList' | 'Blacklist';
+  /** `lists` — taqiqlar va tekshiruv bandlari; `blacklist` — qora ro'yxatdan chiqarishlar. */
+  source: ListAuditSource;
   phone: boolean;
   title: string;
 }
 
 /**
- * «Audit — ro‘yxat o‘zgarishlari»: mavjud `GET /admin/audit?entityType=…` (real backendda bor). Har qo'shish, tahrir va
- * o'chirish sabab bilan shu yerda (kriteriy 2) — o'chirilmaydi.
+ * «Audit — ro‘yxat o‘zgarishlari»: `GET /admin/audit` (BE-27) — backend har qo'shish, tahrir, o'chirish va qora
+ * ro'yxatdan chiqarishni yozadi (kriteriy 2); yozuvlar o'chirilmaydi.
  */
-export function ListAuditCard({ entityType, phone, title }: ListAuditCardProps) {
+export function ListAuditCard({ source, phone, title }: ListAuditCardProps) {
   const { t } = useTranslation();
-  const query = useListAuditQuery(entityType);
+  const query = useListAuditQuery(source);
   const rows = query.data ?? [];
   const who = (name: string | null) => (name ? shortPersonName(name) : t('bn.audit.system'));
 
@@ -73,7 +74,7 @@ export function ListAuditCard({ entityType, phone, title }: ListAuditCardProps) 
     );
   }
 
-  const id = `list-audit-${entityType}`;
+  const id = `list-audit-${source}`;
   return (
     <section className={styles.card} aria-labelledby={id} data-testid={id}>
       <h3 id={id}>{t('bn.audit.title')} <span>— {title}</span></h3>

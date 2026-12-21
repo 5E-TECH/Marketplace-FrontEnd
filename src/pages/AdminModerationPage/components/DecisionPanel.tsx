@@ -2,8 +2,7 @@ import { CircleCheck, CircleMinus, CircleX, Clock, Info, RefreshCw, ShieldAlert 
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import { REJECT_REASON_MAX, SYSTEM_CHECKS, systemBlocked } from '../../../features/adminProducts/ui/adminProductModerationConfig';
-import type { ChecklistItem } from '../../../features/moderationRules/lib/moderationRules';
-import type { BannedGoods } from '../../../features/moderationRules/model/moderationRulesTypes';
+import type { ChecklistItem, ProductBannedMark } from '../../../features/moderationRules/lib/moderationRules';
 import { decisionProgress, emptyDecision, type DecisionState } from '../model/decision';
 import type { AdminProduct } from '../../../features/adminProducts/model/adminProductTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
@@ -20,24 +19,23 @@ interface DecisionPanelProps {
   onReloadQueue: () => void;
   /** Telefonda tugmalar pastki panelda. */
   phone: boolean;
-  /** «Tekshiruv» bandlari — taqiqlar va reklama qoidalari ro'yxatidan (FE-45). */
+  /** «Tekshiruv» bandlari — server tekshiruv ro'yxatidan va sahifa bandlaridan (FE-45). */
   checklist: readonly ChecklistItem[];
-  /** Mahsulot toifasi tushgan taqiqlar (TC4); bo'sh — mos yo'q. */
-  bannedHits: readonly BannedGoods[];
+  /** Server bandlari holati: yuklanmasa yoki xato bo'lsa tasdiqlash yopiq. */
+  checks: { ready: boolean; loading: boolean; failed: boolean; retrying: boolean; retry: () => void };
   categoryName: string | null;
 }
 
-/** TC4: toifa taqiqlangan ro'yxatda — ogohlantirish, band qizil, tasdiqlash yopiq. */
-function BannedWarning({ hits, categoryName }: { hits: readonly BannedGoods[]; categoryName: string | null }) {
+/** TC4: toifa (yoki ota toifa) taqiqlangan ro'yxatda (`product.banned`) — ogohlantirish, band qizil, tasdiqlash yopiq. */
+function BannedWarning({ banned, categoryName }: { banned: ProductBannedMark; categoryName: string | null }) {
   const { t } = useTranslation();
-  const first = hits[0];
   return (
     <div className={styles.bannedWarning} role="alert" data-testid="moderation-banned-warning">
       <ShieldAlert aria-hidden />
       <div>
         <p className={styles.bannedWarningTitle}>{t('bn.warn.title')}</p>
-        <p>{t('bn.warn.text', { category: categoryName ?? first.categoryName ?? '—', names: hits.map((item) => `«${item.name}»`).join(', ') })}</p>
-        <p className={styles.bannedWarningBasis}>{t('bn.warn.basis', { basis: first.basis })}</p>
+        <p>{t('bn.warn.text', { category: categoryName ?? '—', names: `«${banned.name}»` })}</p>
+        <p className={styles.bannedWarningBasis}>{t('bn.warn.reason', { reason: banned.reason })}</p>
         <Link to="/admin/moderation/banned" className={styles.systemLink}>{t('bn.warn.link')}</Link>
       </div>
     </div>
@@ -45,7 +43,7 @@ function BannedWarning({ hits, categoryName }: { hits: readonly BannedGoods[]; c
 }
 
 /** «Qaror — mahsulotni admin tasdiqlaydi» (admin-moderatsiya): tekshiruv, tizim tekshiruvi, sabab, tugmalar. */
-export function DecisionPanel({ product, state, onChange, onApprove, onReject, conflict, onReloadQueue, phone, checklist, bannedHits, categoryName }: DecisionPanelProps) {
+export function DecisionPanel({ product, state, onChange, onApprove, onReject, conflict, onReloadQueue, phone, checklist, checks, categoryName }: DecisionPanelProps) {
   const { t } = useTranslation();
   const reasonId = useId();
   const progress = decisionProgress(checklist, state);
@@ -68,7 +66,7 @@ export function DecisionPanel({ product, state, onChange, onApprove, onReject, c
         </div>
       ) : null}
 
-      {bannedHits.length && !conflict ? <BannedWarning hits={bannedHits} categoryName={categoryName} /> : null}
+      {product.banned && !conflict ? <BannedWarning banned={product.banned} categoryName={categoryName} /> : null}
 
       <div>
         <h3 className={styles.blockTitle}>{t('moderation.check')} <span>{t('moderation.checkHint')}</span></h3>
@@ -113,6 +111,14 @@ export function DecisionPanel({ product, state, onChange, onApprove, onReject, c
             );
           })}
         </div>
+        {checks.loading ? <p className={styles.checkText} aria-busy>{t('moderation.checksLoading')}</p> : null}
+        {checks.failed ? (
+          <p className={styles.blocked} role="alert" data-testid="moderation-checks-error">
+            <CircleX aria-hidden />
+            {t('moderation.checksError')}
+            <button type="button" className={styles.smallButton} onClick={checks.retry} disabled={checks.retrying}><RefreshCw aria-hidden />{t('bn.retry')}</button>
+          </p>
+        ) : null}
         <p className={styles.progress} data-complete={progress.complete || undefined} aria-live="polite">
           {progress.complete ? <CircleCheck aria-hidden /> : <Clock aria-hidden />}
           {t('moderation.progress', { total: progress.total, done: progress.done })}
@@ -157,7 +163,7 @@ export function DecisionPanel({ product, state, onChange, onApprove, onReject, c
       <div className={styles.decide}>
         {phone ? null : (
           <div className={styles.actions}>
-            <button type="button" className={styles.approve} disabled={conflict || !progress.complete || blocked} onClick={onApprove} aria-keyshortcuts="Control+Enter" aria-describedby={blocked || progress.blocked ? `${reasonId}-blocked` : undefined}>
+            <button type="button" className={styles.approve} disabled={conflict || !checks.ready || !progress.complete || blocked} onClick={onApprove} aria-keyshortcuts="Control+Enter" aria-describedby={blocked || progress.blocked ? `${reasonId}-blocked` : undefined}>
               {t('moderation.approve')}
               <kbd>Ctrl+Enter</kbd>
             </button>

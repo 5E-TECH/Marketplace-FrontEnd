@@ -1,150 +1,96 @@
-# FE-45: taqiqlangan tovarlar, reklama qoidalari, qora ro'yxat — API taklifi
+# FE-45: taqiqlangan tovarlar, reklama qoidalari, qora ro'yxat — API (BE-64) va qolgan taklif
 
-**Holat:** backend `dev` be908a7 da bu ro'yxatlar uchun endpoint **yo'q**. Frontend quyidagi taklif bilan ishlaydi;
-mock — `src/mocks/handlers/moderationLists.ts` (taklif bilan aynan bir xil: yo'llar, maydonlar, xatolar, rollar, audit).
-Real backendda bor va ishlatilgan: `GET /admin/audit` (BE-27), `GET /admin/fraud/actions` (LID-4 avtomatik qora ro'yxat).
+**Holat (backend dev `b0e9ab7`):** BE-64 qilingan — taqiqlangan ro'yxat, moderatsiya tekshiruv bandlari, tasdiqdagi
+`checklist`, mahsulotdagi `banned` belgisi, sotuvchi `GET /affiliate/ad-rules`, qora ro'yxat va undan chiqarish.
+Frontend shularga moslandi (§1–§6). Bu hujjatda — backend bermaydigan, dizayn talab qiladigan qismlar (§7, taklif).
+Eski backend (yo'l yo'q, 404 «Cannot GET …») — sahifa qulamaydi: «server hali bermaydi» holati, qo'shish va tasdiqlash yopiq.
+
+Rollar: admin endpointlari — `ADMIN`, `SUPERADMIN` (boshqa rol — 403); `GET /affiliate/ad-rules` — `AFFILIATE`.
+Ruxsat etilmagan maydon yoki parametr — 400 `VALIDATION_ERROR` «property X should not exist» (`forbidNonWhitelisted`):
+frontend backend qabul qilmaydigan maydonni **yubormaydi**.
 
 Dizayn: Panel 1 — `admin-taqiqlangan` (+ `.planshet`, `.mobil`, `.holatlar`), `sotuvchi-reklama-qoidalari`,
-`admin-moderatsiya` (tekshiruv bandlari), firibgarlik markazi taxtalari (`admin-firibgarlik*`). «Qora ro'yxat»
-taxtasi (№175 `admin-qora-royxat`) chizilmagan — ekran firibgarlik markazi taxtalari naqshida qurildi.
+`admin-moderatsiya` (tekshiruv bandlari), firibgarlik markazi taxtalari. «Qora ro'yxat» (№175 `admin-qora-royxat`)
+chizilmagan — firibgarlik markazi naqshida.
 
-Umumiy qoidalar (hamma endpoint):
+Mock — `src/mocks/handlers/moderationLists.ts` (+ `admin.ts` tasdiq, `leadOrders.ts` lid qabuli) — backend bilan bir xil
+(status kodlari, xabarlar, `errorCode`, DTO, audit `action`/`entityType`/`meta`).
 
-- Rollar: **ADMIN, SUPERADMIN**. Boshqa rol — 403 `FORBIDDEN`, sessiyasiz — 401.
-- Har o'zgarish (qo'shish, tahrir, o'chirish/chiqarish) **sabab bilan** (`reason`, 1–500 belgi). Sababsiz —
-  `400 VALIDATION_ERROR`, `details: [{ field: 'reason', error: '…' }]`. Ekranda sababsiz «Saqlash» bosilmaydi.
-- Har o'zgarish `audit_log` ga yoziladi (§4) — `GET /admin/audit?entityType=…` orqali ko'rinadi, o'chirilmaydi.
-- Javob o'rami — mavjud `{ success, data }`.
+## 1. Taqiqlangan tovarlar — `/admin/moderation/banned`
 
-## 1. Taqiqlangan tovarlar
-
-| Amal | Yo'l | Javob |
+| Amal | Yo'l | Frontend |
 |---|---|---|
-| Ro'yxat | `GET /admin/moderation/banned-goods` | `{ items: BannedGoodsDto[] }` (tartib — `createdAt ASC`) |
-| Qo'shish | `POST /admin/moderation/banned-goods` | 201 `BannedGoodsDto` |
-| Tahrirlash | `PATCH /admin/moderation/banned-goods/{id}` | `BannedGoodsDto` |
-| O'chirish | `DELETE /admin/moderation/banned-goods/{id}` — tana `{ reason }` | `{ deleted: true }` |
+| Ro'yxat | `GET /admin/moderation/banned` (faqat `includeDeleted`) | `getBannedItems` — faol yozuvlar (`isDeleted ASC, name ASC`) |
+| Qo'shish | `POST` `{ name, reason, sourceDocument, categoryId? }` | «Tovar turi», «Sabab», «Asos», «Toifa» |
+| Tahrir | `PATCH /{id}` — qisman | faqat o'zgargan maydonlar (`bannedChanges`) |
+| O'chirish | `DELETE /{id}` — tanasiz, yumshoq | `deleteBannedItem(id)` |
 
-```
-BannedGoodsDto {
-  id: string
-  name: string            — «Tamaki va elektron sigaretlar» (1–200, takrorlanmaydi — katta-kichik harfsiz)
-  scope: string | null    — «Nimalar kiradi»: «Sigaret, vape va suyuqliklari» (≤ 500)
-  basis: string           — «Asos»: «Reklama to‘g‘risidagi qonun, 18-modda» (1–300)
-  categoryId: string | null   — toifa: shu toifa yoki uning ichki toifasidagi har yangi tovar moderatsiyada ogohlantiriladi
-  categoryName: string | null
-  createdAt: string, createdBy: string | null, createdByName: string | null, updatedAt: string | null
-}
-POST  { name, scope?, basis, categoryId?, reason }
-PATCH { name?, scope?, basis?, categoryId?, reason }   — reason majburiy
-```
+Xatolar ekranda server matni bilan: 409 `«…» ro‘yxatda allaqachon bor`, `Bu toifa allaqachon taqiqlangan: «…»`,
+`O‘chirilgan yozuvni tahrirlab bo‘lmaydi`, `Yozuv allaqachon o‘chirilgan`; 400 `Toifa topilmadi`; 404
+`Taqiqlangan ro‘yxat yozuvi topilmadi`. Audit: `moderation.banned.create|update|delete`, `entityType=BannedItem`.
 
-Xatolar: 400 `VALIDATION_ERROR` (`name`, `basis`, `scope`, `reason` — `details[].field`), 404 `NOT_FOUND` (band yoki
-`categoryId` topilmadi), 409 `CONFLICT` (shu nomli band bor).
+«Qo‘shgan» ustuni — audit `moderation.banned.create` yozuvidan (`actorName`, `entityId`); yozuvda `createdBy` yo'q (§7.4).
 
-Moderatsiyada: tovar toifasi (yoki uning ota toifasi) taqiqlangan bandning `categoryId` siga teng bo'lsa — «Taqiqlangan
-toifa» ogohlantirishi va «Taqiqlangan tovar emas» bandi bloklanadi, «Tasdiqlash» yopiq qoladi. Hozircha bu frontendda
-hisoblanadi; backend ham `PATCH /admin/products/{id}/moderation {action:'APPROVE'}` da shu tekshiruvni qilsa
-(409 `BANNED_CATEGORY`) — xavfsizroq (ochiq savol 2).
+## 2. Tekshiruv bandlari («Reklama qoidalari») — `/admin/moderation/checklist`
 
-**Kelmasa (404):** ro'yxat kartasida «Ro‘yxat serverda hali yo‘q», «Tovar qo‘shish» yopiq; moderatsiyada
-«Taqiqlangan tovar emas» bandi qo'lda belgilanadi (avtomatik ogohlantirish yo'q).
+`GET` — faol bandlar (`sortOrder, id`); `POST { title, description?, scope: ALL|BAD, sortOrder? }`; `PATCH /{id}`;
+`DELETE /{id}`. Tizim bandi (`code = NOT_MEDICINE`) — o'chirilmaydi (409 `Tizim bandini o‘chirib bo‘lmaydi (BAD
+mahsulotda majburiy)`), doirasi o'zgarmaydi (409 `Tizim bandining doirasini o‘zgartirib bo‘lmaydi`): ekranda o'chirish
+o'rnida qulf, «Faqat BAD» belgisi o'chiq. Audit: `moderation.checklist.*`, `entityType=ModerationCheckItem`.
 
-## 2. Reklama qoidalari
+## 3. Moderatsiya: tasdiqdagi `checklist` va `banned` belgisi
 
-| Amal | Yo'l | Javob |
-|---|---|---|
-| Ro'yxat | `GET /admin/moderation/ad-rules` | `{ items: AdRuleDto[] }` (tartib — `position ASC`) |
-| Qo'shish | `POST /admin/moderation/ad-rules` | 201 `AdRuleDto` |
-| Tahrirlash | `PATCH /admin/moderation/ad-rules/{id}` | `AdRuleDto` |
-| O'chirish | `DELETE /admin/moderation/ad-rules/{id}` — tana `{ reason }` | `{ deleted: true }` |
+- `POST /admin/products/{id}/approve` tanasi `ApproveProductDto { checklist: string[] }` — **majburiy** (FE-12 tasdiqi ham
+  shu tanaga o'tdi). Frontend belgilangan, mahsulotga qo'llanadigan server bandlari ID larini yuboradi (`approvedChecklist`):
+  `ALL` bandlar va BAD mahsulotda (o'z `isBad` yoki `badByCategory`) `BAD` bandlar. Sahifa bandlari (taqiq, sertifikat,
+  muddat) yuborilmaydi. Backend to'liqligini o'zi ham tekshiradi: `Tekshiruv ro‘yxati to‘liq emas: «…» belgilanmagan`,
+  `BAD mahsulotda «Dori vositasi emas» bandi majburiy — …`, `Tekshiruv bandi topilmadi yoki o‘chirilgan — ro‘yxatni yangilang`.
+- Tekshiruv bandlari yuklanmasa (xato yoki eski backend) — tasdiqlash yopiq, sababi yozilgan.
+- Mahsulot ro'yxati va kartasida `banned: { id, name, reason, categoryId } | null` (eng yaqin taqiqlangan ota toifa) —
+  ogohlantirish va qizil «Taqiqlangan tovarlar ro‘yxatida yo‘q» bandi (TC4).
 
-```
-AdRuleDto {
-  id: string
-  code: string | null      — tizim qoidalari: CURE, REVIEWS, DISCOUNT, NOT_MEDICINE (seed); qo'lda qo'shilgan — null
-  title: string            — «Kasallikni davolash va’dasi yo‘q» (1–200)
-  description: string | null   (≤ 500)
-  places: ('PRODUCT' | 'CREATIVE' | 'LANDING')[]   — qayerda tekshiriladi (kamida bittasi)
-  badOnly: boolean         — faqat BAD toifasidagi tovarlarga
-  position: number
-  createdAt: string, createdByName: string | null, updatedAt: string | null
-}
-POST  { title, description?, places, badOnly?, reason }
-PATCH { title?, description?, places?, badOnly?, reason }
-```
+## 4. Sotuvchi «Reklama qoidalari» — `GET /affiliate/ad-rules`
 
-Seed — 4 tizim qoidasi (`code` bilan; matn — `admin-moderatsiya` dagi bandlar). Moderatsiyadagi tekshiruv ro'yxati:
-taqiqlangan tovar bandi → `places` da `PRODUCT` bor qoidalar → sertifikat → `badOnly` qoidalar (BAD toifasida) →
-yaroqlilik muddati (BAD). Hamma band belgilanmaguncha «Tasdiqlash» yopiq.
+`{ checklist: [{ title, description, scope }], banned: [{ name, reason, sourceDocument, categoryName }], updatedAt }`.
+Sahifa matni oferta asosida (taxtadagidek); «Taqiqlangan tovarlar» blokida — server ro'yxati (TC3); «Reklamani
+joylashdan oldin» ro'yxatiga sahifada yo'q server bandlari qo'shiladi (`extraSellerChecks`).
 
-**Kelmasa (404):** 4 tizim qoidasi (frontenddagi nusxa) faqat o'qish uchun ko'rsatiladi, «Qoida qo'shish» yopiq,
-izoh «Qoidalar ro‘yxati serverda hali yo‘q».
+## 5. Qora ro'yxat — `GET /admin/fraud/blacklist`, `POST /admin/fraud/blacklist/{leadId}/release`
 
-## 3. Qora ro'yxat (firibgarlik markazi)
+- Ro'yxat: oxirgi chiqarishdan keyin ≥ `blacklist_rejections` (sukut 2) marta rad etgan raqamlar; so'rov faqat `page`,
+  `limit` (≤ 100), `phone` (`+998XXXXXXXXX`, aniq). Qator `{ leadId, phoneMasked: '****4567', customerName, rejections,
+  rejectedLeadIds, lastRejectedAt }` — ekranda «+998 ** *** 45 67» (kriteriy 3). Qidiruv — faqat to'liq raqam; chala
+  raqamda izoh, so'rov yuborilmaydi.
+- Chiqarish: `{ reason }` 3–500 belgi → `BlacklistReleaseDto`; 409 `Raqam qora ro‘yxatda emas (hisobdagi rad etishlar:
+  N)`, 404 `Lid topilmadi`. Audit `lead.blacklist.release`, `entityType=Lead`, `entityId=leadId`, `meta.phone` niqobli.
+- Qabul: qora ro'yxatdagi raqamdan lid **navbatga tushadi** (NEW), tarixida «Qora ro‘yxat: …» belgisi, kartada
+  `blacklistRejections`. Chiqarilgandan keyingi lid — belgisiz (TC5). Admin lid kartasi bu izohni ichki belgilarsiz
+  ko'rsatadi («Qora ro‘yxat belgisi · Bu raqam N marta rad etgan»).
+- Chiqarishda backend tanlangan lid tarixiga `field: 'blacklist_release'` izohini yozadi («Qora ro‘yxatdan qo‘lda
+  chiqarildi (N marta rad etgan): sabab») — admin lid kartasida «Qora ro‘yxatdan chiqarildi · N ta rad etish hisobdan
+  olindi · «sabab»».
 
-| Amal | Yo'l | Javob |
-|---|---|---|
-| Ro'yxat | `GET /admin/fraud/blacklist?type=&source=&status=&search=&page=&limit=` | `{ items, total, page, limit, totalPages, counts }` |
-| Qo'shish | `POST /admin/fraud/blacklist` | 201 `BlacklistEntryDto` |
-| Chiqarish | `DELETE /admin/fraud/blacklist/{id}` — tana `{ reason }` | `{ removed: true }` |
+## 6. Audit — `GET /admin/audit`
 
-```
-BlacklistEntryDto {
-  id: string
-  type: 'PHONE' | 'IP' | 'DEVICE'
-  value: string          — PHONE doim niqobli: «****4567» (to'liq raqam hech qachon qaytmaydi); IP / qurilma — to'liq
-  source: 'AUTO' | 'MANUAL'   — AUTO: 2 marta rad etgan (LID-4, `fraud.onBlacklisted`); MANUAL: admin qo'shgan
-  status: 'ACTIVE' | 'EXPIRED'
-  reason: string         — AUTO da ichki matn bo'lishi mumkin; ekran AUTO uchun o'z matnini ko'rsatadi
-  evidence: { rejections?: number, leadIds?: string[] }
-  customerName: string | null
-  createdAt: string, expiresAt: string | null   — null: muddatsiz
-  addedBy: string | null, addedByName: string | null   — AUTO da null
-}
-counts { all, PHONE, IP, DEVICE, expired }   — all/PHONE/IP/DEVICE — faol yozuvlar
-POST { type, value, reason, expiresAt? }
-  value: PHONE — «+998XXXXXXXXX» (O'zbekiston operator kodi), IP — IPv4/IPv6, DEVICE — [A-Za-z0-9_.:-]{4,128}
-  expiresAt: kelajakdagi ISO sana yoki null (ekranda: muddatsiz, 30, 90, 180 kun)
-```
+«Audit — ro‘yxat o‘zgarishlari»: `entityType=BannedItem` va `entityType=ModerationCheckItem` (2 so'rov, 50 tadan);
+qora ro'yxat — `action=lead.blacklist.release`. «Sabab» ustuni: qo'shishda `meta.reason`, tahrirda
+`meta.changes.reason`, chiqarishda `meta.reason`; o'chirishda sabab yo'q (§7.1).
 
-Filtrlar: `type`, `source` (AUTO|MANUAL), `status` (ACTIVE|EXPIRED), `search` — telefonning oxirgi 4 raqami, mijoz
-ismi, IP yoki qurilma. Chiqarilgan yozuv ro'yxatda ko'rinmaydi (audit va lid tarixida qoladi).
+## 7. Taklif — backend bermaydigan, dizayn talab qiladigan qismlar
 
-Xatolar: 400 `VALIDATION_ERROR` (`type`, `value`, `reason`, `expiresAt`), 404 `NOT_FOUND`, 409 `CONFLICT` (shu qiymat
-faol yozuvda bor).
-
-Qabul (`POST /leads`) semantikasi:
-
-| Holat | Yangi lid |
-|---|---|
-| AUTO faol (2 marta rad) | navbatga tushadi + belgi (hozirgi backend: faqat `blacklistRejections`) |
-| MANUAL faol (telefon, IP yoki qurilma mos) | «Tekshiruvda» — navbatga tushmaydi, admin ko'rib chiqadi |
-| chiqarilgan yoki muddati o'tgan | odatdagidek navbatga tushadi |
-
-Hozirgi backend: `lead.fraud_action` faqat qo'shiladi (append-only) — chiqarish uchun `fraud_action` ga
-`removedAt/removedBy/removeReason` yoki alohida `blacklist_entry` jadvali kerak.
-
-**Kelmasa (404):** ro'yxat `GET /admin/fraud/actions` dagi `action = BLACKLIST`, `targetType = PHONE` choralaridan
-yig'iladi (faqat AUTO, faqat o'qish): «Qo‘shish» va «Chiqarish» yopiq, izoh «Server qora ro‘yxatni hali to‘liq
-bermaydi». Raqam serverdan niqobli keladi (`****4567`).
-
-## 4. Audit (mavjud `GET /admin/audit`)
-
-| `entityType` | `action` | `meta` |
-|---|---|---|
-| `ModerationList` | `moderation.banned.create` / `.update` / `.delete` | `{ name, categoryId?, reason, before?, after? }` |
-| `ModerationList` | `moderation.adRule.create` / `.update` / `.delete` | `{ title, reason, before?, after? }` |
-| `Blacklist` | `fraud.blacklist.add` / `fraud.blacklist.remove` | `{ type, value (PHONE niqobli), reason, expiresAt? }` |
-
-Ekran: «Audit — ro‘yxat o‘zgarishlari» kartasi `GET /admin/audit?entityType=ModerationList|Blacklist&page=1&limit=50`
-(real backendda endpoint bor; yozuvlar yangi endpointlar qo'shilgach paydo bo'ladi). Audit `meta.value` da telefon to'liq
-yozilmasin — ekran baribir oxirgi 4 raqamni ko'rsatadi.
-
-## 5. Ochiq savollar
-
-1. Qora ro'yxat sababi va muddati — yurist (45-qaror) bilan kelishilsin: MANUAL yozuv uchun muddat chegarasi, AUTO yozuv
-   muddati (hozir muddatsiz).
-2. Taqiqlangan toifadagi tovarni backend ham tasdiqlashdan to'xtatsinmi (409 `BANNED_CATEGORY`)?
-3. Sotuvchi «Reklama qoidalari» sahifasi hozir dizayndagi matn bilan; admin qo'shgan qoidalar sotuvchiga ham ko'rinsin desa —
-   o'qish uchun `GET /affiliate/ad-rules` (shu `AdRuleDto`, faqat `title`, `description`, `places`, `badOnly`).
+1. **O'chirish sababi** (`admin-taqiqlangan.holatlar` 3.2 «Sabab (majburiy)»): `DELETE /admin/moderation/banned/{id}` va
+   `…/checklist/{id}` tanasida `{ reason }` (3–500) va auditda `meta.reason`. Hozir oynada sabab majburiy, lekin yuborilmaydi
+   — oynada «Sabab hozircha auditga yozilmaydi» izohi.
+2. **O'zgartirish sababi** (inline tahrir «O‘zgartirish sababi»): `PATCH` da yozuvning `reason` idan alohida
+   `changeReason` (auditga). Hozir «Sabab» maydoni — yozuvning o'z sababi (taqiq nima uchun), tahrirda to'ldirilgan.
+3. **«Qamrov va misollar»** (`examples`, ≤ 500): `BannedItemDto` va Create/Update DTO da. Hozir maydon o'chiq, izoh bilan.
+4. **«Qayerda tekshiriladi»** (Mahsulot / Kreativ / Landing) tekshiruv bandida (`places[]`); kreativ va landing
+   moderatsiyasida ham shu bandlar. Hozir hamma band «Mahsulot» da, izoh bilan.
+5. **Tekshiruv bandi sababi** (qo'shish/tahrir/o'chirish — auditda `meta.reason`).
+6. **Taqiqlangan toifadagi mahsulotni tasdiqlash** — backend to'xtatmaydi (faqat `banned` belgisi). Frontend tasdiqlashni
+   yopadi (taxta: «bu turdagi tovar moderatsiyadan o‘tmaydi»). Taklif: `approve` da `product.banned` bo'lsa 409
+   `Mahsulot toifasi taqiqlangan ro‘yxatda: «…»` — ega qarori kerak.
+7. **Qora ro'yxat**: qo'lda qo'shish (telefon, IP, qurilma), muddat, manba/holat filtrlari, raqam oxiri yoki ism bo'yicha
+   qidiruv — №175 chizilmagan, FE-45 dagi oldingi taklif (§3) olib tashlandi; kerak bo'lsa alohida karta.
+8. **`createdBy` / `createdByName`** `BannedItemDto` da — «Qo‘shgan» ustuni auditning 50 ta oxirgi yozuviga bog'liq
+   bo'lmasin (eski yozuvda «—»).

@@ -107,6 +107,18 @@ import type { wholesalerBody } from '../../features/wholesalers/lib/wholesalerRu
 import type { createProductBody } from '../../features/adminProducts/api/adminProductsApi';
 import type { ProductBody } from '../../features/adminProducts/model/productForm';
 import type { ElchiRefreshResult, ElchiResendResult, GeoSyncResult } from '../../features/adminIntegrations/model/integrationTypes';
+import type { ApproveProductBody } from '../../features/adminProducts/api/adminProductsApi';
+import type {
+  BannedCreateBody,
+  BannedItem,
+  BannedUpdateBody,
+  CheckCreateBody,
+  CheckItem,
+  CheckUpdateBody,
+  SellerAdRules,
+} from '../../features/moderationRules/model/moderationRulesTypes';
+import type { ProductBannedMark } from '../../features/moderationRules/lib/moderationRules';
+import type { BlacklistEntry, BlacklistPage, BlacklistQuery, BlacklistRelease, BlacklistReleaseBody } from '../../features/adminFraud/model/blacklistTypes';
 import type { LegalDocument } from '../../features/sellerAuth/api/sellerAuthApi';
 import type {
   ProblemCounts,
@@ -494,6 +506,46 @@ type _CreateWholesalerBody = Check<ExpectNoDrift<ReturnType<typeof wholesalerBod
 type _SuspendWholesalerBody = Check<ExpectNoDrift<Extract<WholesalerPatch, { status: 'SUSPENDED' }>, Schemas['UpdateWholesalerDto']>>;
 
 /**
+ * FE-45 (BE-64): taqiqlangan ro'yxat, tekshiruv bandlari, sotuvchi qoidalari, tasdiq tanasi va qora ro'yxat — javob va
+ * so'rov tanalari backend DTO laridan oshmasin (`forbidNonWhitelisted`). `BlacklistQuery` — sxemada query yozilmagan,
+ * controller `BlacklistQueryDto` (`page`, `limit`, `phone`) — shu yerda qo'lda.
+ */
+// prettier-ignore
+type _BannedItem = Check<ExpectNoDrift<BannedItem, Schemas['BannedItemDto']>>;
+// prettier-ignore
+type _BannedCreate = Check<ExpectNoDrift<BannedCreateBody, Schemas['CreateBannedItemDto']>>;
+// prettier-ignore
+type _BannedUpdate = Check<ExpectNoDrift<BannedUpdateBody, Schemas['UpdateBannedItemDto']>>;
+// prettier-ignore
+type _CheckItem = Check<ExpectNoDrift<CheckItem, Schemas['ModerationCheckItemDto']>>;
+// prettier-ignore
+type _CheckCreate = Check<ExpectNoDrift<CheckCreateBody, Schemas['CreateModerationCheckItemDto']>>;
+// prettier-ignore
+type _CheckUpdate = Check<ExpectNoDrift<CheckUpdateBody, Schemas['UpdateModerationCheckItemDto']>>;
+// prettier-ignore
+type _CheckScope = Check<ExpectAssignable<Schemas['ModerationCheckItemDto']['scope'], CheckItem['scope']>>;
+// prettier-ignore
+type _SellerAdRules = Check<ExpectNoDrift<SellerAdRules, Schemas['AdRulesDto']>>;
+// prettier-ignore
+type _SellerAdRulesBanned = Check<ExpectNoDrift<SellerAdRules['banned'][number], Schemas['AdRuleBannedDto']>>;
+// prettier-ignore
+type _SellerAdRulesCheck = Check<ExpectNoDrift<SellerAdRules['checklist'][number], Schemas['AdRuleCheckDto']>>;
+// prettier-ignore
+type _ProductBannedMark = Check<ExpectNoDrift<ProductBannedMark, Schemas['ProductBannedMarkDto']>>;
+// prettier-ignore
+type _ApproveProductBody = Check<ExpectNoDrift<ApproveProductBody, Schemas['ApproveProductDto']>>;
+// prettier-ignore
+type _BlacklistEntry = Check<ExpectNoDrift<BlacklistEntry, Schemas['BlacklistEntryDto']>>;
+// prettier-ignore
+type _BlacklistPage = Check<ExpectNoDrift<BlacklistPage, Schemas['BlacklistPageDto']>>;
+// prettier-ignore
+type _BlacklistQuery = Check<ExpectNoDrift<BlacklistQuery, { page?: number; limit?: number; phone?: string }>>;
+// prettier-ignore
+type _BlacklistReleaseBody = Check<ExpectNoDrift<BlacklistReleaseBody, Schemas['ReleaseBlacklistDto']>>;
+// prettier-ignore
+type _BlacklistRelease = Check<ExpectNoDrift<BlacklistRelease, Schemas['BlacklistReleaseDto']>>;
+
+/**
  * FE-42 (moliya hisoblari, BE-62): hisob turlari, egalar, yozuvlar va jonli MOL-1, kechki tekshiruv, Elchi hisobi va
  * posilkalari — maydon va qiymat turlari backend DTO lari bilan.
  */
@@ -712,6 +764,23 @@ export type ContractGuarded = [
   _ElchiRefresh,
   _ElchiRefreshValues,
   _ElchiResend,
+  _BannedItem,
+  _BannedCreate,
+  _BannedUpdate,
+  _CheckItem,
+  _CheckCreate,
+  _CheckUpdate,
+  _CheckScope,
+  _SellerAdRules,
+  _SellerAdRulesBanned,
+  _SellerAdRulesCheck,
+  _ProductBannedMark,
+  _ApproveProductBody,
+  _BlacklistEntry,
+  _BlacklistPage,
+  _BlacklistQuery,
+  _BlacklistReleaseBody,
+  _BlacklistRelease,
   _AccountsOverview,
   _AccountTypeTotal,
   _AccountTypeTotalValues,
