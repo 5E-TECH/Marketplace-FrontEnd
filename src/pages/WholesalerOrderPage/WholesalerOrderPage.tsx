@@ -1,13 +1,12 @@
 import { useLocation, useParams } from 'react-router-dom';
 import { useWholesalerOrderQuery } from '../../features/wholesalerCabinet/api/ordersQueries';
 import { ORDER_SECTIONS } from '../../features/wholesalerCabinet/lib/cabinetPaths';
-import { badgeStatus } from '../../features/wholesalerCabinet/lib/ordersView';
 import type { WholesalerOrderRow } from '../../features/wholesalerCabinet/model/orderTypes';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { usePageBack, usePageTitle } from '../../shared/ui/PageHeader/pageTitle';
 import { StatusBadge } from '../../shared/ui/StatusBadge/StatusBadge';
 import { OrderDetailsBody } from '../WholesalerOrdersPage/components/OrderDetails';
-import { orderSubtitle } from '../WholesalerOrdersPage/model/orderText';
+import { orderHead, orderSubtitle } from '../WholesalerOrdersPage/model/orderText';
 import styles from '../WholesalerOrdersPage/components/OrderDetails.module.css';
 
 /**
@@ -20,8 +19,9 @@ export default function WholesalerOrderPage() {
   const location = useLocation();
   const query = useWholesalerOrderQuery(orderId);
   // Ro'yxatdan kelganda qator (holat va summa) — server tafsilotni bermasa ham ko'rinadi.
-  const row = (location.state as { row?: WholesalerOrderRow } | null)?.row ?? null;
-  const shown = query.data ?? (row && row.id === orderId ? row : null);
+  const stateRow = (location.state as { row?: WholesalerOrderRow } | null)?.row ?? null;
+  const row = stateRow && stateRow.orderId === orderId ? stateRow : null;
+  const shown = orderHead(query.data, row);
   const back = (location.state as { from?: string } | null)?.from ?? ORDER_SECTIONS.orders;
   usePageTitle(shown ? t('wo.dialog.title', { number: shown.number }) : t('wo.section.orders'));
   usePageBack({ path: back, label: t('wo.section.orders') });
@@ -30,12 +30,12 @@ export default function WholesalerOrderPage() {
     <div className={styles.page} data-testid="order-page">
       {shown ? (
         <div className={styles.pageHead}>
-          <StatusBadge family="order" code={badgeStatus(shown)} />
+          <StatusBadge family="order" code={shown.status} />
           <p>{orderSubtitle(shown, t)}</p>
         </div>
       ) : null}
       <div className={styles.pageCard}>
-        <OrderDetailsBody row={shown && shown.id === orderId ? shown : null} query={query} />
+        <OrderDetailsBody row={row} query={query} />
       </div>
     </div>
   );

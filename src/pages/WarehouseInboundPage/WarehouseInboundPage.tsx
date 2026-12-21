@@ -28,6 +28,8 @@ import { QueueCard, ScanJournal } from './components/SideCards';
 import { UndeclaredDialog, type UndeclaredPreset } from './components/UndeclaredDialog';
 import styles from './WarehouseInboundPage.module.css';
 import { matchesScanCode } from '../../features/inbound/lib/scanRules';
+import { useCellsQuery } from '../../features/skuCells/api/skuCellsQueries';
+import { isCellOccupied } from '../../features/skuCells/lib/skuView';
 
 const PHONE = '(max-width: 767.98px)';
 
@@ -227,6 +229,9 @@ function ReceivingView({ shipment, phone, today, awaiting, done, started, initia
     cell: receiving.cellOf(item, defaults),
     cellKnown: Boolean(item.cell ?? defaults[item.variantId]),
   }));
+  // Yangi SKU (qoldiqda yacheykasi yo'q): bo'sh, yorlig'i chop etilgan yacheykalar tavsiya qilinadi (FE-39 TC6).
+  const cells = useCellsQuery(items.some((view) => !view.cellKnown));
+  const cellOptions = useMemo(() => (cells.data ?? []).filter((cell) => !isCellOccupied(cell) && cell.labelPrintedAt).map((cell) => cell.code), [cells.data]);
   const blocked = items.filter((view) => view.lot && !isSellableExpiry(view.lot.expiryDate, today)).reduce((sum, view) => sum + view.counts.accepted, 0);
   const sellable = receiving.counts.accepted - blocked;
   const rows = shipment.items.map((item) => stockByVariant.get(item.variantId)).filter((row) => row !== undefined);
@@ -334,6 +339,7 @@ function ReceivingView({ shipment, phone, today, awaiting, done, started, initia
         note={receiving.note}
         onNoteChange={receiving.setNote}
         onCellChange={receiving.setCell}
+        cellOptions={cellOptions}
         saving={receive.isPending}
         onClose={() => { setFinishOpen(false); focusScan(); }}
         onConfirm={confirmFinish}

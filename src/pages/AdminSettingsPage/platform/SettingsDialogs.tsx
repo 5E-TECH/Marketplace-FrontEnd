@@ -47,7 +47,7 @@ interface SaveDialogProps {
   impact?: ReactNode;
   /** Kelajak vaqtga saqlab bo'lmaydi — «Belgilangan vaqtda» yopiq, sababi ostida. */
   canSchedule: boolean;
-  /** BE-27: moliya sozlamasida izoh majburiy. */
+  /** Izoh majburiy (backend b0e9ab7: narx, moliya va lid sozlamasida `comment` 3–500). */
   commentRequired: boolean;
   nowHint: string;
   saving: boolean;
@@ -58,7 +58,7 @@ interface SaveDialogProps {
 
 /**
  * «O‘zgarishni saqlash» (superadmin-sozlama-narx 4–5): o'zgarishlar, ta'sir, kuchga kirish — darhol yoki
- * belgilangan vaqtda (Toshkent), izoh (ixtiyoriy yoki majburiy). Server xatosida oyna ochiq, kiritilgani joyida.
+ * belgilangan vaqtda (Toshkent), izoh (o'zgarish bo'lsa majburiy). Server xatosida oyna ochiq, kiritilgani joyida.
  */
 export function SettingsSaveDialog({ description, rows, impact, canSchedule, commentRequired, nowHint, saving, error, onClose, onSubmit }: SaveDialogProps) {
   const { t } = useTranslation();
@@ -161,8 +161,8 @@ export function SettingsSaveDialog({ description, rows, impact, canSchedule, com
 }
 
 /**
- * «Rejalashtirilgan o‘zgarish bekor qilinsinmi?» (narx 7): joriy qiymatlar ishlashda davom etadi. Moliya va narx
- * sozlamasida backend sabab so'raydi (BE-27 `comment` majburiy) — «Sabab» maydoni shunda chiqadi.
+ * «Rejalashtirilgan o‘zgarish bekor qilinsinmi?» (narx 7): joriy qiymatlar ishlashda davom etadi. Narx, moliya va lid
+ * sozlamasida backend sabab so'raydi (`comment` majburiy) — «Sabab» maydoni shunda chiqadi; kelgusi tarifda ixtiyoriy.
  */
 export function SettingsCancelDialog({ description, rows, effectiveFrom, reasonRequired, cancelling, error, onClose, onConfirm }: {
   description: string;
