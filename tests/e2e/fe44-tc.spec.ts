@@ -391,11 +391,17 @@ test.describe('Cheklar', () => {
     await expect(page.getByTestId(`fck-row-${target?.orderNumber}`)).toBeVisible();
 
     await page.getByRole('searchbox', { name: 'Qidiruv' }).fill('');
-    // Qidiruv 300 ms dan keyin URL ga yoziladi — tozalanishini kutamiz, aks holda eksport eski qidiruv bilan ketadi.
+    // Har qadamdan keyin jadval yangi ro'yxat bilan chizilib bo'lishini kutamiz. Sekin CI da jadval qayta chizilayotganda
+    // tab yoki ochiq menyu siljiydi va bosish (pointerdown → pointerup) elementga emas, sahifaga tushadi: tab tanlanmay
+    // qolardi, «Eksport — CSV» esa eksportni boshlamasdi (yuklab olish kutilib test vaqti tugardi).
     await expect(page).not.toHaveURL(/[?&]q=/);
-    await page.getByTestId('fck-tab-ERROR').click();
+    await expect(page.getByTestId('fck-table').locator('tbody tr')).toHaveCount(20);
     const errors = mockReceiptOrders().map(toReceipt).filter((item) => item.status === 'ERROR');
+    await page.getByTestId('fck-tab-ERROR').click();
+    await expect(page.getByTestId('fck-tab-ERROR')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('fck-table').locator('tbody tr')).toHaveCount(errors.length);
     await page.getByTestId('fck-export').click();
+    await expect(page.getByRole('menuitem', { name: 'Eksport — CSV' })).toBeVisible();
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Eksport — CSV' }).click()]);
     expect(download.suggestedFilename()).toBe('cheklar_hamma-kunlar.csv');
     const lines = readFileSync(await download.path(), 'utf8').replace(/^\uFEFF/, '').trim().split('\r\n');
