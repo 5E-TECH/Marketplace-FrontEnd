@@ -94,6 +94,8 @@ export interface TariffNote {
   baseWeightGrams: number | null;
   perExtraKg: number | null;
   refusalFee: number | null;
+  /** Amaldagi tarif qachondan (FE-42 «Elchi tarifi, 14.08.2026»); kelmasa — yo'q. */
+  effectiveFrom?: string | null;
 }
 
 /** Kun eksporti (`GET /admin/finance/reconciliation/days/{day}/export`). */

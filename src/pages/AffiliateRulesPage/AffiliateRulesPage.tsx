@@ -4,6 +4,10 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useLegalDocumentQuery } from '../../features/sellerAuth/api/useLegalDocumentQuery';
 import { LegalDocumentModal } from '../../features/sellerAuth/ui/LegalDocumentModal';
 import { useSellerProfileQuery } from '../../features/sellerProfile/api/sellerProfileApi';
+import { useSellerAdRulesQuery } from '../../features/moderationRules/api/moderationRulesQueries';
+import { extraSellerChecks } from '../../features/moderationRules/lib/moderationRules';
+import type { SellerAdRules } from '../../features/moderationRules/model/moderationRulesTypes';
+import { sellerRulesTranslations } from '../../shared/i18n/sellerRulesTranslations';
 import type { TranslationKey } from '../../shared/i18n/translations';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { formatDateTime } from '../../shared/lib/date';
@@ -117,7 +121,22 @@ function TopicsCard({ phone, short, title, sub }: { phone: boolean; short: boole
   );
 }
 
-function CategoryBlocks({ keys }: { keys: readonly string[] }) {
+/** «Taqiqlangan tovarlar» bloki: admin ro'yxati serverdan (`GET /affiliate/ad-rules` → `banned`) — TC3. */
+function BannedItems({ items }: { items: SellerAdRules['banned'] }) {
+  if (!items.length) return null;
+  return (
+    <ul className={styles.marks} data-testid="rules-banned-items">
+      {items.map((item) => (
+        <li key={item.name} data-tone="no">
+          <CircleX aria-hidden />
+          <span><strong>{item.name}</strong>{item.categoryName ? ` (${item.categoryName})` : ''} — {item.reason}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function CategoryBlocks({ keys, banned }: { keys: readonly string[]; banned: SellerAdRules['banned'] }) {
   const { t } = useTranslation();
   return (
     <div className={styles.cats}>
@@ -129,6 +148,7 @@ function CategoryBlocks({ keys }: { keys: readonly string[] }) {
             <div className={styles.catBody}>
               <h3>{t(`sr.cat.${category.key}`)}</h3>
               <Marks lines={category.lines} />
+              {category.key === 'banned' ? <BannedItems items={banned} /> : null}
             </div>
           </div>
         );
@@ -185,10 +205,17 @@ function PenaltiesCard({ phone }: { phone: boolean }) {
   );
 }
 
-/** «Reklamani joylashdan oldin» — o'zi uchun tekshiruv; hech qayerga yuborilmaydi. */
-function ChecklistCard() {
+/** Sahifadagi bandlar matni (uz) — server bandlari bilan solishtirish uchun (server matni o'zbekcha). */
+const STATIC_CHECK_TEXTS = CHECKS.map((key) => sellerRulesTranslations.uz[`sr.check.${key}`]);
+
+/**
+ * «Reklamani joylashdan oldin» — o'zi uchun tekshiruv; hech qayerga yuborilmaydi. Admin moderatsiya ro'yxatiga qo'shgan
+ * bandlar (sahifada yo'qlari) oxirida — moderator ham shularni tekshiradi.
+ */
+function ChecklistCard({ server }: { server: SellerAdRules['checklist'] }) {
   const { t } = useTranslation();
   const [checked, setChecked] = useState<Record<string, boolean>>({});
+  const extra = extraSellerChecks(server, STATIC_CHECK_TEXTS);
   return (
     <section className={styles.card} aria-labelledby="rules-check-h" data-testid="rules-checklist">
       <div className={styles.cardHead}><h2 id="rules-check-h">{t('sr.check.title')}</h2></div>
@@ -199,6 +226,14 @@ function ChecklistCard() {
             <label>
               <CheckBox checked={Boolean(checked[key])} onChange={(event) => setChecked({ ...checked, [key]: event.target.checked })} />
               <span>{t(`sr.check.${key}`)}</span>
+            </label>
+          </li>
+        ))}
+        {extra.map((item) => (
+          <li key={`server-${item.title}`} data-testid="rules-check-server">
+            <label>
+              <CheckBox checked={Boolean(checked[`server-${item.title}`])} onChange={(event) => setChecked({ ...checked, [`server-${item.title}`]: event.target.checked })} />
+              <span>{item.title}{item.scope === 'BAD' ? ` (${t('sr.check.badOnly')})` : ''}</span>
             </label>
           </li>
         ))}
@@ -246,7 +281,8 @@ function DocumentsCard({ onRead }: { onRead: () => void }) {
 /**
  * «Reklama qoidalari» (FE-45, sotuvchi-reklama-qoidalari №86): sotuvchi o'zi tayyorlaydigan reklama uchun mumkin va
  * taqiqlangan narsalar, toifa talablari, trafik sifati va jazolar. «Toifa» tanlansa — maxsus qoidalar tepada, umumiylari
- * qisqartirilgan («Yana N ta mavzu»). Matn statik (oferta asosida); hujjatlar — mavjud oferta va siyosat.
+ * qisqartirilgan («Yana N ta mavzu»). Matn oferta asosida; taqiqlangan tovarlar va moderatsiya tekshiruv bandlari — serverdan
+ * (`GET /affiliate/ad-rules`, TC3); hujjatlar — mavjud oferta va siyosat.
  */
 export default function AffiliateRulesPage() {
   const { t } = useTranslation();
@@ -257,6 +293,9 @@ export default function AffiliateRulesPage() {
   const offer = useLegalDocumentQuery('affiliate-offer');
   const [reading, setReading] = useState(false);
   const privacy = useLegalDocumentQuery('personal-data-consent');
+  // Eski backendda yo'l yo'q (`null`) yoki xato — sahifa statik matn bilan qoladi.
+  const serverRules = useSellerAdRulesQuery().data ?? null;
+  const banned = serverRules?.banned ?? [];
 
   const setCategory = (value: string) => {
     const next = new URLSearchParams(params);
@@ -288,7 +327,7 @@ export default function AffiliateRulesPage() {
           {category ? (
             <>
               <Card title={t('sr.special.title')} sub={t('sr.special.sub', { name: t(`sr.category.${category}`) })} testId="rules-special">
-                <CategoryBlocks keys={[category]} />
+                <CategoryBlocks keys={[category]} banned={banned} />
               </Card>
               <TopicsCard key={category} phone={phone} short title={t('sr.common.title')} sub={t('sr.common.sub')} />
             </>
@@ -296,7 +335,7 @@ export default function AffiliateRulesPage() {
             <>
               <TopicsCard phone={phone} short={false} title={t('sr.topics.title')} sub={t('sr.topics.sub')} />
               <Card title={t('sr.cats.title')} sub={t('sr.cats.sub')} testId="rules-categories">
-                <CategoryBlocks keys={CATEGORIES.map((item) => item.key)} />
+                <CategoryBlocks keys={CATEGORIES.map((item) => item.key)} banned={banned} />
               </Card>
             </>
           )}
@@ -311,7 +350,7 @@ export default function AffiliateRulesPage() {
           <PenaltiesCard phone={phone} />
         </div>
         <aside className={styles.aside} aria-label={t('sr.aside')}>
-          <ChecklistCard />
+          <ChecklistCard server={serverRules?.checklist ?? []} />
           <section className={styles.card} aria-labelledby="rules-creatives-h">
             <div className={styles.cardHead}><h2 id="rules-creatives-h">{t('sr.creatives.title')}</h2></div>
             <p className={styles.asideText}>{t('sr.creatives.text')}</p>

@@ -1,7 +1,7 @@
 import { Dropdown } from 'antd';
 import { ChevronDown } from 'lucide-react';
-import { useAppDispatch } from '../../../app/store/hooks';
-import { languageChanged, type Language } from '../../../features/preferences/model/preferencesSlice';
+import type { Language } from '../../../features/preferences/model/preferencesSlice';
+import { useChangeLanguage } from '../../../features/preferences/model/useChangeLanguage';
 import { useTranslation } from '../../i18n/useTranslation';
 import { LANGUAGE_OPTIONS } from './languageOptions';
 import styles from './LanguageSwitcher.module.css';
@@ -14,9 +14,9 @@ interface LanguageSwitcherProps {
   className?: string;
 }
 
-/** Til tugmasi (karkas-E 1.6, 4.3): 40 px, ochilganda tillar menyusi. */
+/** Til tugmasi (karkas-E 1.6, 4.3): 40 px, ochilganda tillar menyusi. Kirgan foydalanuvchida tanlov profilga yoziladi (FE-65). */
 export function LanguageSwitcher({ variant = 'short', className }: LanguageSwitcherProps) {
-  const dispatch = useAppDispatch();
+  const { change } = useChangeLanguage();
   const { language, t } = useTranslation();
   const current = LANGUAGE_OPTIONS.find(({ key }) => key === language) ?? LANGUAGE_OPTIONS[0];
   return (
@@ -26,7 +26,7 @@ export function LanguageSwitcher({ variant = 'short', className }: LanguageSwitc
         selectable: true,
         selectedKeys: [language],
         items: LANGUAGE_OPTIONS.map(({ key, label }) => ({ key, label })),
-        onClick: ({ key }) => dispatch(languageChanged(key as Language)),
+        onClick: ({ key }) => void change(key as Language),
       }}
     >
       <button

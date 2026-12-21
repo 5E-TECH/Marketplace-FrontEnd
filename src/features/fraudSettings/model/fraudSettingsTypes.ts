@@ -1,7 +1,7 @@
 /**
- * Firibgarlik qoidalari sozlamasi (FE-21; taklif `docs/api-taklif/fe-21-sozlamalar.md`). Backendda chegaralar kodda
- * (`FRAUD_RULES`, `LEAD_RULES`, cron `EVERY_HOUR`) — o'qish va saqlash API si yo'q. Shakl BE-27 moliya
- * sozlamalaridek: har kalitning joriy qiymati, rejalashtirilganlari va tarixi.
+ * Firibgarlik qoidalari sozlamasi (FE-21, backend BE-65 `lead.fraud_setting`): har kalitning amaldagi qiymati,
+ * rejalashtirilganlari va tarixi (BE-27 moliya sozlamalari naqshi). Backend `FraudSettingKey` dagi 21 kalit — hammasi
+ * ekran katalogida (`FRAUD_GROUPS`), tartib backenddagidek.
  */
 export type FraudSettingKey =
   | 'quality_min_valid_percent'
@@ -9,10 +9,22 @@ export type FraudSettingKey =
   | 'quality_min_leads'
   | 'quality_window_days'
   | 'check_interval_hours'
+  | 'self_order_lookback_hours'
+  | 'same_address_min_leads'
+  | 'same_address_window_days'
+  | 'same_device_min_leads'
+  | 'same_device_window_hours'
   | 'fee_hold_max_days'
+  | 'fee_hold_auto_release'
   | 'spam_ip_max_leads'
   | 'spam_ip_window_minutes'
-  | 'blacklist_rejections';
+  | 'spam_device_max_leads'
+  | 'spam_device_window_minutes'
+  | 'blacklist_rejections'
+  | 'fake_confirm_window_days'
+  | 'fake_confirm_min_orders'
+  | 'fake_confirm_ratio_percent'
+  | 'fake_confirm_min_gap_points';
 
 /** Bir qiymat: qachondan kuchga kiradi, kim kiritdi (`user:<id>`), ismi, izohi va qachon kiritilgani. */
 export interface FraudSettingValue {
@@ -24,28 +36,40 @@ export interface FraudSettingValue {
   createdAt?: string | null;
 }
 
-/** `GET /admin/settings/fraud` elementi: joriy, rejalashtirilganlar (eng yaqini birinchi), tarix (yangisi birinchi). */
+export type FraudSettingGroup = 'QUALITY' | 'SELF_ORDER' | 'FEE_HOLD' | 'SPAM_IP' | 'BLACKLIST' | 'FAKE_CONFIRM';
+export type FraudSettingUnit = 'PERCENT' | 'COUNT' | 'DAYS' | 'HOURS' | 'MINUTES' | 'FLAG';
+
+/**
+ * `GET /admin/settings/fraud` elementi (`FraudSettingStateDto`): guruh, birlik, chegara (`min`–`max`), kod sukuti,
+ * amaldagi qiymat (`value` — sozlama qatori bo'lmasa sukut), joriy yozuv, rejalashtirilganlar (eng yaqini birinchi),
+ * tarix (yangisi birinchi, 20 tagacha).
+ */
 export interface FraudSettingState {
   key: string;
+  group: FraudSettingGroup;
+  unit: FraudSettingUnit;
+  min: number;
+  max: number;
+  defaultValue: number;
+  value: number;
   current: FraudSettingValue | null;
   scheduled: FraudSettingValue[];
   history: FraudSettingValue[];
 }
 
 /**
- * Ekran uchun: `api` — taklif endpointi javob berdi; `code` — 404 (endpoint hali yo'q), qiymatlar backend kodidagi
- * standartlar, o'zgartirib bo'lmaydi.
+ * Ekran uchun: `api` — server javob berdi; `code` — 404 (eski backend), qiymatlar kod sukuti, o'zgartirib bo'lmaydi.
  */
 export interface FraudSettingsSnapshot {
   source: 'api' | 'code';
   states: FraudSettingState[];
 }
 
-/** `PUT /admin/settings/fraud/{key}` tanasi. `effectiveFrom` berilmasa — darhol. */
+/** `PUT /admin/settings/fraud/{key}` tanasi. `effectiveFrom` berilmasa — darhol; `comment` majburiy (trim, 3–500). */
 export interface FraudSettingUpdate {
   value: number;
   effectiveFrom?: string;
-  comment?: string;
+  comment: string;
 }
 
 export interface FraudSettingSetResult {
@@ -56,16 +80,22 @@ export interface FraudSettingSetResult {
   laterScheduled: FraudSettingValue[];
 }
 
-/** Bir nechta qiymatni bir vaqtda saqlash (har kalitga alohida `PUT`). */
+/** Bir nechta qiymatni bir vaqtda saqlash (har kalitga alohida `PUT`, bir xil vaqt va izoh). */
 export interface FraudSettingsSave {
   changes: { key: FraudSettingKey; value: number }[];
   effectiveFrom?: string;
-  comment?: string;
+  comment: string;
 }
 
-/** Rejalashtirilgan guruhni bekor qilish (har kalitga alohida `POST …/cancel`). */
+/** Rejalashtirilgan guruhni bekor qilish (har kalitga alohida `POST …/cancel`; izoh majburiy, 3–500). */
 export interface FraudSettingsCancel {
   keys: FraudSettingKey[];
   effectiveFrom: string;
-  comment?: string;
+  comment: string;
+}
+
+/** `POST …/{key}/cancel` javobi (`FraudSettingCancelResultDto`): bekor qilingan yozuv va o'sha vaqtda amal qiladigan qiymat. */
+export interface FraudSettingCancelResult extends FraudSettingValue {
+  key: string;
+  restoredValue: number;
 }

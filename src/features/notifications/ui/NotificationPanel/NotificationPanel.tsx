@@ -1,19 +1,22 @@
-import { Bell, CheckCheck, ChevronRight, CircleX, RefreshCw, X } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { Bell, CheckCheck, ChevronRight, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { getApiRequestId } from '../../../../shared/api/apiError';
 import { useTranslation } from '../../../../shared/i18n/useTranslation';
 import type { TranslationKey } from '../../../../shared/i18n/translations';
 import type { UserRole } from '../../../auth/model/authTypes';
+import { useAnnouncementsQuery } from '../../api/notificationQueries';
+import { collectAnnouncements, isAnnouncement } from '../../lib/announcements';
 import { getNotificationPath } from '../../lib/notificationPath';
 import { describeNotification, groupNotifications, notificationTime } from '../../lib/notificationView';
 import type { AppNotification, NotificationsPage } from '../../model/notificationTypes';
+import { AnnouncementsList } from './AnnouncementsList';
+import { PanelError, PanelSkeleton } from './PanelStates';
 import styles from './NotificationPanel.module.css';
 
 /** «Barcha bildirishnomalar» (umumiy-bildirishnomalar-hammasi, №50) — sahifasi o'z kartasida; hozir «tayyorlanmoqda». */
 export const ALL_NOTIFICATIONS_PATH = '/notifications';
-/** Skelet kechikishi (holatlar: «ro‘yxat skeleti (400 ms dan keyin)») — tez javobda miltillamasin. */
-const SKELETON_DELAY_MS = 400;
+
+type PanelTab = 'all' | 'announcements';
 
 const EMPTY_TEXT: Partial<Record<UserRole, TranslationKey>> = {
   AFFILIATE: 'notifications.emptySeller',
@@ -38,6 +41,8 @@ interface NotificationPanelProps {
   onMarkAll: () => void;
   onShowAll: () => void;
   onClose: () => void;
+  /** Panel boshqa sahifaga o'tib yopiladi (fokus qo'ng'iroqchaga qaytmaydi) — e’londan sahifa yaratildi. */
+  onLeave: () => void;
 }
 
 /**
@@ -45,9 +50,23 @@ interface NotificationPanelProps {
  * bo'yicha ro'yxat («Bugun», «Kecha», sana), pastda saqlanish muddati va «Hammasini ko‘rish». Yuklanish (skelet),
  * xato (son avvalgi so'rovdan qoladi) va bo'sh holat — panel ichida.
  */
-export function NotificationPanel({ variant, touch, role, id, headingId, data, error, retrying, onRetry, onOpen, onMarkAll, onShowAll, onClose }: NotificationPanelProps) {
+export function NotificationPanel({ variant, touch, role, id, headingId, data, error, retrying, onRetry, onOpen, onMarkAll, onShowAll, onClose, onLeave }: NotificationPanelProps) {
   const { t } = useTranslation();
   const sheet = variant === 'sheet';
+  // Sotuvchida «Hammasi · E’lonlar» tablari (karkas-E: sotuvchi-elonlar — bildirishnomalar panelidagi tab).
+  const seller = role === 'AFFILIATE';
+  const [tab, setTab] = useState<PanelTab>('all');
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const announcements = useAnnouncementsQuery(seller);
+  const announcementsUnread = announcements.data ? collectAnnouncements(announcements.data.pages).filter(({ notification }) => !notification.isRead).length : 0;
+  // «Hammasi» tabida e’lon bosilsa — o'qilgan bo'ladi va «E’lonlar» tabida shu e’lon ochiladi («Sahifa yaratish» o'sha yerda).
+  const openRow = (notification: AppNotification) => {
+    onOpen(notification);
+    if (seller && isAnnouncement(notification)) {
+      setFocusId(notification.id);
+      setTab('announcements');
+    }
+  };
   const listed = !error && data !== undefined;
   const unread = listed ? data.unreadCount : 0;
   // Telefon varag'i: xatoda son avvalgi so'rovdan qoladi («2 ta yangi»), «Hammasi o‘qildi» — yo'q (holatlar, 5-kadr).
@@ -103,8 +122,30 @@ export function NotificationPanel({ variant, touch, role, id, headingId, data, e
           {markAll}
         </div>
       )}
-      <div className={styles.body}>
-        <PanelBody role={role} data={data} error={error} retrying={retrying} onRetry={onRetry} onOpen={onOpen} />
+      {seller ? (
+        <div className={styles.tabs} role="tablist" aria-label={t('ann.tabs')}>
+          {(['all', 'announcements'] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              id={`${id}-tab-${value}`}
+              aria-selected={tab === value}
+              aria-controls={`${id}-tabpanel`}
+              className={styles.tab}
+              onClick={() => { setTab(value); setFocusId(null); }}
+              data-testid={`notification-tab-${value}`}
+            >
+              {t(value === 'all' ? 'ann.tab.all' : 'ann.tab.announcements')}
+              {value === 'announcements' && announcementsUnread ? <span className={styles.tabCount} aria-label={t('ann.unreadCount', { count: announcementsUnread })}>{announcementsUnread}</span> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className={styles.body} {...(seller ? { id: `${id}-tabpanel`, role: 'tabpanel', 'aria-labelledby': `${id}-tab-${tab}` } : {})}>
+        {seller && tab === 'announcements'
+          ? <AnnouncementsList focusId={focusId} onOpen={onOpen} onLeave={onLeave} />
+          : <PanelBody role={role} data={data} error={error} retrying={retrying} onRetry={onRetry} onOpen={openRow} />}
       </div>
       {footer}
     </section>
@@ -180,53 +221,5 @@ function NotificationRow({ notification, role, onOpen }: { notification: AppNoti
         <button type="button" className={styles.row} data-unread={unread || undefined} onClick={() => onOpen(notification)}>{content}</button>
       )}
     </li>
-  );
-}
-
-function PanelSkeleton() {
-  const { t } = useTranslation();
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setVisible(true), SKELETON_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, []);
-  return (
-    <>
-      {visible ? (
-        <div aria-hidden data-testid="notification-skeleton">
-          <span className={styles.skeletonGroup}><span className={styles.bone} /></span>
-          <ul className={styles.list} aria-busy="true">
-            {[[232, 288], [196, 240], [252, 268]].map(([first, second]) => (
-              <li key={first} className={styles.skeletonRow}>
-                <span />
-                <span className={styles.skeletonLines}>
-                  <span className={styles.skeletonTop}><span className={styles.bone} data-chip /><span className={styles.bone} data-time /></span>
-                  <span className={styles.bone} data-line style={{ width: first }} />
-                  <span className={styles.bone} data-text style={{ width: second }} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      <p role="status" className={styles.srOnly}>{t('notifications.loading')}</p>
-    </>
-  );
-}
-
-function PanelError({ error, retrying, onRetry }: { error: unknown; retrying: boolean; onRetry: () => void }) {
-  const { t } = useTranslation();
-  const code = getApiRequestId(error);
-  return (
-    <div className={styles.state} data-error role="alert">
-      <span className={styles.stateIcon} data-tone="danger" aria-hidden><CircleX /></span>
-      <p className={styles.stateTitle}>{t('notifications.errorTitle')}</p>
-      <p className={styles.stateText}>{t('notifications.errorText')}</p>
-      {code ? <p className={styles.code}>{t('notifications.errorCode')} <span>{code}</span></p> : null}
-      <button type="button" className={styles.retry} onClick={onRetry} disabled={retrying} aria-busy={retrying || undefined}>
-        <RefreshCw aria-hidden className={retrying ? styles.spin : undefined} />
-        {t('common.retry')}
-      </button>
-    </div>
   );
 }

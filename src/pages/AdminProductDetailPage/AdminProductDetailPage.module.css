@@ -80,6 +80,11 @@
 .tab[aria-selected='true'] { border-color: var(--color-action-soft); background: var(--color-action-soft); color: var(--color-action); }
 .tab[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; }
 .tab[aria-disabled='true']:hover { border-color: var(--color-border); }
+/* «Skript tili» (admin-skript, FE-65): yorliq va O‘zbekcha | Ruscha; saqlanmagan o'zgarishli til — nuqta. */
+.scriptLanguage { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.scriptLanguage > span { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-secondary); font-size: 13px; font-weight: 600; line-height: 18px; }
+.scriptLanguage > span > svg { display: block; flex: none; width: 16px; height: 16px; }
+.tabDot { width: 8px; height: 8px; flex: none; border-radius: 999px; background: var(--color-warning); }
 
 /* ── Asosiy ── */
 .columns { display: flex; align-items: flex-start; gap: 20px; min-width: 0; }

@@ -6,7 +6,8 @@ import { installMockApi } from './support/mockApi';
 /**
  * FE-21 «Sozlamalar → Firibgarlik qoidalari» (superadmin-sozlama-firibgarlik): superadmin ko'radi, tahrirlaydi
  * (tekshiruv 0–100 %), darhol yoki belgilangan vaqtda saqlaydi, rejalashtirilganini bekor qiladi; admin faqat
- * ko'radi; yuklanish, xato va API yo'q (404) holatlari; planshet va telefonda bo'lim tanlovi.
+ * ko'radi; yuklanish, xato va API yo'q (404) holatlari; planshet va telefonda bo'lim tanlovi. Izoh — backend BE-65 da
+ * majburiy (3–500 belgi): saqlash va bekor qilishda doim yuboriladi.
  * Superadmin — Akmal S. (900000008), admin — Nodira K. (900000007).
  */
 test.use({ viewport: { width: 1440, height: 1000 } });
@@ -49,7 +50,14 @@ test('superadmin: ko‘rish → tahrir → xato → darhol saqlash, tarix', asyn
   await expect(row(page, 'quality_min_leads')).toContainText('50 lid');
   await expect(row(page, 'spam_ip_window_minutes')).toContainText('10 daqiqa');
   await expect(row(page, 'sellerPhone')).toContainText('avtomatik');
-  await expect(row(page, 'device')).toContainText('chegara belgilanmagan');
+  // Backend b0e9ab7: 21 kalit — dizayndagi «chegara yo‘q» qatorlari endi server qiymati bilan.
+  await expect(row(page, 'same_device_min_leads')).toContainText('Bir qurilma yoki IP dan ko‘p lid');
+  await expect(row(page, 'same_device_min_leads')).toContainText('3 ta');
+  await expect(row(page, 'same_address_window_days')).toContainText('7 kun');
+  await expect(row(page, 'fee_hold_auto_release')).toContainText('admin qaror qiladi');
+  await expect(row(page, 'fake_confirm_ratio_percent')).toContainText('150 %');
+  await expect(row(page, 'fake_confirm_min_gap_points')).toContainText('10 punkt');
+  await expect(card(page)).not.toContainText('chegara belgilanmagan');
   await expect(card(page).getByText('Raqami sozlanmaydigan qoidalar')).toBeVisible();
 
   await card(page).getByRole('button', { name: 'O‘zgartirish' }).click();
@@ -88,8 +96,23 @@ test('superadmin: ko‘rish → tahrir → xato → darhol saqlash, tarix', asyn
   await expect(dialog.getByTestId('fraud-change-list')).toContainText('60 lid');
   await expect(dialog.getByRole('radio', { name: 'Darhol' })).toHaveAttribute('aria-checked', 'true');
   await expect(dialog.getByText('Saqlangan zahoti keyingi soatlik tekshiruvdan qo‘llanadi.')).toBeVisible();
-  await dialog.getByLabel('Izoh').fill('Pilot ma’lumoti bo‘yicha');
-  await dialog.getByRole('button', { name: 'Saqlash' }).click();
+  // Izoh majburiy (backend: 3–500 belgi) — yozilmaguncha «Saqlash» yopiq.
+  await expect(dialog.getByText('majburiy · audit jurnaliga yoziladi')).toBeVisible();
+  const submit = dialog.getByRole('button', { name: 'Saqlash' });
+  await expect(submit).toBeDisabled();
+  await expect(dialog.getByText('Izoh yozing (kamida 3 belgi): kim so‘radi va nega.')).toBeVisible();
+  const comment = dialog.getByLabel('Izoh');
+  await comment.fill('ab');
+  await expect(comment).toHaveAttribute('aria-invalid', 'true');
+  await expect(dialog.getByRole('alert').filter({ hasText: 'Izoh kamida 3 belgi' })).toBeVisible();
+  await expect(submit).toBeDisabled();
+  await comment.fill('   ');
+  await expect(submit).toBeDisabled();
+  await comment.fill('Pilot ma’lumoti bo‘yicha');
+  await expect(submit).toBeEnabled();
+  const put = page.waitForRequest((request) => request.method() === 'PUT' && request.url().endsWith('/api/v1/admin/settings/fraud/quality_min_leads'));
+  await submit.click();
+  expect((await put).postDataJSON()).toEqual({ value: 60, comment: 'Pilot ma’lumoti bo‘yicha' });
 
   await expect(page.getByText('Saqlandi', { exact: true })).toBeVisible();
   await expect(page.getByText('Firibgarlik qoidalari · darhol kuchga kirdi')).toBeVisible();
@@ -102,10 +125,20 @@ test('superadmin: ko‘rish → tahrir → xato → darhol saqlash, tarix', asyn
   await card(page).getByRole('button', { name: 'Tarix' }).click();
   const history = page.getByTestId('fraud-history');
   await expect(page.getByRole('heading', { name: 'O‘zgarishlar tarixi' })).toBeVisible();
-  await expect(history.getByRole('listitem')).toHaveCount(2);
+  await expect(history.getByRole('listitem')).toHaveCount(3);
   await expect(history.getByRole('listitem').first()).toContainText('Hisob boshlanadi');
   await expect(history.getByRole('listitem').first()).toContainText('Kiritildi · kuchga kirdi: darhol · izoh: «Pilot ma’lumoti bo‘yicha»');
   await expect(history.getByRole('listitem').nth(1)).toContainText('Boshlang‘ich qiymatlar:');
+  // Migratsiya qatorlari (kim yo'q): «Tizim», ichki izohi («[taklif]», «BE-65») ko'rsatilmaydi.
+  const system = history.getByRole('listitem').nth(2);
+  await expect(system).toContainText('Tizim');
+  await expect(system).toContainText('Boshlang‘ich qiymatlar:');
+  // BE-65 va BE-53 migratsiya qatorlari (izohi har xil) — bitta «Tizim» yozuvi.
+  await expect(system).toContainText('Tekshiriladigan lidlar');
+  await expect(system).toContainText('Bir qurilmadan arizalar');
+  await expect(system).not.toContainText('taklif');
+  await expect(system).not.toContainText('BE-65');
+  await expect(system).not.toContainText('BE-53');
   await expect(page.getByText('Har o‘zgarish audit jurnalida: kim, qachon, nima edi, nima bo‘ldi. O‘chirib bo‘lmaydi.')).toBeVisible();
 });
 
@@ -122,6 +155,8 @@ test('superadmin: belgilangan vaqtga rejalashtirish → rejalashtirilgan blok �
   await expect(dialog.getByRole('radio', { name: 'Belgilangan vaqtda' })).toHaveAttribute('aria-checked', 'true');
   await expect(dialog.getByLabel('Sana')).toHaveValue(tomorrow);
   await expect(dialog.getByText('Toshkent vaqti. Shu paytgacha joriy qiymatlar ishlaydi.')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Rejalashtirish' })).toBeDisabled();
+  await dialog.getByLabel('Izoh').fill('Rad chegarasi pilotdan keyin');
   await dialog.getByRole('button', { name: 'Rejalashtirish' }).click();
 
   await expect(page.getByText('Rejalashtirildi', { exact: true })).toBeVisible();
@@ -139,11 +174,59 @@ test('superadmin: belgilangan vaqtga rejalashtirish → rejalashtirilgan blok �
   const confirm = page.getByTestId('fraud-cancel-dialog');
   await expect(confirm.getByRole('heading', { name: 'Rejalashtirilgan o‘zgarish bekor qilinsinmi?' })).toBeVisible();
   await expect(confirm.getByText(`${tomorrow}, 00:00 da kuchga kirmaydi. Joriy qiymatlar ishlashda davom etadi. Bekor qilish audit jurnaliga yoziladi.`)).toBeVisible();
-  await confirm.getByRole('button', { name: 'O‘zgarishni bekor qilish' }).click();
+  // Bekor qilishda ham izoh majburiy (backend `CancelFraudSettingsDto.comment`).
+  const undo = confirm.getByRole('button', { name: 'O‘zgarishni bekor qilish' });
+  await expect(undo).toBeDisabled();
+  await expect(confirm.getByText('majburiy · audit jurnaliga yoziladi')).toBeVisible();
+  await confirm.getByLabel('Izoh').fill('Pilot bekor qilindi');
+  await expect(undo).toBeEnabled();
+  const cancel = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/api/v1/admin/settings/fraud/blacklist_rejections/cancel'));
+  await undo.click();
+  expect((await cancel).postDataJSON()).toMatchObject({ comment: 'Pilot bekor qilindi' });
   await expect(page.getByText('Rejalashtirilgan o‘zgarish bekor qilindi')).toBeVisible();
   await expect(page.getByText('Firibgarlik qoidalari · joriy qiymatlar ishlashda davom etadi')).toBeVisible();
   await expect(block).toBeHidden();
   await expect(row(page, 'blacklist_rejections')).toContainText('2 marta');
+});
+
+test('b0e9ab7: yangi kalitlar — bayroq tanlovi, 100–1000 % oralig‘i, har kalitga PUT (izoh bilan)', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/admin/settings/fraud');
+  await card(page).getByRole('button', { name: 'O‘zgartirish' }).click();
+  // Rad foizi — backend chegarasi 100–1000 % (0–100 emas).
+  const ratio = page.getByLabel('Rad foizi o‘rtachadan yuqori');
+  await ratio.fill('90');
+  await expect(ratio).toHaveAttribute('aria-invalid', 'true');
+  await expect(card(page).getByText('100 dan 1000 gacha bo‘lsin')).toBeVisible();
+  await ratio.fill('200');
+  await expect(ratio).not.toHaveAttribute('aria-invalid', 'true');
+  // Bayroq — ikki holatdan biri.
+  const auto = page.getByLabel('Muddat o‘tganda');
+  await expect(auto).toHaveValue('0');
+  await auto.selectOption('1');
+  await expect(page.getByTestId('fraud-foot-text')).toHaveText('2 ta qiymat o‘zgardi. «Saqlash» bosilsa, kuchga kirish vaqti va izoh so‘raladi.');
+  await page.getByTestId('fraud-save').click();
+  const dialog = page.getByTestId('fraud-save-dialog');
+  const list = dialog.getByTestId('fraud-change-list');
+  await expect(list).toContainText('Muddat o‘tganda');
+  await expect(list).toContainText('admin qaror qiladi');
+  await expect(list).toContainText('avtomatik qo‘yib yuboriladi');
+  await expect(list).toContainText('150%');
+  await expect(list).toContainText('200%');
+  await dialog.getByLabel('Izoh').fill('Pilot: soxta tasdiq chegarasi');
+  const bodies: Record<string, unknown> = {};
+  page.on('request', (request) => {
+    const match = /\/api\/v1\/admin\/settings\/fraud\/([a-z_]+)$/.exec(request.url());
+    if (request.method() === 'PUT' && match) bodies[match[1]] = request.postDataJSON();
+  });
+  await dialog.getByRole('button', { name: 'Saqlash' }).click();
+  await expect(page.getByText('Saqlandi', { exact: true })).toBeVisible();
+  expect(bodies).toEqual({
+    fee_hold_auto_release: { value: 1, comment: 'Pilot: soxta tasdiq chegarasi' },
+    fake_confirm_ratio_percent: { value: 200, comment: 'Pilot: soxta tasdiq chegarasi' },
+  });
+  await expect(row(page, 'fee_hold_auto_release')).toContainText('avtomatik qo‘yib yuboriladi');
+  await expect(row(page, 'fake_confirm_ratio_percent')).toContainText('200 %');
 });
 
 test('saqlash xatosi: oyna ochiq qoladi, kiritilgani joyida', async ({ page, context }) => {
@@ -202,7 +285,8 @@ test('yuklanish, xato va «Qayta urinish»; API yo‘q (404) — kod qiymatlari 
   await page.goto('/admin/settings/fraud');
   await expect(row(page, 'quality_min_valid_percent')).toContainText('60 %');
   await expect(row(page, 'blacklist_rejections')).toContainText('2 marta');
-  await expect(row(page, 'fee_hold_max_days')).toContainText('—');
+  // Backend sukuti (BE-65 katalogi): haqni ushlash — 30 kun.
+  await expect(row(page, 'fee_hold_max_days')).toContainText('30 kun');
   await expect(card(page).getByRole('button', { name: 'O‘zgartirish' })).toHaveCount(0);
   await expect(card(page).getByRole('button', { name: 'Tarix' })).toHaveCount(0);
   await expect(page.getByTestId('fraud-in-effect')).toHaveCount(0);
@@ -276,6 +360,7 @@ test.describe('telefon 390', () => {
     const dialog = page.getByTestId('fraud-save-dialog');
     await expect(dialog.getByTestId('fraud-change-list')).toContainText('10 daqiqa');
     await expect(dialog.getByTestId('fraud-change-list')).toContainText('15 daqiqa');
+    await dialog.getByLabel('Izoh').fill('Spam oralig‘i kengaytirildi');
     await dialog.getByRole('button', { name: 'Saqlash' }).click();
     await expect(page.getByText('Saqlandi', { exact: true })).toBeVisible();
     await expect(row(page, 'spam_ip_window_minutes')).toContainText('15 daqiqa');

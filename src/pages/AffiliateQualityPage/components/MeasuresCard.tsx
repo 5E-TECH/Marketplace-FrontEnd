@@ -1,4 +1,5 @@
 import { CircleCheck, CircleMinus, CircleX, Clock } from 'lucide-react';
+import type { MeasureView } from '../../../features/sellerQuality/lib/sellerQualityLogic';
 import type { SellerMeasure } from '../../../features/sellerQuality/model/sellerQualityTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { tashkentDateTime } from '../../../shared/lib/tashkentTime';
@@ -15,7 +16,7 @@ export function MeasureBadge({ measure }: { measure: SellerMeasure }) {
   return <Badge tone={tone} icon={icon}>{actionLabel(t, measure.action)}</Badge>;
 }
 
-function StatusBadge({ measure }: { measure: SellerMeasure }) {
+function StatusBadge({ measure }: { measure: MeasureView }) {
   const { t } = useTranslation();
   const { tone, icon } = statusBadge(measure.status, measure.action);
   return <Badge tone={tone} icon={STATUS_ICON[icon]} testId="sq-measure-status">{t(`sq.status.${measure.status}`)}</Badge>;
@@ -28,9 +29,11 @@ interface MeasuresCardProps {
   onRetry: () => void;
   /** Server ro'yxatni bermaydi (404). */
   missing: boolean;
-  items: readonly SellerMeasure[];
+  items: readonly MeasureView[];
+  /** Server `total` — hamma choralar soni (ro'yxatda eng ko'pi 100 tasi). */
+  total: number;
   holdDays: number;
-  onOpen: (measure: SellerMeasure) => void;
+  onOpen: (measure: MeasureView) => void;
 }
 
 /**
@@ -38,10 +41,12 @@ interface MeasuresCardProps {
  * muddat, holat va «Tafsilot». Planshetda — Sana (kod bilan), Chora, Sabab; telefonda — kartalar.
  * Chora yo'q bo'lsa karta ko'rsatilmaydi («Choralar yo‘q» holati).
  */
-export function MeasuresCard({ phone, loading, error, onRetry, missing, items, holdDays, onOpen }: MeasuresCardProps) {
+export function MeasuresCard({ phone, loading, error, onRetry, missing, items, total, holdDays, onOpen }: MeasuresCardProps) {
   const { t } = useTranslation();
   if (!loading && !error && !missing && items.length === 0) return null;
-  const title = missing || loading || error ? t('sq.measures.titlePlain') : t('sq.measures.title', { count: items.length });
+  const title = missing || loading || error ? t('sq.measures.titlePlain') : t('sq.measures.title', { count: Math.max(total, items.length) });
+  // Ro'yxat bitta sahifa (100 ta) — undan ko'p bo'lsa, nechtasi ko'rsatilgani yoziladi.
+  const more = !(loading || error || missing) && total > items.length ? <p className={styles.muted} data-testid="sq-measures-shown">{t('sq.measures.shown', { shown: items.length })}</p> : null;
   let body = null;
   if (error) body = <CardError onRetry={onRetry} testId="sq-measures-error" />;
   else if (loading) body = <CardSkeleton widths={[88, 64, 76]} />;
@@ -74,6 +79,7 @@ export function MeasuresCard({ phone, loading, error, onRetry, missing, items, h
                 );
               })}
             </ul>
+            {more}
           </div>
         )}
       </section>
@@ -127,6 +133,7 @@ export function MeasuresCard({ phone, loading, error, onRetry, missing, items, h
           </table>
         </div>
       )}
+      {more}
     </section>
   );
 }

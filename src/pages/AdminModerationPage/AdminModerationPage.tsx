@@ -22,8 +22,8 @@ import { ProductAudit } from '../../features/adminProducts/ui/ProductAudit';
 import { ProductSubmission } from '../../features/adminProducts/ui/ProductSubmission';
 import { useCurrentUserQuery } from '../../features/auth/api/useCurrentUserQuery';
 import { useAdminCategoryNames } from '../../features/categories/api/categoryQueries';
-import { useModerationLists } from '../../features/moderationRules/api/useModerationLists';
-import { bannedMatches, moderationChecklist } from '../../features/moderationRules/lib/moderationRules';
+import { useModerationChecks } from '../../features/moderationRules/api/useModerationLists';
+import { approvedChecklist, moderationChecklist } from '../../features/moderationRules/lib/moderationRules';
 import { getApiErrorCode, getApiErrorMessage } from '../../shared/api/apiError';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { countText } from '../../shared/lib/countText';
@@ -72,7 +72,7 @@ export default function AdminModerationPage() {
   const product: AdminProductListItem | AdminProduct | undefined = queued ?? direct.data;
 
   const categoryNames = useAdminCategoryNames();
-  const lists = useModerationLists();
+  const checks = useModerationChecks();
   const creatives = useCreativesQuery(product?.id);
   const pricing = useProductPricingQuery(product?.id);
   const approve = useApproveProductMutation();
@@ -128,10 +128,14 @@ export default function AdminModerationPage() {
     notification.error({ title: t('moderation.productError'), description: getApiErrorMessage(error), placement: phone ? 'top' : 'bottomRight' });
   };
 
+  // «Tekshiruv» bandlari — server ro'yxatidan (FE-45); toifa taqiqlangan bo'lsa (`product.banned`) band qizil, tasdiqlash yopiq (TC4).
+  const checklist = useMemo(() => (product ? moderationChecklist(product, checks.checks, t) : []), [product, checks.checks, t]);
+
   const confirmApprove = () => {
     if (!product || approve.isPending) return;
     const { id, name, approvedPrice } = product;
-    approve.mutate(id, {
+    // BE-64: belgilangan server bandlari ID lari — backend to'liqligini o'zi ham tekshiradi (400 «… to‘liq emas»).
+    approve.mutate({ id, checklist: approvedChecklist(checklist, decision.checks) }, {
       onSuccess: () => {
         const key = `approved-${id}`;
         notification.success({
@@ -202,9 +206,6 @@ export default function AdminModerationPage() {
     </section>
   );
 
-  // «Tekshiruv» bandlari ro'yxatlardan (FE-45): toifa taqiqlangan bo'lsa band qizil va tasdiqlash yopiq (TC4).
-  const bannedHits = useMemo(() => (product ? bannedMatches(product.categoryId, lists.banned, lists.parents) : []), [product, lists]);
-  const checklist = useMemo(() => (product ? moderationChecklist(product, { adRules: lists.adRules, bannedHits }, t) : []), [product, lists.adRules, bannedHits, t]);
   const progress = product ? decisionProgress(checklist, decision) : null;
   const decided = Boolean(product && product.status !== 'PENDING_REVIEW');
   const locked = conflict || decided;
@@ -215,7 +216,7 @@ export default function AdminModerationPage() {
     })
     : null;
   const openDialog = (kind: 'approve' | 'reject') => setDialog({ kind, key: Date.now() });
-  const canApprove = Boolean(product && !locked && progress?.complete && !systemBlocked(product));
+  const canApprove = Boolean(product && !locked && checks.ready && progress?.complete && !systemBlocked(product));
 
   // Ctrl+Enter — «Mahsulotni tasdiqlash» (desktop; tugmadagi belgi bilan).
   useEffect(() => {
@@ -285,7 +286,7 @@ export default function AdminModerationPage() {
             onReloadQueue={reloadQueue}
             phone={phone}
             checklist={checklist}
-            bannedHits={bannedHits}
+            checks={checks}
             categoryName={(product.categoryId && categoryNames.get(product.categoryId)) || null}
           />
         </section>

@@ -158,6 +158,7 @@ export async function getTariffNote(signal?: AbortSignal): Promise<TariffNote> {
     door: center !== null && extra !== null ? center + extra : null,
     baseWeightGrams: amount(tariff?.baseWeightGrams),
     perExtraKg: amount(tariff?.perExtraKg),
+    effectiveFrom: typeof tariff?.effectiveFrom === 'string' ? tariff.effectiveFrom : null,
     refusalFee: typeof current === 'object' && current !== null ? amount((current as Record<string, unknown>).value) : null,
   };
 }

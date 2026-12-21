@@ -1,6 +1,6 @@
 import { CircleX, Save } from 'lucide-react';
 import { useState } from 'react';
-import { tashkentIso, type FraudChange } from '../../../features/fraudSettings/lib/fraudRules';
+import { COMMENT_MAX, COMMENT_MIN, commentReady, tashkentIso, type FraudChange } from '../../../features/fraudSettings/lib/fraudRules';
 import { getApiErrorMessage, getApiErrorStatus, getApiRequestId } from '../../../shared/api/apiError';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { addDays, tashkentDate } from '../../../shared/lib/tashkentTime';
@@ -24,8 +24,49 @@ interface FraudSaveDialogProps {
 }
 
 /**
+ * Izoh maydoni (saqlash va bekor qilish oynalari): «majburiy · audit jurnaliga yoziladi»; bo'sh — nima yozishni
+ * aytadi («Saqlash» yopiq), 1–2 belgi — xato. 500 dan ortig'ini maydon qabul qilmaydi.
+ */
+export function CommentField({ id, value, onChange, disabled, placeholder }: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled: boolean;
+  placeholder: string;
+}) {
+  const { t } = useTranslation();
+  const length = value.trim().length;
+  const short = length > 0 && length < COMMENT_MIN;
+  return (
+    <div className={styles.field}>
+      <div className={styles.commentHead}>
+        <label htmlFor={id} className={styles.commentLabel}>{t('fs.dlg.comment')}</label>
+        <span className={styles.commentHint}>{t('fs.dlg.commentHint')}</span>
+      </div>
+      <textarea
+        id={id}
+        className={styles.textarea}
+        placeholder={placeholder}
+        value={value}
+        maxLength={COMMENT_MAX}
+        aria-required
+        aria-invalid={short || undefined}
+        aria-describedby={short || !length ? `${id}-note` : undefined}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={disabled}
+      />
+      {short ? (
+        <p id={`${id}-note`} className={styles.error} role="alert"><CircleX aria-hidden /><span>{t('fs.dlg.commentShort')}</span></p>
+      ) : length ? null : (
+        <p id={`${id}-note`} className={styles.whenHint}>{t('fs.dlg.commentNeed')}</p>
+      )}
+    </div>
+  );
+}
+
+/**
  * «O‘zgarishni saqlash» (P-SA1 naqshi): o'zgarishlar ro'yxati, kuchga kirish — darhol yoki belgilangan vaqtda
- * (Toshkent sanasi va vaqti), ixtiyoriy izoh. Server xatosida oyna ochiq qoladi, kiritilgani joyida.
+ * (Toshkent sanasi va vaqti), majburiy izoh (backend: 3–500). Server xatosida oyna ochiq qoladi, kiritilgani joyida.
  */
 export function FraudSaveDialog({ changes, saving, error, onClose, onSubmit }: FraudSaveDialogProps) {
   const { t } = useTranslation();
@@ -37,7 +78,7 @@ export function FraudSaveDialog({ changes, saving, error, onClose, onSubmit }: F
   const [openedAt] = useState(() => Date.now());
   const at = later && date && time ? tashkentIso(date, time) : null;
   const past = at !== null && Date.parse(at) <= openedAt;
-  const ready = !later || (at !== null && !past);
+  const ready = (!later || (at !== null && !past)) && commentReady(comment);
 
   const pickLater = (value: boolean) => {
     setLater(value);
@@ -45,7 +86,7 @@ export function FraudSaveDialog({ changes, saving, error, onClose, onSubmit }: F
   };
   const submit = () => {
     if (!ready || saving) return;
-    onSubmit({ effectiveFrom: at ?? undefined, comment });
+    onSubmit({ effectiveFrom: at ?? undefined, comment: comment.trim() });
   };
 
   return (
@@ -100,21 +141,7 @@ export function FraudSaveDialog({ changes, saving, error, onClose, onSubmit }: F
             <p className={styles.whenHint}>{t('fs.dlg.nowHint')}</p>
           )}
         </div>
-        <div className={styles.field}>
-          <div className={styles.commentHead}>
-            <label htmlFor="fraud-comment" className={styles.commentLabel}>{t('fs.dlg.comment')}</label>
-            <span className={styles.commentHint}>{t('fs.dlg.commentHint')}</span>
-          </div>
-          <textarea
-            id="fraud-comment"
-            className={styles.textarea}
-            placeholder={t('fs.dlg.commentPlaceholder')}
-            value={comment}
-            maxLength={500}
-            onChange={(event) => setComment(event.target.value)}
-            disabled={saving}
-          />
-        </div>
+        <CommentField id="fraud-comment" value={comment} onChange={setComment} disabled={saving} placeholder={t('fs.dlg.commentPlaceholder')} />
         <p className={styles.whenHint}>{t('fs.foot.idle')}</p>
       </div>
     </Dialog>

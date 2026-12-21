@@ -81,7 +81,7 @@ export function view(account: MockAccount) {
   return {
     id: account.id, role: account.role, name: account.name, firstName: staff?.firstName ?? first, lastName: staff?.lastName ?? rest.join(' '),
     phone: account.phone, email: null, avatarUrl: null, isActive: account.isActive, isBlocked: account.isBlocked, isDeleted: account.isDeleted,
-    authVersion: account.authVersion, totpEnabledAt: tfa?.enabledAt ?? null, createdAt, updatedAt: createdAt,
+    authVersion: account.authVersion, totpEnabledAt: tfa?.enabledAt ?? null, createdAt, updatedAt: createdAt, language: account.language,
     ...(staff ? {
       lastLoginAt: staff.lastLoginAt, createdBy: staff.createdBy, passwordSetAt: staff.passwordSetAt, temporaryPassword: staff.temporaryPassword,
       block: staff.block, twoFactorReset: tfa && !tfa.enabledAt ? tfa.reset : null, team: teamView(staff.teamId),
@@ -303,6 +303,24 @@ export const staffHandlers = [
       audit(actor, 'user.role.update', target, { before: { role: before }, after: { role: body.role } });
     }
     return ok(shortView(target));
+  }),
+
+  // BE-90 (OPR-10): admin va superadmin istalgan foydalanuvchining profil tilini almashtiradi (`uz` | `ru`); javob — qisqa
+  // ko'rinish va til. Audit `user.language.update` (`{from, to, ip}`); bir xil til — yozuvsiz. Boshqa rol — 403, yo'q — 404.
+  http.patch(`${API}/admin/users/:id/language`, async ({ request, cookies, params }) => {
+    const { actor, denied } = guard(request, cookies);
+    if (denied) return denied;
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const extra = Object.keys(body).find((key) => key !== 'language');
+    if (extra) return invalid(extra, `property ${extra} should not exist`);
+    if (body.language !== 'uz' && body.language !== 'ru') return invalid('language', 'language must be one of the following values: uz, ru');
+    const target = targetOf(params.id);
+    if (!target) return fail(404, 'NOT_FOUND', 'Foydalanuvchi topilmadi');
+    if (target.language !== body.language) {
+      audit(actor, 'user.language.update', target, { from: target.language, to: body.language, ip: MOCK_IP });
+      target.language = body.language;
+    }
+    return ok({ ...shortView(target), language: target.language });
   }),
 
   // Backend: bloklash tanasi `AdminUserBlockDto` — faqat `reason` (ixtiyoriy, ≤ 500; boshqa maydon — 400, tekshiruv

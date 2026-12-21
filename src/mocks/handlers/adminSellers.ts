@@ -260,6 +260,14 @@ function allStreams(): StreamDto[] {
   return sellerAccounts().flatMap((account) => streamsOfSeller(account, ids, lifetime));
 }
 
+/** FE-79 (A/B sinovi mocki): mahsulotning faol sahifalari ID si, o'sish tartibida — backend `create` dagidek. */
+export function mockActiveStreamIds(productId: string): string[] {
+  return allStreams()
+    .filter((stream) => stream.productId === productId && stream.status === 'ACTIVE')
+    .map((stream) => stream.id)
+    .sort((a, b) => Number(a) - Number(b));
+}
+
 function findStream(id: unknown) {
   const stream = allStreams().find((item) => item.id === String(id));
   const owner = stream ? sellerAccounts().find((account) => account.id === stream.affiliateId) : undefined;
