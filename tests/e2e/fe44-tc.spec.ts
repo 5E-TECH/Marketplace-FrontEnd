@@ -459,7 +459,7 @@ test.describe('Rollar (qabul mezoni 2) va real backend holati', () => {
     await logoutViaUserMenu(page);
     await expect(page).toHaveURL(/\/login/);
     await signIn(page, FINANCE);
-    await expect(mainNav(page).getByRole('link')).toHaveText(['Elchi sverkasi', 'Hisoblar', 'Pul yechish so‘rovlari', 'Cheklar', 'Operator bonuslari']);
+    await expect(mainNav(page).getByRole('link')).toHaveText(['Elchi sverkasi', 'Hisoblar', 'Pul yechish so‘rovlari', 'Cheklar', 'Soliq hisobotlari', 'Operator bonuslari']);
   });
 
   test('endpoint yo‘q (404) — «server hali bermaydi», soxta qator ham, chek ham yo‘q; 403 — ruxsat xatosi, «hali bermaydi» emas', async ({ page }) => {
