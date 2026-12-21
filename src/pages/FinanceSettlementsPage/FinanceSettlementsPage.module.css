@@ -1,0 +1,237 @@
+/*
+ * «Optoviklar bilan hisob-kitob» (FE-51, moliya-optovik-hisob — chizilmagan): moliya-yechish uslubi — sarlavha va
+ * amallar, holat tablari, ro'yxat (davr filtri, jadval), o'ngda e'tirozlar va sozlamalar, pastda «To'landi» kutilmoqda.
+ * Kontent < 1180 px — o'ng ustun ro'yxat ostiga, < 920 px — kartalar bir ustunda; telefon — `data-layout='phone'`.
+ */
+.page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.page[data-layout='phone'] { gap: 16px; }
+
+/* ── Sarlavha va amallar ── */
+.headRow { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 20px; min-width: 0; }
+.head { display: flex; flex: 1 1 420px; flex-direction: column; gap: 4px; min-width: 0; }
+.head h2 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; min-width: 0; }
+.meta > span { display: inline-flex; align-items: flex-start; gap: 6px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.meta > span > svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.headActions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+.bigButton,
+.smallButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.bigButton { height: 44px; padding: 0 18px; font-size: 14px; line-height: 20px; }
+.smallButton { align-self: flex-start; height: 36px; padding: 0 14px; font-size: 13px; line-height: 18px; }
+.bigButton > svg { flex: none; width: 18px; height: 18px; }
+.smallButton > svg { flex: none; width: 16px; height: 16px; }
+.bigButton:hover:not(:disabled), .smallButton:hover:not(:disabled) { border-color: var(--color-border-hover); }
+.bigButton:focus-visible, .smallButton:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.bigButton:disabled, .smallButton:disabled { opacity: 0.5; cursor: not-allowed; }
+.primaryButton { border-color: var(--color-action); background: var(--color-action); color: #fff; }
+.primaryButton:hover:not(:disabled) { border-color: var(--color-action-hover); background: var(--color-action-hover); }
+.smallButton[data-tone='action'] { border-color: var(--color-action); color: var(--color-action); }
+
+/* ── Holat tablari (moliya-yechish) ── */
+.tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+
+.tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  margin: 0;
+  padding: 0 8px 0 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab:hover { border-color: var(--color-border-strong); }
+.tab:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.tab[aria-selected='true'] { border-color: var(--color-action-soft); background: var(--color-action-soft); color: var(--color-action); }
+
+.tabCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 7px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--color-sunken);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tab[aria-selected='true'] .tabCount { background: var(--color-surface); color: var(--color-action); }
+
+.page[data-layout='phone'] .tabs { flex-wrap: nowrap; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+.page[data-layout='phone'] .tabs::-webkit-scrollbar { display: none; }
+
+/* ── Ro'yxat va o'ng ustun ── */
+.board { display: grid; grid-template-columns: minmax(0, 1fr) 340px; align-items: start; gap: 20px; min-width: 0; }
+.side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+}
+
+.cardHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
+.cardHead h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.cardHead > span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.cardHead > .countPill { margin-left: auto; }
+
+.countPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 7px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--color-sunken);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+}
+
+.countPill[data-tone='warning'] { background: var(--color-warning-soft); color: var(--color-warning); }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-width: 0; }
+.skeleton { display: flex; flex-direction: column; gap: 14px; padding: 8px 0; }
+.pagerRow { min-width: 0; }
+.muted { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+.inlineIcon { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; color: var(--color-danger); }
+.footNote { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
+.sub { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+/* Jadval. O'ram — joylashuv bloki: ko'rinmas sarlavha va ustun nomi (absolute) gorizontal aylantirishdan chiqib ketmasin. */
+.tableWrap { position: relative; }
+.table tbody tr { cursor: pointer; }
+.table tbody tr:hover td { background: var(--color-row-hover); }
+.table td { height: 64px; vertical-align: middle; }
+.actLink { color: var(--color-text); font-size: 14px; line-height: 20px; font-weight: 700; text-decoration: none; font-variant-numeric: tabular-nums; }
+.actLink:hover { color: var(--color-action); text-decoration: underline; }
+.actLink:focus-visible { outline: 0; border-radius: 4px; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.wholesaler { display: block; min-width: 120px; max-width: 220px; font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.amount { display: inline-flex; flex-direction: column; align-items: flex-end; }
+.amount > strong { font-size: 14px; line-height: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.amount > .sub { font-size: 12px; line-height: 16px; white-space: nowrap; }
+.amount[data-wrap] > .sub { max-width: 180px; white-space: normal; text-align: right; }
+.table[data-compact] td { height: auto; padding-top: 12px; padding-bottom: 12px; }
+.table[data-compact] .stateCell { gap: 6px; }
+.table[data-compact] .wholesaler { min-width: 0; max-width: none; }
+.stateCell { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.stateCell > .sub { font-size: 12px; line-height: 16px; white-space: nowrap; }
+.responseCol { min-width: 160px; max-width: 240px; }
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.iconButton > svg { width: 18px; height: 18px; }
+.iconButton:hover { border-color: var(--color-border-strong); color: var(--color-text); }
+.iconButton:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+/* Telefon: qator kartalari */
+.listCard[data-phone] { gap: 12px; padding: 16px 0 0; overflow: hidden; }
+.listCard[data-phone] > :not(.rows) { margin: 0 16px; }
+.listCard[data-phone] > .pagerRow { margin-bottom: 16px; }
+.rows { margin: 0; padding: 0; border-top: 1px solid var(--color-border); list-style: none; }
+.rows > li { border-bottom: 1px solid var(--color-border); }
+.rows > li:last-child { border-bottom: 0; }
+.rowLink { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px 16px; color: var(--color-text); text-decoration: none; }
+.rowLink:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px var(--color-focus-ring); }
+.rowTop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; }
+.rowTop > strong { font-size: 15px; line-height: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rowMid { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px 12px; }
+.rowWho { display: flex; flex-direction: column; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.rowWho > .sub { font-weight: 400; }
+.rowMoney { flex: none; margin-left: auto; text-align: right; }
+.rowMoney > strong { font-size: 15px; line-height: 22px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* ── E'tirozlar ── */
+.disputes { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.disputes > li { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid var(--color-border); }
+.disputes > li:first-child { padding-top: 0; border-top: 0; }
+.disputeTop { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.disputeText { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--color-warning-soft); font-size: 14px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ── Sozlamalar ── */
+.unset { color: var(--color-text-faint); font-weight: 500; }
+.warnLine { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--color-warning); font-size: 13px; line-height: 19px; font-weight: 600; }
+.warnLine > svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+
+/* ── «To'landi» kutilmoqda ── */
+.registryHead { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 20px; }
+.registryHead > div { flex: 1 1 520px; min-width: 0; }
+.registryHead h2 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.registryHead p { max-width: 760px; margin: 4px 0 0; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+.registry table td { height: 60px; }
+.registry tfoot td { height: 52px; border-bottom: 0; }
+.registry .rows { margin: 0 -20px -20px; }
+.page[data-layout='phone'] .registry { padding: 16px; }
+.page[data-layout='phone'] .registry .rows { margin: 0 -16px -16px; }
+.page[data-layout='phone'] .registry .rowLink { gap: 6px; }
+.page[data-layout='phone'] .registry .rowTop > strong { margin-left: auto; }
+.page[data-layout='phone'] .headActions { width: 100%; }
+.page[data-layout='phone'] .headActions > .bigButton { flex: 1 1 auto; }
+.page[data-layout='phone'] .registryHead h2,
+.page[data-layout='phone'] .head h2 { font-size: 18px; line-height: 26px; }
+
+/* O'ng ustun ro'yxat ostiga: tor kontent (planshet, yon menyu ochiq) */
+@container content (max-width: 1179.98px) {
+  .board { grid-template-columns: minmax(0, 1fr); }
+  .side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+
+@container content (max-width: 919.98px) {
+  .side { display: flex; align-items: stretch; }
+  .responseCol { min-width: 140px; }
+}
