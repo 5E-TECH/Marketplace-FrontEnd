@@ -19,8 +19,9 @@ import styles from './PlatformSettings.module.css';
 /**
  * «Pul qoidalari», «Lid qoidalari», «Qo‘ng‘iroq vaqti» kartalari (superadmin-sozlama-qoidalar): har biri o'zi
  * tahrirlanadi, saqlanadi (darhol yoki belgilangan vaqtda), rejalashtirilgani bekor qilinadi, tarixi ochiladi.
- * `fromLeads` — qiymatlar lid sozlamalari API sidan: u hali yo'q bo'lsa (404) karta «Faqat ko‘rish» belgisi va izoh
- * bilan tizimdagi qiymatlarni ko'rsatadi, «O‘zgartirish» yo'q; yuklanayotganda — «Yuklanmoqda…», xatoda — «Qayta urinish».
+ * `fromLeads` — qiymatlar lid sozlamalari API sidan (BE-48): u yo'q bo'lsa (404, eski backend) karta «Faqat ko‘rish»
+ * belgisi va izoh bilan tizimdagi qiymatlarni ko'rsatadi, «O‘zgartirish» yo'q; yuklanayotganda — «Yuklanmoqda…», xatoda —
+ * «Qayta urinish».
  */
 export function EditableCard({ id, testId, title, description, specs, data, layout, cross, view, edit, footIdle, nowHint, extraNote, editNote, cardClass, fromLeads = false }: {
   /** Sarlavha va qismlar uchun DOM id (`pul`, `lid`, `vaqt`). */
@@ -165,7 +166,8 @@ export function EditableCard({ id, testId, title, description, specs, data, layo
           description={t('pst.cx.desc', { section: title, name: cancelling.actorName ?? '—', at: cancelling.createdAt ? tashkentDateTime(cancelling.createdAt) : '—' })}
           rows={rowsOf(cancelling.changes)}
           effectiveFrom={cancelling.effectiveFrom}
-          reasonRequired={cancelling.changes.some((change) => change.spec.source !== 'lead')}
+          // BE-27 QA: bekor qilishda ham izoh majburiy — moliya, narx va lid sozlamasida (`CancelLeadRuleSettingDto`).
+          reasonRequired
           cancelling={editor.cancel.isPending}
           error={editor.cancel.error}
           onClose={() => setCancelling(null)}

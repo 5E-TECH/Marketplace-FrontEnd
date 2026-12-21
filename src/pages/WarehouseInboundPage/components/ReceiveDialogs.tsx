@@ -76,13 +76,15 @@ interface FinishProps {
   note: string;
   onNoteChange: (note: string) => void;
   onCellChange: (itemId: string, cell: string) => void;
+  /** Bo'sh, yorlig'i chop etilgan yacheykalar (ma'lumotnoma, FE-39) — yangi SKU uchun tavsiya; server bermasa bo'sh. */
+  cellOptions?: readonly string[];
   saving: boolean;
   onClose: () => void;
   onConfirm: () => void;
 }
 
 /** «Qabulni yakunlash» (ombor-qabul holatlar 4): farq bilan, kam bilan (avval «Qayta sanash»), farqsiz. Yacheyka — majburiy. */
-export function FinishDialog({ open, shipment, counts, items, available, sellable, note, onNoteChange, onCellChange, saving, onClose, onConfirm }: FinishProps) {
+export function FinishDialog({ open, shipment, counts, items, available, sellable, note, onNoteChange, onCellChange, cellOptions = [], saving, onClose, onConfirm }: FinishProps) {
   const { t } = useTranslation();
   const id = useId();
   const [touched, setTouched] = useState(false);
@@ -163,6 +165,7 @@ export function FinishDialog({ open, shipment, counts, items, available, sellabl
                     aria-invalid={(touched && invalid) || undefined}
                     placeholder={t('inb.finish.cellPlaceholder')}
                     maxLength={32}
+                    list={cellOptions.length ? `${id}-cells` : undefined}
                     value={view.cell}
                     onChange={(event) => onCellChange(view.item.id, event.target.value.toUpperCase())}
                   />
@@ -171,6 +174,7 @@ export function FinishDialog({ open, shipment, counts, items, available, sellabl
             </div>
           );
         })}
+        {cellOptions.length ? <datalist id={`${id}-cells`} data-testid="finish-cell-options">{cellOptions.map((code) => <option key={code} value={code} />)}</datalist> : null}
         {touched && cellsInvalid ? <p className={styles.findOther} role="alert">{t('inb.finish.cellRequired')}</p> : null}
         {!exact && available !== null ? <div><dt>{t('inb.finish.available')}</dt><dd>{t('inb.finish.availableValue', { from: available, to: available + sellable })}</dd></div> : null}
         {counts.defect ? <div><dt>{t('inb.recv.defect')}</dt><dd>{t('inb.finish.defectValue', { count: counts.defect })}</dd></div> : null}

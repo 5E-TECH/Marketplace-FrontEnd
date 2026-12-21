@@ -5,7 +5,7 @@ import { useWholesalerOrderQuery } from '../../../features/wholesalerCabinet/api
 import { PAYMENT_SECTIONS } from '../../../features/wholesalerCabinet/lib/cabinetPaths';
 import { errorCodeOf, httpStatus } from '../../../features/wholesalerCabinet/lib/httpStatus';
 import { signedMoney } from '../../../features/wholesalerCabinet/lib/moneyView';
-import { badgeStatus, historySteps, type HistoryStepView } from '../../../features/wholesalerCabinet/lib/ordersView';
+import { detailMoneyState, historySteps, moneyCell, type HistoryStepView } from '../../../features/wholesalerCabinet/lib/ordersView';
 import { dayLabel, nextSettlementDay } from '../../../features/wholesalerCabinet/lib/panelStats';
 import type { WholesalerOrderDetail, WholesalerOrderRow } from '../../../features/wholesalerCabinet/model/orderTypes';
 import { MoneyStateBadge } from '../../../features/wholesalerCabinet/ui/settlement/MoneyStateBadge';
@@ -14,7 +14,7 @@ import { tashkentClock, tashkentDateTime, tashkentDay } from '../../../shared/li
 import { LoadError } from '../../../shared/ui/LoadError/LoadError';
 import { formatMoney } from '../../../shared/ui/MoneyText/formatMoney';
 import { StatusBadge } from '../../../shared/ui/StatusBadge/StatusBadge';
-import { ORDER_NOT_FOUND, orderSubtitle } from '../model/orderText';
+import { ORDER_NOT_FOUND, orderHead, orderSubtitle } from '../model/orderText';
 import styles from './OrderDetails.module.css';
 
 /** «13.01, 12:41» — zanjirdagi vaqt (dizayn: kun va soat, yilsiz). */
@@ -44,16 +44,16 @@ function Chain({ steps }: { steps: HistoryStepView[] }) {
   );
 }
 
-/** Izoh: pul holati bo'yicha (dizayn 2.1 — ushlab turilgan, 2.2 — teskari yozildi). */
+/** Izoh: pul holati bo'yicha (dizayn 2.1 — ushlab turilgan, 2.2 — teskari yozildi); holat — yozuvlardan. */
 function infoText(detail: WholesalerOrderDetail, t: ReturnType<typeof useTranslation>['t']): string {
   const next = dayLabel(detail.nextSettlementDate ?? nextSettlementDay());
   const window = detail.returnWindowDays ? ` ${t('wo.info.window', { days: detail.returnWindowDays })}` : '';
   const line = detail.lines[0];
-  switch (detail.money.state) {
+  switch (detailMoneyState(detail)) {
     case 'HELD':
-      return detail.status === 'RETURN_REQUESTED' ? t('wo.info.REQUESTED') : t('wo.info.HELD', { date: next });
+      return detail.orderStatus === 'RETURN_REQUESTED' ? t('wo.info.REQUESTED') : t('wo.info.HELD', { date: next });
     case 'PAYABLE':
-      return detail.status === 'RETURN_REQUESTED' ? t('wo.info.REQUESTED') : t('wo.info.PAYABLE', { date: next });
+      return detail.orderStatus === 'RETURN_REQUESTED' ? t('wo.info.REQUESTED') : t('wo.info.PAYABLE', { date: next });
     case 'PAID':
       return t('wo.info.PAID');
     case 'REVERSED':
@@ -84,12 +84,19 @@ export function OrderDetailsBody({ row, query }: BodyProps) {
       return <div className={styles.body}><div className={styles.banner} role="status" data-testid="order-detail-not-found"><Info aria-hidden /><div><p>{t('wo.dialog.notFound')}</p><p>{t('wo.dialog.notFoundText')}</p></div></div></div>;
     }
     if (status === 404) {
+      // Ro'yxat qatoridagi «Sizga» (BE-61 `amount` va yorliq) — server tafsilotsiz ham.
+      const cell = row ? moneyCell(row) : null;
       return (
         <div className={styles.body}>
           <div className={styles.banner} role="status" data-testid="order-detail-unsupported">
             <Info aria-hidden />
             <div><p>{t('wo.dialog.unsupported')}</p><p>{t(row ? 'wo.dialog.unsupportedText' : 'wo.dialog.unsupportedPage')}</p></div>
           </div>
+          {cell ? (
+            <p className={styles.muted} data-testid="order-row-money">
+              {t('wo.col.money')}: {cell.amount === null ? t('wo.dash') : t('wo.sum', { amount: signedMoney(cell.amount) })} · {t(`wo.money.${cell.note}`)}
+            </p>
+          ) : null}
         </div>
       );
     }
@@ -129,8 +136,8 @@ export function OrderDetailsBody({ row, query }: BodyProps) {
 /** O'ng panel 560 (desktop va planshet): qator bosilganda. */
 export function OrderDrawer({ row, onClose }: { row: WholesalerOrderRow | null; onClose: () => void }) {
   const { t } = useTranslation();
-  const query = useWholesalerOrderQuery(row?.id ?? null);
-  const shown = query.data ?? row;
+  const query = useWholesalerOrderQuery(row?.orderId ?? null);
+  const shown = orderHead(query.data, row);
   return (
     <Drawer
       open={row !== null}
@@ -148,7 +155,7 @@ export function OrderDrawer({ row, onClose }: { row: WholesalerOrderRow | null; 
             <div className={styles.headText}>
               <h3 id="wo-order-title">{t('wo.dialog.title', { number: shown.number })}</h3>
               <p>{orderSubtitle(shown, t)}</p>
-              <StatusBadge family="order" code={badgeStatus(shown)} />
+              <StatusBadge family="order" code={shown.status} />
             </div>
             <button type="button" className={styles.close} aria-label={t('wo.dialog.close')} title={t('wo.dialog.close')} onClick={onClose}><X aria-hidden /></button>
           </div>

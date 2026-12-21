@@ -31,9 +31,13 @@ describe('optovik buyurtmalari mocki (FE-41)', () => {
     }
   });
 
-  it('ochiq qaytishlar mahsulot «Qaytganlar» javobi bilan bir xil; raqamlar takrorlanmaydi', () => {
+  it('ochiq qaytishlar mahsulot «Qaytganlar» javobi bilan bir xil; qator (buyurtma × mahsulot) takrorlanmaydi', () => {
     const orders = mockWholesalerOrders();
-    expect(new Set(orders.map((order) => order.number)).size).toBe(orders.length);
+    expect(new Set(orders.map((order) => `${order.number}:${order.productId}`)).size).toBe(orders.length);
+    // Ko'p mahsulotli buyurtma — bitta ID, ikki qator (BE-61 qatori).
+    expect(orders.filter((order) => order.number === 'L-0950').map((order) => [order.id, order.productId, order.quantity])).toEqual([['950', '501', 1], ['950', '504', 2]]);
+    // Bir raqam — bir ID: buyurtma raqami va ID bir-biriga mos.
+    for (const order of orders) expect(order.number.slice(2).replace(/^0+/, '')).toBe(order.id);
     for (const productId of ['501', '503', '504']) {
       const open = mockProductReturns(productId).items.filter((item) => item.state === 'SORTING' || item.state === 'AT_COURIER');
       for (const item of open) {

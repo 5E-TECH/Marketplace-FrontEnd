@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ElchiTariffRow, SettingsAuditRecord } from '../model/platformSettingsTypes';
 import { checkVisible, splitTariffs, tariffFor, tariffHistory } from './deliveryRules';
 import { CALL_SPECS, callWindowErrors, inputOf, MONEY_SPECS, parseSettingInput, plainValue, PRICE_SPECS, specOf, valueText } from './settingsCatalog';
+import { historyFromAudit } from './settingsHistory';
 
 const spec = (key: string) => {
   const found = specOf(key);
@@ -36,12 +37,24 @@ describe('sozlamalar katalogi: kiritish va ko‘rinish', () => {
 
   it('lid qoidalari va vaqt: daqiqa chegarasi, «09:00» ko‘rinishi', () => {
     expect(parseSettingInput(spec('booking_minutes'), '15')).toEqual({ value: 15, error: null });
-    expect(parseSettingInput(spec('booking_minutes'), '121')).toEqual({ value: null, error: 'range' });
+    // Backend b0e9ab7 chegarasi: bron 1–60 daqiqa.
+    expect(parseSettingInput(spec('booking_minutes'), '60')).toEqual({ value: 60, error: null });
+    expect(parseSettingInput(spec('booking_minutes'), '61')).toEqual({ value: null, error: 'range' });
     expect(parseSettingInput(spec('call_window_end'), '21:00')).toEqual({ value: 1_260, error: null });
     expect(parseSettingInput(spec('call_window_end'), '9:00')).toEqual({ value: null, error: 'clock' });
     expect(valueText(spec('booking_minutes'), 10, t as never)).toBe('10 daq');
     expect(valueText(spec('retry_next_day_at'), 600, t as never)).toBe('10:00');
     expect(valueText(spec('deliveryMode'), 2, t as never)).toBe('Qisman');
+  });
+
+  it('b0e9ab7: 9-qoida kaliti — o‘chirib-yoqish (0/1), ko‘rinishi «yoqiq»/«o‘chiq»', () => {
+    const flag = spec('finished_order_new_lead');
+    expect(flag).toMatchObject({ source: 'lead', unit: 'flag', min: 0, max: 1, codeDefault: 1 });
+    expect(parseSettingInput(flag, '0')).toEqual({ value: 0, error: null });
+    expect(parseSettingInput(flag, '2')).toEqual({ value: null, error: 'range' });
+    expect(plainValue(flag, 0)).toBe('0');
+    expect(valueText(flag, 1, (key: string) => key)).toBe('pst.flag.on');
+    expect(valueText(flag, 0, (key: string) => key)).toBe('pst.flag.off');
   });
 
   it('QA 12-16: qo‘ng‘iroq vaqti — faqat qo‘ng‘iroqlar oralig‘i; qo‘shimcha taklif oynasi sozlanmaydi (ega qarori)', () => {
@@ -63,6 +76,36 @@ describe('sozlamalar katalogi: kiritish va ko‘rinish', () => {
   it('ADM-2 guruhlari: narx kalkulyatori 6 ta, pul qoidalari 5 ta qiymat', () => {
     expect(PRICE_SPECS.map((item) => item.key)).toEqual(['kSale70', 'kSale100', 'targetMargin', 'affiliateCoef', 'taxRate', 'paymentRate']);
     expect(MONEY_SPECS.map((item) => item.key)).toEqual(['refusal_fee', 'markupCapPercent', 'markup_affiliate_share', 'withdrawal_min', 'withdrawal_dual_approval_above']);
+  });
+});
+
+describe('sozlama tarixi auditdan', () => {
+  const booking = [spec('booking_minutes')];
+  const at = '2027-01-14T19:00:00.000Z';
+  const update: SettingsAuditRecord = {
+    id: 'l1', createdAt: '2027-01-14T09:37:00.000Z', actorId: 'U-0008', actorName: 'Akmal Sobirov', action: 'lead.setting.update', entityType: 'LeadSetting',
+    entityId: 'booking_minutes', meta: { before: 10, after: 15, effectiveFrom: at, comment: 'Operatorlar so‘rovi' },
+  };
+
+  it('b0e9ab7: lid qiymatini bekor qilish — `meta.before` bekor qilingan qiymat, `meta.effectiveFrom`; rejalashtirilgani «bekor qilingan»', () => {
+    const cancel: SettingsAuditRecord = {
+      id: 'l2', createdAt: '2027-01-14T09:40:00.000Z', actorId: 'U-0008', actorName: 'Akmal Sobirov', action: 'lead.setting.cancel', entityType: 'LeadSetting',
+      entityId: 'booking_minutes', meta: { before: 15, after: 10, effectiveFrom: at, comment: 'Xato kiritildi' },
+    };
+    const [cancelled, revoked] = historyFromAudit([cancel, update], booking, NOW);
+    expect(cancelled).toMatchObject({ cancellation: true, effectiveFrom: at, comment: 'Xato kiritildi' });
+    expect(cancelled.changes[0]).toMatchObject({ before: 15, after: null });
+    expect(revoked).toMatchObject({ revoked: true, scheduled: false, comment: 'Operatorlar so‘rovi' });
+  });
+
+  it('moliya sozlamasini bekor qilish — `meta.cancelled` (BE-27)', () => {
+    const cancel: SettingsAuditRecord = {
+      id: 'f2', createdAt: '2027-01-14T09:40:00.000Z', actorId: 'U-0008', actorName: 'Akmal Sobirov', action: 'finance.setting.cancel', entityType: 'FinanceSetting',
+      entityId: 'refusal_fee', meta: { cancelled: { value: 25_000, effectiveFrom: at, changedBy: 'user:U-0008' }, comment: 'Xato' },
+    };
+    const [entry] = historyFromAudit([cancel], [spec('refusal_fee')], NOW);
+    expect(entry).toMatchObject({ cancellation: true, effectiveFrom: at });
+    expect(entry.changes[0]).toMatchObject({ before: 25_000, after: null });
   });
 });
 

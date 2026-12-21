@@ -187,15 +187,18 @@ function MoneyCard({ layout, data }: { layout: SettingsLayout; data: PlatformSet
 
 // ── Lid qoidalari ──
 
-/** TZ 5 jadvali: qoida raqami, nomi va gapi — `{kalit:birlik}` o'rniga son (ko'rishda qalin, tahrirda maydon). */
-const LEAD_ROWS: { no: number; name: TranslationKey; text: TranslationKey }[] = [
+/**
+ * TZ 5 jadvali: qoida raqami, nomi va gapi — `{kalit:birlik}` o'rniga son (ko'rishda qalin, tahrirda maydon).
+ * `extra` — shu qoidaning ikkinchi gapi: 9-qoidada yakunlangan buyurtmadan keyingi ariza (BE-50, o'chirib-yoqish).
+ */
+const LEAD_ROWS: { no: number; name: TranslationKey; text: TranslationKey; extra?: TranslationKey }[] = [
   { no: 1, name: 'pst.lr.r1', text: 'pst.lr.r1Text' },
   { no: 2, name: 'pst.lr.r2', text: 'pst.lr.r2Text' },
   { no: 4, name: 'pst.lr.r4', text: 'pst.lr.r4Text' },
   { no: 5, name: 'pst.lr.r5', text: 'pst.lr.r5Text' },
   { no: 6, name: 'pst.lr.r6', text: 'pst.lr.r6Text' },
   { no: 8, name: 'pst.lr.r8', text: 'pst.lr.r8Text' },
-  { no: 9, name: 'pst.lr.r9', text: 'pst.lr.r9Text' },
+  { no: 9, name: 'pst.lr.r9', text: 'pst.lr.r9Text', extra: 'pst.lr.r9Finished' },
   { no: 10, name: 'pst.lr.r10', text: 'pst.lr.r10Text' },
   { no: 13, name: 'pst.lr.r13', text: 'pst.lr.r13Text' },
 ];
@@ -236,6 +239,20 @@ function LeadCard({ layout, data }: { layout: SettingsLayout; data: PlatformSett
   const sentence = (template: TranslationKey, value: (part: Extract<Part, { key: string }>) => ReactNode) => partsOf(t(template)).map((part, index) => (
     <Fragment key={index}>{'text' in part ? part.text : value(part)}</Fragment>
   ));
+  const keysOf = (template: TranslationKey) => partsOf(t(template)).flatMap((part) => ('key' in part ? [part.key] : []));
+  /** 9-qoida tarmog'i (BE-50): 1 — yangi lid ochiladi, 0 — avvalgisiga qo'shiladi. */
+  const flagText = (value: number | null) => (value === null ? '—' : t(value === 1 ? 'pst.lr.finishedOn' : 'pst.lr.finishedOff'));
+  /**
+   * Lid API si bor, lekin kalit backendda hali sozlama emas (9-qoida muddati, 10, 13-qoidalar — EQ-04 javobini
+   * kutadi): qiymat tizimda belgilangan, paneldan o'zgarmaydi — gap ostida shuni ochiq aytadi.
+   */
+  const codeNote = (template: TranslationKey) => {
+    if (data.leadsState !== 'api') return null;
+    const fixed = keysOf(template).map(spec).filter((item) => !data.fromApi(item));
+    if (fixed.length === 0) return null;
+    const known = fixed.every((item) => data.valueOf(item) !== null);
+    return <span className={styles.ruleCode} data-testid="lead-rule-code-note">{t(known ? 'pst.lr.codeOnly' : 'pst.lr.notSet')}</span>;
+  };
 
   // Desktop/planshet — jadval; telefon — ro'yxat (dizayn .mobil). Gap tahrirda maydonlar bilan.
   const table = (cell: (row: (typeof LEAD_ROWS)[number]) => ReactNode, editing: boolean) => (phone ? (
@@ -270,17 +287,25 @@ function LeadCard({ layout, data }: { layout: SettingsLayout; data: PlatformSett
     </div>
   ));
 
+  const viewValue = ({ key, unit, bold }: Extract<Part, { key: string }>) => {
+    const item = spec(key);
+    const value = data.valueOf(item);
+    if (item.unit === 'flag') return <strong className={styles.ruleValue} data-testid={`lead-flag-${key}`}>{flagText(value)}</strong>;
+    const number = value === null ? '—' : plainValue(item, value);
+    if (!unit) return <strong className={styles.ruleValue}>{number}</strong>;
+    return bold
+      ? <strong className={styles.ruleValue}>{number} {unit}</strong>
+      : <><strong className={styles.ruleValue}>{number}</strong>{unitTail(unit)}</>;
+  };
   const view = (
     <>
-      {table((row) => sentence(row.text, ({ key, unit, bold }) => {
-        const item = spec(key);
-        const value = data.valueOf(item);
-        const number = value === null ? '—' : plainValue(item, value);
-        if (!unit) return <strong className={styles.ruleValue}>{number}</strong>;
-        return bold
-          ? <strong className={styles.ruleValue}>{number} {unit}</strong>
-          : <><strong className={styles.ruleValue}>{number}</strong>{unitTail(unit)}</>;
-      }), false)}
+      {table((row) => (
+        <>
+          {sentence(row.text, viewValue)}
+          {codeNote(row.text)}
+          {row.extra ? <span className={styles.ruleExtra}>{sentence(row.extra, viewValue)}{codeNote(row.extra)}</span> : null}
+        </>
+      ), false)}
       <div className={base.locked}>
         <p className={base.lockedTitle}>{t('pst.lr.fixedTitle')}</p>
         <p className={styles.lockedSub}>{t('pst.lr.fixedSub')}</p>
@@ -302,38 +327,55 @@ function LeadCard({ layout, data }: { layout: SettingsLayout; data: PlatformSett
   );
 
   const edit = (editor: SettingsEditor) => table((row) => {
-    const keys = partsOf(t(row.text)).flatMap((part) => ('key' in part ? [part.key] : []));
+    const keys = [...keysOf(row.text), ...(row.extra ? keysOf(row.extra) : [])];
     const errors = keys.flatMap((key) => {
       const error = editor.check?.errors[key];
       return error ? [`${t(spec(key).label)}: ${t(error.key, error.values)}`] : [];
     });
+    const editValue = ({ key, unit }: Extract<Part, { key: string }>) => {
+      const item = spec(key);
+      if (item.unit === 'flag') {
+        if (!editor.editableSpecs.includes(item)) return <strong className={styles.ruleValue}>{flagText(data.valueOf(item))}</strong>;
+        // O'chirib-yoqish: ikki holat gap ichida (segment, sozlamalar oynasidagi «Darhol | Belgilangan vaqtda» kabi).
+        const draft = editor.draft?.[key] ?? '';
+        return (
+          <span role="radiogroup" aria-label={t(item.label)} className={`${base.segment} ${styles.inlineSegment}`} data-testid={`pst-field-${key}`}>
+            {[1, 0].map((option) => (
+              <button key={option} type="button" role="radio" aria-checked={draft === String(option)} className={base.segmentItem} onClick={() => editor.setValue(key, String(option))}>
+                {flagText(option)}
+              </button>
+            ))}
+          </span>
+        );
+      }
+      if (!editor.editableSpecs.includes(item)) {
+        return <strong className={styles.ruleValue}>{plainValue(item, data.valueOf(item))}{unit ? unitTail(unit) : ''}</strong>;
+      }
+      // Kenglik dizayndagidek: soat — 72, ikki xonali son — 56, bir xonali — 48 (telefonda +8).
+      const width = (item.unit === 'clock' ? 72 : (item.codeDefault ?? 0) >= 10 ? 56 : 48) + (phone ? 8 : 0);
+      return (
+        <span className={styles.inlineField}>
+          <input
+            className={styles.inlineInput}
+            style={{ width }}
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            aria-label={t(item.label)}
+            data-testid={`pst-field-${key}`}
+            value={editor.draft?.[key] ?? ''}
+            onChange={(event) => editor.setValue(key, event.target.value)}
+            aria-invalid={editor.check?.errors[key] ? true : undefined}
+          />
+          {unit ? <span className={styles.inlineUnit}>{unit}</span> : null}
+        </span>
+      );
+    };
     return (
       <>
-        {sentence(row.text, ({ key, unit }) => {
-          const item = spec(key);
-          if (!editor.editableSpecs.includes(item)) {
-            return <strong className={styles.ruleValue}>{plainValue(item, data.valueOf(item))}{unit ? unitTail(unit) : ''}</strong>;
-          }
-          // Kenglik dizayndagidek: soat — 72, ikki xonali son — 56, bir xonali — 48 (telefonda +8).
-          const width = (item.unit === 'clock' ? 72 : (item.codeDefault ?? 0) >= 10 ? 56 : 48) + (phone ? 8 : 0);
-          return (
-            <span className={styles.inlineField}>
-              <input
-                className={styles.inlineInput}
-                style={{ width }}
-                type="text"
-                inputMode="numeric"
-                autoComplete="off"
-                aria-label={t(item.label)}
-                data-testid={`pst-field-${key}`}
-                value={editor.draft?.[key] ?? ''}
-                onChange={(event) => editor.setValue(key, event.target.value)}
-                aria-invalid={editor.check?.errors[key] ? true : undefined}
-              />
-              {unit ? <span className={styles.inlineUnit}>{unit}</span> : null}
-            </span>
-          );
-        })}
+        {sentence(row.text, editValue)}
+        {codeNote(row.text)}
+        {row.extra ? <span className={styles.ruleExtra}>{sentence(row.extra, editValue)}{codeNote(row.extra)}</span> : null}
         {errors.length > 0 ? <p className={base.error}><CircleX aria-hidden /><span>{errors.join(' · ')}</span></p> : null}
       </>
     );
