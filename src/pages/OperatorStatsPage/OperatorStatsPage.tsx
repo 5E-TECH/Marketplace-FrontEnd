@@ -7,7 +7,7 @@ import { usePeriod } from '../../features/adminMetrics/lib/usePeriod';
 import { PeriodPicker } from '../../features/adminMetrics/ui/PeriodPicker';
 import { ATTEMPTS_LIMIT } from '../../features/operator/api/operatorStatsApi';
 import { useOperatorStatsAttemptsQuery, useOperatorStatsDaysQuery, useOperatorStatsViewQuery } from '../../features/operator/api/operatorStatsQueries';
-import { consistentBase, outcomeBreakdown, percentText, type OutcomeBreakdown } from '../../features/operator/lib/operatorStatsView';
+import { consistentBase, hasStatsActivity, outcomeBreakdown, percentText, salesBonusCounted, type OutcomeBreakdown } from '../../features/operator/lib/operatorStatsView';
 import type { OperatorStatsView } from '../../features/operator/model/operatorStatsTypes';
 import { OperatorPhoneStub } from '../../features/operator/ui/OperatorPhoneStub';
 import type { TranslationKey } from '../../shared/i18n/translations';
@@ -50,7 +50,9 @@ function DesktopView() {
   const breakdown = attempts.data ? outcomeBreakdown(attempts.data.items) : null;
   const complete = Boolean(attempts.data && attempts.data.total <= attempts.data.items.length);
   const stats = todayStats.data;
-  const fresh = Boolean(stats) && stats?.attempts === 0 && periodStats.data?.attempts === 0;
+  // Yangi operator: bugun ham, davrda ham urinish va bonus harakati yo'q.
+  const periodData = periodStats.data;
+  const fresh = Boolean(stats && periodData && !hasStatsActivity(stats) && !hasStatsActivity(periodData));
 
   const picker = (
     <PeriodPicker period={period} today={today} onChange={setPeriod} icon={headerSlot ? undefined : Calendar} />
@@ -252,8 +254,8 @@ function PhoneView() {
     [t('ost.kpi.confirmed'), data ? data.confirmed : '—'],
     [t('ost.kpi.approveRate'), rate ? (valid === null ? rate : <>{rate} <span className={styles.phoneMuted}>({data?.confirmed ?? 0} / {valid})</span></>) : '—'],
     [t('ost.phone.firstCall'), data?.firstCallMedianMinutes == null ? '—' : `${String(data.firstCallMedianMinutes)} ${t('ost.unit.min')}`],
-    // Sotuv bonusi hisoblanmaguncha «— so‘m» (operator-statistikam.mobil).
-    [t('ost.kpi.bonus'), typeof data?.salesBonus === 'number' ? `${formatMoney(data.salesBonus)} ${t('ost.unit.sum')}` : `— ${t('ost.unit.sum')}`],
+    // Sotuv bonusi (BE-51): davrda hisoblanmagan bo'lsa «— so‘m» (operator-statistikam.mobil).
+    [t('ost.kpi.bonus'), data && salesBonusCounted(data) ? `${formatMoney(data.salesBonus)} ${t('ost.unit.sum')}` : `— ${t('ost.unit.sum')}`],
   ];
   return (
     <OperatorPhoneStub note={t('ost.phone.note')} testId="operator-stats-phone">

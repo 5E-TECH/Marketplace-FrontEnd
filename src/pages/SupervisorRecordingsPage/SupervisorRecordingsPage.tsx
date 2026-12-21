@@ -71,8 +71,9 @@ export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
   const live = useQueueOperatorsQuery(!admin);
   const roster = useOperatorNamesQuery(admin, true);
   const statsPeriod = params.period === 'week' ? 'week' : 'today';
-  const stats = useOperatorsStatsQuery(statsPeriod);
-  const todayStats = useOperatorsStatsQuery('today', Boolean(params.operatorId));
+  const statsScope = admin ? 'admin' : 'supervisor';
+  const stats = useOperatorsStatsQuery(statsPeriod, statsScope);
+  const todayStats = useOperatorsStatsQuery('today', statsScope, Boolean(params.operatorId));
 
   const onChange = useCallback((patch: Partial<RecordingsParams>) => {
     setSearch(recordingsSearch({ ...parseRecordingsParams(new URLSearchParams(window.location.search)), ...patch }), { replace: true });
