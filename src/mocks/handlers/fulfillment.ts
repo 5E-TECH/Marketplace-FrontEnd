@@ -26,6 +26,8 @@ const orderNumber = (orderId: string) => `L-${orderId}`;
 const findTask = (id: unknown) => data().tasks.find((item) => item.taskId === String(id));
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const codeOf = (line: { barcode: string; sku: string }) => line.barcode || line.sku;
+/** BE-25: varaqdagi yacheyka — qoldiqdagi joriy yacheyka (FE-39 da ko'chirilsa, varaqda yangisi). */
+const stockCellOf = (sku: string) => db.inbound.skus.find((item) => `SKU-${item.productId}` === sku)?.cell ?? null;
 
 function taskView(task: MockTask, day: string) {
   const quantity = task.lines.reduce((sum, line) => sum + line.quantity, 0);
@@ -34,7 +36,7 @@ function taskView(task: MockTask, day: string) {
   return {
     taskId: task.taskId, orderId: task.orderId, orderNumber: orderNumber(task.orderId), status: task.status, pickDate: task.pickDate,
     overdue: task.pickDate < day, productName: first.name, sku: first.sku, barcode: first.barcode, quantity, pickedQty,
-    lines: task.lines.map((line) => ({ productName: line.name, sku: line.sku, barcode: line.barcode, quantity: line.quantity, pickedQty: line.pickedQty, cell: line.cell, weightKg: line.weightKg })),
+    lines: task.lines.map((line) => ({ productName: line.name, sku: line.sku, barcode: line.barcode, quantity: line.quantity, pickedQty: line.pickedQty, cell: stockCellOf(line.sku) ?? line.cell, weightKg: line.weightKg })),
     parcel: {
       elchiState: task.elchiState, shipmentId: task.shipmentId, labelReady: Boolean(task.shipmentId && task.qrCodeToken),
       error: task.elchiState === 'FAILED' ? 'DISTRICT_NOT_FOUND: Tuman topilmadi' : null, qrCodeToken: task.qrCodeToken,
