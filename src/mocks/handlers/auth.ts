@@ -10,7 +10,7 @@ import {
   TWO_FACTOR_ROLES,
   type MockTwoFactorAccount,
 } from '../fixtures/twoFactor';
-import { allMockAccounts, digitsOf, findMockUser, findMockUserById, MOCK_WRONG_PASSWORD, mockTokenFor, recordMockLogin, userFromMockToken, type MockAccount } from '../fixtures/users';
+import { allMockAccounts, digitsOf, findMockUser, findMockUserById, MOCK_WRONG_PASSWORD, mockTokenFor, moveMockAccountPhone, recordMockLogin, userFromMockToken, type MockAccount } from '../fixtures/users';
 import { verifyTotp } from '../totp';
 import { API, bearerToken, fail, ok } from '../utils';
 
@@ -68,6 +68,19 @@ function supervisorNameOf(account: MockAccount): string | null {
   const teamId = account.staff?.teamId;
   const team = teamId ? db.teams.find((item) => item.id === teamId) : null;
   return team ? findMockUserById(team.supervisorId)?.name ?? null : null;
+}
+
+/** Backend `CurrentUserDto`: hisob maydonlari, (BE-90) til va `totpEnabledAt` (karta ma'lumoti va sessiya avlodi — mock ichki holati). */
+function currentUserView(user: MockAccount) {
+  const { id, role, name, phone, email, avatarUrl, isActive, isDeleted, isBlocked, authVersion, staff, language } = user;
+  const supervisorName = role === 'OPERATOR_LEAD' ? supervisorNameOf(user) : null;
+  return {
+    id, role, name, phone, email, avatarUrl, isActive, isDeleted, isBlocked, authVersion, language,
+    firstName: staff?.firstName ?? null, lastName: staff?.lastName ?? null, totpEnabledAt: db.twoFactor.accounts[digitsOf(phone)]?.enabledAt ?? null,
+    // Taklif (fe-15 §15): oxirgi rol o'zgarishi va operator jamoasi — «Rolingiz o‘zgardi» sahifasi.
+    roleChange: user.lastRoleChange ?? null,
+    team: supervisorName ? { id: staff?.teamId, supervisorName } : null,
+  };
 }
 
 /**
@@ -236,16 +249,41 @@ export const authHandlers = [
   http.get(`${API}/auth/me`, ({ request, cookies }) => {
     const user = currentMockUser(request, cookies);
     if (!user) return fail(401, 'UNAUTHENTICATED', 'Token bekor qilingan, qayta tizimga kiring');
-    // Backend `CurrentUserDto`: hisob maydonlari va `totpEnabledAt` (karta ma'lumoti va sessiya avlodi — mock ichki holati).
-    const { id, role, name, phone, email, avatarUrl, isActive, isDeleted, isBlocked, authVersion, staff } = user;
-    const supervisorName = role === 'OPERATOR_LEAD' ? supervisorNameOf(user) : null;
-    return ok({
-      id, role, name, phone, email, avatarUrl, isActive, isDeleted, isBlocked, authVersion,
-      firstName: staff?.firstName ?? null, lastName: staff?.lastName ?? null, totpEnabledAt: db.twoFactor.accounts[digitsOf(phone)]?.enabledAt ?? null,
-      // Taklif (fe-15 §15): oxirgi rol o'zgarishi va operator jamoasi — «Rolingiz o‘zgardi» sahifasi.
-      roleChange: user.lastRoleChange ?? null,
-      team: supervisorName ? { id: staff?.teamId, supervisorName } : null,
-    });
+    return ok(currentUserView(user));
+  }),
+
+  // Backend `PATCH /auth/profile` (`UpdateProfileDto` + `forbidNonWhitelisted`): ism, telefon, avatar, parol va (BE-90)
+  // til — `uz` | `ru`. Optovik telefonni bu yerda almashtira olmaydi (403). Javob — `CurrentUserDto`.
+  http.patch(`${API}/auth/profile`, async ({ request, cookies }) => {
+    const user = currentMockUser(request, cookies);
+    if (!user) return fail(401, 'UNAUTHENTICATED', 'Token bekor qilingan, qayta tizimga kiring');
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const errors: Array<[string, string]> = Object.keys(body)
+      .filter((key) => !['name', 'phone', 'avatarUrl', 'password', 'language'].includes(key))
+      .map((key) => [key, `property ${key} should not exist`]);
+    if (body.language !== undefined && body.language !== 'uz' && body.language !== 'ru') errors.push(['language', 'language must be one of the following values: uz, ru']);
+    if (body.name !== undefined && (typeof body.name !== 'string' || body.name.length < 1 || body.name.length > 255)) errors.push(['name', 'name must be longer than or equal to 1 characters']);
+    if (body.phone !== undefined && (typeof body.phone !== 'string' || !/^\+998\d{9}$/.test(body.phone))) errors.push(['phone', 'Telefon raqami +998XXXXXXXXX formatida bo‘lishi kerak']);
+    const password = typeof body.password === 'string' && body.password.trim() ? body.password : undefined;
+    if (password !== undefined && password.length < 4) errors.push(['password', 'password must be longer than or equal to 4 characters']);
+    if (errors.length) {
+      return fail(400, 'VALIDATION_ERROR', errors[0][1], undefined, { message: errors.map(([, message]) => message), details: errors.map(([field, error]) => ({ field, error })) });
+    }
+    if (user.role === 'WHOLESALER' && body.phone !== undefined) return fail(403, 'FORBIDDEN', 'Kirish raqami faqat SMS kod bilan almashtiriladi');
+    if (typeof body.phone === 'string' && body.phone !== user.phone) {
+      const taken = findMockUser(body.phone);
+      if (taken && taken.id !== user.id) return fail(409, 'CONFLICT', "Bu telefon raqam allaqachon ro'yxatdan o'tgan");
+      // Mock sessiyasi telefon raqamiga bog'langan: raqam almashgach qayta kirish kerak (backendda sessiya qoladi).
+      moveMockAccountPhone(user, body.phone);
+    }
+    if (typeof body.name === 'string') user.name = body.name.trim();
+    if (body.language === 'uz' || body.language === 'ru') user.language = body.language;
+    // Yangi parol: token versiyasi oshadi va hamma sessiya yopiladi.
+    if (password) {
+      user.authVersion += 1;
+      user.sessionEpoch += 1;
+    }
+    return ok(currentUserView(user));
   }),
 
   // Backend: bloklangan — «Hisob faol emas»; sessiyalar bekor qilingan (rol, 2FA tiklash) — «Sessiya bekor qilingan».

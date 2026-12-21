@@ -627,7 +627,7 @@ export const adminHandlers = [
     const empty: OfferContent = {
       productId, callScript: null, callScriptRu: null, bothScriptsRequired: false, highlights: [], boxContents: [], updatedAt: new Date(0).toISOString(),
     };
-    return ok(db.offerContents[productId] ?? empty);
+    return ok({ ...(db.offerContents[productId] ?? empty), bothScriptsRequired: db.offerScriptsRequired });
   }),
 
   // Backend `updateContent`: bo'sh qatorlar tashlanadi; skript berilmasa — o'zgarmaydi.
@@ -636,6 +636,9 @@ export const adminHandlers = [
     if (denied) return denied;
     const productId = String(params.productId);
     const body = (await request.json().catch(() => ({}))) as Partial<OfferContent>;
+    // `UpdateOfferContentDto` + `forbidNonWhitelisted`: boshqa maydon (masalan `bothScriptsRequired`) — 400.
+    const extra = Object.keys(body).filter((key) => !['callScript', 'callScriptRu', 'highlights', 'boxContents'].includes(key));
+    if (extra.length) return fail(400, 'VALIDATION_ERROR', `property ${extra[0]} should not exist`, undefined, { details: extra.map((field) => ({ field, error: `property ${field} should not exist` })) });
     if (!Array.isArray(body.highlights) || !Array.isArray(body.boxContents)) return fail(400, 'VALIDATION_ERROR', 'highlights va boxContents ro‘yxat bo‘lishi kerak');
     if (body.highlights.length > 10 || body.boxContents.length > 20) return fail(400, 'VALIDATION_ERROR', 'Qatorlar soni chegaradan ko‘p');
     if ([...body.highlights, ...body.boxContents].some((line) => line.length > 200)) return fail(400, 'VALIDATION_ERROR', 'Har qator 200 belgigacha');
@@ -645,13 +648,20 @@ export const adminHandlers = [
     const saved: OfferContent = {
       productId,
       callScript: body.callScript === undefined ? previous?.callScript ?? null : body.callScript?.trim() || null,
-      // BE-90: rus skripti ham xuddi shunday; `OFFER_SCRIPTS_REQUIRED` sukut o'chiq — majburiy emas.
+      // BE-90: rus skripti ham xuddi shunday (berilmasa — o'zgarmaydi, bo'sh yoki null — o'chiriladi).
       callScriptRu: body.callScriptRu === undefined ? previous?.callScriptRu ?? null : body.callScriptRu?.trim() || null,
-      bothScriptsRequired: false,
+      bothScriptsRequired: db.offerScriptsRequired,
       highlights: clean(body.highlights),
       boxContents: clean(body.boxContents),
       updatedAt: new Date().toISOString(),
     };
+    // OPR-10 (`OFFER_SCRIPTS_REQUIRED=on`): faol offerda (CPA yoqilgan, tasdiqlangan, bloklanmagan) skript bo'sh — 400,
+    // hech narsa saqlanmaydi. Xabar — backend `offerScriptsMissingMessage`.
+    const product = findProduct(productId);
+    const missing = [saved.callScript ? null : 'o‘zbek', saved.callScriptRu ? null : 'rus'].filter(Boolean);
+    if (db.offerScriptsRequired && missing.length && product?.cpaEnabled && product.status === 'ACTIVE' && !product.isBlocked) {
+      return fail(400, 'VALIDATION_ERROR', `Faol offerda o‘zbek va rus suhbat skripti majburiy (OPR-10): ${missing.join(' va ')} skripti kiritilmagan`);
+    }
     db.offerContents[productId] = saved;
     audit(productId, 'offer.content', actor, { script: body.callScript !== undefined });
     return ok(saved);

@@ -1,13 +1,13 @@
 import { App } from 'antd';
-import { ArrowDown, ArrowUp, Check, Lock, Pencil, Plus, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Languages, Lock, Pencil, Plus, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useCreativesQuery, useOfferContentQuery, useProductPricingQuery, useSaveOfferContentMutation } from '../../../features/adminProducts/api/adminProductsQueries';
 import type { AdminProduct, OfferContent } from '../../../features/adminProducts/model/adminProductTypes';
 import { LandingPreviewDialog } from '../../../features/adminProducts/ui/LandingPreviewDialog';
 import { SideCard } from '../../../features/adminProducts/ui/SideCard';
 import { scriptSteps } from '../../../features/operator/lib/leadRules';
-import { getApiErrorMessage } from '../../../shared/api/apiError';
-import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { getApiErrorCode, getApiErrorMessage } from '../../../shared/api/apiError';
+import { translate, useTranslation } from '../../../shared/i18n/useTranslation';
 import { tashkentClock } from '../../../shared/lib/tashkentTime';
 import { LoadError } from '../../../shared/ui/LoadError/LoadError';
 import { PageActionBar } from '../../../shared/ui/PageActionBar/PageActionBar';
@@ -15,8 +15,8 @@ import { usePhoneActionBar } from '../../../shared/ui/PageActionBar/usePhoneActi
 import styles from '../AdminProductDetailPage.module.css';
 
 const LINE_MAX = 200;
-/** Qo'lda yozilgan summa: «262 000 so'm», «30000 sum» — narx lid kartasida turadi (admin-skript 8). */
-const AMOUNT = /\d[\d\s]{2,}\s*(so[‘'ʻ’`]?m|sum)\b/i;
+/** Qo'lda yozilgan summa: «262 000 so'm», «30000 sum», «262 000 сум» — narx lid kartasida turadi (admin-skript 8). */
+const AMOUNT = /\d[\d\s]{2,}\s*(so[‘'ʻ’`]?m|sum|сум)(?!\p{L})/iu;
 const clean = (lines: readonly string[]) => lines.map((line) => line.trim()).filter(Boolean);
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((value, index) => value === b[index]);
 
@@ -70,52 +70,105 @@ function SaveBar({ content, dirty, saving, onCancel, onSave, onPreview }: {
   );
 }
 
+/** Skript tillari (BE-90, OPR-10): o'zbekcha — `callScript`, ruscha — `callScriptRu`. */
+const SCRIPT_LANGUAGES = ['uz', 'ru'] as const;
+type ScriptLanguage = (typeof SCRIPT_LANGUAGES)[number];
+
+/** Til bo'yicha skript tekshiruvi: birinchi qatorda shu tildagi ogohlantirish, summalar yo'q. */
+function scriptProblems(lines: readonly string[], language: ScriptLanguage) {
+  const notice = translate(language, 'ascript.notice');
+  const noticeError = lines.length > 0 && !lines[0]?.includes(notice);
+  const amountLines = lines.map((line, index) => (AMOUNT.test(line) ? index : -1)).filter((index) => index >= 0);
+  return { notice, noticeError, amountLines, invalid: noticeError || amountLines.length > 0 };
+}
+
 /**
  * «Skript» (admin-skript; OPR-2): suhbat skripti — bitta matn, har qator lid kartasida raqamlangan qadam
  * (`LeadCardDto.callScript`, TC3). Birinchi qatorda yozib olinishi haqida ogohlantirish; summalar matnga yozilmaydi.
- * Versiyalar, e'lon qilish, o'zgaruvchilar va ruscha skript — kartada yo'q.
+ * FE-65 (BE-90, OPR-10): «Skript tili» — O‘zbekcha | Ruscha; operator profil tilidagisini oladi (ruschasi bo'sh bo'lsa —
+ * o'zbekchasini). Ogohlantirish va namuna — skript tilida. Faqat o'zgargan til yuboriladi (berilmagani o'zgarmaydi).
+ * Versiyalar, e'lon qilish va o'zgaruvchilar — kartada yo'q.
  */
 export function ScriptTab({ product, onDirtyChange }: ContentTabProps) {
   const { t } = useTranslation();
   const { notification } = App.useApp();
   const query = useOfferContentQuery(product.id);
   const save = useSaveOfferContentMutation();
-  const initial = useMemo(() => scriptSteps(query.data?.callScript ?? null), [query.data]);
-  const [edited, setEdited] = useState<string[] | null>(null);
+  const [language, setLanguage] = useState<ScriptLanguage>('uz');
+  const initial = useMemo(() => ({ uz: scriptSteps(query.data?.callScript ?? null), ru: scriptSteps(query.data?.callScriptRu ?? null) }), [query.data]);
+  const [edited, setEdited] = useState<Partial<Record<ScriptLanguage, string[]>>>({});
   const [touched, setTouched] = useState(false);
-  const lines = edited ?? initial;
-  const dirty = edited !== null && !same(clean(edited), initial);
-  const notice = t('ascript.notice');
-  const noticeError = lines.length > 0 && !lines[0]?.includes(notice);
-  const amountLines = lines.map((line, index) => (AMOUNT.test(line) ? index : -1)).filter((index) => index >= 0);
-  const invalid = noticeError || amountLines.length > 0;
+  const linesOf = (lang: ScriptLanguage) => edited[lang] ?? initial[lang];
+  const dirtyOf = (lang: ScriptLanguage) => edited[lang] !== undefined && !same(clean(edited[lang]), initial[lang]);
+  const lines = linesOf(language);
+  const dirty = dirtyOf('uz') || dirtyOf('ru');
+  const { notice, noticeError, amountLines } = scriptProblems(lines, language);
 
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
 
-  const set = (next: string[]) => setEdited(next);
+  const set = (next: string[]) => setEdited((current) => ({ ...current, [language]: next }));
   const submit = () => {
     setTouched(true);
-    if (!dirty || invalid || !query.data) return;
-    const script = clean(lines).join('\n') || null;
-    save.mutate({ productId: product.id, content: { callScript: script, highlights: query.data.highlights, boxContents: query.data.boxContents } }, {
+    if (!dirty || !query.data) return;
+    // Xato boshqa tilda bo'lsa — o'sha til ochiladi.
+    const wrong = SCRIPT_LANGUAGES.find((lang) => dirtyOf(lang) && scriptProblems(linesOf(lang), lang).invalid);
+    if (wrong) {
+      setLanguage(wrong);
+      return;
+    }
+    const text = (lang: ScriptLanguage) => clean(linesOf(lang)).join('\n') || null;
+    const content = {
+      highlights: query.data.highlights,
+      boxContents: query.data.boxContents,
+      ...(dirtyOf('uz') ? { callScript: text('uz') } : {}),
+      ...(dirtyOf('ru') ? { callScriptRu: text('ru') } : {}),
+    };
+    save.mutate({ productId: product.id, content }, {
       onSuccess: () => {
-        setEdited(null);
+        setEdited({});
         setTouched(false);
         notification.success({ title: t('content.savedToast'), placement: 'bottomRight', duration: 3 });
       },
-      onError: (error) => notification.error({ title: t('content.saveFailed'), description: getApiErrorMessage(error), placement: 'bottomRight' }),
+      onError: (error) => {
+        // OPR-10: faol offerda skript bo'sh — backend 400 (matni o'zbekcha, ichki belgili); o'z matnimiz va bo'sh til ochiladi.
+        const empty = SCRIPT_LANGUAGES.find((lang) => clean(linesOf(lang)).length === 0);
+        const scriptsMissing = query.data?.bothScriptsRequired && empty && getApiErrorCode(error) === 'VALIDATION_ERROR';
+        if (scriptsMissing) setLanguage(empty);
+        notification.error({ title: t('content.saveFailed'), description: scriptsMissing ? t('ascript.lang.bothRequired') : getApiErrorMessage(error), placement: 'bottomRight' });
+      },
     });
   };
-  const sample = () => set([1, 2, 3, 4, 5].map((index) => t(`ascript.sample${index}` as 'ascript.sample1', { product: product.name })));
+  const sample = () => set([1, 2, 3, 4, 5].map((index) => translate(language, `ascript.sample${index}` as 'ascript.sample1', { product: product.name })));
 
   if (query.isError) return <LoadError error={query.error} onRetry={() => void query.refetch()} title={t('content.loadError')} />;
 
   return (
     <div className={styles.contentTab}>
-      <SaveBar content={query.data} dirty={dirty} saving={save.isPending} onCancel={() => { setEdited(null); setTouched(false); }} onSave={submit} />
+      <SaveBar content={query.data} dirty={dirty} saving={save.isPending} onCancel={() => { setEdited({}); setTouched(false); }} onSave={submit} />
       <div className={`${styles.columns} ${styles.contentLayout}`}>
         <div className={styles.mainColumn}>
-          <section className={styles.panel} data-testid="script-editor">
+          <div className={styles.scriptLanguage}>
+            <span id="script-language-label"><Languages aria-hidden />{t('ascript.lang.label')}</span>
+            <div className={styles.tabs} role="tablist" aria-labelledby="script-language-label">
+              {SCRIPT_LANGUAGES.map((lang) => (
+                <button
+                  key={lang}
+                  id={`script-tab-${lang}`}
+                  type="button"
+                  role="tab"
+                  className={styles.tab}
+                  aria-selected={language === lang}
+                  aria-controls="script-editor-panel"
+                  onClick={() => setLanguage(lang)}
+                >
+                  {t(lang === 'uz' ? 'ascript.lang.uz' : 'ascript.lang.ru')}
+                  {dirtyOf(lang) ? <span className={styles.tabDot} title={t('content.dirty')} aria-label={t('content.dirty')} /> : null}
+                </button>
+              ))}
+            </div>
+          </div>
+          {query.data?.bothScriptsRequired ? <p className={styles.mutedSmall} data-testid="script-both-required">{t('ascript.lang.bothRequired')}</p> : null}
+          <section className={styles.panel} data-testid="script-editor" id="script-editor-panel" role="tabpanel" aria-labelledby={`script-tab-${language}`}>
             <div className={styles.panelHead}>
               <div>
                 <h2>{t('ascript.title')}</h2>
@@ -125,7 +178,7 @@ export function ScriptTab({ product, onDirtyChange }: ContentTabProps) {
             {lines.length === 0 ? (
               <div className={styles.emptyBox}>
                 <p className={styles.emptyTitle}>{t('ascript.emptyTitle')}</p>
-                <p className={styles.mutedSmall}>{t('ascript.emptyText')}</p>
+                <p className={styles.mutedSmall}>{t(language === 'ru' ? 'ascript.lang.ruEmpty' : 'ascript.emptyText')}</p>
                 <button type="button" className={styles.primaryButton} onClick={sample}>{t('ascript.useSample')}</button>
               </div>
             ) : (
@@ -146,6 +199,7 @@ export function ScriptTab({ product, onDirtyChange }: ContentTabProps) {
                       className={styles.stepText}
                       value={line}
                       rows={2}
+                      lang={language === 'uz' ? 'uz-Latn' : 'ru'}
                       aria-label={t('ascript.stepAria', { index: index + 1 })}
                       aria-invalid={(touched && ((index === 0 && noticeError) || amountLines.includes(index))) || undefined}
                       onChange={(event) => set(lines.map((value, i) => (i === index ? event.target.value : value)))}
@@ -166,8 +220,8 @@ export function ScriptTab({ product, onDirtyChange }: ContentTabProps) {
           <SideCard title={t('ascript.operator')} hint={t('ascript.operatorHint')} testId="script-preview">
             <p className={styles.fieldLabel}>{t('ascript.operatorTitle')}</p>
             {clean(lines).length ? (
-              <ol className={styles.operatorView}>{clean(lines).map((line, index) => <li key={`${index}-${line}`}>{line}</li>)}</ol>
-            ) : <p className={styles.muted}>{t('ascript.operatorEmpty')}</p>}
+              <ol className={styles.operatorView} lang={language === 'uz' ? 'uz-Latn' : 'ru'}>{clean(lines).map((line, index) => <li key={`${index}-${line}`}>{line}</li>)}</ol>
+            ) : <p className={styles.muted}>{t(language === 'ru' && clean(initial.uz).length ? 'ascript.lang.ruFallback' : 'ascript.operatorEmpty')}</p>}
           </SideCard>
           <SideCard title={t('ascript.rules')}>
             <ul className={styles.ruleList}>

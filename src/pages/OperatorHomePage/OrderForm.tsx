@@ -76,7 +76,7 @@ export function OrderForm({ card, draft, original, originalWhere, price, initial
   const district = tree.data?.find((item) => item.satoCode === draft.address.regionSoato)?.districts.find((item) => item.satoCode === draft.address.districtSoato);
   const noDoor = district?.doorDelivery === false;
   const available = product?.available ?? null;
-  const fee = (value: number | null | undefined) => (value == null ? '—' : value === 0 ? t('opo.free') : sum(value));
+  const fee = (value: number | null | undefined) => (value == null ? '—' : value === 0 ? t('opo.free') : sum(value, t));
   const options: Partial<Record<WhereDeliver, number | null>> = price?.deliveryOptions ?? {
     [draft.whereDeliver]: price?.whereDeliver === draft.whereDeliver ? price.deliveryFee : null,
     [OTHER[draft.whereDeliver]]: draft.quantity === 1 ? product?.deliveryFee?.[OTHER[draft.whereDeliver]] ?? null : null,
@@ -198,7 +198,7 @@ export function OrderForm({ card, draft, original, originalWhere, price, initial
         <div className={styles.item}>
           <div className={styles.itemHead}>
             <span className={styles.itemName}>{card.product.name}</span>
-            <span className={styles.itemPrice}>{draft.quantity > 1 ? t('opo.unitTimes', { price: sum(unitPrice), qty: draft.quantity }) : sum(unitPrice)}</span>
+            <span className={styles.itemPrice}>{draft.quantity > 1 ? t('opo.unitTimes', { price: sum(unitPrice, t), qty: draft.quantity }) : sum(unitPrice, t)}</span>
           </div>
           <div className={styles.itemGrid}>
             <div>
@@ -319,7 +319,7 @@ function WeightNote({ price, weightGrams, initial }: { price: LeadPrice | null; 
     return <Box tone={undefined} icon={<Scale aria-hidden />}>{rich(t('opo.weightLight'), { kg, base: baseKg })}</Box>;
   }
   const formulaText = `${formatMoney(formula.base)} + ${formula.extraKg} × ${formatMoney(formula.perExtraKg)}`;
-  const feeNode = <strong>{sum(price.deliveryFee)}</strong>;
+  const feeNode = <strong>{sum(price.deliveryFee, t)}</strong>;
   const from = initial?.deliveryOptions?.[price.whereDeliver] ?? (initial?.whereDeliver === price.whereDeliver ? initial.deliveryFee : null);
   const heavier = initial?.weightGrams == null || weightGrams > initial.weightGrams;
   if (from !== null && from !== price.deliveryFee && heavier) {
