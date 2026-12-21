@@ -127,13 +127,56 @@ function seedSettlements(): MockSettlement[] {
   }];
 }
 
-export const paymentsStore = { rows: seedRows(), settlements: seedSettlements(), nextDisputeId: 1 };
+// ── Moliya: hisob-kitob sozlamalari va aktga kirmagan yozuvlar (FE-51, BE-33) ──
+
+/** `GET/PUT admin/finance/settlements/settings`: qaytarish muddati (EQ-10) va to'lovchi rekvizitlari (EQ-05). */
+export interface MockSettlementSettings {
+  returnWindowDays: number | null;
+  payerName: string | null;
+  payerTin: string | null;
+  payerAccount: string | null;
+  payerMfo: string | null;
+  payerBankName: string | null;
+  paymentPurposeCode: string | null;
+}
+
+/** Elchi puli kelgan, hali aktga kirmagan `WHOLESALER_BASE` yozuvi — `run` qaytarish muddati o'tganlarini aktga oladi. */
+export interface MockDueEntry {
+  wholesalerId: string;
+  orderId: string;
+  productId: string | null;
+  quantity: number | null;
+  amount: number;
+  deliveredAt: string;
+}
+
+const seedSettlementSettings = (): MockSettlementSettings => ({
+  returnWindowDays: 10, payerName: 'Elchi Market MChJ', payerTin: '309876543', payerAccount: '20208000900100000001', payerMfo: '00450',
+  payerBankName: 'Ipoteka bank', paymentPurposeCode: '00668',
+});
+
+export const paymentsStore = {
+  rows: seedRows(),
+  settlements: seedSettlements(),
+  nextDisputeId: 1,
+  settings: seedSettlementSettings(),
+  /** Aktga kirmagan yozuvlar (e2e to'ldiradi). */
+  due: [] as MockDueEntry[],
+  /** Optovikning to'langandan keyin qaytgan tovar qarzi — bank faylida keyingi aktdan ushlanadi. */
+  debts: {} as Record<string, number>,
+};
 
 export function resetMockPayments(): void {
   paymentsStore.rows = seedRows();
   paymentsStore.settlements = seedSettlements();
   paymentsStore.nextDisputeId = 1;
+  paymentsStore.settings = seedSettlementSettings();
+  paymentsStore.due = [];
+  paymentsStore.debts = {};
 }
+
+/** Backend akt raqami: `AS-` + ID 6 xonagacha nol bilan. */
+export const mockSettlementNumber = (id: string) => `AS-${id.padStart(6, '0')}`;
 
 /** e2e va skrinshot: qo'shimcha akt (masalan, qatorli READY, EXPORTED, PAID). Yangisi tepada. */
 export function addMockSettlement(patch: Partial<MockSettlement> & Pick<MockSettlement, 'id' | 'number' | 'periodStart' | 'periodEnd'>): MockSettlement {

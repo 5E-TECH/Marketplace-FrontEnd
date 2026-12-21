@@ -237,6 +237,10 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/finance/withdrawals/:withdrawalId', load: withdrawals, roles: ['FINANCE', 'SUPERADMIN'], label: 'nav.withdrawals', section: '/finance/withdrawals' },
   // Cheklar (FE-44): faqat o'qish — chekni Elchi kuryeri chiqaradi; superadmin ham ko'radi (menyuda faqat moliya).
   { path: '/finance/receipts', load: () => import('../../pages/FinanceReceiptsPage/FinanceReceiptsPage'), roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'nav.receipts', navIcon: <ReceiptText /> },
+  // Optoviklar bilan haftalik hisob-kitob (FE-51, MOL-7): aktlar, bank fayli, «To'landi», e'tirozga javob. Superadmin ham
+  // (backend amallari FINANCE va SUPERADMIN); menyuda faqat moliya.
+  { path: '/finance/wholesaler-settlements', load: () => import('../../pages/FinanceSettlementsPage/FinanceSettlementsPage'), roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'staff.menuItem.wholesalerAccounts', navIcon: <Building2 /> },
+  { path: '/finance/wholesaler-settlements/:settlementId', load: () => import('../../pages/FinanceSettlementPage/FinanceSettlementPage'), roles: ['FINANCE', 'SUPERADMIN'], label: 'staff.menuItem.wholesalerAccounts', section: '/finance/wholesaler-settlements' },
   // Operator bonuslari (FE-44): oylik hisob, CSV va vedomost — moliya va superadmin; operator kirmaydi (403).
   { path: '/finance/operator-bonuses', load: () => import('../../pages/FinanceOperatorBonusesPage/FinanceOperatorBonusesPage'), roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'staff.menuItem.operatorBonuses', navIcon: <Award /> },
 
