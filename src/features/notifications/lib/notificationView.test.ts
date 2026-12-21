@@ -132,6 +132,12 @@ describe('firibgarlik chorasi (xabar-sotuvchi «3 · Choralar»; backend b0e9ab7
     expect(view(notification({ type: 'fraud_measure', title: 'Chora', body: 'Matn', data: { action: 'HOLD_FEE' } }))).toMatchObject({ label: null, heading: 'Chora', text: 'Matn.' });
     expect(view(notification({ type: 'fraud_measure', title: 'Chora', body: 'Matn', data: { action: 'REVOKE_BONUS' } }))).toMatchObject({ label: null, heading: 'Chora', text: 'Matn.' });
   });
+
+  it('mijoz raqami ko‘rinmaydi (3-mezon) — sabab ichidagi telefon niqoblanadi', () => {
+    const phone = publicNotification(fraudMeasureNotification('206', { ...base, action: 'WARN', reason: 'Mijoz +998 90 123 45 67 bir xil' }));
+    expect(view(phone).text).toContain('Mijoz ****4567 bir xil');
+    expect(view(phone).text).not.toMatch(/90 123 45 67/);
+  });
 });
 
 describe('guruhlar va qo‘ng‘iroqcha matni', () => {

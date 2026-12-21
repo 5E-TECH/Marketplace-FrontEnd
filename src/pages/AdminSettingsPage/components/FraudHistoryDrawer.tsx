@@ -50,10 +50,10 @@ export function FraudHistoryDrawer({ open, entries, onClose }: { open: boolean; 
             const labels = entry.changes.map((change) => t(change.spec.label)).join(' · ');
             return (
               <li key={entry.id} className={styles.historyItem}>
-                <span className={styles.avatar} aria-hidden>{initialsOf(entry.changedByName)}</span>
+                <span className={styles.avatar} aria-hidden>{entry.system ? <History size={16} /> : initialsOf(entry.changedByName)}</span>
                 <div className={styles.historyBody}>
                   <div className={styles.historyHead}>
-                    <span className={styles.historyName}>{shortOptionalName(entry.changedByName) ?? '—'}</span>
+                    <span className={styles.historyName}>{entry.system ? t('fs.hist.system') : shortOptionalName(entry.changedByName) ?? '—'}</span>
                     <span className={styles.historyTime}>{tashkentDateTime(entry.createdAt)}</span>
                     {entry.scheduled ? (
                       <span className={styles.historyBadge}><span className={styles.badgeEdit}><CalendarClock aria-hidden />{t('fs.hist.scheduled')}</span></span>

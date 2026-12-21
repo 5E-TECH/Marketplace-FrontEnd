@@ -4,6 +4,7 @@ import { addDays, tashkentClock, tashkentDate, tashkentDateTime, tashkentDay } f
 import { formatMoneyNbsp } from '../../../shared/ui/MoneyText/formatMoney';
 import type { UserRole } from '../../auth/model/authTypes';
 import type { AppNotification } from '../model/notificationTypes';
+import { maskPhones } from '../../sellerQuality/lib/sellerQualityLogic';
 import { announcementOf } from './announcements';
 
 type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
@@ -166,7 +167,9 @@ export function describeNotification(notification: AppNotification, role: UserRo
       // (bloklashda sahifa yo'q — backend sarlavhasi), matn — backend matni (chora va admin yozgan sabab).
       const action = text(data.action) ?? '';
       const heading = stream ? t('sq.notif.headingStream', { code: stream }) : text(notification.title) ?? body ?? '';
-      const sentence = body ? (/[.!?…]$/.test(body) ? body : `${body}.`) : null;
+      // Mijoz raqami ko'rinmaydi (FE-46 3-mezon): sabab ichidagi telefon niqoblanadi.
+      const masked = body ? maskPhones(body) : null;
+      const sentence = masked ? (/[.!?…]$/.test(masked) ? masked : `${masked}.`) : null;
       return {
         kind: FRAUD_KINDS[action] ?? null, amount: null, short: stream ?? heading,
         heading, text: [sentence, action === 'STOP_STREAM' ? t('sq.notif.stopNext') : null].filter(Boolean).join(' ') || null,

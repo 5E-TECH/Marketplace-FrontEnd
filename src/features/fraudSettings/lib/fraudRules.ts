@@ -3,10 +3,10 @@ import type { FraudSettingKey, FraudSettingState, FraudSettingValue, FraudSettin
 
 /**
  * Firibgarlik qoidalari katalogi (superadmin-sozlama-firibgarlik): guruhlar, qatorlar, birliklar va chegaralar.
- * `codeDefault` — backend kodidagi qiymat (`FRAUD_RULES`, `LEAD_RULES`, cron har soat); haqni ushlab turish
- * muddati backendda yo'q (`null`). Raqam butun, `min`–`max` [taklif].
+ * Backend BE-65 `FRAUD_SETTINGS` dagi 21 kalitning hammasi: `codeDefault`, `min`, `max` — backend `defaultValue`,
+ * `min`, `max` bilan bir xil; amaldagi qiymat serverdan (`value`). Raqam butun; `flag` — 0 yoki 1.
  */
-export type FraudUnit = 'percent' | 'leads' | 'days' | 'hours' | 'count' | 'minutes' | 'times';
+export type FraudUnit = 'percent' | 'points' | 'leads' | 'days' | 'hours' | 'count' | 'minutes' | 'times' | 'flag';
 
 export interface FraudRuleSpec {
   key: FraudSettingKey;
@@ -20,7 +20,7 @@ export interface FraudRuleSpec {
   codeDefault: number | null;
 }
 
-/** Raqami yo'q qator: «avtomatik» yoki «[«ko‘p» chegarasi — TZ’da yo‘q]». */
+/** Raqami yo'q qator («avtomatik»): sozlanmaydi, faqat ko'rinadi. */
 export interface FraudFixedRow {
   id: string;
   label: TranslationKey;
@@ -42,6 +42,10 @@ export interface FraudGroup {
 const rule = (spec: FraudRuleSpec): FraudRow => ({ kind: 'value', rule: spec });
 const fixed = (row: FraudFixedRow): FraudRow => ({ kind: 'fixed', row });
 
+/**
+ * Guruhlar — dizayn tartibida; dizayndagi «chegara TZ’da yo‘q» qatorlari (bir qurilma, bir manzil, rad foizi) endi
+ * backend kalitlari bilan, har biri son va davr qatoriga bo'lingan (spam IP naqshi).
+ */
 export const FRAUD_GROUPS: readonly FraudGroup[] = [
   {
     id: 'quality',
@@ -61,9 +65,13 @@ export const FRAUD_GROUPS: readonly FraudGroup[] = [
     sub: 'fs.group.selfSub',
     rows: [
       fixed({ id: 'sellerPhone', label: 'fs.rule.sellerPhone', desc: 'fs.rule.sellerPhoneDesc', text: 'fs.auto', tone: 'auto' }),
-      fixed({ id: 'device', label: 'fs.rule.device', desc: 'fs.rule.deviceDesc', text: 'fs.noLimitMany', tone: 'missing' }),
-      fixed({ id: 'address', label: 'fs.rule.address', desc: 'fs.rule.addressDesc', text: 'fs.noLimitMany', tone: 'missing' }),
-      rule({ key: 'fee_hold_max_days', label: 'fs.rule.feeHold', desc: 'fs.rule.feeHoldDesc', unit: 'days', extra: 'fs.extra.step2', min: 1, max: 365, codeDefault: null }),
+      rule({ key: 'self_order_lookback_hours', label: 'fs.rule.selfLookback', desc: 'fs.rule.selfLookbackDesc', unit: 'hours', extra: 'fs.extra.lastLeads', min: 1, max: 168, codeDefault: 24 }),
+      rule({ key: 'same_device_min_leads', label: 'fs.rule.device', desc: 'fs.rule.deviceDesc', unit: 'count', extra: 'fs.extra.numbers', min: 2, max: 100, codeDefault: 3 }),
+      rule({ key: 'same_device_window_hours', label: 'fs.rule.deviceWindow', desc: 'fs.rule.deviceWindowDesc', unit: 'hours', min: 1, max: 720, codeDefault: 24 }),
+      rule({ key: 'same_address_min_leads', label: 'fs.rule.address', desc: 'fs.rule.addressDesc', unit: 'count', extra: 'fs.extra.numbers', min: 2, max: 100, codeDefault: 3 }),
+      rule({ key: 'same_address_window_days', label: 'fs.rule.addressWindow', desc: 'fs.rule.addressWindowDesc', unit: 'days', min: 1, max: 90, codeDefault: 7 }),
+      rule({ key: 'fee_hold_max_days', label: 'fs.rule.feeHold', desc: 'fs.rule.feeHoldDesc', unit: 'days', extra: 'fs.extra.step2', min: 1, max: 365, codeDefault: 30 }),
+      rule({ key: 'fee_hold_auto_release', label: 'fs.rule.feeAuto', desc: 'fs.rule.feeAutoDesc', unit: 'flag', min: 0, max: 1, codeDefault: 0 }),
     ],
   },
   {
@@ -73,6 +81,8 @@ export const FRAUD_GROUPS: readonly FraudGroup[] = [
     rows: [
       rule({ key: 'spam_ip_max_leads', label: 'fs.rule.ipLeads', desc: 'fs.rule.ipLeadsDesc', unit: 'count', extra: 'fs.extra.over', min: 1, max: 1000, codeDefault: 5 }),
       rule({ key: 'spam_ip_window_minutes', label: 'fs.rule.ipWindow', desc: 'fs.rule.ipWindowDesc', unit: 'minutes', min: 1, max: 1440, codeDefault: 10 }),
+      rule({ key: 'spam_device_max_leads', label: 'fs.rule.spamDevice', desc: 'fs.rule.spamDeviceDesc', unit: 'count', extra: 'fs.extra.over', min: 1, max: 1000, codeDefault: 5 }),
+      rule({ key: 'spam_device_window_minutes', label: 'fs.rule.spamDeviceWindow', desc: 'fs.rule.spamDeviceWindowDesc', unit: 'minutes', min: 1, max: 1440, codeDefault: 10 }),
     ],
   },
   {
@@ -85,7 +95,12 @@ export const FRAUD_GROUPS: readonly FraudGroup[] = [
     id: 'fakeConfirm',
     title: 'fs.group.fake',
     sub: 'fs.group.fakeSub',
-    rows: [fixed({ id: 'rejectRate', label: 'fs.rule.rejectRate', desc: 'fs.rule.rejectRateDesc', text: 'fs.noLimitMuch', tone: 'missing' })],
+    rows: [
+      rule({ key: 'fake_confirm_ratio_percent', label: 'fs.rule.rejectRate', desc: 'fs.rule.rejectRateDesc', unit: 'percent', extra: 'fs.extra.ofAverage', min: 100, max: 1000, codeDefault: 150 }),
+      rule({ key: 'fake_confirm_min_gap_points', label: 'fs.rule.rejectGap', desc: 'fs.rule.rejectGapDesc', unit: 'points', extra: 'fs.extra.atLeast', min: 0, max: 100, codeDefault: 10 }),
+      rule({ key: 'fake_confirm_min_orders', label: 'fs.rule.fakeOrders', desc: 'fs.rule.fakeOrdersDesc', unit: 'count', extra: 'fs.extra.atLeast', min: 1, max: 10_000, codeDefault: 20 }),
+      rule({ key: 'fake_confirm_window_days', label: 'fs.rule.fakeWindow', desc: 'fs.rule.fakeWindowDesc', unit: 'days', min: 1, max: 90, codeDefault: 30 }),
+    ],
   },
 ];
 
@@ -97,19 +112,26 @@ export const fraudRuleOf = (key: string): FraudRuleSpec | undefined => FRAUD_RUL
 /** Ko'rinishdagi birlik («daqiqa»); tahrirda qisqasi («daq»). */
 export const UNIT_LABEL: Record<FraudUnit, TranslationKey> = {
   percent: 'fs.unit.percent',
+  points: 'fs.unit.points',
   leads: 'fs.unit.leads',
   days: 'fs.unit.days',
   hours: 'fs.unit.hours',
   count: 'fs.unit.count',
   minutes: 'fs.unit.minutes',
   times: 'fs.unit.times',
+  flag: 'fs.unit.flag',
 };
 
 export const UNIT_SHORT: Record<FraudUnit, TranslationKey> = { ...UNIT_LABEL, minutes: 'fs.unit.minutesShort' };
 
-/** «60%», «50 lid» — oyna va tarix ro'yxatlarida (birlik matni tarjimadan). */
+/** Bayroq qiymati (`fee_hold_auto_release`): 1 — avtomatik qo'yib yuboriladi, 0 — admin qaror qiladi. */
+export const FLAG_TEXT: Record<0 | 1, TranslationKey> = { 0: 'fs.flag.off', 1: 'fs.flag.on' };
+export const flagText = (value: number): TranslationKey => FLAG_TEXT[value === 1 ? 1 : 0];
+
+/** «60%», «50 lid» — oyna va tarix ro'yxatlarida (birlik matni tarjimadan; bayroqda — holat matni). */
 export function formatRuleValue(spec: FraudRuleSpec, value: number | null, unit: string): string {
   if (value === null) return '—';
+  if (spec.unit === 'flag') return unit;
   return spec.unit === 'percent' ? `${String(value)}${unit}` : `${String(value)} ${unit}`;
 }
 
@@ -117,13 +139,16 @@ export function formatRuleValue(spec: FraudRuleSpec, value: number | null, unit:
 
 export type FraudValues = Record<FraudSettingKey, number | null>;
 
-/** Joriy qiymatlar: API dagi `current`; API yo'q (`code`) yoki kalit kelmasa — kod standarti. */
+/**
+ * Amaldagi qiymatlar: server `value` (sozlama qatori bo'lmasa — server sukuti); API yo'q (`code`) yoki kalit
+ * kelmasa — kod sukuti.
+ */
 export function currentValues(snapshot: FraudSettingsSnapshot | undefined): FraudValues {
   const byKey = new Map(snapshot?.states.map((state) => [state.key, state]));
   return Object.fromEntries(
     FRAUD_RULES.map((spec) => {
-      const current = byKey.get(spec.key)?.current;
-      return [spec.key, current ? current.value : spec.codeDefault];
+      const state = byKey.get(spec.key);
+      return [spec.key, state ? state.value : spec.codeDefault];
     }),
   ) as FraudValues;
 }
@@ -136,7 +161,8 @@ export function parseRuleInput(spec: FraudRuleSpec, raw: string): { value: numbe
   if (text === '') return { value: null, error: 'empty' };
   if (!/^-?\d+$/.test(text)) return { value: null, error: 'integer' };
   const value = Number(text);
-  if (value < spec.min || value > spec.max) return { value: null, error: spec.unit === 'percent' ? 'percent' : 'range' };
+  // «0 dan 100 gacha» — faqat 0–100 foizlarda; boshqa chegara (masalan 100–1000 %) — umumiy matn.
+  if (value < spec.min || value > spec.max) return { value: null, error: spec.unit === 'percent' && spec.min === 0 && spec.max === 100 ? 'percent' : 'range' };
   return { value, error: null };
 }
 
@@ -170,6 +196,11 @@ export function draftOf(values: FraudValues): Record<FraudSettingKey, string> {
   return Object.fromEntries(FRAUD_RULES.map((spec) => [spec.key, values[spec.key] === null ? '' : String(values[spec.key])])) as Record<FraudSettingKey, string>;
 }
 
+/** Izoh — backend `UpdateFraudSettingDto` / `CancelFraudSettingDto`: majburiy, trim, 3–500 belgi. */
+export const COMMENT_MIN = 3;
+export const COMMENT_MAX = 500;
+export const commentReady = (value: string) => value.trim().length >= COMMENT_MIN;
+
 // ── Vaqt ──
 
 /** Toshkent sanasi va vaqti → ISO (`2027-01-15T00:00:00+05:00`). */
@@ -202,7 +233,7 @@ export function scheduledGroups(snapshot: FraudSettingsSnapshot | undefined): Fr
   for (const spec of FRAUD_RULES) {
     const state = snapshot.states.find((item) => item.key === spec.key);
     if (!state) continue;
-    let before = state.current?.value ?? null;
+    let before: number | null = state.value;
     const sorted = [...state.scheduled].sort((a, b) => Date.parse(a.effectiveFrom) - Date.parse(b.effectiveFrom));
     for (const entry of sorted) {
       const id = minuteOf(entry.effectiveFrom);
@@ -234,6 +265,8 @@ export interface FraudHistoryEntry {
   immediate: boolean;
   /** Hamma qiymat birinchi marta kiritilgan («Boshlang‘ich qiymatlar»). */
   initial: boolean;
+  /** Tizim yozgan (migratsiya, `changedBy` yo'q) — «Tizim». */
+  system: boolean;
   changes: FraudChange[];
 }
 
@@ -252,16 +285,21 @@ export function historyEntries(snapshot: FraudSettingsSnapshot | undefined, now 
     let before: number | null = null;
     for (const value of timeline) {
       const created = createdOf(value);
-      const id = [value.changedBy ?? '', minuteOf(created), minuteOf(value.effectiveFrom), value.comment ?? ''].join('|');
+      // Tizim yozgan qator (`changedBy` yo'q — migratsiya): izohi ichki belgili, foydalanuvchiga ko'rsatilmaydi —
+      // yozuv nomi «Boshlang‘ich qiymatlar» o'zi yetadi. Shuning uchun bir paytdagi tizim qatorlari izohi farq qilsa
+      // ham (BE-65 va BE-53 migratsiyalari) bitta yozuv.
+      const comment = value.changedBy ? value.comment ?? null : null;
+      const id = [value.changedBy ?? '', minuteOf(created), minuteOf(value.effectiveFrom), comment ?? ''].join('|');
       const entry = entries.get(id) ?? {
         id,
         changedByName: value.changedByName ?? null,
         createdAt: created,
         effectiveFrom: value.effectiveFrom,
-        comment: value.comment ?? null,
+        comment,
         scheduled: Date.parse(value.effectiveFrom) > now,
         immediate: minuteOf(created) === minuteOf(value.effectiveFrom) || Date.parse(value.effectiveFrom) <= Date.parse(created),
         initial: true,
+        system: !value.changedBy,
         changes: [],
       };
       entry.changes.push({ spec, before, after: value.value });

@@ -107,6 +107,24 @@ import type { wholesalerBody } from '../../features/wholesalers/lib/wholesalerRu
 import type { createProductBody } from '../../features/adminProducts/api/adminProductsApi';
 import type { ProductBody } from '../../features/adminProducts/model/productForm';
 import type { ElchiRefreshResult, ElchiResendResult, GeoSyncResult } from '../../features/adminIntegrations/model/integrationTypes';
+import type {
+  QualityRules,
+  SellerHeldFee,
+  SellerHeldFees,
+  SellerMeasure,
+  SellerMeasuresPage,
+  SellerOverview,
+  SellerSanction,
+  SellerStreamQuality,
+} from '../../features/sellerQuality/model/sellerQualityTypes';
+import type {
+  FraudSettingCancelResult,
+  FraudSettingKey,
+  FraudSettingSetResult,
+  FraudSettingState,
+  FraudSettingUpdate,
+  FraudSettingValue,
+} from '../../features/fraudSettings/model/fraudSettingsTypes';
 import type { ApproveProductBody } from '../../features/adminProducts/api/adminProductsApi';
 import type {
   BannedCreateBody,
@@ -506,6 +524,53 @@ type _CreateWholesalerBody = Check<ExpectNoDrift<ReturnType<typeof wholesalerBod
 type _SuspendWholesalerBody = Check<ExpectNoDrift<Extract<WholesalerPatch, { status: 'SUSPENDED' }>, Schemas['UpdateWholesalerDto']>>;
 
 /**
+ * FE-46 (backend b0e9ab7, BE-66 / BE-65): sotuvchi «Sifat va choralar» — tarix, overview (jazo, ushlangan haq,
+ * sahifalar sifati, qoidalar); firibgarlik sozlamalari — 21 kalit, izoh majburiy. Taklif istisnolarisiz; enum va
+ * `null` qiymatlar model tipiga sig'adi.
+ */
+// prettier-ignore
+type _SellerMeasure = Check<ExpectNoDrift<SellerMeasure, Schemas['AffiliateMeasureDto']>>;
+// prettier-ignore
+type _SellerMeasuresPage = Check<ExpectNoDrift<SellerMeasuresPage, Schemas['AffiliateMeasuresPageDto']>>;
+// prettier-ignore
+type _SellerOverview = Check<ExpectNoDrift<SellerOverview, Schemas['AffiliateMeasuresOverviewDto']>>;
+// prettier-ignore
+type _SellerSanction = Check<ExpectNoDrift<SellerSanction, Schemas['AffiliateSanctionDto']>>;
+// prettier-ignore
+type _SellerHeldFee = Check<ExpectNoDrift<SellerHeldFee, Schemas['AffiliateHeldFeeDto']>>;
+// prettier-ignore
+type _SellerHeldFees = Check<ExpectNoDrift<SellerHeldFees, Schemas['AffiliateHeldFeesDto']>>;
+// prettier-ignore
+type _SellerStreamQuality = Check<ExpectNoDrift<SellerStreamQuality, Schemas['AffiliateStreamQualityDto']>>;
+// prettier-ignore
+type _QualityRules = Check<ExpectNoDrift<QualityRules, Schemas['AffiliateQualityRulesDto']>>;
+// prettier-ignore
+type _SellerQualityValues = Check<ExpectAssignable<
+  [Schemas['AffiliateMeasureDto']['action'], Schemas['AffiliateMeasureDto']['streamId'], Schemas['AffiliateMeasureDto']['leadId'], Schemas['AffiliateSanctionDto']['kind'],
+    Schemas['AffiliateHeldFeeDto']['amount'], Schemas['AffiliateStreamQualityDto']['status'], Schemas['AffiliateStreamQualityDto']['stoppedBy'],
+    Schemas['AffiliateStreamQualityDto']['quality'], Schemas['AffiliateStreamQualityDto']['validRate'], Schemas['AffiliateStreamQualityDto']['warnedAt']],
+  [SellerMeasure['action'], SellerMeasure['streamId'], SellerMeasure['leadId'], SellerSanction['kind'],
+    SellerHeldFee['amount'], SellerStreamQuality['status'], SellerStreamQuality['stoppedBy'],
+    SellerStreamQuality['quality'], SellerStreamQuality['validRate'], SellerStreamQuality['warnedAt']]
+>>;
+// prettier-ignore
+type _FraudSettingState = Check<ExpectNoDrift<FraudSettingState, Schemas['FraudSettingStateDto']>>;
+// prettier-ignore
+type _FraudSettingValue = Check<ExpectNoDrift<FraudSettingValue, Schemas['FraudSettingValueDto']>>;
+// prettier-ignore
+type _FraudSettingSet = Check<ExpectNoDrift<FraudSettingSetResult, Schemas['FraudSettingSetResultDto']>>;
+// prettier-ignore
+type _FraudSettingCancel = Check<ExpectNoDrift<FraudSettingCancelResult, Schemas['FraudSettingCancelResultDto']>>;
+// So'rov tanasi: izoh majburiy (`comment: string`), ortiqcha maydon yo'q.
+// prettier-ignore
+type _FraudSettingUpdate = Check<ExpectNoDrift<FraudSettingUpdate, Schemas['UpdateFraudSettingDto']>>;
+// prettier-ignore
+type _FraudSettingBodies = Check<ExpectAssignable<[FraudSettingUpdate['comment'], FraudSettingKey], [Schemas['UpdateFraudSettingDto']['comment'], Schemas['FraudSettingStateDto']['key']]>>;
+// Backend kalitlari (21 ta) — hammasi ekran katalogida.
+// prettier-ignore
+type _FraudSettingKeys = Check<ExpectAssignable<[Schemas['FraudSettingStateDto']['key'], Schemas['FraudSettingStateDto']['group'], Schemas['FraudSettingStateDto']['unit']], [FraudSettingKey, FraudSettingState['group'], FraudSettingState['unit']]>>;
+
+/**
  * FE-45 (BE-64): taqiqlangan ro'yxat, tekshiruv bandlari, sotuvchi qoidalari, tasdiq tanasi va qora ro'yxat — javob va
  * so'rov tanalari backend DTO laridan oshmasin (`forbidNonWhitelisted`). `BlacklistQuery` — sxemada query yozilmagan,
  * controller `BlacklistQueryDto` (`page`, `limit`, `phone`) — shu yerda qo'lda.
@@ -764,6 +829,22 @@ export type ContractGuarded = [
   _ElchiRefresh,
   _ElchiRefreshValues,
   _ElchiResend,
+  _SellerMeasure,
+  _SellerMeasuresPage,
+  _SellerOverview,
+  _SellerSanction,
+  _SellerHeldFee,
+  _SellerHeldFees,
+  _SellerStreamQuality,
+  _QualityRules,
+  _SellerQualityValues,
+  _FraudSettingState,
+  _FraudSettingValue,
+  _FraudSettingSet,
+  _FraudSettingCancel,
+  _FraudSettingUpdate,
+  _FraudSettingBodies,
+  _FraudSettingKeys,
   _BannedItem,
   _BannedCreate,
   _BannedUpdate,

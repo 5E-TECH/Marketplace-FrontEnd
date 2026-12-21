@@ -8,6 +8,7 @@ import {
   UNIT_LABEL,
   UNIT_SHORT,
   checkDraft,
+  flagText,
   currentValues,
   draftOf,
   historyEntries,
@@ -92,10 +93,10 @@ export function FraudSection({ layout }: { layout: SettingsLayout }) {
     );
   };
 
-  const confirmCancel = () => {
+  const confirmCancel = (comment: string) => {
     if (!cancelling) return;
     cancel.mutate(
-      { keys: cancelling.changes.map((change) => change.spec.key), effectiveFrom: cancelling.effectiveFrom },
+      { keys: cancelling.changes.map((change) => change.spec.key), effectiveFrom: cancelling.effectiveFrom, comment },
       {
         onSuccess: () => {
           setCancelling(null);
@@ -108,7 +109,7 @@ export function FraudSection({ layout }: { layout: SettingsLayout }) {
   // ── Sarlavha ──
   const inEffectText = effect ? (
     <span className={styles.inEffect} data-testid="fraud-in-effect">
-      {t('fs.inEffect')} <strong>{tashkentDay(effect.effectiveFrom)}</strong> {t('fs.inEffectBy', { name: shortOptionalName(effect.changedByName) ?? '—' })}
+      {t('fs.inEffect')} <strong>{tashkentDay(effect.effectiveFrom)}</strong> {t('fs.inEffectBy', { name: effect.changedBy ? shortOptionalName(effect.changedByName) ?? '—' : t('fs.hist.system') })}
     </span>
   ) : null;
   const large = layout !== 'desktop';
@@ -305,6 +306,8 @@ function GroupView({ group, values }: { group: FraudGroup; values: FraudValues |
 
 function RuleValue({ spec, value }: { spec: FraudRuleSpec; value: number | null }) {
   const { t } = useTranslation();
+  // Bayroq (muddat o'tganda): son emas — holat matni («admin qaror qiladi»).
+  if (spec.unit === 'flag') return <span className={styles.auto}>{value === null ? '—' : t(flagText(value))}</span>;
   return (
     <>
       <span className={styles.number}>
@@ -356,19 +359,36 @@ function GroupEdit({ group, values, draft, errors, onChange }: {
             <div key={spec.key} className={styles.field}>
               <label htmlFor={id} className={styles.fieldLabel}>{t(spec.label)}</label>
               <div className={styles.inputWrap}>
-                <input
-                  id={id}
-                  className={styles.input}
-                  type="text"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={raw}
-                  onChange={(event) => onChange(spec.key, event.target.value)}
-                  aria-invalid={error ? true : undefined}
-                  aria-describedby={`${id}-hint`}
-                  data-changed={changed || undefined}
-                />
-                <span className={styles.inputUnit} aria-hidden>{t(UNIT_SHORT[spec.unit])}</span>
+                {spec.unit === 'flag' ? (
+                  // Bayroq — ikki holatdan biri (backend 0 yoki 1).
+                  <select
+                    id={id}
+                    className={`${styles.input} ${styles.select}`}
+                    value={raw}
+                    onChange={(event) => onChange(spec.key, event.target.value)}
+                    aria-describedby={`${id}-hint`}
+                    data-changed={changed || undefined}
+                  >
+                    <option value="0">{t(flagText(0))}</option>
+                    <option value="1">{t(flagText(1))}</option>
+                  </select>
+                ) : (
+                  <>
+                    <input
+                      id={id}
+                      className={styles.input}
+                      type="text"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      value={raw}
+                      onChange={(event) => onChange(spec.key, event.target.value)}
+                      aria-invalid={error ? true : undefined}
+                      aria-describedby={`${id}-hint`}
+                      data-changed={changed || undefined}
+                    />
+                    <span className={styles.inputUnit} aria-hidden>{t(UNIT_SHORT[spec.unit])}</span>
+                  </>
+                )}
               </div>
               {error ? (
                 <p id={`${id}-hint`} className={styles.error}><CircleX aria-hidden /><span>{t(ERROR_TEXT[error], { min: spec.min, max: spec.max })}</span></p>
