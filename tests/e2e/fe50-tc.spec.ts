@@ -3,6 +3,7 @@ import { db } from '../../src/mocks/db';
 import { updateMockOperatorLead } from '../../src/mocks/handlers/operator';
 import { mockRemoteWork, setMockRemoteWork } from '../../src/mocks/remoteWork';
 import { configureMockTelephony, setMockOperatorPhone } from '../../src/mocks/telephony';
+import { tashkentDate } from '../../src/shared/lib/tashkentTime';
 import { openStaffLogin } from './support/auth';
 import { installMockApi } from './support/mockApi';
 
@@ -38,7 +39,11 @@ async function signIn(page: Page, phone: string) {
 /** Admin ruxsat bergan holat: qo'ng'iroq keladigan mobil raqam va `remoteWork.allowed`. */
 function allowRemote() {
   setMockOperatorPhone('U-0003', 'MOBILE', MOBILE, 'U-0007');
-  setMockRemoteWork('U-0003', { allowed: true, grantedAt: new Date(Date.now() - 60_000).toISOString(), grantedBy: NODIRA });
+  // Ruxsat «1 daqiqa oldin», lekin Toshkentdagi bugungi kun boshidan oldin emas: test 00:00–00:01 da yursa ham
+  // «Nodira K. bugun …» chiqadi (aks holda kechagi sana chiqib, TC2 yarim tunda yiqilardi).
+  const now = Date.now();
+  const todayStart = Date.parse(`${tashkentDate(now)}T00:00:00+05:00`);
+  setMockRemoteWork('U-0003', { allowed: true, grantedAt: new Date(Math.max(now - 60_000, todayStart)).toISOString(), grantedBy: NODIRA });
 }
 
 /** Namunadagi bron (Aziza · L-1284) muddati o'tgan — navbatga qaytadi; operatorda faqat olingan lid qoladi. */

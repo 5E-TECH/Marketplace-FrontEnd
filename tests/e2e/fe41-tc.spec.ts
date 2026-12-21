@@ -483,6 +483,8 @@ test('mezon 2: raqamlar panel (FE-23) bilan bir xil — sotilgan, qaytgan, brak'
 });
 
 test('BE-61: qidiruv va viloyat sahifada (100 tagacha), ko‘p mahsulotli buyurtma — ikki qator, holat izohlari', async ({ page }) => {
+  // Ko'p sahifa ochiladi: sekin CI da ~31 s — 30 s ga sig'maydi (2026-12-21 FE-47 CI da yiqildi).
+  test.setTimeout(60_000);
   // Bugun (8 qator) — qidiruv ishlaydi.
   await openOrders(page, '/wholesaler/orders?product=501&period=today&q=1276');
   await expect(table(page).locator('tbody tr')).toHaveCount(1);
@@ -563,6 +565,8 @@ test('QA: so‘rovlar backend tekshiruvidan o‘tadi — 400 yo‘q, `limit` ≤
 });
 
 test('holatlar: yuklanish, xato, server bermaydi (404), bo‘sh filtr', async ({ page }) => {
+  // Olti holat ketma-ket (xato, 404, tafsilot, bo'sh filtr, qaytganlar, sekin javob): sekin CI da 30 s dan oshadi.
+  test.setTimeout(60_000);
   await smsLogin(page);
   // Xato (500) — qayta urinish.
   await page.route('**/api/v1/wholesaler/orders?**', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ statusCode: 500, message: 'Xato', errorCode: 'INTERNAL_ERROR' }) }));
