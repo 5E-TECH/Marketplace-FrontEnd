@@ -99,31 +99,37 @@ describe('«Offer qoldig‘i tugadi» (sotuvchi va xodim)', () => {
   });
 });
 
-describe('firibgarlik chorasi (xabar-sotuvchi «3 · Choralar», taklif fe-46 §4)', () => {
-  const base = { userId: 'U-0107', incidentId: '12', rule: 'QUALITY', streamId: '501', streamCode: 'm5t8kd', leadId: null, maxDays: null, createdAt: '2027-01-14T08:42:00.000Z' };
+describe('firibgarlik chorasi (xabar-sotuvchi «3 · Choralar»; backend b0e9ab7 BE-66 `data = {action, streamId, streamCode}`)', () => {
+  const base = { userId: 'U-0107', streamId: '501', streamCode: 'm5t8kd', createdAt: '2027-01-14T08:42:00.000Z' };
 
-  it('ogohlantirish — sahifa va qoida, sabab + keyingi qadam (dizayn matni)', () => {
-    const warn = publicNotification(fraudMeasureNotification('201', { ...base, actionId: '4', action: 'WARN', reason: '51 lid, yaroqli 55% (28 / 51) — chegara 60%' }));
+  it('ogohlantirish — backend sarlavhasi va matni, belgi chora turidan, sarlavha — sahifa kodi', () => {
+    const warn = publicNotification(fraudMeasureNotification('201', { ...base, action: 'WARN', reason: '51 lid, yaroqli 55% (28 / 51) — chegara 60%' }));
+    expect(warn).toMatchObject({ type: 'fraud_measure', title: 'Ogohlantirish', data: { action: 'WARN', streamId: '501', streamCode: 'm5t8kd' } });
+    expect(Object.keys(warn.data).sort()).toEqual(['action', 'streamCode', 'streamId']);
     expect(view(warn)).toMatchObject({
-      label: 'Ogohlantirish', tone: 'warning', heading: 'Sahifa m5t8kd · sifatsiz trafik',
-      text: '51 lid, yaroqli 55% (28 / 51) — chegara 60%. Trafikni tekshiring: chegaradan past qolsa, sahifa to‘xtatiladi.',
+      label: 'Ogohlantirish', tone: 'warning', heading: 'Sahifa m5t8kd',
+      text: 'Sahifa m5t8kd bo‘yicha sizga ogohlantirish berildi. Sabab: 51 lid, yaroqli 55% (28 / 51) — chegara 60%. Takrorlansa sahifa to‘xtatilishi mumkin.',
     });
   });
 
-  it('sahifa to‘xtatildi va haq ushlandi — dizayndagi keyingi qadam; muddat serverdan', () => {
-    const stop = publicNotification(fraudMeasureNotification('202', { ...base, actionId: '9', action: 'STOP_STREAM', reason: '11.01 dagi ogohlantirishdan keyin ham yaroqli lid 53%, tasdiq 21% (64 lid).' }));
-    expect(view(stop)).toMatchObject({ label: 'Sahifa to‘xtatildi', tone: 'neutral', text: '11.01 dagi ogohlantirishdan keyin ham yaroqli lid 53%, tasdiq 21% (64 lid). Havola yangi ariza qabul qilmaydi; kelgan lidlar operatorlarda qoladi.' });
-    const hold = { ...base, actionId: '7', action: 'HOLD_FEE' as const, rule: 'SELF_ORDER', streamCode: 'b6n3xs', leadId: '1242', reason: 'Mijoz raqami profilingizdagi raqam bilan bir xil' };
-    expect(view(publicNotification(fraudMeasureNotification('203', { ...hold, maxDays: 30 })))).toMatchObject({
-      label: 'Haq ushlab turildi', heading: 'L-1242 · sahifa b6n3xs', text: 'Mijoz raqami profilingizdagi raqam bilan bir xil. Haq tekshiruvgacha ushlab turiladi — 30 kungacha.',
+  it('sahifa to‘xtatildi — backend matni va kelgan lidlar haqida bitta qo‘shimcha gap', () => {
+    const stop = publicNotification(fraudMeasureNotification('202', { ...base, action: 'STOP_STREAM', reason: '11.01 dagi ogohlantirishdan keyin ham yaroqli lid 53%, tasdiq 21% (64 lid).' }));
+    expect(view(stop)).toMatchObject({
+      label: 'Sahifa to‘xtatildi', tone: 'neutral', heading: 'Sahifa m5t8kd',
+      text: 'Sahifa m5t8kd to‘xtatildi — yangi buyurtma qabul qilinmaydi. Sabab: 11.01 dagi ogohlantirishdan keyin ham yaroqli lid 53%, tasdiq 21% (64 lid). Kelgan lidlar operatorlarda qoladi.',
     });
-    // muddat kelmasa — o'ylab topilmaydi
-    expect(view(publicNotification(fraudMeasureNotification('204', hold))).text).toBe('Mijoz raqami profilingizdagi raqam bilan bir xil. Haq tekshiruvgacha ushlab turiladi.');
+    // sahifa kodi xavfsiz bo'lmasa — backend kodni tashlaydi, sarlavha — backend sarlavhasi
+    const noCode = publicNotification(fraudMeasureNotification('203', { ...base, action: 'STOP_STREAM', streamCode: 'a b', reason: 'Sabab' }));
+    expect(view(noCode)).toMatchObject({ heading: 'Sahifa to‘xtatildi', text: 'Sahifangiz to‘xtatildi — yangi buyurtma qabul qilinmaydi. Sabab: Sabab. Kelgan lidlar operatorlarda qoladi.' });
   });
 
-  it('bloklash — sahifasiz: sarlavha backend matni; noma’lum chora — belgisiz', () => {
-    const block = publicNotification(fraudMeasureNotification('205', { ...base, actionId: '6', action: 'BLOCK_AFFILIATE', rule: 'MISLEADING_AD', streamId: null, streamCode: null, reason: 'Reklamada «100% kafolat» va soxta sharhlar' }));
-    expect(view(block)).toMatchObject({ label: 'Sotuvchi bloklandi', tone: 'danger', heading: 'Hisobingiz bloklandi', text: 'Reklamada «100% kafolat» va soxta sharhlar.' });
+  it('bloklash — sahifasiz: sarlavha backend matni; backend yubormaydigan chora va noma’lum tur — belgisiz', () => {
+    const block = publicNotification(fraudMeasureNotification('205', { ...base, action: 'BLOCK_AFFILIATE', streamId: null, streamCode: null, reason: 'Reklamada «100% kafolat» va soxta sharhlar' }));
+    expect(view(block)).toMatchObject({
+      label: 'Sotuvchi bloklandi', tone: 'danger', heading: 'Hisobingiz bloklandi',
+      text: 'Hisobingiz bloklandi, hamma sahifalaringiz to‘xtatildi. Sabab: Reklamada «100% kafolat» va soxta sharhlar. Savol bo‘lsa — qo‘llab-quvvatlashga yozing.',
+    });
+    expect(view(notification({ type: 'fraud_measure', title: 'Chora', body: 'Matn', data: { action: 'HOLD_FEE' } }))).toMatchObject({ label: null, heading: 'Chora', text: 'Matn.' });
     expect(view(notification({ type: 'fraud_measure', title: 'Chora', body: 'Matn', data: { action: 'REVOKE_BONUS' } }))).toMatchObject({ label: null, heading: 'Chora', text: 'Matn.' });
   });
 });
