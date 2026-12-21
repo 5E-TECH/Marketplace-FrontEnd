@@ -35,6 +35,15 @@ Turlar (backend `apps/notification-service`):
 | `withdrawal_failed` | sotuvchi | «To‘lov o‘tmadi», qizil | Balans `?tab=withdrawals&withdrawal={withdrawalId}` |
 | `withdrawal_rejected` | sotuvchi | «Rad etildi», qizil | Balans `?tab=withdrawals&withdrawal={withdrawalId}` — **taklif** (§4) |
 | `offer_out_of_stock` | sotuvchi (sahifasi bor), admin, superadmin | «Qoldiq tugadi», kulrang | sotuvchi — offer kartasi `/affiliate/offers/{productId}`; admin — «Qoldiq» `/admin/inventory` |
+| `fraud_measure` | sotuvchi | chora nomi («Ogohlantirish», «Sahifa to‘xtatildi», «Sotuvchi bloklandi») | «Sifat va choralar» `/affiliate/quality` — `data = {action, streamId, streamCode}`, faqat WARN, STOP_STREAM, BLOCK_AFFILIATE (BE-66, b0e9ab7) |
+| `offer_price_changed` | sotuvchi (shu offerda sahifasi bor) | belgisiz | offer kartasi `/affiliate/offers/{productId}` (BE-68) |
+| `lead_callback_reminder` | operator | belgisiz | «Ish joyi» `/operator` — dizayn §4 «Ish joyi: vaqtida lid navbatda birinchi» (BE-66) |
+| `fraud_fee_overdue` | admin, superadmin | belgisiz | «Ushlangan haqlar» `/admin/fraud/fees` (BE-65) |
+| `lot_blocked` | admin, superadmin | belgisiz | «Qoldiq» `/admin/inventory` (BE-58) |
+| `base_price_approved`, `base_price_rejected` | optovik | belgisiz | mahsulot kartasi `/wholesaler/products/{productId}` (BE-68) |
+| `lot_expiry_warning`, `lot_blocked_wholesaler`, `lot_stale_weekly`, `lot_return_scheduled`, `lot_return_rejected` | optovik | belgisiz | «Qoldiq» `/wholesaler/stock` — dizayn §4 «Qoldiq → «Muddat»; partiya» (BE-58, BE-98, BE-57; backend `listPath` `/wholesaler/stock/stale-lots` — frontendda bunday sahifa yo‘q) |
+| `wholesaler_return_ready`, `wholesaler_return_handed`, `wholesaler_return_cancelled` | optovik | belgisiz | «Qaytgan tovar va brak» `/wholesaler/returns` — OT-aktlar (BE-57) |
+| `broadcast`, `problem_orders_daily`, `lot_return_requested` | hamma / nazoratchi / admin | belgisiz | sahifasiz: frontendda sahifa yo‘q (`/supervisor/problem-orders`, admin «Qaytarib olish so‘rovlari») — faqat o‘qiladi |
 
 Pul xabarlarida `data` — faqat `{withdrawalId}` (`order-sms.controller.ts` onWithdrawalPaid, onWithdrawalFailed).
 Balans sahifasi `withdrawal` ni o‘qiydi: «Pul yechish so‘rovlari» tabi ochiladi, so‘rov birinchi sahifada bo‘lsa —
