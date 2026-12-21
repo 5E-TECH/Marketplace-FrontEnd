@@ -241,6 +241,10 @@ export const appRoutes: readonly AppRoute[] = [
   // Soliq hisobotlari (FE-43, karkas-E §2.9 «Cheklar» dan keyin): 1% reestri — superadmin ham (JShShIR ochish backendda
   // FINANCE va SUPERADMIN), menyuda faqat moliya.
   { path: '/finance/tax', load: () => import('../../pages/FinanceTaxPage/FinanceTaxPage'), roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'nav.taxReports', navIcon: <Percent /> },
+  // Optoviklar bilan haftalik hisob-kitob (FE-51, MOL-7): aktlar, bank fayli, «To'landi», e'tirozga javob. Superadmin ham
+  // (backend amallari FINANCE va SUPERADMIN); menyuda faqat moliya.
+  { path: '/finance/wholesaler-settlements', load: () => import('../../pages/FinanceSettlementsPage/FinanceSettlementsPage'), roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'staff.menuItem.wholesalerAccounts', navIcon: <Building2 /> },
+  { path: '/finance/wholesaler-settlements/:settlementId', load: () => import('../../pages/FinanceSettlementPage/FinanceSettlementPage'), roles: ['FINANCE', 'SUPERADMIN'], label: 'staff.menuItem.wholesalerAccounts', section: '/finance/wholesaler-settlements' },
   // Operator bonuslari (FE-44): oylik hisob, CSV va vedomost — moliya va superadmin; operator kirmaydi (403).
   { path: '/finance/operator-bonuses', load: () => import('../../pages/FinanceOperatorBonusesPage/FinanceOperatorBonusesPage'), roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'staff.menuItem.operatorBonuses', navIcon: <Award /> },
 

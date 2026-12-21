@@ -40,7 +40,7 @@ test('karta ro‘yxat yonida: ro‘yxat torayadi, qator belgilanadi, bo‘limlar
   await expect(section(page, 'Aloqa va kirish')).toContainText('+998 90 000 00 06kirish raqami');
   await expect(section(page, 'Aloqa va kirish')).toContainText('Telefon, parol va ilovadagi kod');
   await expect(section(page, 'Aloqa va kirish')).toContainText('Akmal S.');
-  await expect(section(page, 'Rol')).toContainText('Elchi sverkasi · Hisoblar · Pul yechish so‘rovlari · Cheklar · Soliq hisobotlari · Operator bonuslari');
+  await expect(section(page, 'Rol')).toContainText('Elchi sverkasi · Hisoblar · Pul yechish so‘rovlari · Cheklar · Soliq hisobotlari · Optoviklar hisobi · Operator bonuslari');
   await expect(section(page, 'Kirish va xavfsizlik')).toContainText('Tiklash — faqat superadmin');
   await expect(section(page, /Faol sessiyalar/)).toContainText('Faol sessiyalar · 2');
   await expect(section(page, /Faol sessiyalar/)).toContainText('Chrome · Windows');

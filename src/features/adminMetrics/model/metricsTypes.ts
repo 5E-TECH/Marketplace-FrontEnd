@@ -43,7 +43,15 @@ export interface PlatformMetrics {
   totals: MetricsRow;
   /** Moliya qismi — faqat kun kesimida (boshqa kesimda null). */
   finance: { rows: FinanceRow[]; totals: FinanceRow } | null;
+  /**
+   * Faqat nazoratchi javobida (BE-55 `GET /supervisor/metrics`): jamoasi (`null` — hali biriktirilmagan) va jamoaning
+   * hozirgi operatorlari. Admin javobida yo'q (`undefined`).
+   */
+  team?: SupervisorTeamRef | null;
+  operators?: Array<{ id: string; name: string }>;
 }
+
+export type SupervisorTeamRef = Schemas['SupervisorTeamRefDto'];
 
 export interface MetricsQuery {
   from: string;

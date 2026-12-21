@@ -1,0 +1,4 @@
+/* «Optovik javobi» belgisi (FE-51): belgi va ostida vaqt yoki e'tiroz matnining boshi. */
+.response { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.responseSub { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pending { color: var(--color-text-faint); }

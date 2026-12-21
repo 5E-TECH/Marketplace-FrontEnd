@@ -304,17 +304,24 @@ export function BalanceBlock({ profile, stats, profileUpdatedAt, phone }: { prof
   );
 }
 
-/** «Sahifalar» (taklif `GET /admin/streams?affiliateId`). */
-export function StreamsBlock({ sellerId, period, phone, tablet, onAction, onSelect }: { sellerId: string; period: Period; phone: boolean; tablet: boolean; onAction: (stream: SellerStream, action: StreamAction) => void; onSelect: (stream: SellerStream) => void }) {
+/**
+ * «Sahifalar»: BE-55 kartasidagi `streams` (100 tagacha, yangisi oldin) va `streamsTotal`. Karta sahifalarni bermasa
+ * (yig'ilgan karta yoki manba ishlamadi) — `GET /admin/streams?affiliateId`.
+ */
+export function StreamsBlock({ profile, phone, tablet, onAction, onSelect }: { profile: SellerProfile; phone: boolean; tablet: boolean; onAction: (stream: SellerStream, action: StreamAction) => void; onSelect: (stream: SellerStream) => void }) {
   const { t } = useTranslation();
-  const query = useStreamsQuery({ from: period.from, to: period.to, affiliateId: sellerId, page: 1, limit: 100 });
-  const data = query.data && !isMissing(query.data) ? query.data : null;
-  const range = rangeText(period.from, period.to);
+  const sellerId = profile.id;
+  const fromCard = profile.streams !== null;
+  const query = useStreamsQuery({ affiliateId: sellerId, page: 1, limit: 100 }, !fromCard);
+  const listed = query.data && !isMissing(query.data) ? query.data : null;
+  const data = fromCard ? { items: profile.streams ?? [], total: profile.streamsTotal ?? profile.streams?.length ?? 0 } : listed;
+  const pending = !fromCard && query.isPending;
   // Dizayn: «hammasi «X» offerida»; bir necha offer bo'lsa — offerlar soni.
   const streamsSub = (items: SellerStream[]) => {
     const products = new Set(items.map((item) => item.productName));
     return products.size === 1 ? t('sel.streams.subOne', { product: items[0].productName }) : t('sel.streams.subMany', { count: products.size });
   };
+  const missingFields = Boolean(data?.items.some((item) => item.sales === null || item.integrations === null || item.markup === null));
   return (
     <Block
       id="sahifalar"
@@ -323,13 +330,13 @@ export function StreamsBlock({ sellerId, period, phone, tablet, onAction, onSele
       action={<Link to={`/admin/sellers/pages?sotuvchi=${encodeURIComponent(sellerId)}`} className={styles.link}>{t('sel.streams.tab')}<ArrowRight aria-hidden /></Link>}
       testId="seller-streams"
     >
-      {query.isPending ? <div className={styles.skeleton}><span /><span /></div>
-        : query.isError ? <NotServed text={t('sel.streams.error')} />
-          : !data ? <NotServed text={t('sel.streams.missing')} testId="streams-not-served" />
+      {pending ? <div className={styles.skeleton}><span /><span /></div>
+        : !fromCard && query.isError ? <NotServed text={t('sel.streams.error')} />
+          : !data ? <NotServed text={t(profile.unavailable.includes('streams') ? 'sel.streams.error' : 'sel.streams.missing')} testId="streams-not-served" />
             : data.items.length ? (
               <>
                 {phone ? <StreamsCards items={data.items} variant="card" onSelect={onSelect} /> : <StreamsTable items={data.items} variant="card" compact={tablet} onAction={onAction} />}
-                <p className={styles.footnote}>{t('sel.streams.foot', { range })}{tablet ? ` ${t('sel.streams.footTablet')}` : ''}</p>
+                <p className={styles.footnote}>{t('sel.streams.foot')}{tablet ? ` ${t('sel.streams.footTablet')}` : ''}{missingFields ? ` ${t('sel.streams.footMissing')}` : ''}</p>
               </>
             ) : (
               <div className={styles.emptyBox} data-testid="streams-empty">

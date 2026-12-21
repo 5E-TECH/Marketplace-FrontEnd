@@ -40,7 +40,7 @@ export default function AdminReportsPage() {
     <div className={reports.page} data-testid="admin-reports" data-tab={tab}>
       {headerSlot ? createPortal(picker, headerSlot) : null}
       {tab === 'sellers' ? <SellersReport key={tab} period={period} toolbar={toolbar} /> : null}
-      {tab === 'operators' ? <OperatorsReport key={tab} period={period} today={today} admin toolbar={toolbar} /> : null}
+      {tab === 'operators' ? <OperatorsReport key={tab} period={period} today={today} admin toolbar={toolbar} onPeriod={setPeriod} /> : null}
       {tab === 'offers' ? <OffersReport key={tab} period={period} periodShort={periodShort} toolbar={toolbar} /> : null}
       {tab === 'warehouse' ? <WarehouseReport key={tab} period={period} today={today} periodShort={periodShort} toolbar={toolbar} /> : null}
       {tab === 'delivery' ? (
