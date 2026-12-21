@@ -30,6 +30,9 @@ describe('operatorlar jadvali', () => {
     expect(bookingsValue(rows[0])).toBe('1/5 · +2');
     expect(bookingsValue(rows[1])).toBe('1/5');
     expect(bookingsValue(rows[2])).toBe('—');
+    // QA 12-21: ko'rsatkichlar kelgan, lekin operator qatori yo'q (backend davrda ishlamaganga qator bermaydi) —
+    // dizayndagi «bugun kirmagan» kabi «—».
+    expect(rows[2].stats).toBeNull();
   });
 
   it('filtrlar URL dan; holat, telefon turi / biriktirilmagan va qidiruv; «Bugun» — urinishlar bo‘yicha', () => {

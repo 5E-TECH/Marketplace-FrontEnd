@@ -94,11 +94,12 @@ test('filtrlar: holat «Bloklangan» (17-qaror izohi), telefon, davr «Oxirgi 7 
   await page.getByRole('radio', { name: 'Oxirgi 7 kun' }).click();
   await expect(page).toHaveURL(/period=week/);
   await expect(page.getByTestId('team-card-T-1')).toContainText('Oxirgi 7 kun');
-  await expect(row(page, 'U-1059')).toContainText('212 · 46%tasdiq 57 / 124');
+  // Ko'rsatkichlar — `GET /admin/metrics?groupBy=OPERATOR` (QA 12-21): Dilnoza R. 7 kunda 391 urinish — «Statistikam» va
+  // operator profili bilan bir xil kunlardan (FE-31); eng ko'p urinish — Shohruh M. (412).
+  await expect(row(page, 'U-0003')).toContainText('391 · 44%tasdiq 94 / 216');
   await table(page).getByRole('button', { name: '7 kun' }).click();
-  // Dilnoza R. 7 kunda 391 urinish — «Statistikam» va operator profili bilan bir xil kunlardan (FE-31).
-  await expect(table(page).locator('tbody tr').first()).toContainText('Dilnoza R.');
-  await expect(table(page).locator('tbody tr').first()).toContainText('391 · 44%tasdiq 94 / 216');
+  await expect(table(page).locator('tbody tr').first()).toContainText('Shohruh M.');
+  await expect(table(page).locator('tbody tr').first()).toContainText('412 · 45%tasdiq 98 / 218');
   await expect(table(page).getByRole('columnheader', { name: '7 kun' })).toHaveAttribute('aria-sort', 'descending');
 
   await page.getByRole('searchbox', { name: 'Operatorlarni qidirish' }).fill('zzz');
