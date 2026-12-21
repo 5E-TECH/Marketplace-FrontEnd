@@ -49,6 +49,26 @@ import type {
   SelfEmployedDetailProposed,
 } from '../../features/selfEmployedReview/model/selfEmployedTypes';
 import type { LeadItem, LeadUpsellOffer } from '../../features/operator/model/operatorTypes';
+import type {
+  AccountDiff,
+  AccountTotals,
+  AccountTypeTotal,
+  AccountVerification,
+  AccountsOverview,
+  AgeBucket,
+  BalanceCheck,
+  ElchiAccount,
+  ElchiAwaiting,
+  ElchiBalance,
+  ElchiBalanceLine,
+  ElchiLedgerBridge,
+  ElchiParcel,
+  ElchiParcelsPage,
+  ElchiTransfers,
+  EntriesPage,
+  FinanceAccount,
+  LedgerEntry,
+} from '../../features/financeAccounts/model/accountTypes';
 import type { OperatorBonusReport, OperatorBonusRow } from '../../features/financeBonus/model/bonusTypes';
 import type { PayoutCard, PayoutCardInfo, PayoutCardSession, SellerBalance, Withdrawal, WithdrawalPage } from '../../features/sellerFinance/model/sellerFinanceTypes';
 import type { AppNotification, NotificationsPage } from '../../features/notifications/model/notificationTypes';
@@ -105,7 +125,30 @@ import type {
   FraudSettingUpdate,
   FraudSettingValue,
 } from '../../features/fraudSettings/model/fraudSettingsTypes';
+import type { ApproveProductBody } from '../../features/adminProducts/api/adminProductsApi';
+import type {
+  BannedCreateBody,
+  BannedItem,
+  BannedUpdateBody,
+  CheckCreateBody,
+  CheckItem,
+  CheckUpdateBody,
+  SellerAdRules,
+} from '../../features/moderationRules/model/moderationRulesTypes';
+import type { ProductBannedMark } from '../../features/moderationRules/lib/moderationRules';
+import type { BlacklistEntry, BlacklistPage, BlacklistQuery, BlacklistRelease, BlacklistReleaseBody } from '../../features/adminFraud/model/blacklistTypes';
 import type { LegalDocument } from '../../features/sellerAuth/api/sellerAuthApi';
+import type {
+  ProblemCounts,
+  ProblemCustomer,
+  ProblemOrder,
+  ProblemOrderHistory,
+  ProblemOrdersPage,
+  ProblemResolution,
+  ProblemSignal,
+  ProblemSignalRow,
+  ResolveProblemInput,
+} from '../../features/problemOrders/model/problemOrderTypes';
 import type { PublishLegalInput } from '../../features/legalDocuments/model/legalTypes';
 
 type Schemas = components['schemas'];
@@ -528,6 +571,95 @@ type _FraudSettingBodies = Check<ExpectAssignable<[FraudSettingUpdate['comment']
 type _FraudSettingKeys = Check<ExpectAssignable<[Schemas['FraudSettingStateDto']['key'], Schemas['FraudSettingStateDto']['group'], Schemas['FraudSettingStateDto']['unit']], [FraudSettingKey, FraudSettingState['group'], FraudSettingState['unit']]>>;
 
 /**
+ * FE-45 (BE-64): taqiqlangan ro'yxat, tekshiruv bandlari, sotuvchi qoidalari, tasdiq tanasi va qora ro'yxat — javob va
+ * so'rov tanalari backend DTO laridan oshmasin (`forbidNonWhitelisted`). `BlacklistQuery` — sxemada query yozilmagan,
+ * controller `BlacklistQueryDto` (`page`, `limit`, `phone`) — shu yerda qo'lda.
+ */
+// prettier-ignore
+type _BannedItem = Check<ExpectNoDrift<BannedItem, Schemas['BannedItemDto']>>;
+// prettier-ignore
+type _BannedCreate = Check<ExpectNoDrift<BannedCreateBody, Schemas['CreateBannedItemDto']>>;
+// prettier-ignore
+type _BannedUpdate = Check<ExpectNoDrift<BannedUpdateBody, Schemas['UpdateBannedItemDto']>>;
+// prettier-ignore
+type _CheckItem = Check<ExpectNoDrift<CheckItem, Schemas['ModerationCheckItemDto']>>;
+// prettier-ignore
+type _CheckCreate = Check<ExpectNoDrift<CheckCreateBody, Schemas['CreateModerationCheckItemDto']>>;
+// prettier-ignore
+type _CheckUpdate = Check<ExpectNoDrift<CheckUpdateBody, Schemas['UpdateModerationCheckItemDto']>>;
+// prettier-ignore
+type _CheckScope = Check<ExpectAssignable<Schemas['ModerationCheckItemDto']['scope'], CheckItem['scope']>>;
+// prettier-ignore
+type _SellerAdRules = Check<ExpectNoDrift<SellerAdRules, Schemas['AdRulesDto']>>;
+// prettier-ignore
+type _SellerAdRulesBanned = Check<ExpectNoDrift<SellerAdRules['banned'][number], Schemas['AdRuleBannedDto']>>;
+// prettier-ignore
+type _SellerAdRulesCheck = Check<ExpectNoDrift<SellerAdRules['checklist'][number], Schemas['AdRuleCheckDto']>>;
+// prettier-ignore
+type _ProductBannedMark = Check<ExpectNoDrift<ProductBannedMark, Schemas['ProductBannedMarkDto']>>;
+// prettier-ignore
+type _ApproveProductBody = Check<ExpectNoDrift<ApproveProductBody, Schemas['ApproveProductDto']>>;
+// prettier-ignore
+type _BlacklistEntry = Check<ExpectNoDrift<BlacklistEntry, Schemas['BlacklistEntryDto']>>;
+// prettier-ignore
+type _BlacklistPage = Check<ExpectNoDrift<BlacklistPage, Schemas['BlacklistPageDto']>>;
+// prettier-ignore
+type _BlacklistQuery = Check<ExpectNoDrift<BlacklistQuery, { page?: number; limit?: number; phone?: string }>>;
+// prettier-ignore
+type _BlacklistReleaseBody = Check<ExpectNoDrift<BlacklistReleaseBody, Schemas['ReleaseBlacklistDto']>>;
+// prettier-ignore
+type _BlacklistRelease = Check<ExpectNoDrift<BlacklistRelease, Schemas['BlacklistReleaseDto']>>;
+
+/**
+ * FE-42 (moliya hisoblari, BE-62): hisob turlari, egalar, yozuvlar va jonli MOL-1, kechki tekshiruv, Elchi hisobi va
+ * posilkalari — maydon va qiymat turlari backend DTO lari bilan.
+ */
+// prettier-ignore
+type _AccountsOverview = Check<ExpectNoDrift<AccountsOverview, Schemas['FinanceAccountsDto']>>;
+// prettier-ignore
+type _AccountTypeTotal = Check<ExpectNoDrift<AccountTypeTotal, Schemas['FinanceAccountTypeTotalDto']>>;
+// prettier-ignore
+type _AccountTypeTotalValues = Check<ExpectAssignable<Schemas['FinanceAccountTypeTotalDto'], AccountTypeTotal>>;
+// prettier-ignore
+type _AccountTotals = Check<ExpectNoDrift<AccountTotals, Schemas['FinanceAccountTotalsDto']>>;
+// prettier-ignore
+type _BalanceCheck = Check<ExpectNoDrift<BalanceCheck, Schemas['FinanceBalanceCheckDto']>>;
+// prettier-ignore
+type _AccountDiff = Check<ExpectNoDrift<AccountDiff, Schemas['FinanceAccountDiffDto']>>;
+// prettier-ignore
+type _FinanceAccount = Check<ExpectNoDrift<FinanceAccount, Schemas['FinanceAccountDto']>>;
+// prettier-ignore
+type _FinanceAccountValues = Check<ExpectAssignable<Schemas['FinanceAccountDto'], FinanceAccount>>;
+// prettier-ignore
+type _EntriesPage = Check<ExpectNoDrift<EntriesPage, Schemas['FinanceAccountEntryPageDto']>>;
+// prettier-ignore
+type _AccountVerification = Check<ExpectNoDrift<AccountVerification, Schemas['FinanceAccountVerificationDto']>>;
+// prettier-ignore
+type _LedgerEntry = Check<ExpectNoDrift<LedgerEntry, Schemas['FinanceAccountEntryDto']>>;
+// prettier-ignore
+type _LedgerEntryValues = Check<ExpectAssignable<Schemas['FinanceAccountEntryDto'], LedgerEntry>>;
+// prettier-ignore
+type _ElchiAccount = Check<ExpectNoDrift<ElchiAccount, Schemas['ElchiAccountDto']>>;
+// prettier-ignore
+type _ElchiAwaiting = Check<ExpectNoDrift<ElchiAwaiting, Schemas['ElchiAwaitingDto']>>;
+// prettier-ignore
+type _AgeBucket = Check<ExpectNoDrift<AgeBucket, Schemas['ElchiAgeBucketDto']>>;
+// prettier-ignore
+type _ElchiLedgerBridge = Check<ExpectNoDrift<ElchiLedgerBridge, Schemas['ElchiLedgerBridgeDto']>>;
+// prettier-ignore
+type _ElchiBalance = Check<ExpectNoDrift<ElchiBalance, Schemas['ElchiBalanceDto']>>;
+// prettier-ignore
+type _ElchiBalanceLine = Check<ExpectNoDrift<ElchiBalanceLine, Schemas['ElchiBalanceLineDto']>>;
+// prettier-ignore
+type _ElchiTransfers = Check<ExpectNoDrift<ElchiTransfers, Schemas['ElchiTransfersDto']>>;
+// prettier-ignore
+type _ElchiParcel = Check<ExpectNoDrift<ElchiParcel, Schemas['ElchiParcelDto']>>;
+// prettier-ignore
+type _ElchiParcelValues = Check<ExpectAssignable<Schemas['ElchiParcelDto'], ElchiParcel>>;
+// prettier-ignore
+type _ElchiParcelsPage = Check<ExpectNoDrift<ElchiParcelsPage, Schemas['ElchiParcelPageDto']>>;
+
+/**
  * Operator bonuslari (FE-44): hisobot qatori va hisobot — backend `OperatorBonusReportRowDto` / `OperatorBonusReportDto`
  * (BE-51) bilan bir xil maydon va tur. Qabul mezoni 3: qatordagi sof summalar (`salesBonus`, `upsellBonus`)
  * `/operator/stats` dagi `OperatorStatsDto` bilan bir xil nom va tur — moliya ko'rgan summa operator ko'rgan summaga teng.
@@ -545,6 +677,43 @@ type _OperatorBonusReportTypes = Check<ExpectAssignable<Schemas['OperatorBonusRe
 type _OperatorBonusStats = Check<ExpectNoDrift<Pick<OperatorBonusRow, BonusStatsKeys>, Schemas['OperatorStatsDto']>>;
 // prettier-ignore
 type _OperatorBonusStatsTypes = Check<ExpectAssignable<Pick<Schemas['OperatorStatsDto'], BonusStatsKeys>, Pick<OperatorBonusRow, BonusStatsKeys>>>;
+
+/**
+ * FE-74: nazoratchi «Muammoli buyurtmalar» (BE-96): ro'yxat, tab sonlari, «Hal qilindi» va tarix. So'rov tanasida
+ * `orderId` — yo'lda (`/supervisor/problem-orders/{orderId}/resolve`), tanada emas.
+ */
+// prettier-ignore
+type _ProblemSignal = Check<ExpectNoDrift<ProblemSignal, Schemas['ProblemOrderSignalDto']>>;
+// prettier-ignore
+type _ProblemSignalValues = Check<ExpectAssignable<Schemas['ProblemOrderSignalDto'], ProblemSignal>>;
+// prettier-ignore
+type _ProblemCustomer = Check<ExpectNoDrift<ProblemCustomer, Schemas['ProblemOrderCustomerDto']>>;
+// prettier-ignore
+type _ProblemCustomerValues = Check<ExpectAssignable<Schemas['ProblemOrderCustomerDto'], ProblemCustomer>>;
+// prettier-ignore
+type _ProblemOrder = Check<ExpectNoDrift<ProblemOrder, Schemas['ProblemOrderDto']>>;
+// prettier-ignore
+type _ProblemOrderValues = Check<ExpectAssignable<Schemas['ProblemOrderDto'], ProblemOrder>>;
+// prettier-ignore
+type _ProblemCounts = Check<ExpectNoDrift<ProblemCounts, Schemas['ProblemOrderCountsDto']>>;
+// prettier-ignore
+type _ProblemOrdersPage = Check<ExpectNoDrift<ProblemOrdersPage, Schemas['ProblemOrdersPageDto']>>;
+// prettier-ignore
+type _ProblemOrdersPageValues = Check<ExpectAssignable<Schemas['ProblemOrdersPageDto'], ProblemOrdersPage>>;
+// prettier-ignore
+type _ProblemResolution = Check<ExpectNoDrift<ProblemResolution, Schemas['ProblemOrderResolutionDto']>>;
+// prettier-ignore
+type _ProblemResolutionValues = Check<ExpectAssignable<Schemas['ProblemOrderResolutionDto'], ProblemResolution>>;
+// prettier-ignore
+type _ProblemSignalRow = Check<ExpectNoDrift<ProblemSignalRow, Schemas['ProblemOrderSignalRowDto']>>;
+// prettier-ignore
+type _ProblemOrderHistory = Check<ExpectNoDrift<ProblemOrderHistory, Schemas['ProblemOrderHistoryDto']>>;
+// prettier-ignore
+type _ProblemOrderHistoryValues = Check<ExpectAssignable<Schemas['ProblemOrderHistoryDto'], ProblemOrderHistory>>;
+// prettier-ignore
+type _ResolveProblemBody = Check<ExpectNoDrift<Omit<ResolveProblemInput, 'orderId'>, Schemas['ResolveProblemOrderDto']>>;
+// prettier-ignore
+type _ResolveProblemValues = Check<ExpectAssignable<Omit<ResolveProblemInput, 'orderId'>, Schemas['ResolveProblemOrderDto']>>;
 
 /**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
@@ -676,6 +845,45 @@ export type ContractGuarded = [
   _FraudSettingUpdate,
   _FraudSettingBodies,
   _FraudSettingKeys,
+  _BannedItem,
+  _BannedCreate,
+  _BannedUpdate,
+  _CheckItem,
+  _CheckCreate,
+  _CheckUpdate,
+  _CheckScope,
+  _SellerAdRules,
+  _SellerAdRulesBanned,
+  _SellerAdRulesCheck,
+  _ProductBannedMark,
+  _ApproveProductBody,
+  _BlacklistEntry,
+  _BlacklistPage,
+  _BlacklistQuery,
+  _BlacklistReleaseBody,
+  _BlacklistRelease,
+  _AccountsOverview,
+  _AccountTypeTotal,
+  _AccountTypeTotalValues,
+  _AccountTotals,
+  _BalanceCheck,
+  _AccountDiff,
+  _FinanceAccount,
+  _FinanceAccountValues,
+  _EntriesPage,
+  _AccountVerification,
+  _LedgerEntry,
+  _LedgerEntryValues,
+  _ElchiAccount,
+  _ElchiAwaiting,
+  _AgeBucket,
+  _ElchiLedgerBridge,
+  _ElchiBalance,
+  _ElchiBalanceLine,
+  _ElchiTransfers,
+  _ElchiParcel,
+  _ElchiParcelValues,
+  _ElchiParcelsPage,
   _SellersQuery,
   _SellersQueryValues,
   _StreamsQuery,
@@ -694,4 +902,20 @@ export type ContractGuarded = [
   _LegalDocumentValues,
   _PublishLegalBody,
   _PublishLegalValues,
+  _ProblemSignal,
+  _ProblemSignalValues,
+  _ProblemCustomer,
+  _ProblemCustomerValues,
+  _ProblemOrder,
+  _ProblemOrderValues,
+  _ProblemCounts,
+  _ProblemOrdersPage,
+  _ProblemOrdersPageValues,
+  _ProblemResolution,
+  _ProblemResolutionValues,
+  _ProblemSignalRow,
+  _ProblemOrderHistory,
+  _ProblemOrderHistoryValues,
+  _ResolveProblemBody,
+  _ResolveProblemValues,
 ];

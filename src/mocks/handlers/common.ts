@@ -78,6 +78,16 @@ export function depleteMockOfferStock(productId: string, at = new Date().toISOSt
     db.notifications.push(outOfStockNotification(String((notificationSeq += 1)), userId, { productId, name: offer.name }, at));
 }
 
+/**
+ * Ommaviy xabar (BE-87) → sotuvchiga kabinet e’loni: `type: 'broadcast'`, sarlavha va matn — xabarniki, `data` — backend
+ * `messageData` (`broadcastId`; offerli bo'lsa `offerId`, `offerName`, `action: 'CREATE_STREAM'`).
+ */
+export function pushMockBroadcastNotification(userId: string, message: { title: string; body: string; data: Record<string, unknown> }, at = new Date().toISOString()): MockNotification {
+  const item: MockNotification = { id: String((notificationSeq += 1)), userId, type: 'broadcast', title: message.title, body: message.body, isRead: false, data: message.data, createdAt: at };
+  db.notifications.push(item);
+  return item;
+}
+
 /** Faqat joriy foydalanuvchiniki — boshqasining xabari ro'yxatda ham, `:id/read` da ham yo'q (backend 404). */
 const own = (userId: string) => db.notifications.filter((item) => item.userId === userId);
 

@@ -2,7 +2,7 @@ import type { OrderStatus } from '../model/orderTypes';
 
 /**
  * Buyurtma holatlari guruhlari (admin-buyurtmalar, nazoratchi-buyurtmalar, operator-buyurtmalarim tablari):
- * Omborda → Elchi'da → Yetkazilgan → Qaytish; «Bekor qilindi» alohida. «Muammoli» — 2-bosqich (BUY-7), yopiq tab.
+ * Omborda → Elchi'da → Yetkazilgan → Qaytish; «Bekor qilindi» alohida. «Muammoli» (BUY-7) — nazoratchida ochiq tab (FE-74), adminda yopiq.
  */
 export const ORDER_GROUPS: ReadonlyArray<{ key: 'warehouse' | 'elchi' | 'delivered' | 'return' | 'cancelled'; statuses: readonly OrderStatus[] }> = [
   { key: 'warehouse', statuses: ['CONFIRMED', 'PICKING', 'PACKED'] },

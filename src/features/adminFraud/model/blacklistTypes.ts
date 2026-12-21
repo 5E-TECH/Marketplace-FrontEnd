@@ -1,80 +1,53 @@
 /**
- * Qora ro‘yxat (FE-45, №175 admin-qora-royxat) — taklif API shakllari (docs/api-taklif/fe-45-taqiqlangan.md §3).
- * Backendda hozir faqat avtomatik belgi bor (2 marta rad etgan raqam → `BLACKLIST` chorasi, LID-4); ro'yxat,
- * qo'lda qo'shish va chiqarish endpointi yo'q. 404 bo'lsa ro'yxat choralar tarixidan yig'iladi (`fromActions`).
+ * Qora ro‘yxat (FE-45, №175 admin-qora-royxat chizilmagan) — backend BE-64 (`lead-blacklist.dto.ts`,
+ * `admin-blacklist.controller.ts`): oxirgi chiqarishdan keyin ≥ 2 marta rad etgan raqamlar (avtomatik; qo'lda qo'shish,
+ * IP va qurilma yo'q). Chiqarish — `POST /admin/fraud/blacklist/{leadId}/release` (sabab bilan, auditda).
  */
 
-export const BLACKLIST_TYPES = ['PHONE', 'IP', 'DEVICE'] as const;
-export type BlacklistType = (typeof BLACKLIST_TYPES)[number];
-
-/** `AUTO` — tizim (2 marta rad etgan raqam), `MANUAL` — admin qo'shgan. */
-export type BlacklistSource = 'AUTO' | 'MANUAL';
-export type BlacklistStatus = 'ACTIVE' | 'EXPIRED';
-
-export interface BlacklistEvidence {
-  /** Necha marta rad etgan (avtomatik). */
-  rejections?: number | null;
-  /** Rad etilgan lidlar. */
-  leadIds?: string[] | null;
-}
-
+/** `BlacklistEntryDto`: bitta raqam — oxirgi rad etilgan lidi bo'yicha. */
 export interface BlacklistEntry {
-  id: string;
-  type: BlacklistType;
-  /** Telefon — har doim niqoblangan (`****4567`); IP va qurilma — to'liq. */
-  value: string;
-  source: BlacklistSource;
-  reason: string;
-  evidence: BlacklistEvidence;
-  createdAt: string;
-  /** `null` — muddatsiz. */
-  expiresAt: string | null;
-  status: BlacklistStatus;
-  addedBy: string | null;
-  addedByName: string | null;
-  /** Mijoz ismi (oxirgi lid bo'yicha). */
-  customerName?: string | null;
+  /** Oxirgi rad etilgan lid — chiqarish shu ID bilan. */
+  leadId: string;
+  /** Har doim niqoblangan (`****4567`). */
+  phoneMasked: string;
+  customerName: string;
+  /** Hisobdagi rad etishlar (oxirgi chiqarishdan keyingi). */
+  rejections: number;
+  rejectedLeadIds: string[];
+  lastRejectedAt: string | null;
 }
 
-export interface BlacklistCounts {
-  all: number;
-  PHONE: number;
-  IP: number;
-  DEVICE: number;
-  expired: number;
-}
-
+/** `BlacklistPageDto`. */
 export interface BlacklistPage {
   items: BlacklistEntry[];
   total: number;
   page: number;
   limit: number;
   totalPages: number;
-  counts?: BlacklistCounts | null;
 }
 
-/** Ro'yxat javobi: `fromActions` — taklif endpointi yo'q, choralar tarixidan yig'ilgan (faqat o'qish). */
-export type BlacklistResult = BlacklistPage & { fromActions: boolean };
-
+/** `BlacklistQueryDto`: faqat `page`, `limit` (≤ 100) va aniq `phone` (`+998XXXXXXXXX`); boshqa maydon — 400. */
 export interface BlacklistQuery {
-  type?: BlacklistType;
-  source?: BlacklistSource;
-  status?: BlacklistStatus;
-  /** Telefonning oxirgi raqamlari yoki IP qismi. */
-  search?: string;
+  phone?: string;
   page: number;
   limit: number;
 }
 
-export interface BlacklistCreateBody {
-  type: BlacklistType;
-  /** Telefon: `+998XXXXXXXXX`; IP: IPv4 yoki IPv6; qurilma: identifikator. */
-  value: string;
+/** `ReleaseBlacklistDto`: sabab 3–500 belgi. */
+export interface BlacklistReleaseBody {
   reason: string;
-  /** `null` — muddatsiz. */
-  expiresAt: string | null;
 }
 
-/** Qo'shish oynasidagi muddat tanlovi (kunlarda; `null` — muddatsiz). */
-export const BLACKLIST_TERMS = [null, 30, 90, 180] as const;
-export type BlacklistTerm = (typeof BLACKLIST_TERMS)[number];
+/** `BlacklistReleaseDto` — chiqarish yozuvi. */
+export interface BlacklistRelease {
+  id: string;
+  leadId: string;
+  phoneMasked: string;
+  rejections: number;
+  releasedLeadIds: string[];
+  reason: string;
+  releasedAt: string;
+}
+
+/** Sabab chegaralari — backend `@MinLength(3)` / `@MaxLength(500)`. */
+export const RELEASE_REASON = { min: 3, max: 500 } as const;

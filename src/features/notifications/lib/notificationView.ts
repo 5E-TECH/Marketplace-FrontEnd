@@ -1,10 +1,11 @@
-import { Ban, CircleCheck, CircleDot, CircleMinus, CirclePause, CircleX, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { Ban, CircleCheck, CircleDot, CircleMinus, CirclePause, CircleX, Megaphone, Tag, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { addDays, tashkentClock, tashkentDate, tashkentDateTime, tashkentDay } from '../../../shared/lib/tashkentTime';
 import { formatMoneyNbsp } from '../../../shared/ui/MoneyText/formatMoney';
 import type { UserRole } from '../../auth/model/authTypes';
 import type { AppNotification } from '../model/notificationTypes';
 import { maskPhones } from '../../sellerQuality/lib/sellerQualityLogic';
+import { announcementOf } from './announcements';
 
 type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
 
@@ -45,6 +46,16 @@ const FRAUD_KINDS: Record<string, NotificationKind> = {
   STOP_STREAM: { label: 'fr.action.STOP_STREAM', tone: 'neutral', icon: CirclePause },
   BLOCK_AFFILIATE: { label: 'fr.action.BLOCK_AFFILIATE', tone: 'danger', icon: Ban },
 };
+
+/** Ommaviy xabar (BE-87 `broadcast`): offerli — «Yangi offer» («Sahifa yaratish» bilan), offersiz — «E’lon» (aksiya, yangilik). */
+const ANNOUNCEMENT_KINDS = {
+  offer: { label: 'ann.kind.offer', tone: 'info', icon: Tag },
+  news: { label: 'ann.kind.news', tone: 'neutral', icon: Megaphone },
+} as const satisfies Record<string, NotificationKind>;
+
+/** E’lon belgisi: «Sahifa yaratish» bo'lsa — «Yangi offer», aks holda — «E’lon». */
+export const announcementKind = (notification: AppNotification): NotificationKind =>
+  announcementOf(notification)?.createPage ? ANNOUNCEMENT_KINDS.offer : ANNOUNCEMENT_KINDS.news;
 
 /** Panel qatori: holat belgisi, nima bo'ldi (sarlavha), summa (o'ngda) va izoh. */
 export interface NotificationView {
@@ -163,6 +174,11 @@ export function describeNotification(notification: AppNotification, role: UserRo
         kind: FRAUD_KINDS[action] ?? null, amount: null, short: stream ?? heading,
         heading, text: [sentence, action === 'STOP_STREAM' ? t('sq.notif.stopNext') : null].filter(Boolean).join(' ') || null,
       };
+    }
+    case 'broadcast': {
+      // Admin yozgan sarlavha va matn o'zgarishsiz; panelda — belgi bilan (sotuvchida bosilsa «E’lonlar» tabi ochiladi).
+      const title = text(notification.title);
+      return { kind: announcementKind(notification), heading: title ?? body ?? '', amount: null, text: title ? body : null, short: title ?? body ?? '' };
     }
     default:
       // Boshqa kartalarning turlari: backend sarlavhasi va matni o'zgarishsiz.

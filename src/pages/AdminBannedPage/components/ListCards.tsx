@@ -1,8 +1,8 @@
 import { CloudOff, Ellipsis, Lock, Pencil, Plus, RefreshCw, Search, ShieldBan, Trash2, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { CategoryOption } from '../../../features/moderationRules/api/useModerationLists';
-import { adRuleText, bannedDraftChanged, bannedDraftValid, listStamp, PLACE_ORDER } from '../../../features/moderationRules/lib/moderationRules';
-import type { AdRule, BannedGoods, BannedGoodsDraft } from '../../../features/moderationRules/model/moderationRulesTypes';
+import { bannedChanges, bannedDraftValid, isSystemCheck, listStamp } from '../../../features/moderationRules/lib/moderationRules';
+import type { BannedDraft, BannedItem, CheckItem } from '../../../features/moderationRules/model/moderationRulesTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { shortPersonName } from '../../../shared/lib/personName';
 import styles from '../AdminBannedPage.module.css';
@@ -71,37 +71,39 @@ function Chips({ places }: { places: readonly string[] }) {
   return <span className={styles.chips}>{places.map((place) => <span key={place} className={styles.chip}>{t(`bn.place.${place}` as 'bn.place.PRODUCT')}</span>)}</span>;
 }
 
-const who = (name: string | null) => (name ? shortPersonName(name) : '—');
+const who = (name: string | null | undefined) => (name ? shortPersonName(name) : '—');
 
 // ── Taqiqlangan tovarlar ──
 
 interface InlineEdit {
   id: string;
-  draft: BannedGoodsDraft;
+  draft: BannedDraft;
   saving: boolean;
   error: string | null;
-  onChange: (draft: BannedGoodsDraft) => void;
+  onChange: (draft: BannedDraft) => void;
   onCancel: () => void;
   onSave: () => void;
 }
 
 interface BannedCardProps {
   state: ListState;
-  rows: readonly Numbered<BannedGoods>[];
+  rows: readonly Numbered<BannedItem>[];
   total: number;
   phone: boolean;
   categories: readonly CategoryOption[];
+  /** «Qo‘shgan»: yozuv id → qo'shgan admin (audit `moderation.banned.create`). */
+  authors: ReadonlyMap<string, string | null>;
   edit: InlineEdit | null;
   onAdd: () => void;
-  onEdit: (item: BannedGoods) => void;
-  onDelete: (item: BannedGoods) => void;
-  onMenu: (item: BannedGoods, number: number) => void;
+  onEdit: (item: BannedItem) => void;
+  onDelete: (item: BannedItem) => void;
+  onMenu: (item: BannedItem, number: number) => void;
 }
 
-/** Inline tahrir qatori (holatlar 2.1): band shu joyda ochiladi, sabab majburiy. */
-function EditRow({ number, item, edit, categories }: { number: number; item: BannedGoods; edit: InlineEdit; categories: readonly CategoryOption[] }) {
+/** Inline tahrir qatori (holatlar 2.1): band shu joyda ochiladi, sabab majburiy; faqat o'zgargan maydonlar yuboriladi. */
+function EditRow({ number, item, edit, categories }: { number: number; item: BannedItem; edit: InlineEdit; categories: readonly CategoryOption[] }) {
   const { t } = useTranslation();
-  const valid = bannedDraftValid(edit.draft) && bannedDraftChanged(item, edit.draft);
+  const valid = bannedDraftValid(edit.draft) && Object.keys(bannedChanges(item, edit.draft)).length > 0;
   return (
     <tr className={styles.editRow} data-testid="banned-edit-row">
       <td className={styles.num}>{number}</td>
@@ -109,7 +111,7 @@ function EditRow({ number, item, edit, categories }: { number: number; item: Ban
         <div className={styles.editForm}>
           <p className={styles.editHead}><Pencil aria-hidden />{t('bn.edit.inline')}</p>
           <BannedFields draft={edit.draft} onChange={edit.onChange} categories={categories} layout="inline" />
-          <ReasonField value={edit.draft.reason} onChange={(reason) => edit.onChange({ ...edit.draft, reason })} label={t('bn.form.changeReason')} placeholder={t('bn.form.reasonEdit')} />
+          <ReasonField value={edit.draft.reason} onChange={(reason) => edit.onChange({ ...edit.draft, reason })} label={t('bn.form.reason')} placeholder={t('bn.form.reasonAdd')} hint={t('bn.form.reasonHint')} />
           <FormError text={edit.error} />
           <div className={styles.editButtons}>
             <button type="button" className={styles.small} onClick={edit.onCancel} disabled={edit.saving}>{t('bn.cancel')}</button>
@@ -121,9 +123,10 @@ function EditRow({ number, item, edit, categories }: { number: number; item: Ban
   );
 }
 
-export function BannedCard({ state, rows, total, phone, categories, edit, onAdd, onEdit, onDelete, onMenu }: BannedCardProps) {
+export function BannedCard({ state, rows, total, phone, categories, authors, edit, onAdd, onEdit, onDelete, onMenu }: BannedCardProps) {
   const { t } = useTranslation();
-  const scopeLine = (item: BannedGoods) => [item.scope, item.categoryName ? t('bn.list.category', { name: item.categoryName }) : null].filter(Boolean);
+  // Nom ostidagi satr: nega taqiqlangan (sabab) va toifa.
+  const scopeLine = (item: BannedItem) => [item.reason, item.categoryName ? t('bn.list.category', { name: item.categoryName }) : null].filter((line): line is string => Boolean(line));
 
   let body: ReactNode;
   if (state.loading) body = <Loading />;
@@ -155,8 +158,8 @@ export function BannedCard({ state, rows, total, phone, categories, edit, onAdd,
             <div className={styles.itemBody}>
               <strong>{item.name}</strong>
               {scopeLine(item).map((line) => <span key={line}>{line}</span>)}
-              <span className={styles.itemText}>{t('bn.list.basis', { basis: item.basis })}</span>
-              <span className={styles.itemMeta}>{who(item.createdByName)} · {listStamp(item.updatedAt ?? item.createdAt)}</span>
+              <span className={styles.itemText}>{t('bn.list.basis', { basis: item.sourceDocument })}</span>
+              <span className={styles.itemMeta}>{who(authors.get(item.id))} · {listStamp(item.createdAt)}</span>
             </div>
             <button type="button" className={styles.icon} aria-label={t('bn.list.menu', { n: number })} aria-haspopup="dialog" onClick={() => onMenu(item, number)}><Ellipsis aria-hidden /></button>
           </li>
@@ -186,9 +189,9 @@ export function BannedCard({ state, rows, total, phone, categories, edit, onAdd,
                     {scopeLine(item).map((line) => <span key={line}>{line}</span>)}
                   </span>
                 </td>
-                <td className={styles.wrapText}>{item.basis}</td>
+                <td className={styles.wrapText}>{item.sourceDocument}</td>
                 <td className={styles.added} data-col="added">
-                  <span className={styles.stack}><span>{who(item.createdByName)}</span><span>{listStamp(item.updatedAt ?? item.createdAt)}</span></span>
+                  <span className={styles.stack}><span>{who(authors.get(item.id))}</span><span>{listStamp(item.createdAt)}</span></span>
                 </td>
                 <td>
                   <span className={styles.actions}>
@@ -268,24 +271,31 @@ export function ConditionalCard({ phone }: { phone: boolean }) {
   );
 }
 
-// ── Reklama qoidalari ──
+// ── Reklama qoidalari (server tekshiruv bandlari) ──
 
-interface AdRulesCardProps {
+interface ChecksCardProps {
   state: ListState;
-  rows: readonly Numbered<AdRule>[];
+  rows: readonly Numbered<CheckItem>[];
   total: number;
   phone: boolean;
   onAdd: () => void;
-  onEdit: (rule: AdRule) => void;
-  onDelete: (rule: AdRule) => void;
-  onMenu: (rule: AdRule, number: number) => void;
+  onEdit: (item: CheckItem) => void;
+  onDelete: (item: CheckItem) => void;
+  onMenu: (item: CheckItem, number: number) => void;
 }
 
-export function AdRulesCard({ state, rows, total, phone, onAdd, onEdit, onDelete, onMenu }: AdRulesCardProps) {
+/**
+ * «Reklama qoidalari» (admin-taqiqlangan): `GET /admin/moderation/checklist` — mahsulot moderatsiyasidagi «Tekshiruv»
+ * bandlari. Tizim bandi («Dori vositasi emas») o'chirilmaydi — qulf belgisi.
+ */
+export function ChecksCard({ state, rows, total, phone, onAdd, onEdit, onDelete, onMenu }: ChecksCardProps) {
   const { t } = useTranslation();
   const locked = state.unavailable;
   const addButton = <button type="button" className={styles.small} onClick={onAdd} disabled={locked || state.loading || state.error} data-testid="rule-add"><Plus aria-hidden />{t('bn.rule.add')}</button>;
-  const text = (rule: AdRule) => adRuleText(rule, t);
+  const extra = (item: CheckItem) => [
+    item.scope === 'BAD' ? t('bn.rule.badOnlyShort') : null,
+    isSystemCheck(item) ? t('bn.rule.system') : null,
+  ].filter((line): line is string => Boolean(line));
 
   let body: ReactNode;
   if (state.loading) body = <Loading />;
@@ -306,10 +316,10 @@ export function AdRulesCard({ state, rows, total, phone, onAdd, onEdit, onDelete
           <li key={item.id} className={styles.item}>
             <span className={styles.itemNum} aria-hidden>{number}</span>
             <div className={styles.itemBody}>
-              <strong>{text(item).title}</strong>
-              {text(item).description ? <span>{text(item).description}</span> : null}
-              {item.badOnly && !item.code ? <span>{t('bn.rule.badOnlyShort')}</span> : null}
-              <span className={styles.itemChips}><Chips places={PLACE_ORDER.filter((place) => item.places.includes(place))} /></span>
+              <strong>{item.title}</strong>
+              {item.description ? <span>{item.description}</span> : null}
+              {extra(item).map((line) => <span key={line}>{line}</span>)}
+              <span className={styles.itemChips}><Chips places={['PRODUCT']} /></span>
             </div>
             {locked ? null : <button type="button" className={styles.icon} aria-label={t('bn.rule.menu', { n: number })} aria-haspopup="dialog" onClick={() => onMenu(item, number)}><Ellipsis aria-hidden /></button>}
           </li>
@@ -330,20 +340,24 @@ export function AdRulesCard({ state, rows, total, phone, onAdd, onEdit, onDelete
           </thead>
           <tbody>
             {rows.map(({ item, number }) => (
-              <tr key={item.id}>
+              <tr key={item.id} data-testid={`rule-row-${item.id}`}>
                 <td className={styles.num}>{number}</td>
                 <td className={styles.wrapText}>
                   <span className={styles.stack}>
-                    <span>{text(item).title}</span>
-                    {text(item).description ? <span>{text(item).description}</span> : null}
-                    {item.badOnly && !item.code ? <span>{t('bn.rule.badOnlyShort')}</span> : null}
+                    <span>{item.title}</span>
+                    {item.description ? <span>{item.description}</span> : null}
+                    {extra(item).map((line) => <span key={line}>{line}</span>)}
                   </span>
                 </td>
-                <td><Chips places={PLACE_ORDER.filter((place) => item.places.includes(place))} /></td>
+                <td><Chips places={['PRODUCT']} /></td>
                 <td>
                   <span className={styles.actions}>
                     <button type="button" className={styles.icon} aria-label={t('bn.rule.edit', { n: number })} title={t('bn.rule.edit', { n: number })} onClick={() => onEdit(item)} disabled={locked}><Pencil aria-hidden /></button>
-                    <button type="button" className={styles.icon} data-danger aria-label={t('bn.rule.delete', { n: number })} title={t('bn.rule.delete', { n: number })} onClick={() => onDelete(item)} disabled={locked}><Trash2 aria-hidden /></button>
+                    {isSystemCheck(item) ? (
+                      <span className={styles.icon} role="img" aria-label={t('bn.rule.systemHint')} title={t('bn.rule.systemHint')}><Lock aria-hidden /></span>
+                    ) : (
+                      <button type="button" className={styles.icon} data-danger aria-label={t('bn.rule.delete', { n: number })} title={t('bn.rule.delete', { n: number })} onClick={() => onDelete(item)} disabled={locked}><Trash2 aria-hidden /></button>
+                    )}
                   </span>
                 </td>
               </tr>
@@ -356,7 +370,7 @@ export function AdRulesCard({ state, rows, total, phone, onAdd, onEdit, onDelete
 
   return (
     <section className={styles.card} aria-labelledby="rules-h" data-testid="rules-card">
-      <CardHead id="rules-h" title={t('bn.rules.title')} count={state.loading || state.error ? null : total} sub={t('bn.rules.sub')} side={phone ? null : addButton} />
+      <CardHead id="rules-h" title={t('bn.rules.title')} count={state.loading || state.error || locked ? null : total} sub={t('bn.rules.sub')} side={phone ? null : addButton} />
       {locked ? (
         <p className={styles.notice} role="status" data-testid="rules-unavailable">
           <TriangleAlert aria-hidden />
@@ -365,6 +379,7 @@ export function AdRulesCard({ state, rows, total, phone, onAdd, onEdit, onDelete
       ) : null}
       {body}
       {phone && !locked ? <div className={styles.foot}>{addButton}</div> : null}
+      <p className={styles.foot}>{t('bn.rule.placesNote')}</p>
       <p className={styles.foot}>{t('bn.rules.foot')}</p>
     </section>
   );

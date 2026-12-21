@@ -43,7 +43,8 @@ Turlar (backend `apps/notification-service`):
 | `base_price_approved`, `base_price_rejected` | optovik | belgisiz | mahsulot kartasi `/wholesaler/products/{productId}` (BE-68) |
 | `lot_expiry_warning`, `lot_blocked_wholesaler`, `lot_stale_weekly`, `lot_return_scheduled`, `lot_return_rejected` | optovik | belgisiz | «Qoldiq» `/wholesaler/stock` — dizayn §4 «Qoldiq → «Muddat»; partiya» (BE-58, BE-98, BE-57; backend `listPath` `/wholesaler/stock/stale-lots` — frontendda bunday sahifa yo‘q) |
 | `wholesaler_return_ready`, `wholesaler_return_handed`, `wholesaler_return_cancelled` | optovik | belgisiz | «Qaytgan tovar va brak» `/wholesaler/returns` — OT-aktlar (BE-57) |
-| `broadcast`, `problem_orders_daily`, `lot_return_requested` | hamma / nazoratchi / admin | belgisiz | sahifasiz: frontendda sahifa yo‘q (`/supervisor/problem-orders`, admin «Qaytarib olish so‘rovlari») — faqat o‘qiladi |
+| `problem_orders_daily` | nazoratchi | belgisiz | «Buyurtmalar» → «Muammoli» `/supervisor/orders/problems` (FE-74; backend `path` `/supervisor/problem-orders` — frontendda bunday yo‘l yo‘q) |
+| `broadcast`, `lot_return_requested` | hamma / admin | belgisiz | sahifasiz: frontendda sahifa yo‘q (admin «Qaytarib olish so‘rovlari») — faqat o‘qiladi |
 
 Pul xabarlarida `data` — faqat `{withdrawalId}` (`order-sms.controller.ts` onWithdrawalPaid, onWithdrawalFailed).
 Balans sahifasi `withdrawal` ni o‘qiydi: «Pul yechish so‘rovlari» tabi ochiladi, so‘rov birinchi sahifada bo‘lsa —
