@@ -443,10 +443,10 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
             </span>
             {price ? (
               <span className={styles.sumBottom}>
-                <span><span className={styles.sumLabel}>{multi ? t('opm.sumGoods', { count: card.items.length }) : t('opw.sumGoods')}</span> <strong>{sum(price.subtotal)}</strong></span>
-                <span><span className={styles.sumLabel}>{deliveryLabel}</span> <strong>{price.deliveryFee === 0 ? t('opo.free') : sum(price.deliveryFee)}</strong></span>
-                {card.blacklistRejections && price.prepayment ? <span><span className={styles.sumLabel}>{t('opo.prepay')}</span> <strong>{sum(price.prepayment.amount)}</strong></span> : null}
-                <span className={styles.sumTotal}><span>{t('opw.sumTotal')}</span> <strong>{sum(price.totalAmount)}</strong></span>
+                <span><span className={styles.sumLabel}>{multi ? t('opm.sumGoods', { count: card.items.length }) : t('opw.sumGoods')}</span> <strong>{sum(price.subtotal, t)}</strong></span>
+                <span><span className={styles.sumLabel}>{deliveryLabel}</span> <strong>{price.deliveryFee === 0 ? t('opo.free') : sum(price.deliveryFee, t)}</strong></span>
+                {card.blacklistRejections && price.prepayment ? <span><span className={styles.sumLabel}>{t('opo.prepay')}</span> <strong>{sum(price.prepayment.amount, t)}</strong></span> : null}
+                <span className={styles.sumTotal}><span>{t('opw.sumTotal')}</span> <strong>{sum(price.totalAmount, t)}</strong></span>
               </span>
             ) : (
               <span className={styles.sumBottom}><span className={styles.sumLabel}>{quoteState === 'pending' ? t('opo.quoting') : t('opw.sumUnknown')}</span></span>

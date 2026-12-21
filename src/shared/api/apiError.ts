@@ -1,4 +1,6 @@
 import axios from 'axios';
+import { activeLanguage } from '../i18n/activeLanguage';
+import { translate } from '../i18n/useTranslation';
 
 /**
  * Backend beradigan barqaror xato kodlari — API_CONTRACT.md §1.5.
@@ -119,7 +121,7 @@ function readServerMessage(data: unknown): string | null {
 
   const trimmed = candidate.trim();
   // NestJS: yo'l backendda yo'q («Cannot POST /api/v1/…») — taklif endpointi hali qo'shilmagan. Inglizcha texnik matn emas.
-  if (/^Cannot (GET|POST|PUT|PATCH|DELETE) \//.test(trimmed)) return MISSING_ROUTE_MESSAGE;
+  if (/^Cannot (GET|POST|PUT|PATCH|DELETE) \//.test(trimmed)) return missingRouteMessage();
   return trimmed && trimmed.length <= MAX_MESSAGE_LENGTH ? trimmed : null;
 }
 
@@ -162,56 +164,20 @@ export function getApiErrorCode(error: unknown): ApiErrorCode | null {
 }
 
 
-const CODE_MESSAGES: Record<ApiErrorCode, string> = {
-  VALIDATION_ERROR: 'Kiritilgan ma’lumotda xato bor. Tekshirib qayta yuboring.',
-  BUSINESS_RULE_VIOLATION: 'Bu amalni bajarib bo‘lmaydi.',
-  UNAUTHENTICATED: 'Sessiya tugadi. Qayta tizimga kiring.',
-  FORBIDDEN: 'Bu amal uchun ruxsatingiz yo‘q.',
-  NOT_FOUND: 'So‘ralgan ma’lumot topilmadi.',
-  CONFLICT: 'Bu ma’lumot allaqachon mavjud.',
-  INVALID_STATE: 'Joriy holatda bu amalni bajarib bo‘lmaydi.',
-  INSUFFICIENT_STOCK: 'Omborda yetarli qoldiq yo‘q.',
-  RATE_LIMITED: 'Juda ko‘p urinish bo‘ldi. Biroz kutib, qayta urinib ko‘ring.',
-  PAYLOAD_TOO_LARGE: 'Yuborilgan fayl juda katta.',
-  INTERNAL_ERROR:
-    'Serverda vaqtinchalik xato yuz berdi. Birozdan keyin qayta urinib ko‘ring.',
-  LEAD_QUEUE_EMPTY: 'Navbatda lid yo‘q. Yangi lid kelganda «Keyingi lid» yana ishlaydi.',
-  OPERATOR_ON_BREAK: 'Siz tanaffusdasiz. Lid olish uchun holatni «Onlayn» qiling.',
-  OPERATOR_OFFLINE: 'Siz oflaynsiz. Lid olish uchun holatni «Onlayn» qiling.',
-  BOOKING_LIMIT_REACHED: 'Bronlaringiz to‘la. Avval bron qilingan lidlarga natija kiriting.',
-  ADDRESS_NOT_CONFIRMED: 'Manzil tasdiqlanmagan. Avval mijoz manzilini tasdiqlang.',
-  LANDING_NOT_OPEN: 'Sahifa hozir ariza qabul qilmaydi.',
-  OUT_OF_STOCK: 'Omborda bu tovar qolmagan.',
-  LEAD_NOT_TRANSFERABLE: 'Bu lidni o‘tkazib bo‘lmaydi: u navbatda yoki operatorda emas.',
-  LEAD_NOT_REJECTED: 'Faqat «Rad etildi» holatidagi lid qayta ochiladi.',
-  ACTIVE_LEAD_EXISTS: 'Shu raqam va mahsulotda faol lid bor — qayta ochib bo‘lmaydi.',
-  FRAUD_INCIDENT_CLOSED: 'Hodisa yopilgan — qaror allaqachon qabul qilingan.',
-  FRAUD_ACTION_NOT_APPLICABLE: 'Bu chora shu hodisaga mos emas.',
-  WRONG_ITEM: 'Boshqa tovar skanerlandi — bu posilkada yo‘q.',
-  TELEPHONY_NOT_CONFIGURED: 'Telefoniya ulanmagan. Natijani qo‘lda kiriting.',
-  TELEPHONY_FAILED: 'Telefoniya qo‘ng‘iroqni boshlamadi. Qayta urinib ko‘ring.',
-  OPERATOR_PHONE_MISSING: 'Sizga telefon biriktirilmagan. Admin ichki raqam yoki mobil raqam kiritadi.',
-  CALL_REQUEST_EXPIRED: 'Qo‘ng‘iroq so‘rovi eskirdi. Tugmani qayta bosing.',
-  CALL_ACTIVE: 'Tugamagan qo‘ng‘iroq bor. Avval uni tugating.',
-  CALL_REQUIRED: 'Avval qo‘ng‘iroq qiling: bu natijani tizim qo‘ng‘iroqdan aniqlaydi.',
-  CALL_OUTCOME_MISMATCH: 'Natija qo‘ng‘iroq holatiga mos emas. Tizim aniqlagan natijani tasdiqlang.',
-  RECORDING_NOT_READY: 'Yozuv hali tayyor emas. Birozdan keyin qayta oching.',
-  SOFTPHONE_NOT_AVAILABLE: 'Brauzer softfoni berilmagan. Qo‘ng‘iroq stol telefoniga keladi.',
-  REMOTE_WORK_REQUIRED: 'Ish joyi telefon va planshetda faqat admin ruxsati bilan ochiladi.',
-  REMOTE_WORK_ENDING: 'Masofadan ishlash o‘chirildi — yangi lid berilmaydi.',
-  REMOTE_WORK_NOT_OPERATOR: 'Masofadan ishlash faqat operatorga beriladi.',
-  REMOTE_WORK_USER_BLOCKED: 'Bloklangan xodimga ruxsat berib bo‘lmaydi.',
-  COMPLAINT_NO_AFFILIATE: 'Lid sotuvchi sahifasidan emas — shikoyat sotuvchiga bog‘lanmaydi.',
-  COMPLAINT_STATUS_CONFLICT: 'Shikoyat holati o‘zgargan — boshqa admin ko‘rib chiqmoqda yoki yopgan.',
-  COMPLAINT_MEASURE_NOT_APPLICABLE: 'Shikoyatda kreativ yo‘q — «Kreativni o‘chirish» mumkin emas.',
-};
+/** `errorCode` bo'yicha zaxira matn — interfeys tilida (FE-65). */
+const codeMessage = (code: ApiErrorCode) => translate(activeLanguage(), `apiError.code.${code}`);
 
-const MISSING_ROUTE_MESSAGE = 'Bu amal serverda hali yoqilmagan. Keyinroq qayta urinib ko‘ring.';
+/**
+ * Backend `message` i hozir faqat o'zbekcha (FE-65). Interfeys boshqa tilda bo'lsa, ma'nosi kodning o'zida turgan xatolar
+ * (navbat bo'sh, tanaffus, qo'ng'iroq…) — kod matni shu tilda. Umumiy kodlarda sabab server matnida — u qoladi.
+ */
+const SERVER_TEXT_CODES: ReadonlySet<ApiErrorCode> = new Set(['VALIDATION_ERROR', 'BUSINESS_RULE_VIOLATION', 'CONFLICT', 'INVALID_STATE', 'NOT_FOUND']);
 
-const CONNECTION_ERROR_MESSAGE =
-  'Server bilan bog‘lanib bo‘lmadi. Qayta urinib ko‘ring.';
+const missingRouteMessage = () => translate(activeLanguage(), 'apiError.missingRoute');
 
-const TIMEOUT_MESSAGE = 'Tizim javob bermadi. Internet aloqasini tekshirib, qayta urinib ko‘ring.';
+const connectionErrorMessage = () => translate(activeLanguage(), 'apiError.connection');
+
+const timeoutMessage = () => translate(activeLanguage(), 'apiError.timeout');
 
 /** HTTP holat kodi (javob kelgan bo'lsa). */
 export function getApiErrorStatus(error: unknown): number | null {
@@ -275,19 +241,21 @@ export function getRetryAfterSeconds(error: unknown): number | null {
  * errorCode bo'yicha standart matn → ulanish xatosi.
  */
 export function getApiErrorMessage(error: unknown): string {
-  if (isTimeoutError(error)) return TIMEOUT_MESSAGE;
+  if (isTimeoutError(error)) return timeoutMessage();
   if (axios.isAxiosError(error)) {
+    const code = getApiErrorCode(error);
+    if (code && activeLanguage() !== 'uz' && !SERVER_TEXT_CODES.has(code)) return codeMessage(code);
+
     const serverMessage = readServerMessage(getResponseData(error));
     if (serverMessage) return serverMessage;
 
-    const code = getApiErrorCode(error);
-    if (code) return CODE_MESSAGES[code];
+    if (code) return codeMessage(code);
 
     const status = error.response?.status;
-    if (status && status >= 500) return CODE_MESSAGES.INTERNAL_ERROR;
+    if (status && status >= 500) return codeMessage('INTERNAL_ERROR');
 
-    return CONNECTION_ERROR_MESSAGE;
+    return connectionErrorMessage();
   }
 
-  return error instanceof Error ? error.message : CONNECTION_ERROR_MESSAGE;
+  return error instanceof Error ? error.message : connectionErrorMessage();
 }

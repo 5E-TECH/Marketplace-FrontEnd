@@ -1,4 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { currentUserLoaded } from '../../auth/model/authSlice';
+import { setActiveLanguage } from '../../../shared/i18n/activeLanguage';
 
 export type Language = 'uz' | 'ru' | 'en';
 
@@ -22,6 +24,16 @@ interface PreferencesState {
 const initialState: PreferencesState = {
   language: readStoredLanguage(),
 };
+setActiveLanguage(initialState.language);
+
+function storeLanguage(language: Language) {
+  setActiveLanguage(language);
+  try {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+  } catch {
+    // Storage bloklangan bo‘lsa tanlov joriy sessiyada Redux orqali ishlaydi.
+  }
+}
 
 const preferencesSlice = createSlice({
   name: 'preferences',
@@ -29,12 +41,19 @@ const preferencesSlice = createSlice({
   reducers: {
     languageChanged(state, action: PayloadAction<Language>) {
       state.language = action.payload;
-      try {
-        localStorage.setItem(LANGUAGE_STORAGE_KEY, action.payload);
-      } catch {
-        // Storage bloklangan bo‘lsa tanlov joriy sessiyada Redux orqali ishlaydi.
-      }
+      storeLanguage(action.payload);
     },
+  },
+  extraReducers: (builder) => {
+    // FE-65 (BE-90): kirgandan keyin til manbai — profil (`/auth/me`, login, profil saqlandi). Boshqa qurilmada yoki
+    // admin o'zgartirgan til shu yerda ochiladi. `en` — serverda yo'q, faqat brauzer tanlovi: ustidan yozilmaydi.
+    // Backend tilni bermasa (eski versiya) — brauzerdagi tanlov qoladi.
+    builder.addCase(currentUserLoaded, (state, action) => {
+      const language = action.payload.language;
+      if (!language || state.language === 'en' || state.language === language) return;
+      state.language = language;
+      storeLanguage(language);
+    });
   },
 });
 

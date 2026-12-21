@@ -48,11 +48,13 @@ import { wholesalerStockTranslations } from './wholesalerStockTranslations';
 import { financeReconciliationTranslations } from './financeReconciliationTranslations';
 import { adminIntegrationTranslations } from './adminIntegrationTranslations';
 import { financeWithdrawalsTranslations } from './financeWithdrawalsTranslations';
+import { financeAccountsTranslations } from './financeAccountsTranslations';
 import { financeSettlementsTranslations } from './financeSettlementsTranslations';
 import { financeBonusReceiptsTranslations } from './financeBonusReceiptsTranslations';
 import { selfEmployedReviewTranslations } from './selfEmployedReviewTranslations';
 import { supervisorTranslations } from './supervisorTranslations';
 import { redListTranslations } from './redListTranslations';
+import { problemOrdersTranslations } from './problemOrdersTranslations';
 import { supervisorWorkspaceTranslations } from './supervisorWorkspaceTranslations';
 import { operatorProfileTranslations } from './operatorProfileTranslations';
 import { callsPagesTranslations } from './callsPagesTranslations';
@@ -76,7 +78,11 @@ import { wholesalerPaymentsTranslations } from './wholesalerPaymentsTranslations
 import { sellerLeadsTranslations } from './sellerLeadsTranslations';
 import { wholesalerOrdersTranslations } from './wholesalerOrdersTranslations';
 import { complaintTranslations } from './complaintTranslations';
+import { apiErrorTranslations } from './apiErrorTranslations';
 import { supervisorReportTranslations } from './supervisorReportTranslations';
+import { deliveryTestTranslations } from './deliveryTestTranslations';
+import { elchiForecastTranslations } from './elchiForecastTranslations';
+import { broadcastTranslations } from './broadcastTranslations';
 
 export const translations = {
   uz: {
@@ -152,6 +158,7 @@ export const translations = {
     ...financeReconciliationTranslations.uz,
     ...adminIntegrationTranslations.uz,
     ...financeWithdrawalsTranslations.uz,
+    ...financeAccountsTranslations.uz,
     ...financeSettlementsTranslations.uz,
     ...financeBonusReceiptsTranslations.uz,
     ...selfEmployedReviewTranslations.uz,
@@ -180,7 +187,12 @@ export const translations = {
     ...sellerLeadsTranslations.uz,
     ...wholesalerOrdersTranslations.uz,
     ...complaintTranslations.uz,
+    ...apiErrorTranslations.uz,
     ...supervisorReportTranslations.uz,
+    ...deliveryTestTranslations.uz,
+    ...elchiForecastTranslations.uz,
+    ...broadcastTranslations.uz,
+    ...problemOrdersTranslations.uz,
   },
   ru: {
     'common.search': 'Поиск...', 'common.save': 'Сохранить', 'common.cancel': 'Отмена',
@@ -255,6 +267,7 @@ export const translations = {
     ...financeReconciliationTranslations.ru,
     ...adminIntegrationTranslations.ru,
     ...financeWithdrawalsTranslations.ru,
+    ...financeAccountsTranslations.ru,
     ...financeSettlementsTranslations.ru,
     ...financeBonusReceiptsTranslations.ru,
     ...selfEmployedReviewTranslations.ru,
@@ -283,7 +296,12 @@ export const translations = {
     ...sellerLeadsTranslations.ru,
     ...wholesalerOrdersTranslations.ru,
     ...complaintTranslations.ru,
+    ...apiErrorTranslations.ru,
     ...supervisorReportTranslations.ru,
+    ...deliveryTestTranslations.ru,
+    ...elchiForecastTranslations.ru,
+    ...broadcastTranslations.ru,
+    ...problemOrdersTranslations.ru,
   },
   en: {
     'common.search': 'Search...', 'common.save': 'Save', 'common.cancel': 'Cancel',
@@ -358,6 +376,7 @@ export const translations = {
     ...financeReconciliationTranslations.en,
     ...adminIntegrationTranslations.en,
     ...financeWithdrawalsTranslations.en,
+    ...financeAccountsTranslations.en,
     ...financeSettlementsTranslations.en,
     ...financeBonusReceiptsTranslations.en,
     ...selfEmployedReviewTranslations.en,
@@ -386,7 +405,12 @@ export const translations = {
     ...sellerLeadsTranslations.en,
     ...wholesalerOrdersTranslations.en,
     ...complaintTranslations.en,
+    ...apiErrorTranslations.en,
     ...supervisorReportTranslations.en,
+    ...deliveryTestTranslations.en,
+    ...elchiForecastTranslations.en,
+    ...broadcastTranslations.en,
+    ...problemOrdersTranslations.en,
   },
 } as const satisfies Record<Language, Record<string, string>>;
 

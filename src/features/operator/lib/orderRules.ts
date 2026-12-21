@@ -1,3 +1,5 @@
+import { activeLanguage } from '../../../shared/i18n/activeLanguage';
+import { translate } from '../../../shared/i18n/useTranslation';
 import { addDays } from '../../../shared/lib/tashkentTime';
 import { missingAddressFields, type AddressValue } from '../../address/lib/addressValue';
 import { tashkentParts } from './leadRules';
@@ -37,5 +39,5 @@ export function orderBlock({ address, quantity, available, quote }: {
   return null;
 }
 
-/** «0.3 kg», «11.2 kg» — gramm bir kasr belgisigacha. */
-export const kgLabel = (grams: number) => `${Math.round(grams / 100) / 10} kg`;
+/** «0.3 kg», «11.2 kg» («0.3 кг») — gramm bir kasr belgisigacha; birlik interfeys tilida (FE-65). */
+export const kgLabel = (grams: number) => `${Math.round(grams / 100) / 10} ${translate(activeLanguage(), 'unit.kg')}`;

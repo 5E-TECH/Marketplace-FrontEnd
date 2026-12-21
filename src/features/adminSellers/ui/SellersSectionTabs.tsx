@@ -3,16 +3,18 @@ import tabs from '../../adminFraud/ui/SectionTabs.module.css';
 import { useSelfEmployedPageQuery, useSellerCountQuery } from '../../selfEmployedReview/api/selfEmployedQueries';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 
-export type SellersSection = 'sellers' | 'review' | 'pages';
+export type SellersSection = 'sellers' | 'review' | 'pages' | 'broadcasts';
 
 const PATHS: Record<SellersSection, string> = {
   sellers: '/admin/sellers',
   review: '/admin/sellers/self-employed',
   pages: '/admin/sellers/pages',
+  broadcasts: '/admin/sellers/broadcasts',
 };
 
 /**
- * «Sotuvchilar · JShShIR tekshiruvi · Sahifalar» (admin-sotuvchilar, admin-jshshir): pill tablar. Sotuvchilar soni —
+ * «Sotuvchilar · JShShIR tekshiruvi · Sahifalar · Ommaviy xabarlar» (admin-sotuvchilar, admin-jshshir,
+ * admin-ommaviy-xabarlar): pill tablar. Sotuvchilar soni —
  * `GET /admin/users?role=AFFILIATE` jami; navbat — JShShIR arizalari (FE-20) soni. `sellers` berilsa — o'sha son.
  */
 export function SellersSectionTabs({ current, sellers }: { current: SellersSection; sellers?: number | null }) {
@@ -24,6 +26,7 @@ export function SellersSectionTabs({ current, sellers }: { current: SellersSecti
     sellers: sellers === undefined ? total.data ?? null : sellers,
     review: queue.data?.counts.PENDING ?? null,
     pages: null,
+    broadcasts: null,
   };
   return (
     <div role="tablist" aria-label={t('sel.tabs')} className={tabs.tabs}>

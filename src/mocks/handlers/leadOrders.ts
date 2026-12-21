@@ -6,11 +6,11 @@ import type { OrderListItem, OrderStatus } from '../../features/orders/model/ord
 import type { LeadCard, LeadStatus } from '../../features/operator/model/operatorTypes';
 import { MOCK_PRODUCTS } from '../db';
 import { REGION_TREE } from '../fixtures/regions';
-import { addMockOperatorLoad, affiliateOfStream, districtOf, listItem, MOCK_AFFILIATES, MOCK_OPERATORS, onMockOrdersReset, orderDetail, orderStore, type MockOrder } from '../orderStore';
+import { addMockOperatorLoad, affiliateOfStream, districtOf, findMockOrder, listItem, MOCK_AFFILIATES, MOCK_OPERATORS, onMockOrdersReset, orderDetail, orderStore, type MockOrder } from '../orderStore';
 import { samplePdf } from '../samplePdf';
 import { API, fail, ok, seeded } from '../utils';
 import { currentMockUser } from './auth';
-import { mockBlacklistHolds } from './moderationLists';
+import { mockBlacklistRejections } from './moderationLists';
 import { mockLeadHolder, mockOfferOf, mockOperatorLeads, mockOperatorState, mockOwnedByMe, mockQueueOperator, mockStreamOf, releaseMockStock, updateMockOperatorLead } from './operator';
 
 /**
@@ -100,24 +100,29 @@ function fromOrder(order: MockOrder): AdminLeadListItem {
 }
 
 /**
- * Yangi kelgan lidlar (FE-45 taklifi: qora ro'yxat qabulda). Qo'lda qo'shilgan faol yozuv (telefon / IP / qurilma) bo'lsa — lid
- * «Tekshiruvda», aks holda oddiy navbatga tushadi. Avtomatik yozuv (2 marta rad) hozirgi backenddagidek faqat belgi beradi.
+ * Yangi kelgan lidlar (backend `markBlacklisted`): qora ro'yxatdagi raqamdan kelgan lid ham oddiy navbatga tushadi (NEW) —
+ * faqat tarixga «Qora ro‘yxat: …» belgisi yoziladi va kartada `blacklistRejections` (oxirgi chiqarishdan keyingi rad etishlar).
  */
 const receivedLeads: AdminLeadListItem[] = [];
 const receivedPhones = new Map<string, string>();
+const receivedRaw = new Map<string, string>();
 
-/** e2e: ommaviy qabul (`POST /leads`) o'rniga — shu raqam/IP/qurilmadan yangi lid keldi. */
-export function receiveMockLead({ name, phone, ip = null, deviceId = null }: { name: string; phone: string; ip?: string | null; deviceId?: string | null }): AdminLeadListItem {
+/** e2e: ommaviy qabul (`POST /leads`) o'rniga — shu raqamdan yangi lid keldi. */
+export function receiveMockLead({ name, phone }: { name: string; phone: string }): AdminLeadListItem {
   const id = `L-${2001 + receivedLeads.length}`;
   const digits = phone.replace(/\D/g, '');
-  const held = mockBlacklistHolds({ phone: `+${digits}`, ip, deviceId });
+  const rejections = mockBlacklistRejections(`+${digits}`);
   const lead: AdminLeadListItem = {
     id, createdAt: new Date().toISOString(), status: 'NEW', source: 'LANDING', customerName: name,
     phoneMasked: `+998 ${digits.slice(3, 5)} *** ** ${digits.slice(-2)}`, productName: MOCK_PRODUCTS[0].name, affiliateName: affiliateOfStream('h2q7vz').name,
     operatorName: null, orderId: null, productId: MOCK_PRODUCTS[0].id, regionName: null, streamCode: 'h2q7vz', salePrice: 262_000,
-    attemptsCount: 0, operatorId: null, closedNote: null, callbackAt: null, inReview: Boolean(held), statusAt: new Date().toISOString(),
+    attemptsCount: 0, operatorId: null, closedNote: null, callbackAt: null, inReview: false, statusAt: new Date().toISOString(),
   };
   receivedLeads.push(lead);
+  receivedRaw.set(id, `+${digits}`);
+  if (rejections) {
+    extraState.set(id, { history: [{ at: lead.createdAt, fromStatus: 'NEW', toStatus: 'NEW', actor: 'Tizim', note: `Qora ro‘yxat: bu raqam ${rejections} marta rad etgan (7-bo‘lim). Ishga tushishdagi chora — EQ-04` }] });
+  }
   receivedPhones.set(id, `+998 ${digits.slice(3, 5)} ${digits.slice(5, 8)} ${digits.slice(8, 10)} ${digits.slice(10, 12)}`);
   return lead;
 }
@@ -211,7 +216,7 @@ function leadCard(id: string, admin: boolean): AdminLeadCard | null {
     address: order ? { regionSoato: order.regionSoato, regionName: districtOf(order.districtSoato).regionName, districtSoato: order.districtSoato, districtName: districtOf(order.districtSoato).districtName, addressLine: order.addressLine, whereDeliver: order.whereDeliver, confirmedAt: order.confirmedBy.at, editedByOperator: Boolean(order.original) }
       : place && extra ? { regionSoato: place.regionSoato, regionName: place.regionName, districtSoato: extra.district, districtName: place.districtName, addressLine: extra.street, whereDeliver: 'CENTER', confirmedAt: null, editedByOperator: false } : null,
     price: { unitPrice: row.salePrice ?? 262_000, quantity: 1, subtotal: row.salePrice ?? 262_000, whereDeliver: 'CENTER', deliveryFee: 30_000, totalAmount: (row.salePrice ?? 262_000) + 30_000 },
-    rejectReason: null, callScript: null, callScriptLanguage: null, operatorLanguage: 'uz', stockShortage: false, blacklistRejections: null, attemptsCount: row.attemptsCount ?? 0,
+    rejectReason: null, callScript: null, callScriptLanguage: null, operatorLanguage: 'uz', stockShortage: false, blacklistRejections: receivedRaw.has(id) ? mockBlacklistRejections(receivedRaw.get(id) ?? '') || null : null, attemptsCount: row.attemptsCount ?? 0,
     bookedUntil: null, nextAttemptAt: row.callbackAt ?? null, orderId: order?.id ?? null,
     attempts: Array.from({ length: Math.min(row.attemptsCount ?? 0, 6) }, (_, index) => ({ at: ago((extra?.minutesAgo ?? 60) - 4 - index * 30), operatorName: row.operatorName ?? 'Dilnoza R.', outcome: ({ NO_CONTACT: 'NO_ANSWER', CONFIRMED: 'CONFIRMED', REJECTED: 'REJECTED', INVALID: 'INVALID', MERGED: 'DUPLICATE' } as const)[row.status as 'NO_CONTACT'] ?? 'CALL_LATER' as const, comment: null })),
     history: [
@@ -575,7 +580,8 @@ export const leadOrdersHandlers = [
   http.get(`${API}/admin/orders/:id`, ({ request, cookies, params }) => {
     const { denied, user } = guard(request, cookies, STAFF);
     if (denied) return denied;
-    const order = orderStore().orders.get(String(params.id));
+    // FE-74: muammoli buyurtmalar ro'yxati backend kabi raqamli ID beradi («1245») — karta ikkalasini ham ochadi.
+    const order = findMockOrder(String(params.id));
     return order ? ok(orderDetail(order, user.role)) : fail(404, 'NOT_FOUND', 'Buyurtma topilmadi');
   }),
 

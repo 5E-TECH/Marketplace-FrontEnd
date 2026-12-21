@@ -1,8 +1,7 @@
 import axios from 'axios';
 import { getApiErrorMessage } from '../../../shared/api/apiError';
-
-const INVALID_CREDENTIALS_MESSAGE = 'Telefon raqami yoki parol noto‘g‘ri. Tekshirib, qayta kiriting.';
-const ACCESS_DENIED_MESSAGE = 'Bu amal sizning rolingiz uchun yopiq.';
+import { activeLanguage } from '../../../shared/i18n/activeLanguage';
+import { translate } from '../../../shared/i18n/useTranslation';
 
 /**
  * FAQAT login/registratsiya formalari uchun — ma'lumot sahifalarida
@@ -18,8 +17,9 @@ export function getAuthErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const status = error.response?.status;
 
-    if (status === 401) return INVALID_CREDENTIALS_MESSAGE;
-    if (status === 403) return ACCESS_DENIED_MESSAGE;
+    // Interfeys tilida (FE-65).
+    if (status === 401) return translate(activeLanguage(), 'login.invalidCredentials');
+    if (status === 403) return translate(activeLanguage(), 'apiError.roleDenied');
   }
 
   return getApiErrorMessage(error);

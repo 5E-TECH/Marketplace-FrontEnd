@@ -466,3 +466,158 @@
   font-size: 13px;
   line-height: 18px;
 }
+
+/* Sotuvchi: «Hammasi · E’lonlar» tablari (sotuvchi-elonlar №91 — bildirishnomalar panelidagi tab; komponentlar-E §5
+   pill tablari, panel ichida 32 / sensorli 44). */
+.tabs {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  padding: 10px 20px;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--color-border);
+}
+
+[data-touch] .tabs { padding: 8px 16px; }
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  margin: 0;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+[data-touch] .tab { height: 44px; padding: 0 16px; font-size: 14px; line-height: 20px; }
+.tab:has(.tabCount) { padding-right: 6px; }
+.tab:hover:not([aria-selected='true']) { border-color: var(--color-border-hover); color: var(--color-text); }
+.tab[aria-selected='true'] { border-color: var(--color-action-soft); background: var(--color-action-soft); color: var(--color-action); }
+.tab:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+.tabCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--color-danger);
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* E’lon: to'liq matn (qatorlar saqlanadi), offer nomi va «Sahifa yaratish». */
+.annBody { white-space: pre-line; }
+
+.annOffer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  color: var(--color-text);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.annOffer > svg { width: 14px; height: 14px; flex: none; color: var(--color-text-secondary); }
+
+.annActions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 0 20px 14px 32px;
+}
+
+[data-touch] .annActions { padding: 0 16px 16px 30px; }
+
+.annCreate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-action);
+  color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+[data-touch] .annCreate { height: 44px; padding: 0 16px; font-size: 14px; line-height: 20px; }
+.annCreate:hover { background: var(--color-action-hover); }
+.annCreate[aria-busy] { cursor: progress; }
+.annCreate:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.annCreate > svg { width: 16px; height: 16px; flex: none; }
+
+.annError {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* «Hammasi» tabida bosilgan e’lon — ajratilgan. */
+.item[data-focused] .row { background: var(--color-action-soft); }
+
+.annMore {
+  display: flex;
+  justify-content: center;
+  padding: 12px 20px 4px;
+  border-top: 1px solid var(--color-border);
+}
+
+/* Admin namunasi: sotuvchi «E’lonlar» tabidagi qator — panel ko'rinishida, bosilmaydi. */
+.previewFrame {
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 21px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+}
+
+.previewHead {
+  margin: 0;
+  padding: 10px 20px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: var(--color-sunken);
+}
+
+.previewFrame .item { border-top: 0; }
+.previewFrame .row { cursor: default; }
+.previewFrame .row:hover { background: transparent; }
+.previewFrame .annCreate { cursor: default; }

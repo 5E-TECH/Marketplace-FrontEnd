@@ -8,6 +8,7 @@ import { MOCK_PRODUCT_SALES } from '../fixtures/wholesalerFinance';
 import { layerOf } from '../policyLayers';
 import { API, fail, ok, pageOf } from '../utils';
 import { currentMockUser } from './auth';
+import { mockApproveBodyError, mockBannedMark, mockChecklistError } from './moderationLists';
 import { inboundProductRecords, warehouseStockRows } from './warehouse';
 
 /**
@@ -105,8 +106,10 @@ const inPriceQueue = (product: MockAdminProduct) => product.cpaEnabled && !produ
 const INTERNAL_KEYS = ['deliveryMode', 'deliveryModeSource', 'marketSource', 'marketCheckedAt', 'priceQueuedAt', 'fixedMaxSalePrice', 'stock', 'results', 'hasVideo'] as const;
 
 function productResponse(product: MockAdminProduct, list = false) {
-  const dto: Partial<MockAdminProduct> = { ...product };
+  const dto: Partial<MockAdminProduct> & { banned?: ReturnType<typeof mockBannedMark> } = { ...product };
   INTERNAL_KEYS.forEach((key) => delete dto[key]);
+  // BE-64 (TC4): toifa (yoki ota toifa) taqiqlangan ro'yxatda — belgi.
+  dto.banned = mockBannedMark(product.categoryId);
   if (!list) return { ...dto, results: product.results };
   const layer = layerOf(product);
   const pricing = mockPricing(product, {}, layer);
@@ -284,10 +287,14 @@ export const adminHandlers = [
     return product ? ok(productResponse(product)) : fail(404, 'NOT_FOUND', 'Mahsulot topilmadi');
   }),
 
-  // BE-07 `adminApprove`: holat, majburiy maydonlar va optovik shartnomasi tekshiriladi.
-  http.post(`${API}/admin/products/:id/approve`, ({ request, cookies, params }) => {
+  // BE-07 `adminApprove`: holat, majburiy maydonlar va optovik shartnomasi tekshiriladi; BE-64 — tekshiruv ro'yxati (`checklist`).
+  http.post(`${API}/admin/products/:id/approve`, async ({ request, cookies, params }) => {
     const { denied, actor } = guard(request, cookies);
     if (denied) return denied;
+    const raw: unknown = await request.json().catch(() => ({}));
+    const body = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+    const invalid = mockApproveBodyError(body);
+    if (invalid) return invalid;
     const product = findProduct(params.id);
     if (!product) return fail(404, 'NOT_FOUND', 'Mahsulot topilmadi');
     if (product.status === 'ACTIVE') return fail(409, 'CONFLICT', 'Mahsulot allaqachon tasdiqlangan');
@@ -302,6 +309,9 @@ export const adminHandlers = [
     }
     const wholesaler = db.inbound.wholesalers.find((item) => item.id === product.shopId);
     if (product.cpaEnabled && wholesaler && !wholesaler.tin) return fail(409, 'CONFLICT', 'Optovik STIR i kiritilmagan — CPA mahsulotini tasdiqlab bo‘lmaydi (fiskal chek)');
+    // BE-64: boshqa shartlardan keyin — mahsulotga taalluqli hamma faol band belgilangan bo'lishi kerak.
+    const unchecked = mockChecklistError(product, body.checklist as string[]);
+    if (unchecked) return unchecked;
     const from = product.status;
     product.status = 'ACTIVE';
     product.moderationNote = null;
@@ -617,7 +627,7 @@ export const adminHandlers = [
     const empty: OfferContent = {
       productId, callScript: null, callScriptRu: null, bothScriptsRequired: false, highlights: [], boxContents: [], updatedAt: new Date(0).toISOString(),
     };
-    return ok(db.offerContents[productId] ?? empty);
+    return ok({ ...(db.offerContents[productId] ?? empty), bothScriptsRequired: db.offerScriptsRequired });
   }),
 
   // Backend `updateContent`: bo'sh qatorlar tashlanadi; skript berilmasa — o'zgarmaydi.
@@ -626,6 +636,9 @@ export const adminHandlers = [
     if (denied) return denied;
     const productId = String(params.productId);
     const body = (await request.json().catch(() => ({}))) as Partial<OfferContent>;
+    // `UpdateOfferContentDto` + `forbidNonWhitelisted`: boshqa maydon (masalan `bothScriptsRequired`) — 400.
+    const extra = Object.keys(body).filter((key) => !['callScript', 'callScriptRu', 'highlights', 'boxContents'].includes(key));
+    if (extra.length) return fail(400, 'VALIDATION_ERROR', `property ${extra[0]} should not exist`, undefined, { details: extra.map((field) => ({ field, error: `property ${field} should not exist` })) });
     if (!Array.isArray(body.highlights) || !Array.isArray(body.boxContents)) return fail(400, 'VALIDATION_ERROR', 'highlights va boxContents ro‘yxat bo‘lishi kerak');
     if (body.highlights.length > 10 || body.boxContents.length > 20) return fail(400, 'VALIDATION_ERROR', 'Qatorlar soni chegaradan ko‘p');
     if ([...body.highlights, ...body.boxContents].some((line) => line.length > 200)) return fail(400, 'VALIDATION_ERROR', 'Har qator 200 belgigacha');
@@ -635,13 +648,20 @@ export const adminHandlers = [
     const saved: OfferContent = {
       productId,
       callScript: body.callScript === undefined ? previous?.callScript ?? null : body.callScript?.trim() || null,
-      // BE-90: rus skripti ham xuddi shunday; `OFFER_SCRIPTS_REQUIRED` sukut o'chiq — majburiy emas.
+      // BE-90: rus skripti ham xuddi shunday (berilmasa — o'zgarmaydi, bo'sh yoki null — o'chiriladi).
       callScriptRu: body.callScriptRu === undefined ? previous?.callScriptRu ?? null : body.callScriptRu?.trim() || null,
-      bothScriptsRequired: false,
+      bothScriptsRequired: db.offerScriptsRequired,
       highlights: clean(body.highlights),
       boxContents: clean(body.boxContents),
       updatedAt: new Date().toISOString(),
     };
+    // OPR-10 (`OFFER_SCRIPTS_REQUIRED=on`): faol offerda (CPA yoqilgan, tasdiqlangan, bloklanmagan) skript bo'sh — 400,
+    // hech narsa saqlanmaydi. Xabar — backend `offerScriptsMissingMessage`.
+    const product = findProduct(productId);
+    const missing = [saved.callScript ? null : 'o‘zbek', saved.callScriptRu ? null : 'rus'].filter(Boolean);
+    if (db.offerScriptsRequired && missing.length && product?.cpaEnabled && product.status === 'ACTIVE' && !product.isBlocked) {
+      return fail(400, 'VALIDATION_ERROR', `Faol offerda o‘zbek va rus suhbat skripti majburiy (OPR-10): ${missing.join(' va ')} skripti kiritilmagan`);
+    }
     db.offerContents[productId] = saved;
     audit(productId, 'offer.content', actor, { script: body.callScript !== undefined });
     return ok(saved);

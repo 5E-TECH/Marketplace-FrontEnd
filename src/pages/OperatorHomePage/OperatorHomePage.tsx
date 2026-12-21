@@ -349,7 +349,7 @@ export default function OperatorHomePage() {
         const fee = price ? (price.deliveryFee === 0 ? t('opo.free') : formatMoney(price.deliveryFee)) : null;
         notification.success({
           title: t('opo.doneTitle'),
-          description: t(isMultiItem(saved) ? 'opm.toastText' : 'opo.toastText', { lead: leadNumber(saved.id), name: saved.customerName, sum: price ? `${formatMoney(price.subtotal)} + ${fee} so‘m` : '—' }),
+          description: t(isMultiItem(saved) ? 'opm.toastText' : 'opo.toastText', { lead: leadNumber(saved.id), name: saved.customerName, sum: price ? `${formatMoney(price.subtotal)} + ${fee} ${t('money.currency')}` : '—' }),
           placement: 'bottomRight',
           duration: 6,
         });
