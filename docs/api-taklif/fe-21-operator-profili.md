@@ -17,7 +17,7 @@ Jonli yangilanish: holat va «Hozir» — har 5 s (`queue-summary`), profil va q
 | Ism, holat, «Hozir», bronlar | `GET /operator/queue-summary` | `operators[] {operatorId, name, state, activeBookings, maxBookings, scheduledCalls, activity}`; `since` — FE-11 §3 taklifi. Hech kirmagan operator bu ro'yxatda yo'q |
 | Rejalashtirilgan qo'ng'iroqlar, «Hozir» dagi mijoz | `GET /supervisor/queue` (FE-11 §2 taklifi) yoki `/admin/leads?tab=ACTIVE` | CALLBACK + `operatorId`; `customerName`, `productName`, `bookedUntil` |
 | Kod, softfon, qo'shilgan sana, oxirgi kirish | `GET /supervisor/team` (FE-15 §14 taklifi) | profil (§2) bo'lmasa — shu yerdan; u ham bo'lmasa kod `userCode(id)` |
-| «Bugun» (zaxira) | `GET /admin/operators/stats?from&to` (FE-11 §4 / FE-15 §13 taklifi) | profil `today` bermasa — operator qatori; jamoa — hamma qatorlar yig'indisi |
+| «Bugun» (zaxira) | `GET /supervisor/metrics?from&to&groupBy=OPERATOR` (BE-55, FE-11 §4) | profil `today` bermasa — operator qatori (qatori yo'q — «—»); jamoa — hamma qatorlar yig'indisi |
 | So'nggi qo'ng'iroqlar | `GET /calls?operatorId&from&to&page=1&limit=4` | bugun (Toshkent); «Hammasi · N» — `total` |
 | Tinglash | `POST /calls/{id}/recording-link {mode: LISTEN}` | audit `call.recording.listen` (FE-11 §1) |
 | Nizoli deb belgilash | `POST /calls/{id}/dispute {kind, reason}` | FE-11 §6.1 taklifi |
@@ -110,7 +110,7 @@ Audit: `operator.bonus.revoke-request` `{incidentId, orderIds, reason}`, `entity
 
 | Endpoint | Ekranda |
 |---|---|
-| profil (§2) | ism va holat — `queue-summary`; kod/softfon — `/supervisor/team`; «Bugun» — `/admin/operators/stats`; ular ham yo'q bo'lsa — «—»; hodisa ogohlantirishi va bonus qaytarilgani ko'rinmaydi, bonus so'rovi o'chiq |
+| profil (§2) | ism va holat — `queue-summary`; kod/softfon — `/supervisor/team`; «Bugun» — `/supervisor/metrics?groupBy=OPERATOR`; ular ham yo'q bo'lsa — «—»; hodisa ogohlantirishi va bonus qaytarilgani ko'rinmaydi, bonus so'rovi o'chiq |
 | davr (§3) | rad foizi «—», «Jamoa, shu davr: —»; jadvalda 7 kun, qiymatlar «—» |
 | so'rov (§4) | toast «serverda hali yoqilmagan» |
 | ism hech qayerdan topilmadi | «Operator topilmadi» (dizaynda yo'q kadr — FE-11 operator oynasidagi matn) |

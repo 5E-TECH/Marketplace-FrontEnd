@@ -1,9 +1,10 @@
 import type { OperatorStats } from '../api/operatorApi';
 
 /**
- * «Statistikam» (operator-statistikam, №106; OPR-7). Backendda bor: BE-25/BE-45 `GET /operator/stats?from&to`
- * (urinishlar, tasdiq, foizlar, median, upsell, bonus). Taklif (docs/api-taklif/sahifa-qongiroqlar.md §2–3) —
- * kelmasa ekran ularsiz: lidlar, yaroqli lidlar, yetkazilgan / rad etilgan buyurtmalar, bekor qilingan bonuslar.
+ * «Statistikam» (operator-statistikam, №106; OPR-7). Backendda bor: BE-25/BE-45/BE-51 `GET /operator/stats?from&to`
+ * (urinishlar, tasdiq, foizlar, median, upsell, sotuv bonusi `salesBonus`, bekor qilingan bonuslar
+ * `bonusCancellations`). Taklif (docs/api-taklif/sahifa-qongiroqlar.md §3) — kelmasa ekran ularsiz: lidlar, yaroqli
+ * lidlar, yetkazilgan / rad etilgan buyurtmalar.
  */
 export type OperatorStatsView = OperatorStats & {
   /** Davrda ishlangan lidlar (urinish bo'lgan). */
@@ -13,24 +14,13 @@ export type OperatorStatsView = OperatorStats & {
   /** Shu davrda tasdiqlanganlardan: mijoz oldi / olmadi (sotilish foizi asosi). */
   delivered?: number | null;
   refused?: number | null;
-  /** «Batafsil»: bekor qilingan (qaytarib olingan) bonuslar. */
-  upsellBonusCancellations?: OperatorBonusCancellation[] | null;
-  /**
-   * Sotuv bonusi (14-qoida: buyurtmani tasdiqlagan operatorga) — «Bonus» katagi. Backendda hali yo'q (taklif,
-   * docs/api-taklif/sahifa-qongiroqlar.md §3); kelmaguncha katakda «—». Upsell bonusi (`upsellBonus`) — Upsell katagida.
-   */
-  salesBonus?: number | null;
 };
 
-export interface OperatorBonusCancellation {
-  orderId: string;
-  confirmedAt: string | null;
-  cancelledAt: string;
-  /** `RETURNED` — mijoz olmadi (BE-45 TC6); `FAKE_CONFIRM` — soxta tasdiq (TZ 7, admin qarori). */
-  reason: string;
-  decidedBy: string | null;
-  amount: number | null;
-}
+/**
+ * BE-51 bekor qilingan bonus (`bonusCancellations[]`): `kind` SALE | UPSELL, `reason` RETURNED (yetkazilgan buyurtma
+ * qaytarildi) | FRAUD (firibgarlik markazida admin qarori, `rule` — hodisa qoidasi, `decidedBy` — admin ismi).
+ */
+export type OperatorBonusCancellation = OperatorStats['bonusCancellations'][number];
 
 /** Taklif `GET /operator/stats/days` kuni (FE-21 `/supervisor/operators/{id}/stats` shakli). */
 export interface OperatorStatsDay {

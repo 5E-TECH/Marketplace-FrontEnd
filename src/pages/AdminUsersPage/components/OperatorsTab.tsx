@@ -62,7 +62,7 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
   const searchId = useId();
   const teams = useTeamsQuery();
   const live = useOperatorsLiveQuery();
-  const stats = useOperatorsStatsQuery(filters.period);
+  const stats = useOperatorsStatsQuery(filters.period, 'admin');
   // Telefonlar (BE-15): backendda ro'yxat yo'q — har operatorga alohida so'rov, kesh 5 daqiqa.
   const operatorIds = (staff ?? []).filter((user) => user.role === 'OPERATOR_LEAD').map((user) => user.id);
   const phones = useOperatorPhonesQuery(operatorIds);

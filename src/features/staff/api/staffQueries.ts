@@ -6,6 +6,7 @@ import type { StatsPeriod } from '../model/operatorTypes';
 import type { AccountsPageParams, StaffListFilter, UserAccount } from '../model/staffTypes';
 import {
   assignTeam, changeTeamSupervisor, createTeam, deleteOperatorPhone, getOperatorPhone, getOperatorsLive, getOperatorsStats, setOperatorPhone,
+  type StatsScope,
 } from './operatorsApi';
 import {
   activateMember, addTeamMember, deactivateMember, getMemberHistory, getSupervisorTeam, requestMemberBlock, requestMemberUnblock, resendMemberSms,
@@ -43,7 +44,7 @@ export const staffKeys = {
   teams: () => [...staffKeys.all, 'teams'] as const,
   live: () => [...staffKeys.all, 'operators-live'] as const,
   phone: (id: string) => [...staffKeys.all, 'operator-phone', id] as const,
-  stats: (period: StatsPeriod) => [...staffKeys.all, 'operator-stats', period] as const,
+  stats: (period: StatsPeriod, scope: StatsScope) => [...staffKeys.all, 'operator-stats', scope, period] as const,
   supervisorTeam: () => [...staffKeys.all, 'supervisor-team'] as const,
   memberHistory: (id: string) => [...staffKeys.all, 'member-history', id] as const,
 };
@@ -175,9 +176,10 @@ function usePhoneMutation<TVariables extends { id: string }, TResult>(
 export const useSetOperatorPhoneMutation = () => usePhoneMutation(setOperatorPhone, (phone) => phone);
 export const useDeleteOperatorPhoneMutation = () => usePhoneMutation(deleteOperatorPhone, () => null);
 
-export const useOperatorsStatsQuery = (period: StatsPeriod, enabled = true) => useQuery({
-  queryKey: staffKeys.stats(period),
-  queryFn: ({ signal }) => getOperatorsStats(period, signal),
+/** Operator ko'rsatkichlari: `scope` — sahifa kimniki (admin — `/admin/metrics`, nazoratchi — `/supervisor/metrics`). */
+export const useOperatorsStatsQuery = (period: StatsPeriod, scope: StatsScope, enabled = true) => useQuery({
+  queryKey: staffKeys.stats(period, scope),
+  queryFn: ({ signal }) => getOperatorsStats(period, scope, signal),
   enabled,
   placeholderData: keepPreviousData,
 });
