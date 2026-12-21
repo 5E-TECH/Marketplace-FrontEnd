@@ -5,7 +5,7 @@ import { orderKeys } from '../../orders/api/ordersQueries';
 import { loadGraded, saveGraded } from '../model/gradedStore';
 import type { GradedReturn, GradeInput, ReturnInspection } from '../model/returnTypes';
 import {
-  cancelReceipt, createWholesalerAct, finishReceipt, getDefectActs, getGradedReturns, getReceipts, getReturnParcels, getWholesalerBoard,
+  cancelReceipt, cancelWholesalerAct, createWholesalerAct, finishReceipt, getDefectActs, getGradedReturns, getReceipts, getReturnParcels, getWholesalerBoard,
   gradeReturn, handOverWholesalerAct, reportUnknownParcel, scanReceipt, startReceipt, uploadDefectPhotos, uploadSignedWholesalerAct,
 } from './returnsApi';
 
@@ -99,7 +99,7 @@ export function useReportParcelMutation() {
   return useMutation({ mutationFn: reportUnknownParcel });
 }
 
-/** Taklif: optovikka topshirish (404 — `null`). */
+/** BE-57: optovikka topshirish sahifasi (eski serverda yo'l yo'q — `null`). */
 export function useWholesalerBoardQuery() {
   return useLiveQuery({ queryKey: returnKeys.wholesaler, queryFn: ({ signal }) => getWholesalerBoard(signal), retry: false });
 }
@@ -115,6 +115,14 @@ export function useHandOverWholesalerActMutation() {
   return useMutation({ mutationFn: handOverWholesalerAct, onSuccess: () => refresh() });
 }
 
+/** Imzo kutayotgan aktni bekor qilish — qatorlar yana «Topshirishga tayyor» ga qaytadi. */
+export function useCancelWholesalerActMutation() {
+  const refresh = useReturnsRefresh();
+  return useMutation({ mutationFn: cancelWholesalerAct, onSuccess: () => refresh() });
+}
+
+/** Imzolangan skan — aktda `signedScan` paydo bo'ladi (qayta yuklash tugmasi yashiriladi). */
 export function useUploadSignedActMutation() {
-  return useMutation({ mutationFn: uploadSignedWholesalerAct });
+  const client = useQueryClient();
+  return useMutation({ mutationFn: uploadSignedWholesalerAct, onSuccess: () => client.invalidateQueries({ queryKey: returnKeys.wholesaler }) });
 }

@@ -4,10 +4,10 @@ import type { SellerStatus } from '../../staff/model/staffTypes';
 export type { SellerStatus };
 
 /**
- * Admin «Sotuvchilar» bo'limi (FE-35; admin-sotuvchilar №150, admin-sotuvchi-karta №151, «Sahifalar» №153). Ma'lumot
- * ikki manbadan: taklif `GET /admin/sellers*` va `GET /admin/streams` (docs/api-taklif/fe-35-admin-sotuvchilar.md) yoki —
- * server hali bermasa (404) — mavjud endpointlardan yig'iladi: `/admin/users`, `/admin/metrics` (BE-46),
- * `/admin/finance/self-employed` (FE-20), `/admin/fraud/actions` (FE-21).
+ * Admin «Sotuvchilar» bo'limi (FE-35; admin-sotuvchilar №150, admin-sotuvchi-karta №151, «Sahifalar» №153). Ma'lumot —
+ * backend BE-55: `GET /admin/sellers`, `GET /admin/sellers/{id}`, `GET /admin/streams` (+ `…/stop`, `…/resume`).
+ * Server yo'lni bilmasa (eski backend, 404 «Cannot GET») — mavjud endpointlardan yig'iladi: `/admin/users`,
+ * `/admin/metrics` (BE-46), `/admin/finance/self-employed` (FE-20), `/admin/fraud/actions` (FE-21).
  */
 
 /** Sotuvchining JShShIR holati: NONE — kiritmagan. */
@@ -45,9 +45,15 @@ export interface SellerStats {
 export interface SellerBalance {
   available: number | null;
   hold: number | null;
+  /** Ochiq pul yechish so'rovlarida band va yechish mumkin bo'lgan qism (BE-55 `balance`); yig'ilganda — `null`. */
+  reserved?: number | null;
+  withdrawable?: number | null;
   /** Qaysi lahzaga (ISO). */
   at: string | null;
 }
+
+/** Sifat (BE-55, TZ 7): 50 liddan kam — baholanmaydi; yaroqli < 60% yoki tasdiq < 25% — past. */
+export type SellerQuality = 'NOT_RATED' | 'OK' | 'LOW';
 
 export interface SellerSelfEmployed {
   status: SelfEmployedState;
@@ -58,11 +64,11 @@ export interface SellerSelfEmployed {
 export interface SellerRow {
   id: string;
   name: string;
-  /** Serverdan kelgan raqam — ekranda faqat `maskSellerPhone` orqali. */
+  /** Serverdan kelgan raqam (BE-55 — faqat oxirgi 4 raqam, `****2233`) — ekranda faqat `maskSellerPhone` orqali. */
   phone: string;
   status: SellerStatus;
   statusSince: string | null;
-  /** Sahifalar soni va to'xtatilgani — taklif; `null` — server bermaydi. */
+  /** Sahifalar soni va to'xtatilgani; `null` — server bermaydi (yig'ilgan ro'yxat). */
   streams: number | null;
   stoppedStreams: number | null;
   offerVersion: string | null;
@@ -71,6 +77,8 @@ export interface SellerRow {
   /** `null` — davrda statistika qatori yo'q (lid ham, klik ham yo'q). */
   stats: SellerStats | null;
   balance: SellerBalance | null;
+  quality: SellerQuality | null;
+  lastLoginAt: string | null;
   createdAt: string;
 }
 
@@ -93,11 +101,16 @@ export interface SellersPage {
   total: number;
   page: number;
   limit: number;
-  counts: SellerCounts;
+  counts: SellerCounts | null;
   /** JShShIR filtri bo'yicha: tasdiqlanmaganlar tarkibi (dizayn: «kiritilmagan 24 · tekshiruvda 4 · rad etilgan 1»). */
   notVerified: { NONE: number; PENDING: number; REJECTED: number } | null;
-  /** `server` — taklif `GET /admin/sellers`; `composed` — mavjud endpointlardan yig'ilgan (balans va sahifalar yo'q). */
+  /** `server` — `GET /admin/sellers`; `composed` — mavjud endpointlardan yig'ilgan (balans va sahifalar yo'q). */
   source: 'server' | 'composed';
+  /**
+   * Server qo'llamagan filtr va saralash: `sort`, `selfEmployed` — backend bu parametrlarni qabul qilmaydi; ro'yxat bir
+   * sahifaga (100 tagacha) sig'sa brauzerda qo'llanadi, sig'masa — qo'llanmaydi va sahifada izoh chiqadi.
+   */
+  unapplied: Array<'sort' | 'selfEmployed'>;
   /** Server qabul qilmagan filtrlar (masalan `productId`) — sahifada izoh. */
   dropped: string[];
 }
@@ -118,13 +131,19 @@ export interface SellerProfile {
   status: SellerStatus;
   createdAt: string;
   sanction: SellerSanction | null;
-  block: { at: string; by: string | null; reason: string | null } | null;
+  /** `at` — server bilmasa (audit yozilmagan) `null`; `source` — admin yoki firibgarlik qarori. */
+  block: { at: string | null; by: string | null; reason: string | null; source?: 'ADMIN' | 'FRAUD' } | null;
   selfEmployed: (SellerSelfEmployed & { pinflLast4: string | null; activity: string | null; checkedAt: string | null }) | null;
   balance: SellerBalance;
-  /** Taklif: profil va hujjatlar. `undefined` — server bermaydi. */
-  offer?: { version: string; acceptedAt: string } | null;
+  /** Profil va hujjatlar. `undefined` — server bermaydi (to'lov kartasi, raqam tasdiqlangan sana — taklif). */
+  offer?: { version: string; acceptedAt: string; current?: boolean } | null;
   payoutCard?: { mask: string; system: string | null; addedAt: string | null } | null;
   phoneVerifiedAt?: string | null;
+  /** Kartadagi sahifalar (BE-55: 100 tagacha, yangisi oldin); `null` — server bermadi (yig'ilgan karta yoki manba ishlamadi). */
+  streams: SellerStream[] | null;
+  streamsTotal: number | null;
+  /** Server javob bermagan bloklar (`balance`, `streams`, `withdrawals`, `measures`, `blocks`, `selfEmployed`). */
+  unavailable: string[];
   source: 'server' | 'composed';
 }
 
@@ -142,7 +161,10 @@ export interface SellerLedgerEntry {
 
 export type StreamStatus = 'ACTIVE' | 'STOPPED';
 
-/** Sahifa (oqim) — taklif `GET /admin/streams`. */
+/** Sahifa nima sababdan yopiq: admin, firibgarlik qarori yoki sotuvchi bloklangani (BE-55 `stop.source`). */
+export type StreamStopKind = 'ADMIN' | 'BLOCK' | 'FRAUD';
+
+/** Sahifa (oqim) — BE-55 `GET /admin/streams` qatori. */
 export interface SellerStream {
   id: string;
   code: string;
@@ -152,28 +174,32 @@ export interface SellerStream {
   productId: string;
   productName: string;
   salePrice: number;
-  /** Ustama: tasdiqlangan narxdan farq (so'm); 0 — tasdiqlangan narx. */
-  markup: number;
+  /** Ustama: tasdiqlangan narxdan farq (so'm); `null` — server bermaydi (taklif). */
+  markup: number | null;
   status: StreamStatus;
-  stop: { at: string; by: string | null; reason: string | null; kind: 'ADMIN' | 'BLOCK' | 'FRAUD' } | null;
-  /** Offer qoldig'i 0 — landing buyurtma qabul qilmaydi. */
-  outOfStock: boolean;
-  integrations: { postback: boolean; metaPixel: boolean; capi: boolean; tiktokPixel: boolean };
+  /** `at` — sotuvchi bloki sababli yopilganda server sanani bermaydi (`null`); `by` — xodim ismi. */
+  stop: { at: string | null; by: string | null; reason: string | null; kind: StreamStopKind } | null;
+  /** Offer qoldig'i 0 — landing buyurtma qabul qilmaydi; `null` — server bermaydi (taklif). */
+  outOfStock: boolean | null;
+  /** Postback va piksellar; `null` — server bermaydi (taklif). */
+  integrations: { postback: boolean; metaPixel: boolean; capi: boolean; tiktokPixel: boolean } | null;
+  /** Kliklar va lidlar — hamma vaqt uchun (BE-55). */
   clicks: number;
   leads: number;
-  sales: number;
+  /** Sotuvlar (yetkazilgan); `null` — server bermaydi (taklif). */
+  sales: number | null;
   createdAt: string;
 }
 
-export type StreamView = 'ACTIVE' | 'STOPPED' | 'NO_STOCK';
+export type StreamView = StreamStatus;
 
+/** `GET /admin/streams` filtrlari — backend faqat shularni qabul qiladi (boshqa parametr — 400). */
 export interface StreamsQuery {
-  from: string;
-  to: string;
   affiliateId?: string;
   status?: StreamView;
   productId?: string;
-  search?: string;
+  /** Sahifa kodi — aniq, 6 belgi (`k7Qm2x`). */
+  code?: string;
   page: number;
   limit: number;
 }
@@ -183,8 +209,9 @@ export interface StreamsPage {
   total: number;
   page: number;
   limit: number;
-  counts: Record<'ALL' | StreamView, number>;
 }
+
+export type StreamCounts = Record<'ALL' | StreamView, number>;
 
 /** Lid API kaliti (taklif `GET /admin/sellers/{id}/api-keys`). */
 export interface SellerApiKey {

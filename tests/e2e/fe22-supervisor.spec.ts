@@ -81,12 +81,13 @@ test('ko‘rsatkichlar API si nazoratchiga yopiq (404): «Hozir» ishlaydi, qolg
   await expect(page.getByTestId('operators-closed')).toBeVisible();
 });
 
-test('«Operatorlar → Hisobot»: admin ko‘rinishi, eksport va hodisa belgisisiz, ism — operator profili', async ({ page }) => {
+test('«Operatorlar → Hisobot»: admin ko‘rinishi, hodisa belgisisiz, KPI fayli (FE-54), ism — operator profili', async ({ page }) => {
   await signIn(page);
   await page.goto('/supervisor/operators?tab=report');
   const report = page.getByTestId('supervisor-report');
   await expect(report.getByTestId('operators-total')).toContainText('10 operator ishladi');
-  await expect(report.getByTestId('report-export')).toHaveCount(0);
+  // FE-54: «Eksport» tablar qatorining o'ng tomonida (admin hisobotidek) — operatorlar KPI fayli.
+  await expect(page.getByTestId('report-actions').getByTestId('report-export')).toHaveCount(1);
   await expect(report.getByTestId('incident-open')).toHaveCount(0);
   await expect(report.getByTestId('operator-row').filter({ hasText: 'Temur K.' }).getByRole('link', { name: 'Temur K.' })).toHaveAttribute('href', '/supervisor/operators/U-1062');
 });

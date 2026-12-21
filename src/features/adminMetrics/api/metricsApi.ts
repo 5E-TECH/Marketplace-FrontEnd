@@ -6,6 +6,7 @@ import { withOptionalParams } from '../../../shared/api/optionalParams';
 import { readDto } from '../../../shared/api/readDto';
 import { asRecord, readItems, readNumber, readText } from '../../../shared/api/responseFields';
 import { csvFileName } from '../../../shared/lib/csv';
+import { operatorKpiFileName } from '../lib/operatorKpiCsv';
 import {
   MISSING,
   type AffiliateBalances,
@@ -67,18 +68,43 @@ export async function getPlatformMetrics(query: MetricsQuery, signal?: AbortSign
 
 const isNotFound = (error: unknown) => axios.isAxiosError(error) && error.response?.status === 404;
 
+/** BE-55 `team` (`SupervisorTeamRefDto`): jamoa yo'q — null. */
+function parseTeam(value: unknown): PlatformMetrics['team'] {
+  if (value === null || value === undefined) return null;
+  const team = asRecord(value);
+  const id = readText(team, 'id');
+  if (!id) return null;
+  const supervisorId = readText(team, 'supervisorId');
+  const supervisorName = readText(team, 'supervisorName');
+  return { id, supervisorId: supervisorId || null, supervisorName: supervisorName || null };
+}
+
 /**
- * Nazoratchi ko'rsatkichlari — taklif `GET /supervisor/metrics?from&to&groupBy=DAY|OPERATOR` (BE-46 `/admin/metrics`
- * nazoratchiga yopiq, dizayn: «[taklif: ko‘rsatkichlar API si nazoratchiga yopiq]»). 404 — `MISSING`.
+ * Nazoratchi ko'rsatkichlari — BE-55 `GET /supervisor/metrics?from&to&groupBy=DAY|OPERATOR` (faqat SUPERVISOR, faqat
+ * o'z jamoasi operatorlari; javobda `team` va `operators` ham). 404 (eski backend) — `MISSING`.
  */
 export async function getSupervisorMetrics(query: MetricsQuery, signal?: AbortSignal): Promise<PlatformMetrics | Missing> {
   try {
     const { data } = await httpClient.get<unknown>('/supervisor/metrics', { params: query, signal });
-    return parsePlatformMetrics(data, query);
+    const value = asRecord(unwrapApiData(data));
+    return {
+      ...parsePlatformMetrics(data, query),
+      team: parseTeam(value.team),
+      operators: (readItems(value, 'operators') ?? []).map((item) => asRecord(item)).map((item) => ({ id: readText(item, 'id'), name: readText(item, 'name') })).filter((item) => item.id),
+    };
   } catch (error) {
     if (isNotFound(error)) return MISSING;
     throw error;
   }
+}
+
+/**
+ * Operatorlar KPI fayli (BE-79 `GET /admin/metrics/operators/export`, faqat ADMIN/SUPERADMIN): CSV — server tayyorlaydi
+ * va auditga yozadi (`operator-kpi.export`); qiymatlar `GET /admin/metrics?groupBy=OPERATOR` bilan bir funksiyadan.
+ * Parametrlar faqat `from`, `to` (`format` sukut — csv): ortiqcha parametr — 400 (forbidNonWhitelisted).
+ */
+export function downloadOperatorKpi(query: { from: string; to: string }): Promise<DownloadedFile> {
+  return downloadFile('/admin/metrics/operators/export', operatorKpiFileName(query.from, query.to), { params: { from: query.from, to: query.to } });
 }
 
 /** Sotuvchi kesimi taklif filtrlari: mahsulot va holat (dizayn: «[taklif: Mahsulot va Holat filtrlari API da yo‘q]»). */

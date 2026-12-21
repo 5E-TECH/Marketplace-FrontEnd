@@ -3,8 +3,9 @@ import { openStaffLogin } from './support/auth';
 import { installMockApi } from './support/mockApi';
 
 /**
- * FE-18: «Optovikka topshirish» (ombor-optovikka). Mock: OT-0001 · Namuna Savdo MChJ — imzo kutilmoqda: termos 2 dona
- * (P-0098, 4780012345707), tarozi 1 (BA-0041, 4780012345684), choynak 1 (BA-0042, 4780012345691).
+ * FE-18: «Optovikka topshirish» (ombor-optovikka). Mock (FE-38 dan BE-57 kabi): OT-000001 · Namuna Savdo MChJ — imzo
+ * kutilmoqda: termos 2 dona (RCV-98, P-0098, 4780012345707), tarozi 1 (RET-1012, BA-0041, 4780012345684), choynak 1
+ * (RET-1031, BA-0042, 4780012345691); tayyor ro'yxatda — optovik so'ragan partiya RR-000003 (quloqchin 5 dona).
  */
 test.use({ viewport: { width: 1440, height: 1000 } });
 
@@ -31,11 +32,12 @@ async function login(page: Page) {
 test('imzo kutilayotgan akt: 4 dona, vakil skan — aktda yo‘q tovar bloklanadi, ortig‘i yozilmaydi, 4 / 4 da topshirildi', async ({ page }) => {
   await login(page);
   await page.goto('/warehouse/wholesaler-handover');
-  await expect(page.getByTestId('wholesaler-tile-ready')).toContainText('4dona');
-  await expect(page.getByTestId('wholesaler-tile-ready')).toContainText('1 akt · 3 mahsulot · 1 optovik');
-  await expect(page.getByTestId('wholesaler-tile-next')).toContainText('P-0112 qabul yakunlangach');
+  await expect(page.getByTestId('wholesaler-tile-ready')).toContainText('9dona');
+  await expect(page.getByTestId('wholesaler-tile-ready')).toContainText('1 akt · 4 mahsulot · 1 optovik');
+  // Backend «keyingi aktga» ro'yxatini bermaydi (`upcoming: []`) — plitka bo'sh.
+  await expect(page.getByTestId('wholesaler-tile-next')).toContainText('0dona');
   const act = page.getByTestId('wholesaler-act');
-  await expect(act).toContainText('OT-0001 · Namuna Savdo MChJ');
+  await expect(act).toContainText('OT-000001 · Namuna Savdo MChJ');
   await expect(act).toContainText('Imzo kutilmoqda');
   await expect(act).toContainText('Brak akti BA-0042');
   await expect(act).toContainText('«Korpusda yoriq, qopqoq yopilmaydi»');
@@ -45,7 +47,7 @@ test('imzo kutilayotgan akt: 4 dona, vakil skan — aktda yo‘q tovar bloklanad
   await expect(page.getByTestId('wholesaler-finish')).toBeDisabled();
 
   await scan(page, '4780012345677');
-  await expect(page.getByTestId('wholesaler-notice')).toContainText('Bu tovar OT-0001 da yo‘q — vakilga bermang');
+  await expect(page.getByTestId('wholesaler-notice')).toContainText('Bu tovar OT-000001 da yo‘q — vakilga bermang');
   // To'xtatuvchi: «Joyiga qaytardim» bosilmaguncha keyingi skan qabul qilinmaydi.
   await scan(page, '4780012345707');
   await expect(page.getByTestId('wholesaler-journal')).toHaveCount(0);
@@ -55,7 +57,7 @@ test('imzo kutilayotgan akt: 4 dona, vakil skan — aktda yo‘q tovar bloklanad
   await scan(page, '4780012345707');
   await scan(page, '4780012345707');
   await expect(page.getByTestId('wholesaler-notice')).toContainText('Ortiqcha: Bolalar termos shishasi 3 / 2');
-  await expect(page.getByTestId('wholesaler-journal')).toContainText('OT-0001 · 2 ta skan');
+  await expect(page.getByTestId('wholesaler-journal')).toContainText('OT-000001 · 2 ta skan');
   await scan(page, '4780012345684');
   await scan(page, '4780012345691');
   await expect(page.getByTestId('wholesaler-finish')).toBeEnabled();
@@ -68,23 +70,23 @@ test('imzo kutilayotgan akt: 4 dona, vakil skan — aktda yo‘q tovar bloklanad
   await page.getByTestId('wholesaler-proxy').fill('№ 14 · 10.12.2026');
   await page.getByTestId('wholesaler-finish').click();
   const dialog = page.getByTestId('wholesaler-finish-dialog');
-  await expect(dialog).toContainText('OT-0001 · Namuna Savdo MChJ · 4 / 4 skanerlandi');
+  await expect(dialog).toContainText('OT-000001 · Namuna Savdo MChJ · 4 / 4 skanerlandi');
   await expect(dialog).toContainText('Anvar Qodirov');
   await expect(dialog.getByRole('button', { name: 'Topshirildi' })).toBeDisabled();
   await dialog.getByText('Ikki nusxa imzolandi').click();
-  const handover = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/warehouse/wholesaler-returns/acts/OT-0001/handover'));
+  const handover = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/warehouse/wholesaler-returns/acts/OT-000001/handover'));
   await dialog.getByRole('button', { name: 'Topshirildi' }).click();
   const body = (await handover).postDataJSON() as { representative: string; scans: Array<{ barcode: string; quantity: number }> };
   expect(body.representative).toBe('Anvar Qodirov');
   expect(body.scans).toEqual(expect.arrayContaining([{ barcode: '4780012345707', quantity: 2 }, { barcode: '4780012345684', quantity: 1 }, { barcode: '4780012345691', quantity: 1 }]));
-  await expect(toast(page)).toContainText('OT-0001 topshirildi');
+  await expect(toast(page)).toContainText('OT-000001 topshirildi');
   await expect(page.getByTestId('wholesaler-act')).toHaveAttribute('data-mode', 'handed');
   await expect(page.getByTestId('wholesaler-act')).toContainText('Ikki nusxa imzolandi. Brak qoldiqdan chiqdi: 4 → 0 dona.');
   await expect(page.getByTestId('wholesaler-tile-handed')).toContainText('4dona');
-  await expect(page.getByTestId('wholesaler-handed')).toContainText('OT-0001');
+  await expect(page.getByTestId('wholesaler-handed')).toContainText('OT-000001');
 });
 
-test('saralashdagi brak keyingi aktga tushadi: «Akt tayyorlash» → OT-0002 chop etish oynasi', async ({ page }) => {
+test('saralashdagi brak keyingi aktga tushadi: «Akt tayyorlash» → OT-000002 chop etish oynasi', async ({ page }) => {
   await login(page);
   await page.goto('/warehouse/returns');
   const field = page.getByTestId('returns-scan');
@@ -100,9 +102,10 @@ test('saralashdagi brak keyingi aktga tushadi: «Akt tayyorlash» → OT-0002 ch
   await expect(ready).toContainText('Simsiz quloqchinlar');
   await page.getByTestId('wholesaler-create').click();
   const dialog = page.getByTestId('wholesaler-create-dialog');
-  await expect(dialog).toContainText('Aktga kiradi · 1 dona');
+  // Yangi brak (RET-1044, 1 dona) va optovik so'ragan partiya (RR-000003, 5 dona).
+  await expect(dialog).toContainText('Aktga kiradi · 6 dona');
   await dialog.getByRole('button', { name: 'Akt yaratish va chop etish' }).click();
-  await expect(page.getByTestId('wholesaler-act-print')).toContainText('Topshirish akti OT-0002');
+  await expect(page.getByTestId('wholesaler-act-print')).toContainText('Topshirish akti OT-000002');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('wholesaler-act')).toHaveCount(2);
 });
