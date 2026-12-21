@@ -26,9 +26,10 @@ const STATES: ReadonlyArray<{ value: OperatorState; label: 'operator.online' | '
 /**
  * Yuqori qator, `h1` dan keyin: «Holat: Onlayn | Tanaffus | Oflayn» (operator-karkas). Planshetda (`compact`,
  * karkas-E 5.4) — o'ngda «● Onlayn ⌄» tugmasi va «Holat» menyusi. Bron bor bo'lsa tanaffus va oflayn oldidan oyna:
- * bronlar navbatga qaytadi (3-bo'lim); bron yo'q bo'lsa — oynasiz, toast.
+ * bronlar navbatga qaytadi (3-bo'lim); bron yo'q bo'lsa — oynasiz, toast. `supervisor` — nazoratchi ish joyida (FE-32,
+ * nazoratchi-ish-joyi.holatlar 3–4): «Oflayn» — kuzatish rejimi; onlayn va oflayn bo'lganda toast.
  */
-export function OperatorStateSwitch({ compact = false, readOnly = false }: { compact?: boolean; readOnly?: boolean }) {
+export function OperatorStateSwitch({ compact = false, readOnly = false, supervisor = false }: { compact?: boolean; readOnly?: boolean; supervisor?: boolean }) {
   const { t } = useTranslation();
   // FE-50: telefon va planshetda ruxsatsiz (yoki ish joyi yopilgan) — holat o'zgarmaydi, faqat ko'rsatiladi.
   const gate = useRemoteMode().gate;
@@ -63,11 +64,16 @@ export function OperatorStateSwitch({ compact = false, readOnly = false }: { com
   }, [menuOpen]);
 
   const apply = (state: OperatorState) => {
+    const returned = bookings.map((lead) => `${leadNumber(lead.id)} · ${lead.customerName}`).join(', ');
     mutation.mutate(state, {
       onSuccess: () => {
         setConfirming(null);
         if (state === 'BREAK' && !bookings.length) {
           notification.info({ title: t('opw.breakStarted', { time: tashkentClock() }), description: t('opw.breakStartedText'), placement: 'bottomRight', duration: 6 });
+        } else if (supervisor && state === 'ONLINE') {
+          notification.success({ title: t('nzw.onlineToast', { time: tashkentClock() }), description: t('nzw.onlineToastText'), placement: 'bottomRight', duration: 6 });
+        } else if (supervisor && state === 'OFFLINE') {
+          notification.info({ title: t('nzw.offlineToast', { time: tashkentClock() }), description: returned ? t('nzw.offlineToastReturned', { leads: returned }) : t('nzw.offlineToastText'), placement: 'bottomRight', duration: 6 });
         }
       },
       onError: (error) => {
@@ -165,7 +171,7 @@ export function OperatorStateSwitch({ compact = false, readOnly = false }: { com
       <Dialog
         open={confirming !== null}
         title={confirming === 'OFFLINE' ? t('opw.offlineConfirmTitle') : t('opw.breakConfirmTitle')}
-        description={confirming === 'OFFLINE' ? t('opw.offlineConfirmText') : t('opw.breakConfirmText')}
+        description={confirming === 'OFFLINE' ? t(supervisor ? 'nzw.offlineConfirmText' : 'opw.offlineConfirmText') : t('opw.breakConfirmText')}
         icon={confirming === 'OFFLINE' ? <Power /> : <Coffee />}
         tone="warning"
         locked={mutation.isPending}
@@ -189,7 +195,7 @@ export function OperatorStateSwitch({ compact = false, readOnly = false }: { com
               </li>
             ))}
           </ul>
-          <p className={styles.confirmNote}>{t('opw.breakReturnsText')}</p>
+          <p className={styles.confirmNote}>{t(supervisor ? (bookings.length === 1 ? 'nzw.returnsTextOne' : 'nzw.returnsText') : 'opw.breakReturnsText')}</p>
         </div>
         {callbacks.length ? (
           <div className={styles.confirmBlock}>
@@ -202,6 +208,7 @@ export function OperatorStateSwitch({ compact = false, readOnly = false }: { com
             <p className={styles.confirmNote}>{t('opw.breakCallbacksRule')}</p>
           </div>
         ) : null}
+        {supervisor && confirming === 'OFFLINE' ? <p className={styles.confirmNote}>{t('nzw.offlineNote')}</p> : null}
       </Dialog>
     </div>
   );

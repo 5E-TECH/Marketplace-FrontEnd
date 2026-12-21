@@ -8,6 +8,7 @@ import { useMediaQuery } from '../../shared/lib/useMediaQuery';
 import { usePageBack } from '../../shared/ui/PageHeader/pageTitle';
 import PlaceholderPage from '../PlaceholderPage/PlaceholderPage';
 import { FraudSection, type SettingsLayout } from './components/FraudSection';
+import { LegalDocumentsPage } from './legal/LegalDocumentsPage';
 import { SectionAbout, SectionPicker, SettingsNav, type LastChangeInfo } from './components/SettingsNav';
 import { DeliverySettingsPage } from './platform/DeliverySettingsPage';
 import { PriceLevelsPage } from './platform/priceLevels/PriceLevelsPage';
@@ -36,6 +37,7 @@ export default function AdminSettingsPage() {
   const current = found.section.slug;
   if (current === 'delivery') return <DeliverySettingsPage />;
   if (current === 'price-levels') return <PriceLevelsPage />;
+  if (current === 'offers') return <LegalDocumentsPage />;
   if (current === 'price' || RULES.has(current)) return <PlatformSettingsPage group={found.group} section={found.section} />;
   return <OtherSettingsPage group={found.group} section={found.section} />;
 }

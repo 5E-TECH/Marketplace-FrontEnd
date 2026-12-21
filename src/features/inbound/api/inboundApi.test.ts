@@ -1,6 +1,8 @@
+import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
 import { db } from '../../../mocks/db';
 import { mockTokenFor, mockUserByRole } from '../../../mocks/fixtures/users';
+import { server } from '../../../mocks/node';
 import { httpClient } from '../../../shared/api/httpClient';
 import { addDays, tashkentDate } from '../../../shared/lib/tashkentTime';
 import { declareShipment, getLots, getShipments, getWarehouseStock, readShipment, receiveShipment } from './inboundApi';
@@ -74,5 +76,22 @@ describe('BE-17 postavka + MSW', () => {
     const declared = await getShipments({ page: 1, limit: 100, status: 'DECLARED' });
     expect(declared.items.every((item) => item.status === 'DECLARED')).toBe(true);
     expect(declared.total).toBe(db.inbound.shipments.filter((item) => item.status === 'DECLARED').length);
+  });
+});
+
+describe('b0e9ab7: `GET /admin/inventory/stock` — brak backenddan', () => {
+  // Backend `AdminStockItemDto` (b0e9ab7): `defect` bor, bugungi/ertangi band (taklif) yo'q.
+  const backendRow = {
+    variantId: '420', productId: '42', productName: 'Quloqchin', variantName: null, sku: 'Q-1', catalogMissing: false, shopId: '15',
+    shopName: 'Gadget Trade', barcode: null, warehouseId: '1', warehouseName: 'Toshkent ombori', warehouseActive: true, onHand: 15,
+    reserved: 3, available: 12, lowStockThreshold: 5, cell: 'B-02-1', blocked: 0, defect: 2,
+  };
+
+  it('`defect` o‘qiladi va to‘ldirilmaydi (`absent` da yo‘q); band kelmasa — faqat `wave`', async () => {
+    withToken('WAREHOUSE');
+    server.use(http.get('*/api/v1/admin/inventory/stock', () => HttpResponse.json({ statusCode: 200, message: 'OK', data: { items: [backendRow, { ...backendRow, variantId: '430', defect: 0, reservedToday: 1, reservedTomorrow: 0 }], total: 2, page: 1, limit: 100, totalPages: 1, warnings: [], searchTruncated: false } })));
+    const [first, second] = await getWarehouseStock();
+    expect(first).toMatchObject({ variantId: '420', defect: 2, absent: ['wave'] });
+    expect(second).toMatchObject({ variantId: '430', defect: 0, reservedToday: 1, absent: [] });
   });
 });
