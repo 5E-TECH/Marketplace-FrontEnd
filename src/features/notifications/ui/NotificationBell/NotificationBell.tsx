@@ -110,6 +110,7 @@ export function NotificationBell({ role, layout }: NotificationBellProps) {
       onMarkAll={() => setConfirmOpen(true)}
       onShowAll={() => close()}
       onClose={() => close(true)}
+      onLeave={() => close()}
     />
   );
 

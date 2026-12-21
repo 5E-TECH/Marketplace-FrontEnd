@@ -1,64 +1,47 @@
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { tashkentClock, tashkentDate } from '../../../shared/lib/tashkentTime';
-import type { AdRule, AdRuleDraft, AdRulePlace, BannedGoods, BannedGoodsDraft, ListAuditEntry } from '../model/moderationRulesTypes';
+import type {
+  BannedCreateBody,
+  BannedDraft,
+  BannedItem,
+  BannedUpdateBody,
+  CheckCreateBody,
+  CheckDraft,
+  CheckItem,
+  CheckUpdateBody,
+  ListAuditEntry,
+} from '../model/moderationRulesTypes';
 import { LIST_LIMITS } from '../model/moderationRulesTypes';
 
 type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
 
-/**
- * Asosiy reklama qoidalari (admin-taqiqlangan «Reklama qoidalari», TZ 7, 8): backend ro'yxati hali yo'q (404) bo'lsa
- * moderatsiya shular bilan ishlaydi. Kod — taklif backend migratsiyasidagi kodlar bilan bir xil.
- */
-export const BUILT_IN_AD_RULES: readonly AdRule[] = [
-  { id: 'builtin-cure', code: 'CURE', title: '', description: null, places: ['PRODUCT', 'CREATIVE', 'LANDING'], badOnly: false, position: 1, createdAt: '', createdByName: null, updatedAt: null },
-  { id: 'builtin-reviews', code: 'REVIEWS', title: '', description: null, places: ['PRODUCT', 'CREATIVE', 'LANDING'], badOnly: false, position: 2, createdAt: '', createdByName: null, updatedAt: null },
-  { id: 'builtin-discount', code: 'DISCOUNT', title: '', description: null, places: ['PRODUCT', 'CREATIVE', 'LANDING'], badOnly: false, position: 3, createdAt: '', createdByName: null, updatedAt: null },
-  { id: 'builtin-not-medicine', code: 'NOT_MEDICINE', title: '', description: null, places: ['PRODUCT', 'CREATIVE', 'LANDING'], badOnly: true, position: 4, createdAt: '', createdByName: null, updatedAt: null },
-];
+/** Tizim bandi (`code` bor — «Dori vositasi emas»): backend o'chirishga va doirasini o'zgartirishga 409 beradi. */
+export const isSystemCheck = (item: Pick<CheckItem, 'code'>) => item.code !== null;
 
-/** Asosiy qoida kodi → moderatsiya bandining kaliti va matni (admin-moderatsiya taxtasidagi so'zlar). */
-const CODE_KEYS: Record<string, { key: string; title: TranslationKey; hint: TranslationKey; naHint?: TranslationKey; listTitle: TranslationKey; listText: TranslationKey }> = {
-  CURE: { key: 'cure', title: 'moderation.rule.cure', hint: 'moderation.rule.cureHint', listTitle: 'bn.rule.CURE', listText: 'bn.rule.CURE.text' },
-  REVIEWS: { key: 'reviews', title: 'moderation.rule.reviews', hint: 'moderation.rule.reviewsHint', listTitle: 'bn.rule.REVIEWS', listText: 'bn.rule.REVIEWS.text' },
-  DISCOUNT: { key: 'discount', title: 'moderation.rule.discount', hint: 'moderation.rule.discountHint', listTitle: 'bn.rule.DISCOUNT', listText: 'bn.rule.DISCOUNT.text' },
-  NOT_MEDICINE: { key: 'notMedicine', title: 'moderation.rule.notMedicine', hint: 'moderation.rule.notMedicineHint', naHint: 'moderation.rule.notMedicineNa', listTitle: 'bn.rule.NOT_MEDICINE', listText: 'bn.rule.NOT_MEDICINE.text' },
-};
-
-export const isBuiltIn = (rule: AdRule) => rule.id.startsWith('builtin-');
-
-/** Ro'yxatdagi matn: server qoidasi — o'z matni; asosiy (404 da) — tarjima. */
-export function adRuleText(rule: AdRule, t: Translate): { title: string; description: string | null } {
-  const known = rule.code ? CODE_KEYS[rule.code] : undefined;
-  if (isBuiltIn(rule) && known) return { title: t(known.listTitle), description: t(known.listText) };
-  return { title: rule.title, description: rule.description };
-}
-
-/** Kategoriya va uning hamma ota toifalari (taqiq ota toifaga qo'yilsa ichki toifaga ham tegadi). */
-export function categoryChain(categoryId: string | null | undefined, parents: ReadonlyMap<string, string | null>): string[] {
-  const chain: string[] = [];
-  let current = categoryId ?? null;
-  while (current && !chain.includes(current)) {
-    chain.push(current);
-    current = parents.get(current) ?? null;
-  }
-  return chain;
-}
-
-/** TC4: mahsulot toifasi (yoki ota toifasi) taqiqlangan bo'lsa — mos bandlar. */
-export function bannedMatches(categoryId: string | null | undefined, banned: readonly BannedGoods[], parents: ReadonlyMap<string, string | null>): BannedGoods[] {
-  const chain = categoryChain(categoryId, parents);
-  if (!chain.length) return [];
-  return banned.filter((item) => item.categoryId !== null && chain.includes(item.categoryId));
+/** Mahsulotning taqiq belgisi (`ProductBannedMarkDto`): toifasi yoki ota toifasi taqiqlangan ro'yxatda. */
+export interface ProductBannedMark {
+  id: string;
+  name: string;
+  reason: string;
+  categoryId: string;
 }
 
 export interface ChecklistProduct {
   isBad?: boolean | null;
+  /** BE-25: toifasi BAD (o'z belgisi bo'lmasa ham) — `scope=BAD` bandlar shunda ham majburiy. */
+  badByCategory?: boolean | null;
   expiryTracked?: boolean | null;
+  banned?: ProductBannedMark | null;
 }
+
+/** BAD bandlari qo'llanadimi — backend `assertChecklist` dagidek (o'z belgisi yoki toifasi). */
+export const isBadProduct = (product: ChecklistProduct) => Boolean(product.isBad || product.badByCategory);
 
 /** Moderatsiyadagi «Tekshiruv» bandi. */
 export interface ChecklistItem {
   key: string;
+  /** Server bandi: tasdiqlashda ID si `checklist` ga yuboriladi. `null` — sahifadagi band (taqiq, sertifikat, muddat), yuborilmaydi. */
+  serverId: string | null;
   title: string;
   hint: string;
   /** Qo'llanmasa — o'chiq qator va izoh. */
@@ -68,41 +51,40 @@ export interface ChecklistItem {
   blocked: string | null;
 }
 
-interface ChecklistInput {
-  adRules: readonly AdRule[];
-  /** Mahsulotga mos taqiqlar (bo'sh — mos yo'q). */
-  bannedHits: readonly BannedGoods[];
-}
+const byOrder = (a: CheckItem, b: CheckItem) => a.sortOrder - b.sortOrder || Number(a.id) - Number(b.id);
 
 /**
  * «Tekshiruv — mahsulot qoidalari» (admin-moderatsiya; «Moderatsiyada «Tekshiruv» bandlari shu ro‘yxatlardan olinadi»):
- * taqiqlangan tovarlar bandi, `PRODUCT` joyidagi reklama qoidalari, sertifikat, BAD qoidalari va yaroqlilik muddati —
- * taxtadagi tartibda (umumiy → sertifikat → faqat BAD → muddat).
+ * taqiq bandi (server `banned` belgisi), `ALL` bandlar, sertifikat, `BAD` bandlar va yaroqlilik muddati — taxtadagi
+ * tartibda (umumiy → sertifikat → faqat BAD → muddat). Server bandlari `GET /admin/moderation/checklist` dan.
  */
-export function moderationChecklist(product: ChecklistProduct, { adRules, bannedHits }: ChecklistInput, t: Translate): ChecklistItem[] {
-  const productRules = [...adRules].filter((rule) => rule.places.includes('PRODUCT')).sort((a, b) => a.position - b.position);
-  const toItem = (rule: AdRule): ChecklistItem => {
-    const known = rule.code ? CODE_KEYS[rule.code] : undefined;
-    const applies = !rule.badOnly || Boolean(product.isBad);
-    if (known) {
-      return { key: known.key, title: t(known.title), hint: t(known.hint), applies, naHint: known.naHint ? t(known.naHint) : t('bn.check.badOnlyNa'), blocked: null };
-    }
-    return { key: `rule:${rule.id}`, title: rule.title, hint: rule.description ?? '', applies, naHint: t('bn.check.badOnlyNa'), blocked: null };
-  };
+export function moderationChecklist(product: ChecklistProduct, checks: readonly CheckItem[], t: Translate): ChecklistItem[] {
+  const bad = isBadProduct(product);
+  const sorted = [...checks].sort(byOrder);
+  const toItem = (item: CheckItem): ChecklistItem => ({
+    key: `check-${item.id}`,
+    serverId: item.id,
+    title: item.title,
+    hint: item.description ?? '',
+    applies: item.scope === 'ALL' || bad,
+    naHint: t('moderation.rule.notMedicineNa'),
+    blocked: null,
+  });
   const banned: ChecklistItem = {
     key: 'banned',
+    serverId: null,
     title: t('moderation.rule.banned'),
     hint: t('moderation.rule.bannedHint'),
     applies: true,
     naHint: null,
-    blocked: bannedHits.length ? t('bn.check.bannedHit', { names: bannedHits.map((item) => `«${item.name}»`).join(', ') }) : null,
+    blocked: product.banned ? t('bn.check.bannedHit', { names: `«${product.banned.name}»` }) : null,
   };
   return [
     banned,
-    ...productRules.filter((rule) => !rule.badOnly).map(toItem),
-    { key: 'certificate', title: t('moderation.rule.certificate'), hint: t('moderation.rule.certificateHint'), applies: true, naHint: null, blocked: null },
-    ...productRules.filter((rule) => rule.badOnly).map(toItem),
-    { key: 'expiry', title: t('moderation.rule.expiry'), hint: t('moderation.rule.expiryHint'), applies: Boolean(product.expiryTracked), naHint: t('moderation.rule.expiryNa'), blocked: null },
+    ...sorted.filter((item) => item.scope === 'ALL').map(toItem),
+    { key: 'certificate', serverId: null, title: t('moderation.rule.certificate'), hint: t('moderation.rule.certificateHint'), applies: true, naHint: null, blocked: null },
+    ...sorted.filter((item) => item.scope === 'BAD').map(toItem),
+    { key: 'expiry', serverId: null, title: t('moderation.rule.expiry'), hint: t('moderation.rule.expiryHint'), applies: Boolean(product.expiryTracked), naHint: t('moderation.rule.expiryNa'), blocked: null },
   ];
 }
 
@@ -114,46 +96,69 @@ export function checklistProgress(items: readonly ChecklistItem[], checks: Reado
   return { rules, done, total: rules.length, blocked, complete: !blocked && done === rules.length };
 }
 
+/** `POST /admin/products/{id}/approve` tanasidagi `checklist`: belgilangan, qo'llanadigan server bandlari ID lari. */
+export const approvedChecklist = (items: readonly ChecklistItem[], checks: Readonly<Record<string, boolean>>): string[] =>
+  items.flatMap((item) => (item.applies && item.serverId && checks[item.key] ? [item.serverId] : []));
+
 // ── Formalar ──
 
-const trimmed = (value: string) => value.trim();
+const fits = (value: string, max: number) => value.trim().length <= max;
 
-/** TC6: sababsiz (yoki nomsiz, asossiz) saqlab bo'lmaydi. */
-export function bannedDraftValid(draft: BannedGoodsDraft): boolean {
-  return Boolean(trimmed(draft.name) && trimmed(draft.basis) && trimmed(draft.reason))
-    && draft.name.trim().length <= LIST_LIMITS.name && draft.basis.trim().length <= LIST_LIMITS.basis
-    && draft.scope.trim().length <= LIST_LIMITS.scope && draft.reason.trim().length <= LIST_LIMITS.reason;
+/** TC6: sababsiz (yoki nomsiz, asossiz) saqlab bo'lmaydi — backend `@IsNotEmpty` va `@MaxLength` dagidek. */
+export function bannedDraftValid(draft: BannedDraft): boolean {
+  return Boolean(draft.name.trim() && draft.sourceDocument.trim() && draft.reason.trim())
+    && fits(draft.name, LIST_LIMITS.name) && fits(draft.sourceDocument, LIST_LIMITS.sourceDocument)
+    && fits(draft.reason, LIST_LIMITS.reason) && fits(draft.examples, LIST_LIMITS.examples);
 }
 
-export function adRuleDraftValid(draft: AdRuleDraft): boolean {
-  return Boolean(trimmed(draft.title) && trimmed(draft.reason) && draft.places.length)
-    && draft.title.trim().length <= LIST_LIMITS.title && draft.description.trim().length <= LIST_LIMITS.description
-    && draft.reason.trim().length <= LIST_LIMITS.reason;
+export function bannedCreateBody(draft: BannedDraft): BannedCreateBody {
+  return {
+    name: draft.name.trim(),
+    reason: draft.reason.trim(),
+    sourceDocument: draft.sourceDocument.trim(),
+    ...(draft.categoryId ? { categoryId: draft.categoryId } : {}),
+  };
 }
 
-/** O'zgartirishda hech narsa o'zgarmagan bo'lsa ham saqlanmaydi (bo'sh audit yozuvi chiqmasin). */
-export function bannedDraftChanged(item: BannedGoods, draft: BannedGoodsDraft): boolean {
-  return item.name !== draft.name.trim() || (item.scope ?? '') !== draft.scope.trim() || item.basis !== draft.basis.trim() || (item.categoryId ?? '') !== draft.categoryId;
+/** Tahrir: faqat o'zgargan maydonlar (`PATCH` qisman). Bo'sh obyekt — o'zgarish yo'q, saqlanmaydi. */
+export function bannedChanges(item: BannedItem, draft: BannedDraft): BannedUpdateBody {
+  const body: BannedUpdateBody = {};
+  if (draft.name.trim() !== item.name) body.name = draft.name.trim();
+  if (draft.reason.trim() !== item.reason) body.reason = draft.reason.trim();
+  if (draft.sourceDocument.trim() !== item.sourceDocument) body.sourceDocument = draft.sourceDocument.trim();
+  if ((draft.categoryId || null) !== item.categoryId) body.categoryId = draft.categoryId || null;
+  return body;
 }
 
-export function adRuleDraftChanged(rule: AdRule, draft: AdRuleDraft): boolean {
-  const samePlaces = rule.places.length === draft.places.length && rule.places.every((place) => draft.places.includes(place));
-  return rule.title !== draft.title.trim() || (rule.description ?? '') !== draft.description.trim() || !samePlaces || rule.badOnly !== draft.badOnly;
+export function checkDraftValid(draft: CheckDraft): boolean {
+  return Boolean(draft.title.trim()) && fits(draft.title, LIST_LIMITS.title) && fits(draft.description, LIST_LIMITS.description);
 }
 
-export const emptyBannedDraft = (): BannedGoodsDraft => ({ name: '', scope: '', basis: '', categoryId: '', reason: '' });
-export const bannedDraftOf = (item: BannedGoods): BannedGoodsDraft => ({ name: item.name, scope: item.scope ?? '', basis: item.basis, categoryId: item.categoryId ?? '', reason: '' });
-export const emptyAdRuleDraft = (): AdRuleDraft => ({ title: '', description: '', places: ['PRODUCT', 'CREATIVE', 'LANDING'], badOnly: false, reason: '' });
-export const adRuleDraftOf = (rule: AdRule): AdRuleDraft => ({ title: rule.title, description: rule.description ?? '', places: [...rule.places], badOnly: rule.badOnly, reason: '' });
+export function checkCreateBody(draft: CheckDraft): CheckCreateBody {
+  const description = draft.description.trim();
+  return { title: draft.title.trim(), ...(description ? { description } : {}), scope: draft.scope };
+}
 
-/** «Ro‘yxatdan qidirish»: nom, qamrov, asos, toifa (taqiqlar) va qoida matni — katta-kichik harfsiz. */
+/** Tizim bandida doira yuborilmaydi (backend 409). */
+export function checkChanges(item: CheckItem, draft: CheckDraft): CheckUpdateBody {
+  const body: CheckUpdateBody = {};
+  if (draft.title.trim() !== item.title) body.title = draft.title.trim();
+  if ((draft.description.trim() || null) !== item.description) body.description = draft.description.trim() || null;
+  if (!isSystemCheck(item) && draft.scope !== item.scope) body.scope = draft.scope;
+  return body;
+}
+
+export const emptyBannedDraft = (): BannedDraft => ({ name: '', examples: '', sourceDocument: '', categoryId: '', reason: '' });
+export const bannedDraftOf = (item: BannedItem): BannedDraft => ({ name: item.name, examples: '', sourceDocument: item.sourceDocument, categoryId: item.categoryId ?? '', reason: item.reason });
+export const emptyCheckDraft = (): CheckDraft => ({ title: '', description: '', scope: 'ALL' });
+export const checkDraftOf = (item: CheckItem): CheckDraft => ({ title: item.title, description: item.description ?? '', scope: item.scope });
+
+/** «Ro‘yxatdan qidirish»: nom, sabab, asos, toifa (taqiqlar) va band matni — katta-kichik harfsiz. */
 export function matchesSearch(search: string, ...fields: readonly (string | null | undefined)[]): boolean {
   const query = search.trim().toLocaleLowerCase('uz');
   if (!query) return true;
   return fields.some((field) => (field ?? '').toLocaleLowerCase('uz').includes(query));
 }
-
-export const PLACE_ORDER: readonly AdRulePlace[] = ['PRODUCT', 'CREATIVE', 'LANDING'];
 
 /** «28.12.2026 09:12» — Toshkent vaqti (taxtadagi «Qo‘shgan» va audit ustuni). */
 export function listStamp(value: string | null | undefined): string {
@@ -163,15 +168,33 @@ export function listStamp(value: string | null | undefined): string {
   return `${day}.${month}.${year} ${tashkentClock(ms)}`;
 }
 
+const normalize = (value: string) => value.toLocaleLowerCase('uz').replace(/[«»"“”„.,:;!?()—–-]/g, ' ').replace(/\s+/g, ' ').trim();
+
+/**
+ * Sotuvchi «Reklamani joylashdan oldin» ro'yxati: sahifadagi bandlar + server tekshiruv bandlaridan sahifada hali yo'qlari
+ * (matni bir-birini o'z ichiga olsa — bir xil band deb hisoblanadi, takror chiqmaydi).
+ */
+export function extraSellerChecks<T extends { title: string }>(server: readonly T[], staticTexts: readonly string[]): T[] {
+  const known = staticTexts.map(normalize);
+  return server.filter((item) => {
+    const title = normalize(item.title);
+    return title && !known.some((text) => text.includes(title) || title.includes(text));
+  });
+}
+
+/** «Qo‘shgan» ustuni: taqiq yozuvini kim qo'shgan — audit `moderation.banned.create` yozuvidan (`entityId`). */
+export function bannedAuthors(entries: readonly ListAuditEntry[]): Map<string, string | null> {
+  return new Map(entries.filter((entry) => entry.action === 'moderation.banned.create').map((entry) => [entry.entityId, entry.actorName]));
+}
+
 const AUDIT_TEXT: Record<string, TranslationKey> = {
   'moderation.banned.create': 'bn.audit.bannedCreate',
   'moderation.banned.update': 'bn.audit.bannedUpdate',
   'moderation.banned.delete': 'bn.audit.bannedDelete',
-  'moderation.adRule.create': 'bn.audit.ruleCreate',
-  'moderation.adRule.update': 'bn.audit.ruleUpdate',
-  'moderation.adRule.delete': 'bn.audit.ruleDelete',
-  'fraud.blacklist.add': 'bn.audit.blacklistAdd',
-  'fraud.blacklist.remove': 'bn.audit.blacklistRemove',
+  'moderation.checklist.create': 'bn.audit.ruleCreate',
+  'moderation.checklist.update': 'bn.audit.ruleUpdate',
+  'moderation.checklist.delete': 'bn.audit.ruleDelete',
+  'lead.blacklist.release': 'bn.audit.blacklistRelease',
 };
 
 const metaText = (meta: Record<string, unknown>, key: string) => {
@@ -179,12 +202,9 @@ const metaText = (meta: Record<string, unknown>, key: string) => {
   return typeof value === 'string' ? value : '';
 };
 
-/** Audit qatoridagi nom: telefon bo'lsa — faqat oxirgi 4 raqam (savol 25). */
+/** Audit qatoridagi nom: taqiq — `name`, band — `title`, qora ro'yxat — niqoblangan telefon (`****4567`). */
 function auditSubject(meta: Record<string, unknown>): string {
-  const value = metaText(meta, 'name') || metaText(meta, 'title') || metaText(meta, 'value');
-  if (metaText(meta, 'type') !== 'PHONE') return value;
-  const digits = value.replace(/\D/g, '');
-  return digits.length >= 4 ? `****${digits.slice(-4)}` : value;
+  return metaText(meta, 'name') || metaText(meta, 'title') || metaText(meta, 'phone');
 }
 
 /** «O‘zgarish» ustuni: «Taqiqlangan tovar qo‘shildi: Tamaki mahsulotlari». */
@@ -194,4 +214,9 @@ export function auditChange(entry: ListAuditEntry, t: Translate): string {
   return key ? t(key, { name: subject || '—' }) : [entry.action, subject].filter(Boolean).join(': ');
 }
 
-export const auditReason = (entry: ListAuditEntry) => metaText(entry.meta, 'reason') || '—';
+/** «Sabab»: qo'shish va chiqarishda — `meta.reason`, tahrirda — o'zgargan `reason` (`meta.changes.reason`). */
+export function auditReason(entry: ListAuditEntry): string {
+  const changes = entry.meta.changes;
+  const changed = changes && typeof changes === 'object' ? metaText(changes as Record<string, unknown>, 'reason') : '';
+  return metaText(entry.meta, 'reason') || changed || '—';
+}
