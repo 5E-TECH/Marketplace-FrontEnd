@@ -183,8 +183,15 @@ test('TC5: qaror «yo‘q» (VITE_SUPERVISOR_WORKSPACE=false) — menyu bandi yo
   await signIn(page, '900000004');
   await expect(page).toHaveURL(/\/supervisor$/);
   await expect(mainNav(page).getByRole('link')).toHaveText(['Boshqaruv paneli', /^Navbat/, 'Lidlar', 'Buyurtmalar', 'Operatorlar', 'Qo‘ng‘iroq yozuvlari', 'Qizil ro‘yxat']);
+  // Yopiq ish joyida operator holati, bronlar va softfon so'rovlari ham yuborilmaydi (real tekshiruvda topilgan).
+  const operatorCalls: string[] = [];
+  page.on('request', (request) => {
+    if (/\/api\/v1\/operator\//.test(request.url())) operatorCalls.push(`${request.method()} ${request.url()}`);
+  });
   await page.goto('/operator');
   await expect(page.getByTestId('forbidden-page')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Oflayn/ })).toHaveCount(0);
+  expect(operatorCalls).toEqual([]);
 });
 
 test('qurilma: nazoratchi telefonda «Faqat kompyuterda» (ruxsat qatorisiz), sensorli planshetda ish joyi ochiq', async ({ browser }) => {

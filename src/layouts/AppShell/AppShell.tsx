@@ -55,7 +55,9 @@ export default function AppShell() {
   const route = findRoute(pathname);
   // FE-32: nazoratchi operator ish joyida — yuqori qator operatornikidek (holat, softfon, bronlar), ko'rinish ham
   // operator ish joyidek (desktop 1280 dan): uch ustunli ish joyi chap menyu bilan torayib qolmasin.
-  const supervisorDesk = user?.role === 'SUPERVISOR' && Boolean(route?.path.startsWith('/operator'));
+  // Faqat marshrut nazoratchiga ochiq bo'lsa: qaror «yo'q» (`VITE_SUPERVISOR_WORKSPACE=false`) da `/operator` 403 —
+  // u yerda holat, bronlar va softfon (`/operator/*` so'rovlari) ham bo'lmaydi.
+  const supervisorDesk = user?.role === 'SUPERVISOR' && Boolean(route?.path.startsWith('/operator')) && Boolean(route?.roles.includes('SUPERVISOR'));
   const desk = user?.role === 'OPERATOR_LEAD' || supervisorDesk;
   const layout = useShellLayout(supervisorDesk ? 'workspace' : shell?.variant);
   const [pageTitle, setPageTitle] = useState<string | null>(null);
