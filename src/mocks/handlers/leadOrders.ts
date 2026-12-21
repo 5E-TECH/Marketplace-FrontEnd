@@ -11,7 +11,7 @@ import { samplePdf } from '../samplePdf';
 import { API, fail, ok, seeded } from '../utils';
 import { currentMockUser } from './auth';
 import { mockBlacklistRejections } from './moderationLists';
-import { mockOfferOf, mockOperatorLeads, mockOperatorState, mockOwnedByMe, mockQueueOperator, mockStreamOf, releaseMockStock, updateMockOperatorLead } from './operator';
+import { mockLeadHolder, mockOfferOf, mockOperatorLeads, mockOperatorState, mockOwnedByMe, mockQueueOperator, mockStreamOf, releaseMockStock, updateMockOperatorLead } from './operator';
 
 /**
  * FE-26: admin va nazoratchi — lidlar, buyurtmalar, bekor qilish (BE-13/BE-18/BE-35/BE-42) + taklif maydonlari.
@@ -63,12 +63,13 @@ function fromOperator(lead: LeadCard): AdminLeadListItem {
   const stream = mockStreamOf(lead.id);
   const affiliate = affiliateOfStream(stream);
   const last = lead.attempts.at(-1);
-  const owned = mockOwnedByMe(lead.id) && (lead.status === 'BOOKED' || lead.status === 'CALLBACK');
+  // Lid kimda: operator yoki o'z ish joyida lid olgan nazoratchi (FE-32).
+  const holder = lead.status === 'BOOKED' || lead.status === 'CALLBACK' ? mockLeadHolder(lead.id) : null;
   return {
     id: lead.id, createdAt: lead.createdAt, status: lead.status, source: lead.source, customerName: lead.customerName, phoneMasked: lead.phoneMasked,
-    productName: lead.product.name, affiliateName: affiliate.name, operatorName: owned ? 'Dilnoza R.' : last?.operatorName ?? null, orderId: lead.orderId,
+    productName: lead.product.name, affiliateName: affiliate.name, operatorName: holder?.name ?? last?.operatorName ?? null, orderId: lead.orderId,
     productId: lead.product.id, regionName: lead.address?.regionName ?? null, streamCode: stream, salePrice: lead.product.salePrice, attemptsCount: lead.attemptsCount,
-    operatorId: owned ? 'U-0003' : null, closedNote: lead.rejectReason ? `«${lead.rejectReason}»` : null, callbackAt: lead.status === 'CALLBACK' ? lead.nextAttemptAt : null, inReview: false,
+    operatorId: holder?.id ?? null, closedNote: lead.rejectReason ? `«${lead.rejectReason}»` : null, callbackAt: lead.status === 'CALLBACK' ? lead.nextAttemptAt : null, inReview: false,
     statusAt: lead.history.at(-1)?.at ?? lead.createdAt,
   };
 }

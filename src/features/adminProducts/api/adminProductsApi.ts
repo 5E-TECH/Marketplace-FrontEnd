@@ -315,9 +315,12 @@ export async function previewMarketPrice({ id, competitorTotal }: { id: string; 
   return readDto<MarketCheckResult>(data, ['competitorTotal', 'ourTotal', 'verdict']);
 }
 
-/** TZ 2.4, NRX-8: mahsulot darajasida yetkazish rejimi (`null` — yuqori qatlamdan). */
-export async function setProductDeliveryMode({ id, deliveryMode }: { id: string; deliveryMode: DeliveryMode | null }): Promise<void> {
-  await httpClient.put<unknown>(`/admin/products/${encodeURIComponent(id)}/price-policy`, { deliveryMode });
+/**
+ * TZ 2.4, NRX-8: mahsulot darajasida yetkazish rejimi (`null` — yuqori qatlamdan). Backend `ProductPricePolicyDto`:
+ * `comment` majburiy (trim, 3–500; izohsiz — 400 VALIDATION_ERROR) — izoh audit yozuviga tushadi.
+ */
+export async function setProductDeliveryMode({ id, deliveryMode, comment }: { id: string; deliveryMode: DeliveryMode | null; comment: string }): Promise<void> {
+  await httpClient.put<unknown>(`/admin/products/${encodeURIComponent(id)}/price-policy`, { deliveryMode, comment });
 }
 
 /** Taklif (fe-13 §1): narx navbati — narx qarori kutayotgan mahsulotlar, tavsiya narx bilan. */
