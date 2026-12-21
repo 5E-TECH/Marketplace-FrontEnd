@@ -3,7 +3,6 @@ import type { OrderStatus } from '../../features/orders/model/orderTypes';
 import {
   PROBLEM_REASONS, PROBLEM_RULES, type ProblemOrder, type ProblemReason, type ProblemResolution, type ProblemSignal, type ProblemSignalRow,
 } from '../../features/problemOrders/model/problemOrderTypes';
-import { shortPersonName } from '../../shared/lib/personName';
 import { mockNow } from '../mockClock';
 import { districtOf, findMockOrder, MOCK_OPERATORS, mockOrderNumericId, onMockOrdersReset, orderStore, type MockOrder } from '../orderStore';
 import { API, fail, ok } from '../utils';
@@ -59,9 +58,9 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const operator = (name: string) => MOCK_OPERATORS.find((item) => item.name === name) ?? null;
 
 /**
- * Namuna: L-1245 — operator «manzil noto'g'ri» belgisi (Dilnoza R.); L-1190 — mijoz qayta so'radi (L-1297);
+ * Namuna: L-1245 — operator «manzil noto'g'ri» belgisi (Dilnoza Rahimova); L-1190 — mijoz qayta so'radi (L-1297);
  * L-1235 — ikki marta qayta so'radi (L-1298, L-1300); L-1017 — 12 kundan beri «Yetkazildi», 5 kun oldin bir marta
- * hal qilingan (Nodira K.), yana 4 kundan oshdi.
+ * hal qilingan (admin Nodira Karimova), yana 4 kundan oshdi. Ismlar — backend kabi to'liq (UserNamesClient).
  */
 function createState(): ProblemState {
   const now = mockNow();
@@ -73,7 +72,7 @@ function createState(): ProblemState {
   });
   const signals: MockSignal[] = [
     signal('O-1245', 'ADDRESS_INVALID', 'OPERATOR', 20, {
-      note: 'Mijoz «19-mavze» dedi, Elchi bunday mavzeni topmaydi — mo‘ljal kerak', actorId: dilnoza?.id ?? 'U-0003', actorName: 'Dilnoza R.',
+      note: 'Mijoz «19-mavze» dedi, Elchi bunday mavzeni topmaydi — mo‘ljal kerak', actorId: dilnoza?.id ?? 'U-0003', actorName: 'Dilnoza Rahimova',
     }),
     signal('O-1190', 'CUSTOMER_REASKED', 'LEAD', 90, { leadId: 'L-1297' }),
     signal('O-1235', 'CUSTOMER_REASKED', 'LEAD', 110, { leadId: 'L-1298' }),
@@ -84,7 +83,7 @@ function createState(): ProblemState {
   if (delivered) {
     resolutions.push({
       id: '1', key: delivered.id, orderId: mockOrderNumericId(delivered), reason: 'STALE_STATUS', note: 'Elchi bilan gaplashildi — pul o‘tkazmasi navbatda',
-      orderStatus: delivered.status, resolvedBy: 'U-1002', resolvedByName: 'Nodira K.', resolvedRole: 'SUPERVISOR', resolvedAt: ago(5 * 1440), statusSince: delivered.statusAt,
+      orderStatus: delivered.status, resolvedBy: 'U-0007', resolvedByName: 'Nodira Karimova', resolvedRole: 'ADMIN', resolvedAt: ago(5 * 1440), statusSince: delivered.statusAt,
     });
   }
   return { signals, resolutions, seq };
@@ -103,13 +102,13 @@ export function addMockProblemSignal(input: { orderKey: string; reason: SignalRe
 }
 
 /** e2e: boshqa nazoratchi shu paytda hal qildi (oynadagi «Hal qilindi» — 409 holati). */
-export function resolveMockProblem(orderKey: string, reason: ProblemReason, byName = 'Nodira K.'): void {
+export function resolveMockProblem(orderKey: string, reason: ProblemReason, byName = 'Nodira Karimova'): void {
   const order = orderStore().orders.get(orderKey);
   if (!order) return;
   const current = problemState();
   current.resolutions.push({
     id: String(current.resolutions.length + 1), key: order.id, orderId: mockOrderNumericId(order), reason, note: 'Mijoz bilan gaplashildi', orderStatus: order.status,
-    resolvedBy: 'U-1002', resolvedByName: byName, resolvedRole: 'SUPERVISOR', resolvedAt: iso(mockNow()), statusSince: order.statusAt,
+    resolvedBy: 'U-0007', resolvedByName: byName, resolvedRole: 'ADMIN', resolvedAt: iso(mockNow()), statusSince: order.statusAt,
   });
 }
 
@@ -317,7 +316,7 @@ export const problemOrdersHandlers = [
     const current = problemState();
     const resolution: MockResolution = {
       id: String(current.resolutions.length + 1), key: order.id, orderId: id, reason, note: note ?? '', orderStatus: order.status, resolvedBy: user.id,
-      resolvedByName: shortPersonName(user.name), resolvedRole: user.role, resolvedAt: iso(now), statusSince: order.statusAt,
+      resolvedByName: user.name, resolvedRole: user.role, resolvedAt: iso(now), statusSince: order.statusAt,
     };
     current.resolutions.push(resolution);
     return ok(resolutionDto(resolution));

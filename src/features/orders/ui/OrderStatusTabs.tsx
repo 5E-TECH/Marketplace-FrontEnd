@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { ORDER_GROUPS } from '../lib/orderStatus';
@@ -30,6 +31,15 @@ interface OrderStatusTabsProps {
  */
 export function OrderStatusTabs({ value, counts, onChange, groups = ORDER_GROUPS, showProblem = true, warehouseLabel, problem }: OrderStatusTabsProps) {
   const { t } = useTranslation();
+  const listRef = useRef<HTMLDivElement>(null);
+  const problemSelected = problem?.selected ?? false;
+  const problemCount = problem?.count ?? null;
+  const loaded = counts !== null;
+  // Planshet va telefonda tablar bir qatorda aylanadi: «Muammoli» (oxirgi) tanlangan bo'lsa — ko'rinadigan joyga
+  // (sonlar kelganda tablar kengayadi — yana bir bor).
+  useEffect(() => {
+    if (problemSelected && listRef.current) listRef.current.scrollLeft = listRef.current.scrollWidth;
+  }, [problemSelected, problemCount, loaded]);
   const tab = (key: OrderTab) => (
     <button key={key} type="button" role="tab" className={styles.tab} aria-selected={!problem?.selected && value === key} onClick={() => onChange(key)}>
       {key === 'ALL' ? t('ord.tab.ALL') : t(`status.order.${key}`)}
@@ -37,7 +47,7 @@ export function OrderStatusTabs({ value, counts, onChange, groups = ORDER_GROUPS
     </button>
   );
   return (
-    <div className={styles.tabs} role="tablist" aria-label={t('ord.tabs')}>
+    <div ref={listRef} className={styles.tabs} role="tablist" aria-label={t('ord.tabs')}>
       <div role="presentation" className={styles.group}>
         <span className={styles.groupLabel} aria-hidden />
         <div role="presentation" className={styles.groupTabs}>{tab('ALL')}</div>

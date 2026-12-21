@@ -11,7 +11,7 @@ import { mainNav, pageTitle } from './support/shell';
 /**
  * FE-74: nazoratchi «Buyurtmalar» → «Muammoli» (BE-96). Mock: L-1017 — 12 kundan beri «Yetkazildi» (3 kundan ortiq),
  * L-1245 — operator «manzil noto‘g‘ri» belgisi, L-1190 — mijoz qayta so‘radi (L-1297), L-1235 — ikki marta (L-1298,
- * L-1300). Nazoratchi — Rustam Q. (900000004).
+ * L-1300). Nazoratchi — Rustam Qodirov (900000004).
  */
 test.use({ viewport: { width: 1440, height: 1000 } });
 
@@ -126,7 +126,7 @@ test('TC2: «Hal qilindi» — izohsiz yuborilmaydi; izoh bilan — toast (kim),
   await dialog(page).getByLabel('Nima qilindi').fill('Mijozga aytildi: buyurtma yo‘lda, ertaga yetadi');
   await dialog(page).getByRole('button', { name: 'Hal qilindi' }).click();
   await expect(toast(page)).toContainText('L-1190 — muammo hal qilindi');
-  await expect(toast(page)).toContainText('Rustam Q.');
+  await expect(toast(page)).toContainText('Rustam Qodirov');
   await expect(dialog(page)).toHaveCount(0);
   await expect(rows(page)).toHaveCount(1);
   await expect(row(page, 'L-1190')).toHaveCount(0);
@@ -179,6 +179,9 @@ test('TC3: 360 px — gorizontal siljish yo‘q, qatorlar ustma-ust, oyna pastda
   await expect(rows(page)).toHaveCount(4);
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(await overflow()).toBeLessThanOrEqual(0);
+  // Holat tablari bir qatorda aylanadi — tanlangan «Muammoli» (oxirgi) ekranda ko'rinadi.
+  const problemBox = await page.getByRole('tablist', { name: 'Buyurtma holatlari' }).getByRole('tab', { name: /^Muammoli/ }).boundingBox();
+  expect(problemBox && problemBox.x >= 0 && problemBox.x + problemBox.width <= 360).toBe(true);
   await expect(rows(page).first().getByRole('link', { name: /^L-1017, Dilfuza — buyurtmani ochish/ })).toBeVisible();
   await expect(page.getByText('4 / 4 ta muammo — hammasi ko‘rsatildi')).toBeVisible();
   await reasonTab(page, 'Qayta so‘ragan').click();

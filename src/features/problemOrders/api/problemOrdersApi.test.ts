@@ -68,12 +68,12 @@ describe('FE-74 muammoli buyurtmalar + MSW', () => {
     expect(getApiErrorMessage(blank)).toContain('note izoh majburiy');
 
     const result = await resolveProblemOrder({ orderId: '1190', reason: 'CUSTOMER_REASKED', note: 'Mijozga aytildi: buyurtma yo‘lda, ertaga yetadi' });
-    expect(result).toMatchObject({ orderId: '1190', reason: 'CUSTOMER_REASKED', orderStatus: 'IN_TRANSIT', resolvedByName: 'Rustam Q.', resolvedRole: 'SUPERVISOR' });
+    expect(result).toMatchObject({ orderId: '1190', reason: 'CUSTOMER_REASKED', orderStatus: 'IN_TRANSIT', resolvedByName: 'Rustam Qodirov', resolvedRole: 'SUPERVISOR' });
     const page = await getProblemOrders({ reason: 'CUSTOMER_REASKED' });
     expect(page.items.map((item) => item.orderId)).toEqual(['1235']);
     expect(page.counts).toMatchObject({ CUSTOMER_REASKED: 1, orders: 3 });
     const history = await getProblemOrderHistory('1190');
-    expect(history.resolutions[0]).toMatchObject({ resolvedByName: 'Rustam Q.', note: 'Mijozga aytildi: buyurtma yo‘lda, ertaga yetadi' });
+    expect(history.resolutions[0]).toMatchObject({ resolvedByName: 'Rustam Qodirov', note: 'Mijozga aytildi: buyurtma yo‘lda, ertaga yetadi' });
     expect(history.signals[0]).toMatchObject({ reason: 'CUSTOMER_REASKED', source: 'LEAD', leadId: 'L-1297' });
 
     const again = await rejected(resolveProblemOrder({ orderId: '1190', reason: 'CUSTOMER_REASKED', note: 'Yana bir bor' }));
