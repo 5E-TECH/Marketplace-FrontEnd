@@ -141,11 +141,13 @@ export function LevelEditor({ ref, target, global, tariff, canEdit, layout, vari
   const markupError = bad(markupValue) ? t('pst.err.number') : check ? errorText(check.markup, 0, null) : null;
   const trimmed = comment.trim();
   const commentError = trimmed.length > 0 && trimmed.length < 3 ? t('pst.err.comment') : null;
+  // Izoh majburiy (backend `PricePolicyDto` / `ProductPricePolicyDto`: `comment` 3–500; izohsiz — 400).
+  const commentMissing = trimmed.length < 3;
   const errors = [centerError, addressError, markupError, commentError].filter(Boolean).length;
   const at = later && date && time ? tashkentIso(date, time) : null;
   const past = at !== null && Date.parse(at) <= openedAt;
   const changed = Object.keys(body) as LevelKey[];
-  const blocked = !tariff || errors > 0 || changed.length === 0 || (later && (at === null || past));
+  const blocked = !tariff || errors > 0 || changed.length === 0 || commentMissing || (later && (at === null || past));
 
   const view = tariff ? levelView(resolved, draft, tariff, target.weightGrams) : null;
   // Ko'rinadigan summa kamaysa — farqi (yashirilgan qism) tovar narxiga qo'shiladi; tasdiqlangan narx qizilga tushsa
@@ -174,8 +176,7 @@ export function LevelEditor({ ref, target, global, tariff, canEdit, layout, vari
   };
 
   const submit = () => {
-    const payload: LevelUpdate = { ...body };
-    if (trimmed) payload.comment = trimmed;
+    const payload: LevelUpdate = { ...body, comment: trimmed };
     if (at) payload.effectiveFrom = at;
     save.mutate({ kind: target.kind, id: target.id, body: payload }, {
       onSuccess: () => {
@@ -343,6 +344,7 @@ export function LevelEditor({ ref, target, global, tariff, canEdit, layout, vari
               placeholder={t('plv.commentPlaceholder')}
               disabled={locked}
               onChange={(event) => setComment(event.target.value)}
+              aria-required
               aria-invalid={commentError ? true : undefined}
               aria-describedby={`${prefix}-comment-hint`}
             />
@@ -407,7 +409,7 @@ export function LevelEditor({ ref, target, global, tariff, canEdit, layout, vari
             </button>
           ) : null}
           <p className={styles.smallNote} data-testid="level-save-reason">
-            {changed.length === 0 ? t('pst.dv.noChange') : errors > 0 ? t('fs.foot.errors', { count: errors }) : t('pst.dv.confirmNote')}
+            {changed.length === 0 ? t('pst.dv.noChange') : errors > 0 ? t('fs.foot.errors', { count: errors }) : commentMissing ? t('plv.commentMissing') : t('pst.dv.confirmNote')}
           </p>
           <p className={styles.smallNote}>{t('pst.dv.auditNote')}</p>
         </>

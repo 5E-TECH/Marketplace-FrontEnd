@@ -50,9 +50,13 @@ export function auditChange(entry: ProductAuditEntry, t: Translate): string {
       const modeText = mode === 'SEPARATE' || mode === 'PARTIAL' || mode === 'FREE' ? t('audit.price.mode', { mode: t(`anarx.modeName.${mode}`) }) : t('audit.price.modeInherit');
       // FE-48: mahsulot darajasidagi ko'rinadigan summalar ham (bo'sh — yuqoridan; merosga qaytarilganda ham ko'rinadi).
       const amounts = [after.visibleCenter, after.visibleAddress, before.visibleCenter, before.visibleAddress];
-      if (!amounts.some((value) => typeof value === 'number')) return modeText;
       const amount = (value: unknown) => (typeof value === 'number' ? t('audit.price.sum', { value: money(value) }) : t('audit.price.inherit'));
-      return `${modeText} · ${t('audit.price.amounts', { center: amount(after.visibleCenter), address: amount(after.visibleAddress) })}`;
+      const line = amounts.some((value) => typeof value === 'number')
+        ? `${modeText} · ${t('audit.price.amounts', { center: amount(after.visibleCenter), address: amount(after.visibleAddress) })}`
+        : modeText;
+      // Izoh majburiy (backend `ProductPricePolicyDto.comment`) va audit `meta.comment` da — kim so'radi va nega ko'rinsin.
+      const comment = typeof meta.comment === 'string' ? meta.comment.trim() : '';
+      return comment ? `${line} · ${t('plv.audit.comment', { comment })}` : line;
     }
     case 'creative.create':
     case 'creative.delete': {
