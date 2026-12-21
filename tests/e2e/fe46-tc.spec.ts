@@ -203,16 +203,18 @@ test.describe('FE-46 test holatlari', () => {
 
     const seller = await secondPage(browser);
     await loginSeller(seller, '900104000');
-    // Kabinet xabari: qo'ng'iroqchada, bosilsa — shu chora oynasi.
+    // Kabinet xabari (backend BE-66: `data = {action, streamId, streamCode}`, matn — backenddagidek): qo'ng'iroqchada,
+    // bosilsa — «Sifat va choralar» (chora ID si kelmaydi), chora oynasi «Tafsilot» bilan.
     const bell = seller.getByTestId('notification-bell');
     await expect(bell).toHaveAccessibleName(/Bildirishnomalar: \d+/);
     await bell.click();
     const item = seller.getByTestId('notification-item').filter({ hasText: 'Sahifa h2q7vz' });
     await expect(item).toHaveAttribute('data-type', 'fraud_measure');
     await expect(item).toContainText('Ogohlantirish');
-    await expect(item).toContainText(`${reason}.`);
+    await expect(item).toContainText(`Sahifa h2q7vz bo‘yicha sizga ogohlantirish berildi. Sabab: ${reason}. Takrorlansa sahifa to‘xtatilishi mumkin.`);
     await item.getByRole('link').click();
-    await expect(seller).toHaveURL(/\/affiliate\/quality\?measure=\d+$/);
+    await expect(seller).toHaveURL(/\/affiliate\/quality$/);
+    await banner(seller).getByRole('button', { name: 'Tafsilot' }).click();
     const dialog = seller.getByTestId('sq-measure-dialog');
     await expect(dialog.getByRole('heading')).toHaveText('Ogohlantirish — h2q7vz');
     await expect(dialog).toContainText(reason);

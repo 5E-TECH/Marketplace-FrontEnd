@@ -78,8 +78,11 @@ export async function getProductLayer(id: string, signal?: AbortSignal): Promise
   }
 }
 
-/** Daraja o'zgarishi: o'zgargan kalitlar (`null` — merosga), izoh (3–500, faqat auditga), `effectiveFrom` — taklif. */
-export type LevelUpdate = Partial<PolicyValues> & { comment?: string; effectiveFrom?: string };
+/**
+ * Daraja o'zgarishi: o'zgargan kalitlar (`null` — merosga), izoh — majburiy (3–500, faqat auditga; izohsiz backend 400),
+ * `effectiveFrom` — taklif (backendda faqat global darajada; kategoriya va mahsulotda yuborilsa — 400).
+ */
+export type LevelUpdate = Partial<PolicyValues> & { comment: string; effectiveFrom?: string };
 
 export async function saveLevel({ kind, id, body }: { kind: Exclude<LevelKind, 'GLOBAL'>; id: string; body: LevelUpdate }): Promise<void> {
   const path = kind === 'CATEGORY' ? `/admin/pricing/policy/categories/${encodeURIComponent(id)}` : `/admin/products/${encodeURIComponent(id)}/price-policy`;

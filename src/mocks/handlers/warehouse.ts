@@ -58,7 +58,10 @@ export function inboundProductRecords(shopId: string) {
   }));
 }
 
-/** `GET /admin/inventory/stock` — omborchi ko'rinishi (BE-16, BE-17 `cell`, `blocked`) + taklif maydonlari (FE-16, FE-39). */
+/**
+ * `GET /admin/inventory/stock` — omborchi ko'rinishi (BE-16, BE-17 `cell`, `blocked`, BE-57 `defect` — b0e9ab7) + taklif
+ * maydonlari: `reservedToday`, `reservedTomorrow` (FE-16), turkum, og'irlik, muddat kuzatiladimi (FE-39).
+ */
 export function warehouseStockRows(shopId?: string | null) {
   const data = inbound();
   return data.skus.filter((item) => (item.onHand > 0 || item.defect > 0) && (!shopId || item.wholesalerId === shopId)).map((item) => {
