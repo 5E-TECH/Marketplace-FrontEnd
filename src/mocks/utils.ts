@@ -18,7 +18,7 @@ export function ok<T>(data: T, status = 200, headers?: Record<string, string>) {
 let requestCounter = 0;
 
 /** `extra` — xatoning qo'shimcha maydonlari (masalan, `attemptsLeft`, `blockedUntil`). */
-/** `message` — massiv: NestJS ValidationPipe xatosi (har maydon xabari alohida). */
+/** `message` — massiv: NestJS `ValidationPipe` xatolari (`["property sort should not exist"]`). */
 export function fail(status: number, errorCode: string, message: string | string[], headers?: Record<string, string>, extra: Record<string, unknown> = {}) {
   requestCounter += 1;
   return HttpResponse.json(

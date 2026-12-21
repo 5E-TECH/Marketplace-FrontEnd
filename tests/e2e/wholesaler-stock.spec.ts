@@ -5,7 +5,7 @@ import { installMockApi } from './support/mockApi';
 
 /**
  * FE-23 (optovik-qoldiq; BE-30 panel + taklif §8–§9): raqamlar panel bilan bir xil, SKU jadvali va chiplar, partiyalar,
- * brak va OT-0001 akti, harakatlar jurnali filtrlari, CSV, sanalayotgan postavka, «Qaytarib olish so‘rovi» va dizayn
+ * brak va OT-000001 akti, harakatlar jurnali filtrlari, CSV, sanalayotgan postavka, «Qaytarib olish so‘rovi» va dizayn
  * holatlari (`mockStockScenario` cookie). Taklif endpointi yo'q (404) — blok yashiriladi. Mock: Namuna Savdo MChJ.
  */
 test.beforeEach(async ({ context }) => {
@@ -84,7 +84,7 @@ test.describe('kompyuter', () => {
     await expect(page).toHaveURL(/\/wholesaler\/products\/503$/);
   });
 
-  test('bannerlar: tugagan SKU va sanalayotgan P-0112; partiyalar, brak va OT-0001 akti', async ({ page }) => {
+  test('bannerlar: tugagan SKU va sanalayotgan P-0112; partiyalar, brak va OT-000001 akti', async ({ page }) => {
     await openStock(page);
     await expect(page.getByTestId('stock-soldout-banner')).toContainText('Bolalar termos shishasi — sotuvda bor 0');
     await expect(page.getByTestId('stock-soldout-banner')).toContainText('P-0113 bilan 60 dona kelmoqda');
@@ -108,10 +108,10 @@ test.describe('kompyuter', () => {
     await expect(defects).toContainText('4 dona · hali qaytarilmagan');
     await expect(defects.getByRole('listitem')).toHaveCount(3);
     await expect(defects).toContainText('«2 ta shishaning qopqog‘i singan»');
-    await expect(defects).toContainText('OT-0001 topshirish akti tayyor');
+    await expect(defects).toContainText('OT-000001 topshirish akti tayyor');
     const act = page.waitForEvent('download');
     await defects.getByRole('button', { name: 'Aktni ochish (PDF)' }).click();
-    expect((await act).suggestedFilename()).toBe('OT-0001.pdf');
+    expect((await act).suggestedFilename()).toBe('optovikka-topshirish-akti_OT-000001.pdf');
 
     await counting.getByRole('link', { name: 'Postavkani ochish' }).click();
     await expect(page).toHaveURL(/\/wholesaler\/shipments\/112$/);

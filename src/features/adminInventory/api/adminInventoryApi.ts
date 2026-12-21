@@ -40,6 +40,7 @@ function parseStockItem(value: unknown): AdminStockItem {
     lowStockThreshold: readNumber(row, ['lowStockThreshold']),
     barcode: nullableText(row, 'barcode'),
     cell: nullableText(row, 'cell'),
+    defect: readNumber(row, ['defect']),
   };
 }
 

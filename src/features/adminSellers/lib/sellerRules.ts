@@ -18,9 +18,12 @@ import type {
 
 /**
  * Telefon niqobi (savol 25 javobigacha, mezon 5): operator kodi va oxirgi 4 raqam — «+998 97 *** 22 86». To'liq raqam
- * ekranda hech qayerda chiqmaydi; boshqa shakldagi qiymat ham faqat oxirgi 4 raqam bilan.
+ * ekranda hech qayerda chiqmaydi; boshqa shakldagi qiymat ham faqat oxirgi 4 raqam bilan. BE-55 raqamni o'zi niqoblab
+ * beradi (`****2286` — faqat oxirgi 4 raqam): shu shaklda — «+998 ** *** 22 86».
  */
 export function maskSellerPhone(phone: string | null | undefined): string {
+  const masked = /^\*+(\d{4})$/.exec((phone ?? '').trim());
+  if (masked) return `+998 ** *** ${masked[1].slice(0, 2)} ${masked[1].slice(2)}`;
   const digits = (phone ?? '').replace(/\D/g, '');
   const local = digits.length >= 12 && digits.startsWith('998') ? digits.slice(3, 12) : digits.length === 9 ? digits : '';
   if (local) return `+998 ${local.slice(0, 2)} *** ${local.slice(5, 7)} ${local.slice(7, 9)}`;

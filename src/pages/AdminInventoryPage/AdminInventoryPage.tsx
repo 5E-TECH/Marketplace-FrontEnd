@@ -1,8 +1,8 @@
 import { Alert, Button, Checkbox, Input, Tabs, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { RotateCcw } from 'lucide-react';
+import { PackageX, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAdminStockMovementsQuery, useAdminStockQuery } from '../../features/adminInventory/api/adminInventoryQueries';
 import { stockMovementTypes, type AdminCatalogWarning, type AdminStockItem, type AdminStockMovement, type AdminVariantInfo, type StockMovementType } from '../../features/adminInventory/model/adminInventoryTypes';
 import { getAuthErrorMessage } from '../../features/auth/lib/getAuthErrorMessage';
@@ -100,6 +100,7 @@ function StockTab() {
     { title: t('adminOps.inventory.onHand'), dataIndex: 'onHand', align: 'right', responsive: ['sm'], render: (value: number) => <span className={styles.number}>{value}</span> },
     { title: t('adminOps.inventory.reserved'), dataIndex: 'reserved', align: 'right', responsive: ['lg'], render: (value: number) => <span className={styles.number}>{value}</span> },
     { title: t('adminOps.inventory.available'), dataIndex: 'available', align: 'right', render: (value: number, item) => <span className={styles.available}>{value}{value <= item.lowStockThreshold ? <Badge tone="warning">{t('adminOps.inventory.low')}</Badge> : null}</span> },
+    { title: t('adminOps.inventory.defect'), dataIndex: 'defect', align: 'right', responsive: ['sm'], render: (value: number) => <span className={styles.number}>{value}</span> },
     { title: t('adminOps.inventory.threshold'), dataIndex: 'lowStockThreshold', align: 'right', responsive: ['lg'], render: (value: number) => <span className={styles.number}>{value}</span> },
   ];
 
@@ -218,11 +219,17 @@ function MovementsTab() {
 /** C6.7 — admin butun platforma qoldig‘i va harakatlarini bir joydan ko‘radi. */
 export default function AdminInventoryPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const tab: InventoryTab = searchParams.get('tab') === 'movements' ? 'movements' : 'stock';
   return (
     <div className={styles.page}>
-      <PageHeader title={t('adminOps.inventory.title')} description={t('adminOps.inventory.description')} />
+      <PageHeader
+        title={t('adminOps.inventory.title')}
+        description={t('adminOps.inventory.description')}
+        // FE-38: brakni optovikka OT-akt bilan qaytarish (admin-qoldiq «Optovikka qaytarish» amali).
+        extra={<Button icon={<PackageX size={16} aria-hidden />} onClick={() => void navigate('/admin/inventory/wholesaler-returns')} data-testid="admin-inventory-to-wholesaler">{t('adminOps.inventory.toWholesaler')}</Button>}
+      />
       <Tabs
         activeKey={tab}
         destroyOnHidden

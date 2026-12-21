@@ -7,7 +7,7 @@ import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { addDays, tashkentClock, tashkentDate, tashkentDay } from '../../../shared/lib/tashkentTime';
 import { Dialog, DialogCancel, DialogPrimary } from '../../../shared/ui/Dialog/Dialog';
 import { PillSelect } from '../../../shared/ui/PillSelect/PillSelect';
-import { activeFilterCount, filterMovements, MOVEMENT_PERIODS, movementRange, type MovementPeriod } from '../model/stockView';
+import { activeFilterCount, filterMovements, MOVEMENT_PERIODS, movementKind, movementRange, type MovementPeriod } from '../model/stockView';
 import styles from '../WholesalerStockPage.module.css';
 import { MoveTag, SectionHead } from './StockParts';
 import { useMovementText, usePeriodLabel } from './useMovementText';
@@ -40,7 +40,9 @@ export function MovementsSection({ page, loading, filters, products, phone, onFi
   const today = tashkentDate();
   const items = filterMovements(page?.items ?? [], filters.type, filters.productId);
   const active = activeFilterCount(filters.type, filters.productId, filters.period);
-  const typeOptions = [{ value: '', label: t('wc.stock.sku.all') }, ...STOCK_MOVEMENT_TYPES.map((type) => ({ value: type, label: text.label(type) }))];
+  // «Hisobdan chiqdi» filtri optovikka topshirilganini ham qaytaradi (backendda bitta tur) — nomi shuni aytadi.
+  const typeLabel = (type: StockMovementType) => (type === 'WRITTEN_OFF' ? t('wc.stock.move.writtenOffAny') : text.label(type));
+  const typeOptions = [{ value: '', label: t('wc.stock.sku.all') }, ...STOCK_MOVEMENT_TYPES.map((type) => ({ value: type, label: typeLabel(type) }))];
   const productOptions = [{ value: '', label: t('wc.stock.sku.all') }, ...products];
   const periodOptions = MOVEMENT_PERIODS.map((period) => ({ value: period, label: periodLabel(period, today) }));
   const time = (item: StockMovement) => {
@@ -53,7 +55,7 @@ export function MovementsSection({ page, loading, filters, products, phone, onFi
     : `${tashkentDay(at)}, ${tashkentClock(Date.parse(at))}`);
   const summary = [
     periodLabel(filters.period, today),
-    filters.type ? text.label(filters.type) : null,
+    filters.type ? typeLabel(filters.type) : null,
     filters.productId ? products.find((item) => item.value === filters.productId)?.label ?? null : t('wc.stock.moves.allProducts'),
   ].filter(Boolean).join(' · ');
 
@@ -112,7 +114,7 @@ export function MovementsSection({ page, loading, filters, products, phone, onFi
                   <span className={styles.listTop} data-center>
                     <span className={styles.listLead}>
                       <span className={styles.listTitle}>{time(item)}</span>
-                      <MoveTag type={item.type} />
+                      <MoveTag kind={movementKind(item)} />
                     </span>
                     <span className={styles.listTitle}>{text.quantity(item)}</span>
                   </span>
@@ -145,7 +147,7 @@ export function MovementsSection({ page, loading, filters, products, phone, onFi
                     <td><strong className={styles.strong}>{time(item)}</strong></td>
                     <td data-wrap>
                       <span className={styles.actionCell}>
-                        <MoveTag type={item.type} />
+                        <MoveTag kind={movementKind(item)} />
                         <span className={styles.onlyTablet}>{item.productName}</span>
                       </span>
                     </td>

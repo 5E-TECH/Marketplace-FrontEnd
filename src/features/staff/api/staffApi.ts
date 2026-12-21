@@ -226,10 +226,17 @@ export async function setRemoteWork(input: { id: string; allowed: true } | { id:
   return parseUserAccount(unwrapApiData(data));
 }
 
-/** Bloklash: backend tanani o'qimaydi — `reason` taklif (audit va kartadagi «Sabab»). */
-/** `rule` — sotuvchini bloklashda buzilgan qoida (taklif fe-35; backend tanani o'qimaydi, rad ham etmaydi). */
-export async function blockUser({ id, reason, rule }: { id: string; reason: string; rule?: string }): Promise<void> {
-  await httpClient.post(`/admin/users/${encodeURIComponent(id)}/block`, { reason: reason.trim(), ...(rule ? { rule } : {}) }, { timeout: REQUEST_TIMEOUT.action });
+/**
+ * Bloklash (`AdminUserBlockDto`): faqat `reason` (≤ 500, ixtiyoriy) — audit `user.block` meta va kartadagi «Sabab».
+ * Boshqa maydon (masalan `rule`) — 400 «property rule should not exist»; sotuvchida qoida nomi sabab boshiga yoziladi.
+ */
+export async function blockUser({ id, reason }: { id: string; reason: string }): Promise<void> {
+  await httpClient.post(`/admin/users/${encodeURIComponent(id)}/block`, { reason: reason.trim() } satisfies BlockUserBody, { timeout: REQUEST_TIMEOUT.action });
+}
+
+/** `POST /admin/users/{id}/block` tanasi (contractAssertions — `AdminUserBlockDto` bilan solishtiriladi). */
+export interface BlockUserBody {
+  reason?: string;
 }
 
 export async function unblockUser(id: string): Promise<void> {
