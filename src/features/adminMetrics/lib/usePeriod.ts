@@ -16,12 +16,12 @@ export function useTashkentToday(): string {
   return useSyncExternalStore(subscribeDay, today, today);
 }
 
-/** Sahifa davri URL da (`?davr=…`): orqaga qaytilsa va KPI havolasidan kelinsa saqlanadi. */
-export function usePeriod(fallback: PeriodPreset): { period: Period; today: string; setPeriod: (next: Period) => void } {
+/** Sahifa davri URL da (`?davr=…`): orqaga qaytilsa va KPI havolasidan kelinsa saqlanadi; `maxDays` — server chegarasi. */
+export function usePeriod(fallback: PeriodPreset, maxDays?: number): { period: Period; today: string; setPeriod: (next: Period) => void } {
   const [params, setParams] = useSearchParams();
   const day = useTashkentToday();
   const key = params.toString();
-  const period = useMemo(() => readPeriod(new URLSearchParams(key), day, fallback), [key, day, fallback]);
+  const period = useMemo(() => readPeriod(new URLSearchParams(key), day, fallback, maxDays), [key, day, fallback, maxDays]);
   const setPeriod = useCallback(
     (next: Period) => setParams(writePeriod(new URLSearchParams(window.location.search), next), { replace: true }),
     [setParams],

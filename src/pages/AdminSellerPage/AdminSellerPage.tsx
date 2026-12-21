@@ -12,7 +12,7 @@ import { maskSellerPhone, statsFromMetrics } from '../../features/adminSellers/l
 import type { SellerProfile, SellerStats, SellerStream } from '../../features/adminSellers/model/sellerTypes';
 import { SelfEmployedBadge, SellerStatusBadge } from '../../features/adminSellers/ui/SellerBadges';
 import { SellerDialogs, type SellerDialogState, type SellerSubject } from '../../features/adminSellers/ui/SellerDialogs';
-import type { StreamAction } from '../../features/adminSellers/ui/StreamsTable';
+import { streamResult, type StreamAction } from '../../features/adminSellers/ui/StreamsTable';
 import { FraudErrorBlock } from '../../features/adminFraud/ui/FraudStates';
 import { selectAuthUser } from '../../features/auth/model/authSlice';
 import { Avatar } from '../../features/staff/ui/StaffBadges';
@@ -182,7 +182,7 @@ function StreamSheet({ stream, onAction, onClose }: { stream: SellerStream | nul
   if (!stream) return null;
   const run = (action: StreamAction) => { onClose(); window.setTimeout(() => onAction(stream, action)); };
   return (
-    <Dialog open onClose={onClose} title={t('sel.stream.sheet', { code: stream.code })} description={t('sel.stream.result', { clicks: stream.clicks, leads: stream.leads, sales: stream.sales })} icon={<Ellipsis />} tone="neutral">
+    <Dialog open onClose={onClose} title={t('sel.stream.sheet', { code: stream.code })} description={streamResult(stream, t)} icon={<Ellipsis />} tone="neutral">
       <div className={styles.sheetList}>
         {stream.link ? <button type="button" className={styles.sheetItem} onClick={() => run('open')}><ExternalLink aria-hidden />{t('sel.stream.open')}</button> : null}
         {stream.status === 'STOPPED'
@@ -242,7 +242,7 @@ export default function AdminSellerPage() {
   }
   if (!data) return <div className={styles.page}><section className={styles.block}><div className={styles.skeleton}><span /><span /><span /></div></section></div>;
 
-  const subject: SellerSubject = { id: data.id, name: data.name, status: data.status, streams: null, balance: data.balance, stats, sanction: data.sanction, block: data.block, range };
+  const subject: SellerSubject = { id: data.id, name: data.name, status: data.status, streams: data.streamsTotal, balance: data.balance, stats, sanction: data.sanction, block: data.block, range };
   const onHeader = (action: HeaderAction) => setDialog({ kind: action, seller: subject });
   const onStream = (stream: SellerStream, action: StreamAction) => {
     if (action === 'open') {
@@ -266,7 +266,7 @@ export default function AdminSellerPage() {
   );
   const leads = <LeadsBlock sellerId={sellerId} period={period} phone={phone} />;
   const balance = <BalanceBlock profile={data} stats={stats} profileUpdatedAt={profile.dataUpdatedAt} phone={phone} />;
-  const streams = <StreamsBlock sellerId={sellerId} period={period} phone={phone} tablet={!phone && !wide} onAction={onStream} onSelect={setStreamSheet} />;
+  const streams = <StreamsBlock profile={data} phone={phone} tablet={!phone && !wide} onAction={onStream} onSelect={setStreamSheet} />;
   const keys = <KeysBlock sellerId={sellerId} phone={phone} onRevoke={(apiKey) => setDialog({ kind: 'revoke', seller: subject, apiKey })} />;
   const audit = <AuditBlock sellerId={sellerId} />;
   const profileBlock = <ProfileBlock profile={data} />;

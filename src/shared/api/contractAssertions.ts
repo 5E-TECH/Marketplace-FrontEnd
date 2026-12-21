@@ -17,7 +17,9 @@
  * moslash, yo (agar maydon ataylab frontend tomonida hosil qilinsa) uni
  * quyidagi `Derived*` ro'yxatiga sabab bilan qo'shish.
  */
-import type { components } from '../../generated/api-types';
+import type { components, operations } from '../../generated/api-types';
+import type { SellersServerParams, StreamResumeBody, StreamStopBody, StreamsServerParams } from '../../features/adminSellers/api/sellersApi';
+import type { BlockUserBody } from '../../features/staff/api/staffApi';
 import type { Category } from '../../features/categories/model/categoryTypes';
 import type { AuthUser, UpdateAuthProfilePayload } from '../../features/auth/model/authTypes';
 import type {
@@ -419,6 +421,20 @@ type _ElchiRefreshValues = Check<ExpectAssignable<Schemas['ElchiRefreshDto'], El
 type _ElchiResend = Check<ExpectNoDrift<ElchiResendResult, Schemas['ElchiResendDto']>>;
 
 /**
+ * FE-35 (BE-55): so'rov parametrlari va tanalari — faqat backend qabul qiladiganlar (`forbidNonWhitelisted`: ortiqcha
+ * parametr yoki maydon — 400). Saralash, JShShIR filtri, sahifalar davri va qidiruvi — taklif, yuborilmaydi.
+ */
+type QueryOf<K extends keyof operations> = NonNullable<operations[K]['parameters']['query']>;
+type _SellersQuery = Check<ExpectNoDrift<SellersServerParams, QueryOf<'AdminSellersController_list'>>>;
+type _SellersQueryValues = Check<ExpectAssignable<SellersServerParams, QueryOf<'AdminSellersController_list'>>>;
+type _StreamsQuery = Check<ExpectNoDrift<StreamsServerParams, QueryOf<'AdminStreamsController_list'>>>;
+type _StreamsQueryValues = Check<ExpectAssignable<StreamsServerParams, QueryOf<'AdminStreamsController_list'>>>;
+type _StreamStopBody = Check<ExpectNoDrift<StreamStopBody, Schemas['AdminStreamStopBodyDto']>>;
+type _StreamResumeBody = Check<ExpectNoDrift<StreamResumeBody, Schemas['AdminStreamResumeBodyDto']>>;
+type _StreamResumeValues = Check<ExpectAssignable<StreamResumeBody, Schemas['AdminStreamResumeBodyDto']>>;
+type _BlockUserBody = Check<ExpectNoDrift<BlockUserBody, Schemas['AdminUserBlockDto']>>;
+
+/**
  * FE-49 (ofertalar): joriy hujjat va e'lon tanasi — `PublishLegalDocumentDto` (`forbidNonWhitelisted`: ortiqcha maydon
  * 400). Sotuvchi profilidagi `pendingAgreements` swaggerda `string[]`, backend esa `{ type, version }[]` qaytaradi —
  * taklif §6 (docs/api-taklif/fe-49-ofertalar.md); frontend obyektni o'qiydi.
@@ -579,6 +595,14 @@ export type ContractGuarded = [
   _ElchiRefresh,
   _ElchiRefreshValues,
   _ElchiResend,
+  _SellersQuery,
+  _SellersQueryValues,
+  _StreamsQuery,
+  _StreamsQueryValues,
+  _StreamStopBody,
+  _StreamResumeBody,
+  _StreamResumeValues,
+  _BlockUserBody,
   _OperatorBonusRow,
   _OperatorBonusRowTypes,
   _OperatorBonusReport,

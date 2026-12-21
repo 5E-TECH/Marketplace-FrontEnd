@@ -19,17 +19,20 @@ import { useMediaQuery } from '../../../shared/lib/useMediaQuery';
 import { Dialog, DialogCancel, DialogPrimary } from '../../../shared/ui/Dialog/Dialog';
 import { formatMoney } from '../../../shared/ui/MoneyText/formatMoney';
 import {
-  useHoldFeeMutation, usePauseStreamMutation, useReleaseFeeMutation, useResumeStreamMutation, useRevokeKeyMutation, useUnblockSellerMutation,
+  useHoldFeeMutation, useReleaseFeeMutation, useResumeStreamMutation, useRevokeKeyMutation, useStopStreamMutation, useUnblockSellerMutation,
   useWarnSellerMutation,
 } from '../api/sellersQueries';
+import { isRouteMissing } from '../api/sellersApi';
 import type { SellerApiKey, SellerBalance, SellerSanction, SellerStats, SellerStatus, SellerStream } from '../model/sellerTypes';
 import { SellerStatusBadge, StreamStatusBadge } from './SellerBadges';
+import { streamResult } from './StreamsTable';
 import styles from './sellers.module.css';
 
 /** Sotuvchiga oid qoidalar (TZ 7): operator, kuryer va telefon qoidalari bu yerda tanlanmaydi. */
 export const SELLER_RULES: readonly FraudRule[] = ['QUALITY', 'SELF_ORDER', 'CUSTOMER_THEFT', 'MISLEADING_AD', 'SPAM_IP'];
 const HOLD_DAYS = [7, 14, 30] as const;
-const REASON_MAX = 1000;
+/** Backend sabab chegarasi: bloklash (`AdminUserBlockDto`), sahifani to'xtatish/ochish — 500 belgi. */
+export const REASON_MAX = 500;
 
 /** Oyna ochiladigan sotuvchi: ro'yxat qatori yoki karta. */
 export interface SellerSubject {
@@ -40,7 +43,7 @@ export interface SellerSubject {
   balance: SellerBalance | null;
   stats: SellerStats | null;
   sanction: SellerSanction | null;
-  block: { at: string; by: string | null; reason: string | null } | null;
+  block: { at: string | null; by: string | null; reason: string | null } | null;
   /** Davr matni: «08.01–14.01.2027». */
   range: string;
 }
@@ -52,11 +55,16 @@ export type SellerDialogState =
 
 const sum = (value: number | null | undefined) => (typeof value === 'number' ? `${value < 0 ? '−' : ''}${formatMoney(Math.abs(Math.round(value)))}` : '—');
 
-/** Server amalni bermasa (404) — oynada aniq izoh; boshqa xato — server matni. */
+/** Server amalni bermasa (yo'l yo'q, 404 «Cannot …») — oynada aniq izoh; boshqa xato (404 «Sahifa topilmadi» ham) — server matni. */
 function useErrorText() {
   const { t } = useTranslation();
-  return (error: unknown) => (axios.isAxiosError(error) && error.response?.status === 404 ? t('sel.dialog.notReady') : getApiErrorMessage(error));
+  return (error: unknown) => (isRouteMissing(error) ? t('sel.dialog.notReady') : getApiErrorMessage(error));
 }
+
+const errorCodeOf = (error: unknown) => {
+  const code = axios.isAxiosError(error) ? (error.response?.data as { errorCode?: unknown } | undefined)?.errorCode : undefined;
+  return typeof code === 'string' ? code : '';
+};
 
 interface ReasonDialogProps {
   title: string;
@@ -74,6 +82,10 @@ interface ReasonDialogProps {
   pending: boolean;
   error: ReactNode;
   footnote?: ReactNode;
+  /** Sabab maydoni chegarasi (sukut — 500; bloklashda qoida nomi sabab boshiga qo'shilgani uchun kamroq). */
+  reasonMax?: number;
+  /** Sabab ostidagi qo'shimcha maydon (masalan, firibgarlik qarorini bekor qilishni tasdiqlash); `false` — yuborilmaydi. */
+  extra?: { render: (touched: boolean) => ReactNode; valid: boolean };
   testId: string;
   onSubmit: (value: { rule: FraudRule; days: number; reason: string }) => void;
   onClose: () => void;
@@ -84,7 +96,7 @@ interface ReasonDialogProps {
  * «Muddat *» (haq ushlash), «Sabab *». Sabab bo'sh bo'lsa so'rov YUBORILMAYDI — maydon qizil, izoh chiqadi.
  */
 function ReasonDialog({
-  title, description, icon: Icon, tone, summary, bullets, danger = false, rule = false, days = false, reasonLabel, confirm, saving, pending, error, footnote, testId, onSubmit, onClose,
+  title, description, icon: Icon, tone, summary, bullets, danger = false, rule = false, days = false, reasonLabel, confirm, saving, pending, error, footnote, reasonMax = REASON_MAX, extra, testId, onSubmit, onClose,
 }: ReasonDialogProps) {
   const { t } = useTranslation();
   const [reason, setReason] = useState('');
@@ -100,7 +112,7 @@ function ReasonDialog({
 
   const submit = () => {
     setTouched(true);
-    if (pending || !reason.trim() || (rule && !ruleValue)) return;
+    if (pending || !reason.trim() || (rule && !ruleValue) || (extra && !extra.valid)) return;
     onSubmit({ rule: ruleValue || 'QUALITY', days: daysValue, reason: reason.trim() });
   };
 
@@ -159,7 +171,7 @@ function ReasonDialog({
           id={reasonId}
           className={staffUi.textarea}
           value={reason}
-          maxLength={REASON_MAX}
+          maxLength={reasonMax}
           placeholder={t('sel.dialog.reasonPlaceholder')}
           required
           autoFocus
@@ -170,6 +182,7 @@ function ReasonDialog({
         />
         <p id={hintId} className={reasonInvalid ? staffUi.error : staffUi.hint}>{t(reasonInvalid ? 'sel.dialog.reasonRequired' : 'sel.dialog.reasonHint')}</p>
       </div>
+      {extra ? extra.render(touched) : null}
       {footnote ? <p className={staffUi.note}>{footnote}</p> : null}
       {error ? <div className={styles.dialogError} role="alert" data-testid="seller-dialog-error">{error}</div> : null}
     </Dialog>
@@ -295,9 +308,14 @@ function ReleaseDialog({ seller, onClose }: { seller: SellerSubject; onClose: ()
   );
 }
 
-/** Bloklash — FE-15 dagi so'rov (`POST /admin/users/{id}/block`); qoida va sabab tanada. */
+/**
+ * Bloklash — FE-15 dagi so'rov (`POST /admin/users/{id}/block`). Backend tanada faqat `reason` (≤ 500) qabul qiladi
+ * (`rule` — 400): tanlangan qoida nomi sabab boshiga yoziladi — «Aldovli reklama: …», auditda va blok bannerida ko'rinadi.
+ */
 function BlockDialog({ seller, onClose }: { seller: SellerSubject; onClose: () => void }) {
   const { t } = useTranslation();
+  const ruleLabel = (rule: FraudRule) => t(`fr.rule.${rule}`);
+  const reasonMax = REASON_MAX - Math.max(...SELLER_RULES.map((rule) => ruleLabel(rule).length)) - 2;
   const block = useBlockUserMutation();
   const done = useDone(onClose);
   const errorText = useErrorText();
@@ -322,12 +340,13 @@ function BlockDialog({ seller, onClose }: { seller: SellerSubject; onClose: () =
       bullets={bullets}
       rule
       reasonLabel="sel.dialog.reasonEvidence"
+      reasonMax={reasonMax}
       confirm={t('sel.block.confirm')}
       saving={t('sel.dialog.saving')}
       pending={block.isPending}
       error={block.error ? errorText(block.error) : null}
       testId="seller-block-dialog"
-      onSubmit={({ rule, reason }) => block.mutate({ id: seller.id, rule, reason }, { onSuccess: () => done(t('sel.toast.blocked', { name }), t('sel.toast.blockedText')) })}
+      onSubmit={({ rule, reason }) => block.mutate({ id: seller.id, reason: `${ruleLabel(rule)}: ${reason}` }, { onSuccess: () => done(t('sel.toast.blocked', { name }), t('sel.toast.blockedText')) })}
       onClose={onClose}
     />
   );
@@ -369,21 +388,37 @@ function StreamSummary({ stream }: { stream: SellerStream }) {
       <span className={styles.dialogCode}>{stream.code}</span>
       <span className={styles.dialogBoxText}>
         <strong>{[stream.productName, stream.affiliateName ? shortPersonName(stream.affiliateName) : null].filter(Boolean).join(' · ')}</strong>
-        <span>{t('sel.stream.result', { clicks: stream.clicks, leads: stream.leads, sales: stream.sales })}</span>
+        <span>{streamResult(stream, t)}</span>
       </span>
       <StreamStatusBadge stream={stream} />
     </div>
   );
 }
 
-/** Sahifani to'xtatish / yoqish (taklif `POST /admin/streams/{id}/pause|resume`): sabab majburiy. */
+/**
+ * Sahifani to'xtatish / qayta ochish (BE-55 `POST /admin/streams/{id}/stop|resume`): sabab majburiy (≤ 500).
+ * Firibgarlik qarori bilan to'xtatilgan sahifa (yoki server 409 `STREAM_FRAUD_STOPPED` qaytarsa) — qayta ochish uchun
+ * alohida belgi (`overrideFraud: true`); belgisiz so'rov yuborilmaydi.
+ */
 function StreamDialog({ stream, resume, onClose }: { stream: SellerStream; resume: boolean; onClose: () => void }) {
   const { t } = useTranslation();
-  const pause = usePauseStreamMutation();
+  const stop = useStopStreamMutation();
   const start = useResumeStreamMutation();
-  const mutation = resume ? start : pause;
+  const mutation = resume ? start : stop;
   const done = useDone(onClose);
   const errorText = useErrorText();
+  const checkId = useId();
+  const [override, setOverride] = useState(false);
+  const fraud = resume && (stream.stop?.kind === 'FRAUD' || errorCodeOf(start.error) === 'STREAM_FRAUD_STOPPED');
+  const overrideNode = (touched: boolean) => (
+    <div>
+      <label htmlFor={checkId} className={styles.check} data-testid="stream-override-fraud">
+        <input id={checkId} type="checkbox" checked={override} aria-invalid={(touched && !override) || undefined} onChange={(event) => setOverride(event.target.checked)} />
+        <span>{t('sel.resume.override')}</span>
+      </label>
+      {touched && !override ? <p className={staffUi.error}>{t('sel.resume.overrideRequired')}</p> : null}
+    </div>
+  );
   return (
     <ReasonDialog
       title={t(resume ? 'sel.resume.title' : 'sel.pause.title', { code: stream.code })}
@@ -396,9 +431,14 @@ function StreamDialog({ stream, resume, onClose }: { stream: SellerStream; resum
       confirm={t(resume ? 'sel.resume.confirm' : 'sel.pause.confirm')}
       saving={t('sel.dialog.saving')}
       pending={mutation.isPending}
-      error={mutation.error ? errorText(mutation.error) : null}
+      error={mutation.error && !(fraud && errorCodeOf(mutation.error) === 'STREAM_FRAUD_STOPPED' && !override) ? errorText(mutation.error) : null}
+      extra={fraud ? { render: overrideNode, valid: override } : undefined}
       testId={resume ? 'stream-resume-dialog' : 'stream-pause-dialog'}
-      onSubmit={({ reason }) => mutation.mutate({ id: stream.id, reason }, { onSuccess: () => done(t(resume ? 'sel.toast.resumed' : 'sel.toast.paused', { code: stream.code })) })}
+      onSubmit={({ reason }) => {
+        const onSuccess = () => done(t(resume ? 'sel.toast.resumed' : 'sel.toast.paused', { code: stream.code }));
+        if (resume) start.mutate({ id: stream.id, reason, overrideFraud: fraud && override }, { onSuccess });
+        else stop.mutate({ id: stream.id, reason }, { onSuccess });
+      }}
       onClose={onClose}
     />
   );
