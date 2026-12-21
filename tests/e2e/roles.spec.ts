@@ -29,7 +29,7 @@ const roleCases = [
   // FE-32: «Ish joyi» — nazoratchi ham operator ish joyida lid oladi (14-qaror «ha»).
   { role: 'SUPERVISOR', home: '/supervisor', title: 'Navbat', menu: ['Boshqaruv paneli', 'Ish joyi', 'Navbat', 'Lidlar', 'Buyurtmalar', 'Operatorlar', 'Qo‘ng‘iroq yozuvlari', 'Qizil ro‘yxat'] },
   { role: 'WAREHOUSE', home: '/warehouse', title: 'Postavka qabuli', menu: ['Bugun', 'Postavka qabuli', 'SKU va yacheykalar', 'Qoldiq', 'Yig‘ish va qadoq', 'Elchi’ga topshirish', 'Qaytganlarni saralash', 'Optovikka topshirish'] },
-  { role: 'FINANCE', home: '/finance', title: 'Elchi sverkasi', menu: ['Elchi sverkasi', 'Hisoblar', 'Pul yechish so‘rovlari', 'Cheklar', 'Soliq hisobotlari'] },
+  { role: 'FINANCE', home: '/finance', title: 'Elchi sverkasi', menu: ['Elchi sverkasi', 'Hisoblar', 'Pul yechish so‘rovlari', 'Cheklar', 'Soliq hisobotlari', 'Operator bonuslari'] },
   { role: 'ADMIN', home: '/admin/moderation', title: 'Moderatsiya', menu: ADMIN_MENU },
   { role: 'SUPERADMIN', home: '/admin/moderation', title: 'Moderatsiya', menu: ADMIN_MENU },
 ] as const;

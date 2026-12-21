@@ -20,7 +20,7 @@ describe('rol menyusi rejasi (karkas-E §2) va ruxsatlar (admin-rollar)', () => 
       // «Ish joyi» (FE-32) qaror «ha» bo'lsa M1 da.
       SUPERVISOR: { total: 8, current: SUPERVISOR_WORKSPACE ? 8 : 7 },
       WAREHOUSE: { total: 8, current: 8 },
-      FINANCE: { total: 8, current: 5 },
+      FINANCE: { total: 8, current: 6 },
       ADMIN: { total: 18, current: 16 },
       SUPERADMIN: { total: 19, current: 16 },
     });
