@@ -26,7 +26,7 @@ export const MOCK_USERS = {
   '900000006': { ...base, id: 'U-0006', role: 'FINANCE', name: 'Gulnora Saidova', phone: '+998900000006' },
   '900000007': { ...base, id: 'U-0007', role: 'ADMIN', name: 'Nodira Karimova', phone: '+998900000007' },
   '900000008': { ...base, id: 'U-0008', role: 'SUPERADMIN', name: 'Akmal Sobirov', phone: '+998900000008' },
-  // Ikkinchi sotuvchi (FE-04 namunasi): eski oferta 0.9 qabul qilingan, JShShIR rad etilgan — bannerlar.
+  // Ikkinchi sotuvchi (FE-04 namunasi): JShShIR rad etilgan — banner (oferta versiyalari — legalStore, FE-49).
   '900000010': { ...base, id: 'U-0010', role: 'AFFILIATE', name: 'Sevara Yusupova', phone: '+998900000010' },
   // Backend hali eski rolni qaytarsa (BE-05 gacha) — «Ish joyi topilmadi» holati.
   '900000009': { ...base, id: 'U-2087', role: 'SELLER', name: 'Laylo Nazarova', phone: '+998900000009' },

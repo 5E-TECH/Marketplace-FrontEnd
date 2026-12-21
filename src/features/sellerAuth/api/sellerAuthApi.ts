@@ -4,6 +4,7 @@ import { httpClient } from '../../../shared/api/httpClient';
 import { readDto } from '../../../shared/api/readDto';
 import { REQUEST_TIMEOUT } from '../../../shared/api/requestOptions';
 import type { LoginResponse } from '../../auth/model/authTypes';
+import type { LegalDocument } from '../model/legalDocument';
 
 /**
  * Sotuvchi: SMS kod bilan ro'yxat va kirish (FE-04, SOT-1).
@@ -24,15 +25,7 @@ export interface OtpSent {
   delivery: 'SENT' | 'DELAYED';
 }
 
-export interface LegalDocument {
-  /** `wholesaler-contract` — optovik komissiya shartnomasi (FE-23); `effectiveAt` null — kuchga kirmagan. */
-  type: 'affiliate-offer' | 'personal-data-consent' | 'wholesaler-contract';
-  version: string;
-  effectiveAt: string | null;
-  /** «Asosiy shartlar»: atama va izoh («Haq» — «faqat mijoz to‘lagan buyurtma uchun…»). */
-  summary: Array<{ term: string; text: string }>;
-  sections: Array<{ id: string; title: string; body: string }>;
-}
+export type { LegalDocument } from '../model/legalDocument';
 
 export async function sendOtp(phone: string, purpose: OtpPurpose): Promise<OtpSent> {
   const { data } = await httpClient.post<unknown>('/auth/otp/send', { phone, purpose }, { timeout: REQUEST_TIMEOUT.action });

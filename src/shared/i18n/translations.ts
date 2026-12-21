@@ -51,6 +51,7 @@ import { financeWithdrawalsTranslations } from './financeWithdrawalsTranslations
 import { selfEmployedReviewTranslations } from './selfEmployedReviewTranslations';
 import { supervisorTranslations } from './supervisorTranslations';
 import { redListTranslations } from './redListTranslations';
+import { supervisorWorkspaceTranslations } from './supervisorWorkspaceTranslations';
 import { operatorProfileTranslations } from './operatorProfileTranslations';
 import { callsPagesTranslations } from './callsPagesTranslations';
 import { fraudTranslations } from './fraudTranslations';
@@ -66,6 +67,7 @@ import { sellerQualityTranslations } from './sellerQualityTranslations';
 import { integrationTranslations } from './integrationTranslations';
 import { platformSettingsTranslations } from './platformSettingsTranslations';
 import { priceLevelsTranslations } from './priceLevelsTranslations';
+import { legalDocsTranslations } from './legalDocsTranslations';
 import { sellerFinanceTranslations } from './sellerFinanceTranslations';
 import { dashboardTranslations } from './dashboardTranslations';
 import { wholesalerPaymentsTranslations } from './wholesalerPaymentsTranslations';
@@ -150,6 +152,7 @@ export const translations = {
     ...selfEmployedReviewTranslations.uz,
     ...supervisorTranslations.uz,
     ...redListTranslations.uz,
+    ...supervisorWorkspaceTranslations.uz,
     ...operatorProfileTranslations.uz,
     ...callsPagesTranslations.uz,
     ...fraudTranslations.uz,
@@ -165,6 +168,7 @@ export const translations = {
     ...integrationTranslations.uz,
     ...platformSettingsTranslations.uz,
     ...priceLevelsTranslations.uz,
+    ...legalDocsTranslations.uz,
     ...sellerFinanceTranslations.uz,
     ...dashboardTranslations.uz,
     ...wholesalerPaymentsTranslations.uz,
@@ -248,6 +252,7 @@ export const translations = {
     ...selfEmployedReviewTranslations.ru,
     ...supervisorTranslations.ru,
     ...redListTranslations.ru,
+    ...supervisorWorkspaceTranslations.ru,
     ...operatorProfileTranslations.ru,
     ...callsPagesTranslations.ru,
     ...fraudTranslations.ru,
@@ -263,6 +268,7 @@ export const translations = {
     ...integrationTranslations.ru,
     ...platformSettingsTranslations.ru,
     ...priceLevelsTranslations.ru,
+    ...legalDocsTranslations.ru,
     ...sellerFinanceTranslations.ru,
     ...dashboardTranslations.ru,
     ...wholesalerPaymentsTranslations.ru,
@@ -346,6 +352,7 @@ export const translations = {
     ...selfEmployedReviewTranslations.en,
     ...supervisorTranslations.en,
     ...redListTranslations.en,
+    ...supervisorWorkspaceTranslations.en,
     ...operatorProfileTranslations.en,
     ...callsPagesTranslations.en,
     ...fraudTranslations.en,
@@ -361,6 +368,7 @@ export const translations = {
     ...integrationTranslations.en,
     ...platformSettingsTranslations.en,
     ...priceLevelsTranslations.en,
+    ...legalDocsTranslations.en,
     ...sellerFinanceTranslations.en,
     ...dashboardTranslations.en,
     ...wholesalerPaymentsTranslations.en,

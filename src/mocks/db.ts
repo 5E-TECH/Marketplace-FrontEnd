@@ -30,6 +30,7 @@ import { resetMockPlatformSettings } from './handlers/platformSettings';
 import { resetMockSupervisor } from './handlers/supervisor';
 import { resetMockOperatorProfile } from './handlers/operatorProfile';
 import { resetMockOperatorCalls } from './handlers/operatorCalls';
+import { resetMockLegal } from './legalStore';
 import { resetMockOrders } from './orderStore';
 import { resetMockOtp } from './handlers/sellerAuth';
 import { resetMockSettings } from './settingsStore';
@@ -209,6 +210,7 @@ export function resetMockDb(): void {
   resetMockMetrics();
   resetMockPayments();
   resetMockPaymentFailures();
+  resetMockLegal();
   resetMockWholesalerOrders();
   resetMockClock();
 }

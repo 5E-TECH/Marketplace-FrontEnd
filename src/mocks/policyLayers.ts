@@ -8,7 +8,8 @@ import { applyDueSettings, currentMockClock } from './settingsStore';
  * Narx siyosati darajalari (FE-48): global → kategoriya → mahsulot (backend `pricing.service.ts` `paramsFor`,
  * `setPolicy`, `assertVisibleWithinTariff`). Kategoriya qatlami — `db.categoryPolicies`; mahsulot qatlami — yetkazish
  * rejimi mahsulot maydonida (`deliveryModeSource = PRODUCT`), ko'rinadigan summalar — `db.productPolicies`.
- * Rejalashtirilgan o'zgarish (`effectiveFrom`) — taklif (docs/api-taklif/fe-48-narx-darajalari.md): `db.layerSchedule`.
+ * Rejalashtirilgan o'zgarish (`effectiveFrom`) — taklif (docs/api-taklif/fe-48-narx-darajalari.md; backendda faqat
+ * global darajada): `db.layerSchedule`, faqat `mockSettingsApi=taklif` cookie bilan.
  */
 
 export type LayerScope = 'CATEGORY' | 'PRODUCT';
@@ -102,6 +103,10 @@ export function layerOf(product: MockAdminProduct): MockPolicyLayer {
 const MAX_MONEY = 999_999_999_999;
 const decimals = (value: number) => (String(value).split('.')[1] ?? '').length;
 
+/**
+ * `places` — `@IsNumber({ maxDecimalPlaces })` (dekoratorlar ustma-ust: xabarlar pastdan — max, min, son); `null` —
+ * `money()` (`@apply(Type, IsInt, Min, Max)`: xabarlar yozilish tartibida — butun son, min, max).
+ */
 interface NumberRule { min: number; max: number; places: number | null }
 const RULES: Record<string, NumberRule> = {
   kSale70: { min: 0, max: MAX_MONEY, places: 2 },
@@ -117,29 +122,52 @@ const RULES: Record<string, NumberRule> = {
   markupCapPercent: { min: 0, max: 100, places: 2 },
 };
 
-/** Birinchi xato xabari (backend `ValidationPipe` kabi) yoki `null`. */
-export function dtoError(body: Record<string, unknown>, keys: readonly string[]): string | null {
+export type FieldError = readonly [field: string, error: string];
+
+/** `@Transform(trim) @IsString() @MinLength(3) @MaxLength(500)` — majburiy izoh (BE-27 QA); xabarlar pastdan. */
+function commentErrors(raw: unknown): FieldError[] {
+  if (typeof raw !== 'string') {
+    return [['comment', 'comment must be shorter than or equal to 500 characters'], ['comment', 'comment must be longer than or equal to 3 characters'], ['comment', 'comment must be a string']];
+  }
+  const text = raw.trim();
+  if (text.length < 3) return [['comment', 'comment must be longer than or equal to 3 characters']];
+  if (text.length > 500) return [['comment', 'comment must be shorter than or equal to 500 characters']];
+  return [];
+}
+
+/** Bitta son maydoni: `@IsOptional() @Type(() => Number)` — null/yo'q o'tadi, qolgani `Number()` ga o'tkaziladi. */
+function numberErrors(key: string, raw: unknown): FieldError[] {
+  const rule = RULES[key];
+  const value = typeof raw === 'number' ? raw : Number(raw);
+  const finite = Number.isFinite(value);
+  const below = !(value >= rule.min) ? `${key} must not be less than ${String(rule.min)}` : null;
+  const above = !(value <= rule.max) ? `${key} must not be greater than ${String(rule.max)}` : null;
+  if (rule.places === null) {
+    const integer = finite && Number.isInteger(value) ? null : `${key} must be an integer number`;
+    return [integer, below, above].flatMap((error) => (error ? [[key, error] as const] : []));
+  }
+  const number = finite && decimals(value) <= rule.places ? null : `${key} must be a number conforming to the specified constraints`;
+  return [above, below, number].flatMap((error) => (error ? [[key, error] as const] : []));
+}
+
+/**
+ * Backend `ValidationPipe` (`PricePolicyDto`, mahsulotda `ProductPricePolicyDto`): avval noma'lum maydonlar
+ * (`forbidNonWhitelisted`), keyin DTO dagi tartibda — izoh (birinchi e'lon qilingan), so'ng qiymatlar.
+ */
+export function dtoErrors(body: Record<string, unknown>, keys: readonly string[], extra: readonly string[] = []): FieldError[] {
+  const allowed = [...keys, 'comment', ...extra];
+  const errors: FieldError[] = Object.keys(body).filter((key) => !allowed.includes(key)).map((key) => [key, `property ${key} should not exist`]);
+  errors.push(...commentErrors(body.comment));
   for (const key of keys) {
     const value = body[key];
     if (value === undefined || value === null) continue;
     if (key === 'deliveryMode') {
-      if (value !== 'SEPARATE' && value !== 'PARTIAL' && value !== 'FREE') return 'deliveryMode must be one of the following values: SEPARATE, PARTIAL, FREE';
+      if (value !== 'SEPARATE' && value !== 'PARTIAL' && value !== 'FREE') errors.push([key, 'deliveryMode must be one of the following values: SEPARATE, PARTIAL, FREE']);
       continue;
     }
-    const rule = RULES[key];
-    if (typeof value !== 'number' || !Number.isFinite(value)) return rule.places === null ? `${key} must be an integer number` : `${key} must be a number conforming to the specified constraints`;
-    if (rule.places === null && !Number.isInteger(value)) return `${key} must be an integer number`;
-    if (rule.places !== null && decimals(value) > rule.places) return `${key} must be a number conforming to the specified constraints`;
-    if (value < rule.min) return `${key} must not be less than ${String(rule.min)}`;
-    if (value > rule.max) return `${key} must not be greater than ${String(rule.max)}`;
+    errors.push(...numberErrors(key, value));
   }
-  const comment = body.comment;
-  if (comment !== undefined && comment !== null) {
-    if (typeof comment !== 'string') return 'comment must be a string';
-    if (comment.trim().length < 3) return 'comment must be longer than or equal to 3 characters';
-    if (comment.trim().length > 500) return 'comment must be shorter than or equal to 500 characters';
-  }
-  return null;
+  return errors;
 }
 
 /**
