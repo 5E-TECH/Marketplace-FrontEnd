@@ -1,6 +1,7 @@
 import { delay, http, HttpResponse } from 'msw';
-import type { AgreementAcceptance, SellerProfile, SelfEmployedInfo } from '../../features/sellerProfile/model/sellerProfileTypes';
+import type { AgreementAcceptance, PendingAgreement, SellerProfile, SelfEmployedInfo } from '../../features/sellerProfile/model/sellerProfileTypes';
 import { digitsOf, isNewMockAccount, type MockAccount } from '../fixtures/users';
+import { currentLegalRow, ensureMockAcceptances, mockAgreementsOf, mockNowOf, mockPendingOf, recordMockAcceptance } from '../legalStore';
 import { samplePdf } from '../samplePdf';
 import { API, fail, ok } from '../utils';
 import { currentMockUser } from './auth';
@@ -21,10 +22,8 @@ const notSubmitted: SelfEmployedInfo = {
   status: 'NOT_SUBMITTED', pinflLast4: null, activity: null, submittedAt: null, checkedAt: null, reason: null, comment: null, documentName: null,
 };
 
-const agreements = (offerVersion: string, consentVersion: string, at: string): AgreementAcceptance[] => [
-  { type: 'affiliate-offer', version: offerVersion, acceptedAt: at, current: true },
-  { type: 'personal-data-consent', version: consentVersion, acceptedAt: at, current: true },
-];
+/** Qabul qilingan versiyalar — huquqiy hujjatlar mockida (legalStore, FE-49); profil saqlamaydi, javobda qo'shiladi. */
+const NO_AGREEMENTS = { agreements: [], pendingAgreements: [] } satisfies Pick<SellerProfile, 'agreements' | 'pendingAgreements'>;
 
 function seedProfile(account: MockAccount): SellerProfile {
   const [firstName = '', ...rest] = account.name.split(' ');
@@ -33,7 +32,7 @@ function seedProfile(account: MockAccount): SellerProfile {
     return {
       id: account.id, firstName, lastName: rest.join(' '), phone: account.phone, registeredAt,
       lastLoginAt: new Date(Date.now() - 5 * 60_000).toISOString(),
-      agreements: agreements('1.0', '1.0', registeredAt),
+      ...NO_AGREEMENTS,
       selfEmployed: {
         status: 'VERIFIED', pinflLast4: '4018', activity: 'SMM va internet-marketing',
         submittedAt: new Date(Date.now() - 9.2 * DAY).toISOString(), checkedAt: new Date(Date.now() - 9 * DAY).toISOString(),
@@ -47,7 +46,7 @@ function seedProfile(account: MockAccount): SellerProfile {
     return {
       id: account.id, firstName, lastName: rest.join(' '), phone: account.phone, registeredAt,
       lastLoginAt: new Date(Date.now() - DAY).toISOString(),
-      agreements: agreements('0.9', '1.0', registeredAt),
+      ...NO_AGREEMENTS,
       selfEmployed: {
         status: 'REJECTED', pinflLast4: '3365', activity: 'SMM va internet-marketing',
         submittedAt: new Date(Date.now() - 2 * DAY).toISOString(), checkedAt: new Date(Date.now() - 1.5 * DAY).toISOString(),
@@ -59,7 +58,7 @@ function seedProfile(account: MockAccount): SellerProfile {
   const registeredAt = new Date().toISOString();
   return {
     id: account.id, firstName, lastName: rest.join(' '), phone: account.phone, registeredAt, lastLoginAt: registeredAt,
-    agreements: agreements('1.0', '1.0', registeredAt), selfEmployed: notSubmitted, card: null,
+    ...NO_AGREEMENTS, selfEmployed: notSubmitted, card: null,
   };
 }
 
@@ -79,10 +78,19 @@ export const mockSellerRegisteredAt = (account: MockAccount): string => profileO
 export const mockSellerSelfEmployed = (account: MockAccount): boolean => profileOf(account).selfEmployed.status === 'VERIFIED';
 
 /** Ro'yxat yakunlandi: qabul qilingan versiya va vaqt saqlanadi (sotuvchi-oferta). */
-export function recordMockRegistration(account: MockAccount, offerVersion: string, consentVersion: string): void {
-  const at = new Date().toISOString();
-  profiles.set(digitsOf(account.phone), { ...seedProfile(account), registeredAt: at, lastLoginAt: at, agreements: agreements(offerVersion, consentVersion, at) });
+export function recordMockRegistration(account: MockAccount, offerVersion: string, consentVersion: string, now = Date.now()): void {
+  const at = new Date(now).toISOString();
+  profiles.set(digitsOf(account.phone), { ...seedProfile(account), registeredAt: at, lastLoginAt: at });
+  recordMockAcceptance(account.id, 'affiliate-offer', offerVersion, 'REGISTRATION', at);
+  recordMockAcceptance(account.id, 'personal-data-consent', consentVersion, 'REGISTRATION', at);
 }
+
+/** Javob: profil + backend `profile` dagi kabi qabul qatorlari va qayta qabul kerak bo'lganlar (joriy vaqt — `mockNow`). */
+const view = (account: MockAccount, profile: SellerProfile, cookies: Record<string, string>): SellerProfile => ({
+  ...profile,
+  agreements: mockAgreementsOf(account),
+  pendingAgreements: mockPendingOf(account, mockNowOf(cookies)) as PendingAgreement[],
+});
 
 export function resetMockProfiles(): void {
   profiles.clear();
@@ -99,7 +107,7 @@ const sellerOnly = (request: Request, cookies: Record<string, string>) => {
 export const sellerProfileHandlers = [
   http.get(`${API}/affiliate/profile`, ({ request, cookies }) => {
     const { user, error } = sellerOnly(request, cookies);
-    return error ?? ok(profileOf(user));
+    return error ?? ok(view(user, profileOf(user), cookies));
   }),
 
   http.patch(`${API}/affiliate/profile`, async ({ request, cookies }) => {
@@ -121,7 +129,7 @@ export const sellerProfileHandlers = [
     profiles.set(digitsOf(user.phone), next);
     // `/auth/me` dagi ism ham yangilanadi — faqat dev'da ro'yxatdan o'tganlar (tayyor namunalar o'zgarmaydi).
     if (isNewMockAccount(user)) user.name = `${firstName} ${lastName}`;
-    return ok(next);
+    return ok(view(user, next, cookies));
   }),
 
   http.post(`${API}/affiliate/self-employed/document`, async ({ request, cookies }) => {
@@ -177,7 +185,8 @@ export const sellerProfileHandlers = [
     return ok(selfEmployed, 201);
   }),
 
-  // Ofertaning yangi versiyasini qabul qilish: eski qator «joriy» emas, yangisi vaqt bilan saqlanadi.
+  // Ofertaning yangi versiyasini qabul qilish (backend `acceptAgreement`): faqat joriy versiya — aks holda 400
+  // OFFER_NOT_ACCEPTED; qator `(user, type, version)` bitta (takror — o'zgarmaydi); eski qator «joriy» emas.
   http.post(`${API}/affiliate/agreements`, async ({ request, cookies }) => {
     const { user, error } = sellerOnly(request, cookies);
     if (error) return error;
@@ -186,14 +195,11 @@ export const sellerProfileHandlers = [
       return fail(400, 'VALIDATION_ERROR', 'Hujjat turi va versiyasi kerak');
     }
     const type: AgreementAcceptance['type'] = body.type;
-    const version = body.version;
-    const current = profileOf(user);
-    const agreements: AgreementAcceptance[] = [
-      ...current.agreements.map((item) => (item.type === type ? { ...item, current: false } : item)),
-      { type, version, acceptedAt: new Date().toISOString(), current: true },
-    ];
-    const next = { ...current, agreements };
-    profiles.set(digitsOf(user.phone), next);
-    return ok(next, 201);
+    const now = mockNowOf(cookies);
+    const doc = currentLegalRow(type, now);
+    if (!doc || body.version !== doc.version) return fail(400, 'OFFER_NOT_ACCEPTED', 'Hujjatning joriy versiyasini qabul qiling');
+    ensureMockAcceptances(user);
+    recordMockAcceptance(user.id, type, doc.version, 'CABINET', new Date(now).toISOString());
+    return ok(view(user, profileOf(user), cookies), 201);
   }),
 ];

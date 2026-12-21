@@ -300,6 +300,8 @@ export const appRoutes: readonly AppRoute[] = [
   // Sozlamalar (FE-21: «Firibgarlik qoidalari» bo'limi, superadmin-sozlama-firibgarlik; admin — faqat o'qish).
   { path: '/admin/settings', load: settings, roles: ADMIN_ROLES, label: 'nav.settings', navIcon: <Settings />, navGroup: 'navGroup.system' },
   { path: '/admin/settings/:section', load: settings, roles: ADMIN_ROLES, label: 'nav.settings', section: '/admin/settings' },
+  // Ofertalar (FE-49): yangi versiya muharriri — faqat superadmin e'lon qiladi; admin «Ofertalar»ni faqat ko'radi.
+  { path: '/admin/settings/offers/:type/new', load: () => import('../../pages/AdminSettingsPage/legal/LegalEditorPage'), roles: ['SUPERADMIN'], label: 'lgd.title', section: '/admin/settings' },
   { path: '/admin/profile', load: profile, roles: ADMIN_ROLES, label: 'nav.profile' },
 
   // ── Hamma rol: akkaunt sozlamalari (menyuda yo'q) ──────────────────────────

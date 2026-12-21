@@ -81,6 +81,8 @@ import type { wholesalerBody } from '../../features/wholesalers/lib/wholesalerRu
 import type { createProductBody } from '../../features/adminProducts/api/adminProductsApi';
 import type { ProductBody } from '../../features/adminProducts/model/productForm';
 import type { ElchiRefreshResult, ElchiResendResult, GeoSyncResult } from '../../features/adminIntegrations/model/integrationTypes';
+import type { LegalDocument } from '../../features/sellerAuth/api/sellerAuthApi';
+import type { PublishLegalInput } from '../../features/legalDocuments/model/legalTypes';
 
 type Schemas = components['schemas'];
 
@@ -394,6 +396,20 @@ type _ElchiRefreshValues = Check<ExpectAssignable<Schemas['ElchiRefreshDto'], El
 type _ElchiResend = Check<ExpectNoDrift<ElchiResendResult, Schemas['ElchiResendDto']>>;
 
 /**
+ * FE-49 (ofertalar): joriy hujjat va e'lon tanasi — `PublishLegalDocumentDto` (`forbidNonWhitelisted`: ortiqcha maydon
+ * 400). Sotuvchi profilidagi `pendingAgreements` swaggerda `string[]`, backend esa `{ type, version }[]` qaytaradi —
+ * taklif §6 (docs/api-taklif/fe-49-ofertalar.md); frontend obyektni o'qiydi.
+ */
+// prettier-ignore
+type _LegalDocument = Check<ExpectNoDrift<LegalDocument, Schemas['LegalDocumentDto']>>;
+// prettier-ignore
+type _LegalDocumentValues = Check<ExpectAssignable<Schemas['LegalDocumentDto'], LegalDocument>>;
+// prettier-ignore
+type _PublishLegalBody = Check<ExpectNoDrift<PublishLegalInput, Schemas['PublishLegalDocumentDto']>>;
+// prettier-ignore
+type _PublishLegalValues = Check<ExpectAssignable<PublishLegalInput, Schemas['PublishLegalDocumentDto']>>;
+
+/**
  * FE-25 QA 12-16: so'rov tanalari backend DTO laridan oshmasin (`forbidNonWhitelisted` → 400, keyin qayta so'rov edi):
  * mahsulot yaratish/tahrir — `videos`, `expiryTracked` yo'q (`draft` — taklif §9, ega qarorini kutadi); optovik —
  * `directorName` bilan; to'xtatish — `status` + `reason`.
@@ -512,4 +528,8 @@ export type ContractGuarded = [
   _ElchiRefresh,
   _ElchiRefreshValues,
   _ElchiResend,
+  _LegalDocument,
+  _LegalDocumentValues,
+  _PublishLegalBody,
+  _PublishLegalValues,
 ];
