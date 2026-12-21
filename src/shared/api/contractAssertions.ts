@@ -49,6 +49,26 @@ import type {
   SelfEmployedDetailProposed,
 } from '../../features/selfEmployedReview/model/selfEmployedTypes';
 import type { LeadItem, LeadUpsellOffer } from '../../features/operator/model/operatorTypes';
+import type {
+  AccountDiff,
+  AccountTotals,
+  AccountTypeTotal,
+  AccountVerification,
+  AccountsOverview,
+  AgeBucket,
+  BalanceCheck,
+  ElchiAccount,
+  ElchiAwaiting,
+  ElchiBalance,
+  ElchiBalanceLine,
+  ElchiLedgerBridge,
+  ElchiParcel,
+  ElchiParcelsPage,
+  ElchiTransfers,
+  EntriesPage,
+  FinanceAccount,
+  LedgerEntry,
+} from '../../features/financeAccounts/model/accountTypes';
 import type { OperatorBonusReport, OperatorBonusRow } from '../../features/financeBonus/model/bonusTypes';
 import type { PayoutCard, PayoutCardInfo, PayoutCardSession, SellerBalance, Withdrawal, WithdrawalPage } from '../../features/sellerFinance/model/sellerFinanceTypes';
 import type { AppNotification, NotificationsPage } from '../../features/notifications/model/notificationTypes';
@@ -474,6 +494,55 @@ type _CreateWholesalerBody = Check<ExpectNoDrift<ReturnType<typeof wholesalerBod
 type _SuspendWholesalerBody = Check<ExpectNoDrift<Extract<WholesalerPatch, { status: 'SUSPENDED' }>, Schemas['UpdateWholesalerDto']>>;
 
 /**
+ * FE-42 (moliya hisoblari, BE-62): hisob turlari, egalar, yozuvlar va jonli MOL-1, kechki tekshiruv, Elchi hisobi va
+ * posilkalari — maydon va qiymat turlari backend DTO lari bilan.
+ */
+// prettier-ignore
+type _AccountsOverview = Check<ExpectNoDrift<AccountsOverview, Schemas['FinanceAccountsDto']>>;
+// prettier-ignore
+type _AccountTypeTotal = Check<ExpectNoDrift<AccountTypeTotal, Schemas['FinanceAccountTypeTotalDto']>>;
+// prettier-ignore
+type _AccountTypeTotalValues = Check<ExpectAssignable<Schemas['FinanceAccountTypeTotalDto'], AccountTypeTotal>>;
+// prettier-ignore
+type _AccountTotals = Check<ExpectNoDrift<AccountTotals, Schemas['FinanceAccountTotalsDto']>>;
+// prettier-ignore
+type _BalanceCheck = Check<ExpectNoDrift<BalanceCheck, Schemas['FinanceBalanceCheckDto']>>;
+// prettier-ignore
+type _AccountDiff = Check<ExpectNoDrift<AccountDiff, Schemas['FinanceAccountDiffDto']>>;
+// prettier-ignore
+type _FinanceAccount = Check<ExpectNoDrift<FinanceAccount, Schemas['FinanceAccountDto']>>;
+// prettier-ignore
+type _FinanceAccountValues = Check<ExpectAssignable<Schemas['FinanceAccountDto'], FinanceAccount>>;
+// prettier-ignore
+type _EntriesPage = Check<ExpectNoDrift<EntriesPage, Schemas['FinanceAccountEntryPageDto']>>;
+// prettier-ignore
+type _AccountVerification = Check<ExpectNoDrift<AccountVerification, Schemas['FinanceAccountVerificationDto']>>;
+// prettier-ignore
+type _LedgerEntry = Check<ExpectNoDrift<LedgerEntry, Schemas['FinanceAccountEntryDto']>>;
+// prettier-ignore
+type _LedgerEntryValues = Check<ExpectAssignable<Schemas['FinanceAccountEntryDto'], LedgerEntry>>;
+// prettier-ignore
+type _ElchiAccount = Check<ExpectNoDrift<ElchiAccount, Schemas['ElchiAccountDto']>>;
+// prettier-ignore
+type _ElchiAwaiting = Check<ExpectNoDrift<ElchiAwaiting, Schemas['ElchiAwaitingDto']>>;
+// prettier-ignore
+type _AgeBucket = Check<ExpectNoDrift<AgeBucket, Schemas['ElchiAgeBucketDto']>>;
+// prettier-ignore
+type _ElchiLedgerBridge = Check<ExpectNoDrift<ElchiLedgerBridge, Schemas['ElchiLedgerBridgeDto']>>;
+// prettier-ignore
+type _ElchiBalance = Check<ExpectNoDrift<ElchiBalance, Schemas['ElchiBalanceDto']>>;
+// prettier-ignore
+type _ElchiBalanceLine = Check<ExpectNoDrift<ElchiBalanceLine, Schemas['ElchiBalanceLineDto']>>;
+// prettier-ignore
+type _ElchiTransfers = Check<ExpectNoDrift<ElchiTransfers, Schemas['ElchiTransfersDto']>>;
+// prettier-ignore
+type _ElchiParcel = Check<ExpectNoDrift<ElchiParcel, Schemas['ElchiParcelDto']>>;
+// prettier-ignore
+type _ElchiParcelValues = Check<ExpectAssignable<Schemas['ElchiParcelDto'], ElchiParcel>>;
+// prettier-ignore
+type _ElchiParcelsPage = Check<ExpectNoDrift<ElchiParcelsPage, Schemas['ElchiParcelPageDto']>>;
+
+/**
  * Operator bonuslari (FE-44): hisobot qatori va hisobot — backend `OperatorBonusReportRowDto` / `OperatorBonusReportDto`
  * (BE-51) bilan bir xil maydon va tur. Qabul mezoni 3: qatordagi sof summalar (`salesBonus`, `upsellBonus`)
  * `/operator/stats` dagi `OperatorStatsDto` bilan bir xil nom va tur — moliya ko'rgan summa operator ko'rgan summaga teng.
@@ -643,6 +712,28 @@ export type ContractGuarded = [
   _ElchiRefresh,
   _ElchiRefreshValues,
   _ElchiResend,
+  _AccountsOverview,
+  _AccountTypeTotal,
+  _AccountTypeTotalValues,
+  _AccountTotals,
+  _BalanceCheck,
+  _AccountDiff,
+  _FinanceAccount,
+  _FinanceAccountValues,
+  _EntriesPage,
+  _AccountVerification,
+  _LedgerEntry,
+  _LedgerEntryValues,
+  _ElchiAccount,
+  _ElchiAwaiting,
+  _AgeBucket,
+  _ElchiLedgerBridge,
+  _ElchiBalance,
+  _ElchiBalanceLine,
+  _ElchiTransfers,
+  _ElchiParcel,
+  _ElchiParcelValues,
+  _ElchiParcelsPage,
   _SellersQuery,
   _SellersQueryValues,
   _StreamsQuery,
