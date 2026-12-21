@@ -48,11 +48,13 @@ import { wholesalerStockTranslations } from './wholesalerStockTranslations';
 import { financeReconciliationTranslations } from './financeReconciliationTranslations';
 import { adminIntegrationTranslations } from './adminIntegrationTranslations';
 import { financeWithdrawalsTranslations } from './financeWithdrawalsTranslations';
+import { financeAccountsTranslations } from './financeAccountsTranslations';
 import { financeSettlementsTranslations } from './financeSettlementsTranslations';
 import { financeBonusReceiptsTranslations } from './financeBonusReceiptsTranslations';
 import { selfEmployedReviewTranslations } from './selfEmployedReviewTranslations';
 import { supervisorTranslations } from './supervisorTranslations';
 import { redListTranslations } from './redListTranslations';
+import { problemOrdersTranslations } from './problemOrdersTranslations';
 import { supervisorWorkspaceTranslations } from './supervisorWorkspaceTranslations';
 import { operatorProfileTranslations } from './operatorProfileTranslations';
 import { callsPagesTranslations } from './callsPagesTranslations';
@@ -152,6 +154,7 @@ export const translations = {
     ...financeReconciliationTranslations.uz,
     ...adminIntegrationTranslations.uz,
     ...financeWithdrawalsTranslations.uz,
+    ...financeAccountsTranslations.uz,
     ...financeSettlementsTranslations.uz,
     ...financeBonusReceiptsTranslations.uz,
     ...selfEmployedReviewTranslations.uz,
@@ -181,6 +184,7 @@ export const translations = {
     ...wholesalerOrdersTranslations.uz,
     ...supervisorReportTranslations.uz,
     ...broadcastTranslations.uz,
+    ...problemOrdersTranslations.uz,
   },
   ru: {
     'common.search': 'Поиск...', 'common.save': 'Сохранить', 'common.cancel': 'Отмена',
@@ -255,6 +259,7 @@ export const translations = {
     ...financeReconciliationTranslations.ru,
     ...adminIntegrationTranslations.ru,
     ...financeWithdrawalsTranslations.ru,
+    ...financeAccountsTranslations.ru,
     ...financeSettlementsTranslations.ru,
     ...financeBonusReceiptsTranslations.ru,
     ...selfEmployedReviewTranslations.ru,
@@ -284,6 +289,7 @@ export const translations = {
     ...wholesalerOrdersTranslations.ru,
     ...supervisorReportTranslations.ru,
     ...broadcastTranslations.ru,
+    ...problemOrdersTranslations.ru,
   },
   en: {
     'common.search': 'Search...', 'common.save': 'Save', 'common.cancel': 'Cancel',
@@ -358,6 +364,7 @@ export const translations = {
     ...financeReconciliationTranslations.en,
     ...adminIntegrationTranslations.en,
     ...financeWithdrawalsTranslations.en,
+    ...financeAccountsTranslations.en,
     ...financeSettlementsTranslations.en,
     ...financeBonusReceiptsTranslations.en,
     ...selfEmployedReviewTranslations.en,
@@ -387,6 +394,7 @@ export const translations = {
     ...wholesalerOrdersTranslations.en,
     ...supervisorReportTranslations.en,
     ...broadcastTranslations.en,
+    ...problemOrdersTranslations.en,
   },
 } as const satisfies Record<Language, Record<string, string>>;
 

@@ -36,6 +36,8 @@
 
 .count { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 7px; box-sizing: border-box; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); font-size: 12px; font-weight: 600; line-height: 16px; font-variant-numeric: tabular-nums; }
 .tab[aria-selected='true'] .count { background: var(--color-surface); color: var(--color-action); }
+/* «Muammoli» (nazoratchi, FE-74): muammo bo'lsa sanoq ogohlantirish rangida. */
+.count[data-alert] { background: var(--color-warning-soft); color: var(--color-warning); }
 
 /* ── Jadval ── */
 .tableScroll { overflow-x: auto; min-width: 0; }
