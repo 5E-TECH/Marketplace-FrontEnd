@@ -33,9 +33,9 @@ async function signIn(page: Page, phone = '900000008') {
   await expect(page).not.toHaveURL(/\/login/);
 }
 
-/** Taklif endpointlari yo'q (hozirgi backend): 404, `scheduled` yo'q. */
-async function realApi(context: BrowserContext) {
-  await context.addCookies([{ name: 'mockSettingsApi', value: 'real', url: test.info().project.use.baseURL }]);
+/** Eski backend (be908a7, prod hozir): lid qoidalari, rejalashtirish va ta'sir hisobi yo'q (404), `scheduled` yo'q. */
+async function oldApi(context: BrowserContext) {
+  await context.addCookies([{ name: 'mockSettingsApi', value: 'old', url: test.info().project.use.baseURL }]);
 }
 
 const global = (page: Page) => page.getByTestId('delivery-global');
@@ -97,11 +97,16 @@ test('TC1: global eshikkacha 45 000 → operator ekranida 45 000; TC4: auditda o
   await expect(page.getByTestId('delivery-check')).toHaveText('Ikkala summa Elchi tarifidan oshmaydi');
   await expect(panel(page)).toContainText('Yashirilgan qism — 15 000');
   await expect(page.getByTestId('delivery-change')).toContainText('Markazgacha:Oldin:30 000 so‘mKeyin:25 000 so‘m');
+  // Izoh majburiy (backend `comment` 3–500): yozilmaguncha «Saqlash» yopiq, sababi ostida.
+  await expect(page.getByTestId('delivery-save')).toBeDisabled();
+  await expect(page.getByTestId('delivery-save-reason')).toHaveText('Izoh yozing (kamida 3 belgi): kim so‘radi va nega. Keyin «Saqlash» yonadi.');
+  await page.locator('#delivery-comment').fill('Elchi bilan yangi kelishuv');
   await page.getByTestId('delivery-save').click();
 
   const dialog = page.getByTestId('delivery-confirm');
   await expect(dialog).toContainText('Global sukutni saqlaysizmi?');
   await expect(dialog).toContainText('Kuchga kiradiDarhol');
+  await expect(dialog).toContainText('IzohElchi bilan yangi kelishuv');
   await expect(dialog).toContainText('Elchi tarifidan oshmaydi: 25 000 ≤ 40 000 · 45 000 ≤ 60 000');
   await dialog.getByRole('button', { name: 'Saqlash' }).click();
   await expect(dialog).toBeHidden();
@@ -186,6 +191,9 @@ test('TC3: yangi Elchi tarifi ertangi sanadan — bugun eski tarif; ertaga yangi
   await dialog.getByLabel('Eshikkacha qo‘shimcha').fill('25000');
   await expect(dialog.getByLabel('Kuchga kirish sanasi')).toHaveValue('15.01.2027');
   await expect(dialog).toContainText('Yaratilgan va yo‘ldagi buyurtmalarga 01.11.2026 tarifi muhrlangan. Yangi tarif 15.01.2027, 00:00 dan keyin yaratilgan buyurtmalarga qo‘llanadi.');
+  // Asos (izoh) majburiy — backend `comment` 3–500.
+  await expect(dialog.getByRole('button', { name: 'Tarifni saqlash' })).toBeDisabled();
+  await expect(dialog).toContainText('Asosni yozing (kamida 3 belgi)');
   await dialog.getByLabel('Asos — Elchi tariflari hujjati').fill('Elchi 2027-01 shartnomasi');
   await dialog.getByRole('button', { name: 'Tarifni saqlash' }).click();
   await expect(dialog).toBeHidden();
@@ -223,7 +231,7 @@ test('TC3: yangi Elchi tarifi ertangi sanadan — bugun eski tarif; ertaga yangi
   await expect(global(page).getByRole('img', { name: /^Markazgacha — mijoz ko‘radi: ko‘rinadi 30 000 so‘m, tovar narxida 15 000 so‘m, jami 45 000 so‘m$/ })).toBeVisible();
 });
 
-test('kelgusi tarifni tuzatish va bekor qilish (taklif)', async ({ page }) => {
+test('kelgusi tarifni tuzatish va bekor qilish', async ({ page }) => {
   await signIn(page);
   await openDelivery(page);
   await page.getByTestId('tariff-new').click();
@@ -231,6 +239,7 @@ test('kelgusi tarifni tuzatish va bekor qilish (taklif)', async ({ page }) => {
   await dialog.getByLabel('Markazgacha, bazaviy og‘irlikgacha').fill('45000');
   await dialog.getByLabel('Har ortiqcha kg').fill('5000');
   await dialog.getByLabel('Eshikkacha qo‘shimcha').fill('25000');
+  await dialog.getByLabel('Asos — Elchi tariflari hujjati').fill('Elchi 2027-01 shartnomasi');
   await dialog.getByRole('button', { name: 'Tarifni saqlash' }).click();
   await expect(dialog).toBeHidden();
 
@@ -239,6 +248,9 @@ test('kelgusi tarifni tuzatish va bekor qilish (taklif)', async ({ page }) => {
   await expect(dialog).toContainText('Kelgusi tarifni tahrirlash');
   await expect(dialog.getByLabel('Markazgacha, bazaviy og‘irlikgacha')).toHaveValue(money('45 000'));
   await dialog.getByLabel('Markazgacha, bazaviy og‘irlikgacha').fill('44000');
+  // Tuzatishda ham asos majburiy (backend `UpdateElchiTariffDto.comment`).
+  await expect(dialog.getByRole('button', { name: 'Tarifni saqlash' })).toBeDisabled();
+  await dialog.getByLabel('Asos — Elchi tariflari hujjati').fill('Elchi xati: markazgacha 44 000');
   await dialog.getByRole('button', { name: 'Tarifni saqlash' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId('tariff-upcoming')).toContainText('Markazgacha, 3 kg gacha44 000 so‘m');
@@ -302,6 +314,9 @@ test('TC6: M o‘zgardi — ta’sir jadvali va FE-13 kalkulyatori bir xil yangi
   await page.getByTestId('settings-save').click();
   const dialog = page.getByTestId('settings-save-dialog');
   await expect(dialog).toContainText('140 000 lik tovarda tavsiya narx 251 000 → 254 000 so‘m');
+  await expect(dialog).toContainText('majburiy · audit jurnaliga yoziladi');
+  await expect(dialog.getByRole('button', { name: 'Saqlash' })).toBeDisabled();
+  await dialog.getByLabel('Izoh').fill('Moliya bo‘limi so‘rovi');
   await dialog.getByRole('button', { name: 'Saqlash' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId('price-tile-targetMargin')).toContainText('12 000 so‘m');
@@ -322,6 +337,8 @@ test('TC7: bron muddati (5-qoida) o‘zgardi — saqlandi va ko‘rinadi', async
   await page.getByTestId('lead-settings-save').click();
   const dialog = page.getByTestId('settings-save-dialog');
   await expect(dialog).toContainText('Bron muddatiOldin:10 daqKeyin:15 daq');
+  await expect(dialog.getByRole('button', { name: 'Saqlash' })).toBeDisabled();
+  await dialog.getByLabel('Izoh').fill('Operatorlar bo‘limi so‘rovi');
   await dialog.getByRole('button', { name: 'Saqlash' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId('lead-rule-5')).toContainText('15 daqiqa ichida natija kiritilmasa, lid navbatga qaytadi');
@@ -370,16 +387,17 @@ test('QA 12-16: tahrirda qo‘shimcha taklif oynasi yo‘q — tekshiruv saqlash
   const dialog = page.getByTestId('settings-save-dialog');
   await expect(dialog).toContainText('Qo‘ng‘iroqlar tugashiOldin:21:00Keyin:22:00');
   await expect(dialog).not.toContainText('Qo‘shimcha');
+  await dialog.getByLabel('Izoh').fill('Kechki smena uzaytirildi');
   await dialog.getByRole('button', { name: 'Saqlash' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId('call-timeline')).toContainText('Qo‘ng‘iroqlar · 09:00–22:00');
   await expect(page.getByTestId('call-upsell-any')).toContainText('istalgan vaqtda');
 });
 
-test('QA 12-16: hozirgi backend (404) — lid qoidalari va qo‘ng‘iroq vaqti faqat ko‘rish, izoh bilan, tahrir yo‘q', async ({ page, context }) => {
+test('QA 12-16: eski backend (404) — lid qoidalari va qo‘ng‘iroq vaqti faqat ko‘rish, izoh bilan, tahrir yo‘q', async ({ page, context }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await realApi(context);
+  await oldApi(context);
   await signIn(page);
   await page.goto('/admin/settings/lead-rules');
   const NOTE = 'Faqat ko‘rish. Bu qiymatlarni hozircha paneldan o‘zgartirib bo‘lmaydi: ular tizimda belgilangan va ko‘rsatilganidek ishlaydi. O‘zgartirish kerak bo‘lsa, texnik jamoaga yozing.';
@@ -403,8 +421,8 @@ test('QA 12-16: hozirgi backend (404) — lid qoidalari va qo‘ng‘iroq vaqti 
   expect(errors).toEqual([]);
 });
 
-test('QA 12-16: admin, hozirgi backend — «Faqat superadmin o‘zgartiradi» emas, «Faqat ko‘rish»', async ({ page, context }) => {
-  await realApi(context);
+test('QA 12-16: admin, eski backend — «Faqat superadmin o‘zgartiradi» emas, «Faqat ko‘rish»', async ({ page, context }) => {
+  await oldApi(context);
   await signIn(page, '900000007');
   await page.goto('/admin/settings/call-hours');
   await expect(page.getByTestId('call-settings-read-only')).toHaveText('Faqat ko‘rish');
@@ -415,7 +433,7 @@ test('QA 12-16: admin, hozirgi backend — «Faqat superadmin o‘zgartiradi» e
 
 test('QA 12-16: TC7 bron muddati — backend saqlamasa muvaffaqiyat ko‘rsatilmaydi', async ({ page }) => {
   await signIn(page);
-  // O'qish taklif API dan (mock), yozish — haqiqiy backenddagidek 404 (yo'l yo'q).
+  // O'qish — lid qoidalari API si (mock), yozish — yo'l yo'q (404): eski backend yoki yarim yangilangan server.
   await page.route('**/api/v1/admin/settings/leads/booking_minutes', (route) => route.fulfill({
     status: 404,
     contentType: 'application/json',
@@ -426,6 +444,7 @@ test('QA 12-16: TC7 bron muddati — backend saqlamasa muvaffaqiyat ko‘rsatilm
   await page.getByTestId('pst-field-booking_minutes').fill('15');
   await page.getByTestId('lead-settings-save').click();
   const dialog = page.getByTestId('settings-save-dialog');
+  await dialog.getByLabel('Izoh').fill('Operatorlar bo‘limi so‘rovi');
   await dialog.getByRole('button', { name: 'Saqlash' }).click();
   await expect(dialog.getByTestId('fraud-save-error')).toContainText('Saqlanmadi');
   await expect(dialog.getByTestId('fraud-save-error')).toContainText('Bu amal serverda hali yoqilmagan.');
@@ -473,8 +492,8 @@ test('admin: hamma bo‘limni ko‘radi, o‘zgartira olmaydi', async ({ page })
   await expect(page.getByTestId('money-settings-edit')).toHaveCount(0);
 });
 
-test('hozirgi backend (taklif endpointlari 404): faqat «Darhol», hisob «—», lid qoidalari faqat ko‘rish', async ({ page, context }) => {
-  await realApi(context);
+test('eski backend (404): faqat «Darhol», hisob «—», lid qoidalari faqat ko‘rish', async ({ page, context }) => {
+  await oldApi(context);
   await signIn(page);
   await openDelivery(page);
   await expect(page.getByTestId('delivery-hidden-note')).toHaveText('Yashirilgan qism tovar narxiga qo‘shiladi; aniq summa server hisobi qo‘shilgach ko‘rinadi.');
@@ -484,6 +503,7 @@ test('hozirgi backend (taklif endpointlari 404): faqat «Darhol», hisob «—»
   await expect(panel(page).getByRole('radio', { name: 'Belgilangan sana va vaqtdan' })).toBeDisabled();
   await page.locator('#delivery-center-input').fill('25000');
   await page.locator('#delivery-address-input').fill('45000');
+  await page.locator('#delivery-comment').fill('Elchi bilan yangi kelishuv');
   await page.getByTestId('delivery-save').click();
   await page.getByTestId('delivery-confirm').getByRole('button', { name: 'Saqlash' }).click();
   await expect(page.getByTestId('delivery-confirm')).toBeHidden();
@@ -493,6 +513,127 @@ test('hozirgi backend (taklif endpointlari 404): faqat «Darhol», hisob «—»
   await expect(page.getByTestId('lead-settings-view-only')).toContainText('Bu qiymatlarni hozircha paneldan o‘zgartirib bo‘lmaydi');
   await expect(page.getByTestId('lead-settings-edit')).toHaveCount(0);
   await expect(page.getByTestId('lead-rule-5')).toContainText('10 daqiqa');
+});
+
+// Backend b0e9ab7: lid qoidalari API si (BE-48) — o'zgartirilmagan kalitda `current` null, amaldagi qiymat `value` da;
+// 9-qoidaning yakunlangan buyurtma tarmog'i (BE-50) — o'chirib-yoqish; muddati backendda sozlama emas.
+test('b0e9ab7: 9-qoida — yakunlangan buyurtmadan keyingi ariza o‘chirib-yoqiladi, muddat tizimda belgilangan', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/admin/settings/lead-rules');
+  const rule9 = page.getByTestId('lead-rule-9');
+  await expect(rule9).toContainText('ichida yangi lid ochilmaydi, avvalgisiga qo‘shiladi');
+  await expect(rule9).toContainText('Avvalgi buyurtma yakunlangan bo‘lsa (yetkazildi, rad etildi, bekor qilindi): yangi lid ochiladi');
+  await expect(rule9.getByTestId('lead-rule-code-note')).toHaveText('Tizimda belgilangan — paneldan o‘zgarmaydi.');
+  // Backend sozlamasi bor qoidalarda «tizimda belgilangan» izohi yo'q.
+  await expect(page.getByTestId('lead-rule-5').getByTestId('lead-rule-code-note')).toHaveCount(0);
+
+  await page.getByTestId('lead-settings-edit').click();
+  const flag = page.getByTestId('pst-field-finished_order_new_lead');
+  await expect(flag.getByRole('radio', { name: 'yangi lid ochiladi' })).toHaveAttribute('aria-checked', 'true');
+  await flag.getByRole('radio', { name: 'avvalgisiga qo‘shiladi' }).click();
+  await expect(flag.getByRole('radio', { name: 'avvalgisiga qo‘shiladi' })).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('lead-settings-save').click();
+  const dialog = page.getByTestId('settings-save-dialog');
+  await expect(dialog).toContainText('Yakunlangan buyurtmadan keyin yangi lidOldin:yoqiqKeyin:o‘chiq');
+  await expect(dialog.getByRole('button', { name: 'Saqlash' })).toBeDisabled();
+  await dialog.getByLabel('Izoh').fill('Ega qarori: avvalgi lidga qo‘shilsin');
+  await dialog.getByRole('button', { name: 'Saqlash' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(rule9).toContainText('Avvalgi buyurtma yakunlangan bo‘lsa (yetkazildi, rad etildi, bekor qilindi): avvalgisiga qo‘shiladi');
+  await page.reload();
+  await expect(page.getByTestId('lead-rule-9')).toContainText('bekor qilindi): avvalgisiga qo‘shiladi');
+  await page.getByTestId('lead-settings-history').click();
+  const item = page.getByTestId('lead-settings-history-list').getByTestId('settings-history-item').first();
+  await expect(item).toContainText('Akmal S.');
+  await expect(item).toContainText('izoh: «Ega qarori: avvalgi lidga qo‘shilsin»');
+});
+
+test('b0e9ab7: bron muddati chegarasi serverdan — 1–60 daqiqa, 61 saqlanmaydi', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/admin/settings/lead-rules');
+  await page.getByTestId('lead-settings-edit').click();
+  await page.getByTestId('pst-field-booking_minutes').fill('61');
+  await expect(page.getByTestId('lead-rule-5')).toContainText('Bron muddati: 1 dan 60 gacha');
+  await expect(page.getByTestId('lead-settings-save')).toBeDisabled();
+  await page.getByTestId('pst-field-booking_minutes').fill('60');
+  await expect(page.getByTestId('lead-rule-5')).not.toContainText('1 dan 60 gacha');
+  await expect(page.getByTestId('lead-settings-save')).toBeEnabled();
+});
+
+test('b0e9ab7: lid qiymati ertangi sanadan — rejalashtiriladi; bekor qilishda sabab majburiy, tarixda bekor qilingan', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/admin/settings/lead-rules');
+  const card = page.getByTestId('lead-settings');
+  await page.getByTestId('lead-settings-edit').click();
+  await page.getByTestId('pst-field-booking_minutes').fill('15');
+  await page.getByTestId('lead-settings-save').click();
+  const dialog = page.getByTestId('settings-save-dialog');
+  await dialog.getByRole('radio', { name: 'Belgilangan vaqtda' }).click();
+  await expect(dialog.getByLabel('Sana')).toHaveValue('15.01.2027');
+  await dialog.getByLabel('Izoh').fill('Operatorlar bo‘limi so‘rovi');
+  await dialog.getByRole('button', { name: 'Rejalashtirish' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Bugun — 10 daqiqa; rejalashtirilgani kartada (ism va izoh API dan).
+  await expect(page.getByTestId('lead-rule-5')).toContainText('10 daqiqa ichida natija kiritilmasa');
+  const scheduled = card.getByTestId('settings-scheduled');
+  await expect(scheduled).toContainText('Rejalashtirilgan o‘zgarish · 15.01.2027, 00:00 dan');
+  await expect(scheduled).toContainText('Akmal S. · 14.01.2027, 14:37 · izoh: «Operatorlar bo‘limi so‘rovi»');
+
+  await scheduled.getByRole('button', { name: 'Rejalashtirilganni bekor qilish' }).click();
+  const cancel = page.getByTestId('settings-cancel-dialog');
+  await expect(cancel.getByRole('button', { name: 'O‘zgarishni bekor qilish' })).toBeDisabled();
+  await cancel.getByLabel('Sabab').fill('Xato kiritildi');
+  await cancel.getByRole('button', { name: 'O‘zgarishni bekor qilish' }).click();
+  await expect(cancel).toBeHidden();
+  await expect(card.getByTestId('settings-scheduled')).toHaveCount(0);
+
+  await page.getByTestId('lead-settings-history').click();
+  const items = page.getByTestId('lead-settings-history-list').getByTestId('settings-history-item');
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(0)).toContainText('15.01.2027, 00:00 dagi o‘zgarish bekor qilindi · izoh: «Xato kiritildi»');
+  await expect(items.nth(1)).toContainText('Bekor qilingan · 15.01.2027, 00:00 da kuchga kirmadi · izoh: «Operatorlar bo‘limi so‘rovi»');
+});
+
+test('b0e9ab7: global sukut ertangi sanadan — rejalashtiriladi, bekor qilishda sabab majburiy', async ({ page }) => {
+  await signIn(page);
+  await openDelivery(page);
+  await page.getByTestId('delivery-global-edit').click();
+  await page.locator('#delivery-center-input').fill('25000');
+  await page.locator('#delivery-address-input').fill('45000');
+  await page.locator('#delivery-comment').fill('Elchi bilan yangi kelishuv');
+  await panel(page).getByRole('radio', { name: 'Belgilangan sana va vaqtdan' }).check();
+  await expect(page.locator('#delivery-when-date')).toHaveValue('15.01.2027');
+  await page.getByTestId('delivery-save').click();
+  await page.getByTestId('delivery-confirm').getByRole('button', { name: 'Saqlash' }).click();
+  await expect(page.getByTestId('delivery-confirm')).toBeHidden();
+
+  await expect(page.getByTestId('delivery-center-value')).toContainText('30 000');
+  const scheduled = global(page).getByTestId('settings-scheduled');
+  await expect(scheduled).toContainText('Rejalashtirilgan o‘zgarish · 15.01.2027, 00:00 dan');
+  await expect(scheduled).toContainText('izoh: «Elchi bilan yangi kelishuv»');
+  await scheduled.getByRole('button', { name: 'Rejalashtirilganni bekor qilish' }).click();
+  const cancel = page.getByTestId('settings-cancel-dialog');
+  await expect(cancel.getByRole('button', { name: 'O‘zgarishni bekor qilish' })).toBeDisabled();
+  await cancel.getByLabel('Sabab').fill('Elchi kelishuvi kechiktirildi');
+  await cancel.getByRole('button', { name: 'O‘zgarishni bekor qilish' }).click();
+  await expect(cancel).toBeHidden();
+  await expect(global(page).getByTestId('settings-scheduled')).toHaveCount(0);
+  await expect(page.getByTestId('delivery-center-value')).toContainText('30 000');
+});
+
+test('b0e9ab7: izoh juda qisqa — maydon xatosi, saqlanmaydi', async ({ page }) => {
+  await signIn(page);
+  await openDelivery(page);
+  await page.getByTestId('delivery-global-edit').click();
+  await page.locator('#delivery-center-input').fill('25000');
+  await page.locator('#delivery-address-input').fill('45000');
+  await page.locator('#delivery-comment').fill('ok');
+  await expect(page.locator('#delivery-comment-error')).toHaveText('Izoh kamida 3 belgi');
+  await expect(page.getByTestId('delivery-save')).toBeDisabled();
+  await page.locator('#delivery-comment').fill('   ');
+  await expect(page.getByTestId('delivery-save-reason')).toHaveText('Izoh yozing (kamida 3 belgi): kim so‘radi va nega. Keyin «Saqlash» yonadi.');
+  await expect(page.getByTestId('delivery-save')).toBeDisabled();
 });
 
 test.describe('planshet 768', () => {
