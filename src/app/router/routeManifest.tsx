@@ -298,6 +298,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/admin/sellers/self-employed', load: selfEmployed, roles: ['ADMIN', 'SUPERADMIN', 'FINANCE'], label: 'jsh.title', section: '/admin/sellers' },
   { path: '/admin/sellers/self-employed/:applicationId', load: selfEmployed, roles: ['ADMIN', 'SUPERADMIN', 'FINANCE'], label: 'jsh.title', section: '/admin/sellers' },
   { path: '/admin/sellers/pages', load: () => import('../../pages/AdminSellerPagesPage/AdminSellerPagesPage'), roles: ADMIN_ROLES, label: 'jsh.tab.pages', section: '/admin/sellers' },
+  // «Ommaviy xabarlar» (FE-62, admin-ommaviy-xabarlar; karkas-E: «Sotuvchilar» tabi): tarix — admin va superadmin, yuborish — superadmin.
+  { path: '/admin/sellers/broadcasts', load: () => import('../../pages/AdminBroadcastsPage/AdminBroadcastsPage'), roles: ADMIN_ROLES, label: 'sel.tab.broadcasts', section: '/admin/sellers' },
   { path: '/admin/sellers/:sellerId', load: () => import('../../pages/AdminSellerPage/AdminSellerPage'), roles: ADMIN_ROLES, label: 'sel.card.title', section: '/admin/sellers' },
   // «Optoviklar»: yorliqlar — «Optoviklar» (FE-25, sukut), «Postavkalar» (FE-16, admin-postavka), «Yangi arizalar» (M2); postavka tafsiloti — ichki sahifa.
   { path: '/admin/wholesalers', load: () => import('../../pages/AdminWholesalersPage/AdminWholesalersPage'), roles: ADMIN_ROLES, label: 'nav.wholesalers', navIcon: <Building2 />, navGroup: 'navGroup.partners' },

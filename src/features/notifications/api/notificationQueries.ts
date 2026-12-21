@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAppSelector } from '../../../app/store/hooks';
 import { useLiveQuery } from '../../../shared/api/liveQuery';
 import type { NotificationsPage } from '../model/notificationTypes';
@@ -24,6 +24,27 @@ export const useNotificationsQuery = (enabled: boolean) => {
     enabled: enabled && !sessionExpired,
     intervalMs: NOTIFICATIONS_POLL_MS,
     refetchOnWindowFocus: true,
+  });
+};
+
+/** Bitta so'rovda eng ko'p xabar (backend `NotificationsQueryDto.limit` ≤ 100). */
+const ANNOUNCEMENTS_LIMIT = 100;
+
+/**
+ * Sotuvchi «E’lonlar» tabi: backendda tur bo'yicha filtr yo'q (`GET /notifications` — faqat `page`, `limit`,
+ * `unreadOnly`; boshqa parametr — 400), shuning uchun xabarlar 100 tadan olinadi va `broadcast` turi ajratiladi.
+ * Eskiroq e’lonlar — keyingi sahifa («Oldingi xabarlar»). Kalit `notifications` ostida: o'qilgan qilinganda
+ * (`invalidateQueries(['notifications'])`) bu ro'yxat ham yangilanadi.
+ */
+export const useAnnouncementsQuery = (enabled: boolean) => {
+  const sessionExpired = useAppSelector((state) => state.auth.sessionExpired);
+  return useInfiniteQuery({
+    queryKey: [...notificationKeys.all, 'announcements'] as const,
+    queryFn: ({ pageParam, signal }) => getNotifications({ page: pageParam, limit: ANNOUNCEMENTS_LIMIT }, signal),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.page * last.limit < last.total ? last.page + 1 : undefined),
+    enabled: enabled && !sessionExpired,
+    staleTime: 30_000,
   });
 };
 
