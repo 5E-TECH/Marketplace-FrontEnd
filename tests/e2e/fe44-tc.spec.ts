@@ -391,6 +391,8 @@ test.describe('Cheklar', () => {
     await expect(page.getByTestId(`fck-row-${target?.orderNumber}`)).toBeVisible();
 
     await page.getByRole('searchbox', { name: 'Qidiruv' }).fill('');
+    // Qidiruv 300 ms dan keyin URL ga yoziladi — tozalanishini kutamiz, aks holda eksport eski qidiruv bilan ketadi.
+    await expect(page).not.toHaveURL(/[?&]q=/);
     await page.getByTestId('fck-tab-ERROR').click();
     const errors = mockReceiptOrders().map(toReceipt).filter((item) => item.status === 'ERROR');
     await page.getByTestId('fck-export').click();
