@@ -6,6 +6,8 @@ import { affiliateHandlers } from './handlers/affiliate';
 import { affiliateIntegrationHandlers } from './handlers/affiliateIntegrations';
 import { authHandlers } from './handlers/auth';
 import { commonHandlers } from './handlers/common';
+import { deliveryTestsHandlers } from './handlers/deliveryTests';
+import { elchiForecastHandlers } from './handlers/elchiForecast';
 import { financeBonusHandlers } from './handlers/financeBonus';
 import { financeReceiptHandlers } from './handlers/financeReceipts';
 import { financeReconciliationHandlers } from './handlers/financeReconciliation';
@@ -51,7 +53,8 @@ import { API, fail } from './utils';
 // Integratsiyalar (FE-37) ombordan oldin: ssenariy cookie bo'lsa `warehouse/handover-acts` dizayndagi aktlar; boshqa so'rov o'tib ketadi.
 // Sozlamalar (FE-14) admin'dan oldin: global narx sozlamasi, tariflar va sozlamalar auditi shu yerda.
 // Taqiqlar, reklama qoidalari va qora ro'yxat (FE-45) admin'dan oldin: `admin/audit?entityType=ModerationList|Blacklist` shu yerda.
-export const handlers = [...authHandlers, ...sellerAuthHandlers, ...legalDocumentsHandlers, ...adminIntegrationHandlers, ...warehouseHandlers, ...wholesalerHandlers, ...wholesalerStockHandlers, ...wholesalerProfileHandlers, ...wholesalerShipmentCardHandlers, ...wholesalerCabinetHandlers, ...wholesalerPaymentHandlers, ...wholesalerOrdersHandlers, ...skuCellsHandlers, ...returnsHandlers, ...fulfillmentHandlers, ...platformSettingsHandlers, ...financeReconciliationHandlers, ...financeWithdrawalsHandlers, ...financeSettlementHandlers, ...financeBonusHandlers, ...financeReceiptHandlers, ...staffHandlers, ...supervisorTeamHandlers, ...supervisorHandlers, ...operatorProfileHandlers, ...operatorCallsHandlers, ...metricsHandlers, ...adminSellersHandlers, ...moderationListHandlers, ...fraudHandlers, ...fraudSettingsHandlers, ...sellerQualityHandlers, ...priceLevelsHandlers, ...adminHandlers, ...commonHandlers, ...sellerFinanceHandlers, ...affiliateHandlers, ...affiliateIntegrationHandlers, ...sellerProfileHandlers, ...leadOrdersHandlers, ...operatorHandlers];
+// Elchi prognozi va yetkazish rejimi A/B sinovi (FE-79) — o'z yo'llari, integratsiyalar yonida.
+export const handlers = [...authHandlers, ...sellerAuthHandlers, ...legalDocumentsHandlers, ...adminIntegrationHandlers, ...elchiForecastHandlers, ...deliveryTestsHandlers, ...warehouseHandlers, ...wholesalerHandlers, ...wholesalerStockHandlers, ...wholesalerProfileHandlers, ...wholesalerShipmentCardHandlers, ...wholesalerCabinetHandlers, ...wholesalerPaymentHandlers, ...wholesalerOrdersHandlers, ...skuCellsHandlers, ...returnsHandlers, ...fulfillmentHandlers, ...platformSettingsHandlers, ...financeReconciliationHandlers, ...financeWithdrawalsHandlers, ...financeSettlementHandlers, ...financeBonusHandlers, ...financeReceiptHandlers, ...staffHandlers, ...supervisorTeamHandlers, ...supervisorHandlers, ...operatorProfileHandlers, ...operatorCallsHandlers, ...metricsHandlers, ...adminSellersHandlers, ...moderationListHandlers, ...fraudHandlers, ...fraudSettingsHandlers, ...sellerQualityHandlers, ...priceLevelsHandlers, ...adminHandlers, ...commonHandlers, ...sellerFinanceHandlers, ...affiliateHandlers, ...affiliateIntegrationHandlers, ...sellerProfileHandlers, ...leadOrdersHandlers, ...operatorHandlers];
 
 /**
  * Dev rejimida mock'i yo'q API so'rovi jimgina haqiqiy serverga ketmasin: aniq 501

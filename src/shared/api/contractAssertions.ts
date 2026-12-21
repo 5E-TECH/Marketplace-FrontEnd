@@ -89,6 +89,14 @@ import type { ProductBody } from '../../features/adminProducts/model/productForm
 import type { ElchiRefreshResult, ElchiResendResult, GeoSyncResult } from '../../features/adminIntegrations/model/integrationTypes';
 import type { LegalDocument } from '../../features/sellerAuth/api/sellerAuthApi';
 import type { PublishLegalInput } from '../../features/legalDocuments/model/legalTypes';
+import type {
+  CreateDeliveryTestInput,
+  DeliveryTest,
+  DeliveryTestArm,
+  DeliveryTestComparison,
+  DeliveryTestDifference,
+  DeliveryTestReport,
+} from '../../features/deliveryTests/model/deliveryTestTypes';
 
 type Schemas = components['schemas'];
 
@@ -482,6 +490,34 @@ type _OperatorBonusStats = Check<ExpectNoDrift<Pick<OperatorBonusRow, BonusStats
 type _OperatorBonusStatsTypes = Check<ExpectAssignable<Pick<Schemas['OperatorStatsDto'], BonusStatsKeys>, Pick<OperatorBonusRow, BonusStatsKeys>>>;
 
 /**
+ * Yetkazish rejimi A/B sinovi (FE-79, NRX-11): sinov, guruh, farq va hisobot — backend BE-102 (`admin/delivery-tests`)
+ * DTO lari bilan bir xil maydon va tur (TC1: natija API bilan bir xil). Yaratish tanasi `CreateDeliveryTestDto` dan
+ * oshmaydi (`forbidNonWhitelisted`). Hisobotdagi `note` — xizmat izohi, ekranda ko'rsatilmaydi (ixtiyoriy).
+ */
+// prettier-ignore
+type _DeliveryTest = Check<ExpectNoDrift<DeliveryTest, Schemas['DeliveryTestDto']>>;
+// prettier-ignore
+type _DeliveryTestTypes = Check<ExpectAssignable<Schemas['DeliveryTestDto'], DeliveryTest>>;
+// prettier-ignore
+type _DeliveryTestArm = Check<ExpectNoDrift<DeliveryTestArm, Schemas['DeliveryTestArmDto']>>;
+// prettier-ignore
+type _DeliveryTestArmTypes = Check<ExpectAssignable<Schemas['DeliveryTestArmDto'], DeliveryTestArm>>;
+// prettier-ignore
+type _DeliveryTestDifference = Check<ExpectNoDrift<DeliveryTestDifference, Schemas['DeliveryTestDifferenceDto']>>;
+// prettier-ignore
+type _DeliveryTestDifferenceTypes = Check<ExpectAssignable<Schemas['DeliveryTestDifferenceDto'], DeliveryTestDifference>>;
+// prettier-ignore
+type _DeliveryTestComparison = Check<ExpectNoDrift<DeliveryTestComparison, Schemas['DeliveryTestComparisonDto']>>;
+// prettier-ignore
+type _DeliveryTestReport = Check<ExpectNoDrift<DeliveryTestReport, Schemas['DeliveryTestReportDto']>>;
+// prettier-ignore
+type _DeliveryTestReportTypes = Check<ExpectAssignable<Schemas['DeliveryTestReportDto'], DeliveryTestReport>>;
+// prettier-ignore
+type _CreateDeliveryTestBody = Check<ExpectNoDrift<CreateDeliveryTestInput, Schemas['CreateDeliveryTestDto']>>;
+// prettier-ignore
+type _CreateDeliveryTestValues = Check<ExpectAssignable<CreateDeliveryTestInput, Schemas['CreateDeliveryTestDto']>>;
+
+/**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
  * "ishlatilmagan" deb hisoblanmasligi uchun. Union emas, tuple: hammasi
  * `true` ga aylangani uchun union takrorlanuvchi bo'lib qolardi.
@@ -613,4 +649,15 @@ export type ContractGuarded = [
   _LegalDocumentValues,
   _PublishLegalBody,
   _PublishLegalValues,
+  _DeliveryTest,
+  _DeliveryTestTypes,
+  _DeliveryTestArm,
+  _DeliveryTestArmTypes,
+  _DeliveryTestDifference,
+  _DeliveryTestDifferenceTypes,
+  _DeliveryTestComparison,
+  _DeliveryTestReport,
+  _DeliveryTestReportTypes,
+  _CreateDeliveryTestBody,
+  _CreateDeliveryTestValues,
 ];
