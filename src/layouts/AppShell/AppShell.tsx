@@ -15,6 +15,7 @@ import { SessionExpiredDialog } from '../../features/auth/ui/SessionExpiredDialo
 import { NotificationBell } from '../../features/notifications/ui/NotificationBell/NotificationBell';
 import { OperatorBookingsClock, OperatorStateSwitch } from '../../features/operator/ui/OperatorStatusBar';
 import { SoftphoneProvider } from '../../features/operator/softphone/SoftphoneProvider';
+import { PendingAgreementsDialog } from '../../features/sellerProfile/ui/PendingAgreementsDialog';
 import { SupervisorTopStatus } from '../../features/supervisor/ui/SupervisorTopStatus';
 import { WarehouseTopStatus } from '../../features/warehouse/ui/WarehouseTopStatus';
 import { ConnectionBanner } from '../../shared/ui/ConnectionBanner/ConnectionBanner';
@@ -144,7 +145,7 @@ export default function AppShell() {
         {/* Operator, planshet (operator-softfon.planshet, operator-karkas.planshet): «Softfon · Bronlarim · soat» sarlavha ostida alohida qatorda. */}
         {user.role === 'OPERATOR_LEAD' && layout === 'tablet' ? <div className={styles.subBar}><OperatorBookingsClock row /></div> : null}
         <ConnectionBanner />
-        {accountLock ? <AccountLockDialog lock={accountLock} /> : sessionExpired ? <SessionExpiredDialog panelName={title} /> : null}
+        {accountLock ? <AccountLockDialog lock={accountLock} /> : sessionExpired ? <SessionExpiredDialog panelName={title} /> : user.role === 'AFFILIATE' ? <PendingAgreementsDialog /> : null}
         <main className={styles.main} data-app-main>
           <PageTitleContext value={setPageTitle}>
             <PageBackContext value={setPageBack}>

@@ -117,7 +117,8 @@ export default function AgreementsPage() {
                 <dd className={e.rowValue}>
                   <span className={e.rowMain}>
                     <span className={e.val}>{currentOffer ? tashkentDateTime(currentOffer.acceptedAt) : '—'}</span>
-                    <span className={e.sub}>{t('agreements.atRegistration')}</span>
+                    {/* Oldin boshqa versiya qabul qilingan bo'lsa — joriysi kabinetda (qayta qabul oynasi, FE-49). */}
+                    <span className={e.sub}>{offerHistory.length > 1 ? t('lgd.re.inCabinet') : t('agreements.atRegistration')}</span>
                   </span>
                 </dd>
               </div>
