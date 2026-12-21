@@ -1,5 +1,6 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import { findMockUserById } from '../fixtures/users';
+import { db } from '../db';
+import { allMockAccounts, findMockUserById } from '../fixtures/users';
 import {
   AFFILIATE_ROWS, BALANCES, FINANCE, OFFER_RANGE, OFFER_TODAY, OPERATORS_RANGE, OPERATORS_TODAY, RANGE_TOTALS, REFUSALS_501, REGIONS_501,
   STREAMS, TODAY_TOTALS, VARIANTS, type Counts, type OperatorCounts,
@@ -8,8 +9,8 @@ import { API, addDays, ok, tashkentDate } from '../utils';
 import { guard, invalid } from './staff';
 
 /**
- * Ko'rsatkichlar (FE-22): BE-46 `GET /admin/metrics` (ADMIN/SUPERADMIN), BE-39 `GET /admin/reports/s1-s3` (+ CSV) va
- * taklif endpointlari — `/supervisor/metrics`, `/admin/metrics/streams`, `/admin/reports/offers/{id}/refusals|regions`,
+ * Ko'rsatkichlar (FE-22): BE-46 `GET /admin/metrics` (ADMIN/SUPERADMIN), BE-55 `GET /supervisor/metrics` (SUPERVISOR),
+ * BE-39 `GET /admin/reports/s1-s3` (+ CSV) va taklif endpointlari — `/admin/metrics/streams`, `/admin/reports/offers/{id}/refusals|regions`,
  * `/admin/finance/affiliate-balances` (docs/api-taklif/fe-22-dashboard-hisobotlar.md). Javob shakli — backend DTO.
  */
 
@@ -79,6 +80,12 @@ const sumOps = (list: readonly OperatorCounts[]): OperatorCounts => list.reduce<
   delivered: total.delivered + c.delivered, refused: total.refused + c.refused, firstCall: 5,
 }), { attempts: 0, confirmed: 0, worked: 0, delivered: 0, refused: 0, firstCall: 5 });
 
+/** Operator kesimi sanoqlari: davrda ishlagan operatorlar (backend ishlamaganiga qator bermaydi). */
+function operatorCounts(scope: Scope): Array<{ id: string; counts: OperatorCounts }> {
+  const source = scope.kind === 'range' ? OPERATORS_RANGE : OPERATORS_TODAY;
+  return Object.entries(source).map(([id, counts]) => ({ id, counts: scope.kind === 'range' ? scale(counts, scope.factor) : scope.kind === 'day' ? scale(counts, 0.9) : counts }));
+}
+
 const PRODUCT_PRICE: Record<string, number> = { '501': 262_000, '502': 221_000, '503': 323_000, '504': 180_000 };
 const PRODUCT_NAME: Record<string, string> = { '501': 'Simsiz quloqchinlar', '502': 'Oshxona tarozisi', '503': 'Elektr choynak', '504': 'Bolalar termos shishasi' };
 
@@ -124,8 +131,7 @@ export function platformMetrics(url: URL) {
     };
   }
   if (groupBy === 'OPERATOR') {
-    const source = scope.kind === 'range' ? OPERATORS_RANGE : OPERATORS_TODAY;
-    const rows = Object.entries(source).map(([id, counts]) => ({ id, counts: scope.kind === 'range' ? scale(counts, scope.factor) : scope.kind === 'day' ? scale(counts, 0.9) : counts }));
+    const rows = operatorCounts(scope);
     const totals = sumOps(rows.map((row) => row.counts));
     return {
       from, to, groupBy,
@@ -194,14 +200,33 @@ export const metricsHandlers: HttpHandler[] = [
     return checkRange(url) ?? ok(platformMetrics(url));
   }),
 
-  // Taklif: nazoratchi ko'rsatkichlari — shu jamoaning (namunada hamma operator) DAY va OPERATOR kesimi.
+  // BE-55 `GET /supervisor/metrics` (faqat SUPERVISOR): o'z jamoasi — DAY va OPERATOR kesimi, moliya null, `team` va
+  // `operators` (jamoa ro'yxati). Operator kesimida faqat jamoa operatorlari va `name`; jamoa yoki operator yo'q — nol.
   http.get(`${API}/supervisor/metrics`, ({ request, cookies }) => {
-    const { denied } = guard(request, cookies, ['SUPERVISOR', 'ADMIN', 'SUPERADMIN']);
+    const { actor, denied } = guard(request, cookies, ['SUPERVISOR']);
     if (denied) return denied;
     const url = new URL(request.url);
     const groupBy = url.searchParams.get('groupBy') ?? 'DAY';
-    if (!['DAY', 'OPERATOR'].includes(groupBy)) return invalid('groupBy', 'Nazoratchiga faqat DAY va OPERATOR');
-    return checkRange(url) ?? ok({ ...platformMetrics(url), finance: null });
+    if (!['DAY', 'OPERATOR'].includes(groupBy)) return invalid('groupBy', 'groupBy faqat DAY yoki OPERATOR');
+    const error = checkRange(url);
+    if (error) return error;
+    const team = db.teams.find((item) => item.supervisorId === actor.id) ?? null;
+    const members = team ? allMockAccounts().filter((account) => account.role === 'OPERATOR_LEAD' && !account.isDeleted && account.staff?.teamId === team.id) : [];
+    const base = {
+      team: team ? { id: team.id, supervisorId: actor.id, supervisorName: actor.name } : null,
+      operators: members.map((account) => ({ id: account.id, name: account.name })),
+      finance: null,
+    };
+    if (groupBy !== 'OPERATOR') return ok({ ...platformMetrics(url), ...base });
+    const names = new Map(members.map((account) => [account.id, account.name]));
+    const from = url.searchParams.get('from') ?? '';
+    const to = url.searchParams.get('to') ?? '';
+    const rows = operatorCounts(scopeOf(from, to)).filter((row) => names.has(row.id));
+    const totals = rows.length ? sumOps(rows.map((row) => row.counts)) : { attempts: 0, confirmed: 0, worked: 0, delivered: 0, refused: 0, firstCall: null };
+    return ok({
+      from, to, groupBy, ...base,
+      leads: { rows: rows.map(({ id, counts }) => operatorRow(id, counts, { name: names.get(id) ?? null })), totals: operatorRow('TOTAL', totals) },
+    });
   }),
 
   http.get(`${API}/admin/reports/offers/:productId/refusals`, ({ request, cookies, params }) => {
