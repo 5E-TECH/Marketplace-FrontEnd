@@ -67,11 +67,11 @@ Frontend bularsiz ham ishlaydi (maydon kelmasa — zaxira matn yoki ko‘rsatilm
    100 ta ichida qiladi.
 4. **Qatorda `expiryTracked`** (BAD, kosmetika, oziq-ovqat — kategoriyadan): muddat birinchi skanda so‘ralishi uchun.
    Kelmasa — partiya va muddat ixtiyoriy («Partiya va muddat» tugmasi).
-5. **Qoldiq qatorida:** brak soni (`defect`) va bugungi/ertangi band (`reservedToday`, `reservedTomorrow`) — «Qoldiq» va
-   «Bugun» KPI lari. `shopName`, `barcode` dev da bor. Maydon kelmasa frontend o‘zi hisoblaydi (`fillStockGaps`): band —
-   bugungi va ertangi `GET /warehouse/pick-list` dan SKU bo‘yicha; brak — qabul qilingan postavkalardagi
-   `defectiveQty` (optovik kabinetidagi «brak» kabi). Qaytgan tovardan chiqqan brak (`grade` DEFECT) va optovikka
-   topshirilgani bu songa kirmaydi — backend maydoni kerak.
+5. **Qoldiq qatorida:** bugungi/ertangi band (`reservedToday`, `reservedTomorrow`) — «Qoldiq» va «Bugun» KPI lari.
+   Kelmasa frontend o‘zi hisoblaydi (`fillStockGaps`): bugungi va ertangi `GET /warehouse/pick-list` dan SKU bo‘yicha.
+   Brak (`defect`) backend dev b0e9ab7 da **bor** (BE-57: qabul va qaytganlarni saralashdagi brak − OT-akt bilan
+   optovikka topshirilgani) — frontend uni o‘zgarishsiz ko‘rsatadi, postavkalardan qayta hisoblamaydi. `shopName`,
+   `barcode` dev da bor.
 6. **Partiyada:** optovik va xabar yuborilgan vaqt (`notifiedAt`) — «Muddat» bo‘limidagi «Xabarlar».
 7. **Shtrix-kodni ro‘yxatdan o‘tkazish:** variantga `barcode` yozadigan API yo‘q (dev da ko‘p variantda `barcode: null`).
    Omborchi tovarni SKU yorlig‘i (`PRODUCT-12-DEFAULT`) bilan skanerlaydi — qabul, «Topish», «Bugun» skani SKU ni

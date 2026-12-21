@@ -1,6 +1,8 @@
 import { CalendarDays, Shield } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useAppSelector } from '../../../app/store/hooks';
+import { selectAuthUser } from '../../auth/model/authSlice';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { formatMinutes, isLongMinutes } from '../../../shared/lib/duration';
 import { shortPersonName } from '../../../shared/lib/personName';
@@ -40,6 +42,28 @@ const idle = (key: string): MetricsRow => ({
   firstCallMedianMinutes: null, averageCheck: null, affiliateIncome: null, epc: null, worked: null,
 });
 
+type DeskCount = 'attempts' | 'confirmed' | 'worked' | 'delivered' | 'refused';
+
+/**
+ * Operatorlar jamisi (FE-32): backend `totals` ish joyida lid olgan nazoratchilarning urinishlarini ham qo'shadi —
+ * qo'shiladigan sanoqlardan ular ayiriladi, foizlar backend formulasi bilan qayta hisoblanadi. Birinchi qo'ng'iroq
+ * medianasini ayirib bo'lmaydi: operatorlar urinishi yo'q bo'lsa «—», bo'lsa — backend medianasi.
+ */
+function withoutDesk(totals: MetricsRow | undefined, desk: readonly MetricsRow[]): MetricsRow | undefined {
+  if (!totals || !desk.length) return totals;
+  const minus = (field: DeskCount): number | null => {
+    const value = totals[field];
+    return typeof value === 'number' ? Math.max(0, value - desk.reduce((sum, row) => sum + (row[field] ?? 0), 0)) : null;
+  };
+  const [attempts, confirmed, worked, delivered, refused] = [minus('attempts'), minus('confirmed'), minus('worked'), minus('delivered') ?? 0, minus('refused') ?? 0];
+  return {
+    ...totals, attempts, confirmed: confirmed ?? 0, worked, delivered, refused,
+    approveRate: typeof worked === 'number' ? share(confirmed ?? 0, worked) : totals.approveRate,
+    saleRate: share(delivered, delivered + refused),
+    firstCallMedianMinutes: attempts ? totals.firstCallMedianMinutes : null,
+  };
+}
+
 /**
  * Operatorlar hisoboti (admin-hisobot-operatorlar): BE-46 `groupBy=OPERATOR` (BE-28 operator qoidalari) — urinish,
  * tasdiq (tasdiqlagan / ishlagan yaroqli — maxraj BE-55 `worked`), sotilish, «Mijoz olmadi», birinchi qo'ng'iroq.
@@ -54,6 +78,7 @@ export function OperatorsReport({ period, today, admin, toolbar, onPeriod }: Ope
   const supervisorMetrics = useSupervisorMetricsQuery(query, !admin);
   const metrics = admin ? adminMetrics : supervisorMetrics;
   const roster = useOperatorNamesQuery(true, admin);
+  const viewer = useAppSelector(selectAuthUser);
   const incidents = useFraudIncidentsQuery({ state: 'OPEN', rule: 'FAKE_CONFIRM', page: 1, limit: 100 }, admin);
   const now = useNowView();
 
@@ -75,15 +100,21 @@ export function OperatorsReport({ period, today, admin, toolbar, onPeriod }: Ope
     return map;
   }, [incidents.data]);
 
+  // FE-32: ish joyida lid olgan nazoratchi — operatorlar qatoriga emas, alohida guruhga («Nazoratchilar — ish joyida»).
+  const supervisors = useMemo(() => {
+    const ids = new Set(roster.data?.supervisors ?? []);
+    if (viewer?.role === 'SUPERVISOR') ids.add(String(viewer.id));
+    return ids;
+  }, [roster.data, viewer]);
   // Bugun: jamoadagi hali ishlamaganlar ham «—» bilan (dizayn «Ravshan T. va Marjona I. bugun kirmagan»).
-  const rows = useMemo(() => {
-    const list = [...(data?.rows ?? [])];
+  const { rows, deskRows } = useMemo(() => {
+    const list = (data?.rows ?? []).filter((row) => !supervisors.has(row.key));
     if (isToday && roster.data) {
       const seen = new Set(list.map((row) => row.key));
-      for (const id of roster.data.active) if (!seen.has(id)) list.push(idle(id));
+      for (const id of roster.data.active) if (!seen.has(id) && !supervisors.has(id)) list.push(idle(id));
     }
-    return list;
-  }, [data, roster.data, isToday]);
+    return { rows: list, deskRows: (data?.rows ?? []).filter((row) => supervisors.has(row.key)) };
+  }, [data, roster.data, isToday, supervisors]);
   const idleNames = rows.filter((row) => row.attempts === null && !row.confirmed).map((row) => nameOf(row.key));
   const worked = rows.length - idleNames.length;
 
@@ -121,14 +152,17 @@ export function OperatorsReport({ period, today, admin, toolbar, onPeriod }: Ope
   const saleFact = (row: MetricsRow) => (finishedOf(row) ? `${pct(row.saleRate)} · ${num(row.delivered)} / ${num(finishedOf(row))}` : DASH);
 
   // Telefon kartasida ism bosh harflarsiz (admin-hisobot-operatorlar.mobil), jadvalda — bosh harflar bilan.
-  const nameCell = (row: MetricsRow, initials = true) => {
+  const nameCell = (row: MetricsRow, initials = true, desk = false) => {
     const name = nameOf(row.key);
     const incident = admin ? incidentOf.get(row.key) : undefined;
     return (
       <span className={shared.person}>
         {initials ? <Initials text={nameInitials(name)} /> : null}
         <span className={shared.nameCell}>
-          <Link className={shared.nameLink} to={admin ? `/admin/users/${encodeURIComponent(row.key)}` : `/supervisor/operators/${encodeURIComponent(row.key)}`}>{name}</Link>
+          {desk && !admin ? <span>{name}</span> : (
+            <Link className={shared.nameLink} to={admin ? `/admin/users/${encodeURIComponent(row.key)}` : `/supervisor/operators/${encodeURIComponent(row.key)}`}>{name}</Link>
+          )}
+          {desk ? <span className={styles.deskTag} data-testid="supervisor-tag">{t('nzw.report.tag')}</span> : null}
           {incident ? (
             <Link className={styles.incident} to={`/admin/fraud/incidents/${encodeURIComponent(incident)}`} data-testid="incident-open">
               <Shield aria-hidden />
@@ -184,7 +218,7 @@ export function OperatorsReport({ period, today, admin, toolbar, onPeriod }: Ope
     </SectionCard>
   );
 
-  const totals = data?.totals;
+  const totals = useMemo(() => withoutDesk(data?.totals, deskRows), [data, deskRows]);
   const table = data && totals ? (
     <div className={shared.tableWrap}>
       <table className={`${shared.table} ${styles.sticky}`} data-testid="operators-table">
@@ -198,10 +232,24 @@ export function OperatorsReport({ period, today, admin, toolbar, onPeriod }: Ope
             </tr>
           ))}
           <tr data-total data-testid="operators-total">
-            <td>{isToday ? t('rep.o.totalToday', { count: worked }) : t('rep.o.total', { count: rows.length })}</td>
+            {/* Jami — faqat operatorlar (FE-32): nazoratchi qatorlari ayirilgan, buni ochiq aytadi. */}
+            <td>{isToday ? t('rep.o.totalToday', { count: worked }) : t('rep.o.total', { count: rows.length })}{deskRows.length ? <span className={styles.deskNote}>{t('nzw.report.totalWithDesk', { count: deskRows.length })}</span> : null}</td>
             {cells(totals)}
           </tr>
         </tbody>
+        {deskRows.length ? (
+          <tbody data-testid="supervisor-rows">
+            <tr className={styles.deskGroup}>
+              <th scope="rowgroup" colSpan={9}>{t('nzw.report.supervisors')} <span>{t('nzw.report.supervisorsHint')}</span></th>
+            </tr>
+            {deskRows.map((row) => (
+              <tr key={row.key} data-testid="supervisor-row">
+                <td>{nameCell(row, true, true)}</td>
+                {cells(row)}
+              </tr>
+            ))}
+          </tbody>
+        ) : null}
       </table>
     </div>
   ) : null;
@@ -233,6 +281,18 @@ export function OperatorsReport({ period, today, admin, toolbar, onPeriod }: Ope
                   <div><dt>{t('rep.o.col.bonus')}</dt><dd>{DASH}</dd></div>
                 </>
               )}
+            </dl>
+          </li>
+        ))}
+        {deskRows.map((row) => (
+          <li key={row.key} data-testid="supervisor-row">
+            <div className={styles.cardHead}>
+              {nameCell(row, false, true)}
+              <span className={styles.cardAmount}>{t('rep.o.confirmedCount', { count: num(row.confirmed) })}</span>
+            </div>
+            <dl className={styles.facts}>
+              <div><dt>{t('rep.o.col.attempts')}</dt><dd>{num(row.attempts)}</dd></div>
+              <div><dt>{t('rep.o.col.approve')}</dt><dd>{pct(row.approveRate)}</dd></div>
             </dl>
           </li>
         ))}

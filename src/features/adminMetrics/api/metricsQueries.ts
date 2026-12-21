@@ -132,6 +132,8 @@ export interface OperatorRoster {
   names: NameMap;
   active: string[];
   blocked: string[];
+  /** FE-32: nazoratchilar (admin ko'rinishi) — ish joyida lid olib natija kiritgan bo'lsa, hisobotda alohida guruh. */
+  supervisors: ReadonlySet<string>;
 }
 
 /** Operatorlar: admin — xodimlar ro'yxati (bloklangan ham), nazoratchi — o'z jamoasi (`/supervisor/team`). */
@@ -139,11 +141,14 @@ export const useOperatorNamesQuery = (enabled: boolean, admin: boolean) => useQu
   queryKey: metricsKeys.names(admin ? 'OPERATOR' : 'SUPERVISOR_TEAM'),
   queryFn: async ({ signal }): Promise<OperatorRoster> => {
     if (admin) {
-      const staff = await getStaff({ roles: ['OPERATOR_LEAD'] }, signal);
+      // Nazoratchilar ham (FE-32): backend `groupBy=OPERATOR` urinish egasi bo'yicha — nazoratchi qatorini ajratish uchun.
+      const staff = await getStaff({ roles: ['OPERATOR_LEAD', 'SUPERVISOR'] }, signal);
+      const operators = staff.filter((item) => item.role !== 'SUPERVISOR');
       return {
         names: new Map(staff.map((item) => [item.id, shortPersonName(item.name || item.code)])),
-        active: staff.filter((item) => !item.isBlocked).map((item) => item.id),
-        blocked: staff.filter((item) => item.isBlocked).map((item) => shortPersonName(item.name || item.code)),
+        active: operators.filter((item) => !item.isBlocked).map((item) => item.id),
+        blocked: operators.filter((item) => item.isBlocked).map((item) => shortPersonName(item.name || item.code)),
+        supervisors: new Set(staff.filter((item) => item.role === 'SUPERVISOR').map((item) => item.id)),
       };
     }
     // FE-54: nazoratchi — faqat o'z jamoasi (BE-55 `GET /supervisor/team`; `queue-summary` hamma operatorni beradi).
@@ -154,6 +159,7 @@ export const useOperatorNamesQuery = (enabled: boolean, admin: boolean) => useQu
       names: new Map(people.map((item) => [item.id, item.name])),
       active: people.filter((item) => !item.isBlocked && item.isActive).map((item) => item.id),
       blocked: people.filter((item) => item.isBlocked).map((item) => item.name),
+      supervisors: new Set(),
     };
   },
   enabled,
