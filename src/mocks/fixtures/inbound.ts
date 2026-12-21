@@ -2,6 +2,7 @@ import type { ShipmentAuthorRole, ShipmentStatus } from '../../features/inbound/
 import type { components } from '../../generated/api-types';
 import type { WholesalerAct } from '../../features/wholesalers/model/wholesalerTypes';
 import { addDays, tashkentDate } from '../utils';
+import { mockCells, mockMovements, type MockAdjustRequest, type MockCell, type MockMovement } from './skuCells';
 import { mockWholesalerActs } from './wholesalerFinance';
 
 /**
@@ -95,6 +96,9 @@ export interface MockSku {
   /** Taklif: brak va ertangi to'lqindagi band. */
   defect: number;
   reservedTomorrow: number;
+  /** Taklif (FE-39 §1): turkum va og'irlik — SKU kartasi sarlavhasi ostida. */
+  category?: string;
+  weightKg?: number;
 }
 
 export interface MockShipmentItem {
@@ -149,6 +153,10 @@ export interface MockInbound {
   lots: MockLot[];
   /** idempotencyKey → javob (`adjust`). */
   replies: Map<string, unknown>;
+  /** FE-39: yacheykalar ma'lumotnomasi, harakatlar jurnali, tuzatish so'rovlari. */
+  cells: MockCell[];
+  movements: MockMovement[];
+  adjustRequests: MockAdjustRequest[];
 }
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -204,12 +212,12 @@ function sku(productId: string, name: string, barcode: string, cell: string | nu
 
 function skus(): MockSku[] {
   return [
-    sku('501', 'Simsiz quloqchinlar', '4780012345677', 'B-02-1', { onHand: 128, reserved: 8, reservedTomorrow: 2 }),
-    sku('502', 'Oshxona tarozisi', '4780012345684', 'A-01-3', { onHand: 49, reserved: 4, defect: 1 }),
-    sku('503', 'Elektr choynak', '4780012345691', 'B-02-2', { onHand: 28, reserved: 2, defect: 1 }),
-    sku('504', 'Bolalar termos shishasi', '4780012345707', 'C-03-1', { onHand: 1, reserved: 1, defect: 2, reservedTomorrow: 1 }),
-    sku('506', 'Bug‘li dazmol', '4780012345721', null, { status: 'PENDING_REVIEW' }),
-    sku('511', 'Vitamin kompleksi', '4780012345714', null, { wholesalerId: '8', expiryTracked: true }),
+    sku('501', 'Simsiz quloqchinlar', '4780012345677', 'B-02-1', { onHand: 128, reserved: 8, reservedTomorrow: 2, category: 'Elektronika', weightKg: 0.3 }),
+    sku('502', 'Oshxona tarozisi', '4780012345684', 'A-01-3', { onHand: 49, reserved: 4, defect: 1, category: 'Oshxona jihozlari', weightKg: 0.8 }),
+    sku('503', 'Elektr choynak', '4780012345691', 'B-02-2', { onHand: 28, reserved: 2, defect: 1, category: 'Maishiy texnika', weightKg: 1.2 }),
+    sku('504', 'Bolalar termos shishasi', '4780012345707', 'C-03-1', { onHand: 1, reserved: 1, defect: 2, reservedTomorrow: 1, category: 'Bolalar uchun' }),
+    sku('506', 'Bug‘li dazmol', '4780012345721', null, { status: 'PENDING_REVIEW', category: 'Maishiy texnika' }),
+    sku('511', 'Vitamin kompleksi', '4780012345714', null, { wholesalerId: '8', expiryTracked: true, category: 'BAD' }),
   ];
 }
 
@@ -279,5 +287,8 @@ export function mockInbound(): MockInbound {
   const today = tashkentDate();
   const all = skus();
   const list = wholesalers(today);
-  return { wholesalers: list, skus: all, shipments: shipments(all, list, today), lots: [], replies: new Map() };
+  return {
+    wholesalers: list, skus: all, shipments: shipments(all, list, today), lots: [], replies: new Map(),
+    cells: mockCells(today), movements: mockMovements(today), adjustRequests: [],
+  };
 }
