@@ -49,7 +49,10 @@ import type {
 import type { LeadItem, LeadUpsellOffer } from '../../features/operator/model/operatorTypes';
 import type { PayoutCard, PayoutCardInfo, PayoutCardSession, SellerBalance, Withdrawal, WithdrawalPage } from '../../features/sellerFinance/model/sellerFinanceTypes';
 import type { AppNotification, NotificationsPage } from '../../features/notifications/model/notificationTypes';
-import type { GradeInput, ReturnInspection } from '../../features/returns/model/returnTypes';
+import type {
+  GradeInput, HandoverInput, ReturnInspection, WholesalerAct, WholesalerBoard, WholesalerGroup, WholesalerLine as WholesalerReturnLine,
+  WholesalerSignedScan, WholesalerUpcoming,
+} from '../../features/returns/model/returnTypes';
 import type { CabinetDocument, ProductReturn, ProductReturns, ProductSales, StockLot, WholesalerProfile } from '../../features/wholesalerCabinet/model/cabinetTypes';
 import type {
   LotReturnRequest,
@@ -236,6 +239,25 @@ type _NotificationsPage = Check<ExpectNoDrift<NotificationsPage, Schemas['Notifi
 type _GradeReturn = Check<ExpectNoDrift<GradeInput, Schemas['GradeReturnDto'], 'orderId'>>;
 // prettier-ignore
 type _ReturnInspection = Check<ExpectNoDrift<ReturnInspection, Schemas['ReturnInspectionDto'], ReturnInspectionProposed>>;
+// FE-38 (BE-57): optovikka topshirish — qator, akt, imzoli skan, ekran; topshirish tanasida `id` — yo'l parametri.
+// prettier-ignore
+type _WholesalerReturnLine = Check<ExpectNoDrift<WholesalerReturnLine, Schemas['WholesalerReturnLineDto']>>;
+// prettier-ignore
+type _WholesalerReturnLineSource = Check<ExpectAssignable<Schemas['WholesalerReturnLineDto']['source'], WholesalerReturnLine['source']>>;
+// prettier-ignore
+type _WarehouseOtAct = Check<ExpectNoDrift<WholesalerAct, Schemas['WholesalerReturnActDto']>>;
+// prettier-ignore
+type _WarehouseOtActStatus = Check<ExpectAssignable<Schemas['WholesalerReturnActDto']['status'], WholesalerAct['status']>>;
+// prettier-ignore
+type _WholesalerSignedScan = Check<ExpectNoDrift<WholesalerSignedScan, Schemas['WholesalerReturnSignedScanDto']>>;
+// prettier-ignore
+type _WholesalerReturnGroup = Check<ExpectNoDrift<WholesalerGroup, Schemas['WholesalerReturnReadyGroupDto']>>;
+// prettier-ignore
+type _WholesalerReturnUpcoming = Check<ExpectNoDrift<WholesalerUpcoming, Schemas['WholesalerReturnUpcomingDto']>>;
+// prettier-ignore
+type _WholesalerReturnBoard = Check<ExpectNoDrift<WholesalerBoard, Schemas['WholesalerReturnBoardDto']>>;
+// prettier-ignore
+type _WholesalerHandover = Check<ExpectNoDrift<HandoverInput, Schemas['WholesalerReturnActHandoverDto'], 'id'>>;
 // FE-105: operator telefoni (`GET|PUT /admin/operators/{id}/phone`); so'rov tanasida `id` — yo'l parametri.
 // prettier-ignore
 type _OperatorPhone = Check<ExpectNoDrift<OperatorPhone, Schemas['OperatorPhoneDto']>>;
@@ -450,6 +472,15 @@ export type ContractGuarded = [
   _NotificationsPage,
   _GradeReturn,
   _ReturnInspection,
+  _WholesalerReturnLine,
+  _WholesalerReturnLineSource,
+  _WarehouseOtAct,
+  _WarehouseOtActStatus,
+  _WholesalerSignedScan,
+  _WholesalerReturnGroup,
+  _WholesalerReturnUpcoming,
+  _WholesalerReturnBoard,
+  _WholesalerHandover,
   _RemittanceItemPage,
   _AwaitingDay,
   _LateSummary,

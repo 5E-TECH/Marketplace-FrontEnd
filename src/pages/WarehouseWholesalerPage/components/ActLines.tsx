@@ -6,17 +6,29 @@ import { tashkentDay } from '../../../shared/lib/tashkentTime';
 import shared from '../../WarehousePickingPage/WarehousePickingPage.module.css';
 import styles from '../WarehouseWholesalerPage.module.css';
 
-/** Sabab sarlavhasi va asos qatori: «Brak akti BA-0041 · 13.01.2027 · L-1012 · «izoh»». */
+const REASON_TITLE = { INBOUND: 'owh.reason.inbound', RETURN: 'owh.reason.return', LOT_RETURN: 'owh.reason.lotReturn' } as const;
+const REASON_BASIS = { INBOUND: 'owh.reason.inboundAct', RETURN: 'owh.reason.returnAct', LOT_RETURN: 'owh.reason.lotReturnAct' } as const;
+
+/**
+ * Sabab sarlavhasi va asos qatori: «Brak akti BA-000041 · 13.01.2027 · L-1012 · «izoh»». Qaytarib olish (`RR-…`) izohini
+ * backend o'zi yig'adi (so'rov, «brak emas», olib ketish kuni, optovik izohi) — shu matn asos qatori bo'ladi.
+ */
 function useLineReason() {
   const { t } = useTranslation();
   return {
-    title: (line: WholesalerLine) => t(line.source === 'INBOUND' ? 'owh.reason.inbound' : 'owh.reason.return'),
-    basis: (line: WholesalerLine, withNote = true) => [
-      t(line.source === 'INBOUND' ? 'owh.reason.inboundAct' : 'owh.reason.returnAct', { id: line.basis }),
-      line.basisAt ? tashkentDay(line.basisAt) : null,
-      line.orderId ? leadNumber(line.orderId) : null,
-      withNote && line.note ? `«${line.note}»` : null,
-    ].filter(Boolean).join(' · '),
+    title: (line: WholesalerLine) => t(REASON_TITLE[line.source]),
+    basis: (line: WholesalerLine, withNote = true) => {
+      if (line.source === 'LOT_RETURN') {
+        if (withNote && line.note) return line.note;
+        return [t(REASON_BASIS.LOT_RETURN, { id: line.basis }), line.pickupDate ? t('owh.reason.pickup', { date: tashkentDay(`${line.pickupDate}T12:00:00+05:00`) }) : null].filter(Boolean).join(' · ');
+      }
+      return [
+        t(REASON_BASIS[line.source], { id: line.basis }),
+        line.basisAt ? tashkentDay(line.basisAt) : null,
+        line.orderId ? leadNumber(line.orderId) : null,
+        withNote && line.note ? `«${line.note}»` : null,
+      ].filter(Boolean).join(' · ');
+    },
   };
 }
 

@@ -31,6 +31,10 @@ const MOVE_ICON: Record<StockMovementType, { icon: LucideIcon; tone?: string }> 
   OUTBOUND: { icon: Truck },
   ADJUST: { icon: PackageX, tone: 'danger' },
   TRANSFER: { icon: ArrowLeftRight },
+  RETURN: { icon: Undo2 },
+  DEFECT: { icon: CircleX, tone: 'danger' },
+  WRITE_OFF: { icon: PackageX, tone: 'danger' },
+  RETURN_TO_SUPPLIER: { icon: Truck, tone: 'warning' },
 };
 
 const signedQty = (value: number) => (value > 0 ? `+${num(value)}` : value < 0 ? `−${num(Math.abs(value))}` : '0');

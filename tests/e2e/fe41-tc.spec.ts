@@ -145,7 +145,7 @@ test('TC2 Brak akti PDF ochiladi: qaytgan posilka qatori, oyna va «Brak» tabi 
   const row = page.getByTestId('return-row-1031:503');
   await expect(row).toContainText('Brak');
   await expect(row).toContainText('Mijoz olmadi');
-  await expect(row).toContainText('OT-0001 · imzo kutilmoqda');
+  await expect(row).toContainText('OT-000001 · imzo kutilmoqda');
   const fromRow = page.waitForEvent('download');
   await row.getByTestId('return-act-BA-0042').click();
   expect((await fromRow).suggestedFilename()).toBe('BA-0042.pdf');
@@ -158,7 +158,7 @@ test('TC2 Brak akti PDF ochiladi: qaytgan posilka qatori, oyna va «Brak» tabi 
   await expect(panel.getByTestId('return-reason')).toHaveText('omborchi izoh yozmagan');
   // Rasm backendda yo'q (`WholesalerStockDefectsDto` da `photos` maydoni yo'q) — blok bor, izoh rost.
   await expect(panel.getByTestId('return-photos')).toHaveText('rasmlarni server hali bermaydi');
-  await expect(panel.getByTestId('return-pickup')).toHaveText('OT-0001 · imzo kutilmoqda');
+  await expect(panel.getByTestId('return-pickup')).toHaveText('OT-000001 · imzo kutilmoqda');
   const fromPanel = page.waitForEvent('download');
   await panel.getByTestId('return-act-pdf').click();
   expect((await fromPanel).suggestedFilename()).toBe('BA-0042.pdf');
@@ -181,7 +181,7 @@ test('TC2 Brak akti PDF ochiladi: qaytgan posilka qatori, oyna va «Brak» tabi 
   await page.getByTestId('return-row-defect-DF-0042').click();
   await expect(panel).toContainText('Brak — Elektr choynak');
   await expect(panel).toContainText('Posilka L-1031');
-  await expect(panel.getByTestId('return-pickup')).toHaveText('OT-0001 · imzo kutilmoqda');
+  await expect(panel.getByTestId('return-pickup')).toHaveText('OT-000001 · imzo kutilmoqda');
   await panel.getByRole('button', { name: 'Yopish' }).click();
   // Qabuldagi brak — sabab omborchi izohidan, asos — postavka qabul akti.
   await page.getByTestId('return-row-defect-DF-0098').click();
@@ -204,10 +204,10 @@ test('TC2 Brak akti PDF ochiladi: qaytgan posilka qatori, oyna va «Brak» tabi 
   await page.unroute('**/api/v1/wholesaler/stock/defects');
   await page.reload();
 
-  // «Olib ketildi»: topshirilgan akt yo'q, imzo kutayotgani — OT-0001.
+  // «Olib ketildi»: topshirilgan akt yo'q, imzo kutayotgani — OT-000001.
   await page.getByTestId('returns-tab-PICKED_UP').click();
   await expect(page.getByTestId('returns-picked-empty')).toContainText('Hali olib ketilgan brak yo‘q');
-  await expect(page.getByTestId('returns-picked-empty')).toContainText('Tayyor akt: OT-0001 · 4 dona');
+  await expect(page.getByTestId('returns-picked-empty')).toContainText('Tayyor akt: OT-000001 · 4 dona');
 });
 
 test('TC2 «Olib ketildi»: topshirilgan OT-akt — jadval va PDF', async ({ page, context }) => {
@@ -215,14 +215,14 @@ test('TC2 «Olib ketildi»: topshirilgan OT-akt — jadval va PDF', async ({ pag
   await smsLogin(page);
   await page.goto('/wholesaler/returns?tab=PICKED_UP');
   await expect(page.getByTestId('returns-tab-PICKED_UP')).toContainText('1');
-  const act = page.getByTestId('returns-act-OT-0002');
+  const act = page.getByTestId('returns-act-OT-000002');
   await expect(act).toContainText('1 ta qator');
   await expect(act).toContainText('qaytarib olish 5');
   await expect(act).toContainText('5 dona');
-  await expect(page.getByTestId('returns-picked-ready')).toHaveText('Tayyor akt: OT-0001 · 4 dona — vakilingiz imzosi kutilmoqda.');
+  await expect(page.getByTestId('returns-picked-ready')).toHaveText('Tayyor akt: OT-000001 · 4 dona — vakilingiz imzosi kutilmoqda.');
   const pdf = page.waitForEvent('download');
-  await act.getByRole('button', { name: 'OT-0002 — PDF' }).click();
-  expect((await pdf).suggestedFilename()).toBe('OT-0002.pdf');
+  await act.getByRole('button', { name: 'OT-000002 — PDF' }).click();
+  expect((await pdf).suggestedFilename()).toBe('optovikka-topshirish-akti_OT-000002.pdf');
 });
 
 test('TC3 360 px: gorizontal aylantirish yo‘q — ro‘yxat, filtr varag‘i, buyurtma sahifasi, hisobot, qaytganlar', async ({ page }) => {
