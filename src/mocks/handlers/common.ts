@@ -53,6 +53,18 @@ export function pushMockFraudMeasureNotification(event: FraudMeasureEvent): Mock
 }
 
 /**
+ * Backend `finance.wholesaler.paid` → optovikka «Pul o‘tkazildi» (FE-51, BE-47): `dedupeKey` `settlement:<id>:PAID` —
+ * «To‘landi» takror bosilsa ham bitta xabar (bor bo'lsa — o'sha qaytadi).
+ */
+export function pushMockWholesalerPaidNotification(item: Omit<MockNotification, 'id'> & { data: { settlementId: string } }): MockNotification {
+  const existing = db.notifications.find((entry) => entry.userId === item.userId && entry.type === item.type && entry.data.settlementId === item.data.settlementId);
+  if (existing) return existing;
+  const created = { ...item, id: String((notificationSeq += 1)) };
+  db.notifications.push(created);
+  return created;
+}
+
+/**
  * Offer qoldig'i 0 (backend `stock.depleted` → onStockDepleted): offer yopiladi, admin, superadmin va shu offerda
  * sahifasi bor sotuvchilarga «Offer qoldig‘i tugadi» (mock sahifalari — Jasur U-0001 niki).
  */

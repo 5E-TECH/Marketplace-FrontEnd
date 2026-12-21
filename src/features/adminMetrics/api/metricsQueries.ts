@@ -2,8 +2,8 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useLiveQuery } from '../../../shared/api/liveQuery';
 import { shortPersonName } from '../../../shared/lib/personName';
 import { getAdminProducts } from '../../adminProducts/api/adminProductsApi';
-import { getOperatorsLive } from '../../staff/api/operatorsApi';
 import { getAccountsPage, getStaff } from '../../staff/api/staffApi';
+import { getSupervisorTeam } from '../../staff/api/supervisorTeamApi';
 import type { MetricsQuery } from '../model/metricsTypes';
 import { getLiveSummary } from './liveApi';
 import {
@@ -136,9 +136,9 @@ export interface OperatorRoster {
   supervisors: ReadonlySet<string>;
 }
 
-/** Operatorlar: admin — xodimlar ro'yxati (bloklangan ham), nazoratchi — `queue-summary` ismlari. */
+/** Operatorlar: admin — xodimlar ro'yxati (bloklangan ham), nazoratchi — o'z jamoasi (`/supervisor/team`). */
 export const useOperatorNamesQuery = (enabled: boolean, admin: boolean) => useQuery({
-  queryKey: metricsKeys.names(admin ? 'OPERATOR' : 'OPERATOR_LIVE'),
+  queryKey: metricsKeys.names(admin ? 'OPERATOR' : 'SUPERVISOR_TEAM'),
   queryFn: async ({ signal }): Promise<OperatorRoster> => {
     if (admin) {
       // Nazoratchilar ham (FE-32): backend `groupBy=OPERATOR` urinish egasi bo'yicha — nazoratchi qatorini ajratish uchun.
@@ -151,8 +151,16 @@ export const useOperatorNamesQuery = (enabled: boolean, admin: boolean) => useQu
         supervisors: new Set(staff.filter((item) => item.role === 'SUPERVISOR').map((item) => item.id)),
       };
     }
-    const live = await getOperatorsLive(signal);
-    return { names: new Map(live.map((item) => [item.operatorId, shortPersonName(item.name)])), active: live.map((item) => item.operatorId), blocked: [], supervisors: new Set() };
+    // FE-54: nazoratchi — faqat o'z jamoasi (BE-55 `GET /supervisor/team`; `queue-summary` hamma operatorni beradi).
+    // Bloklangan va nofaol operator «bugun kirmagan» qatoriga qo'shilmaydi, bloklangan — sarlavhada (admin kabi).
+    const { members } = await getSupervisorTeam(signal);
+    const people = members.map(({ user }) => ({ id: user.id, name: shortPersonName(user.name || user.code), isBlocked: user.isBlocked, isActive: user.isActive }));
+    return {
+      names: new Map(people.map((item) => [item.id, item.name])),
+      active: people.filter((item) => !item.isBlocked && item.isActive).map((item) => item.id),
+      blocked: people.filter((item) => item.isBlocked).map((item) => item.name),
+      supervisors: new Set(),
+    };
   },
   enabled,
   staleTime: 5 * 60_000,

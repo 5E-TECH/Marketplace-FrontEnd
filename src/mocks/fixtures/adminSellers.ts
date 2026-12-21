@@ -23,6 +23,8 @@ export interface StreamSeed {
   /** Klik/lid/sotuvning shu sahifaga tushadigan ulushi (sotuvchi qatoridan). */
   weight: number;
   pause: { daysAgo: number; by: string; reason: string } | null;
+  /** Firibgarlik qarori bilan to'xtatilgan (BE-55 `stop.source: FRAUD`): qayta ochish faqat `overrideFraud` bilan. */
+  fraud: { daysAgo: number; by: string; reason: string } | null;
 }
 
 const NONE = { postback: false, metaPixel: false, capi: false, tiktokPixel: false };
@@ -35,10 +37,11 @@ export const STREAM_SEEDS: Record<string, Partial<StreamSeed>> = {
   y3m9lc: { pause: { daysAgo: 2, by: 'Akmal Sobirov', reason: 'Sifatsiz trafik: yaroqli lid 53%, 64 liddan 30 tasi dublikat' }, createdDaysAgo: 20 },
   r9c4mn: { markup: 15_000, integrations: { ...NONE, postback: true }, createdDaysAgo: 25 },
   d2h6va: { integrations: { ...NONE, metaPixel: true }, createdDaysAgo: 18 },
+  v5d8nq: { fraud: { daysAgo: 1, by: 'Akmal Sobirov', reason: 'O‘z-o‘ziga buyurtma: 3 ta lid bir qurilmadan' }, createdDaysAgo: 40 },
 };
 
 export const streamSeed = (code: string): StreamSeed => ({
-  markup: 0, outOfStock: false, integrations: NONE, createdDaysAgo: 30, weight: 1, pause: null, ...STREAM_SEEDS[code],
+  markup: 0, outOfStock: false, integrations: NONE, createdDaysAgo: 30, weight: 1, pause: null, fraud: null, ...STREAM_SEEDS[code],
 });
 
 /** Sotuvchi profili qo'shimchasi: oferta versiyasi va to'lov kartasi (taklif — hozir backend bermaydi). */
