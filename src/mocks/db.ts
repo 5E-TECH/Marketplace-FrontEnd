@@ -139,6 +139,8 @@ function createMockDb() {
     adminProducts: mockAdminProducts(offers),
     creatives: mockCreatives(offers),
     offerContents: mockOfferContents(offers),
+    // BE-90 (OPR-10): `OFFER_SCRIPTS_REQUIRED` — sukut o'chiq (backend `.env` kabi); e2e cookie bilan yoqadi.
+    offerScriptsRequired: false,
     productAudit: mockProductAudit(),
     priceDecisions: {} as Record<string, PriceDecision[]>,
     uploads: new Map<string, MockUpload>(),

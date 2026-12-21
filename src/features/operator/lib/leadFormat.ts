@@ -6,7 +6,8 @@ import { statusKey } from '../../../shared/ui/StatusBadge/statusConfig';
 
 type T = (key: TranslationKey, params?: Record<string, string | number>) => string;
 
-export const sum = (value: number) => `${formatMoney(value)} so‘m`;
+/** «262 000 so‘m» / «262 000 сум» — valyuta interfeys tilida (FE-65). */
+export const sum = (value: number, t: T) => `${formatMoney(value)} ${t('money.currency')}`;
 
 /** 498 000 ms → «08:18». */
 export function mmss(ms: number): string {

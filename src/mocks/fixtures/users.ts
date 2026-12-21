@@ -15,6 +15,8 @@ const base = {
   isActive: true,
   isDeleted: false,
   isBlocked: false,
+  // BE-90: profil tili — sukut o'zbekcha (`identity.users.language`).
+  language: 'uz',
 } as const;
 
 export const MOCK_USERS = {
@@ -46,6 +48,8 @@ export interface MockAccount {
   isActive: boolean;
   isDeleted: boolean;
   isBlocked: boolean;
+  /** BE-90 (OPR-10): profil tili — interfeys va operator lid kartasidagi skript tili. */
+  language: 'uz' | 'ru';
   /** BE-05 `authVersion`: rol, blok, 2FA yoki parol tiklanganda +1 — eski access token keyingi so'rovda 401. */
   authVersion: number;
   /** Refresh sessiyalari avlodi: backend sessiyalarni bekor qilganda +1 — eski cookie bilan refresh 401. */
