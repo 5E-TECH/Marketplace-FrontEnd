@@ -1,4 +1,4 @@
-import type { OperatorStatsDay } from '../model/operatorStatsTypes';
+import type { OperatorBonusCancellation, OperatorStatsDay, OperatorStatsView } from '../model/operatorStatsTypes';
 import type { LeadOutcome, OperatorAttemptItem } from '../model/operatorTypes';
 
 /**
@@ -101,3 +101,55 @@ export function periodTotals(days: readonly OperatorStatsDay[], today: string): 
 
 /** Kun ish kuni emasmi (jadval qatori «—»): dam olish yoki urinish bo'lmagan o'tgan kun. */
 export const isOffDay = (day: OperatorStatsDay, today: string) => day.workday === false || (day.attempts === 0 && day.date < today);
+
+/**
+ * Sotuv bonusi (BE-51, 14-qoida) davrda hisoblanganmi: yozilgan yoki bekor qilingan bonus bo'lgan. Bo'lmasa katakda
+ * «— so‘m» (taxta: bonus hali hisoblanmagan; yangi operator). Bo'lsa — backend `salesBonus` o'zi (0 yoki manfiy ham).
+ */
+export const salesBonusCounted = (stats: Pick<OperatorStatsView, 'salesBonus' | 'salesBonusCount' | 'salesBonusCancelled'>) =>
+  stats.salesBonus !== 0 || stats.salesBonusCount !== 0 || stats.salesBonusCancelled !== 0;
+
+/** «Bonus qaytarib olindi» oynasidagi bitta buyurtma: bir lidning bir sabab bilan bekor qilingan bonuslari (sotuv va upsell). */
+export interface BonusCancellationGroup {
+  leadId: string;
+  confirmedAt: string | null;
+  reason: OperatorBonusCancellation['reason'];
+  rule: string | null;
+  decidedBy: string | null;
+  /** Bekor qilingan summa (turlari yig'indisi), so‘m. */
+  amount: number;
+  kinds: Array<OperatorBonusCancellation['kind']>;
+}
+
+const KIND_ORDER: ReadonlyArray<OperatorBonusCancellation['kind']> = ['SALE', 'UPSELL'];
+
+/**
+ * Backend `bonusCancellations` (har bonus — alohida qator, yangisi birinchi) → buyurtmalar bo'yicha: bitta lidning
+ * bitta qarordagi sotuv va upsell bonuslari bitta blok, summa qo'shiladi. Bloklar tartibi — backenddagidek; turlar
+ * doim «sotuv, upsell» (backend bir vaqtdagi qatorlarni id bo'yicha teskari beradi).
+ */
+export function bonusCancellationGroups(list: readonly OperatorBonusCancellation[]): BonusCancellationGroup[] {
+  const groups = new Map<string, BonusCancellationGroup>();
+  for (const item of list) {
+    const key = [item.leadId, item.reason, item.rule ?? '', item.decidedBy ?? ''].join('|');
+    const group = groups.get(key);
+    if (group) {
+      group.amount += item.amount;
+      if (!group.kinds.includes(item.kind)) group.kinds.push(item.kind);
+      group.confirmedAt ??= item.confirmedAt;
+    } else {
+      groups.set(key, { leadId: item.leadId, confirmedAt: item.confirmedAt, reason: item.reason, rule: item.rule, decidedBy: item.decidedBy, amount: item.amount, kinds: [item.kind] });
+    }
+  }
+  return [...groups.values()].map((group) => ({ ...group, kinds: KIND_ORDER.filter((kind) => group.kinds.includes(kind)) }));
+}
+
+/** «Qaytarib olindi: N ta buyurtma» — bonusi bekor qilingan turli buyurtmalar (lidlar) soni. */
+export const cancelledOrdersCount = (list: readonly OperatorBonusCancellation[]) => new Set(list.map((item) => item.leadId)).size;
+
+/**
+ * Davrda operator faolligi bormi: urinish yoki bonus harakati (BE-51 — bonus yetkazilganda yoziladi, tasdiqdan kunlar
+ * keyin ham; bekor qilish — qaytarish/firibgarlik qarorida). Faollik bo'lmasa — «Statistika hali yo‘q».
+ */
+export const hasStatsActivity = (stats: Pick<OperatorStatsView, 'attempts' | 'salesBonus' | 'salesBonusCount' | 'salesBonusCancelled' | 'upsellBonus' | 'upsellBonusCount' | 'upsellBonusCancelled'>) =>
+  stats.attempts > 0 || salesBonusCounted(stats) || stats.upsellBonus !== 0 || stats.upsellBonusCount !== 0 || stats.upsellBonusCancelled !== 0;

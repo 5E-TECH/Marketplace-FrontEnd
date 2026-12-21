@@ -17,7 +17,7 @@ Dizayn: `operator-qongiroqlarim` (№105), `operator-statistikam` (№106), `adm
 | `/operator/calls` | «Javobsiz» (zaxira) | `GET /operator/calls?recording=NONE` | `answered` taklifi rad etilsa |
 | `/operator/calls` | Natija, izoh, keyingi qo'ng'iroq | `GET /operator/attempts?from&to&limit=100` | `call.id` bo'yicha qatorga qo'shiladi |
 | `/operator/calls` | Tinglash | `POST /calls/{id}/recording-link {mode: LISTEN}` | boshqa operatorniki — 403 `NOT_OWNER`, audit `call.recording.denied` |
-| `/operator/stats` | Bugun va davr | `GET /operator/stats?from&to` | BE-25/BE-45: `attempts, confirmed, approveRate, saleRate, firstCallMedianMinutes, upsellRate, upsellBonus, upsellBonusCount, upsellBonusCancelled` |
+| `/operator/stats` | Bugun va davr | `GET /operator/stats?from&to` | BE-25/BE-45/BE-51 (dev b0e9ab7): `attempts, confirmed, approveRate, saleRate, firstCallMedianMinutes, upsellRate, upsellBonus, upsellBonusCount, upsellBonusCancelled, salesBonus, salesBonusCount, salesBonusCancelled, bonusCancellations[]` |
 | `/operator/stats` | Natijalar taqsimoti, lidlar | `GET /operator/attempts?from&to&limit=100` | bugun |
 | `/admin/recordings` | Ro'yxat, tablar, filtrlar | `GET /calls` | FE-11 (nazoratchi «Yozuvlar») bilan bir xil |
 | `/admin/recordings` | Tinglash | `POST /calls/{id}/recording-link {mode: LISTEN}` | audit `call.recording.listen` |
@@ -67,13 +67,18 @@ Backend ichida hisoblaydi, lekin javobga chiqarmaydi:
 | `validLeads` | yaroqli lidlar (tasdiq foizining maxraji) |
 | `delivered` | mijoz olgan buyurtmalar |
 | `refused` | mijoz olmagan (qaytgan) buyurtmalar |
-| `upsellBonusCancellations[]` | `{orderId, confirmedAt, cancelledAt, reason: RETURNED/FAKE_CONFIRM, decidedBy, amount}` — «Qaytarib olindi» oynasi |
-| `salesBonus` | BE-51 (14-qoida) sotuv bonusi, so‘m: davrda tasdiqlagan operatorga (`lead.confirmed_by`) — «Bonus» katagi |
 
-`upsellBonusCancelled > 0` bo'lsa «Qaytarib olindi: N so‘m» va «Batafsil» — ro'yxat kelmasa oynada umumiy summa va izoh.
+BE-51 (dev b0e9ab7) dan beri backendda bor (taklif emas):
+- `salesBonus`, `salesBonusCount`, `salesBonusCancelled` — sotuv bonusi (14-qoida, `lead.confirmed_by`), doim son:
+  davrda yozilganlar minus davrda bekor qilinganlar (manfiy bo'lishi mumkin). «Bonus» katagi — `salesBonus`; davrda
+  bonus yozilmagan va bekor qilinmagan bo'lsa (uchala son 0) — «— so‘m» va «mijoz buyurtmani olganda yoziladi» (taxta
+  sukut holati).
+- `bonusCancellations[]` — `{kind: SALE/UPSELL, leadId, orderId, amount, confirmedAt, cancelledAt, reason:
+  RETURNED/FRAUD, rule, decidedBy}`, yangisi birinchi, ko'pi bilan 100. «Qaytarib olindi: N ta buyurtma» (turli
+  `leadId`) va «Batafsil» oynasi: bir lidning bir qarordagi sotuv va upsell bonuslari bitta blokda, summa qo'shiladi;
+  `FRAUD` da sabab — `rule` nomi («Soxta tasdiq» va boshqalar), `decidedBy` — admin; `RETURNED` da «Tizim».
 
-FE-31: «Bonus» katagi — `salesBonus`; maydon kelmaguncha «— so‘m» va «hali hisoblanmaydi» (taxta). Upsell bonusi
-(`upsellBonus`, `upsellBonusCount` — tovar soni) Upsell katagi izohida: «bonus 20 000 so‘m · 2 ta tovar».
+Upsell bonusi (`upsellBonus`, `upsellBonusCount` — tovar soni) Upsell katagi izohida: «bonus 20 000 so‘m · 2 ta tovar».
 
 Tasdiq foizi izohidagi maxraj («9 / 22 yaroqli lid») faqat `Math.round(confirmed * 100 / maxraj) === approveRate`
 bo'lsa ko'rsatiladi — sahifa urinishlardan hisoblagan yaroqli lid backend `worked` dan farq qilsa izohda boshqa son
