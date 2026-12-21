@@ -129,6 +129,11 @@ test('TC2: webhook tarixi buyurtma raqami bo‘yicha qidiriladi — server `orde
 
   // Qator menyusidagi «Webhooklar» — shu posilka bo'yicha filtr.
   await page.getByRole('button', { name: 'Posilka filtrini tozalash' }).click();
+  // Tozalash URL ga yozilib, ro'yxat to'liq qaytguncha kutiladi: yuklangan CI da menyu undan oldin bosilsa,
+  // kechikkan tozalash keyingi filtrni bosib ketardi (QA da odam tezligida bunday bo'lmaydi).
+  await expect(page.getByLabel('Posilka:')).toHaveValue('');
+  await expect(page).not.toHaveURL(/posilka=/);
+  await expect(webhooks(page).getByRole('row')).toHaveCount(11);
   await page.getByRole('button', { name: 'L-1166 amallari' }).click();
   await page.getByRole('menuitem', { name: 'Webhooklar' }).click();
   await expect(page.getByLabel('Posilka:')).toHaveValue('L-1166');
