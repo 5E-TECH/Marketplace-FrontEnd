@@ -184,9 +184,19 @@ test('SUPERADMIN parametrlarni o‘zgartiradi: bo‘sh qiymat globaldan, tarif c
   await form(page).getByLabel('Eshikkacha').fill('70000');
   await expect(form(page).getByRole('alert')).toContainText('Elchi tarifidan oshmaydi: 60 000 so‘mgacha');
   await form(page).getByLabel('Eshikkacha').fill('');
+  // Izoh majburiy (backend: izohsiz 400) — bo'sh izoh bilan saqlanmaydi, so'rov ketmaydi.
+  await form(page).getByRole('button', { name: 'Saqlash' }).click();
+  await expect(form(page).getByRole('alert')).toHaveText('Izoh yozing: kim so‘radi va nega (kamida 3 belgi)');
+  await expect(form(page)).toBeVisible();
+  expect(db.categoryPolicies['13']).toBeUndefined();
+  await form(page).getByLabel('Izoh').fill('ab');
+  await expect(form(page).getByRole('alert')).toHaveText('Izoh kamida 3 belgi');
+  await form(page).getByLabel('Izoh').fill('Bolalar tovarlari bo‘yicha qaror');
+  await expect(form(page).getByRole('alert')).toHaveCount(0);
   await form(page).getByRole('button', { name: 'Saqlash' }).click();
   await expect(form(page)).toBeHidden();
   expect(db.categoryPolicies['13']).toMatchObject({ markupCapPercent: 15, deliveryMode: 'SEPARATE', visibleCenter: null, visibleAddress: null });
+  expect(db.policyAudit[0]).toMatchObject({ entityId: '13', meta: { scope: 'CATEGORY', comment: 'Bolalar tovarlari bo‘yicha qaror' } });
   await expect(row(page, '13')).toContainText('+15%');
   await expect(row(page, '13')).toContainText('Alohida');
   await expect(panel(page)).toContainText('Akmal S.');

@@ -27,13 +27,15 @@ interface QueueColumnProps {
   nextFailed: boolean;
   onNext: () => void;
   onOpen: (id: string) => void;
+  /** Nazoratchi ish joyi (FE-32): pastda «Bugun — siz · real vaqtda», bonus va «Statistikam» yo'q. */
+  supervisor?: boolean;
 }
 
 /**
  * «Navbat» paneli (operator-bosh, operator-lid-kartasi): «Keyingi lid», navbat soni, bronlarim,
  * bugungi rejalashtirilgan qo'ng'iroqlar va «Bugun» — bitta panelda, dizayndagi tartibda.
  */
-export function QueueColumn({ bookings, callbacks, max, activeId, queue, stats, blockedReason, blockedTone, nextWaiting = false, nextPending, nextFailed, onNext, onOpen }: QueueColumnProps) {
+export function QueueColumn({ bookings, callbacks, max, activeId, queue, stats, blockedReason, blockedTone, nextWaiting = false, nextPending, nextFailed, onNext, onOpen, supervisor = false }: QueueColumnProps) {
   const { t } = useTranslation();
   const now = useNow();
   const today = tashkentDate(now);
@@ -148,17 +150,29 @@ export function QueueColumn({ bookings, callbacks, max, activeId, queue, stats, 
 
       <div className={styles.today}>
         <div className={styles.todayHead}>
-          <h2>{t('opw.todayTitle')}</h2>
-          <Link to="/operator/stats" className={styles.textLink}>{t('opw.myStats')}<ChevronRight size={16} aria-hidden /></Link>
+          {supervisor ? (
+            <>
+              <h2>{t('nzw.todayTitle')}</h2>
+              <span className={styles.todayLive}>{t('nzw.realtime')}</span>
+            </>
+          ) : (
+            <>
+              <h2>{t('opw.todayTitle')}</h2>
+              <Link to="/operator/stats" className={styles.textLink}>{t('opw.myStats')}<ChevronRight size={16} aria-hidden /></Link>
+            </>
+          )}
         </div>
-        <TodayStatsList stats={stats} />
+        <TodayStatsList stats={stats} bonus={!supervisor} />
       </div>
     </section>
   );
 }
 
-/** «Bugun» ro'yxati (operator-bosh, operator-buyurtma-formasi.mobil): urinishlar, tasdiq, foiz, birinchi qo'ng'iroq, bonus. */
-export function TodayStatsList({ stats }: { stats: OperatorStats | undefined }) {
+/**
+ * «Bugun» ro'yxati (operator-bosh, operator-buyurtma-formasi.mobil): urinishlar, tasdiq, foiz, birinchi qo'ng'iroq, bonus.
+ * Nazoratchida (FE-32) bonus qatori yo'q — bonus operatorlarniki.
+ */
+export function TodayStatsList({ stats, bonus = true }: { stats: OperatorStats | undefined; bonus?: boolean }) {
   const { t } = useTranslation();
   return (
     <dl className={styles.todayList}>
@@ -167,7 +181,7 @@ export function TodayStatsList({ stats }: { stats: OperatorStats | undefined }) 
       {/* Backend foizni tayyor beradi (0–100, `/operator/stats`) — qayta ×100 qilinmaydi. */}
       <div><dt>{t('opw.approveRate')}</dt><dd>{stats?.approveRate == null ? '—' : `${Math.round(stats.approveRate)}%`}</dd></div>
       <div><dt>{t('opw.firstCall')}</dt><dd>{stats?.firstCallMedianMinutes == null ? '—' : t('opw.minutes', { count: stats.firstCallMedianMinutes })}</dd></div>
-      <div><dt>{t('opw.bonus')}</dt><dd>{t('opw.bonusEmpty')}</dd></div>
+      {bonus ? <div><dt>{t('opw.bonus')}</dt><dd>{t('opw.bonusEmpty')}</dd></div> : null}
     </dl>
   );
 }

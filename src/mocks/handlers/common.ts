@@ -45,7 +45,7 @@ export function pushMockWithdrawalNotification(result: 'PAID' | 'FAILED', event:
   return item;
 }
 
-/** Firibgarlik chorasi (taklif fe-46 §4): admin qarori yoki tizim chorasi → shu sotuvchiga kabinet xabari. */
+/** Firibgarlik chorasi (BE-66): admin qarori (WARN, STOP_STREAM, BLOCK_AFFILIATE) → shu sotuvchiga kabinet xabari. */
 export function pushMockFraudMeasureNotification(event: FraudMeasureEvent): MockNotification {
   const item = fraudMeasureNotification(String((notificationSeq += 1)), event);
   db.notifications.push(item);

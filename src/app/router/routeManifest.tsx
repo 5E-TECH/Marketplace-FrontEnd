@@ -19,6 +19,7 @@ import {
   Package,
   PackageCheck,
   PackagePlus,
+  Phone,
   Plug,
   ReceiptText,
   ScanBarcode,
@@ -39,6 +40,7 @@ import {
 import type { ComponentType, ReactNode } from 'react';
 import { USER_ROLES, type UserRole } from '../../features/auth/model/authTypes';
 import { useQueueNavCount } from '../../features/supervisor/api/supervisorQueries';
+import { SUPERVISOR_WORKSPACE } from '../../shared/config/features';
 import type { TranslationKey } from '../../shared/i18n/translations';
 
 /**
@@ -73,6 +75,11 @@ export interface AppRoute {
    * son yo'q yoki 0 — null.
    */
   useNavCount?: () => { count: number; label: string } | null;
+  /**
+   * Faqat menyu bandi (FE-32): sahifa shu `path` dagi asosiy yozuvniki — bu yozuv boshqa rol menyusida o'z o'rni,
+   * ikonkasi va yorlig'i bilan turadi. Router, sarlavha va rol tekshiruvi uni hisobga olmaydi.
+   */
+  navOnly?: boolean;
 }
 
 /**
@@ -145,6 +152,16 @@ const withdrawals = () => import('../../pages/FinanceWithdrawalsPage/FinanceWith
 const selfEmployed = () => import('../../pages/AdminSelfEmployedPage/AdminSelfEmployedPage');
 // Optovik «Buyurtmalar» va «Sotuv hisoboti» (FE-41).
 const wholesalerOrders = () => import('../../pages/WholesalerOrdersPage/WholesalerOrdersPage');
+// Operator ish joyi (FE-08) — nazoratchi ham shu sahifada lid oladi (FE-32; backend operator yo'llarini SUPERVISOR ga ochgan).
+// Nazoratchiga: ish joyi va undan ochiladigan «Rejalashtirilgan qo'ng'iroqlar» (nazoratchi-ish-joyi). «Mening buyurtmalarim»
+// — backend `GET /operator/orders` faqat OPERATOR_LEAD; qo'ng'iroqlar va statistika o'rnida nazoratchida «Qo'ng'iroq
+// yozuvlari» va «Bugun — siz». Ega qarori «yo'q» bo'lsa (`VITE_SUPERVISOR_WORKSPACE=false`) — faqat operator.
+const workspace = () => import('../../pages/OperatorHomePage/OperatorHomePage');
+const WORKSPACE_ROLES: readonly UserRole[] = SUPERVISOR_WORKSPACE ? ['OPERATOR_LEAD', 'SUPERVISOR'] : ['OPERATOR_LEAD'];
+// Nazoratchi menyusida «Ish joyi» (karkas-E 2.3: 2-band, `phone` — `headset` «Operatorlar» bandida).
+const supervisorWorkspaceNav: AppRoute[] = SUPERVISOR_WORKSPACE
+  ? [{ path: '/operator', load: workspace, roles: ['SUPERVISOR'], label: 'staff.menuItem.workspace', navIcon: <Phone />, navOnly: true }]
+  : [];
 
 export const appRoutes: readonly AppRoute[] = [
   // ── Sotuvchi (karkas-E 2.1) ────────────────────────────────────────────────
@@ -170,8 +187,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/profile/offer', load: () => import('../../pages/SellerProfilePage/AgreementsPage'), roles: ['AFFILIATE'], label: 'sellerProfile.agreementsTitle', section: '/profile' },
 
   // ── Operator (2.2) ─────────────────────────────────────────────────────────
-  { path: '/operator', load: () => import('../../pages/OperatorHomePage/OperatorHomePage'), roles: ['OPERATOR_LEAD'], label: 'nav.operatorWorkspace', navIcon: <Headset /> },
-  { path: '/operator/callbacks', load: () => import('../../pages/OperatorCallbacksPage/OperatorCallbacksPage'), roles: ['OPERATOR_LEAD'], label: 'nav.scheduledCalls', navIcon: <CalendarClock /> },
+  { path: '/operator', load: workspace, roles: WORKSPACE_ROLES, navRoles: ['OPERATOR_LEAD'], label: 'nav.operatorWorkspace', navIcon: <Headset /> },
+  { path: '/operator/callbacks', load: () => import('../../pages/OperatorCallbacksPage/OperatorCallbacksPage'), roles: WORKSPACE_ROLES, navRoles: ['OPERATOR_LEAD'], label: 'nav.scheduledCalls', navIcon: <CalendarClock /> },
   { path: '/operator/calls', load: () => import('../../pages/OperatorCallsPage/OperatorCallsPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myCalls', navIcon: <AudioLines /> },
   { path: '/operator/orders', load: () => import('../../pages/OperatorOrdersPage/OperatorOrdersPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myOrders', navIcon: <ShoppingBag /> },
   { path: '/operator/stats', load: () => import('../../pages/OperatorStatsPage/OperatorStatsPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myStatistics', navIcon: <ChartColumn /> },
@@ -179,6 +196,7 @@ export const appRoutes: readonly AppRoute[] = [
   // ── Nazoratchi (2.3) ───────────────────────────────────────────────────────
   // Boshqaruv paneli (FE-22, nazoratchi-panel): menyuda birinchi; bosh sahifa o'zgarmaydi (Navbat).
   { path: '/supervisor/dashboard', load: () => import('../../pages/SupervisorDashboardPage/SupervisorDashboardPage'), roles: ['SUPERVISOR'], label: 'staff.menuItem.dashboard', navIcon: <Gauge /> },
+  ...supervisorWorkspaceNav,
   { path: '/supervisor', load: () => import('../../pages/SupervisorQueuePage/SupervisorQueuePage'), roles: ['SUPERVISOR'], label: 'nav.queue', navIcon: <ListOrdered />, useNavCount: useQueueNavCount },
   { path: '/supervisor/leads', load: leads, roles: ['SUPERVISOR'], label: 'nav.leads', navIcon: <Inbox /> },
   { path: '/supervisor/leads/:leadId', load: lead, roles: ['SUPERVISOR'], label: 'nav.leads', section: '/supervisor/leads' },
@@ -300,6 +318,8 @@ export const appRoutes: readonly AppRoute[] = [
   // Sozlamalar (FE-21: «Firibgarlik qoidalari» bo'limi, superadmin-sozlama-firibgarlik; admin — faqat o'qish).
   { path: '/admin/settings', load: settings, roles: ADMIN_ROLES, label: 'nav.settings', navIcon: <Settings />, navGroup: 'navGroup.system' },
   { path: '/admin/settings/:section', load: settings, roles: ADMIN_ROLES, label: 'nav.settings', section: '/admin/settings' },
+  // Ofertalar (FE-49): yangi versiya muharriri — faqat superadmin e'lon qiladi; admin «Ofertalar»ni faqat ko'radi.
+  { path: '/admin/settings/offers/:type/new', load: () => import('../../pages/AdminSettingsPage/legal/LegalEditorPage'), roles: ['SUPERADMIN'], label: 'lgd.title', section: '/admin/settings' },
   { path: '/admin/profile', load: profile, roles: ADMIN_ROLES, label: 'nav.profile' },
 
   // ── Hamma rol: akkaunt sozlamalari (menyuda yo'q) ──────────────────────────

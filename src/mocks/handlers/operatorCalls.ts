@@ -362,7 +362,8 @@ export const operatorCallsHandlers = [
    * dizayn operatorining qo'ng'iroqlaridan. Boshqa so'rovlar (operator-bosh «oxirgi 10 tasi») — operator.ts ga o'tadi.
    */
   http.get(`${API}/operator/attempts`, ({ request, cookies }) => {
-    const { actor, denied } = guard(request, cookies, ['OPERATOR_LEAD']);
+    // Backend `operator-leads` controller: OPERATOR_LEAD, SUPERVISOR, SUPERADMIN (FE-32: nazoratchi ish joyi).
+    const { actor, denied } = guard(request, cookies, ['OPERATOR_LEAD', 'SUPERVISOR', 'SUPERADMIN']);
     if (denied) return denied;
     const query = new URL(request.url).searchParams;
     const limit = Number(query.get('limit')) || 10;

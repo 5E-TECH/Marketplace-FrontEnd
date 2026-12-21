@@ -5,6 +5,7 @@ import {
   STREAMS, TODAY_TOTALS, VARIANTS, type Counts, type OperatorCounts,
 } from '../fixtures/metrics';
 import { API, addDays, ok, tashkentDate } from '../utils';
+import { mockDeskCounts } from './operator';
 import { guard, invalid } from './staff';
 
 /**
@@ -126,6 +127,10 @@ export function platformMetrics(url: URL) {
   if (groupBy === 'OPERATOR') {
     const source = scope.kind === 'range' ? OPERATORS_RANGE : OPERATORS_TODAY;
     const rows = Object.entries(source).map(([id, counts]) => ({ id, counts: scope.kind === 'range' ? scale(counts, scope.factor) : scope.kind === 'day' ? scale(counts, 0.9) : counts }));
+    // FE-32: bugun o'z ish joyida urinish qilgan nazoratchi — backenddagidek alohida qator (jamiga ham kiradi).
+    if (scope.kind === 'today') {
+      for (const desk of mockDeskCounts()) rows.push({ id: desk.id, counts: { attempts: desk.attempts, confirmed: desk.confirmed, worked: desk.worked, delivered: 0, refused: 0, firstCall: desk.firstCall } });
+    }
     const totals = sumOps(rows.map((row) => row.counts));
     return {
       from, to, groupBy,
