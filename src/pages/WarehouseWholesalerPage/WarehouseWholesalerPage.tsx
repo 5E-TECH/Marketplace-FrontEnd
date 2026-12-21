@@ -1,10 +1,11 @@
 import { App, Button } from 'antd';
-import { Check, CircleX, PackageX, RefreshCw, TriangleAlert, UserCheck } from 'lucide-react';
+import { Check, CircleX, Info, PackageX, RefreshCw, TriangleAlert, UserCheck } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useCurrentUserQuery } from '../../features/auth/api/useCurrentUserQuery';
 import { fetchWholesalerActPdf } from '../../features/returns/api/returnsApi';
 import {
-  useCreateWholesalerActMutation, useHandOverWholesalerActMutation, useUploadSignedActMutation, useWholesalerBoardQuery,
+  useCancelWholesalerActMutation, useCreateWholesalerActMutation, useHandOverWholesalerActMutation, useUploadSignedActMutation, useWholesalerBoardQuery,
 } from '../../features/returns/api/returnsQueries';
 import { actTotals, handoverTotals, lineProgress, matchHandoverScan, scansPayload } from '../../features/returns/lib/handoverRules';
 import type { WholesalerAct, WholesalerGroup } from '../../features/returns/model/returnTypes';
@@ -23,7 +24,7 @@ import { NoticeBox } from '../WarehouseReturnsPage/components/ScanNotice';
 import returnsStyles from '../WarehouseReturnsPage/WarehouseReturnsPage.module.css';
 import { ActCard } from './components/ActCard';
 import { EmptyReadyCard, HandedCard, NextCard, ReadyCard, SummaryTiles, TakeBackCard } from './components/BoardCards';
-import { CreateActDialog, FinishHandoverDialog } from './components/HandoverDialogs';
+import { CancelActDialog, CreateActDialog, FinishHandoverDialog } from './components/HandoverDialogs';
 import styles from './WarehouseWholesalerPage.module.css';
 
 interface JournalEntry { at: number; code: string; productName: string; scanned: number; expected: number }
@@ -34,11 +35,15 @@ type Notice =
 interface Session { actId: string; counts: Record<string, number>; journal: JournalEntry[]; representative: string; proxyNo: string }
 
 const isToday = (iso: string | null, today: string) => Boolean(iso && tashkentDate(Date.parse(iso)) === today);
+/** Imzoli skan chegarasi (backend multer: 10 MB) — katta fayl yuborilmaydi. */
+const SIGNED_MAX_BYTES = 10 * 1024 * 1024;
 
 /**
- * «Optovikka topshirish» (FE-18; ombor-optovikka): brak optovik bo‘yicha aktga yig‘iladi, vakil kelganda har tovar
- * skanerlanadi (aktda yo‘q — bloklanadi, ortig‘i — yozilmaydi), ikki imzodan keyin brak qoldiqdan chiqadi.
- * Server endpointlari — taklif (docs/api-taklif/fe-18-ombor-qaytganlar.md); 404 bo‘lsa sahifa «hali ulanmagan».
+ * «Optovikka topshirish» (FE-18 ekrani, FE-38 — real BE-57; ombor-optovikka): brak va optovik so‘ragan partiya optovik
+ * bo‘yicha OT-aktga yig‘iladi, vakil kelganda har tovar skanerlanadi (aktda yo‘q — bloklanadi, ortig‘i — yozilmaydi),
+ * «Topshirildi» dan keyin brak va qoldiq kamayadi (`RETURN_TO_SUPPLIER`). Admin ham shu sahifada (`/admin/inventory/
+ * wholesaler-returns`): akt tuzadi, chop etadi, bekor qiladi; vakilga topshirish va imzoli skan — omborchi va superadmin.
+ * Eski serverda yo‘l yo‘q (404) — «hali ulanmagan».
  */
 export default function WarehouseWholesalerPage() {
   const { t } = useTranslation();
@@ -50,6 +55,10 @@ export default function WarehouseWholesalerPage() {
   const createAct = useCreateWholesalerActMutation();
   const handOver = useHandOverWholesalerActMutation();
   const uploadSigned = useUploadSignedActMutation();
+  const cancelAct = useCancelWholesalerActMutation();
+  const role = useCurrentUserQuery().data?.role;
+  // Backend: vakilga topshirish va imzoli skan — WAREHOUSE, SUPERADMIN (admin — 403).
+  const canHandOver = role === 'WAREHOUSE' || role === 'SUPERADMIN';
   const [session, setSession] = useState<Session | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [nameError, setNameError] = useState(false);
@@ -57,6 +66,7 @@ export default function WarehouseWholesalerPage() {
   const [finishing, setFinishing] = useState(false);
   const [handedId, setHandedId] = useState<string | null>(null);
   const [print, setPrint] = useState<WholesalerAct | null>(null);
+  const [cancelling, setCancelling] = useState<WholesalerAct | null>(null);
 
   const board = boardQuery.data ?? null;
   const acts = useMemo(() => board?.acts ?? [], [board]);
@@ -83,7 +93,7 @@ export default function WarehouseWholesalerPage() {
               <p>{t('owh.missing.text')}</p>
             </div>
           </div>
-          <Link to="/warehouse/returns" className={shared.linkButton} data-touch>{t('owh.missing.link')}</Link>
+          {role === 'WAREHOUSE' ? <Link to="/warehouse/returns" className={shared.linkButton} data-touch>{t('owh.missing.link')}</Link> : null}
         </section>
       </div>
     );
@@ -91,6 +101,8 @@ export default function WarehouseWholesalerPage() {
 
   const handedToday = handed.filter((act) => isToday(act.handedAt, today));
   const justHanded = handedId ? handed.find((act) => act.id === handedId) ?? null : null;
+  const lotReturn = [...board.ready.flatMap((group) => group.lines), ...acts.flatMap((act) => act.lines)]
+    .filter((line) => line.source === 'LOT_RETURN').reduce((sum, line) => sum + line.quantity, 0);
 
   const start = (act: WholesalerAct) => {
     setSession({ actId: act.id, counts: {}, journal: [], representative: '', proxyNo: '' });
@@ -179,9 +191,29 @@ export default function WarehouseWholesalerPage() {
   };
 
   const onUpload = (act: WholesalerAct, file: File) => {
+    if (file.size > SIGNED_MAX_BYTES) {
+      toast('error', t('owh.handed.uploadError'), t('owh.handed.tooLarge'));
+      return;
+    }
     uploadSigned.mutateAsync({ id: act.id, file })
       .then(() => toast('success', t('owh.handed.uploaded'), t('owh.handed.uploadedText', { id: act.id, name: file.name })))
       .catch((error: unknown) => toast('error', t('owh.handed.uploadError'), getApiErrorMessage(error)));
+  };
+
+  const onCancelAct = (act: WholesalerAct, reason: string | null) => {
+    cancelAct.mutateAsync({ id: act.id, reason: reason ?? undefined })
+      .then((result) => {
+        setCancelling(null);
+        if (session?.actId === act.id) stop();
+        toast('success', t('owh.cancel.done', { id: result.number }), t('owh.cancel.doneText'));
+      })
+      .catch((error: unknown) => toast('error', t('owh.cancel.error', { id: act.number }), getApiErrorMessage(error)));
+  };
+
+  // Topshirilganlar ro'yxatidan akt kartasini ochish (chop etish, imzoli skan) — karta ko'rinadigan joyga suriladi.
+  const openHanded = (act: WholesalerAct) => {
+    setHandedId(act.id);
+    window.requestAnimationFrame(() => document.getElementById(`act-${act.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
   const weekday = t(`wtd.weekday.${new Date(`${today}T12:00:00Z`).getUTCDay()}` as 'wtd.weekday.0');
@@ -211,10 +243,12 @@ export default function WarehouseWholesalerPage() {
         representative={scanning ? session?.representative ?? '' : ''}
         proxyNo={scanning ? session?.proxyNo ?? '' : ''}
         nameError={scanning && nameError}
+        canHandOver={canHandOver}
         onRepresentative={(value) => { patchSession({ representative: value }); if (value.trim()) setNameError(false); }}
         onProxy={(value) => patchSession({ proxyNo: value })}
         onStart={() => start(act)}
         onPrint={() => setPrint(act)}
+        onCancel={scanning ? undefined : () => setCancelling(act)}
         onUpload={() => undefined}
         uploading={false}
         actions={scanning ? scanActions : undefined}
@@ -224,43 +258,51 @@ export default function WarehouseWholesalerPage() {
 
   return (
     <div className={shared.page} data-testid="wholesaler-page">
-      <section className={shared.card} aria-label={t('owh.scan.aria')} data-tight>
-        <ScanField
-          label={t('owh.scan.label')}
-          placeholder={t(session ? 'owh.scan.placeholderNext' : phone ? 'owh.scan.placeholderShort' : 'owh.scan.placeholder')}
-          onScan={onScan}
-          // To'xtatuvchi: yangi yozuv ogohlantirishni yopmaydi — faqat «Joyiga qaytardim».
-          invalidCode={notice?.kind === 'notInAct' ? notice.code : null}
-          testId="wholesaler-scan"
-        />
-        {notice?.kind === 'notInAct' ? (
-          <div className={`${shared.stop} ${returnsStyles.scanNotice}`} role="alert" data-testid="wholesaler-notice">
-            <div className={shared.stopHead}>
-              <CircleX aria-hidden />
-              <div>
-                <p>{t('owh.notice.notInAct', { id: notice.act.id })}</p>
-                <p>{t('owh.notice.notInActText', { code: notice.code, products: [...new Set(notice.act.lines.map((line) => line.productName))].join(', ') })}</p>
+      {canHandOver ? (
+        <section className={shared.card} aria-label={t('owh.scan.aria')} data-tight>
+          <ScanField
+            label={t('owh.scan.label')}
+            placeholder={t(session ? 'owh.scan.placeholderNext' : phone ? 'owh.scan.placeholderShort' : 'owh.scan.placeholder')}
+            onScan={onScan}
+            // To'xtatuvchi: yangi yozuv ogohlantirishni yopmaydi — faqat «Joyiga qaytardim».
+            invalidCode={notice?.kind === 'notInAct' ? notice.code : null}
+            testId="wholesaler-scan"
+          />
+          {notice?.kind === 'notInAct' ? (
+            <div className={`${shared.stop} ${returnsStyles.scanNotice}`} role="alert" data-testid="wholesaler-notice">
+              <div className={shared.stopHead}>
+                <CircleX aria-hidden />
+                <div>
+                  <p>{t('owh.notice.notInAct', { id: notice.act.id })}</p>
+                  <p>{t('owh.notice.notInActText', { code: notice.code, products: [...new Set(notice.act.lines.map((line) => line.productName))].join(', ') })}</p>
+                </div>
               </div>
+              <button type="button" className={shared.secondary} onClick={() => setNotice(null)} data-testid="wholesaler-returned"><Check aria-hidden />{t('owh.notice.returned')}</button>
             </div>
-            <button type="button" className={shared.secondary} onClick={() => setNotice(null)} data-testid="wholesaler-returned"><Check aria-hidden />{t('owh.notice.returned')}</button>
-          </div>
-        ) : null}
-        {notice?.kind === 'extra' ? (
-          <div className={returnsStyles.scanNotice}>
-            <NoticeBox tone="warning" icon={<TriangleAlert aria-hidden />} title={t('owh.notice.extra', { product: notice.productName, scanned: notice.scanned, total: notice.expected })} role="alert" testId="wholesaler-notice">
-              {t('owh.notice.extraText', { total: notice.expected })}
-            </NoticeBox>
-          </div>
-        ) : null}
-        {notice?.kind === 'noAct' ? (
-          <div className={returnsStyles.scanNotice}>
-            <NoticeBox tone="neutral" icon={<TriangleAlert aria-hidden />} title={t(acts.length ? 'owh.notice.pickAct' : 'owh.notice.noAct', { code: notice.code })} role="status" testId="wholesaler-notice">
-              {t(acts.length ? 'owh.notice.pickActText' : 'owh.notice.noActText')}
-            </NoticeBox>
-          </div>
-        ) : null}
-        <p className={returnsStyles.hint}>{t('owh.scan.hint')}</p>
-      </section>
+          ) : null}
+          {notice?.kind === 'extra' ? (
+            <div className={returnsStyles.scanNotice}>
+              <NoticeBox tone="warning" icon={<TriangleAlert aria-hidden />} title={t('owh.notice.extra', { product: notice.productName, scanned: notice.scanned, total: notice.expected })} role="alert" testId="wholesaler-notice">
+                {t('owh.notice.extraText', { total: notice.expected })}
+              </NoticeBox>
+            </div>
+          ) : null}
+          {notice?.kind === 'noAct' ? (
+            <div className={returnsStyles.scanNotice}>
+              <NoticeBox tone="neutral" icon={<TriangleAlert aria-hidden />} title={t(acts.length ? 'owh.notice.pickAct' : 'owh.notice.noAct', { code: notice.code })} role="status" testId="wholesaler-notice">
+                {t(acts.length ? 'owh.notice.pickActText' : 'owh.notice.noActText')}
+              </NoticeBox>
+            </div>
+          ) : null}
+          <p className={returnsStyles.hint}>{t('owh.scan.hint')}</p>
+        </section>
+      ) : (
+        <section className={shared.card} aria-labelledby="wholesaler-admin-note" data-tight data-testid="wholesaler-admin-note">
+          <NoticeBox tone="neutral" icon={<Info aria-hidden />} title={<span id="wholesaler-admin-note">{t('owh.admin.title')}</span>} role="note">
+            {t('owh.admin.text')}
+          </NoticeBox>
+        </section>
+      )}
 
       <div className={returnsStyles.dateRow}>
         <p>{t('rtn.date', { weekday, date: tashkentDay(now) })}</p>
@@ -273,6 +315,12 @@ export default function WarehouseWholesalerPage() {
       </div>
 
       <SummaryTiles acts={acts} ready={board.ready} upcoming={board.upcoming} handedToday={handedToday} />
+
+      {board.truncated ? (
+        <NoticeBox tone="warning" icon={<TriangleAlert aria-hidden />} title={t('owh.truncated.title')} role="status" testId="wholesaler-truncated">
+          {t('owh.truncated.text')}
+        </NoticeBox>
+      ) : null}
 
       {board.ready.map((group) => <ReadyCard key={group.wholesalerId} group={group} updatedAt={boardQuery.dataUpdatedAt || now} phone={phone} onCreate={() => setCreating(group)} />)}
 
@@ -287,6 +335,7 @@ export default function WarehouseWholesalerPage() {
           representative=""
           proxyNo=""
           nameError={false}
+          canHandOver={canHandOver}
           onRepresentative={() => undefined}
           onProxy={() => undefined}
           onStart={() => undefined}
@@ -320,12 +369,12 @@ export default function WarehouseWholesalerPage() {
 
       <div className={styles.pair}>
         <NextCard upcoming={board.upcoming} sortingReturns={board.sortingReturns} />
-        <TakeBackCard />
+        <TakeBackCard lotReturn={lotReturn} />
       </div>
 
-      <HandedCard handed={handed} pending={acts[0]?.id ?? null} onPdf={setPrint} />
+      <HandedCard handed={handed} pending={acts[0]?.id ?? null} onPdf={setPrint} onOpen={openHanded} />
 
-      {phone && awaitingAct && !session ? (
+      {phone && awaitingAct && !session && canHandOver ? (
         <PageActionBar>
           <button type="button" className={`${shared.primary} ${styles.grow}`} data-size="large" onClick={() => start(awaitingAct)} data-testid="wholesaler-start-phone">
             <UserCheck aria-hidden />{t('owh.act.startShort')}
@@ -334,6 +383,7 @@ export default function WarehouseWholesalerPage() {
       ) : null}
       {phone && finishButton ? <PageActionBar>{finishButton}</PageActionBar> : null}
 
+      {cancelling ? <CancelActDialog act={cancelling} saving={cancelAct.isPending} onClose={() => setCancelling(null)} onConfirm={(reason) => onCancelAct(cancelling, reason)} /> : null}
       {creating ? <CreateActDialog group={creating} saving={createAct.isPending} onClose={() => setCreating(null)} onCreate={(lineIds) => onCreate(creating, lineIds)} /> : null}
       {finishing && scanningAct && session && totals ? (
         <FinishHandoverDialog

@@ -77,7 +77,7 @@ export function mockStockHandover(today: string) {
   return { last: { number: 'T-0230', at: tashkentIso(addDays(today, -1), '15:10'), quantity: 12, parcels: 12 }, openNumber: 'T-0231' };
 }
 
-/** Hali qaytarilmagan brak: qabulda (P-0098) va qaytgan posilkadan (BA-0041, BA-0042); OT-0001 — topshirish akti. */
+/** Hali qaytarilmagan brak: qabulda (P-0098) va qaytgan posilkadan (BA-0041, BA-0042); OT-000001 — topshirish akti. */
 export function mockStockDefects(today: string, receivedAt: (shipmentId: string) => string | null) {
   return {
     items: [
@@ -94,7 +94,7 @@ export function mockStockDefects(today: string, receivedAt: (shipmentId: string)
         orderNumber: 'L-1031', act: { id: 'BA-0042', number: 'BA-0042' }, at: tashkentIso(today, '10:30'), comment: null,
       },
     ],
-    returnAct: { id: 'OT-0001', number: 'OT-0001', readyAt: tashkentIso(today, '14:30'), quantity: 4 },
+    returnAct: { id: 'OT-000001', number: 'OT-000001', readyAt: tashkentIso(today, '14:30'), quantity: 4 },
   };
 }
 

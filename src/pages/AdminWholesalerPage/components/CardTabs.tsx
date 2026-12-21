@@ -186,7 +186,11 @@ export function ReturnsTab({ wholesaler, phone, onDialog }: TabProps & { onDialo
             </table>
           </div>
         )}
-        <p className={styles.note}>{t('whk.ret.note')}</p>
+        <p className={styles.note}>
+          {t('whk.ret.note')}{' '}
+          {/* Optovikka topshirish aktlari (OT-…) bu ro'yxatga backenddan hali kelmaydi — ular «Optovikka qaytarish» sahifasida. */}
+          <Link to="/admin/inventory/wholesaler-returns" data-testid="wholesaler-ot-link">{t('whk.ret.otLink')}</Link>
+        </p>
       </Card>
     </div>
   );

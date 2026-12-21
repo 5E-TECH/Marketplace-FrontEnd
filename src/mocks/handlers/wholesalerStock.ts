@@ -2,7 +2,7 @@ import { delay, http, type HttpHandler } from 'msw';
 import { db } from '../db';
 import { mockProductReturns } from '../fixtures/wholesalerFinance';
 import {
-  MOCK_COUNTING, MOCK_RESERVED_ORDERS, mockExpiryDashboard, mockExpiryLots, mockStockDefects, mockStockHandover, mockStockMovements,
+  MOCK_COUNTING, MOCK_RESERVED_ORDERS, mockExpiryDashboard, mockExpiryLots, mockStockDefects, mockStockHandover, mockStockMovements, tashkentIso,
 } from '../fixtures/wholesalerStock';
 import { samplePdf } from '../samplePdf';
 import type { components } from '../../generated/api-types';
@@ -10,6 +10,19 @@ import { mockNow } from '../mockClock';
 import { API, fail, ok, pageOf, periodError, tashkentDate } from '../utils';
 import { cabinetLots, guard } from './wholesalerCabinet';
 import { MOCK_HANDED_ACT } from './wholesalerOrders';
+
+/**
+ * FE-38: topshirilgan OT-akt (`mockReturnActs=handed`) jurnalda — backend kabi ombordagi `RETURN_TO_SUPPLIER` `WRITTEN_OFF`
+ * bo'lib keladi, manba va hujjat `HANDOVER` OT-… (oddiy hisobdan chiqarishda manba `ADJUSTMENT`).
+ */
+function handedActMovement(today: string): Schemas['WholesalerStockMovementDto'] {
+  const { number } = MOCK_HANDED_ACT;
+  return {
+    id: 'MV-0100', at: tashkentIso(today, '14:35'), type: 'WRITTEN_OFF', productId: '501', productName: 'Simsiz quloqchinlar',
+    quantity: -MOCK_HANDED_ACT.lotReturn, onHand: 123, reserved: 8, lotNumber: 'P-0097',
+    source: { kind: 'HANDOVER', id: number, number }, act: { kind: 'HANDOVER', id: number, number },
+  };
+}
 
 /**
  * Optovik kabineti (FE-23) — qoldiq sahifasi endpointlari (BE-25, backend dev be908a7; FE-23 §8–§9): partiyalar,
@@ -97,7 +110,7 @@ export const wholesalerStockHandlers: HttpHandler[] = [
     const productId = url.searchParams.get('productId');
     const today = tashkentDate(mockNow());
     const sample = isSample(wholesaler.id, scenarioOf(cookies));
-    const items = (sample ? mockStockMovements(today) : [])
+    const items = (sample ? [...mockStockMovements(today), ...(cookies.mockReturnActs === 'handed' ? [handedActMovement(today)] : [])] : [])
       .filter((item) => {
         const day = tashkentDate(Date.parse(item.at));
         return day >= from && day <= to && (!type || item.type === type) && (!productId || item.productId === productId);
@@ -179,8 +192,10 @@ export const wholesalerStockHandlers: HttpHandler[] = [
         ? [`Kuryerga topshirish akti ${id}`, wholesaler.name, ...handover.map((item) => `${item.productName}: ${Math.abs(item.quantity)} dona · ${item.lotNumber ?? ''}`)]
         : defects.items.filter((item) => item.act?.id === id).map((item) => `Brak akti ${id} · ${item.productName}: ${item.quantity} dona · qaytgan ${item.orderNumber ?? ''}`);
     if (!lines.length) return fail(404, 'NOT_FOUND', 'Akt topilmadi');
+    // Backend nomi: optovikka topshirish akti — `optovikka-topshirish-akti_OT-000001.pdf` (BE-57).
+    const fileName = id.startsWith('OT-') ? `optovikka-topshirish-akti_${id}.pdf` : `${id}.pdf`;
     return new Response(samplePdf(lines).buffer as ArrayBuffer, {
-      headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${id}.pdf"` },
+      headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${fileName}"` },
     });
   }),
 ];
