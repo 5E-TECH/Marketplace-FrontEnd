@@ -19,6 +19,7 @@ import {
   Package,
   PackageCheck,
   PackagePlus,
+  Percent,
   Phone,
   Plug,
   ReceiptText,
@@ -233,6 +234,9 @@ export const appRoutes: readonly AppRoute[] = [
   // Telefonda so'rov tafsiloti — alohida sahifa («Orqaga», R8).
   { path: '/finance/withdrawals/:withdrawalId', load: withdrawals, roles: ['FINANCE', 'SUPERADMIN'], label: 'nav.withdrawals', section: '/finance/withdrawals' },
   { path: '/finance/receipts', load: pending, roles: ['FINANCE'], label: 'nav.receipts', navIcon: <ReceiptText /> },
+  // Soliq hisobotlari (FE-43, karkas-E §2.9 «Cheklar» dan keyin): 1% reestri — superadmin ham (JShShIR ochish backendda
+  // FINANCE va SUPERADMIN), menyuda faqat moliya.
+  { path: '/finance/tax', load: () => import('../../pages/FinanceTaxPage/FinanceTaxPage'), roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'nav.taxReports', navIcon: <Percent /> },
 
   // ── Optovik (2.8, FE-23) — «Buyurtmalar» va «Qaytganlar va brak» — FE-41, «To‘lovlar va aktlar» — FE-24 ──
   { path: '/wholesaler', load: () => import('../../pages/WholesalerHomePage/WholesalerHomePage'), roles: ['WHOLESALER'], label: 'nav.home', navIcon: <House /> },

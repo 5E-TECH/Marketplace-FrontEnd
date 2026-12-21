@@ -49,6 +49,7 @@ import { financeReconciliationTranslations } from './financeReconciliationTransl
 import { adminIntegrationTranslations } from './adminIntegrationTranslations';
 import { financeWithdrawalsTranslations } from './financeWithdrawalsTranslations';
 import { selfEmployedReviewTranslations } from './selfEmployedReviewTranslations';
+import { financeTaxTranslations } from './financeTaxTranslations';
 import { supervisorTranslations } from './supervisorTranslations';
 import { redListTranslations } from './redListTranslations';
 import { supervisorWorkspaceTranslations } from './supervisorWorkspaceTranslations';
@@ -149,6 +150,7 @@ export const translations = {
     ...adminIntegrationTranslations.uz,
     ...financeWithdrawalsTranslations.uz,
     ...selfEmployedReviewTranslations.uz,
+    ...financeTaxTranslations.uz,
     ...supervisorTranslations.uz,
     ...redListTranslations.uz,
     ...supervisorWorkspaceTranslations.uz,
@@ -248,6 +250,7 @@ export const translations = {
     ...adminIntegrationTranslations.ru,
     ...financeWithdrawalsTranslations.ru,
     ...selfEmployedReviewTranslations.ru,
+    ...financeTaxTranslations.ru,
     ...supervisorTranslations.ru,
     ...redListTranslations.ru,
     ...supervisorWorkspaceTranslations.ru,
@@ -347,6 +350,7 @@ export const translations = {
     ...adminIntegrationTranslations.en,
     ...financeWithdrawalsTranslations.en,
     ...selfEmployedReviewTranslations.en,
+    ...financeTaxTranslations.en,
     ...supervisorTranslations.en,
     ...redListTranslations.en,
     ...supervisorWorkspaceTranslations.en,

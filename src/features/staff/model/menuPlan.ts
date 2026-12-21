@@ -53,7 +53,7 @@ export const MENU_PLAN: Record<UserRole, readonly MenuPlanItem[]> = {
     m1('nav.handover'), m1('nav.returnsSorting'), m1('nav.toWholesaler'),
   ],
   FINANCE: [
-    m1('nav.elchiReconciliation'), m1('nav.accounts'), m1('nav.withdrawals'), m1('nav.receipts'),
+    m1('nav.elchiReconciliation'), m1('nav.accounts'), m1('nav.withdrawals'), m1('nav.receipts'), m1('nav.taxReports'),
     later('staff.menuItem.wholesalerAccounts', Building2), later('staff.menuItem.onlinePayments', CreditCard, 'TBD'),
     later('staff.menuItem.operatorBonuses', Award, 'TBD'),
   ],
