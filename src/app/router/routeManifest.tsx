@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  Award,
   AudioLines,
   Banknote,
   Building2,
@@ -232,11 +233,14 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/finance/withdrawals', load: withdrawals, roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'nav.withdrawals', navIcon: <Banknote /> },
   // Telefonda so'rov tafsiloti — alohida sahifa («Orqaga», R8).
   { path: '/finance/withdrawals/:withdrawalId', load: withdrawals, roles: ['FINANCE', 'SUPERADMIN'], label: 'nav.withdrawals', section: '/finance/withdrawals' },
-  { path: '/finance/receipts', load: pending, roles: ['FINANCE'], label: 'nav.receipts', navIcon: <ReceiptText /> },
+  // Cheklar (FE-44): faqat o'qish — chekni Elchi kuryeri chiqaradi; superadmin ham ko'radi (menyuda faqat moliya).
+  { path: '/finance/receipts', load: () => import('../../pages/FinanceReceiptsPage/FinanceReceiptsPage'), roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'nav.receipts', navIcon: <ReceiptText /> },
   // Optoviklar bilan haftalik hisob-kitob (FE-51, MOL-7): aktlar, bank fayli, «To'landi», e'tirozga javob. Superadmin ham
   // (backend amallari FINANCE va SUPERADMIN); menyuda faqat moliya.
   { path: '/finance/wholesaler-settlements', load: () => import('../../pages/FinanceSettlementsPage/FinanceSettlementsPage'), roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'staff.menuItem.wholesalerAccounts', navIcon: <Building2 /> },
   { path: '/finance/wholesaler-settlements/:settlementId', load: () => import('../../pages/FinanceSettlementPage/FinanceSettlementPage'), roles: ['FINANCE', 'SUPERADMIN'], label: 'staff.menuItem.wholesalerAccounts', section: '/finance/wholesaler-settlements' },
+  // Operator bonuslari (FE-44): oylik hisob, CSV va vedomost — moliya va superadmin; operator kirmaydi (403).
+  { path: '/finance/operator-bonuses', load: () => import('../../pages/FinanceOperatorBonusesPage/FinanceOperatorBonusesPage'), roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'staff.menuItem.operatorBonuses', navIcon: <Award /> },
 
   // ── Optovik (2.8, FE-23) — «Buyurtmalar» va «Qaytganlar va brak» — FE-41, «To‘lovlar va aktlar» — FE-24 ──
   { path: '/wholesaler', load: () => import('../../pages/WholesalerHomePage/WholesalerHomePage'), roles: ['WHOLESALER'], label: 'nav.home', navIcon: <House /> },

@@ -1,5 +1,5 @@
 import {
-  Award, CreditCard, LayoutTemplate, MessageSquareText, Phone,
+  CreditCard, LayoutTemplate, MessageSquareText, Phone,
   Stamp, type LucideIcon,
 } from 'lucide-react';
 import type { UserRole } from '../../auth/model/authTypes';
@@ -55,7 +55,7 @@ export const MENU_PLAN: Record<UserRole, readonly MenuPlanItem[]> = {
   FINANCE: [
     m1('nav.elchiReconciliation'), m1('nav.accounts'), m1('nav.withdrawals'), m1('nav.receipts'),
     m1('staff.menuItem.wholesalerAccounts'), later('staff.menuItem.onlinePayments', CreditCard, 'TBD'),
-    later('staff.menuItem.operatorBonuses', Award, 'TBD'),
+    m1('staff.menuItem.operatorBonuses'),
   ],
   ADMIN: [m1('staff.menuItem.dashboard'), m1('staff.menuItem.reports'), ...ADMIN_TAIL],
   SUPERADMIN: [
