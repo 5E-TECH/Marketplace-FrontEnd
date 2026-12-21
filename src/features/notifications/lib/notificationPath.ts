@@ -97,6 +97,11 @@ export function getNotificationPath(notification: AppNotification, role: UserRol
       case 'wholesaler_return_handed':
       case 'wholesaler_return_cancelled':
         return '/wholesaler/returns';
+      case 'wholesaler_paid': {
+        // FE-51: «Pul o‘tkazildi» (`data: { settlementId, number }`) — shu akt sahifasi.
+        const settlementId = id(data.settlementId);
+        return settlementId ? `/wholesaler/payments/acts/${encodeURIComponent(settlementId)}` : '/wholesaler/payments/acts';
+      }
       default:
         return null;
     }
