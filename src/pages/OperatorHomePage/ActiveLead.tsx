@@ -18,7 +18,7 @@ import { isLineFailure, useLeadCall } from '../../features/operator/model/useLea
 import { callAction } from '../../features/operator/softphone/callAction';
 import { useOptionalSoftphone } from '../../features/operator/softphone/softphoneContext';
 import { addressFromLead, addressLine } from '../../features/address/lib/addressValue';
-import { sum } from '../../features/operator/lib/leadFormat';
+import { clock, sum } from '../../features/operator/lib/leadFormat';
 import { BASE_WEIGHT_GRAMS, isMultiItem, linesKey, orderLines, overStock, upsellView, type OrderLine } from '../../features/operator/lib/orderLines';
 import { kgLabel, orderBlock, type OrderBlock, type QuoteState } from '../../features/operator/lib/orderRules';
 import type { LeadCard, LeadPrice, LeadResultAccepted, LeadResultInput } from '../../features/operator/model/operatorTypes';
@@ -33,6 +33,8 @@ import { OrderDoneCard } from './OrderDoneCard';
 import { OrderForm, type OrderAlert, type OrderDraft, type OrderFieldErrors } from './OrderForm';
 import { UpsellBlock, type UpsellBlockState } from './OrderLines';
 import { UpsellDialog } from './UpsellDialog';
+import { OperatorComplaint } from './OperatorComplaint';
+import { useSentComplaints } from '../../features/complaints/api/complaintsQueries';
 import { ProductDrawer } from './ProductDrawer';
 import { ResultDialog } from './ResultDialog';
 import { ResultPanel, type NoAnswerDraft } from './ResultPanel';
@@ -216,8 +218,11 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
         : upsellView(upsell.data, card.items);
   const hasUpsellLine = card.items.some((item) => item.upsell);
   const pair = upsellOpen && upsellOn ? upsell.data?.pair ?? null : null;
+  // FE-47: «Mijoz shikoyati» oynasi — ochiq paytda tezkor tugmalar (F2, Alt+raqam, Ctrl+Enter) ishlamaydi.
+  const [complaintOpen, setComplaintOpen] = useState(false);
+  const sentComplaints = useSentComplaints(card.id);
   useEffect(() => {
-    modalRef.current = pair !== null;
+    modalRef.current = pair !== null || complaintOpen;
   });
   useEffect(() => () => {
     modalRef.current = false;
@@ -385,7 +390,7 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
           </div>
         ) : null}
         {queue}
-        <LeadCardView card={card} onProductInfo={() => onProductOpen(true)} onHelp={onHelp} call={showCall ? call : null} lost={softphone?.link === 'reconnecting'} remote={Boolean(remote)} />
+        <LeadCardView card={card} onProductInfo={() => onProductOpen(true)} onHelp={onHelp} call={showCall ? call : null} lost={softphone?.link === 'reconnecting'} remote={Boolean(remote)} onComplaint={() => setComplaintOpen(true)} complaints={sentComplaints} />
         <ResultPanel
           card={card}
           selected={selected}
@@ -493,6 +498,23 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
 
       <ResultDialog card={card} choice={dialog} saving={saving} error={dialog ? error : null} onSubmit={onSubmit} onClose={onCloseDialog} />
       <ProductDrawer card={card} open={productOpen} onClose={() => onProductOpen(false)} />
+      {complaintOpen ? (
+        <OperatorComplaint
+          card={card}
+          call={showCall ? call : null}
+          onClose={() => setComplaintOpen(false)}
+          onSent={(complaint) => {
+            setComplaintOpen(false);
+            notification.success({
+              key: `complaint-${complaint.id}`,
+              title: t('cmp.toast.sent'),
+              description: t('cmp.toast.sentText', { time: clock(complaint.createdAt) }),
+              placement: 'bottomRight',
+              duration: 5,
+            });
+          }}
+        />
+      ) : null}
       {pair ? (
         <UpsellDialog
           card={card}

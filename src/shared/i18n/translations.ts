@@ -77,6 +77,7 @@ import { dashboardTranslations } from './dashboardTranslations';
 import { wholesalerPaymentsTranslations } from './wholesalerPaymentsTranslations';
 import { sellerLeadsTranslations } from './sellerLeadsTranslations';
 import { wholesalerOrdersTranslations } from './wholesalerOrdersTranslations';
+import { complaintTranslations } from './complaintTranslations';
 import { apiErrorTranslations } from './apiErrorTranslations';
 import { supervisorReportTranslations } from './supervisorReportTranslations';
 import { deliveryTestTranslations } from './deliveryTestTranslations';
@@ -185,6 +186,7 @@ export const translations = {
     ...wholesalerPaymentsTranslations.uz,
     ...sellerLeadsTranslations.uz,
     ...wholesalerOrdersTranslations.uz,
+    ...complaintTranslations.uz,
     ...apiErrorTranslations.uz,
     ...supervisorReportTranslations.uz,
     ...deliveryTestTranslations.uz,
@@ -293,6 +295,7 @@ export const translations = {
     ...wholesalerPaymentsTranslations.ru,
     ...sellerLeadsTranslations.ru,
     ...wholesalerOrdersTranslations.ru,
+    ...complaintTranslations.ru,
     ...apiErrorTranslations.ru,
     ...supervisorReportTranslations.ru,
     ...deliveryTestTranslations.ru,
@@ -401,6 +404,7 @@ export const translations = {
     ...wholesalerPaymentsTranslations.en,
     ...sellerLeadsTranslations.en,
     ...wholesalerOrdersTranslations.en,
+    ...complaintTranslations.en,
     ...apiErrorTranslations.en,
     ...supervisorReportTranslations.en,
     ...deliveryTestTranslations.en,

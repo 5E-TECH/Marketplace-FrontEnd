@@ -18,7 +18,7 @@ import { logoutViaUserMenu, mainNav, pageTitle } from './support/shell';
  */
 const ADMIN_MENU = [
   'Boshqaruv paneli', 'Hisobotlar', 'Moderatsiya', 'Lidlar', 'Buyurtmalar', 'Mahsulotlar', 'Kategoriyalar', 'Qoldiq', 'Sotuvchilar', 'Optoviklar',
-  'Firibgarlik markazi', 'Qo‘ng‘iroq yozuvlari', 'Audit jurnali', 'Foydalanuvchilar', 'Integratsiyalar', 'Sozlamalar',
+  'Firibgarlik markazi', 'Qo‘ng‘iroq yozuvlari', 'Murojaatlar', 'Audit jurnali', 'Foydalanuvchilar', 'Integratsiyalar', 'Sozlamalar',
 ];
 
 const roleCases = [

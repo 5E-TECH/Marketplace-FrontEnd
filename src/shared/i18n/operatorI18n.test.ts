@@ -210,7 +210,7 @@ function neutral(value: string): boolean {
   const words = value.replace(/\{[^}]+\}/g, ' ').match(/\p{L}+/gu) ?? [];
   return words.every((word) => /^[A-Z0-9]{1,6}$/.test(word) || NEUTRAL_WORDS.has(word));
 }
-const NEUTRAL_WORDS = new Set(['Click', 'Payme', 'Uzum', 'Elchi', 'MarketHub', 'Telegram', 'WebRTC', 'Wi', 'Fi', 'min', 'max', 'WhatsApp', 'Google', 'Authenticator', 'Email']);
+const NEUTRAL_WORDS = new Set(['Click', 'Payme', 'Uzum', 'Elchi', 'MarketHub', 'Telegram', 'WebRTC', 'Wi', 'Fi', 'min', 'max', 'WhatsApp', 'Google', 'Authenticator', 'Email', 'Instagram', 'Facebook', 'TikTok', 'YouTube']);
 
 /** O'zbekcha matn belgisi: o‘/g‘ harflari yoki tez-tez uchraydigan so'zlar. */
 const UZBEK = /([oOgG][‘’ʻ'`])|\b(va|yoki|bilan|uchun|emas|yo‘q|bor|kerak|bo‘lsa|qiling|kiriting|tanlang|bosing|lid|lidlar|daqiqa|soat|kun|bugun|kecha|hafta|oy|jami|holat|natija|operator|mijoz|manzil|tovar|buyurtma|narx|summa|qo‘ng‘iroq|qayta|yangi|ochish|yopish|saqlash|bekor|orqaga|keyingi|tasdiqlash|xato)\b/i;
@@ -221,6 +221,8 @@ const UZBEK = /([oOgG][‘’ʻ'`])|\b(va|yoki|bilan|uchun|emas|yo‘q|bor|kerak
  */
 const DEVELOPER_TEXT = /(?:new \w*Error\(|super\(|console\.\w+\()\s*$/;
 const NATIVE_NAMES = new Set(['shared/ui/LanguageSwitcher/languageOptions.ts']);
+/** Bazaga yoziladigan matn qolipi (interfeys emas): shikoyat matni har tilda o'zbekcha yoziladi va admin ro'yxati sababni shu qatordan taniydi (FE-47). */
+const STORED_TEXT = new Set(['features/complaints/lib/complaintRules.ts']);
 
 const graph = collectGraph();
 
@@ -263,7 +265,7 @@ describe('FE-65: operator sahifalari rus tilida (TC2 — tarjimasiz kalit 0)', (
   it('komponentlarda tarjimasiz o‘zbekcha satr yo‘q', () => {
     const hardcoded: string[] = [];
     for (const [file, { strings, templates, jsxText }] of graph) {
-      if (NATIVE_NAMES.has(file)) continue;
+      if (NATIVE_NAMES.has(file) || STORED_TEXT.has(file)) continue;
       const literals = [...strings, ...templates.map((item) => ({ ...item, value: item.value.replace(/\$\{[^}]*\}/g, ' ') }))]
         .filter(({ before }) => !DEVELOPER_TEXT.test(before))
         .map(({ value }) => value);

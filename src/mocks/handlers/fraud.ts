@@ -147,6 +147,40 @@ export function addMockFraudAction(value: Omit<FraudAction, 'id' | 'createdAt' |
   return action;
 }
 
+/**
+ * FE-47 (BE-67 `ComplaintService.close`): chora bilan yopilgan shikoyat — MISLEADING_AD hodisasi (`complaint:<id>`),
+ * choralar tarixida REMOVE_CREATIVE va BLOCK_AFFILIATE. «Aldovli reklama» tanlanmagan yoki blok bo'lsa hodisa shu admin
+ * nomidan yopiladi (RESOLVED), aks holda ochiq qoladi. Qaytadi — hodisa ID si.
+ */
+export function openMockComplaintIncident(input: {
+  complaintId: string; text: string; comment: string; affiliateId: string; affiliateName: string | null; leadId: string;
+  streamCode: string | null; productName: string | null; creativeId: string | null; measures: readonly string[]; actor: { id: string; name: string };
+}): string {
+  const now = new Date(mockNow()).toISOString();
+  nextId += 1;
+  const reason = `Mijoz shikoyati #${input.complaintId}: ${input.comment}`;
+  const incident: FraudIncident = {
+    id: String(nextId), rule: 'MISLEADING_AD', status: 'OPEN', summary: `Mijoz shikoyati #${input.complaintId}: ${input.text}`.slice(0, 300),
+    affiliateId: input.affiliateId, affiliateName: input.affiliateName, streamId: null, streamCode: input.streamCode, productName: input.productName,
+    leadId: input.leadId, operatorId: null, operatorName: null,
+    evidence: { complaintId: input.complaintId, text: input.text, comment: input.comment, creativeId: input.creativeId, measures: [...input.measures] },
+    proposedAction: 'WARN', detectedBy: input.actor.id, detectedByName: shortPersonName(input.actor.name),
+    detectedAt: now, closedAt: null, closedBy: null, closedByName: null, decision: null, feeHeld: false,
+  };
+  store.incidents.unshift(incident);
+  const base = { incidentId: incident.id, rule: 'MISLEADING_AD' as const, affiliateId: input.affiliateId, actorId: input.actor.id, reason };
+  if (input.measures.includes('REMOVE_CREATIVE') && input.creativeId) {
+    record({ ...base, action: 'REMOVE_CREATIVE', targetType: 'CREATIVE', target: input.creativeId, evidence: { complaintId: input.complaintId, leadId: input.leadId } }, now);
+  }
+  if (input.measures.includes('BLOCK_AFFILIATE')) {
+    record({ ...base, action: 'BLOCK_AFFILIATE', targetType: 'AFFILIATE', target: input.affiliateId, evidence: { complaintId: input.complaintId } }, now);
+  }
+  if (!input.measures.includes('MISLEADING_AD') || input.measures.includes('BLOCK_AFFILIATE')) {
+    Object.assign(incident, { status: 'RESOLVED', closedAt: now, closedBy: input.actor.id, closedByName: shortPersonName(input.actor.name) });
+  }
+  return incident.id;
+}
+
 const NOT_APPLICABLE = 'FRAUD_ACTION_NOT_APPLICABLE';
 const DECISIONS: readonly FraudDecisionAction[] = ['WARN', 'STOP_STREAM', 'HOLD_FEE', 'RELEASE_FEE', 'BLOCK_AFFILIATE', 'REVOKE_BONUS', 'DISMISS'];
 
