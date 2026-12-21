@@ -131,22 +131,32 @@ export interface ReceiptScan {
   receipt: ReturnReceipt;
 }
 
-/** Brak manbai: postavka qabulida topilgan yoki qaytgan posilkadan. */
-export type WholesalerLineSource = 'INBOUND' | 'RETURN';
+/**
+ * Qator manbai (BE-57): `INBOUND` — postavka qabulidagi brak (`RCV-…`), `RETURN` — qaytgan posilkani saralashdagi brak
+ * (`RET-…`), `LOT_RETURN` — optovik so‘ragan partiyani qaytarib olish (`RR-…`, sotuvdagi tovar, brak emas).
+ */
+export type WholesalerLineSource = 'INBOUND' | 'RETURN' | 'LOT_RETURN';
 
-/** Optovikka qaytariladigan brak qatori (taklif `GET /warehouse/wholesaler-returns`). */
+/** Optovikka topshiriladigan qator (`GET /warehouse/wholesaler-returns` → `WholesalerReturnLineDto`). */
 export interface WholesalerLine {
-  /** Asos raqami: brak akti («BA-0041») yoki postavka qabul akti («P-0098»). */
+  /** Qator ID si: `RCV-12`, `RET-5`, `RR-000007` (akt tuzishda `lineIds` ga shu). */
   id: string;
   productName: string;
+  sku: string;
+  /** Skan kodi: shtrix-kod, yo'q bo'lsa SKU (bo'shliqsiz, katta harf) — backendda hech qachon bo'sh emas. */
   barcode: string | null;
+  /** Partiya: postavka raqami (+ partiya); qaytgan tovarda null. */
   lot: string | null;
   source: WholesalerLineSource;
+  /** Asos: `PS-…` (qabul), `BA-…` (brak akti) yoki `RR-…` (so‘rov). */
   basis: string;
   basisAt: string | null;
   orderId: string | null;
   note: string | null;
   quantity: number;
+  /** Olib ketish kuni (`RR-` qatorida, belgilangan bo‘lsa), `YYYY-MM-DD`. */
+  pickupDate: string | null;
+  variantId: string;
 }
 
 export interface WholesalerGroup {
@@ -155,11 +165,22 @@ export interface WholesalerGroup {
   lines: WholesalerLine[];
 }
 
-export type WholesalerActStatus = 'AWAITING_SIGNATURE' | 'HANDED';
+/** Akt holati: imzo kutilmoqda → topshirildi yoki bekor qilindi (ikkalasi yakuniy). */
+export type WholesalerActStatus = 'AWAITING_SIGNATURE' | 'HANDED' | 'CANCELLED';
 
-/** Tovarni optovikka topshirish akti (OT-…). */
+/** Ikki imzoli aktning yuklangan skani (bir marta; almashtirilmaydi). */
+export interface WholesalerSignedScan {
+  fileName: string;
+  contentType: string;
+  size: number;
+  uploadedAt: string;
+}
+
+/** Tovarni optovikka topshirish akti (`OT-000001`, `WholesalerReturnActDto`). */
 export interface WholesalerAct {
+  /** Yo‘lga qo‘yiladigan ID — raqam bilan bir xil (`OT-000001`). */
   id: string;
+  number: string;
   wholesalerId: string;
   wholesalerName: string;
   status: WholesalerActStatus;
@@ -170,10 +191,16 @@ export interface WholesalerAct {
   representative: string | null;
   proxyNo: string | null;
   objection: string | null;
+  cancelledAt: string | null;
+  /** Jami dona; brak (RCV + RET) va qaytarib olish (RR). */
+  totalQuantity: number;
+  defectQuantity: number;
+  lotReturnQuantity: number;
+  signedScan: WholesalerSignedScan | null;
   lines: WholesalerLine[];
 }
 
-/** Keyingi aktga tushadigan brak (masalan, qabuli yakunlanmagan postavkada). */
+/** Keyingi aktga tushadigan brak — backend hozir doim bo‘sh ro‘yxat beradi (blok yashirinadi). */
 export interface WholesalerUpcoming {
   productName: string;
   quantity: number;
@@ -186,9 +213,13 @@ export interface WholesalerBoard {
   upcoming: WholesalerUpcoming[];
   /** Omborda saralanmagan qaytgan posilkalar — brak shu yerdan tushishi mumkin. */
   sortingReturns: number;
+  /** Oxirgi 30 kunda topshirilganlar (50 tagacha). */
   handed: WholesalerAct[];
+  /** Chegaraga yetib qisqartirildi (optovikda 200 qator, jami 2000, aktlar 100). */
+  truncated: boolean;
 }
 
+/** Vakilga topshirish (`WholesalerReturnActHandoverDto`); `id` — yo‘l parametri. */
 export interface HandoverInput {
   id: string;
   representative: string;

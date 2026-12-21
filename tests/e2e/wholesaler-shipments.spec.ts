@@ -10,7 +10,7 @@ import { installMockApi } from './support/mockApi';
  * FE-23 (optovik-postavkalar, optovik-postavka-karta; BE-30 + taklif §6): ro'yxat — holat tablari va sonlari, qator
  * menyusi («Jo‘natdim», bekor qilish sabab bilan), «keldi, hozir sanalmoqda», akt PDF; karta — tahrirlash (PATCH),
  * «Jo‘natdim» va postavka yo'li, qabul akti, brak qaytarish, akt e'tirozi (multipart) va admin javobi, 403/404.
- * Mock: Namuna Savdo MChJ — P-0113 yo'lda, P-0112 va P-0111 e'lon qilingan, P-0098 farq bor (OT-0001).
+ * Mock: Namuna Savdo MChJ — P-0113 yo'lda, P-0112 va P-0111 e'lon qilingan, P-0098 farq bor (OT-000001).
  */
 test.beforeEach(async ({ context }) => {
   // Kirish (SMS) + bir necha sahifa — umumiy dev server band bo‘lganda 30 s yetmaydi.
@@ -183,7 +183,7 @@ test.describe('karta', () => {
     await expect(status.getByRole('button', { name: 'Bekor qilish' })).toHaveCount(0);
   });
 
-  test('farq bor (P-0098): qabul akti, brak qaytarish OT-0001, akt PDF', async ({ page }) => {
+  test('farq bor (P-0098): qabul akti, brak qaytarish OT-000001, akt PDF', async ({ page }) => {
     await open(page, '/wholesaler/shipments/98');
     const status = page.getByTestId('shipment-status-card');
     await expect(status).toContainText('Farq bor');
@@ -194,7 +194,7 @@ test.describe('karta', () => {
     await expect(act).toContainText('«2 ta shishaning qopqog‘i singan»');
     const defect = page.getByTestId('shipment-defect-return');
     await expect(defect).toContainText('Imzo kutilmoqda');
-    await expect(defect).toContainText('OT-0001');
+    await expect(defect).toContainText('OT-000001');
     await expect(defect).toContainText('jami 4 dona');
     const pdf = page.waitForEvent('download');
     await status.getByRole('button', { name: 'Aktni yuklab olish (PDF)' }).click();

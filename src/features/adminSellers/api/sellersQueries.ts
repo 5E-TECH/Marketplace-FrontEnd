@@ -5,18 +5,19 @@ import { useLiveQuery } from '../../../shared/api/liveQuery';
 import { METRICS_LIVE_MS } from '../../adminMetrics/api/metricsQueries';
 import type { SellersQuery, StreamsQuery } from '../model/sellerTypes';
 import {
-  type SellersBaseCache,
+  type SellersCache,
   getSellerIntegrations,
   getSellerLedger,
   getSellerProfile,
   getSellersPage,
+  getStreamCounts,
   getStreams,
   holdSellerFee,
-  pauseStream,
   releaseSellerFee,
   resumeStream,
   revokeSellerKey,
   SellerNotFoundError,
+  stopStream,
   unblockSeller,
   warnSeller,
 } from './sellersApi';
@@ -27,17 +28,18 @@ export const sellersKeys = {
   profile: (id: string) => ['admin-sellers', 'profile', id] as const,
   ledger: (id: string, limit: number) => ['admin-sellers', 'ledger', id, limit] as const,
   streams: (query: StreamsQuery) => ['admin-sellers', 'streams', query] as const,
+  streamCounts: (scope: Pick<StreamsQuery, 'affiliateId' | 'productId' | 'code'>) => ['admin-sellers', 'stream-counts', scope] as const,
   keys: (id: string) => ['admin-sellers', 'keys', id] as const,
 };
 
 /**
- * Server ro'yxatni bermaganda yig'ish uchun xom ma'lumot keshi: qidiruv, tab va saralash almashganda hisoblar,
- * statistika va choralar qayta so'ralmaydi (bir daqiqa; amaldan keyin `admin-sellers` bilan birga yangilanadi).
+ * Ro'yxat keshi: davr va mahsulot bo'yicha hamma sotuvchi (holat kartalari) va yig'ishdagi xom ma'lumot — qidiruv, tab
+ * va saralash almashganda qayta so'ralmaydi (bir daqiqa; amaldan keyin `admin-sellers` bilan birga yangilanadi).
  */
-export function useSellersBaseCache(): SellersBaseCache {
+export function useSellersCache(): SellersCache {
   const client = useQueryClient();
-  return useCallback<SellersBaseCache>((scope, load) => client.fetchQuery({
-    queryKey: [...sellersKeys.all, 'base', scope.from, scope.to, scope.productId ?? ''],
+  return useCallback(<T,>(key: readonly string[], load: (signal?: AbortSignal) => Promise<T>) => client.fetchQuery({
+    queryKey: [...sellersKeys.all, 'cache', ...key],
     queryFn: ({ signal }) => load(signal),
     staleTime: METRICS_LIVE_MS,
   }), [client]);
@@ -45,7 +47,7 @@ export function useSellersBaseCache(): SellersBaseCache {
 
 /** Ro'yxat: statistika har soatda yangilanadi — sahifa ochiq turganda daqiqada bir so'raladi (FE-22 bilan bir xil). */
 export function useSellersQuery(query: SellersQuery) {
-  const cache = useSellersBaseCache();
+  const cache = useSellersCache();
   return useLiveQuery({
     queryKey: sellersKeys.list(query),
     queryFn: ({ signal }) => getSellersPage(query, signal, cache),
@@ -72,6 +74,14 @@ export const useSellerLedgerQuery = (id: string, limit: number) => useQuery({
 export const useStreamsQuery = (query: StreamsQuery, enabled = true) => useQuery({
   queryKey: sellersKeys.streams(query),
   queryFn: ({ signal }) => getStreams(query, signal),
+  enabled,
+  placeholderData: keepPreviousData,
+  retry: 1,
+});
+
+export const useStreamCountsQuery = (scope: Pick<StreamsQuery, 'affiliateId' | 'productId' | 'code'>, enabled = true) => useQuery({
+  queryKey: sellersKeys.streamCounts(scope),
+  queryFn: ({ signal }) => getStreamCounts(scope, signal),
   enabled,
   placeholderData: keepPreviousData,
   retry: 1,
@@ -104,6 +114,6 @@ export const useWarnSellerMutation = () => useSellerMutation(warnSeller);
 export const useHoldFeeMutation = () => useSellerMutation(holdSellerFee);
 export const useReleaseFeeMutation = () => useSellerMutation(releaseSellerFee);
 export const useUnblockSellerMutation = () => useSellerMutation(unblockSeller);
-export const usePauseStreamMutation = () => useSellerMutation(pauseStream);
+export const useStopStreamMutation = () => useSellerMutation(stopStream);
 export const useResumeStreamMutation = () => useSellerMutation(resumeStream);
 export const useRevokeKeyMutation = () => useSellerMutation(revokeSellerKey);

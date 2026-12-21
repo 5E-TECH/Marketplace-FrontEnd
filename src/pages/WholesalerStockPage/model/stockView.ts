@@ -189,9 +189,22 @@ export function filterMovements(items: readonly StockMovement[], type: StockMove
   return items.filter((item) => (!type || item.type === type) && (!productId || item.productId === productId));
 }
 
-/** Badge rangi (optovik-qoldiq): kirim — yashil, band — ko'k, qaytdi — kulrang, brak — qizil, chiqim — sariq. */
-export const MOVEMENT_TONE: Record<StockMovementType, 'success' | 'info' | 'neutral' | 'danger' | 'warning'> = {
+/**
+ * Jurnaldagi ko'rinish turi: backend turi yoki alohida «Optovikka topshirildi». Backend optovikka OT-akt bilan
+ * topshirishni (ombordagi `RETURN_TO_SUPPLIER`) `WRITTEN_OFF` qilib, manba va hujjatni `HANDOVER` OT-… bilan beradi;
+ * oddiy hisobdan chiqarish (ombor tuzatishi) manbasi `ADJUSTMENT`.
+ */
+export type MovementKind = StockMovementType | 'TO_WHOLESALER';
+
+export function movementKind(item: Pick<StockMovement, 'type' | 'source' | 'act'>): MovementKind {
+  if (item.type !== 'WRITTEN_OFF') return item.type;
+  return item.source.kind === 'HANDOVER' || item.act?.kind === 'HANDOVER' ? 'TO_WHOLESALER' : item.type;
+}
+
+/** Badge rangi (optovik-qoldiq): kirim — yashil, band — ko'k, qaytdi — kulrang, brak — qizil, chiqim va optovikka topshirish — sariq. */
+export const MOVEMENT_TONE: Record<MovementKind, 'success' | 'info' | 'neutral' | 'danger' | 'warning'> = {
   RECEIVED: 'success', RESERVED: 'info', RELEASED: 'neutral', SHIPPED: 'warning', RETURNED: 'neutral', DEFECT: 'danger', WRITTEN_OFF: 'danger',
+  TO_WHOLESALER: 'warning',
 };
 
 /** «+20», «+1», «−12» (haqiqiy minus belgisi). */

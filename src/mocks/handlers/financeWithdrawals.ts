@@ -482,9 +482,25 @@ export const financeWithdrawalsHandlers: HttpHandler[] = [
 
 /** e2e: yangi id (kelajakdagi so'rovlar uchun). */
 /** FE-35: sotuvchining oxirgi JShShIR arizasi (admin «Sotuvchilar» mock'i — FE-20 bilan bir manba). */
+/** Admin sotuvchi kartasi (BE-55 `withdrawals`): sotuvchining pul yechish so'rovlari, yangisi oldin, `limit` ta. */
+export function mockWithdrawalsPageOf(affiliateId: string, limit = 10) {
+  const items = store.withdrawals.filter((item) => item.affiliateId === affiliateId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return { items: items.slice(0, limit).map(withdrawalView), total: items.length, page: 1, limit, totalPages: Math.ceil(items.length / limit) };
+}
+
+/** Ochiq (so'ralgan, tasdiqlangan, to'lanmoqda) so'rovlarda band summa — balansdagi `reserved`. */
+export function mockReservedOf(affiliateId: string): number {
+  return store.withdrawals
+    .filter((item) => item.affiliateId === affiliateId && (item.status === 'REQUESTED' || item.status === 'APPROVED' || item.status === 'PAYING'))
+    .reduce((sum, item) => sum + item.amount, 0);
+}
+
 export function mockSelfEmployedOf(affiliateId: string) {
   const item = latestApplication(affiliateId);
-  return item ? { id: item.id, status: item.status, submittedAt: item.submittedAt, pinflLast4: item.pinfl.slice(-4), activity: 'SMM va internet-marketing', checkedAt: item.checkedAt } : null;
+  return item ? {
+    id: item.id, status: item.status, submittedAt: item.submittedAt, pinflLast4: item.pinfl.slice(-4), activity: 'SMM va internet-marketing', checkedAt: item.checkedAt,
+    reason: item.reason, comment: item.comment,
+  } : null;
 }
 
 export function addMockWithdrawal(affiliateId: string, amount: number, minutesAgo = 5): string {

@@ -6,7 +6,6 @@
     {"operation": "POST /api/v1/admin/sellers/{}/fee-hold/release", "card": "BE-55 taklif", "note": "Ushlab turilgan haqni qo‘yib yuborish (sabab) — §5 (docs/api-taklif/fe-35-admin-sotuvchilar.md)"},
     {"operation": "GET /api/v1/admin/sellers/{}/api-keys", "card": "BE-55 taklif", "note": "Sotuvchi lid API kalitlari va postback/CAPI jurnali — §6 (docs/api-taklif/fe-35-admin-sotuvchilar.md)"},
     {"operation": "POST /api/v1/admin/sellers/{}/api-keys/{}/revoke", "card": "BE-55 taklif", "note": "Kalitni bekor qilish (sabab) — §6 (docs/api-taklif/fe-35-admin-sotuvchilar.md)"},
-    {"operation": "POST /api/v1/admin/streams/{}/pause", "card": "BE-55 taklif", "note": "Sahifani to‘xtatish (sabab majburiy) — §8 (docs/api-taklif/fe-35-admin-sotuvchilar.md)"},
     {"operation": "PATCH /api/v1/admin/orders/{}/address", "card": "BE-18 taklif", "note": "Topshirilgunga qadar buyurtma manzilini o'zgartirish (sabab bilan) (docs/api-taklif/fe-26-admin-lidlar-buyurtmalar.md)"},
     {"operation": "GET /api/v1/supervisor/order-requests", "card": "BE-18 taklif (47-qaror)", "note": "Mijoz so'rovlari: «Buyurtmam qayerda» dan bekor qilish va manzil o'zgartirish (docs/api-taklif/fe-26-admin-lidlar-buyurtmalar.md)"},
     {"operation": "POST /api/v1/supervisor/order-requests/{}/close", "card": "BE-18 taklif (47-qaror)", "note": "Mijoz so'rovini yopish (docs/api-taklif/fe-26-admin-lidlar-buyurtmalar.md)"},

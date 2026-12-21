@@ -40,10 +40,10 @@ const ACTION_KEYS: Record<string, TranslationKey> = {
   'call.recording.dispute': 'staff.audit.call.recording.dispute',
   'operator.state.update': 'staff.audit.operator.state.update',
   'operator.bonus.revoke-request': 'staff.audit.operator.bonus.revoke-request',
-  // FE-35: sotuvchi kartasidagi qarorlar (taklif fe-35).
+  // FE-35: sahifani to'xtatish va qayta ochish (BE-55, `entityType: 'Stream'`); haqni ushlash — taklif fe-35.
   'seller.fee.hold': 'sel.auditAction.feeHold',
   'seller.fee.release': 'sel.auditAction.feeRelease',
-  'stream.pause': 'sel.auditAction.streamPause',
+  'stream.stop': 'sel.auditAction.streamPause',
   'stream.resume': 'sel.auditAction.streamResume',
   'seller.api-key.revoke': 'sel.auditAction.keyRevoke',
   // FE-50 (taklif §5): masofadan ishlash ruxsati va telefondagi ish joyining yopilishi.
@@ -74,6 +74,12 @@ const WORK_STATE_KEYS: Record<string, TranslationKey> = {
   OFFLINE: 'staff.ops.state.OFFLINE',
 };
 
+/** Sahifa holati (BE-55 `stream.stop|resume` meta `before/after.status`). */
+const STREAM_STATUS_KEYS: Record<string, TranslationKey> = {
+  ACTIVE: 'sel.stream.ACTIVE',
+  STOPPED: 'sel.stream.STOPPED',
+};
+
 const STATUS_KEYS: Record<string, TranslationKey> = {
   REQUESTED: 'staff.auditStatus.REQUESTED',
   APPROVED: 'staff.auditStatus.APPROVED',
@@ -82,10 +88,11 @@ const STATUS_KEYS: Record<string, TranslationKey> = {
 };
 
 /** O'zgarish qiymati: holat, rol, telefon raqami yoki xom qiymat. */
-function valueText(value: unknown, t: T): string {
+function valueText(value: unknown, t: T, stream = false): string {
   const record = asRecord(value);
   const raw = readText(record, 'status', 'role', 'value') || (typeof value === 'string' ? value : '');
   if (!raw) return '';
+  if (stream && STREAM_STATUS_KEYS[raw]) return t(STREAM_STATUS_KEYS[raw]);
   if (STATUS_KEYS[raw]) return t(STATUS_KEYS[raw]);
   if (WORK_STATE_KEYS[raw]) return t(WORK_STATE_KEYS[raw]);
   return isUserRole(raw) ? t(ROLE_LABEL_KEYS[raw]) : raw;
@@ -101,9 +108,13 @@ export function auditText(entry: AuditEntry, t: T): { title: string; detail: str
   const action = ACTION_KEYS[entry.action] ? t(ACTION_KEYS[entry.action]) : entry.action;
   // Qo'ng'iroq yozuvi — lid raqami («Yozuv tinglandi · L-1276»).
   const lead = entry.entityType === 'Call' ? readText(meta, 'leadId') : '';
-  const who = lead ? leadNumber(lead) : target ? shortPersonName(target) : entry.entityId ? userCode(entry.entityId) : '';
-  const before = valueText(meta.before, t);
-  const after = valueText(meta.after, t);
+  // Sahifa yozuvi — kod va sotuvchi («Sahifa to‘xtatildi · k7Qm2x · Sinov S.»).
+  const stream = entry.entityType === 'Stream';
+  const code = stream ? readText(meta, 'code') : '';
+  const person = target ? shortPersonName(target) : '';
+  const who = lead ? leadNumber(lead) : code ? [code, person].filter(Boolean).join(' · ') : person || (entry.entityId ? userCode(entry.entityId) : '');
+  const before = valueText(meta.before, t, stream);
+  const after = valueText(meta.after, t, stream);
   const amount = typeof meta.amount === 'number' ? t('staff.money', { amount: formatMoney(meta.amount) }) : '';
   const reason = readText(meta, 'reason');
   // Olib tashlashda faqat oldingi qiymat bor («201 → —» o'rniga «201»).

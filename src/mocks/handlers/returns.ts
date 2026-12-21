@@ -3,14 +3,18 @@ import { db } from '../db';
 import type { MockSku } from '../fixtures/inbound';
 import { onMockOrdersReset, orderStore, type MockOrder } from '../orderStore';
 import { samplePdf } from '../samplePdf';
+import type { components } from '../../generated/api-types';
 import { addDays, API, fail, ok, tashkentDate } from '../utils';
 import { currentMockUser } from './auth';
+import { recordMovement } from './warehouse';
 
 /**
  * FE-18: qaytganlarni saralash va optovikka topshirish. Real BE-17 qoidalari: ro'yxat — «Qaytmoqda» (RETURNING);
  * saralash — faqat WAREHOUSE/SUPERADMIN, jami = posilkadagi son, «Qaytmoqda» emas — 409, saralangan qayta yuborilsa —
  * o'sha natija; sotuvga yaroqli — qoldiqqa, brak — brak qoldig'iga va akt (PDF). Taklif (docs/api-taklif/
- * fe-18-ombor-qaytganlar.md): kelish vaqti, qabul aktlari (QQ), saralanganlar, brak aktlari, optovikka topshirish (OT).
+ * fe-18-ombor-qaytganlar.md): kelish vaqti, qabul aktlari (QQ), saralanganlar, brak aktlari. Optovikka topshirish (OT) —
+ * FE-38, real BE-57 (backend b0e9ab7): qator ID lari RCV-/RET-/RR-, akt OT-000001 (yo'lda `OT-0001` va `1` ham),
+ * rollar, tekshiruv va xato matnlari — backend kabi; topshirishda brak (yoki qoldiq) kamayadi va `RETURN_TO_SUPPLIER`.
  * Vaqtlar «bugun»: N daqiqa oldin, lekin kun boshidan oldin emas — test yarim tunda ham bir kunda qoladi.
  */
 const ROLES = ['ADMIN', 'SUPERADMIN', 'WAREHOUSE'];
@@ -21,7 +25,7 @@ const OFFSET = 5 * 60 * MINUTE;
 function guard(request: Request, cookies: Record<string, string>, roles = ROLES) {
   const user = currentMockUser(request, cookies);
   if (!user) return { denied: fail(401, 'UNAUTHENTICATED', 'Sessiya tugagan'), user: null };
-  if (!roles.includes(user.role)) return { denied: fail(403, 'FORBIDDEN', 'Bu amal faqat omborchi uchun'), user: null };
+  if (!roles.includes(user.role)) return { denied: fail(403, 'FORBIDDEN', 'Bu amal uchun ruxsat yetarli emas'), user: null };
   return { denied: null, user };
 }
 
@@ -51,8 +55,19 @@ interface Graded { sellable: number; defective: number; cell: string | null; def
 interface DefectAct { number: string; orderId: string; productId: string; productName: string; quantity: number; createdAt: string; note: string | null; wholesalerActId: string | null; handoverState: 'AWAITING_SIGNATURE' | 'HANDED' | 'NEXT' }
 interface ReceiptLine { orderId: string; scannedAt: string | null }
 interface Receipt { id: string; status: 'OPEN' | 'DONE' | 'SHORT' | 'CANCELLED'; arrivedAt: string; finishedAt: string | null; courierNote: string | null; lines: ReceiptLine[] }
-interface WholesalerLine { id: string; productId: string; productName: string; barcode: string | null; lot: string; source: 'INBOUND' | 'RETURN'; basis: string; basisAt: string; orderId: string | null; note: string | null; quantity: number }
-interface WholesalerAct { id: string; wholesalerId: string; wholesalerName: string; status: 'AWAITING_SIGNATURE' | 'HANDED'; createdAt: string; createdBy: string; handedAt: string | null; handedBy: string | null; representative: string | null; proxyNo: string | null; objection: string | null; lines: WholesalerLine[] }
+/** BE-57 qatori (+ ichki `productId` — qoldiqni topish uchun, javobga chiqmaydi). */
+interface WholesalerLine {
+  id: string; productId: string; source: 'INBOUND' | 'RETURN' | 'LOT_RETURN'; productName: string; sku: string; barcode: string; lot: string | null;
+  basis: string; basisAt: string; orderId: string | null; note: string | null; quantity: number; pickupDate: string | null; variantId: string;
+}
+/** BE-57 akti; raqam `OT-` + 6 xona (`seq`). */
+interface WholesalerAct {
+  seq: number; wholesalerId: string; wholesalerName: string; status: 'AWAITING_SIGNATURE' | 'HANDED' | 'CANCELLED';
+  createdAt: string; createdBy: string; createdById: string; handedAt: string | null; handedBy: string | null; handedById: string | null;
+  representative: string | null; proxyNo: string | null; objection: string | null; cancelledAt: string | null;
+  signedScan: Schemas['WholesalerReturnSignedScanDto'] | null; lines: WholesalerLine[];
+}
+type Schemas = components['schemas'];
 
 interface ReturnsState {
   arrivals: Map<string, Arrival>;
@@ -60,8 +75,10 @@ interface ReturnsState {
   acts: DefectAct[];
   receipts: Receipt[];
   wholesalerActs: WholesalerAct[];
-  /** Akt tuzilmagan postavka braki (qabul aktidan). */
+  /** Postavka qabulidagi brak (RCV-…) — aktlarga kirgani `readyLines` da ayiriladi. */
   inboundDefects: WholesalerLine[];
+  /** Optovikning partiyani qaytarib olish so'rovlari (RR-…), sotuvdagi qoldiqdan. */
+  lotReturns: WholesalerLine[];
 }
 
 let state: ReturnsState | null = null;
@@ -75,15 +92,17 @@ function createState(): ReturnsState {
     sellable, defective, cell, defectAct, inspectedBy: 'U-0005', inspectedByName: 'Otabek N.', inspectedAt: at, comment: defectAct === 'BA-0042' ? 'Korpusda yoriq, qopqoq yopilmaydi' : null,
     items: [{ variantId, sellable, defective }],
   });
-  const ba41: DefectAct = { number: 'BA-0041', orderId: '1012', productId: '502', productName: 'Oshxona tarozisi', quantity: 1, createdAt: yesterdayAt('16:10'), note: null, wholesalerActId: 'OT-0001', handoverState: 'AWAITING_SIGNATURE' };
-  const ba42: DefectAct = { number: 'BA-0042', orderId: '1031', productId: '503', productName: 'Elektr choynak', quantity: 1, createdAt: todayAgo(247, 3), note: 'Korpusda yoriq, qopqoq yopilmaydi', wholesalerActId: 'OT-0001', handoverState: 'AWAITING_SIGNATURE' };
-  const fromAct = (act: DefectAct): WholesalerLine => ({
-    id: act.number, productId: act.productId, productName: act.productName, barcode: skuOf(act.productId)?.barcode ?? null, lot: LOTS[act.productId]?.lot ?? '—',
-    source: 'RETURN', basis: act.number, basisAt: act.createdAt, orderId: act.orderId, note: act.note, quantity: act.quantity,
-  });
+  const ba41: DefectAct = { number: 'BA-0041', orderId: '1012', productId: '502', productName: 'Oshxona tarozisi', quantity: 1, createdAt: yesterdayAt('16:10'), note: null, wholesalerActId: 'OT-000001', handoverState: 'AWAITING_SIGNATURE' };
+  const ba42: DefectAct = { number: 'BA-0042', orderId: '1031', productId: '503', productName: 'Elektr choynak', quantity: 1, createdAt: todayAgo(247, 3), note: 'Korpusda yoriq, qopqoq yopilmaydi', wholesalerActId: 'OT-000001', handoverState: 'AWAITING_SIGNATURE' };
   const thermos: WholesalerLine = {
-    id: 'P-0098', productId: '504', productName: 'Bolalar termos shishasi', barcode: skuOf('504')?.barcode ?? null, lot: 'P-0098', source: 'INBOUND', basis: 'P-0098',
-    basisAt: daysAgoAt(16, '11:00'), orderId: null, note: '2 ta shishaning qopqog‘i singan', quantity: 2,
+    ...productLine('504'), id: 'RCV-98', source: 'INBOUND', lot: 'P-0098', basis: 'P-0098', basisAt: daysAgoAt(16, '11:00'), orderId: null,
+    note: '2 ta shishaning qopqog‘i singan', quantity: 2, pickupDate: null,
+  };
+  // Optovik so'ragan partiya (sotuvdagi qoldiq, brak emas): bugun olib ketadi — tayyor ro'yxatda.
+  const pickup = tashkentDate();
+  const lotReturn: WholesalerLine = {
+    ...productLine('501'), id: 'RR-000003', source: 'LOT_RETURN', lot: 'P-0097', basis: 'RR-000003', basisAt: daysAgoAt(1, '11:20'), orderId: null,
+    note: `Qaytarib olish so‘rovi RR-000003 · sotuvdagi partiya, brak emas · olib ketish ${pickup.split('-').reverse().join('.')}`, quantity: 5, pickupDate: pickup,
   };
   return {
     arrivals: new Map([
@@ -103,10 +122,12 @@ function createState(): ReturnsState {
       { id: 'QQ-0019', status: 'DONE', arrivedAt: qq19, finishedAt: todayAgo(15, 13), courierNote: null, lines: [{ orderId: '1044', scannedAt: qq19 }, { orderId: '1036', scannedAt: todayAgo(16, 11) }, { orderId: '1056', scannedAt: todayAgo(16, 12) }] },
     ],
     wholesalerActs: [{
-      id: 'OT-0001', wholesalerId: '7', wholesalerName: 'Namuna Savdo MChJ', status: 'AWAITING_SIGNATURE', createdAt: todayAgo(7, 14), createdBy: 'Otabek N.',
-      handedAt: null, handedBy: null, representative: null, proxyNo: null, objection: null, lines: [thermos, fromAct(ba41), fromAct(ba42)],
+      seq: 1, wholesalerId: '7', wholesalerName: 'Namuna Savdo MChJ', status: 'AWAITING_SIGNATURE', createdAt: todayAgo(7, 14), createdBy: 'Otabek N.', createdById: '5',
+      handedAt: null, handedBy: null, handedById: null, representative: null, proxyNo: null, objection: null, cancelledAt: null, signedScan: null,
+      lines: [thermos, wholesalerLineFromAct(ba41), wholesalerLineFromAct(ba42)],
     }],
-    inboundDefects: [],
+    inboundDefects: [thermos],
+    lotReturns: [lotReturn],
   };
 }
 
@@ -177,15 +198,92 @@ function orderByCode(code: string) {
   });
 }
 
+/** Qator mahsulot maydonlari — backend kabi: SKU, skan kodi (shtrix-kod, bo'lmasa SKU; bo'shliqsiz, katta harf), variant. */
+function productLine(productId: string) {
+  const sku = skuOf(productId);
+  const code = `SKU-${productId}`;
+  return { productId, productName: sku?.name ?? productId, sku: code, barcode: scanCode(sku?.barcode || code), variantId: sku?.variantId ?? productId };
+}
+
+/** Saralashdagi brak (brak akti BA-…) → `RET-<buyurtma>`: partiya yo'q, asos — brak akti. */
 function wholesalerLineFromAct(act: DefectAct): WholesalerLine {
   return {
-    id: act.number, productId: act.productId, productName: act.productName, barcode: skuOf(act.productId)?.barcode ?? null, lot: LOTS[act.productId]?.lot ?? '—',
-    source: 'RETURN', basis: act.number, basisAt: act.createdAt, orderId: act.orderId, note: act.note, quantity: act.quantity,
+    ...productLine(act.productId), productName: act.productName, id: `RET-${act.orderId}`, source: 'RETURN', lot: null, basis: act.number, basisAt: act.createdAt,
+    orderId: act.orderId, note: act.note, quantity: act.quantity, pickupDate: null,
   };
 }
 
-function wholesalerActView(act: WholesalerAct) {
-  return { ...act, lines: act.lines.map((line) => without(line, 'productId')) };
+const otNumber = (seq: number) => `OT-${String(seq).padStart(6, '0')}`;
+/** Yo'ldagi akt: `OT-000001`, `OT-0001` yoki `1`; boshqasi — topilmaydi (404). */
+const actByRef = (ref: unknown) => {
+  const match = /^(?:OT-)?0*([1-9]\d{0,18})$/i.exec(typeof ref === 'string' ? ref.trim() : '');
+  return match ? returns().wholesalerActs.find((act) => act.seq === Number(match[1])) : undefined;
+};
+const scanCode = (value: string) => value.replace(/\s+/g, '').toUpperCase();
+/** `RCV-012` → `RCV-12`, `rr-7` → `RR-000007`; noto'g'ri — null. */
+function canonicalLine(id: unknown): string | null {
+  const match = /^(RCV|RET|RR)-0*([1-9]\d{0,18})$/i.exec(typeof id === 'string' ? id.trim() : '');
+  if (!match) return null;
+  const prefix = (match[1] ?? '').toUpperCase();
+  return prefix === 'RR' ? `RR-${(match[2] ?? '').padStart(6, '0')}` : `${prefix}-${match[2] ?? ''}`;
+}
+
+/** Hamma manba qatorlari: qabuldagi brak, saralashdagi brak (BA-…) va qaytarib olish so'rovlari. */
+const sourceLines = (): WholesalerLine[] => [...returns().inboundDefects, ...returns().acts.map(wholesalerLineFromAct), ...returns().lotReturns];
+
+/** Tayyor ro'yxat: bekor qilinmagan aktlardagi son ayirilgan qatorlar (qolgani 0 — chiqmaydi). */
+function readyLines(): WholesalerLine[] {
+  const used = new Map<string, number>();
+  returns().wholesalerActs.filter((act) => act.status !== 'CANCELLED').forEach((act) => act.lines.forEach((line) => used.set(line.id, (used.get(line.id) ?? 0) + line.quantity)));
+  return sourceLines().map((line) => ({ ...line, quantity: line.quantity - (used.get(line.id) ?? 0) })).filter((line) => line.quantity > 0);
+}
+
+/** Brak aktlari ro'yxati (`/warehouse/defect-acts`) uchun: qaysi OT-aktda va holati. */
+function syncDefectActs(act: WholesalerAct, state: DefectAct['handoverState']) {
+  const orders = new Set(act.lines.filter((line) => line.source === 'RETURN').map((line) => line.orderId));
+  returns().acts.forEach((item) => {
+    if (orders.has(item.orderId)) Object.assign(item, { wholesalerActId: state === 'NEXT' ? null : otNumber(act.seq), handoverState: state });
+  });
+}
+
+function wholesalerActView(act: WholesalerAct): Schemas['WholesalerReturnActDto'] {
+  const sum = (lot: boolean | null) => act.lines.filter((line) => lot === null || (line.source === 'LOT_RETURN') === lot).reduce((total, line) => total + line.quantity, 0);
+  const number = otNumber(act.seq);
+  return {
+    id: number, number, wholesalerId: act.wholesalerId, wholesalerName: act.wholesalerName, status: act.status, createdAt: act.createdAt, createdBy: act.createdBy,
+    createdById: act.createdById, handedAt: act.handedAt, handedBy: act.handedBy, handedById: act.handedById, representative: act.representative,
+    proxyNo: act.proxyNo, objection: act.objection, cancelledAt: act.cancelledAt, totalQuantity: sum(null), defectQuantity: sum(false), lotReturnQuantity: sum(true),
+    signedScan: act.signedScan, lines: act.lines.map((line) => without(line, 'productId')),
+  };
+}
+
+const SIGNED_MAX_BYTES = 10 * 1024 * 1024;
+/** Fayl turi tarkibidan (backend kabi): PDF, JPG, PNG; boshqasi — null. */
+function fileTypeOf(head: Uint8Array): string | null {
+  if (head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46) return 'application/pdf';
+  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'image/jpeg';
+  if (head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47) return 'image/png';
+  return null;
+}
+const fileError = (message: string, errorCode: string) => fail(400, errorCode, message, undefined, { details: [{ field: 'file', error: message }] });
+
+/** Backend ValidationPipe (`forbidNonWhitelisted`): `message` — massiv, `details` — maydonlar. */
+const validationError = (details: Array<{ field: string; error: string }>, message?: string) =>
+  fail(400, 'VALIDATION_ERROR', '', undefined, { message: message ?? details.map((item) => item.error), details });
+const jsonBody = async (request: Request): Promise<Record<string, unknown>> => {
+  const body: unknown = await request.json().catch(() => ({}));
+  return body && typeof body === 'object' && !Array.isArray(body) ? body as Record<string, unknown> : {};
+};
+const extraFields = (body: Record<string, unknown>, allowed: readonly string[]) =>
+  Object.keys(body).filter((key) => !allowed.includes(key)).map((key) => ({ field: key, error: `property ${key} should not exist` }));
+function lineIdsProblems(value: unknown): Array<{ field: string; error: string }> {
+  if (!Array.isArray(value)) return [{ field: 'lineIds', error: 'lineIds — ro‘yxat' }];
+  if (!value.length) return [{ field: 'lineIds', error: 'lineIds — kamida bitta qator' }];
+  if (value.length > 200) return [{ field: 'lineIds', error: 'lineIds — 200 tagacha' }];
+  if (value.some((id) => typeof id !== 'string')) return [{ field: 'lineIds', error: 'lineIds — har biri matn' }];
+  if (value.some((id: string) => id.length > 32)) return [{ field: 'lineIds', error: 'lineIds — har biri 32 belgigacha' }];
+  if (new Set(value).size !== value.length) return [{ field: 'lineIds', error: 'lineIds — qatorlar takrorlanmasin' }];
+  return [];
 }
 
 const pdf = (fileName: string, lines: string[]) => new Response(samplePdf(lines).buffer as ArrayBuffer, {
@@ -359,83 +457,176 @@ export const returnsHandlers = [
     return pdf(`qabul-akti-${receipt.id}.pdf`, [`Qaytgan posilkalarni qabul qilish akti ${receipt.id}`, `Elchi royxatida ${receipt.lines.length} · qabul qilindi ${scanned.length}`, ...receipt.lines.map((line) => `L-${line.orderId} · ${line.scannedAt ? 'qabul qilindi' : 'kelmadi'}`)]);
   }),
 
-  /** Taklif: optovikka topshirish — tayyor brak, imzo kutayotgan akt, keyingi aktga, topshirilganlar. */
+  /**
+   * BE-57 `GET /warehouse/wholesaler-returns`: tayyor qatorlar (qabuldagi brak RCV-, saralashdagi RET-, qaytarib olish
+   * RR-) optovik bo'yicha, imzo kutayotgan aktlar (eskisi birinchi), `upcoming` doim bo'sh, topshirilganlar (yangisi tepada).
+   */
   http.get(`${API}/warehouse/wholesaler-returns`, ({ request, cookies }) => {
     const { denied } = guard(request, cookies);
     if (denied) return denied;
-    const inAct = new Set(returns().wholesalerActs.flatMap((act) => act.lines.map((line) => line.id)));
-    const ready = [...returns().acts.filter((act) => !inAct.has(act.number) && act.handoverState !== 'HANDED').map(wholesalerLineFromAct), ...returns().inboundDefects.filter((line) => !inAct.has(line.id))];
+    const ready = readyLines();
     const sorting = [...orderStore().orders.values()].filter((order) => order.status === 'RETURNING' && returns().arrivals.has(digits(order.leadId))).length;
+    const acts = returns().wholesalerActs;
     return ok({
       ready: ready.length ? [{ wholesalerId: '7', wholesalerName: 'Namuna Savdo MChJ', lines: ready.map((line) => without(line, 'productId')) }] : [],
-      acts: returns().wholesalerActs.filter((act) => act.status === 'AWAITING_SIGNATURE').map(wholesalerActView),
-      upcoming: [{ productName: 'Simsiz quloqchinlar', quantity: 2, basis: 'P-0112', state: 'RECEIVING' }],
+      acts: acts.filter((act) => act.status === 'AWAITING_SIGNATURE').sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)).map(wholesalerActView),
+      upcoming: [],
       sortingReturns: sorting,
-      handed: returns().wholesalerActs.filter((act) => act.status === 'HANDED').sort((a, b) => Date.parse(b.handedAt ?? '') - Date.parse(a.handedAt ?? '')).map(wholesalerActView),
-    });
+      handed: acts.filter((act) => act.status === 'HANDED').sort((a, b) => Date.parse(b.handedAt ?? '') - Date.parse(a.handedAt ?? '')).map(wholesalerActView),
+      truncated: false,
+    } satisfies Schemas['WholesalerReturnBoardDto']);
   }),
 
+  /** BE-57: akt tuzish — qoldiq hali o'zgarmaydi; qator boshqa aktda yoki qolganidan ko'p — 409. */
   http.post(`${API}/warehouse/wholesaler-returns/acts`, async ({ request, cookies }) => {
-    const { denied, user } = guard(request, cookies, GRADERS);
+    const { denied, user } = guard(request, cookies);
     if (denied) return denied;
-    const body = (await request.json().catch(() => ({}))) as { wholesalerId?: string; lineIds?: string[] };
-    const inAct = new Set(returns().wholesalerActs.flatMap((act) => act.lines.map((line) => line.id)));
-    const picked = Array.isArray(body.lineIds) ? new Set(body.lineIds) : null;
-    const lines = [...returns().acts.filter((act) => !inAct.has(act.number) && act.handoverState !== 'HANDED').map(wholesalerLineFromAct), ...returns().inboundDefects.filter((line) => !inAct.has(line.id))]
-      .filter((line) => !picked || picked.has(line.id));
-    if (body.wholesalerId !== '7' || !lines.length) return fail(409, 'CONFLICT', 'Bu optovik uchun aktga kiradigan brak yo‘q');
+    const body = await jsonBody(request);
+    const problems = [
+      ...extraFields(body, ['wholesalerId', 'lineIds', 'quantities']),
+      ...(typeof body.wholesalerId === 'string' && /^[1-9]\d{0,18}$/.test(body.wholesalerId) ? [] : [{ field: 'wholesalerId', error: 'wholesalerId musbat son bo‘lishi kerak' }]),
+      ...lineIdsProblems(body.lineIds),
+    ];
+    if (problems.length) return validationError(problems);
+    const raw = body.lineIds as string[];
+    const bad = raw.find((id) => !canonicalLine(id));
+    if (bad) return validationError([{ field: 'lineIds', error: `Qator ID si noto‘g‘ri: ${bad}` }], `Qator ID si noto‘g‘ri: ${bad}`);
+    const lineIds = raw.map((id) => canonicalLine(id) ?? id);
+    const quantities = new Map((Array.isArray(body.quantities) ? body.quantities as Array<{ lineId?: unknown; quantity?: unknown }> : []).map((item) => [String(item.lineId), Number(item.quantity)]));
+    const all = sourceLines();
+    const ready = readyLines();
+    const picked: WholesalerLine[] = [];
+    for (const id of lineIds) {
+      const line = all.find((item) => item.id === id);
+      if (!line) return fail(404, 'NOT_FOUND', `Qator topilmadi: ${id}`);
+      if (body.wholesalerId !== '7') return fail(409, 'CONFLICT', `Qator boshqa optovikka tegishli: ${id}`);
+      const free = ready.find((item) => item.id === id);
+      if (!free) {
+        const holder = returns().wholesalerActs.find((act) => act.status !== 'CANCELLED' && act.lines.some((item) => item.id === id));
+        return fail(409, 'CONFLICT', `Qator allaqachon ${holder ? otNumber(holder.seq) : ''} aktida: ${id}`);
+      }
+      const quantity = quantities.get(id) ?? free.quantity;
+      if (quantity > free.quantity) return fail(409, 'CONFLICT', `Mavjud brakdan ko‘p: ${id} — ${free.quantity} dona bor, ${quantity} so‘raldi`);
+      picked.push({ ...free, quantity });
+    }
     const act: WholesalerAct = {
-      id: nextNumber('OT', returns().wholesalerActs.map((item) => item.id), 0), wholesalerId: '7', wholesalerName: 'Namuna Savdo MChJ', status: 'AWAITING_SIGNATURE',
-      createdAt: new Date().toISOString(), createdBy: shortName(user.name), handedAt: null, handedBy: null, representative: null, proxyNo: null, objection: null, lines,
+      seq: Math.max(0, ...returns().wholesalerActs.map((item) => item.seq)) + 1, wholesalerId: '7', wholesalerName: 'Namuna Savdo MChJ', status: 'AWAITING_SIGNATURE',
+      createdAt: new Date().toISOString(), createdBy: shortName(user.name), createdById: user.id, handedAt: null, handedBy: null, handedById: null,
+      representative: null, proxyNo: null, objection: null, cancelledAt: null, signedScan: null, lines: picked,
     };
     returns().wholesalerActs.push(act);
-    returns().acts.forEach((item) => {
-      if (lines.some((line) => line.id === item.number)) Object.assign(item, { wholesalerActId: act.id, handoverState: 'AWAITING_SIGNATURE' });
-    });
+    syncDefectActs(act, 'AWAITING_SIGNATURE');
     return ok(wholesalerActView(act), 201);
   }),
 
+  /**
+   * BE-57: vakilga topshirish (faqat omborchi va superadmin). Skanlar aktdagi kod va son bilan aynan mos bo'lsin
+   * (aktda yo'q kod — 409 `WRONG_ITEM`, son farqi — 409); qayta yuborilsa — o'sha akt. Har qatorga `RETURN_TO_SUPPLIER`
+   * harakati: brak qatori qoldiqni o'zgartirmaydi (brak kamayadi), qaytarib olish qatori qoldiqni kamaytiradi.
+   */
   http.post(`${API}/warehouse/wholesaler-returns/acts/:id/handover`, async ({ request, cookies, params }) => {
     const { denied, user } = guard(request, cookies, GRADERS);
     if (denied) return denied;
-    const act = returns().wholesalerActs.find((item) => item.id === params.id);
+    const body = await jsonBody(request);
+    const representative = typeof body.representative === 'string' ? body.representative.trim() : '';
+    const scans = Array.isArray(body.scans) ? body.scans as Array<{ barcode?: unknown; quantity?: unknown }> : null;
+    const problems = [
+      ...extraFields(body, ['representative', 'proxyNo', 'objection', 'scans']),
+      ...(representative && representative.length <= 120 ? [] : [{ field: 'representative', error: 'representative — vakil F.I.Sh. ni yozing' }]),
+      ...(body.proxyNo == null || (typeof body.proxyNo === 'string' && body.proxyNo.length <= 60) ? [] : [{ field: 'proxyNo', error: 'proxyNo — 60 belgigacha' }]),
+      ...(body.objection == null || (typeof body.objection === 'string' && body.objection.length <= 1000) ? [] : [{ field: 'objection', error: 'objection — 1000 belgigacha' }]),
+      ...(scans && scans.length >= 1 && scans.length <= 1000 ? [] : [{ field: 'scans', error: 'scans — kamida bitta skan' }]),
+      ...(scans ?? []).some((scan) => typeof scan.barcode !== 'string' || !scan.barcode.trim() || !Number.isInteger(scan.quantity) || Number(scan.quantity) < 1 || Number(scan.quantity) > 100_000)
+        ? [{ field: 'scans', error: 'scans — shtrix-kod va son (1–100000)' }] : [],
+    ];
+    if (problems.length) return validationError(problems);
+    const act = actByRef(params.id);
     if (!act) return fail(404, 'NOT_FOUND', 'Akt topilmadi');
+    if (act.status === 'CANCELLED') return fail(409, 'CONFLICT', 'Akt bekor qilingan');
     if (act.status === 'HANDED') return ok(wholesalerActView(act));
-    const body = (await request.json().catch(() => ({}))) as { representative?: string; proxyNo?: string; objection?: string | null; scans?: Array<{ barcode?: string; quantity?: number }> };
-    if (!body.representative?.trim()) return fail(400, 'VALIDATION_ERROR', 'Vakil F.I.Sh. majburiy', undefined, { details: [{ field: 'representative', error: 'Vakil F.I.Sh. majburiy' }] });
-    const scanned = new Map((body.scans ?? []).map((scan) => [String(scan.barcode ?? ''), Number(scan.quantity ?? 0)]));
+    const scanned = new Map<string, number>();
+    (scans ?? []).forEach((scan) => {
+      const code = scanCode(String(scan.barcode));
+      scanned.set(code, (scanned.get(code) ?? 0) + Number(scan.quantity));
+    });
     const expected = new Map<string, number>();
-    act.lines.forEach((line) => expected.set(line.barcode ?? line.id, (expected.get(line.barcode ?? line.id) ?? 0) + line.quantity));
-    const mismatch = [...expected.entries()].some(([code, quantity]) => scanned.get(code) !== quantity) || [...scanned.keys()].some((code) => !expected.has(code));
-    if (mismatch) return fail(409, 'CONFLICT', 'Skanerlangan tovar aktdagi bilan mos emas');
+    act.lines.forEach((line) => expected.set(scanCode(line.barcode), (expected.get(scanCode(line.barcode)) ?? 0) + line.quantity));
+    const unknown = [...scanned.keys()].filter((code) => !expected.has(code));
+    if (unknown.length) {
+      const message = `Aktda yo‘q tovar skanerlandi: ${unknown.slice(0, 5).join(', ')}${unknown.length > 5 ? ` va yana ${unknown.length - 5} ta` : ''}`;
+      return fail(409, 'WRONG_ITEM', message, undefined, { details: unknown.slice(0, 20).map((code) => ({ field: 'scans', error: `Aktda yo‘q tovar skanerlandi: ${code}` })) });
+    }
+    const errors = [...expected].filter(([code, quantity]) => (scanned.get(code) ?? 0) !== quantity)
+      .map(([code, quantity]) => `Skanerlangan son aktdagi bilan mos emas: ${code} — aktda ${quantity}, skanerlandi ${scanned.get(code) ?? 0}`);
+    if (errors.length) {
+      return fail(409, 'CONFLICT', errors.length > 1 ? `${errors[0]} (yana ${errors.length - 1} ta kod)` : errors[0] ?? '', undefined, { details: errors.slice(0, 20).map((error) => ({ field: 'scans', error })) });
+    }
     act.lines.forEach((line) => {
       const sku = skuOf(line.productId);
-      if (sku) sku.defect = Math.max(0, sku.defect - line.quantity);
+      if (!sku) return;
+      if (line.source === 'LOT_RETURN') sku.onHand = Math.max(0, sku.onHand - line.quantity);
+      else sku.defect = Math.max(0, sku.defect - line.quantity);
+      recordMovement({
+        variantId: sku.variantId, type: 'RETURN_TO_SUPPLIER', quantity: -line.quantity, onHandAfter: sku.onHand, reservedAfter: sku.reserved,
+        referenceType: 'WHOLESALER_RETURN_LINE', referenceId: line.id, reason: null, actorId: user.id, actorName: shortName(user.name),
+      });
     });
-    returns().acts.forEach((item) => {
-      if (item.wholesalerActId === act.id) item.handoverState = 'HANDED';
+    Object.assign(act, {
+      status: 'HANDED', handedAt: new Date().toISOString(), handedBy: shortName(user.name), handedById: user.id, representative,
+      proxyNo: typeof body.proxyNo === 'string' ? body.proxyNo.trim() || null : null, objection: typeof body.objection === 'string' ? body.objection.trim() || null : null,
     });
-    Object.assign(act, { status: 'HANDED', handedAt: new Date().toISOString(), handedBy: shortName(user.name), representative: body.representative.trim(), proxyNo: body.proxyNo?.trim() || null, objection: body.objection?.trim() || null });
+    syncDefectActs(act, 'HANDED');
     return ok(wholesalerActView(act));
   }),
 
-  /** Taklif: ikki imzoli aktning skan nusxasi. */
+  /** BE-57: imzo kutayotgan aktni bekor qilish — qatorlar yana tayyor ro'yxatga; bekor qilingan — o'sha akt, topshirilgan — 409. */
+  http.post(`${API}/warehouse/wholesaler-returns/acts/:id/cancel`, async ({ request, cookies, params }) => {
+    const { denied } = guard(request, cookies);
+    if (denied) return denied;
+    const body = await jsonBody(request);
+    const problems = [
+      ...extraFields(body, ['reason']),
+      ...(body.reason == null || (typeof body.reason === 'string' && body.reason.length <= 500) ? [] : [{ field: 'reason', error: 'reason — 500 belgigacha' }]),
+    ];
+    if (problems.length) return validationError(problems);
+    const act = actByRef(params.id);
+    if (!act) return fail(404, 'NOT_FOUND', 'Akt topilmadi');
+    if (act.status === 'HANDED') return fail(409, 'CONFLICT', 'Topshirilgan aktni bekor qilib bo‘lmaydi');
+    if (act.status === 'AWAITING_SIGNATURE') {
+      Object.assign(act, { status: 'CANCELLED', cancelledAt: new Date().toISOString() });
+      syncDefectActs(act, 'NEXT');
+    }
+    return ok(wholesalerActView(act));
+  }),
+
+  /** BE-57: ikki imzoli aktning skani — bitta `file` (PDF/JPG/PNG tarkibidan, 10 MB gacha); topshirilmagan yoki bor — 409. */
   http.post(`${API}/warehouse/wholesaler-returns/acts/:id/signed`, async ({ request, cookies, params }) => {
     const { denied } = guard(request, cookies, GRADERS);
     if (denied) return denied;
-    const act = returns().wholesalerActs.find((item) => item.id === params.id);
-    if (!act) return fail(404, 'NOT_FOUND', 'Akt topilmadi');
-    if (act.status !== 'HANDED') return fail(409, 'CONFLICT', 'Akt hali topshirilmagan');
     const form = await request.formData().catch(() => null);
-    if (!(form?.get('file') instanceof File)) return fail(400, 'VALIDATION_ERROR', 'Fayl tanlanmagan');
-    return ok({ id: act.id, signedScan: true });
+    const entries = form ? [...form.entries()] : [];
+    if (entries.length > 1 || entries.some(([key, value]) => key !== 'file' || !(value instanceof File))) return fileError('Bitta fayl yuboring — `file` maydonida', 'VALIDATION_ERROR');
+    const act = actByRef(params.id);
+    if (!act || act.status === 'CANCELLED') return fail(404, 'NOT_FOUND', 'Akt topilmadi');
+    if (act.status !== 'HANDED') return fail(409, 'CONFLICT', 'Akt hali topshirilmagan');
+    if (act.signedScan) return fail(409, 'CONFLICT', 'Imzolangan akt allaqachon yuklangan');
+    const file = form?.get('file');
+    if (!(file instanceof File)) return fileError('Imzolangan akt faylini tanlang (JPG, PNG yoki PDF)', 'FILE_REQUIRED');
+    if (!file.size) return fileError('Fayl bo‘sh', 'FILE_REQUIRED');
+    if (file.size > SIGNED_MAX_BYTES) return fileError('Fayl 10 MB gacha bo‘lsin', 'FILE_TOO_LARGE');
+    const contentType = fileTypeOf(new Uint8Array(await file.slice(0, 8).arrayBuffer()));
+    if (!contentType) return fileError('Fayl JPG, PNG yoki PDF bo‘lsin', 'FILE_TYPE_INVALID');
+    act.signedScan = { fileName: file.name, contentType, size: file.size, uploadedAt: new Date().toISOString() };
+    return ok({ id: otNumber(act.seq), signedScan: act.signedScan } satisfies Schemas['WholesalerReturnSignedResultDto'], 201);
   }),
 
+  /** BE-57: akt PDF (imzo kutayotgan va topshirilgan); bekor qilingan yoki yo'q — 404. */
   http.get(`${API}/warehouse/wholesaler-returns/acts/:id/pdf`, ({ request, cookies, params }) => {
     const { denied } = guard(request, cookies);
     if (denied) return denied;
-    const act = returns().wholesalerActs.find((item) => item.id === params.id);
-    if (!act) return fail(404, 'NOT_FOUND', 'Akt topilmadi');
-    return pdf(`optovikka-topshirish-${act.id}.pdf`, [`Tovarni optovikka topshirish akti ${act.id}`, act.wholesalerName, ...act.lines.map((line) => `${line.productName} · ${line.quantity} dona · ${line.basis}`)]);
+    const act = actByRef(params.id);
+    if (!act || act.status === 'CANCELLED') return fail(404, 'NOT_FOUND', 'Akt topilmadi');
+    const number = otNumber(act.seq);
+    return pdf(`optovikka-topshirish-akti_${number}.pdf`, [`Tovarni optovikka topshirish akti ${number}`, act.wholesalerName, ...act.lines.map((line) => `${line.productName} · ${line.quantity} dona · ${line.basis}`)]);
   }),
 ];
