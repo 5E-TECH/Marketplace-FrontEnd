@@ -165,10 +165,13 @@ describe('fraudRules', () => {
 
   it('tarix: tizim kiritgan boshlang‘ich qatorlar (kim yo‘q) — migratsiya izohi ko‘rsatilmaydi', () => {
     const system = { changedBy: null, changedByName: null, comment: 'Boshlang‘ich qiymat — ichki izoh' };
-    const data = snapshot(Object.fromEntries(FRAUD_KEYS.map((key) => [key, { current: value(fraudRuleOf(key)?.codeDefault ?? 1, system) }])));
+    // Real DB: qurilma spami kalitlari boshqa migratsiyada (BE-53) — izohi boshqa, lekin yozuv bitta (izoh ko'rinmaydi).
+    const device = { ...system, comment: 'Boshlang‘ich qiymat — boshqa migratsiya izohi' };
+    const data = snapshot(Object.fromEntries(FRAUD_KEYS.map((key) => [key, { current: value(fraudRuleOf(key)?.codeDefault ?? 1, key.startsWith('spam_device') ? device : system) }])));
     const entries = historyEntries(data, Date.parse('2027-01-14T09:37:00.000Z'));
     expect(entries).toHaveLength(1);
-    expect(entries[0]).toMatchObject({ initial: true, changedByName: null, comment: null });
+    expect(entries[0]).toMatchObject({ initial: true, system: true, changedByName: null, comment: null });
+    expect(entries[0].changes).toHaveLength(21);
     expect(lastChange(data)?.comment).toBeNull();
   });
 

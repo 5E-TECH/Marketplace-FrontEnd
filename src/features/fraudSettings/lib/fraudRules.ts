@@ -285,10 +285,11 @@ export function historyEntries(snapshot: FraudSettingsSnapshot | undefined, now 
     let before: number | null = null;
     for (const value of timeline) {
       const created = createdOf(value);
-      const id = [value.changedBy ?? '', minuteOf(created), minuteOf(value.effectiveFrom), value.comment ?? ''].join('|');
       // Tizim yozgan qator (`changedBy` yo'q — migratsiya): izohi ichki belgili, foydalanuvchiga ko'rsatilmaydi —
-      // yozuv nomi «Boshlang‘ich qiymatlar» o'zi yetadi.
+      // yozuv nomi «Boshlang‘ich qiymatlar» o'zi yetadi. Shuning uchun bir paytdagi tizim qatorlari izohi farq qilsa
+      // ham (BE-65 va BE-53 migratsiyalari) bitta yozuv.
       const comment = value.changedBy ? value.comment ?? null : null;
+      const id = [value.changedBy ?? '', minuteOf(created), minuteOf(value.effectiveFrom), comment ?? ''].join('|');
       const entry = entries.get(id) ?? {
         id,
         changedByName: value.changedByName ?? null,

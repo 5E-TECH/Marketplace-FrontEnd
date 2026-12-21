@@ -75,6 +75,13 @@ const SAMPLE_KEYS = new Set(['quality_min_valid_percent', 'quality_min_confirm_p
 
 const iso = (date: string, time: string) => new Date(`${date}T${time}:00+05:00`).toISOString();
 
+/** Backend migratsiya qatorlari izohi (lokal DB `lead.fraud_setting` dagi matn aynan). */
+const MIGRATION_COMMENT: Record<string, string> = {
+  default: 'Boshlang‘ich qiymat — TZ 7-bo‘lim va [taklif] (BE-65 migratsiyasi)',
+  spam_device_max_leads: 'Boshlang‘ich qiymat — IP qoidasi bilan bir xil [taklif] (BE-53 migratsiyasi)',
+  spam_device_window_minutes: 'Boshlang‘ich qiymat — IP qoidasi bilan bir xil [taklif] (BE-53 migratsiyasi)',
+};
+
 interface MockSetting {
   def: SettingDef;
   current: FraudSettingValue | null;
@@ -91,8 +98,9 @@ function seedStore(withScheduled: boolean): MockSetting[] {
       effectiveFrom: since,
       changedBy: sample ? 'user:U-0008' : null,
       changedByName: sample ? 'Akmal Sobirov' : null,
-      // Migratsiya qatori — backend matni aynan (ichki belgili; ekran uni ko'rsatmaydi).
-      comment: sample ? 'boshlang‘ich qiymatlar kiritildi' : 'Boshlang‘ich qiymat — TZ 7-bo‘lim va [taklif] (BE-65 migratsiyasi)',
+      // Migratsiya qatori — backend matni aynan (ichki belgili; ekran uni ko'rsatmaydi). Qurilma spami kalitlari
+      // alohida migratsiyada (BE-53) — izohi boshqa.
+      comment: sample ? 'boshlang‘ich qiymatlar kiritildi' : MIGRATION_COMMENT[item.key] ?? MIGRATION_COMMENT.default,
       createdAt: since,
     };
     const scheduled: FraudSettingValue[] = withScheduled && item.key === 'quality_min_leads'

@@ -68,8 +68,9 @@ beriladigan `reason` va xabar matnida raqamni niqoblasin (`maskPhone`).
 - Ekranda backenddagi 21 kalitning hammasi (`GET /admin/settings/fraud` dagi `value`, `min`, `max`); dizayndagi «chegara
   TZ’da yo‘q» qatorlari (bir qurilma, bir manzil, rad foizi) endi server qiymati bilan — son va davr alohida qatorda.
 - Boshlang'ich qatorlar izohi (`lead.fraud_setting`, migratsiya): «Boshlang‘ich qiymat — TZ 7-bo‘lim va [taklif]
-  (BE-65 migratsiyasi)» ichki belgili — ekran migratsiya qatorini «Tizim · boshlang‘ich qiymatlar» deb ko'rsatadi, izohini
-  ko'rsatmaydi. Taklif: migratsiya izohi foydalanuvchiga mos matn bo'lsin («Boshlang‘ich qiymat»).
+  (BE-65 migratsiyasi)» (19 kalit) va «Boshlang‘ich qiymat — IP qoidasi bilan bir xil [taklif] (BE-53 migratsiyasi)»
+  (`spam_device_*`, 2 kalit) ichki belgili — ekran migratsiya qatorlarini bitta «Tizim · boshlang‘ich qiymatlar» yozuvi
+  deb ko'rsatadi, izohini ko'rsatmaydi. Taklif: migratsiya izohi foydalanuvchiga mos matn bo'lsin («Boshlang‘ich qiymat»).
 - Dizaynda izoh «ixtiyoriy», backendda majburiy — ekran backendga moslandi («majburiy · audit jurnaliga yoziladi»).
 
 ## 7. Savollar

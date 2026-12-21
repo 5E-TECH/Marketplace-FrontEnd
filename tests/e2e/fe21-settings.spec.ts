@@ -133,8 +133,12 @@ test('superadmin: ko‘rish → tahrir → xato → darhol saqlash, tarix', asyn
   const system = history.getByRole('listitem').nth(2);
   await expect(system).toContainText('Tizim');
   await expect(system).toContainText('Boshlang‘ich qiymatlar:');
+  // BE-65 va BE-53 migratsiya qatorlari (izohi har xil) — bitta «Tizim» yozuvi.
+  await expect(system).toContainText('Tekshiriladigan lidlar');
+  await expect(system).toContainText('Bir qurilmadan arizalar');
   await expect(system).not.toContainText('taklif');
   await expect(system).not.toContainText('BE-65');
+  await expect(system).not.toContainText('BE-53');
   await expect(page.getByText('Har o‘zgarish audit jurnalida: kim, qachon, nima edi, nima bo‘ldi. O‘chirib bo‘lmaydi.')).toBeVisible();
 });
 
