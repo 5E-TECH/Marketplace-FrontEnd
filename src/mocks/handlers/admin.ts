@@ -757,7 +757,10 @@ export const adminHandlers = [
     const url = new URL(request.url);
     const user = currentMockUser(request, cookies);
     if (params.kind === 'stock' && !url.searchParams.get('productId') && user && ['ADMIN', 'SUPERADMIN', 'WAREHOUSE'].includes(user.role)) {
-      return ok({ ...pageOf(warehouseStockRows(url.searchParams.get('shopId')), url, 100), warnings: [], searchTruncated: false });
+      // BE-16 `StockQueryDto.variantId` — bitta SKU (backend kabi; FE-39 e2e TC5 shu bilan solishtiradi).
+      const variantId = url.searchParams.get('variantId');
+      const rows = warehouseStockRows(url.searchParams.get('shopId')).filter((row) => !variantId || row.variantId === variantId);
+      return ok({ ...pageOf(rows, url, 100), warnings: [], searchTruncated: false });
     }
     const { denied } = guard(request, cookies);
     if (denied) return denied;

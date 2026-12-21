@@ -1,13 +1,19 @@
 import { addDays, tashkentClock, tashkentDate, tashkentDay } from '../../../shared/lib/tashkentTime';
 import type { BadgeTone } from '../../../shared/ui/Badge/Badge';
-import type { CabinetProduct, ProductReturn, ProductSales } from '../model/cabinetTypes';
-import type {
-  OrderHistoryStep,
-  OrderMoneyState,
-  OrderTab,
-  WholesalerOrderDetail,
-  WholesalerOrderRow,
-  WholesalerOrderStatus,
+import type { CabinetProduct, ProductSales } from '../model/cabinetTypes';
+import {
+  ORDER_TAB_STATUSES,
+  type OrderCounts,
+  type OrderHistoryStep,
+  type OrderMoneyState,
+  type OrderTab,
+  type ReturnKind,
+  type WholesalerOrderDetail,
+  type WholesalerOrderRow,
+  type WholesalerOrderStatus,
+  type WholesalerReturnAct,
+  type WholesalerReturnRow,
+  type WholesalerReturnSorting,
 } from '../model/orderTypes';
 import type { StockDefect } from '../model/stockTypes';
 
@@ -15,21 +21,6 @@ import type { StockDefect } from '../model/stockTypes';
  * Optovik «Buyurtmalar» (optovik-buyurtmalar) va «Qaytgan tovar va brak» (optovik-qaytganlar) ko'rinish qoidalari —
  * sof funksiyalar (unit testlar bilan). Sonlarni server beradi; bu yerda faqat jamlash va matn tanlanadi.
  */
-
-// ── Holat tablari ──────────────────────────────────────────────────────────
-
-/** Tab → holatlar (backend `ORDER_GROUPS` bilan bir xil: ombor, Elchi, yetkazilgan, qaytish, bekor). */
-export const TAB_STATUSES: Record<Exclude<OrderTab, 'ALL'>, readonly WholesalerOrderStatus[]> = {
-  WAREHOUSE: ['CONFIRMED', 'PICKING', 'PACKED'],
-  TRANSIT: ['HANDED_TO_ELCHI', 'IN_TRANSIT'],
-  DELIVERED: ['DELIVERED', 'REMITTED', 'SETTLED'],
-  RETURN: ['RETURN_REQUESTED', 'REFUSED', 'RETURNING', 'RETURNED_GRADED'],
-  CANCELLED: ['CANCELLED'],
-};
-
-export function tabOf(status: WholesalerOrderStatus): Exclude<OrderTab, 'ALL'> {
-  return (Object.keys(TAB_STATUSES) as Exclude<OrderTab, 'ALL'>[]).find((tab) => TAB_STATUSES[tab].includes(status)) ?? 'WAREHOUSE';
-}
 
 // ── Davr ───────────────────────────────────────────────────────────────────
 
@@ -145,25 +136,29 @@ export function reportLine(summary: SalesSummary) {
 
 // ── Jadval kataklari ───────────────────────────────────────────────────────
 
-/** «Sizga» ustuni: asosiy matn (summa yoki «—»), izoh kaliti va rang. */
-export function moneyCell(money: WholesalerOrderRow['money']): { amount: number | null; note: OrderMoneyState; tone: BadgeTone | 'muted' } {
-  switch (money.state) {
-    case 'PENDING':
-    case 'NONE':
-      return { amount: null, note: money.state, tone: 'muted' };
-    case 'HELD':
-      return { amount: money.amount, note: 'HELD', tone: 'warning' };
-    case 'PAID':
-      return { amount: money.amount, note: 'PAID', tone: 'success' };
-    case 'REVERSED':
-      return { amount: money.amount, note: 'REVERSED', tone: 'danger' };
+/**
+ * «Sizga» ustuni (BE-61 `amount` — bazaviy narx × dona, ma'nosi yorliqqa bog'liq): omborda va yo'lda — «yetkazilgach
+ * yoziladi», yetkazilgan — yozilgan summa (qaytarish so'ralgani — qaror kutilmoqda), mijoz olmadi va bekor —
+ * «yozilmaydi», mijoz qaytardi — teskari yozilgan summa. Yozuv holati (ushlab turilgan, to'lanadigan, to'langan)
+ * qatorda kelmaydi — oynadagi pul yozuvlarida.
+ */
+export type MoneyNote = 'PENDING' | 'NONE' | 'CREDITED' | 'REQUESTED' | 'REVERSED';
+
+export function moneyCell(row: Pick<WholesalerOrderRow, 'status' | 'orderStatus' | 'amount'>): { amount: number | null; note: MoneyNote; tone: BadgeTone | 'muted' } {
+  switch (row.status) {
+    case 'WAREHOUSE':
+    case 'TRANSIT':
+      return { amount: null, note: 'PENDING', tone: 'muted' };
+    case 'DELIVERED':
+      return row.orderStatus === 'RETURN_REQUESTED'
+        ? { amount: row.amount, note: 'REQUESTED', tone: 'warning' }
+        : { amount: row.amount, note: 'CREDITED', tone: 'neutral' };
+    case 'RETURNED':
+      return { amount: row.amount === null ? null : -Math.abs(row.amount), note: 'REVERSED', tone: 'danger' };
     default:
-      return { amount: money.amount, note: 'PAYABLE', tone: 'neutral' };
+      return { amount: null, note: 'NONE', tone: 'muted' };
   }
 }
-
-/** Davom etayotgan holatlar — vaqt «14:36 dan» ko'rinishida. */
-const ONGOING: readonly WholesalerOrderStatus[] = ['PICKING', 'IN_TRANSIT'];
 
 /** «14:36» (bugun) yoki «13.01, 18:40». */
 export function clockOrDay(value: string, now = Date.now()): string {
@@ -172,37 +167,67 @@ export function clockOrDay(value: string, now = Date.now()): string {
   return tashkentDate(at) === tashkentDate(now) ? tashkentClock(at) : `${tashkentDay(at).slice(0, 5)}, ${tashkentClock(at)}`;
 }
 
-export type StatusLineKey = 'plain' | 'since' | 'refusedToday' | 'refusedAtElchi' | 'sorting' | 'gradedSellable' | 'gradedDefective' | 'requested';
+export type StatusHint = 'refused' | 'sorting' | 'graded' | 'requested' | 'customerReturn';
 
 /**
- * «Holat · o'zgardi» ostidagi satr (optovik-buyurtmalar, holatlar 1.5): yig'ilmoqda — «14:36 dan», mijoz olmadi —
- * «11:04 · mijoz olmadi» yoki «Elchi’da · 13.01 dan», omborda saralanmoqda, saralash natijasi, qaytarish so'rovi.
+ * Holat nishoni ostidagi izoh (holatlar 1.5): mijoz olmadi — «Elchi’da», omborda saralanmoqda, saralandi, qaytarish
+ * so'rovi ko'rib chiqilmoqda. Holat o'zgargan vaqt qatorda kelmaydi — izohda vaqt yo'q; boshqa holatlarda izoh yo'q.
  */
-export function statusLine(row: Pick<WholesalerOrderRow, 'status' | 'statusAt' | 'grade' | 'money'>, now = Date.now()): { key: StatusLineKey; time: string; day: string } {
-  const at = Date.parse(row.statusAt);
-  const time = clockOrDay(row.statusAt, now);
-  const today = !Number.isNaN(at) && tashkentDate(at) === tashkentDate(now);
-  const day = Number.isNaN(at) ? '—' : tashkentDay(at).slice(0, 5);
-  if (ONGOING.includes(row.status)) return { key: 'since', time, day };
-  if (row.status === 'REFUSED') return { key: today ? 'refusedToday' : 'refusedAtElchi', time, day };
-  if (row.status === 'RETURNING') return { key: 'sorting', time, day };
-  if (row.status === 'RETURNED_GRADED') return { key: row.grade && row.grade.defective > 0 && row.grade.sellable === 0 ? 'gradedDefective' : 'gradedSellable', time, day };
-  if (row.status === 'RETURN_REQUESTED' && row.money.state !== 'REVERSED') return { key: 'requested', time, day };
-  return { key: 'plain', time, day };
+export function statusHint(row: Pick<WholesalerOrderRow, 'status' | 'orderStatus'>): StatusHint | null {
+  switch (row.orderStatus) {
+    case 'REFUSED':
+      return 'refused';
+    case 'RETURNING':
+      return row.status === 'RETURNED' ? 'customerReturn' : 'sorting';
+    case 'RETURNED_GRADED':
+      return 'graded';
+    case 'RETURN_REQUESTED':
+      return 'requested';
+    default:
+      return null;
+  }
+}
+
+/** Yorliq tarkibi (izoh): aniq holatlar soni — faqat qatorlar to'liq bo'lsa (bitta sahifada). */
+export function statusBreakdown(rows: readonly Pick<WholesalerOrderRow, 'orderStatus'>[]): [WholesalerOrderStatus, number][] {
+  const counts = new Map<WholesalerOrderStatus, number>();
+  rows.forEach((row) => counts.set(row.orderStatus, (counts.get(row.orderStatus) ?? 0) + 1));
+  return [...counts.entries()];
+}
+
+// ── Qidiruv va viloyat (backendda yo'q — sahifada, to'liq ro'yxat ustida) ────
+
+/** «L-1276», «1276», «0912» — raqam bo'yicha (bosh nollarsiz); raqamsiz qidiruv — matn bo'yicha. */
+export function matchesOrderNumber(number: string, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+  const digits = needle.replace(/\D/g, '').replace(/^0+/, '');
+  if (digits) return number.replace(/\D/g, '').replace(/^0+/, '').includes(digits);
+  return number.toLowerCase().includes(needle);
+}
+
+/** Viloyat nomi — apostrof turlari va katta-kichik harfdan qat'i nazar. */
+export const sameRegion = (a: string | null, b: string | null) =>
+  Boolean(a && b) && String(a).toLowerCase().replace(/[‘’ʻʼ'`]/g, "'").trim() === String(b).toLowerCase().replace(/[‘’ʻʼ'`]/g, "'").trim();
+
+export interface LocalFilter {
+  search: string;
+  /** Tanlangan viloyat nomi (`/regions/tree`); bo'sh — hammasi. */
+  regionName: string | null;
 }
 
 /**
- * Holat nishoni (holatlar 1.5): bugun rad etilgani — «Rad etildi», oldingi kunlarda rad etilib hali Elchi'da turgani —
- * «Qaytmoqda» («Elchi’da · 13.01 dan»). Server holati o'zgarmaydi (REFUSED), faqat optovikka ko'rinishi.
+ * Backend qidiruv va viloyat filtrini bermaydi: davr va mahsulot bo'yicha hamma qatorlar bitta sahifaga sig'sa (`total`
+ * ≤ yuklangan), filtr va yorliqlar soni shu qatorlardan. Sig'masa — `null` (sahifa izoh beradi, soxta son yo'q).
  */
-export function badgeStatus(row: Pick<WholesalerOrderRow, 'status' | 'statusAt'>, now = Date.now()): WholesalerOrderStatus {
-  if (row.status !== 'REFUSED') return row.status;
-  const at = Date.parse(row.statusAt);
-  return !Number.isNaN(at) && tashkentDate(at) !== tashkentDate(now) ? 'RETURNING' : row.status;
+export function localOrders(page: { items: readonly WholesalerOrderRow[]; total: number }, filter: LocalFilter): { rows: WholesalerOrderRow[]; counts: OrderCounts } | null {
+  if (page.total > page.items.length) return null;
+  const rows = page.items.filter((row) => matchesOrderNumber(row.orderNumber, filter.search) && (!filter.regionName || sameRegion(row.regionName, filter.regionName)));
+  const counts = Object.fromEntries([['ALL', rows.length], ...ORDER_TAB_STATUSES.map((tab) => [tab, rows.filter((row) => row.status === tab).length])]) as OrderCounts;
+  return { rows, counts };
 }
 
-/** Qatordagi mahsulot matni: bitta tovar — nomi, bir nechta — «Simsiz quloqchinlar + 1». */
-export const lineQuantity = (row: Pick<WholesalerOrderRow, 'lines'>) => row.lines.reduce((sum, line) => sum + line.quantity, 0);
+export const inTab = (row: Pick<WholesalerOrderRow, 'status'>, tab: OrderTab) => tab === 'ALL' || row.status === tab;
 
 // ── Holat tarixi (oyna) ────────────────────────────────────────────────────
 
@@ -223,98 +248,137 @@ export interface HistoryStepView {
  * Holat zanjiri: oddiy yo'l (yetkazilgach — «Pul o'tkazildi», «Yopildi»); qaytish va bekor qilishda — erishilgan
  * qadamlar + qaytish holatlari + keyingi qadam izohi. Vaqtlar tarixdan (`history`), yo'q bo'lsa — joriy holat vaqti.
  */
-export function historySteps(order: Pick<WholesalerOrderDetail, 'status' | 'statusAt' | 'history' | 'confirmedAt'>): HistoryStepView[] {
+export function historySteps(order: Pick<WholesalerOrderDetail, 'orderStatus' | 'statusAt' | 'history' | 'createdAt'>): HistoryStepView[] {
+  const status = order.orderStatus;
   const seen = new Map<WholesalerOrderStatus, string>();
   order.history.forEach((step: OrderHistoryStep) => seen.set(step.status, step.at));
-  if (!seen.has('CONFIRMED') && order.confirmedAt) seen.set('CONFIRMED', order.confirmedAt);
-  seen.set(order.status, seen.get(order.status) ?? order.statusAt);
-  const pathIndex = ORDER_STEPS.indexOf(order.status);
-  const showAt = (status: WholesalerOrderStatus, current: boolean) => (status === 'CONFIRMED' || status === 'DELIVERED' || current ? seen.get(status) ?? null : null);
+  if (!seen.has('CONFIRMED') && order.createdAt) seen.set('CONFIRMED', order.createdAt);
+  seen.set(status, seen.get(status) ?? order.statusAt);
+  const pathIndex = ORDER_STEPS.indexOf(status);
+  const showAt = (step: WholesalerOrderStatus, current: boolean) => (step === 'CONFIRMED' || step === 'DELIVERED' || current ? seen.get(step) ?? null : null);
 
   if (pathIndex >= 0) {
-    return ORDER_STEPS.map((status, index) => {
+    return ORDER_STEPS.map((step, index) => {
       const state = index < pathIndex ? 'done' : index === pathIndex ? 'current' : 'todo';
-      return { status, state, at: state === 'todo' ? null : showAt(status, state === 'current'), hint: status === 'REMITTED' && state === 'todo' ? 'whenRemitted' : null };
+      return { status: step, state, at: state === 'todo' ? null : showAt(step, state === 'current'), hint: step === 'REMITTED' && state === 'todo' ? 'whenRemitted' : null };
     });
   }
 
   // Qaytish yoki bekor: oddiy yo'ldan erishilganlari (tarixda bor) va undan keyingi holatlar.
-  const reached = ORDER_STEPS.filter((status) => seen.has(status) && status !== 'REMITTED' && status !== 'SETTLED');
+  const reached = ORDER_STEPS.filter((step) => seen.has(step) && step !== 'REMITTED' && step !== 'SETTLED');
   const lastPath = reached.length ? ORDER_STEPS.indexOf(reached[reached.length - 1]) : 0;
   const before = ORDER_STEPS.slice(0, lastPath + 1);
   const tail: WholesalerOrderStatus[] = [];
-  if (order.status === 'RETURNING' || order.status === 'RETURNED_GRADED') {
+  if (status === 'RETURNING' || status === 'RETURNED_GRADED') {
     if (seen.has('REFUSED')) tail.push('REFUSED');
     if (seen.has('RETURN_REQUESTED')) tail.push('RETURN_REQUESTED');
-    if (order.status === 'RETURNED_GRADED' && seen.has('RETURNING')) tail.push('RETURNING');
+    if (status === 'RETURNED_GRADED' && seen.has('RETURNING')) tail.push('RETURNING');
   }
-  tail.push(order.status);
+  tail.push(status);
   const steps: HistoryStepView[] = [
-    ...before.map((status) => ({ status, state: 'done' as const, at: showAt(status, false), hint: null })),
-    ...tail.map((status) => ({ status, state: status === order.status ? ('current' as const) : ('done' as const), at: status === order.status ? seen.get(status) ?? null : null, hint: null })),
+    ...before.map((step) => ({ status: step, state: 'done' as const, at: showAt(step, false), hint: null })),
+    ...tail.map((step) => ({ status: step, state: step === status ? ('current' as const) : ('done' as const), at: step === status ? seen.get(step) ?? null : null, hint: null })),
   ];
-  const next: HistoryStepView['status'] | null = order.status === 'RETURN_REQUESTED' ? 'WAITING' : order.status === 'REFUSED' ? 'BACK' : order.status === 'RETURNING' ? 'GRADING' : null;
+  const next: HistoryStepView['status'] | null = status === 'RETURN_REQUESTED' ? 'WAITING' : status === 'REFUSED' ? 'BACK' : status === 'RETURNING' ? 'GRADING' : null;
   return next ? [...steps, { status: next, state: 'todo', at: null, hint: null }] : steps;
+}
+
+/**
+ * Oynadagi pul holati — yozuvlardan: teskari yozuv bor — `REVERSED`, sotuv yozuvi — uning holati; yozuv yo'q — omborda
+ * va yo'lda `PENDING` («yetkazilgach yoziladi»), qolganida `NONE`.
+ */
+export function detailMoneyState(detail: Pick<WholesalerOrderDetail, 'status' | 'entries'>): OrderMoneyState {
+  if (detail.entries.some((entry) => entry.kind === 'REVERSAL')) return 'REVERSED';
+  const sale = detail.entries.find((entry) => entry.kind === 'SALE');
+  if (sale) return sale.state;
+  return detail.status === 'WAREHOUSE' || detail.status === 'TRANSIT' ? 'PENDING' : 'NONE';
 }
 
 // ── Qaytganlar va brak ─────────────────────────────────────────────────────
 
-export const RETURN_TABS = ['ALL', 'OPEN', 'RESTOCKED', 'REFUNDED', 'DEFECT', 'PICKED_UP'] as const;
+/**
+ * Tablar: tur bo'yicha (server `kind`, sonlar `counts` dan), «Brak» — hali olib ketilmagan brak (`stock/defects`,
+ * qabuldagi ham), «Olib ketildi» — topshirilgan OT-aktlar.
+ */
+export const RETURN_TABS = ['ALL', 'REFUSED', 'CUSTOMER_RETURN', 'DEFECT', 'PICKED_UP'] as const;
 export type ReturnTab = (typeof RETURN_TABS)[number];
+export const isKindTab = (tab: ReturnTab): tab is 'ALL' | ReturnKind => tab === 'ALL' || tab === 'REFUSED' || tab === 'CUSTOMER_RETURN';
 
-export type ReturnRowKind = 'AT_COURIER' | 'SORTING' | 'RESTOCKED' | 'REFUNDED' | 'DEFECT';
+/** Qator nishoni: Elchi'da, saralanmoqda, omborga qaytdi (yaroqli), brak, saralandi (natija topilmadi). */
+export type ReturnState = 'AT_COURIER' | 'SORTING' | 'RESTOCKED' | 'DEFECT' | 'SORTED';
 
-/** «Qaytganlar va brak» qatori: mahsulot qaytishi (BE-25) yoki brak (BE-30 `stock/defects`). */
+/** «Qaytganlar va brak» qatori: BE-61 qaytgan posilkasi yoki ombordagi brak (`stock/defects`). */
 export interface ReturnRow {
   id: string;
-  kind: ReturnRowKind;
+  source: 'RETURN' | 'DEFECT';
+  kind: ReturnKind | null;
+  state: ReturnState;
+  orderNumber: string | null;
   productId: string;
   productName: string;
-  orders: string[];
   quantity: number;
   at: string;
-  /** REFUNDED: teskari yozilgan summa. */
+  /** Mijoz qaytargani — teskari yozilgan bazaviy summa. */
   amount: number | null;
+  regionName: string | null;
+  sorting: WholesalerReturnSorting | null;
+  /** Ombor brak yozuvi (sabab, rasm, akt) — «Brak» tabida va qaytgan posilkadagi brakda (buyurtma va mahsulot bo'yicha). */
   defect: StockDefect | null;
 }
 
-export const RETURN_TAB_KINDS: Record<Exclude<ReturnTab, 'ALL' | 'PICKED_UP'>, readonly ReturnRowKind[]> = {
-  OPEN: ['AT_COURIER', 'SORTING'],
-  RESTOCKED: ['RESTOCKED'],
-  REFUNDED: ['REFUNDED'],
-  DEFECT: ['DEFECT'],
-};
-
-/** Mahsulot qaytishlari va brak — bitta ro'yxat, yangisi tepada. */
-export function returnRows(returns: readonly { productId: string; items: readonly ProductReturn[] }[], names: ReadonlyMap<string, string>, defects: readonly StockDefect[]): ReturnRow[] {
-  const rows: ReturnRow[] = returns.flatMap((product) => product.items.map((item, index) => ({
-    id: `${product.productId}-${item.state}-${item.orders.join('-') || index}`,
-    kind: item.state,
-    productId: product.productId,
-    productName: names.get(product.productId) ?? '',
-    orders: item.orders,
-    quantity: item.quantity,
-    at: item.at,
-    amount: item.amount,
-    defect: null,
-  })));
-  defects.forEach((defect) => rows.push({
-    id: `defect-${defect.id}`, kind: 'DEFECT', productId: defect.productId, productName: defect.productName, orders: defect.orderNumber ? [defect.orderNumber] : [],
-    quantity: defect.quantity, at: defect.at, amount: null, defect,
-  }));
-  return rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+export function returnStateOf(row: Pick<WholesalerReturnRow, 'stage' | 'sorting'>): ReturnState {
+  if (row.stage !== 'SORTED') return row.stage;
+  if (!row.sorting) return 'SORTED';
+  return row.sorting.defective > 0 ? 'DEFECT' : 'RESTOCKED';
 }
 
-export function returnCounts(rows: readonly ReturnRow[]): Record<Exclude<ReturnTab, 'PICKED_UP'>, number> {
-  const count = (kinds: readonly ReturnRowKind[]) => rows.filter((row) => kinds.includes(row.kind)).length;
-  return { ALL: rows.length, OPEN: count(RETURN_TAB_KINDS.OPEN), RESTOCKED: count(RETURN_TAB_KINDS.RESTOCKED), REFUNDED: count(RETURN_TAB_KINDS.REFUNDED), DEFECT: count(RETURN_TAB_KINDS.DEFECT) };
+export function returnRowOf(row: WholesalerReturnRow, defects: readonly StockDefect[]): ReturnRow {
+  const state = returnStateOf(row);
+  return {
+    id: `${row.orderId}:${row.productId}`,
+    source: 'RETURN',
+    kind: row.kind,
+    state,
+    orderNumber: row.orderNumber,
+    productId: row.productId,
+    productName: row.productName,
+    quantity: row.quantity,
+    at: row.returnedAt,
+    amount: row.amount,
+    regionName: row.regionName,
+    sorting: row.sorting,
+    defect: state === 'DEFECT' ? defects.find((item) => item.origin === 'RETURN' && item.orderNumber === row.orderNumber && item.productId === row.productId) ?? null : null,
+  };
 }
 
-/** Qidiruv (buyurtma, brak akti yoki postavka raqami) va mahsulot filtri. */
-export function matchesReturn(row: ReturnRow, search: string, productId: string): boolean {
-  if (productId && row.productId !== productId) return false;
-  const needle = search.trim().toLowerCase();
+export function defectRowOf(defect: StockDefect): ReturnRow {
+  return {
+    id: `defect-${defect.id}`, source: 'DEFECT', kind: null, state: 'DEFECT', orderNumber: defect.orderNumber, productId: defect.productId,
+    productName: defect.productName, quantity: defect.quantity, at: defect.at, amount: null, regionName: null, sorting: null, defect,
+  };
+}
+
+/** Qidiruv: buyurtma raqami, brak akti, OT-akt yoki postavka raqami; faqat raqam («912») — buyurtma raqami bo'yicha. */
+export function matchesReturn(row: ReturnRow, query: string): boolean {
+  const needle = query.trim().toLowerCase();
   if (!needle) return true;
-  const haystack = [...row.orders, row.defect?.act?.number ?? '', row.defect?.shipmentNumber ?? '', row.productName].join(' ').toLowerCase();
-  return haystack.includes(needle);
+  const docs = [row.orderNumber, row.sorting?.defectAct, row.sorting?.returnAct, row.defect?.act?.number, row.defect?.shipmentNumber].filter((doc): doc is string => Boolean(doc));
+  if (docs.some((doc) => doc.toLowerCase().includes(needle))) return true;
+  return /^\d+$/.test(needle) && Boolean(row.orderNumber && matchesOrderNumber(row.orderNumber, needle));
+}
+
+/** Brak qayerda: OT-akt (imzo kutilmoqda / olib ketildi) yoki olib ketishni kutmoqda. */
+export type PickupState = { key: 'waiting' } | { key: 'ready' | 'act'; act: string } | { key: 'done'; act: string; at: string | null };
+
+export function pickupOf(row: ReturnRow, acts: readonly WholesalerReturnAct[] | null, oldestReady: { number: string } | null): PickupState {
+  const number = row.sorting?.returnAct ?? null;
+  if (number) {
+    const act = acts?.find((item) => item.number === number || item.id === number);
+    if (act?.status === 'HANDED') return { key: 'done', act: act.number, at: act.handedAt };
+    return act ? { key: 'ready', act: act.number } : { key: 'act', act: number };
+  }
+  if (row.sorting && row.sorting.defective > 0 && row.sorting.handedToWholesaler >= row.sorting.defective) return { key: 'done', act: '', at: null };
+  // Ombor brak ro'yxati qatorida aniq akt yo'q: imzo kutayotgan eng eski OT-akt (`stock/defects.returnAct`).
+  if (row.source === 'DEFECT' && oldestReady) return { key: 'ready', act: oldestReady.number };
+  return { key: 'waiting' };
 }
