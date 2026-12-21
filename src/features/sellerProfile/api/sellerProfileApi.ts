@@ -3,9 +3,9 @@ import { httpClient } from '../../../shared/api/httpClient';
 import { readDto } from '../../../shared/api/readDto';
 import { REQUEST_TIMEOUT } from '../../../shared/api/requestOptions';
 import { withReadableErrorBody } from '../../../shared/api/download';
-import type { AgreementAcceptance, SelfEmployedInfo, SellerProfile } from '../model/sellerProfileTypes';
+import type { AgreementAcceptance, PendingAgreement, SelfEmployedInfo, SellerProfile } from '../model/sellerProfileTypes';
 
-export type { AgreementAcceptance, SelfEmployedInfo, SelfEmployedStatus, SellerProfile } from '../model/sellerProfileTypes';
+export type { AgreementAcceptance, PendingAgreement, SelfEmployedInfo, SelfEmployedStatus, SellerProfile } from '../model/sellerProfileTypes';
 
 /**
  * Sotuvchi profili (FE-04: sotuvchi-profil, sotuvchi-jshshir, sotuvchi-oferta).
@@ -30,14 +30,26 @@ function withSelfEmployed(profile: SellerProfile): SellerProfile {
   return profile;
 }
 
+const AGREEMENT_TYPES: readonly string[] = ['affiliate-offer', 'personal-data-consent'];
+
+/** `pendingAgreements` (FE-49): `{ type, version }` qatorlari; boshqa shakl yoki yo'q — bo'sh (oyna ochilmaydi). */
+function withPending(profile: SellerProfile): SellerProfile {
+  const raw: unknown = profile.pendingAgreements;
+  const pendingAgreements = (Array.isArray(raw) ? raw : []).filter(
+    (item): item is PendingAgreement =>
+      typeof item === 'object' && item !== null && AGREEMENT_TYPES.includes(String((item as PendingAgreement).type)) && typeof (item as PendingAgreement).version === 'string',
+  );
+  return { ...profile, pendingAgreements };
+}
+
 export async function getSellerProfile(signal?: AbortSignal): Promise<SellerProfile> {
   const { data } = await httpClient.get<unknown>('/affiliate/profile', { signal });
-  return withSelfEmployed(readDto<SellerProfile>(data, ['id', 'firstName', 'lastName', 'phone', 'registeredAt', 'agreements', 'selfEmployed']));
+  return withPending(withSelfEmployed(readDto<SellerProfile>(data, ['id', 'firstName', 'lastName', 'phone', 'registeredAt', 'agreements', 'selfEmployed'])));
 }
 
 export async function updateSellerName(input: { firstName: string; lastName: string }): Promise<SellerProfile> {
   const { data } = await httpClient.patch<unknown>('/affiliate/profile', input, { timeout: REQUEST_TIMEOUT.action });
-  return withSelfEmployed(readDto<SellerProfile>(data, ['id', 'firstName', 'lastName', 'selfEmployed']));
+  return withPending(withSelfEmployed(readDto<SellerProfile>(data, ['id', 'firstName', 'lastName', 'selfEmployed'])));
 }
 
 /** Yuklangan maqom ma'lumotnomasi — yopiq fayl, faqat sotuvchi va tekshiruvchi ko'radi. */
@@ -93,7 +105,7 @@ export async function openSelfEmployedDocument(): Promise<void> {
 /** Ofertaning yangi versiyasini qabul qilish (sotuvchi-oferta; to'liq oqim — umumiy-oferta-qayta). */
 export async function acceptAgreement(input: { type: AgreementAcceptance['type']; version: string }): Promise<SellerProfile> {
   const { data } = await httpClient.post<unknown>('/affiliate/agreements', input, { timeout: REQUEST_TIMEOUT.action });
-  return readDto<SellerProfile>(data, ['id', 'agreements']);
+  return withPending(readDto<SellerProfile>(data, ['id', 'agreements']));
 }
 
 export function useSellerProfileQuery(enabled = true) {
