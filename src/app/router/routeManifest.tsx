@@ -328,6 +328,7 @@ export const appRoutes: readonly AppRoute[] = [
   // Integratsiyalar (FE-37): Elchi posilkalari va webhooklar, «Jurnal», «Tizim holati»; telefonda webhook tanasi va
   // «So‘rov va javob» — alohida sahifa.
   { path: '/admin/integrations', load: integrations, roles: ADMIN_ROLES, label: 'nav.integrations', navIcon: <Plug />, navGroup: 'navGroup.system' },
+  { path: '/admin/integrations/forecast', load: integrations, roles: ADMIN_ROLES, label: 'nav.integrations', section: '/admin/integrations' },
   { path: '/admin/integrations/journal', load: integrations, roles: ADMIN_ROLES, label: 'nav.integrations', section: '/admin/integrations' },
   { path: '/admin/integrations/system', load: integrations, roles: ADMIN_ROLES, label: 'nav.integrations', section: '/admin/integrations' },
   { path: '/admin/integrations/webhooks/:eventId', load: integrations, roles: ADMIN_ROLES, label: 'nav.integrations', section: '/admin/integrations' },

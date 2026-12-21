@@ -1,0 +1,54 @@
+/*
+ * «Elchi prognozi» (FE-79, №192 admin-elchi-prognoz — taxtasi chizilmagan): «Elchi posilkalari» KPI kartalari,
+ * banner va jadvali (admin-elchi-posilkalar) naqshida. Viloyatlar × 7 kun — ixcham ustunlar, telefonda ro'yxat.
+ */
+.stateValue { display: inline-flex; align-items: center; gap: 8px; color: var(--color-text); font-size: 20px; font-weight: 700; line-height: 36px; white-space: nowrap; }
+.stateValue > svg { flex: none; width: 20px; height: 20px; }
+.stateValue[data-tone='success'] > svg { color: var(--color-success); }
+.stateValue[data-tone='danger'] { color: var(--color-danger); }
+.stateValue[data-tone='warning'] > svg { color: var(--color-warning); }
+.stateValue[data-tone='neutral'] > svg { color: var(--color-text-secondary); }
+/* Viloyat nomi kesilmaydi — tor kartada ikkinchi qatorga o'tadi (bir qatorda balandligi 36 px qoladi). */
+.regionValue { display: block; padding: 4px 0; color: var(--color-text); font-size: 20px; font-weight: 700; line-height: 28px; overflow-wrap: anywhere; }
+
+.grid { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.grid th { height: 52px; padding: 0 8px; background: var(--color-sunken); color: var(--color-text-secondary); font-size: 12px; font-weight: 600; line-height: 16px; text-align: right; white-space: nowrap; }
+.grid th:first-child { padding-left: 14px; border-radius: 12px 0 0 12px; text-align: left; }
+.grid th:last-child { padding-right: 14px; border-radius: 0 12px 12px 0; }
+.grid th small { display: block; font-size: 12px; font-weight: 500; }
+.grid th[data-weekend] { color: var(--color-text-faint); }
+.grid td { height: 44px; padding: 4px 8px; border-bottom: 1px solid var(--color-border); font-size: 14px; line-height: 20px; text-align: right; }
+.grid td:first-child { padding-left: 14px; text-align: left; font-weight: 500; }
+.grid td:last-child { padding-right: 14px; font-weight: 700; }
+.grid tfoot td { border-bottom: 0; background: var(--color-sunken); font-weight: 700; }
+.grid tfoot td:first-child { border-radius: 12px 0 0 12px; }
+.grid tfoot td:last-child { border-radius: 0 12px 12px 0; }
+.grid tbody th.regionCell { min-width: 140px; height: 44px; padding: 4px 8px 4px 14px; border-bottom: 1px solid var(--color-border); border-radius: 0; background: none; color: var(--color-text); font-size: 14px; font-weight: 500; line-height: 20px; text-align: left; }
+.peak { color: var(--color-action); font-weight: 700; }
+
+.regionList { display: flex; flex-direction: column; border-top: 1px solid var(--color-border); }
+.regionItem { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+.regionTop { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.regionTop strong { font-size: 15px; font-weight: 600; line-height: 22px; }
+.regionTop span { flex: none; font-size: 15px; font-weight: 700; line-height: 22px; font-variant-numeric: tabular-nums; }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 0; }
+.days > div { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 4px 0; border-radius: 8px; background: var(--color-sunken); }
+.days dt { color: var(--color-text-secondary); font-size: 11px; line-height: 14px; }
+.days dd { margin: 0; font-size: 13px; font-weight: 600; line-height: 18px; font-variant-numeric: tabular-nums; }
+.listTotal { display: flex; justify-content: space-between; gap: 8px; padding-top: 12px; font-size: 15px; font-weight: 700; line-height: 22px; font-variant-numeric: tabular-nums; }
+
+.history { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.historyTable { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.historyTable th { height: 40px; padding: 0 10px; background: var(--color-sunken); color: var(--color-text-secondary); font-size: 12px; font-weight: 600; line-height: 16px; text-align: left; white-space: nowrap; }
+.historyTable th:first-child { border-radius: 10px 0 0 10px; }
+.historyTable th:last-child { border-radius: 0 10px 10px 0; }
+.historyTable td { padding: 10px; border-bottom: 1px solid var(--color-border); font-size: 14px; line-height: 20px; vertical-align: top; }
+.historyTable .right { text-align: right; }
+.sub { display: block; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
+.errorText { display: block; color: var(--color-danger); font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
+.historyList { display: flex; flex-direction: column; border-top: 1px solid var(--color-border); }
+.historyItem { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--color-border); font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.historyTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.historyTop strong { font-weight: 600; }
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.pager > div { display: flex; gap: 8px; }
