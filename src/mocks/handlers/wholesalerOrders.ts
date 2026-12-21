@@ -137,7 +137,7 @@ const stockDefects = () => mockStockDefects(tashkentDate(), () => null);
 
 /**
  * Saralash natijasi (inventory inspeksiyasi). Brak akti va OT-akt — ombor brak yozuvidan (`stock/defects`, FE-23 mocki:
- * BA-0041/BA-0042, OT-0001), qoldiq sahifasi bilan bir raqam; backend raqami `BA-` + 6 xonali buyurtma ID si.
+ * BA-0041/BA-0042, OT-000001), qoldiq sahifasi bilan bir raqam; backend raqami `BA-` + 6 xonali buyurtma ID si.
  */
 function sortingOf(order: MockWholesalerOrder): Schemas['WholesalerReturnSortingDto'] | null {
   if (order.status !== 'RETURNED_GRADED' || !order.grade) return null;
@@ -153,9 +153,9 @@ function sortingOf(order: MockWholesalerOrder): Schemas['WholesalerReturnSorting
 }
 
 /** Topshirilgan OT-akt (faqat `mockReturnActs=handed` cookie): partiyani qaytarib olish — 5 dona, imzolangan. */
-export const MOCK_HANDED_ACT = { id: 'OT-0002', number: 'OT-0002', status: 'HANDED' as const, quantity: 5, defective: 0, lotReturn: 5, lines: 1, signed: true };
+export const MOCK_HANDED_ACT = { id: 'OT-000002', number: 'OT-000002', status: 'HANDED' as const, quantity: 5, defective: 0, lotReturn: 5, lines: 1, signed: true };
 
-/** OT-aktlar (BE-57), yangisi tepada: OT-0001 — brak, vakil imzosi kutilmoqda. */
+/** OT-aktlar (BE-57), yangisi tepada: OT-000001 — brak, vakil imzosi kutilmoqda. */
 function actsOf(wholesalerId: string, cookies: Record<string, string>): Schemas['WholesalerCabinetReturnActDto'][] {
   if (wholesalerId !== '7' || cookies.mockStockScenario) return [];
   const defects = stockDefects();

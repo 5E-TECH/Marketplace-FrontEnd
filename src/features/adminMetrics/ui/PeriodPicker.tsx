@@ -25,6 +25,8 @@ interface PeriodPickerProps {
   /** Berilsa — pill faol (ko'k) va chevron o'rnida «✕» (komponentlar-E §4 faol filtr); `clearLabel` — tugma nomi. */
   onClear?: () => void;
   clearLabel?: string;
+  /** Eng uzun davr (kun): sukut — 366 (BE-46); sotuvchilar ro'yxati (BE-55) — 92. */
+  maxDays?: number;
 }
 
 /**
@@ -32,7 +34,7 @@ interface PeriodPickerProps {
  * (oraliq), pastda «08.01 – 14.01.2027 · 7 kun», «Bekor qilish» / «Qo‘llash». Kelajak kunlar yopiq, ko'pi bilan 366 kun.
  * Oyna `body` ga chiziladi (sarlavha qatorida ham kesilmasin); telefonda pastki varaq.
  */
-export function PeriodPicker({ period, today, onChange, valueText, icon: Icon, onClear, clearLabel }: PeriodPickerProps) {
+export function PeriodPicker({ period, today, onChange, valueText, icon: Icon, onClear, clearLabel, maxDays = MAX_PERIOD_DAYS }: PeriodPickerProps) {
   const { t } = useTranslation();
   const periodLabel = usePeriodLabel(period);
   const label = valueText ?? periodLabel;
@@ -74,6 +76,7 @@ export function PeriodPicker({ period, today, onChange, valueText, icon: Icon, o
           anchor={pillRef}
           period={period}
           today={today}
+          maxDays={maxDays}
           onClose={() => {
             setOpen(false);
             pillRef.current?.focus();
@@ -94,11 +97,12 @@ interface PeriodDialogProps {
   anchor: RefObject<HTMLButtonElement | null>;
   period: Period;
   today: string;
+  maxDays: number;
   onClose: () => void;
   onApply: (period: Period) => void;
 }
 
-function PeriodDialog({ id, anchor, period, today, onClose, onApply }: PeriodDialogProps) {
+function PeriodDialog({ id, anchor, period, today, maxDays, onClose, onApply }: PeriodDialogProps) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<Draft>({ kind: period.kind, from: period.from, to: period.to });
@@ -163,7 +167,7 @@ function PeriodDialog({ id, anchor, period, today, onClose, onApply }: PeriodDia
 
   const end = draft.to;
   const days = end ? periodLength(draft.from, end) : 0;
-  const tooLong = days > MAX_PERIOD_DAYS;
+  const tooLong = days > maxDays;
   const canApply = Boolean(end) && !tooLong;
   const apply = () => {
     if (!end || tooLong) return;
@@ -227,7 +231,7 @@ function PeriodDialog({ id, anchor, period, today, onClose, onApply }: PeriodDia
       <div className={styles.footer}>
         <span className={styles.summary} data-error={tooLong || undefined} aria-live="polite">
           {tooLong
-            ? t('dsh.period.tooLong')
+            ? t('dsh.period.tooLong', { max: maxDays })
             : end
               ? t('dsh.period.summary', { range: rangeTextSpaced(draft.from, end), days })
               : t('dsh.period.pickEnd', { date: ddmmyyyy(draft.from) })}

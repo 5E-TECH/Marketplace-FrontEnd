@@ -7,9 +7,9 @@ import { installMockApi } from './support/mockApi';
 
 /**
  * FE-35 «Admin: Sotuvchilar, sotuvchi kartasi, Sahifalar va operatorlar jamoasi» — kartadagi TC1–TC7 va qabul
- * mezonlari 1–5. Mock — taklif endpointlari (docs/api-taklif/fe-35-admin-sotuvchilar.md) va server bermagan holat
- * (404 → mavjud endpointlardan yig'ish, «server tomonidan hali berilmaydi»). Statistika — BE-46 mock'i (FE-22 bilan
- * bir manba), mavjud balans — FE-20 mock'i (BE-22 hisobi).
+ * mezonlari 1–5. Mock — backend BE-55 (b0e9ab7) bilan bir xil: ortiqcha parametr 400, telefon faqat oxirgi 4 raqam,
+ * `POST /admin/streams/{id}/stop|resume`, bloklash tanasi `{ reason }`. Eski backend (yo'l yo'q, 404 «Cannot GET») —
+ * mavjud endpointlardan yig'ish. Statistika — BE-46 mock'i (FE-22 bilan bir manba), mavjud balans — FE-20 mock'i.
  */
 test.use({ viewport: { width: 1440, height: 1000 } });
 
@@ -21,7 +21,9 @@ test.beforeEach(async ({ context }) => {
   await installMockApi(context);
 });
 
-const notFound = { status: 404, json: { statusCode: 404, message: 'Cannot GET', errorCode: 'NOT_FOUND' } };
+const notFound = { status: 404, json: { statusCode: 404, message: 'Cannot GET /api/v1/admin/sellers', errorCode: 'NOT_FOUND' } };
+/** BE-55 niqobi: faqat oxirgi 4 raqam — ekranda «+998 ** *** 00 01». */
+const MASKED = '+998 ** *** 00 01';
 const INTERNAL = /\[taklif|\bEQ-\d|\bBE-\d|\bFE-\d|API da yo‘q|\bTZ\b/;
 
 async function signIn(page: Page, phone = '900000007') {
@@ -74,13 +76,15 @@ test('TC1 qidiruv: ism, telefon va sahifa kodi bo‘yicha topiladi, bosilganda k
   await expect(page.getByTestId('sellers-table').locator('tbody tr')).toHaveCount(1);
   await expect(page.getByTestId('seller-row-U-0107')).toContainText('Diyor S.');
 
-  await search.fill('k7m2');
+  // Sahifa kodi — aniq, 6 belgi (backend `STREAM_CODE_PATTERN`).
+  await search.fill('k7m2qa');
+  await expect(page.getByTestId('sellers-table').locator('tbody tr')).toHaveCount(1);
   await expect(page.getByTestId('seller-row-U-0001')).toBeVisible();
   await page.getByTestId('seller-row-U-0001').getByRole('link', { name: 'Jasur T.' }).click();
   await expect(page).toHaveURL(/\/admin\/sellers\/U-0001$/);
   const header = page.getByTestId('seller-header');
   await expect(header.getByRole('heading', { name: 'Jasur Toshmatov' })).toBeVisible();
-  await expect(header).toContainText('+998 90 *** 00 01');
+  await expect(header).toContainText(MASKED);
 
   await page.goto('/admin/sellers?q=yo%E2%80%98qsotuvchi');
   await expect(page.getByTestId('sellers-filter-empty')).toContainText('«yo‘qsotuvchi» bo‘yicha sotuvchi yo‘q');
@@ -92,7 +96,7 @@ test('TC2 sahifani to‘xtatish: sababsiz so‘rov ketmaydi (mezon 2); sabab bil
   await expect(row).toContainText('Faol');
   const pauses: Request[] = [];
   page.on('request', (request) => {
-    if (/\/admin\/streams\/[^/]+\/pause$/.test(new URL(request.url()).pathname)) pauses.push(request);
+    if (/\/admin\/streams\/[^/]+\/stop$/.test(new URL(request.url()).pathname)) pauses.push(request);
   });
 
   await page.getByTestId('stream-menu-k7m2qa').click();
@@ -108,7 +112,7 @@ test('TC2 sahifani to‘xtatish: sababsiz so‘rov ketmaydi (mezon 2); sabab bil
   expect(pauses).toHaveLength(0);
 
   await dialog.getByTestId('seller-dialog-reason').fill('Sifatsiz trafik: 40 liddan 12 tasi dublikat');
-  const response = page.waitForResponse((item) => /\/admin\/streams\/[^/]+\/pause$/.test(new URL(item.url()).pathname));
+  const response = page.waitForResponse((item) => /\/admin\/streams\/[^/]+\/stop$/.test(new URL(item.url()).pathname));
   await dialog.getByRole('button', { name: 'Sahifani to‘xtatish' }).click();
   expect((await response).status()).toBe(200);
   expect(pauses).toHaveLength(1);
@@ -126,8 +130,11 @@ test('TC2 sahifani to‘xtatish: sababsiz so‘rov ketmaydi (mezon 2); sabab bil
   await page.getByTestId('stream-menu-k7m2qa').click();
   await page.getByRole('menuitem', { name: 'Sahifani yoqish' }).click();
   const resume = page.getByTestId('stream-resume-dialog');
+  await expect(resume.getByTestId('stream-override-fraud')).toHaveCount(0);
   await resume.getByTestId('seller-dialog-reason').fill('Trafik manbasi almashtirildi');
+  const resumed = page.waitForRequest((item) => /\/admin\/streams\/[^/]+\/resume$/.test(new URL(item.url()).pathname));
   await resume.getByRole('button', { name: 'Sahifani yoqish' }).click();
+  expect((await resumed).postDataJSON()).toEqual({ reason: 'Trafik manbasi almashtirildi' });
   await expect(page.getByText('k7m2qa sahifasi yoqildi')).toBeVisible();
   await expect(page.getByTestId('stream-row-k7m2qa')).toHaveCount(0);
 });
@@ -169,7 +176,7 @@ test.describe('360 px', () => {
     await expect(page.getByTestId('sellers-cards')).toBeVisible();
     await expect(page.getByTestId('sellers-table')).toHaveCount(0);
     await expect(page.getByTestId('seller-card-U-0001')).toContainText('Jasur T.');
-    await expect(page.getByTestId('seller-card-U-0001')).toContainText('+998 90 *** 00 01');
+    await expect(page.getByTestId('seller-card-U-0001')).toContainText(MASKED);
     await noHorizontalScroll(page);
     await noFullPhone(page, '900000001');
 
@@ -184,8 +191,8 @@ test.describe('360 px', () => {
 
     await page.goto('/admin/sellers/U-0001');
     await expect(page.getByTestId('seller-card')).toHaveAttribute('data-layout', 'phone');
-    await expect(page.getByTestId('seller-header')).toContainText('+998 90 *** 00 01');
-    await expect(page.getByTestId('profile-phone')).toContainText('+998 90 *** 00 01');
+    await expect(page.getByTestId('seller-header')).toContainText(MASKED);
+    await expect(page.getByTestId('profile-phone')).toContainText(MASKED);
     await noFullPhone(page, '900000001');
     await page.getByTestId('seller-actions-sheet').click();
     const actions = page.getByRole('dialog', { name: 'Jasur T. — amallar' });
@@ -206,10 +213,13 @@ test.describe('360 px', () => {
 
 test('TC4 holat tabi: «Bloklangan» va «Ogohlantirilgan» — faqat shu holatdagilar, son kartadagiga teng', async ({ page }) => {
   await signIn(page);
-  const first = page.waitForResponse((response) => isPath('/admin/sellers')(new URL(response.url())));
+  // Backend holat sonini bermaydi: 100 tagacha sotuvchi bitta `limit=100` so'rovida — son shu javobdan.
+  const first = page.waitForResponse((response) => isPath('/admin/sellers')(new URL(response.url())) && new URL(response.url()).searchParams.get('limit') === '100');
   await page.goto('/admin/sellers');
-  const { data } = (await (await first).json()) as { data: { counts: Record<string, number> } };
-  const blockedCount = data.counts.BLOCKED;
+  const { data } = (await (await first).json()) as { data: { items: Array<{ status: string }>; total: number } };
+  expect(data.total).toBeLessThanOrEqual(100);
+  const blockedCount = data.items.filter((item) => item.status === 'BLOCKED').length;
+  await expect(page.getByTestId('sellers-count-ALL')).toContainText(String(data.total));
   await expect(page.getByTestId('sellers-count-BLOCKED')).toContainText(String(blockedCount));
   await page.getByTestId('sellers-count-BLOCKED').click();
   await expect(page).toHaveURL(/holat=BLOCKED/);
@@ -315,11 +325,12 @@ test('TC7 bloklangan sotuvchi — «Bloklangan», sahifalari «To‘xtatilgan»;
   await dialog.getByRole('button', { name: 'Bloklash' }).click();
   await expect(page.getByText('Jasur T. bloklandi')).toBeVisible();
   expect(blocks).toHaveLength(1);
-  expect(blocks[0].postDataJSON()).toEqual({ reason: 'Kreativda soxta chegirma', rule: 'MISLEADING_AD' });
+  // Backend tanada faqat `reason` ni qabul qiladi (`rule` — 400): qoida sabab boshiga yoziladi.
+  expect(blocks[0].postDataJSON()).toEqual({ reason: 'Aldovli reklama: Kreativda soxta chegirma' });
 
   const header = page.getByTestId('seller-header');
   await expect(header).toContainText('Bloklangan');
-  await expect(page.getByTestId('seller-blocked-banner')).toContainText('sabab: Kreativda soxta chegirma');
+  await expect(page.getByTestId('seller-blocked-banner')).toContainText('sabab: Aldovli reklama: Kreativda soxta chegirma');
   await expect(page.getByTestId('seller-ladder')).toContainText('Hozir: 3-qadam — bloklangan');
   const streams = page.getByTestId('seller-streams').getByTestId('streams-table').locator('tbody tr');
   await expect(streams).toHaveCount(3);
@@ -338,7 +349,9 @@ test('TC7 bloklangan sotuvchi — «Bloklangan», sahifalari «To‘xtatilgan»;
   const unblock = page.getByTestId('seller-unblock-dialog');
   await expect(unblock).toContainText('Bloklashda to‘xtagan sahifalar qayta ishlaydi; alohida to‘xtatilgan sahifa to‘xtaganicha qoladi.');
   await unblock.getByTestId('seller-dialog-reason').fill('Kreativ almashtirildi');
+  const unblocked = page.waitForResponse((item) => /\/admin\/users\/U-0001\/unblock$/.test(new URL(item.url()).pathname));
   await unblock.getByRole('button', { name: 'Blokdan chiqarish' }).click();
+  expect((await unblocked).status()).toBe(201);
   await expect(page.getByText('Jasur T. blokdan chiqarildi')).toBeVisible();
   await expect(page.getByTestId('seller-header')).toContainText('Faol');
   await expect(page.getByTestId('stream-row-k7m2qa')).toContainText('Faol');
@@ -357,12 +370,16 @@ test('Mezon 1/5: filtrlar (JShShIR, mahsulot, davr), qidiruv, holat kartalari; t
   await expect(page.getByTestId('seller-menu-U-0001')).toBeInViewport({ ratio: 1 });
   expect(await page.getByTestId('sellers-table').evaluate((table) => table.parentElement!.scrollWidth - table.parentElement!.clientWidth)).toBeLessThanOrEqual(0);
 
-  const se = page.waitForRequest((request) => isPath('/admin/sellers')(new URL(request.url())) && new URL(request.url()).searchParams.get('selfEmployed') === 'NOT_VERIFIED');
+  // JShShIR filtri va saralash backendda yo'q (parametr — 400): 100 tagacha sotuvchida brauzerda qo'llanadi.
+  const sent: URL[] = [];
+  page.on('request', (request) => { const url = new URL(request.url()); if (isPath('/admin/sellers')(url)) sent.push(url); });
   await page.getByLabel('JShShIR:').selectOption({ label: 'Tasdiqlanmagan' });
-  await se;
   await expect(page).toHaveURL(/jshshir=NOT_VERIFIED/);
   await expect(page.getByTestId('sellers-panel')).toContainText(/Tasdiqlanmagan: kiritilmagan \d+ · tekshiruvda \d+ · rad etilgan \d+/);
   for (const text of await page.getByTestId('sellers-table').locator('tbody tr').allInnerTexts()) expect(text).not.toContain('Tasdiqlangan');
+  await page.getByTestId('sellers-table').getByRole('button', { name: 'Balans' }).click();
+  await expect(page).toHaveURL(/saralash=balance/);
+  expect(sent.every((url) => !url.searchParams.has('selfEmployed') && !url.searchParams.has('sort'))).toBe(true);
   await page.getByRole('button', { name: 'Filtrlarni tozalash' }).click();
   await expect(page).not.toHaveURL(/jshshir=/);
 
@@ -371,10 +388,11 @@ test('Mezon 1/5: filtrlar (JShShIR, mahsulot, davr), qidiruv, holat kartalari; t
   await product;
   await expect(page.getByTestId('seller-row-U-0108')).toBeVisible();
   await expect(page.getByTestId('seller-row-U-0001')).toHaveCount(0);
+  await expect(page.getByTestId('sellers-panel')).toContainText('Mahsulot filtri — shu mahsulotda sahifasi bor sotuvchilar');
 
   await noFullPhone(page, '900000001');
   await page.goto('/admin/sellers/U-0001');
-  await expect(page.getByTestId('profile-phone')).toContainText('+998 90 *** 00 01');
+  await expect(page.getByTestId('profile-phone')).toContainText(MASKED);
   await noFullPhone(page, '900000001');
   const leads = page.getByTestId('seller-leads');
   await expect(leads).toBeVisible();
@@ -384,7 +402,7 @@ test('Mezon 1/5: filtrlar (JShShIR, mahsulot, davr), qidiruv, holat kartalari; t
 test('Server bermasa (404): ro‘yxat va karta mavjud endpointlardan yig‘iladi, yo‘q bloklar joyida — halol izoh', async ({ page }) => {
   await page.route((url) => isPath('/admin/sellers')(url), (route) => route.fulfill(notFound));
   await page.route((url) => /\/api\/v1\/admin\/sellers\/U-0001(\/.*)?$/.test(url.pathname), (route) => route.fulfill(notFound));
-  await page.route((url) => isPath('/admin/streams')(url), (route) => route.fulfill(notFound));
+  await page.route((url) => isPath('/admin/streams')(url), (route) => route.fulfill({ status: 404, json: { statusCode: 404, message: 'Cannot GET /api/v1/admin/streams', errorCode: 'NOT_FOUND' } }));
   await openList(page);
   await expect(page.getByTestId('sellers-source-note')).toContainText('Ro‘yxat hisoblar, statistika va choralardan yig‘ildi');
   await expect(page.getByTestId('sellers-count-ALL')).toContainText('41');
@@ -408,19 +426,80 @@ test('Server bermasa (404): ro‘yxat va karta mavjud endpointlardan yig‘iladi
   await expect(page.getByTestId('pages-not-served')).toContainText('Sahifalar ro‘yxati server tomonidan hali berilmaydi');
 });
 
-test('«Sahifalar»: holat kartalari, sotuvchi filtri, qoldiq 0; ruxsatsiz rol — 403', async ({ page }) => {
+test('«Sahifalar»: holat kartalari, sotuvchi filtri, aniq kod; davr va qidiruv yuborilmaydi; ruxsatsiz rol — 403', async ({ page }) => {
   await signIn(page);
+  const sent: URL[] = [];
+  page.on('request', (request) => { const url = new URL(request.url()); if (isPath('/admin/streams')(url)) sent.push(url); });
   await page.goto('/admin/sellers/pages');
   await expect(page.getByTestId('streams-table')).toBeVisible();
-  await page.getByTestId('pages-count-NO_STOCK').click();
-  await expect(page.getByTestId('stream-row-h2q7vz')).toContainText('Qoldiq 0');
+  // Backendda «Qoldiq 0» va davr yo'q: uchta holat kartasi, davr tanlagichi yo'q.
+  await expect(page.getByTestId('pages-counts').getByRole('button')).toHaveCount(3);
+  await expect(page.getByTestId('pages-panel').getByTestId('period-pill')).toHaveCount(0);
+  await expect(page.getByTestId('pages-panel')).toContainText('kliklar va lidlar — sahifa ochilgandan beri');
   await page.getByTestId('pages-count-STOPPED').click();
   await expect(page.getByTestId('stream-row-y3m9lc')).toContainText('admin to‘xtatgan');
   await expect(page.getByTestId('stream-row-o9e5wx')).toContainText('sotuvchi bloklangan');
+  await expect(page.getByTestId('stream-row-v5d8nq')).toContainText('firibgarlik qarori');
+  const total = await page.getByTestId('pages-count-STOPPED').innerText();
+  await expect(page.getByRole('heading', { name: new RegExp(`^To‘xtatilgan — ${/\d+/.exec(total)?.[0] ?? ''}$`) })).toBeVisible();
+
+  // Qidiruv — faqat to'liq 6 belgili kod; boshqa matnda so'rov ketmaydi, izoh chiqadi.
+  await page.getByTestId('pages-count-STOPPED').click();
+  await page.getByTestId('pages-search').fill('Jasur');
+  await expect(page.getByTestId('pages-filter-empty')).toContainText('Sahifa kodini to‘liq kiriting — 6 belgi');
+  await page.getByTestId('pages-search').fill('k7m2qa');
+  await expect(page.getByTestId('streams-table').locator('tbody tr')).toHaveCount(1);
+  await expect(page.getByTestId('stream-row-k7m2qa')).toBeVisible();
+  expect(sent.some((url) => url.searchParams.get('code') === 'k7m2qa')).toBe(true);
+  expect(sent.every((url) => !url.searchParams.has('search') && !url.searchParams.has('from') && !url.searchParams.has('to'))).toBe(true);
+
   await page.goto('/admin/sellers/pages?sotuvchi=U-0001');
   await expect(page.getByTestId('pages-seller-chip')).toContainText('Sotuvchi: Jasur T.');
   await expect(page.getByTestId('streams-table').locator('tbody tr')).toHaveCount(3);
+  await expect(page.getByTestId('pages-count-ALL')).toContainText('3');
 
-  const status = await page.evaluate(async () => (await fetch('/api/v1/admin/streams?from=2026-12-10&to=2026-12-16', { headers: { Authorization: 'Bearer x' } })).status);
+  const status = await page.evaluate(async () => (await fetch('/api/v1/admin/streams', { headers: { Authorization: 'Bearer x' } })).status);
   expect([401, 403]).toContain(status);
+});
+
+test('Firibgarlik qarori bilan to‘xtatilgan sahifa: belgisiz so‘rov ketmaydi; belgi bilan — `overrideFraud: true`, «Faol»', async ({ page }) => {
+  await openCard(page, 'U-0103');
+  const row = page.getByTestId('stream-row-v5d8nq');
+  await expect(row).toContainText('firibgarlik qarori');
+  const resumes: Request[] = [];
+  page.on('request', (request) => {
+    if (/\/admin\/streams\/[^/]+\/resume$/.test(new URL(request.url()).pathname)) resumes.push(request);
+  });
+  await page.getByTestId('stream-menu-v5d8nq').click();
+  await page.getByRole('menuitem', { name: 'Sahifani yoqish' }).click();
+  const dialog = page.getByTestId('stream-resume-dialog');
+  const override = dialog.getByTestId('stream-override-fraud');
+  await expect(override).toContainText('Sahifa firibgarlik qarori bilan to‘xtatilgan — qarorni bekor qilib, sahifani qayta ochaman');
+  await dialog.getByTestId('seller-dialog-reason').fill('Qurilmalar tekshirildi — mijozlar haqiqiy');
+  await dialog.getByRole('button', { name: 'Sahifani yoqish' }).click();
+  await expect(dialog).toContainText('Firibgarlik qarorini bekor qilishni tasdiqlang');
+  await page.waitForTimeout(300);
+  expect(resumes).toHaveLength(0);
+  await override.getByRole('checkbox').check();
+  await dialog.getByRole('button', { name: 'Sahifani yoqish' }).click();
+  await expect(page.getByText('v5d8nq sahifasi yoqildi')).toBeVisible();
+  expect(resumes).toHaveLength(1);
+  expect(resumes[0].postDataJSON()).toEqual({ reason: 'Qurilmalar tekshirildi — mijozlar haqiqiy', overrideFraud: true });
+  await expect(row).toContainText('Faol');
+});
+
+test('Davr ko‘pi bilan 92 kun (backend chegarasi): uzunroq davr qo‘llanmaydi, URL dagi uzun davr — sukutga', async ({ page }) => {
+  await signIn(page);
+  const sent: URL[] = [];
+  page.on('request', (request) => { const url = new URL(request.url()); if (isPath('/admin/sellers')(url)) sent.push(url); });
+  await page.goto('/admin/sellers?davr=custom&dan=2026-01-01&gacha=2026-12-16');
+  await expect(page.getByTestId('sellers-table')).toBeVisible();
+  await expect(page.getByTestId('period-pill')).toContainText('Oxirgi 7 kun');
+  expect(sent.length).toBeGreaterThan(0);
+  for (const url of sent) {
+    const from = url.searchParams.get('from') ?? '';
+    const to = url.searchParams.get('to') ?? '';
+    expect((Date.parse(to) - Date.parse(from)) / 86_400_000 + 1).toBeLessThanOrEqual(92);
+  }
+  await expect(page.locator('body')).not.toContainText('Davr 92 kundan oshmasin');
 });

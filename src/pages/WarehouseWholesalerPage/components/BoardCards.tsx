@@ -118,8 +118,11 @@ export function NextCard({ upcoming, sortingReturns }: { upcoming: readonly Whol
   );
 }
 
-/** «Qaytarib olish» — 2-bosqich (90 kun sotilmagan, muddati o‘tgan partiya): hozircha faqat ma’lumot. */
-export function TakeBackCard() {
+/**
+ * «Qaytarib olish»: 90 kun sotilmagan tovar — 2-bosqich (faqat ma’lumot); optovik so‘ragan partiya (`RR-…`) esa endi
+ * tayyor ro‘yxatga tushadi — `lotReturn` shu dona (tayyor qatorlar va imzo kutayotgan aktlardagi).
+ */
+export function TakeBackCard({ lotReturn }: { lotReturn: number }) {
   const { t } = useTranslation();
   return (
     <section className={shared.card} aria-labelledby="wholesaler-takeback">
@@ -134,13 +137,13 @@ export function TakeBackCard() {
           <p>{t('owh.back.unsoldText')}</p>
         </div>
       </div>
-      <p className={styles.iconNote}><CalendarClock aria-hidden /><span>{t('owh.back.expired')}</span></p>
+      <p className={styles.iconNote} data-testid="wholesaler-takeback-requests"><CalendarClock aria-hidden /><span>{t('owh.back.requested', { count: lotReturn })}</span></p>
     </section>
   );
 }
 
-/** Topshirilgan aktlar: PDF bilan; bo‘sh — birinchi akt imzolangach to‘ladi. */
-export function HandedCard({ handed, pending, onPdf }: { handed: readonly WholesalerAct[]; pending: string | null; onPdf: (act: WholesalerAct) => void }) {
+/** Topshirilgan aktlar (oxirgi 30 kun): PDF bilan; akt raqami — kartani ochadi (imzoli skan yuklash); bo‘sh — birinchi akt imzolangach to‘ladi. */
+export function HandedCard({ handed, pending, onPdf, onOpen }: { handed: readonly WholesalerAct[]; pending: string | null; onPdf: (act: WholesalerAct) => void; onOpen: (act: WholesalerAct) => void }) {
   const { t } = useTranslation();
   return (
     <section className={shared.card} aria-labelledby="wholesaler-handed" data-testid="wholesaler-handed">
@@ -160,11 +163,16 @@ export function HandedCard({ handed, pending, onPdf }: { handed: readonly Wholes
             </thead>
             <tbody>
               {handed.map((act) => (
-                <tr key={act.id}>
-                  <td><span className={shared.cell}>{act.id}</span></td>
+                <tr key={act.id} data-testid={`wholesaler-handed-${act.number}`}>
+                  <td>
+                    <span className={shared.stack}>
+                      <button type="button" className={styles.actLink} onClick={() => onOpen(act)} aria-label={t('owh.list.openAria', { id: act.number })}>{act.number}</button>
+                      <span>{act.signedScan ? t('owh.list.scanDone') : t('owh.list.scanMissing')}</span>
+                    </span>
+                  </td>
                   <td>{act.wholesalerName}</td>
                   <td>{act.handedAt ? tashkentDateTime(act.handedAt) : '—'}</td>
-                  <td className={shared.num}>{t('owh.pieces', { count: actTotals(act.lines).quantity })}</td>
+                  <td className={shared.num}>{t('owh.pieces', { count: act.totalQuantity })}</td>
                   <td className={shared.num}>
                     <button type="button" className={shared.linkButton} data-touch aria-label={t('owh.list.pdfAria', { id: act.id })} onClick={() => onPdf(act)}>{t('owh.list.pdf')}<Download aria-hidden /></button>
                   </td>

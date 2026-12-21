@@ -1,5 +1,9 @@
-export type StockMovementType = 'INBOUND' | 'OUTBOUND' | 'RESERVE' | 'RELEASE' | 'COMMIT' | 'ADJUST' | 'TRANSFER';
-export const stockMovementTypes: StockMovementType[] = ['INBOUND', 'OUTBOUND', 'RESERVE', 'RELEASE', 'COMMIT', 'ADJUST', 'TRANSFER'];
+/**
+ * Backend `StockMovementType` (BE-16, BE-57): qaytdi, brak, hisobdan chiqarish va optovikka qaytarish (`RETURN_TO_SUPPLIER`
+ * — OT-akt vakilga topshirilganda) ham filtrda.
+ */
+export type StockMovementType = 'INBOUND' | 'OUTBOUND' | 'RESERVE' | 'RELEASE' | 'COMMIT' | 'ADJUST' | 'TRANSFER' | 'RETURN' | 'DEFECT' | 'WRITE_OFF' | 'RETURN_TO_SUPPLIER';
+export const stockMovementTypes: StockMovementType[] = ['INBOUND', 'OUTBOUND', 'RESERVE', 'RELEASE', 'COMMIT', 'ADJUST', 'TRANSFER', 'RETURN', 'DEFECT', 'WRITE_OFF', 'RETURN_TO_SUPPLIER'];
 
 export interface AdminStockListParams {
   page: number;
@@ -44,6 +48,8 @@ export interface AdminStockItem extends AdminVariantInfo {
   /** BE-16/17: SKU shtrix-kodi va yacheykasi (mahsulot kartasidagi «Qoldiq» — bitta SKU bo'lsa). */
   barcode: string | null;
   cell: string | null;
+  /** BE-57: optovikka hali topshirilmagan brak (qoldiqqa kirmaydi); OT-akt topshirilganda kamayadi. */
+  defect: number;
 }
 
 export interface AdminStockMovement extends AdminVariantInfo {
