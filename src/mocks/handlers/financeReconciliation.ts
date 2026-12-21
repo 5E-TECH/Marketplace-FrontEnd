@@ -261,6 +261,16 @@ const checkItemView = (item: MockCheckItem, checkedAt: string) => ({
   checkedAt,
 });
 
+/** O'tkazma kunlari (`days`, yangisi birinchi) — FE-42 `elchi-account.transfers.days` ham shu (backend `daysIn`). */
+export function mockRemittanceDays(cookies: Record<string, string>, from: string, to: string) {
+  const byDay = new Map<string, MockRemittance[]>();
+  for (const row of storeOf(cookies).remittances) {
+    if (row.day < from || row.day > to) continue;
+    byDay.set(row.day, [...(byDay.get(row.day) ?? []), row]);
+  }
+  return [...byDay.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([day, rows]) => dayView(day, rows));
+}
+
 export const financeReconciliationHandlers: HttpHandler[] = [
   http.get(`${BASE}/days`, async ({ request, cookies }) => {
     const { denied } = guard(request, cookies);
@@ -273,12 +283,7 @@ export const financeReconciliationHandlers: HttpHandler[] = [
     if (!DAY.test(from) || !DAY.test(to)) return fail(400, 'VALIDATION_ERROR', 'from va to: YYYY-MM-DD');
     if (from > to) return fail(400, 'VALIDATION_ERROR', 'from > to');
     if ((Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 > 366) return fail(400, 'VALIDATION_ERROR', 'Davr 366 kundan oshmasin');
-    const byDay = new Map<string, MockRemittance[]>();
-    for (const row of storeOf(cookies).remittances) {
-      if (row.day < from || row.day > to) continue;
-      byDay.set(row.day, [...(byDay.get(row.day) ?? []), row]);
-    }
-    return ok([...byDay.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([day, rows]) => dayView(day, rows)));
+    return ok(mockRemittanceDays(cookies, from, to));
   }),
 
   http.get(`${BASE}/items`, async ({ request, cookies }) => {

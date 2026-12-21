@@ -6,7 +6,7 @@ import type { OrderListItem, OrderStatus } from '../../features/orders/model/ord
 import type { LeadCard, LeadStatus } from '../../features/operator/model/operatorTypes';
 import { MOCK_PRODUCTS } from '../db';
 import { REGION_TREE } from '../fixtures/regions';
-import { addMockOperatorLoad, affiliateOfStream, districtOf, listItem, MOCK_AFFILIATES, MOCK_OPERATORS, onMockOrdersReset, orderDetail, orderStore, type MockOrder } from '../orderStore';
+import { addMockOperatorLoad, affiliateOfStream, districtOf, findMockOrder, listItem, MOCK_AFFILIATES, MOCK_OPERATORS, onMockOrdersReset, orderDetail, orderStore, type MockOrder } from '../orderStore';
 import { samplePdf } from '../samplePdf';
 import { API, fail, ok, seeded } from '../utils';
 import { currentMockUser } from './auth';
@@ -580,7 +580,8 @@ export const leadOrdersHandlers = [
   http.get(`${API}/admin/orders/:id`, ({ request, cookies, params }) => {
     const { denied, user } = guard(request, cookies, STAFF);
     if (denied) return denied;
-    const order = orderStore().orders.get(String(params.id));
+    // FE-74: muammoli buyurtmalar ro'yxati backend kabi raqamli ID beradi («1245») — karta ikkalasini ham ochadi.
+    const order = findMockOrder(String(params.id));
     return order ? ok(orderDetail(order, user.role)) : fail(404, 'NOT_FOUND', 'Buyurtma topilmadi');
   }),
 

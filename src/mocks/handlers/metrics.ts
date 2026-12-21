@@ -5,7 +5,7 @@ import {
   AFFILIATE_ROWS, BALANCES, FINANCE, OFFER_RANGE, OFFER_TODAY, OPERATORS_RANGE, OPERATORS_TODAY, RANGE_TOTALS, REFUSALS_501, REGIONS_501,
   STREAMS, TODAY_TOTALS, VARIANTS, type Counts, type OperatorCounts,
 } from '../fixtures/metrics';
-import { API, addDays, ok, tashkentDate } from '../utils';
+import { API, addDays, fail, ok, tashkentDate } from '../utils';
 import { mockDeskCounts } from './operator';
 import { guard, invalid } from './staff';
 
@@ -180,7 +180,75 @@ function offerShare(productId: string, url: URL) {
   return row ? (row.validLeads * factor) / base.validLeads : 0;
 }
 
+// ── BE-79 operatorlar KPI fayli (`GET /admin/metrics/operators/export`) — backend `metrics-report.ts` va `report-file.ts` ──
+
+const KPI_COLUMNS = [
+  'Operator ID si', 'Operator', 'Urinishlar', 'Ishlagan yaroqli lidlar', 'Tasdiqlangan', 'Sotuv (mijoz oldi)', 'Rad etilgan', 'Tasdiq, %',
+  'Sotilish, %', 'Birinchi qo‘ng‘iroq (median), daq', 'Upsell, %', 'Upsell bonusi, so‘m', 'Upsell bonusi, dona',
+];
+const KPI_METRICS = ['attempts', 'worked', 'confirmed', 'delivered', 'refused', 'approveRate', 'saleRate', 'firstCallMedianMinutes'] as const;
+type KpiCell = string | number | null;
+/** Backend `csvCell` (formula himoyasi va qo'shtirnoq). */
+const kpiText = (value: string) => {
+  let text = value.replace(/(^|[,;\t\r\n])([ \t"]*)(?=[=+\-@])/g, "$1$2'");
+  if (/^[\t\r]/.test(text)) text = `'${text}`;
+  return /[;"\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+};
+const kpiCell = (value: KpiCell, numeric: boolean) => {
+  if (value === null) return '';
+  if (numeric && typeof value === 'number') return Number.isInteger(value) ? String(value) : String(value).replace('.', ',');
+  return kpiText(String(value));
+};
+const KPI_QUERY = ['from', 'to', 'format'];
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const realDay = (value: string) => {
+  const day = new Date(`${value}T00:00:00Z`);
+  return DAY_RE.test(value) && !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === value;
+};
+
+/**
+ * Backend tartibi: guard (401/403, faqat ADMIN va SUPERADMIN) → DTO (`OperatorKpiExportQueryDto`: `from`, `to` —
+ * `@Matches`, `format` — csv|pdf; ortiqcha parametr — 400, `message` massiv) → faqat API mijozidan (`X-Requested-With`
+ * yoki `Authorization`, aks holda 403) → lead-service davr qoidasi (400, matn) → fayl (UTF-8 BOM, «;», CRLF). Upsell —
+ * operator «Mening statistikam» hisobi; namunada upsell yo'q (foiz bo'sh, bonus 0).
+ */
+function operatorKpiExport(request: Request, cookies: Record<string, string>) {
+  const { denied } = guard(request, cookies);
+  if (denied) return denied;
+  const url = new URL(request.url);
+  const params = url.searchParams;
+  const errors = [...new Set(params.keys())].filter((key) => !KPI_QUERY.includes(key)).map((field) => ({ field, error: `property ${field} should not exist` }));
+  for (const field of ['from', 'to']) if (!DAY_RE.test(params.get(field) ?? '')) errors.push({ field, error: `${field} must match /^\\d{4}-\\d{2}-\\d{2}$/ regular expression` });
+  const format = params.get('format') ?? 'csv';
+  if (!['csv', 'pdf'].includes(format)) errors.push({ field: 'format', error: 'format must be one of the following values: csv, pdf' });
+  if (errors.length) return fail(400, 'VALIDATION_ERROR', '', undefined, { message: errors.map((item) => item.error), details: errors });
+  const fromClient = request.headers.get('x-requested-with')?.toLowerCase() === 'xmlhttprequest' || Boolean(request.headers.get('authorization'));
+  if (!fromClient) return fail(403, 'FORBIDDEN', 'Eksport faqat panel orqali: X-Requested-With sarlavhasi kerak');
+  const from = params.get('from') ?? '';
+  const to = params.get('to') ?? '';
+  for (const [field, value] of [['from', from], ['to', to]] as const) if (!realDay(value)) return fail(400, 'VALIDATION_ERROR', `${field}: YYYY-MM-DD sana kerak`);
+  if (from > to) return fail(400, 'VALIDATION_ERROR', 'from to dan katta');
+  if (dayIndex(to) - dayIndex(from) >= MAX_DAYS) return fail(400, 'VALIDATION_ERROR', 'Davr bir yildan oshmasin');
+  if (format === 'pdf') {
+    return new HttpResponse('%PDF-1.4\n% namuna\n', { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="operatorlar-kpi_${from}_${to}.pdf"`, 'Cache-Control': 'private, no-store' } });
+  }
+  // Backend `loadPlatformMetrics(..., groupBy: OPERATOR)` — `GET /admin/metrics?groupBy=OPERATOR` bilan bitta hisob.
+  const metricsUrl = new URL(url);
+  metricsUrl.search = new URLSearchParams({ from, to, groupBy: 'OPERATOR' }).toString();
+  const metrics = platformMetrics(metricsUrl);
+  const metricCells = (row: Record<string, unknown>): KpiCell[] => KPI_METRICS.map((key) => (row[key] as KpiCell | undefined) ?? null);
+  const rows: KpiCell[][] = metrics.leads.rows.map((row) => [row.key, findMockUserById(row.key)?.name || `#${row.key}`, ...metricCells(row), null, 0, 0]);
+  const total: KpiCell[] = ['Jami', '', ...metricCells(metrics.leads.totals), null, 0, 0];
+  const line = (cells: KpiCell[]) => cells.map((cell, index) => kpiCell(cell, index >= 2)).join(';');
+  const csv = `\uFEFF${[KPI_COLUMNS.map(kpiText).join(';'), ...rows.map(line), line(total)].join('\r\n')}\r\n`;
+  return new HttpResponse(csv, {
+    headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="operatorlar-kpi_${from}_${to}.csv"`, 'Cache-Control': 'private, no-store' },
+  });
+}
+
 export const metricsHandlers: HttpHandler[] = [
+  http.get(`${API}/admin/metrics/operators/export`, ({ request, cookies }) => operatorKpiExport(request, cookies)),
+
   http.get(`${API}/admin/metrics/streams`, ({ request, cookies }) => {
     const { denied } = guard(request, cookies);
     if (denied) return denied;

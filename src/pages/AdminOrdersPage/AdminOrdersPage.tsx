@@ -1,6 +1,6 @@
 import { Ban, Calendar, ChevronDown, Download, EllipsisVertical, Inbox, Info, ListFilter, ListOrdered, Lock, Package, RefreshCw, RotateCcw, Search, X } from 'lucide-react';
-import { useId, useMemo, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLeadFilterOptionsQuery } from '../../features/adminLeads/api/adminLeadsQueries';
 import { LEAD_PERIODS, leadPeriodRange, leadPeriodText, parseLeadPeriod, type LeadPeriod } from '../../features/adminLeads/lib/leadRows';
 import { useRegionTree } from '../../features/address/api/regionsQueries';
@@ -19,6 +19,10 @@ import type { OrderAction } from '../../features/orders/ui/OrderRowMenu';
 import { OrderRowMenu } from '../../features/orders/ui/OrderRowMenu';
 import { OrderStatusTabs, type OrderTab } from '../../features/orders/ui/OrderStatusTabs';
 import { OrderCards, OrdersTable, type OrderColumn } from '../../features/orders/ui/OrdersTable';
+import { useProblemOrdersQuery } from '../../features/problemOrders/api/problemOrdersQueries';
+import { parseProblemReason, PROBLEM_ORDERS_PATH } from '../../features/problemOrders/lib/problemOrderView';
+import { PROBLEM_RULES, type ProblemOrdersQuery } from '../../features/problemOrders/model/problemOrderTypes';
+import { ProblemOrders } from '../../features/problemOrders/ui/ProblemOrders';
 import { rich } from '../../shared/i18n/richText';
 import type { TranslationKey } from '../../shared/i18n/translations';
 import { useTranslation } from '../../shared/i18n/useTranslation';
@@ -30,7 +34,7 @@ import { useNow } from '../../shared/lib/useNow';
 import { CsvExportDialog } from '../../shared/ui/CsvExportDialog/CsvExportDialog';
 import { Dialog, DialogCancel } from '../../shared/ui/Dialog/Dialog';
 import { LoadError } from '../../shared/ui/LoadError/LoadError';
-import { usePageStatus } from '../../shared/ui/PageHeader/pageTitle';
+import { usePageBack, usePageStatus } from '../../shared/ui/PageHeader/pageTitle';
 import { Pager } from '../../shared/ui/Pager/Pager';
 import { PAGE_SIZES } from '../../shared/ui/Pager/pagerItems';
 import { PillSelect, type PillOption } from '../../shared/ui/PillSelect/PillSelect';
@@ -51,6 +55,8 @@ const DELIVERED_LIKE: readonly OrderStatus[] = ['DELIVERED', 'REMITTED', 'SETTLE
 const RETURN_STATUSES = ORDER_GROUPS.find((group) => group.key === 'return')?.statuses ?? [];
 /** Bo'lim tablari sonlari filtrga bog'liq emas (dizayn: «Bugun» filtrida ham «Buyurtmalar 102»). */
 const TOTALS: OrderListQuery = { page: 1, limit: 1 };
+/** «Muammoli» tabi sanog'i (boshqa tablarda): ro'yxat kerak emas — faqat `counts`. */
+const PROBLEM_TOTALS: ProblemOrdersQuery = { page: 1, limit: 1 };
 
 const parseTab = (value: string | null): OrderTab => ((ORDER_STATUSES as readonly string[]).includes(value ?? '') ? (value as OrderTab) : 'ALL');
 
@@ -69,10 +75,13 @@ type DialogState =
  * guruhlari bo'yicha tablar, qidiruv va 6 filtr, jadval (qator bosilsa — panel 560), sahifalash, har 60 soniyada
  * yangilanish. Bekor qilish — Elchi'ga topshirilgunga qadar (BUY-3); telefon bo'yicha qidiruv va CSV — faqat admin.
  * Nazoratchi (`/supervisor/orders`, nazoratchi-buyurtmalar): tepada mijoz so'rovlari, 3 filtr, «Bekor qilish» ustuni.
+ * FE-74: nazoratchida holat tablari oxirida «Muammoli» (karkas-E 3.2.4 `nazoratchi-muammoli` — Buyurtmalar tabi;
+ * `/supervisor/orders/problems`): jadval o'rnida sabab segmenti va muammoli buyurtmalar ro'yxati.
  */
 export default function AdminOrdersPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const phone = useMediaQuery('(max-width: 767.98px)');
   const narrow = useMediaQuery('(max-width: 1023.98px)');
   const now = useNow();
@@ -83,6 +92,9 @@ export default function AdminOrdersPage() {
   const role: OrderRole = admin ? 'ADMIN' : 'SUPERVISOR';
   const base = admin ? '/admin' : '/supervisor';
   const filterKeys = admin ? FILTER_KEYS : SUP_FILTER_KEYS;
+  const supervisor = user?.role === 'SUPERVISOR';
+  const problemView = supervisor && pathname === PROBLEM_ORDERS_PATH;
+  const problemReason = problemView ? parseProblemReason(params.get('reason')) : null;
 
   const tab = parseTab(params.get('status'));
   const productId = params.get('product') ?? '';
@@ -117,7 +129,15 @@ export default function AdminOrdersPage() {
     page: phone ? 1 : page,
     limit: phone ? phoneLimit : size,
   };
-  const orders = useOrdersQuery(role, query);
+  // «Muammoli» tabida buyurtmalar ro'yxati kerak emas — holat tablari sanog'i uchun 1 qator.
+  const orders = useOrdersQuery(role, problemView ? TOTALS : query);
+  const problemQuery: ProblemOrdersQuery = problemView ? {
+    ...(problemReason ? { reason: problemReason } : {}),
+    page: phone ? 1 : page,
+    limit: phone ? Math.min(phoneLimit, PROBLEM_RULES.maxLimit) : size,
+  } : PROBLEM_TOTALS;
+  const problems = useProblemOrdersQuery(problemQuery, supervisor);
+  const problemTotal = problems.data?.total ?? 0;
   const narrowed = Boolean(term || productId || source || affiliateId || regionSoato || where || operatorId || period);
   const totals = useOrdersQuery(role, TOTALS, admin && narrowed);
   const options = useLeadFilterOptionsQuery(admin);
@@ -130,7 +150,19 @@ export default function AdminOrdersPage() {
   const panelOrder = rows.find((order) => order.id === panelId) ?? null;
   const panelRequest = admin || !panelOrder ? null : (openRequests.data ?? []).find((item) => item.orderId === panelOrder.id) ?? null;
 
-  usePageStatus(narrow ? null : t('ord.live'), narrow || !orders.dataUpdatedAt ? null : tashkentClock(orders.dataUpdatedAt));
+  const updatedAt = problemView ? problems.dataUpdatedAt : orders.dataUpdatedAt;
+  usePageStatus(narrow ? null : t('ord.live'), narrow || !updatedAt ? null : tashkentClock(updatedAt));
+  // «Muammoli» — Buyurtmalar sahifasining tabi: «‹ Buyurtmalar» orqaga havolasi kerak emas.
+  usePageBack(problemView ? 'none' : null);
+  // «Hal qilindi» oxirgi sahifadagi oxirgi qatorni olib tashlasa — mavjud oxirgi sahifaga.
+  const problemPages = problems.data?.totalPages ?? 0;
+  useEffect(() => {
+    if (!problemView || phone || !problemPages || page <= problemPages) return;
+    const next = new URLSearchParams(window.location.search);
+    if (problemPages > 1) next.set('page', String(problemPages));
+    else next.delete('page');
+    setParams(next, { replace: true });
+  }, [problemView, phone, problemPages, page, setParams]);
 
   const update = (patch: Record<string, string | undefined>, keepPage = false) => {
     const next = new URLSearchParams(window.location.search);
@@ -205,7 +237,7 @@ export default function AdminOrdersPage() {
   const live = (
     <span className={styles.live}>
       <RefreshCw aria-hidden />
-      {t('ord.live')} · <strong>{orders.dataUpdatedAt ? tashkentClock(orders.dataUpdatedAt) : '—'}</strong>
+      {t('ord.live')} · <strong>{updatedAt ? tashkentClock(updatedAt) : '—'}</strong>
     </span>
   );
   const csvButton = (
@@ -228,7 +260,42 @@ export default function AdminOrdersPage() {
       </button>
     </div>
   );
-  const statusTabs = <OrderStatusTabs value={tab} counts={counts} warehouseLabel={admin ? undefined : 'ord.group.warehouseCancel'} onChange={(next) => update({ status: next === 'ALL' ? undefined : next })} />;
+  // Nazoratchi: «Muammoli» tabi ochiq; undan boshqa holat tabiga — Buyurtmalar ro'yxatiga (`?status=`).
+  const onStatus = (next: OrderTab) => {
+    if (!problemView) {
+      update({ status: next === 'ALL' ? undefined : next });
+      return;
+    }
+    setPhoneLimit(PHONE_STEP);
+    void navigate(next === 'ALL' ? `${base}/orders` : `${base}/orders?status=${next}`);
+  };
+  const problemTab = supervisor ? {
+    selected: problemView,
+    count: problems.data?.counts.orders ?? null,
+    onSelect: () => {
+      if (problemView) return;
+      setPhoneLimit(PHONE_STEP);
+      void navigate(PROBLEM_ORDERS_PATH);
+    },
+  } : undefined;
+  const statusTabs = <OrderStatusTabs value={tab} counts={counts} warehouseLabel={admin ? undefined : 'ord.group.warehouseCancel'} onChange={onStatus} problem={problemTab} />;
+  const problemList = problemView ? (
+    <ProblemOrders
+      phone={phone}
+      now={now}
+      reason={problemReason}
+      page={page}
+      size={size}
+      list={problems}
+      orderHref={(id) => `${base}/orders/${encodeURIComponent(id)}`}
+      leadHref={leadHref}
+      onReason={(next) => update({ reason: next ?? undefined })}
+      onPage={(next) => update({ page: next > 1 ? String(next) : undefined }, true)}
+      onPageSize={(next) => update({ size: next === PAGE_SIZES[0] ? undefined : String(next) })}
+      onMore={problems.data && problems.data.items.length < problemTotal && phoneLimit < PROBLEM_RULES.maxLimit ? () => setPhoneLimit((limit) => limit + PHONE_STEP) : null}
+      moreCount={Math.min(PHONE_STEP, problemTotal - (problems.data?.items.length ?? 0), PROBLEM_RULES.maxLimit - (problems.data?.items.length ?? 0))}
+    />
+  ) : null;
   // «Bekor qilish» ustuni (nazoratchi): Omborda — tugma; keyin — qulf va sabab; bekor qilingan — «—».
   const cancelCell = (order: OrderListItem) => (isCancelable(order.status) ? (
     <button type="button" className={styles.cancelButton} aria-label={t('ord.req.cancelAria', { id: orderNumber(order) })} onClick={(event) => { event.stopPropagation(); setDialog({ kind: 'cancel', order }); }}><Ban aria-hidden />{t('ord.menu.cancel')}</button>
@@ -296,6 +363,41 @@ export default function AdminOrdersPage() {
     </span>
   );
 
+  // Telefon: qidiruv, filtr chiplari va kartalar (Muammoli tabida — muammolar ro'yxati).
+  const phoneOrders = (
+    <>
+      <div className={styles.phoneFilters} role="search" aria-label={t('ord.filters')}>
+        {searchField}
+        <div className={styles.chips}>
+          <button type="button" className={styles.filtersButton} aria-expanded={dialog?.kind === 'filters'} onClick={() => setDialog({ kind: 'filters' })}>
+            <ListFilter aria-hidden />
+            {t('al.filtersButton')}
+            {active.length ? <span className={styles.badge}>{active.length}</span> : null}
+          </button>
+          {active.map((item) => (
+            <span key={item.key} className={styles.chip}>
+              {item.chip}
+              <button type="button" aria-label={t('al.filter.remove', { name: item.label })} onClick={() => update({ [item.key]: undefined })}><X aria-hidden /></button>
+            </span>
+          ))}
+        </div>
+      </div>
+      {loading ? (
+        <div className={styles.cardList} aria-busy="true">{[0, 1, 2].map((key) => <span key={key} className={styles.cardSkeleton} />)}</div>
+      ) : failed ? emptyRow : noOrdersAtAll ? emptyBlock : !rows.length ? <div className={styles.cardList}>{emptyRow}</div> : (
+        <OrderCards
+          rows={rows}
+          hrefOf={hrefOf}
+          now={now}
+          caption={caption}
+          shownLabel={t(rows.length < total ? 'ord.shown' : 'ord.shownAll', { shown: rows.length, total })}
+          moreLabel={t('ord.more', { count: Math.min(PHONE_STEP, total - rows.length) })}
+          onMore={rows.length < total ? () => setPhoneLimit((limit) => limit + PHONE_STEP) : null}
+        />
+      )}
+    </>
+  );
+
   return (
     <div className={styles.page} data-layout={phone ? 'phone' : undefined}>
       {phone ? (
@@ -311,35 +413,8 @@ export default function AdminOrdersPage() {
           </div>
           {requests}
           {statusTabs}
-          <div className={styles.phoneFilters} role="search" aria-label={t('ord.filters')}>
-            {searchField}
-            <div className={styles.chips}>
-              <button type="button" className={styles.filtersButton} aria-expanded={dialog?.kind === 'filters'} onClick={() => setDialog({ kind: 'filters' })}>
-                <ListFilter aria-hidden />
-                {t('al.filtersButton')}
-                {active.length ? <span className={styles.badge}>{active.length}</span> : null}
-              </button>
-              {active.map((item) => (
-                <span key={item.key} className={styles.chip}>
-                  {item.chip}
-                  <button type="button" aria-label={t('al.filter.remove', { name: item.label })} onClick={() => update({ [item.key]: undefined })}><X aria-hidden /></button>
-                </span>
-              ))}
-            </div>
-          </div>
-          {loading ? (
-            <div className={styles.cardList} aria-busy="true">{[0, 1, 2].map((key) => <span key={key} className={styles.cardSkeleton} />)}</div>
-          ) : failed ? emptyRow : noOrdersAtAll ? emptyBlock : !rows.length ? <div className={styles.cardList}>{emptyRow}</div> : (
-            <OrderCards
-              rows={rows}
-              hrefOf={hrefOf}
-              now={now}
-              caption={caption}
-              shownLabel={t(rows.length < total ? 'ord.shown' : 'ord.shownAll', { shown: rows.length, total })}
-              moreLabel={t('ord.more', { count: Math.min(PHONE_STEP, total - rows.length) })}
-              onMore={rows.length < total ? () => setPhoneLimit((limit) => limit + PHONE_STEP) : null}
-            />
-          )}
+          {problemList}
+          {problemView ? null : phoneOrders}
         </>
       ) : (
         <>
@@ -351,57 +426,64 @@ export default function AdminOrdersPage() {
           ) : null}
           {narrow ? <div className={styles.liveRow}>{live}{admin ? csvButton : null}</div> : null}
           {requests}
-          <section className={styles.card} aria-label={caption}>
-            {statusTabs}
-            <div className={styles.filters} role="search" aria-label={t('ord.filters')}>
-              {searchField}
-              {filters.map((item) => (
-                <PillSelect
-                  key={item.key}
-                  className={styles.pill}
-                  label={item.label}
-                  value={item.value}
-                  options={item.options}
-                  icon={item.icon}
-                  onChange={(value) => update({ [item.key]: value || undefined })}
-                  onClear={() => update({ [item.key]: undefined })}
-                  clearLabel={t('al.filter.clear', { name: item.label })}
+          {problemView ? (
+            <section className={styles.card} aria-label={t('prb.title')}>
+              {statusTabs}
+              {problemList}
+            </section>
+          ) : (
+            <section className={styles.card} aria-label={caption}>
+              {statusTabs}
+              <div className={styles.filters} role="search" aria-label={t('ord.filters')}>
+                {searchField}
+                {filters.map((item) => (
+                  <PillSelect
+                    key={item.key}
+                    className={styles.pill}
+                    label={item.label}
+                    value={item.value}
+                    options={item.options}
+                    icon={item.icon}
+                    onChange={(value) => update({ [item.key]: value || undefined })}
+                    onClear={() => update({ [item.key]: undefined })}
+                    clearLabel={t('al.filter.clear', { name: item.label })}
+                  />
+                ))}
+                <span className={styles.filtersEnd}>
+                  <button type="button" className={styles.ghost} onClick={resetFilters} disabled={!filtered}>
+                    <RotateCcw aria-hidden />
+                    {admin ? <span className={styles.wideOnly}>{t('al.filtersReset')}</span> : null}
+                    <span className={admin ? styles.narrowOnly : undefined}>{t('al.reset')}</span>
+                  </button>
+                </span>
+              </div>
+              {noOrdersAtAll ? emptyBlock : (
+                <OrdersTable
+                  rows={rows}
+                  columns={admin ? COLUMNS : SUP_COLUMNS}
+                  hrefOf={hrefOf}
+                  now={now}
+                  caption={loading ? t('ord.captionLoading') : caption}
+                  sort={sort}
+                  onSort={() => update({ sort: sort === '-statusAt' ? 'statusAt' : undefined })}
+                  onOpen={(order) => setPanelId(order.id)}
+                  activeId={panelId}
+                  actions={(order) => <OrderRowMenu order={order} actions={admin ? ACTIONS : SUP_ACTIONS} onAction={(action) => onAction(order, action)} />}
+                  cancelCell={admin ? undefined : cancelCell}
+                  body={emptyRow}
+                  loading={loading}
                 />
-              ))}
-              <span className={styles.filtersEnd}>
-                <button type="button" className={styles.ghost} onClick={resetFilters} disabled={!filtered}>
-                  <RotateCcw aria-hidden />
-                  {admin ? <span className={styles.wideOnly}>{t('al.filtersReset')}</span> : null}
-                  <span className={admin ? styles.narrowOnly : undefined}>{t('al.reset')}</span>
-                </button>
-              </span>
-            </div>
-            {noOrdersAtAll ? emptyBlock : (
-              <OrdersTable
-                rows={rows}
-                columns={admin ? COLUMNS : SUP_COLUMNS}
-                hrefOf={hrefOf}
-                now={now}
-                caption={loading ? t('ord.captionLoading') : caption}
-                sort={sort}
-                onSort={() => update({ sort: sort === '-statusAt' ? 'statusAt' : undefined })}
-                onOpen={(order) => setPanelId(order.id)}
-                activeId={panelId}
-                actions={(order) => <OrderRowMenu order={order} actions={admin ? ACTIONS : SUP_ACTIONS} onAction={(action) => onAction(order, action)} />}
-                cancelCell={admin ? undefined : cancelCell}
-                body={emptyRow}
-                loading={loading}
-              />
-            )}
-            {loading ? <p className={styles.loading} role="status"><span aria-hidden />{t('al.loading')}</p> : null}
-            {total > 0 ? (
-              <Pager page={page} pageSize={size} total={total} totalLabel={t('ord.pagerTotal', { total })} onPage={(next) => update({ page: next > 1 ? String(next) : undefined }, true)} onPageSize={(next) => update({ size: next === PAGE_SIZES[0] ? undefined : String(next) })} />
-            ) : null}
-          </section>
+              )}
+              {loading ? <p className={styles.loading} role="status"><span aria-hidden />{t('al.loading')}</p> : null}
+              {total > 0 ? (
+                <Pager page={page} pageSize={size} total={total} totalLabel={t('ord.pagerTotal', { total })} onPage={(next) => update({ page: next > 1 ? String(next) : undefined }, true)} onPageSize={(next) => update({ size: next === PAGE_SIZES[0] ? undefined : String(next) })} />
+              ) : null}
+            </section>
+          )}
         </>
       )}
 
-      <Note admin={admin} />
+      {problemView ? <p className={styles.note}>{t('prb.note')}</p> : <Note admin={admin} />}
 
       {panelOrder ? (
         <OrderPanel
