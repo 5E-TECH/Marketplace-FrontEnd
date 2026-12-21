@@ -1,0 +1,87 @@
+/*
+ * Yetkazish rejimi A/B sinovi (FE-79, №191 admin-ab-test — taxtasi chizilmagan): «Yetkazish ko‘rinishi» kartalari
+ * (admin-yetkazish) va hisobot — «S1 va S3 sinovi» naqshi (admin-hisobot-offerlar): ikki guruh kartasi, ma'lumot
+ * qatori va izohlar. Ranglar va o'lchamlar — E tokenlari.
+ */
+.list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--color-border); }
+.item { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+.item[data-selected] { margin: 0 -16px; padding: 12px 16px; background: var(--color-sunken); }
+.itemTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-width: 0; }
+.itemName { min-width: 0; font-size: 15px; line-height: 22px; font-weight: 600; }
+.itemLine { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.itemButton { min-height: 44px; align-self: flex-start; }
+
+.testName { display: block; font-weight: 600; }
+.modes { display: flex; flex-direction: column; gap: 2px; }
+.modes > span { display: inline-flex; align-items: center; white-space: nowrap; }
+.modes strong { font-weight: 600; }
+.arm { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-right: 6px; flex: none; border-radius: 6px; background: var(--color-nav); color: #fff; font-size: 12px; line-height: 16px; font-weight: 700; }
+.arm[data-arm='B'] { background: var(--color-action-soft); color: var(--color-action); }
+.selectButton { white-space: nowrap; }
+.selectButton[aria-pressed='true'] { border-color: var(--color-action); color: var(--color-action); background: var(--color-action-soft); }
+.rowSelected td { background: var(--color-sunken); }
+
+.empty { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px; border: 1px dashed var(--color-border-strong); border-radius: 12px; }
+.emptyTitle { margin: 0; font-size: 15px; line-height: 22px; font-weight: 700; }
+.emptyText { margin: 0; font-size: 13px; line-height: 19px; color: var(--color-text-secondary); }
+
+/* ── Hisobot ── */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.headButtons { display: flex; flex-wrap: wrap; gap: 8px; }
+.danger { border-color: #f3c2c8 !important; color: var(--color-danger) !important; }
+.danger:hover:not(:disabled) { border-color: var(--color-danger) !important; }
+
+.variants { display: flex; flex-wrap: wrap; gap: 16px; min-width: 0; }
+.variant { display: flex; flex: 1 1 240px; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--color-border); border-radius: 12px; }
+.variantHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-width: 0; }
+.variantName { display: inline-flex; align-items: center; min-width: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.variantAmount { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.variantAmount strong { font-size: 20px; line-height: 28px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.variantAmount span { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.variantList { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.variantList > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; min-width: 0; }
+.variantList dt { flex: none; color: var(--color-text-secondary); font-size: 13px; line-height: 20px; }
+.variantList dd { min-width: 0; margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+
+.compareTitle { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; }
+.compare { min-width: 600px; }
+/* 95% oraliq: tor ustunda yorliq va qiymat orasidan bo'linadi, qiymatning o'zi bo'linmaydi. */
+.ci { white-space: normal; }
+.ci > span { white-space: nowrap; }
+.compareList { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--color-border); }
+.compareItem { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+.compareItemTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.compareItemTop strong { font-size: 14px; line-height: 20px; font-weight: 700; }
+.compareFacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin: 0; }
+.compareFacts > div { display: flex; flex-direction: column; min-width: 0; }
+.compareFacts dt { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.compareFacts dd { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.banner { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 12px 16px; box-sizing: border-box; border-radius: 12px; background: var(--color-info-soft); }
+.banner[data-tone='warning'] { background: var(--color-warning-soft); }
+.banner[data-tone='success'] { background: var(--color-success-soft); }
+.banner[data-tone='neutral'] { background: var(--color-sunken); }
+.banner > svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--color-info); }
+.banner[data-tone='warning'] > svg { color: var(--color-warning); }
+.banner[data-tone='success'] > svg { color: var(--color-success); }
+.banner[data-tone='neutral'] > svg { color: var(--color-text-secondary); }
+.banner p { margin: 0; font-size: 13px; line-height: 19px; font-variant-numeric: tabular-nums; }
+.banner strong { font-weight: 700; }
+.banner[data-tone='warning'] strong { color: var(--color-warning); }
+.banner[data-tone='success'] strong { color: var(--color-success); }
+.banner[data-tone='info'] strong { color: var(--color-info); }
+
+.footList { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 12px 0 0 18px; border-top: 1px solid var(--color-border); color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+/* ── Oynalar ── */
+.dialogBody { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.split { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.split strong { color: var(--color-text); font-weight: 700; }
+.summary { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--color-sunken); }
+.summary > div { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.summary dt { color: var(--color-text-secondary); }
+.summary dd { margin: 0; font-weight: 600; text-align: right; }
+.apply { margin: 0; padding: 0; border: 0; min-width: 0; }
+.applyLegend { margin: 0 0 8px; padding: 0; font-size: 13px; line-height: 18px; font-weight: 700; }
+.warnNote { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--color-warning-soft); font-size: 13px; line-height: 19px; }
+.warnNote > svg { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--color-warning); }

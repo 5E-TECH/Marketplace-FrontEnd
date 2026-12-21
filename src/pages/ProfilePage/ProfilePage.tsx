@@ -1,13 +1,13 @@
 import { Camera, LockKeyhole, Mail, Pencil, Phone, UserRound } from 'lucide-react';
 import { App, Avatar, Button, Form, Typography } from 'antd';
-import { lazy, useState } from 'react';
+import { lazy, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAppDispatch, useAppSelector } from '../../app/store/hooks';
 import { loggedOut, selectAuthUser } from '../../features/auth/model/authSlice';
-import type { UpdateAuthProfilePayload } from '../../features/auth/model/authTypes';
+import { USER_LANGUAGES, type AuthUser, type UpdateAuthProfilePayload, type UserLanguage } from '../../features/auth/model/authTypes';
 import { ROLE_LABEL_KEYS } from '../../features/auth/lib/roleLabels';
-import { useTranslation } from '../../shared/i18n/useTranslation';
+import { translate, useTranslation } from '../../shared/i18n/useTranslation';
 import { useUpdateAuthProfileMutation } from '../../features/auth/api/useUpdateAuthProfileMutation';
 import { getApiFieldErrors } from '../../features/auth/lib/getAuthErrorMessage';
 import { getApiErrorMessage } from '../../shared/api/apiError';
@@ -21,6 +21,8 @@ import { formatUzPhone } from '../../shared/lib/phone';
 import styles from './ProfilePage.module.css';
 import { Badge } from '../../shared/ui/Badge/Badge';
 import { StatusBadge } from '../../shared/ui/StatusBadge/StatusBadge';
+import { useChangeLanguage } from '../../features/preferences/model/useChangeLanguage';
+import { LANGUAGE_OPTIONS } from '../../shared/ui/LanguageSwitcher/languageOptions';
 
 interface ProfileFormValues {
   name: string;
@@ -135,6 +137,7 @@ function StaffProfilePage() {
           <div><dt><Camera /> {t('prf.avatar')}</dt><dd>{user.avatarUrl ? t('prf.avatarSet') : t('prf.avatarNone')}</dd></div>
         </dl>
       </section>
+      <LanguageSection user={user} />
       <FormModal<ProfileFormValues> open={open} title={t('prf.editTitle')} form={form} initialValues={initialValues} submitText={t('prf.save')} loading={updateMutation.isPending} onCancel={() => setOpen(false)} onSubmit={save}>
         <Form.Item label={t('prf.name')} name="name" rules={[{ required: true, whitespace: true, message: t('prf.nameRequired') }, { min: 1 }, { max: 255, message: t('prf.nameMax') }]}>
           <TextControl autoComplete="name" maxLength={255} />
@@ -151,5 +154,67 @@ function StaffProfilePage() {
         </Form.Item>
       </FormModal>
     </div>
+  );
+}
+
+const LANGUAGE_STEP: Readonly<Record<string, number | undefined>> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+
+/**
+ * «Til» (umumiy-profil, FE-65): interfeys tili — O‘zbekcha | Русский. Profilga saqlanadi (`PATCH /auth/profile`), shuning
+ * uchun qayta kirganda va boshqa qurilmada ham shu til; operator lid kartasidagi skriptni shu tilda oladi.
+ * Til nomlari o'z tilida yoziladi (dizayndagidek).
+ */
+function LanguageSection({ user }: { user: AuthUser }) {
+  const { message } = App.useApp();
+  const { language, t } = useTranslation();
+  const { change, saving } = useChangeLanguage();
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  // Profil tili (serverdagi). Backend bermasa — ekrandagi til (`en` da — o'zbekcha).
+  const value: UserLanguage = user.language ?? (language === 'ru' ? 'ru' : 'uz');
+  const options = LANGUAGE_OPTIONS.filter(({ key }) => (USER_LANGUAGES as readonly string[]).includes(key));
+
+  const select = async (next: UserLanguage) => {
+    if (saving || (next === value && next === language)) return;
+    // Xabar yangi tilda (ekran shu tilga o'tdi).
+    if (await change(next, { persist: true }) && user.language && next !== user.language) void message.success(translate(next, 'prf.lang.saved'));
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const step = LANGUAGE_STEP[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = (index + step + options.length) % options.length;
+    refs.current[next]?.focus();
+    void select(options[next].key as UserLanguage);
+  };
+
+  return (
+    <section className={styles.languageCard} aria-labelledby="profile-language-title" data-testid="profile-language">
+      <h2 id="profile-language-title">{t('prf.lang.title')}</h2>
+      <div className={styles.languageField}>
+        <span id="profile-language-label">{t('prf.lang.label')}</span>
+        <div role="radiogroup" aria-labelledby="profile-language-label" aria-busy={saving || undefined} className={styles.languageSegment}>
+          {options.map(({ key, label }, index) => (
+            <button
+              key={key}
+              ref={(node) => {
+                refs.current[index] = node;
+              }}
+              type="button"
+              role="radio"
+              lang={key === 'uz' ? 'uz-Latn' : key}
+              aria-checked={value === key}
+              tabIndex={value === key ? 0 : -1}
+              disabled={saving}
+              onClick={() => void select(key as UserLanguage)}
+              onKeyDown={(event) => onKeyDown(event, index)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p>{user.language ? t('prf.lang.hint') : t('prf.lang.localHint')}</p>
+      {user.role === 'OPERATOR_LEAD' ? <p>{t('prf.lang.operatorHint')}</p> : null}
+    </section>
   );
 }

@@ -5,6 +5,7 @@ import { addDays, API, fail, ok, pageOf, seeded, tashkentDate } from '../utils';
 import type { OfferSort } from '../../features/affiliate/model/offerTypes';
 import type { OrderStatus } from '../../features/orders/model/orderTypes';
 import { sellerOffers } from '../catalog';
+import { FRAUD_STREAMS } from '../fixtures/fraud';
 import { SECOND_SELLER_ID } from '../fixtures/integrations';
 import { EMPTY_ZIP, offerDetail, offerListItem, type MockOffer } from '../fixtures/offers';
 import { scenarioStatsByDay, sellerFinanceScenarioOf } from '../fixtures/sellerFinance';
@@ -385,7 +386,25 @@ const newStreamCode = () => Array.from({ length: 6 }, () => CODE_ALPHABET[Math.f
  */
 export function streamsOf(user: MockAccount | null): Schemas['AffiliateStreamDto'][] {
   if (!user || isNewMockAccount(user)) return [];
+  const fraud = fraudSellerStreams(user.id);
+  if (fraud.length) return fraud;
   return user.id === SECOND_SELLER_ID ? db.otherStreams : db.streams;
+}
+
+/**
+ * FE-21 / FE-46 firibgarlik namunasidagi sotuvchilar (Diyor S., Ilhom B. …): o'z sahifalari (`FRAUD_STREAMS`, 40 kun
+ * oldin ochilgan) — backenddagidek har sotuvchi faqat o'zinikini ko'radi.
+ */
+function fraudSellerStreams(userId: string): Schemas['AffiliateStreamDto'][] {
+  const template = db.streams[0];
+  if (!template) return [];
+  const createdAt = new Date(Date.now() - 40 * 86_400_000).toISOString();
+  return Object.entries(FRAUD_STREAMS)
+    .filter(([, stream]) => stream.affiliateId === userId)
+    .map(([id, stream]) => ({
+      ...template, id, code: stream.code, link: `/${stream.code}`, productName: stream.product, status: 'ACTIVE' as const,
+      postbackUrl: null, hasPostbackSecret: false, hasCapiToken: false, clicks: 0, leads: 0, sales: null, createdAt,
+    }));
 }
 
 /** Taklif (fe-28 §7): sir va token qachon saqlangan — «saqlangan · 07.01.2027». */
@@ -438,7 +457,7 @@ export const statsTotals = (rows: Schemas['AffiliateStatsRowDto'][]) => totals(r
 
 /** `groupBy=STREAM` qatorlari (kalit — sahifa kodi): FE-46 «Sifat va choralar» mocki ham shundan — «Statistika» bilan bir xil son. */
 export function mockStreamStats(user: MockAccount, cookies: Record<string, string>, from: string, to: string): Schemas['AffiliateStatsRowDto'][] {
-  const streams = isNewMockAccount(user) ? [] : db.streams;
+  const streams = streamsOf(user);
   const byStream = sellerStatsDaily(user, cookies, from, to).map((row) => splitByStream(row, Math.max(streams.length, 1)));
   return streams.map((stream, index) => ({ ...totals(byStream.map((parts) => parts[index])), key: stream.code }));
 }

@@ -284,7 +284,7 @@ export function RemotePhoneFooter({ model, now, callable, total, action, done, o
   const totalBlock = total !== null ? (
     <div className={styles.footTotal}>
       <span>{t('opw.sumTotal')}</span>
-      <strong data-testid="remote-total">{formatMoney(total)} so‘m</strong>
+      <strong data-testid="remote-total">{formatMoney(total)} {t('money.currency')}</strong>
     </div>
   ) : null;
   const primary = (

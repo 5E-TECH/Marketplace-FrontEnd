@@ -29,6 +29,7 @@ import { Delta } from '../components/FraudBits';
 import type { SettingsLayout } from '../components/FraudSection';
 import { SaveError } from '../components/FraudSaveDialog';
 import base from '../components/FraudSection.module.css';
+import { DeliveryTestsSection } from './deliveryTests/DeliveryTestsCard';
 import { ScheduledNotice, SettingsCancelDialog, SettingsHistoryDrawer, type ChangeRow } from './SettingsDialogs';
 import { LoadError, LoadingRow } from './SettingsParts';
 import { groupInput, useValueText } from './settingsText';
@@ -41,6 +42,7 @@ import { useModeText } from './useModeText';
  * ko'radigan summa (BE-09 global sozlama), Elchi tarifi (NRX-7) va ularning auditi. Kategoriya va mahsulot
  * darajasi bu kartada yo'q (FE-14 doirasi) — «Kategoriya va mahsulot» bloki Kategoriyalar sahifasida (FE-13).
  * Hisob (rejimlar, yashirilgan qism) — serverda (taklif `…/policy/preview`); ekran faqat yuboradi va ko'rsatadi.
+ * FE-79: rejim A/B sinovi (admin-ab-test, BE-102) — shu sahifa ichida (`deliveryTests/`).
  */
 
 /** Rejimlar jadvali namunasi (dizayn): 140 000 lik tovar, sotuvchi haqi 65 000, 3 kg, markazgacha. */
@@ -120,15 +122,18 @@ export function DeliverySettingsPage() {
     />
   );
 
+  // A/B sinovi (NRX-11): ro'yxat kartasi va tanlangan sinov hisoboti — global sukutdan keyin, auditdan oldin.
+  const abTests = <DeliveryTestsSection layout={layout} />;
+
   return (
     <div className={styles.page} data-layout={layout} data-testid="delivery-settings">
       {layout === 'desktop' ? (
         <>
-          <div className={styles.main}>{globalCard}{audit}</div>
+          <div className={styles.main}>{globalCard}{abTests}{audit}</div>
           <div className={styles.side}>{tariffCard}{panel}</div>
         </>
       ) : (
-        <>{globalCard}{tariffCard}{panel}{audit}</>
+        <>{globalCard}{tariffCard}{panel}{abTests}{audit}</>
       )}
       <DeliveryHistory
         level={history}

@@ -1,5 +1,6 @@
 import { AxiosError, AxiosHeaders } from 'axios';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setActiveLanguage } from '../i18n/activeLanguage';
 import { getApiErrorCode, getApiErrorMessage, getApiRequestId, getRetryAfterSeconds, isClientRejection, isSessionEnded, isTimeoutError } from './apiError';
 
 function httpError(status: number, data: unknown, headers: Record<string, string> = {}) {
@@ -55,5 +56,26 @@ describe('apiError', () => {
     const timeout = new AxiosError('timeout of 10000ms exceeded', 'ECONNABORTED');
     expect(isTimeoutError(timeout)).toBe(true);
     expect(getApiErrorMessage(timeout)).toMatch(/^Tizim javob bermadi/);
+  });
+
+  describe('FE-65: interfeys rus tilida', () => {
+    afterEach(() => setActiveLanguage('uz'));
+
+    it('ma’nosi kodda turgan xato — o‘zbekcha server matni o‘rniga ruscha', () => {
+      setActiveLanguage('ru');
+      expect(getApiErrorMessage(httpError(409, { message: 'Bronlar to‘la', errorCode: 'BOOKING_LIMIT_REACHED' }))).toBe('Лимит броней исчерпан. Сначала внесите результат по забронированным лидам.');
+      expect(getApiErrorMessage(httpError(404, { message: 'Navbat bo‘sh', errorCode: 'LEAD_QUEUE_EMPTY' }))).toMatch(/^В очереди нет лидов/);
+      expect(getApiErrorMessage(httpError(500, {}))).toBe('Временная ошибка на сервере. Попробуйте ещё раз чуть позже.');
+      expect(getApiErrorMessage(new AxiosError('timeout of 10000ms exceeded', 'ECONNABORTED'))).toMatch(/^Система не ответила/);
+    });
+
+    it('umumiy kodda sabab server matnida — u qoladi; o‘zbekchada server matni ustun', () => {
+      setActiveLanguage('ru');
+      const opr10 = httpError(400, { message: 'Faol offerda o‘zbek va rus suhbat skripti majburiy (OPR-10): rus skripti kiritilmagan', errorCode: 'VALIDATION_ERROR' });
+      expect(getApiErrorMessage(opr10)).toMatch(/OPR-10/);
+      expect(getApiErrorMessage(httpError(404, { statusCode: 404, message: 'Cannot POST /api/v1/x' }))).toBe('Это действие на сервере ещё не включено. Попробуйте позже.');
+      setActiveLanguage('uz');
+      expect(getApiErrorMessage(httpError(409, { message: 'Bronlar to‘la', errorCode: 'BOOKING_LIMIT_REACHED' }))).toBe('Bronlar to‘la');
+    });
   });
 });

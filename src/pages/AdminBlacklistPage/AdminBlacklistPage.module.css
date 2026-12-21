@@ -1,47 +1,18 @@
 /*
  * «Qora ro‘yxat» (FE-45; №175 admin-qora-royxat chizilmagan — admin-firibgarlik va admin-ushlangan-haqlar
- * taxtalari naqshida): bo'lim tablari, tur tablari va «Qo‘shish», ro'yxat kartasi (qidiruv, manba, holat, jadval),
- * «Qanday ishlaydi» va audit. Telefon — `data-layout='phone'`: kartalar, pastki panel.
+ * taxtalari naqshida): bo'lim tablari, ro'yxat kartasi (to'liq raqam bo'yicha qidiruv, jadval), «Qanday ishlaydi» va
+ * audit. Telefon — `data-layout='phone'`: kartalar.
  */
 .page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .page[data-layout='phone'] { gap: 16px; }
 
-.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; min-width: 0; }
-.typeTabs { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
-
-.typeTab {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  margin: 0;
-  padding: 0 8px 0 16px;
-  box-sizing: border-box;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  background: var(--color-surface);
-  color: var(--color-text-secondary);
-  font-family: inherit;
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.typeTab:not(:has(.count)) { padding-right: 16px; }
-.typeTab[aria-selected='true'] { border-color: var(--color-action-soft); background: var(--color-action-soft); color: var(--color-action); }
-.typeTab:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--color-focus-ring); }
-.count { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 7px; box-sizing: border-box; border-radius: 999px; background: var(--color-sunken); font-size: 12px; line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.typeTab[aria-selected='true'] .count { background: var(--color-surface); }
-.page[data-layout='phone'] .typeTab { height: 44px; }
 
 /* ── Ro'yxat kartasi ── */
 .listHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-width: 0; }
 .listHead h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
 .listHead span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
-.pill { max-width: 100%; }
+.searchHint { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
 
 .search { position: relative; display: flex; flex: 0 1 280px; align-items: center; min-width: 200px; }
 .page[data-layout='phone'] .search { flex: 1 1 100%; min-width: 0; }
@@ -96,11 +67,6 @@
 .foot { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
 .skeleton { display: flex; flex-direction: column; gap: 12px; padding: 4px 0; }
 
-/* Planshet: «Muddat» ustuni manba ostiga tushadi. */
-@container content (max-width: 1059.98px) {
-  .table [data-col='expires'] { display: none; }
-}
-
 /* ── Telefon kartalari ── */
 .cards { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .cardItem { display: flex; flex-direction: column; gap: 6px; padding: 14px 0; border-bottom: 1px solid var(--color-border); overflow-wrap: anywhere; }
@@ -113,7 +79,7 @@
 .cardItem .small { align-self: flex-start; height: 44px; }
 
 /* ── «Qanday ishlaydi» ── */
-.how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.how { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
 .how li { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 16px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); }
 .how strong { font-size: 14px; line-height: 20px; }
 .how span { color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
@@ -123,48 +89,6 @@
 
 /* ── Oynalar ── */
 .dialogBody { display: flex; flex-direction: column; gap: 14px; }
-.segment { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--color-sunken); }
-
-.segment button {
-  flex: 1 1 0;
-  height: 36px;
-  margin: 0;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.segment button[aria-checked='true'] { background: var(--color-surface); color: var(--color-text); box-shadow: 0 1px 2px rgb(16 23 51 / 12%); }
-.segment button:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--color-focus-ring); }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field > label, .fieldLabel { font-size: 13px; line-height: 18px; font-weight: 600; }
-.input { display: block; width: 100%; height: 44px; margin: 0; padding: 0 14px; box-sizing: border-box; border: 1px solid var(--color-field-border); border-radius: 12px; background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: 14px; }
-.input:focus { outline: 0; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
-.input[aria-invalid='true'] { border-color: var(--color-danger); }
 .required { color: var(--color-danger); font-weight: 600; }
-.terms { display: flex; flex-wrap: wrap; gap: 8px; }
-
-.terms button {
-  height: 36px;
-  margin: 0;
-  padding: 0 14px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 999px;
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.terms button[aria-checked='true'] { border-color: var(--color-action); background: var(--color-action-soft); color: var(--color-action); }
-.terms button:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--color-focus-ring); }
-.hint { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 17px; }
-.barButton { flex: 1 1 auto; height: 52px; font-size: 15px; }

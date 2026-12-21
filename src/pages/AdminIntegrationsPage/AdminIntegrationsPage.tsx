@@ -19,6 +19,7 @@ import PlaceholderPage from '../PlaceholderPage/PlaceholderPage';
 import styles from './AdminIntegrationsPage.module.css';
 import { DeliveryDetailBody, DeliveryDrawer, JournalView, RetryDeliveryDialog, type JournalFilters } from './components/JournalView';
 import { deliverySubtitle, deliveryTitle, orderPath, webhookSubtitle, webhookTitle } from './components/labels';
+import { ForecastView } from './components/ForecastView';
 import { GeoSyncDialog, RefreshDialog, ResendDialog, type ParcelTarget } from './components/ParcelDialogs';
 import { AttentionCard, IntegrationBanner, KpiGrid, QueueCard } from './components/ParcelsOverview';
 import { ParcelsSection, type ParcelAction, type ParcelFilters } from './components/ParcelsSection';
@@ -27,7 +28,7 @@ import { StatusMap } from './components/StatusMap';
 import { WebhookDetailBody, WebhookDrawer, WebhooksSection, type OpenWebhook, type WebhookFilters } from './components/WebhooksSection';
 
 export const INTEGRATIONS_PATH = '/admin/integrations';
-type View = 'parcels' | 'journal' | 'system';
+type View = 'parcels' | 'forecast' | 'journal' | 'system';
 
 const PARCEL_TABS: readonly ParcelTab[] = ['elchi', 'delivered', 'problem', 'queue', 'all'];
 const PARCEL_PERIODS = ['today', 'yesterday', 'week', 'month'];
@@ -49,6 +50,7 @@ function useClock(): number {
 }
 
 function viewOf(pathname: string): View {
+  if (pathname.startsWith(`${INTEGRATIONS_PATH}/forecast`)) return 'forecast';
   if (pathname.startsWith(`${INTEGRATIONS_PATH}/journal`)) return 'journal';
   if (pathname.startsWith(`${INTEGRATIONS_PATH}/system`)) return 'system';
   return 'parcels';
@@ -99,7 +101,7 @@ function DeliveryPage({ id, now }: { id: string; now: number }) {
 
 /**
  * Admin → «Integratsiyalar» (FE-37): «Elchi posilkalari» (KPI, diqqat talab qiladi, posilkalar va yaratish navbati,
- * webhook jurnali, holatlar mosligi), «Jurnal» (postback, CAPI, SMS, karta to'lovi, DLQ), «Tizim holati» (keyingi
+ * webhook jurnali, holatlar mosligi), «Elchi prognozi» (FE-79, ELC-7), «Jurnal» (postback, CAPI, SMS, karta to'lovi, DLQ), «Tizim holati» (keyingi
  * bosqich). Rollar: ADMIN, SUPERADMIN (marshrut va backend `@Roles`).
  */
 export default function AdminIntegrationsPage() {
@@ -115,7 +117,7 @@ export default function AdminIntegrationsPage() {
   const detail = Boolean(eventId || deliveryId);
 
   usePageStatus(phone || detail ? null : t('itg.live'), phone || detail ? null : tashkentClock(now));
-  // «Jurnal» va «Tizim holati» — bo'limlar (pill), orqaga havolasi kerak emas; tana sahifalari — «Orqaga: Integratsiyalar».
+  // «Elchi prognozi», «Jurnal» va «Tizim holati» — bo'limlar (pill), orqaga havolasi kerak emas; tana sahifalari — «Orqaga: Integratsiyalar».
   usePageBack(view !== 'parcels' && !detail ? 'none' : null);
 
   if (eventId) return <WebhookPage eventId={eventId} rowId={params.get('row')} now={now} />;
@@ -154,6 +156,7 @@ function IntegrationsHome({ view, phone, now, role, params, setParams, navigate 
 
   const views: ReadonlyArray<{ key: View; path: string; label: string }> = [
     { key: 'parcels', path: INTEGRATIONS_PATH, label: t('itg.view.parcels') },
+    { key: 'forecast', path: `${INTEGRATIONS_PATH}/forecast`, label: t('itg.view.forecast') },
     { key: 'journal', path: `${INTEGRATIONS_PATH}/journal`, label: t('itg.view.journal') },
     { key: 'system', path: `${INTEGRATIONS_PATH}/system`, label: t('itg.view.system') },
   ];
@@ -186,6 +189,7 @@ function IntegrationsHome({ view, phone, now, role, params, setParams, navigate 
         </div>
       ) : null}
       {view === 'parcels' ? <ParcelsView phone={phone} now={now} params={params} patchParams={patchParams} navigate={navigate} /> : null}
+      {view === 'forecast' ? <ForecastView phone={phone} now={now} /> : null}
       {view === 'journal' ? <JournalHome phone={phone} now={now} params={params} patchParams={patchParams} navigate={navigate} /> : null}
       {view === 'system' ? <PlaceholderPage /> : null}
       {sheet ? (

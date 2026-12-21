@@ -2,77 +2,83 @@ import { App } from 'antd';
 import { Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
-  useAdRulesQuery,
-  useBannedGoodsQuery,
-  useCreateAdRuleMutation,
+  useBannedItemsQuery,
+  useCheckItemsQuery,
   useCreateBannedMutation,
-  useDeleteAdRuleMutation,
+  useCreateCheckMutation,
   useDeleteBannedMutation,
-  useUpdateAdRuleMutation,
+  useDeleteCheckMutation,
+  useListAuditQuery,
   useUpdateBannedMutation,
+  useUpdateCheckMutation,
 } from '../../features/moderationRules/api/moderationRulesQueries';
 import { useCategoryTree } from '../../features/moderationRules/api/useModerationLists';
 import {
-  adRuleDraftChanged,
-  adRuleDraftOf,
-  adRuleText,
-  bannedDraftChanged,
+  bannedAuthors,
+  bannedChanges,
+  bannedCreateBody,
   bannedDraftOf,
-  emptyAdRuleDraft,
+  checkChanges,
+  checkCreateBody,
+  checkDraftOf,
   emptyBannedDraft,
+  emptyCheckDraft,
+  isSystemCheck,
   matchesSearch,
 } from '../../features/moderationRules/lib/moderationRules';
-import type { AdRule, AdRuleDraft, BannedGoods, BannedGoodsDraft } from '../../features/moderationRules/model/moderationRulesTypes';
+import type { BannedDraft, BannedItem, CheckDraft, CheckItem } from '../../features/moderationRules/model/moderationRulesTypes';
 import { ListAuditCard } from '../../features/moderationRules/ui/ListAuditCard';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
 import { PageActionBar } from '../../shared/ui/PageActionBar/PageActionBar';
-import { AdRulesCard, BannedCard, ConditionalCard } from './components/ListCards';
-import { AdRuleDialog, BannedDialog, DeleteDialog, ItemSheet } from './components/ListForms';
+import { BannedCard, ChecksCard, ConditionalCard } from './components/ListCards';
+import { BannedDialog, CheckDialog, DeleteDialog, ItemSheet } from './components/ListForms';
 import { saveErrorText } from './model/saveError';
 import styles from './AdminBannedPage.module.css';
 
 type DialogState =
   | { kind: 'bannedAdd' }
-  | { kind: 'bannedEdit'; item: BannedGoods }
-  | { kind: 'bannedDelete'; item: BannedGoods }
+  | { kind: 'bannedEdit'; item: BannedItem }
+  | { kind: 'bannedDelete'; item: BannedItem }
   | { kind: 'ruleAdd' }
-  | { kind: 'ruleEdit'; rule: AdRule }
-  | { kind: 'ruleDelete'; rule: AdRule }
-  | { kind: 'sheet'; title: string; edit: () => void; remove: () => void };
+  | { kind: 'ruleEdit'; rule: CheckItem }
+  | { kind: 'ruleDelete'; rule: CheckItem }
+  | { kind: 'sheet'; title: string; edit: () => void; remove: (() => void) | null };
 
 /**
- * «Taqiqlangan tovarlar va reklama qoidalari» (FE-45, admin-taqiqlangan №145): yurist ro'yxati (qo'shish, tahrir,
- * o'chirish — sabab bilan), shart bilan sotiladigan tovarlar (tizim qoidasi), reklama qoidalari va audit. Moderatsiyadagi
- * «Tekshiruv» bandlari shu ro'yxatlardan olinadi. Backend endpointi yo'q (404) bo'lsa — halol «server hali bermaydi».
+ * «Taqiqlangan tovarlar va reklama qoidalari» (FE-45, admin-taqiqlangan №145): yurist ro'yxati (`/admin/moderation/banned`
+ * — qo'shish, tahrir, yumshoq o'chirish), shart bilan sotiladigan tovarlar (tizim qoidasi), reklama qoidalari — moderatsiya
+ * tekshiruv bandlari (`/admin/moderation/checklist`) va audit. Eski backendda yo'l yo'q (404) — «server hali bermaydi».
  */
 export default function AdminBannedPage() {
   const { t } = useTranslation();
   const { notification } = App.useApp();
   const phone = useMediaQuery('(max-width: 767.98px)');
   const placement = phone ? 'top' as const : 'bottomRight' as const;
-  const banned = useBannedGoodsQuery();
-  const rules = useAdRulesQuery();
+  const banned = useBannedItemsQuery();
+  const rules = useCheckItemsQuery();
+  const audit = useListAuditQuery('lists');
   const { options: categories } = useCategoryTree();
   const createBanned = useCreateBannedMutation();
   const updateBanned = useUpdateBannedMutation();
   const deleteBanned = useDeleteBannedMutation();
-  const createRule = useCreateAdRuleMutation();
-  const updateRule = useUpdateAdRuleMutation();
-  const deleteRule = useDeleteAdRuleMutation();
+  const createRule = useCreateCheckMutation();
+  const updateRule = useUpdateCheckMutation();
+  const deleteRule = useDeleteCheckMutation();
 
   const [search, setSearch] = useState('');
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [inline, setInline] = useState<{ item: BannedGoods; draft: BannedGoodsDraft } | null>(null);
+  const [inline, setInline] = useState<{ item: BannedItem; draft: BannedDraft } | null>(null);
   const [inlineError, setInlineError] = useState<string | null>(null);
 
   const bannedItems = useMemo(() => banned.data?.items ?? [], [banned.data]);
-  const ruleItems = useMemo(() => [...(rules.data?.items ?? [])].sort((a, b) => a.position - b.position), [rules.data]);
+  const ruleItems = useMemo(() => rules.data?.items ?? [], [rules.data]);
+  const authors = useMemo(() => bannedAuthors(audit.data ?? []), [audit.data]);
   const bannedRows = useMemo(() => bannedItems.map((item, index) => ({ item, number: index + 1 }))
-    .filter(({ item }) => matchesSearch(search, item.name, item.scope, item.basis, item.categoryName)), [bannedItems, search]);
+    .filter(({ item }) => matchesSearch(search, item.name, item.reason, item.sourceDocument, item.categoryName)), [bannedItems, search]);
   const ruleRows = useMemo(() => ruleItems.map((item, index) => ({ item, number: index + 1 }))
-    .filter(({ item }) => { const text = adRuleText(item, t); return matchesSearch(search, text.title, text.description); }), [ruleItems, search, t]);
+    .filter(({ item }) => matchesSearch(search, item.title, item.description)), [ruleItems, search]);
 
   const bannedUnavailable = banned.data?.available === false;
   const canAddBanned = Boolean(banned.data?.available);
@@ -84,38 +90,38 @@ export default function AdminBannedPage() {
   const toast = (title: string, description?: string) => notification.success({ title, description, placement, duration: 4 });
   const fail = (err: unknown) => setError(saveErrorText(err, t));
 
-  const submitBanned = (draft: BannedGoodsDraft, item?: BannedGoods) => {
+  const submitBanned = (draft: BannedDraft, item?: BannedItem) => {
     if (item) {
-      updateBanned.mutate({ id: item.id, draft }, { onSuccess: (saved) => { close(); toast(t('bn.toast.updated'), saved.name); }, onError: fail });
+      updateBanned.mutate({ id: item.id, body: bannedChanges(item, draft) }, { onSuccess: (saved) => { close(); toast(t('bn.toast.updated'), saved.name); }, onError: fail });
       return;
     }
-    createBanned.mutate(draft, { onSuccess: (saved) => { close(); toast(t('bn.toast.created'), t('bn.toast.createdText', { name: saved.name })); }, onError: fail });
+    createBanned.mutate(bannedCreateBody(draft), { onSuccess: (saved) => { close(); toast(t('bn.toast.created'), t('bn.toast.createdText', { name: saved.name })); }, onError: fail });
   };
   const saveInline = () => {
     if (!inline) return;
     setInlineError(null);
-    updateBanned.mutate({ id: inline.item.id, draft: inline.draft }, {
+    updateBanned.mutate({ id: inline.item.id, body: bannedChanges(inline.item, inline.draft) }, {
       onSuccess: (saved) => { setInline(null); toast(t('bn.toast.updated'), saved.name); },
       onError: (err) => setInlineError(saveErrorText(err, t)),
     });
   };
-  const removeBanned = (item: BannedGoods, reason: string) => deleteBanned.mutate({ id: item.id, reason }, {
+  const removeBanned = (item: BannedItem) => deleteBanned.mutate(item.id, {
     onSuccess: () => { close(); toast(t('bn.toast.deleted'), item.name); },
     onError: fail,
   });
-  const submitRule = (draft: AdRuleDraft, rule?: AdRule) => {
+  const submitRule = (draft: CheckDraft, rule?: CheckItem) => {
     if (rule) {
-      updateRule.mutate({ id: rule.id, draft }, { onSuccess: (saved) => { close(); toast(t('bn.toast.ruleUpdated'), saved.title); }, onError: fail });
+      updateRule.mutate({ id: rule.id, body: checkChanges(rule, draft) }, { onSuccess: (saved) => { close(); toast(t('bn.toast.ruleUpdated'), saved.title); }, onError: fail });
       return;
     }
-    createRule.mutate(draft, { onSuccess: (saved) => { close(); toast(t('bn.toast.ruleCreated'), saved.title); }, onError: fail });
+    createRule.mutate(checkCreateBody(draft), { onSuccess: (saved) => { close(); toast(t('bn.toast.ruleCreated'), saved.title); }, onError: fail });
   };
-  const removeRule = (rule: AdRule, reason: string) => deleteRule.mutate({ id: rule.id, reason }, {
-    onSuccess: () => { close(); toast(t('bn.toast.ruleDeleted'), adRuleText(rule, t).title); },
+  const removeRule = (rule: CheckItem) => deleteRule.mutate(rule.id, {
+    onSuccess: () => { close(); toast(t('bn.toast.ruleDeleted'), rule.title); },
     onError: fail,
   });
 
-  const editBanned = (item: BannedGoods) => {
+  const editBanned = (item: BannedItem) => {
     if (phone) {
       open({ kind: 'bannedEdit', item });
       return;
@@ -167,6 +173,7 @@ export default function AdminBannedPage() {
         total={bannedItems.length}
         phone={phone}
         categories={categories}
+        authors={authors}
         edit={inline ? {
           id: inline.item.id,
           draft: inline.draft,
@@ -182,7 +189,7 @@ export default function AdminBannedPage() {
         onMenu={(item, number) => open({ kind: 'sheet', title: t('bn.list.sheet', { n: number }), edit: () => editBanned(item), remove: () => open({ kind: 'bannedDelete', item }) })}
       />
       <ConditionalCard phone={phone} />
-      <AdRulesCard
+      <ChecksCard
         state={listState(rules, rules.data?.available === false)}
         rows={ruleRows}
         total={ruleItems.length}
@@ -190,9 +197,9 @@ export default function AdminBannedPage() {
         onAdd={() => open({ kind: 'ruleAdd' })}
         onEdit={(rule) => open({ kind: 'ruleEdit', rule })}
         onDelete={(rule) => open({ kind: 'ruleDelete', rule })}
-        onMenu={(rule, number) => open({ kind: 'sheet', title: t('bn.rule.sheet', { n: number }), edit: () => open({ kind: 'ruleEdit', rule }), remove: () => open({ kind: 'ruleDelete', rule }) })}
+        onMenu={(rule, number) => open({ kind: 'sheet', title: t('bn.rule.sheet', { n: number }), edit: () => open({ kind: 'ruleEdit', rule }), remove: isSystemCheck(rule) ? null : () => open({ kind: 'ruleDelete', rule }) })}
       />
-      <ListAuditCard entityType="ModerationList" phone={phone} title={t('bn.audit.titleLists')} />
+      <ListAuditCard source="lists" phone={phone} title={t('bn.audit.titleLists')} />
 
       {phone ? <PageActionBar>{addButton}</PageActionBar> : null}
 
@@ -200,19 +207,19 @@ export default function AdminBannedPage() {
         <BannedDialog mode="add" initial={emptyBannedDraft()} categories={categories} saving={createBanned.isPending} error={error} onSubmit={(draft) => submitBanned(draft)} onClose={close} />
       ) : null}
       {dialog?.kind === 'bannedEdit' ? (
-        <BannedDialog mode="edit" initial={bannedDraftOf(dialog.item)} changed={(draft) => bannedDraftChanged(dialog.item, draft)} categories={categories} saving={updateBanned.isPending} error={error} onSubmit={(draft) => submitBanned(draft, dialog.item)} onClose={close} />
+        <BannedDialog mode="edit" initial={bannedDraftOf(dialog.item)} changed={(draft) => Object.keys(bannedChanges(dialog.item, draft)).length > 0} categories={categories} saving={updateBanned.isPending} error={error} onSubmit={(draft) => submitBanned(draft, dialog.item)} onClose={close} />
       ) : null}
       {dialog?.kind === 'bannedDelete' ? (
-        <DeleteDialog title={t('bn.delete.title')} name={dialog.item.name} note={t('bn.delete.note')} saving={deleteBanned.isPending} error={error} onConfirm={(reason) => removeBanned(dialog.item, reason)} onClose={close} testId="banned-delete-dialog" />
+        <DeleteDialog title={t('bn.delete.title')} name={dialog.item.name} note={t('bn.delete.note')} saving={deleteBanned.isPending} error={error} onConfirm={() => removeBanned(dialog.item)} onClose={close} testId="banned-delete-dialog" />
       ) : null}
       {dialog?.kind === 'ruleAdd' ? (
-        <AdRuleDialog mode="add" initial={emptyAdRuleDraft()} saving={createRule.isPending} error={error} onSubmit={(draft) => submitRule(draft)} onClose={close} />
+        <CheckDialog mode="add" initial={emptyCheckDraft()} saving={createRule.isPending} error={error} onSubmit={(draft) => submitRule(draft)} onClose={close} />
       ) : null}
       {dialog?.kind === 'ruleEdit' ? (
-        <AdRuleDialog mode="edit" initial={adRuleDraftOf(dialog.rule)} changed={(draft) => adRuleDraftChanged(dialog.rule, draft)} saving={updateRule.isPending} error={error} onSubmit={(draft) => submitRule(draft, dialog.rule)} onClose={close} />
+        <CheckDialog mode="edit" initial={checkDraftOf(dialog.rule)} system={isSystemCheck(dialog.rule)} changed={(draft) => Object.keys(checkChanges(dialog.rule, draft)).length > 0} saving={updateRule.isPending} error={error} onSubmit={(draft) => submitRule(draft, dialog.rule)} onClose={close} />
       ) : null}
       {dialog?.kind === 'ruleDelete' ? (
-        <DeleteDialog title={t('bn.rule.deleteTitle')} name={adRuleText(dialog.rule, t).title} note={t('bn.rule.deleteNote')} saving={deleteRule.isPending} error={error} onConfirm={(reason) => removeRule(dialog.rule, reason)} onClose={close} testId="rule-delete-dialog" />
+        <DeleteDialog title={t('bn.rule.deleteTitle')} name={dialog.rule.title} note={t('bn.rule.deleteNote')} saving={deleteRule.isPending} error={error} onConfirm={() => removeRule(dialog.rule)} onClose={close} testId="rule-delete-dialog" />
       ) : null}
       {dialog?.kind === 'sheet' ? <ItemSheet title={dialog.title} onEdit={dialog.edit} onDelete={dialog.remove} onClose={close} /> : null}
     </div>

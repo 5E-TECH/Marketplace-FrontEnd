@@ -15,6 +15,9 @@ import { resetRegisteredMockAccounts } from './fixtures/users';
 import { resetMockNotifications } from './handlers/common';
 import { resetMockFraud } from './handlers/fraud';
 import { resetMockAdminSellers } from './handlers/adminSellers';
+import { resetMockDeliveryTests } from './handlers/deliveryTests';
+import { resetMockElchiForecast } from './handlers/elchiForecast';
+import { resetMockBroadcasts } from './handlers/broadcasts';
 import { resetMockIntegrations } from './handlers/affiliateIntegrations';
 import { resetMockWithdrawals } from './handlers/financeWithdrawals';
 import { resetMockFinanceBonus } from './handlers/financeBonus';
@@ -138,6 +141,8 @@ function createMockDb() {
     adminProducts: mockAdminProducts(offers),
     creatives: mockCreatives(offers),
     offerContents: mockOfferContents(offers),
+    // BE-90 (OPR-10): `OFFER_SCRIPTS_REQUIRED` — sukut o'chiq (backend `.env` kabi); e2e cookie bilan yoqadi.
+    offerScriptsRequired: false,
     productAudit: mockProductAudit(),
     priceDecisions: {} as Record<string, PriceDecision[]>,
     uploads: new Map<string, MockUpload>(),
@@ -206,6 +211,9 @@ export function resetMockDb(): void {
   resetMockPlatformSettings();
   resetMockFraud();
   resetMockAdminSellers();
+  resetMockDeliveryTests();
+  resetMockElchiForecast();
+  resetMockBroadcasts();
   resetMockModerationLists();
   resetMockIntegrations();
   resetMockSellerFinance();

@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useSellerFeeHoldsQuery, useSellerMeasuresQuery, useSellerQualityQuery } from '../../features/sellerQuality/api/sellerQualityApi';
-import { bannerState, currentStage, DEFAULT_THRESHOLDS, ladderDone, rowQuality } from '../../features/sellerQuality/lib/sellerQualityLogic';
-import type { SellerMeasure } from '../../features/sellerQuality/model/sellerQualityTypes';
+import { useSellerMeasuresQuery, useSellerOverviewQuery, useStreamExtrasQuery } from '../../features/sellerQuality/api/sellerQualityApi';
+import { bannerState, currentStage, ladderDone, measureViews, thresholdsOf, type MeasureView } from '../../features/sellerQuality/lib/sellerQualityLogic';
 import { useShellLayout } from '../../layouts/AppShell/useShellLayout';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { useNow } from '../../shared/lib/useNow';
@@ -17,9 +16,9 @@ import styles from './AffiliateQualityPage.module.css';
 
 /**
  * Sotuvchi «Sifat va choralar» (FE-46, M1; sotuvchi-sifat-choralar №87). Faqat o'z choralari — server sotuvchini
- * sessiyadan oladi. Choralar, ushlab turilgan haq va tekshiruv natijasi — taklif endpointlari
- * (docs/api-taklif/fe-46-sifat-choralar.md); kelmasa — ochiq matn, sifat jadvali BE-28 statistikasidan.
- * `?measure=<id>` — chora oynasi ochiq (bildirishnomadan kelganda ham, «Tafsilot» bosilganda ham).
+ * tokendan oladi. Manba — BE-66: `GET /affiliate/measures` (tarix) va `GET /affiliate/measures/overview` (joriy jazo,
+ * ushlangan haq, sahifalar sifati, qoidalar); mahsulot nomi va sotilish — `/affiliate/streams`, BE-28 statistikasi.
+ * Eski backendda (404) — ochiq matn, soxta qator yo'q. `?measure=<id>` — chora oynasi ochiq («Tafsilot»).
  */
 export default function AffiliateQualityPage() {
   const { t } = useTranslation();
@@ -27,41 +26,35 @@ export default function AffiliateQualityPage() {
   const phone = useShellLayout() === 'phone';
   const [params, setParams] = useSearchParams();
   const measures = useSellerMeasuresQuery();
-  const holds = useSellerFeeHoldsQuery();
-  const quality = useSellerQualityQuery(now);
+  const overviewQuery = useSellerOverviewQuery();
 
+  const overview = overviewQuery.data?.available ? overviewQuery.data.data : null;
   const measuresPage = measures.data?.available ? measures.data.data : null;
-  const items = useMemo(() => measuresPage?.items ?? [], [measuresPage]);
-  const holdsData = holds.data?.available ? holds.data.data : undefined;
-  const thresholds = quality.data?.quality.thresholds ?? DEFAULT_THRESHOLDS;
-  const holdDays = holdsData?.maxDays ?? thresholds.feeHoldMaxDays;
-  const limits = useMemo(() => ({ ...thresholds, feeHoldMaxDays: holdDays }), [thresholds, holdDays]);
-  const stage = measuresPage ? currentStage(measuresPage) : 0;
+  const thresholds = useMemo(() => thresholdsOf(overview?.rules), [overview]);
+  const extras = useStreamExtrasQuery(thresholds.windowDays, now, Boolean(overview?.streams.length));
+  const items = useMemo<MeasureView[]>(() => (measuresPage ? measureViews(measuresPage.items, overview, now) : []), [measuresPage, overview, now]);
+  const stage = measuresPage ? currentStage(items, overview) : 0;
 
   const view = useMemo(() => {
     if (!measuresPage) return null;
-    const rows = quality.data?.quality.items ?? [];
-    const cancelled = holdsData?.items.filter((hold) => hold.status === 'CANCELLED' && hold.decidedVia === 'BLOCK_AFFILIATE' && hold.amount !== null) ?? [];
-    return bannerView(t, bannerState(measuresPage.items), {
-      items: measuresPage.items,
-      thresholds: limits,
-      stillBelow: (streamId) => {
-        const row = rows.find((item) => item.streamId === streamId);
-        return Boolean(row && rowQuality(row, limits).state === 'below');
-      },
-      cancelledAmount: cancelled.length ? cancelled.reduce((sum, hold) => sum + (hold.amount ?? 0), 0) : null,
+    return bannerView(t, bannerState(items), {
+      items,
+      thresholds,
+      streamOf: (streamId) => overview?.streams.find((stream) => stream.streamId === streamId) ?? null,
     });
-  }, [measuresPage, quality.data, holdsData, t, limits]);
+  }, [measuresPage, items, overview, thresholds, t]);
 
-  // Ochiq chora — URL da (`?measure=<id>`): bildirishnoma havolasi shu oynani ochadi.
+  // Ochiq chora — URL da (`?measure=<id>`).
   const linked = params.get('measure');
   const shown = linked ? items.find((item) => item.id === linked) ?? null : null;
-  const select = (measure: SellerMeasure | null) => {
+  const select = (measure: MeasureView | null) => {
     const next = new URLSearchParams(params);
     if (measure) next.set('measure', measure.id);
     else next.delete('measure');
     setParams(next, { replace: true });
   };
+  const shownStream = shown ? overview?.streams.find((stream) => stream.streamId === shown.streamId) ?? null : null;
+  const productName = shownStream ? extras.data?.streams[shownStream.streamId]?.productName ?? null : null;
 
   const measuresMissing = measures.data?.available === false;
   return (
@@ -75,7 +68,7 @@ export default function AffiliateQualityPage() {
         view={view}
         stage={stage}
         done={ladderDone(stage, items)}
-        holdDays={holdDays}
+        holdDays={thresholds.feeHoldMaxDays}
         onDetails={() => select(view?.measure ?? null)}
       />
       <div className={styles.body}>
@@ -83,10 +76,12 @@ export default function AffiliateQualityPage() {
           {/* Bloklangan (3-qadam): sahifalar to'xtatilgan — dizayn holatida sifat jadvali yo'q. */}
           {stage === 3 ? null : <QualityCard
             phone={phone}
-            loading={quality.isPending}
-            error={quality.isError}
-            onRetry={() => void quality.refetch()}
-            data={quality.data}
+            loading={overviewQuery.isPending}
+            error={overviewQuery.isError && !overviewQuery.data}
+            onRetry={() => void overviewQuery.refetch()}
+            missing={overviewQuery.data?.available === false}
+            overview={overview}
+            extras={extras.data}
             now={now}
           />}
           <MeasuresCard
@@ -96,22 +91,25 @@ export default function AffiliateQualityPage() {
             onRetry={() => void measures.refetch()}
             missing={measuresMissing}
             items={items}
-            holdDays={holdDays}
+            total={measuresPage?.total ?? 0}
+            holdDays={thresholds.feeHoldMaxDays}
             onOpen={select}
           />
         </div>
         <div className={styles.aside}>
           <FeeCard
-            loading={holds.isPending}
-            error={holds.isError}
-            onRetry={() => void holds.refetch()}
-            missing={holds.data?.available === false}
-            data={holdsData}
+            loading={overviewQuery.isPending || measures.isPending}
+            error={overviewQuery.isError && !overviewQuery.data}
+            onRetry={() => void overviewQuery.refetch()}
+            missing={overviewQuery.data?.available === false}
+            held={overview?.heldFees}
+            items={items}
+            holdDays={thresholds.feeHoldMaxDays}
           />
-          <RulesCard thresholds={limits} />
+          <RulesCard thresholds={thresholds} />
         </div>
       </div>
-      <MeasureDialog measure={shown} thresholds={limits} phone={phone} onClose={() => select(null)} />
+      <MeasureDialog measure={shown} thresholds={thresholds} phone={phone} stream={shownStream} productName={productName} onClose={() => select(null)} />
     </div>
   );
 }

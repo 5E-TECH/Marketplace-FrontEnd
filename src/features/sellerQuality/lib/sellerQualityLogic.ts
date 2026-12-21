@@ -1,21 +1,37 @@
 import type {
+  QualityRules,
   QualityThresholds,
-  SellerFeeHold,
-  SellerFeeHolds,
+  SellerHeldFee,
+  SellerHeldFees,
   SellerMeasure,
   SellerMeasureAction,
-  SellerMeasuresPage,
-  SellerQualityRow,
+  SellerMeasureStatus,
+  SellerOverview,
   SellerStage,
+  SellerStreamQuality,
 } from '../model/sellerQualityTypes';
 
 /**
- * «Sifat va choralar» (FE-46) qoidalari: jazo zinasi, banner tanlovi, sahifa sifati holati, dalil o'qish va telefon
- * niqobi. Chegaralar kelmasa — backend kodidagi qiymatlar (`FRAUD_RULES`: 50 lid, 60 %, 25 %, 7 kun; TZ 7 — haq 30 kungacha).
+ * «Sifat va choralar» (FE-46) qoidalari: chora holati (tarixdan), jazo zinasi, banner tanlovi, sahifa sifati holati
+ * va telefon niqobi. Server chora holatini bermaydi — holat backend ta'riflari bilan tarixdan hisoblanadi
+ * (`AdminSellerService.sanctions`, `FraudService.activeHolds`). Qoidalar kelmasa — backend sukuti (`DEFAULT_FRAUD_RULES`:
+ * 50 lid, 60 %, 25 %, 7 kun); haqni ushlash muddati sotuvchiga berilmaydi — sozlama sukuti 30 kun.
  */
 export const DEFAULT_THRESHOLDS: QualityThresholds = { minLeads: 50, validPercent: 60, confirmPercent: 25, windowDays: 7, feeHoldMaxDays: 30 };
 
-/** Chora zinaning qaysi qadami: blok — 3, haq ushlash — 2, ogohlantirish / to'xtatish / kreativ — 1, qo'yib yuborish — 0. */
+/** Ogohlantirish shuncha kun «amalda» (backend `ADMIN_SELLER_WARNING_DAYS` — sotuvchi jazosi WARNING). */
+export const WARNING_DAYS = 30;
+const DAY = 86_400_000;
+
+export const thresholdsOf = (rules: QualityRules | null | undefined, feeHoldMaxDays = DEFAULT_THRESHOLDS.feeHoldMaxDays): QualityThresholds =>
+  ({ ...DEFAULT_THRESHOLDS, ...(rules ?? {}), feeHoldMaxDays });
+
+/** Ekrandagi chora: server qatori va tarixdan hisoblangan holat. */
+export interface MeasureView extends SellerMeasure {
+  status: SellerMeasureStatus;
+}
+
+/** Chora zinaning qaysi qadami: blok — 3, haq ushlash — 2, ogohlantirish / to'xtatish — 1, qaytarish va qo'yib yuborish — 0. */
 export function measureStep(action: SellerMeasureAction): SellerStage {
   switch (action) {
     case 'BLOCK_AFFILIATE':
@@ -23,16 +39,80 @@ export function measureStep(action: SellerMeasureAction): SellerStage {
     case 'HOLD_FEE':
       return 2;
     case 'RELEASE_FEE':
+    case 'RESUME_STREAM':
       return 0;
     default:
       return 1;
   }
 }
 
-/** Joriy qadam: server `stage` bersa — o'sha; bermasa — faol choralarning eng yuqorisi. */
-export function currentStage(page: Pick<SellerMeasuresPage, 'items' | 'stage'>): SellerStage {
-  if (page.stage !== undefined && [0, 1, 2, 3].includes(page.stage)) return page.stage;
-  return page.items.filter((item) => item.status === 'ACTIVE').reduce<SellerStage>((top, item) => Math.max(top, measureStep(item.action)) as SellerStage, 0);
+/** Tartib: `id` o'sib boradi (backend `ORDER BY id`), teng bo'lsa — vaqt. */
+const orderOf = (measure: SellerMeasure) => Number(measure.id);
+const isAfter = (later: SellerMeasure, earlier: SellerMeasure) => {
+  const a = orderOf(later);
+  const b = orderOf(earlier);
+  if (Number.isFinite(a) && Number.isFinite(b) && a !== b) return a > b;
+  return Date.parse(later.createdAt) > Date.parse(earlier.createdAt);
+};
+
+/** Haq ushlash amalda — backend `activeHolds`: keyin shu lidda ushlash yoki qo'yib yuborish ham, blok ham yo'q. */
+function holdActive(hold: SellerMeasure, after: readonly SellerMeasure[]): boolean {
+  return !after.some((item) => item.action === 'BLOCK_AFFILIATE' || ((item.action === 'HOLD_FEE' || item.action === 'RELEASE_FEE') && item.leadId === hold.leadId));
+}
+
+/** Sahifa to'xtatilgan holda — keyin shu sahifa qayta ochilmagan (`RESUME_STREAM`) va server sahifani ACTIVE demaydi. */
+function stopActive(stop: SellerMeasure, after: readonly SellerMeasure[], overview: SellerOverview | null): boolean {
+  const resumed = after.some((item) => item.action === 'RESUME_STREAM' && item.streamId === stop.streamId);
+  const stream = overview?.streams.find((item) => item.streamId === stop.streamId);
+  return !resumed && stream?.status !== 'ACTIVE';
+}
+
+const laterOf = (measure: SellerMeasure, items: readonly SellerMeasure[]) => items.filter((item) => item !== measure && isAfter(item, measure));
+
+/**
+ * Chora holati (server bermaydi):
+ * - ogohlantirish — keyin zinaning keyingi qadami amalda bo'lsa (to'xtatilgan sahifa, ushlangan haq, blok)
+ *   «Bajarildi»; aks holda 30 kun ichida «Amalda» (server jazosi WARNING bilan bir xil), keyin «Tugadi»;
+ * - sahifa to'xtatildi — shu sahifa qayta ochilgan (`RESUME_STREAM` yoki sahifa ACTIVE) bo'lsa «Tugadi»;
+ * - haq ushlandi — backend `activeHolds`: keyin shu lidda ushlash yoki qo'yib yuborish, yoki blok bo'lsa «Tugadi»;
+ * - qayta ochildi, qo'yib yuborildi — «Tugadi»; blok — «Amalda».
+ */
+export function measureStatus(measure: SellerMeasure, items: readonly SellerMeasure[], overview: SellerOverview | null, now: number): SellerMeasureStatus {
+  const after = laterOf(measure, items);
+  switch (measure.action) {
+    case 'WARN': {
+      const escalated = after.some((item) => item.action === 'BLOCK_AFFILIATE'
+        || (item.action === 'STOP_STREAM' && stopActive(item, laterOf(item, items), overview))
+        || (item.action === 'HOLD_FEE' && holdActive(item, laterOf(item, items))));
+      if (escalated) return 'DONE';
+      return now - Date.parse(measure.createdAt) <= WARNING_DAYS * DAY ? 'ACTIVE' : 'ENDED';
+    }
+    case 'STOP_STREAM':
+      return stopActive(measure, after, overview) ? 'ACTIVE' : 'ENDED';
+    case 'HOLD_FEE':
+      return holdActive(measure, after) ? 'ACTIVE' : 'ENDED';
+    case 'BLOCK_AFFILIATE':
+      return 'ACTIVE';
+    default:
+      return 'ENDED';
+  }
+}
+
+export function measureViews(items: readonly SellerMeasure[], overview: SellerOverview | null, now: number): MeasureView[] {
+  return items.map((measure) => ({ ...measure, status: measureStatus(measure, items, overview, now) }));
+}
+
+/**
+ * Joriy qadam: blok — 3; faol ushlash (server jazosi HOLD) — 2; ogohlantirish (jazo WARNING), faol 1-qadam chorasi
+ * yoki firibgarlik to'xtatgan sahifa — 1; aks holda 0.
+ */
+export function currentStage(views: readonly MeasureView[], overview: SellerOverview | null): SellerStage {
+  const active = views.filter((item) => item.status === 'ACTIVE');
+  if (active.some((item) => item.action === 'BLOCK_AFFILIATE')) return 3;
+  if (overview?.sanction?.kind === 'HOLD' || active.some((item) => item.action === 'HOLD_FEE')) return 2;
+  if (overview?.sanction?.kind === 'WARNING' || active.some((item) => measureStep(item.action) === 1)
+    || overview?.streams.some((stream) => stream.stoppedBy === 'FRAUD')) return 1;
+  return 0;
 }
 
 /**
@@ -45,7 +125,7 @@ export function ladderDone(stage: SellerStage, items: readonly SellerMeasure[]):
   return [stage === 1 || (stage === 2 && firstStep), stage === 2, false];
 }
 
-const newestFirst = (a: SellerMeasure, b: SellerMeasure) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || Number(b.id) - Number(a.id);
+const newestFirst = (a: SellerMeasure, b: SellerMeasure) => (isAfter(b, a) ? 1 : isAfter(a, b) ? -1 : 0);
 
 /**
  * Yuqoridagi banner (sotuvchi-sifat-choralar holatlari):
@@ -54,12 +134,12 @@ const newestFirst = (a: SellerMeasure, b: SellerMeasure) => Date.parse(b.created
  * - `clear` — faol chora yo'q, tarix bor; `none` — hech qachon chora bo'lmagan («Choralar yo‘q»).
  */
 export type BannerState =
-  | { kind: 'measure'; measure: SellerMeasure }
-  | { kind: 'released'; measure: SellerMeasure }
+  | { kind: 'measure'; measure: MeasureView }
+  | { kind: 'released'; measure: MeasureView }
   | { kind: 'clear' }
   | { kind: 'none' };
 
-export function bannerState(items: readonly SellerMeasure[]): BannerState {
+export function bannerState(items: readonly MeasureView[]): BannerState {
   const sorted = [...items].sort(newestFirst);
   const active = sorted.filter((item) => item.status === 'ACTIVE');
   if (active.length) {
@@ -71,36 +151,18 @@ export function bannerState(items: readonly SellerMeasure[]): BannerState {
   return sorted[0].action === 'RELEASE_FEE' ? { kind: 'released', measure: sorted[0] } : { kind: 'clear' };
 }
 
-/** Oxirgi ogohlantirish (2-qadamdan keyin keyingisi bloklash): haqni admin ushlagan — tizim avtomatik ushlaganda emas. */
-export const isFinalWarning = (measure: SellerMeasure) => measure.action === 'HOLD_FEE' && measure.status === 'ACTIVE' && measure.by === 'ADMIN';
+/**
+ * Oxirgi ogohlantirish (2-qadamdan keyin keyingisi bloklash): haq zina bo'yicha ushlangan — undan oldin ogohlantirish
+ * yoki to'xtatish bo'lgan. O'z buyurtmasi tufayli birinchi chora sifatida ushlanganda — oddiy «haq ushlab turilgan».
+ */
+export function isFinalWarning(measure: MeasureView, items: readonly SellerMeasure[]): boolean {
+  return measure.action === 'HOLD_FEE' && measure.status === 'ACTIVE' && items.some((item) => measureStep(item.action) === 1 && isAfter(measure, item));
+}
 
 /** Shu sahifa bo'yicha oxirgi ogohlantirish (to'xtatish bannerida «11.01.2027 da ogohlantirish berilgan edi»). */
 export function previousWarning(items: readonly SellerMeasure[], measure: SellerMeasure): SellerMeasure | null {
   return [...items].sort(newestFirst).find((item) => item.action === 'WARN' && item.id !== measure.id && item.streamId === measure.streamId
-    && Date.parse(item.createdAt) <= Date.parse(measure.createdAt)) ?? null;
-}
-
-// ── Dalil ──
-
-const num = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
-
-export interface QualityEvidence {
-  leads: number;
-  valid: number | null;
-  confirmed: number | null;
-  validRate: number | null;
-  confirmRate: number | null;
-}
-
-/** QUALITY dalili (backend `detectQuality`: leads, valid, confirmed, validRate, confirmRate). Lid soni bo'lmasa — `null`. */
-export function qualityEvidence(evidence: Record<string, unknown> | null | undefined): QualityEvidence | null {
-  const leads = num(evidence?.leads);
-  if (leads === null || leads <= 0) return null;
-  const valid = num(evidence?.valid);
-  const confirmed = num(evidence?.confirmed);
-  const validRate = num(evidence?.validRate) ?? (valid !== null ? Math.round((valid * 100) / leads) : null);
-  const confirmRate = num(evidence?.confirmRate) ?? (valid && confirmed !== null ? Math.round((confirmed * 100) / valid) : null);
-  return { leads, valid, confirmed, validRate, confirmRate };
+    && isAfter(measure, item)) ?? null;
 }
 
 // ── Sahifa sifati ──
@@ -113,50 +175,60 @@ export interface RowQuality {
   confirmPercent: number | null;
   validBelow: boolean;
   confirmBelow: boolean;
-  /** Sotilish = yetkazilgan / (yetkazilgan + rad), %; yakunlangan buyurtma yo'q — `null`. */
-  salesPercent: number | null;
   leadsToRate: number;
 }
 
-const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : null);
-
-/** Backend `detectQuality` bilan bir xil: kamida `minLeads` lid; yaroqli / lid va tasdiq / yaroqli chegaradan kam emas. */
-export function rowQuality(row: SellerQualityRow, thresholds: QualityThresholds): RowQuality {
-  const validPercent = percent(row.valid, row.leads);
-  const confirmPercent = percent(row.confirmed, row.valid);
-  const rated = row.leads >= thresholds.minLeads;
-  const validBelow = rated && row.valid * 100 < thresholds.validPercent * row.leads;
-  const confirmBelow = rated && (row.valid === 0 || row.confirmed * 100 < thresholds.confirmPercent * row.valid);
+/**
+ * Server bahosi (`quality`) va foizlari; qaysi ko'rsatkich chegaradan pastligi — backend `sellerQuality` ta'rifi
+ * bilan (yaroqli / lid va tasdiq / yaroqli chegaradan kam).
+ */
+export function rowQuality(row: SellerStreamQuality, rules: QualityRules): RowQuality {
+  const rated = row.quality !== 'NOT_RATED';
+  const validBelow = rated && row.validLeads * 100 < rules.validPercent * row.leads;
+  const confirmBelow = rated && (row.validLeads === 0 || row.confirmed * 100 < rules.confirmPercent * row.validLeads);
   const state: RowState = row.status === 'STOPPED' ? 'stopped'
     : row.leads === 0 ? 'noLeads'
       : !rated ? 'notRated'
-        : validBelow || confirmBelow ? 'below' : 'ok';
+        : row.quality === 'LOW' ? 'below' : 'ok';
   return {
     state,
-    validPercent,
-    confirmPercent,
+    validPercent: row.validRate,
+    confirmPercent: row.confirmRate,
     validBelow,
     confirmBelow,
-    salesPercent: percent(row.delivered, row.delivered + row.refused),
-    leadsToRate: Math.max(0, thresholds.minLeads - row.leads),
+    leadsToRate: Math.max(0, rules.minLeads - row.leads),
   };
+}
+
+/** Sotilish = yetkazilgan / (yetkazilgan + rad), % (BE-28); yakunlangan buyurtma yo'q — `null`. */
+export const salesPercent = (delivered: number, refused: number) => (delivered + refused > 0 ? Math.round((delivered / (delivered + refused)) * 100) : null);
+
+/**
+ * O'lchov boshi qarordan keyinmi: server `from` = max(oxirgi `windowDays`, oxirgi yopilgan sifat hodisasi). Davr
+ * boshidan keyin bo'lsa — qarordan keyingi yangi trafik («11.01, 16:05 dan»). Bir daqiqa — soat farqi.
+ */
+export function sinceDecision(from: string, windowDays: number, now: number): boolean {
+  return Date.parse(from) > now - windowDays * DAY + 60_000;
 }
 
 // ── Ushlab turilgan haq ──
 
 export type FeeCardState =
-  | { kind: 'held'; holds: SellerFeeHold[] }
-  | { kind: 'decided'; hold: SellerFeeHold }
+  | { kind: 'held'; holds: SellerHeldFee[]; count: number; amount: number }
+  | { kind: 'decided'; measure: MeasureView; via: 'RELEASE' | 'BLOCK' }
   | { kind: 'none' };
 
-/** Ushlab turilganlar bo'lsa — ular; bo'lmasa eng oxirgi qaror (qo'yib yuborildi / bekor qilindi); bo'lmasa — «0 so‘m». */
-export function feeCardState(holds: Pick<SellerFeeHolds, 'items'>): FeeCardState {
-  const held = holds.items.filter((item) => item.status === 'HELD').sort((a, b) => Date.parse(b.heldAt) - Date.parse(a.heldAt));
-  if (held.length) return { kind: 'held', holds: held };
-  const decided = holds.items
-    .filter((item) => item.status !== 'HELD')
-    .sort((a, b) => Date.parse(b.decidedAt ?? b.heldAt) - Date.parse(a.decidedAt ?? a.heldAt));
-  return decided.length ? { kind: 'decided', hold: decided[0] } : { kind: 'none' };
+/**
+ * Faol ushlashlar bo'lsa — ular (server `heldFees`); bo'lmasa oxirgi qaror tarixdan: qo'yib yuborildi yoki bloklashda
+ * bekor qilindi (oldin ushlash bo'lgan bo'lsa); bo'lmasa — «0 so‘m».
+ */
+export function feeCardState(held: SellerHeldFees, items: readonly MeasureView[]): FeeCardState {
+  if (held.count > 0) return { kind: 'held', holds: held.items, count: held.count, amount: held.amount };
+  const sorted = [...items].sort(newestFirst);
+  const decision = sorted.find((item) => item.action === 'RELEASE_FEE'
+    || (item.action === 'BLOCK_AFFILIATE' && sorted.some((hold) => hold.action === 'HOLD_FEE' && isAfter(item, hold))));
+  if (!decision) return { kind: 'none' };
+  return { kind: 'decided', measure: decision, via: decision.action === 'RELEASE_FEE' ? 'RELEASE' : 'BLOCK' };
 }
 
 // ── Telefon niqobi (mezon 3) ──

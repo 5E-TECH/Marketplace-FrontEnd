@@ -3249,6 +3249,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/delivery-tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sinovlar ro‘yxati (yangilari oldin) */
+        get: operations["AdminDeliveryTestsController_list"];
+        put?: never;
+        /**
+         * Sinovni boshlash: mahsulot, ikki rejim, boshlanish va tugash
+         * @description Mahsulotning faol sahifalari ID tartibida navbat bilan A va B ga bo‘linadi; sinov davomida ochilgan sahifa kam sahifali guruhga tushadi. Har sahifa narxi va yetkazishi o‘z rejimida, lid shu rejim bilan muhrlanadi (buyurtma narx nusxasi ham, NRX-10). O‘tgan boshlanish vaqti — hozirdan.
+         */
+        post: operations["AdminDeliveryTestsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/delivery-tests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bitta sinov */
+        get: operations["AdminDeliveryTestsController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/delivery-tests/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hisobot: lid, tasdiq %, sotilish %, platforma natijasi va farqning ishonchliligi
+         * @description Ulushlar — ikki proporsiya z-testi (p-qiymat va farqning 95% oralig‘i); platforma natijasi — bir lidga o‘rtachalar farqi. p < 0.05 — SIGNIFICANT, aks holda INSUFFICIENT («yetarli emas») [taklif].
+         */
+        get: operations["AdminDeliveryTestsController_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/delivery-tests/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sinovni muddatidan oldin to‘xtatish
+         * @description Sahifalar darhol sukut rejimiga qaytadi; yozilgan lidlar hisobotda qoladi.
+         */
+        post: operations["AdminDeliveryTestsController_stop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/landing/{code}": {
         parameters: {
             query?: never;
@@ -13074,6 +13152,146 @@ export interface components {
             /** @example Sinov oldindan belgilangan posilka soniga yetguncha natijaga qarab to‘xtatilmaydi (sinov-s1-s3.md) */
             note: string;
         };
+        DeliveryTestDto: {
+            /** @example 7 */
+            id: string;
+            /** @example 501 */
+            productId: string;
+            /** @enum {string} */
+            modeA: "SEPARATE" | "PARTIAL" | "FREE";
+            /** @enum {string} */
+            modeB: "SEPARATE" | "PARTIAL" | "FREE";
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: date-time */
+            stoppedAt: string | null;
+            /** @enum {string} */
+            state: "SCHEDULED" | "RUNNING" | "FINISHED" | "STOPPED";
+            /**
+             * @description A guruhidagi sahifalar
+             * @example 5
+             */
+            pagesA: number;
+            /**
+             * @description B guruhidagi sahifalar
+             * @example 5
+             */
+            pagesB: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        DeliveryTestListDto: {
+            items: components["schemas"]["DeliveryTestDto"][];
+        };
+        CreateDeliveryTestDto: {
+            /** @example 501 */
+            productId: string;
+            /**
+             * @example PARTIAL
+             * @enum {string}
+             */
+            modeA: "SEPARATE" | "PARTIAL" | "FREE";
+            /**
+             * @example FREE
+             * @enum {string}
+             */
+            modeB: "SEPARATE" | "PARTIAL" | "FREE";
+            /**
+             * @description Boshlanish (ISO 8601); o‘tgan vaqt — hozirdan boshlanadi
+             * @example 2027-01-10T00:00:00+05:00
+             */
+            startsAt: string;
+            /**
+             * @description Tugash (ISO 8601); shu vaqtdan sahifalar sukut rejimiga qaytadi
+             * @example 2027-02-10T00:00:00+05:00
+             */
+            endsAt: string;
+        };
+        DeliveryTestArmDto: {
+            /**
+             * @example A
+             * @enum {string}
+             */
+            arm: "A" | "B";
+            /** @enum {string} */
+            mode: "SEPARATE" | "PARTIAL" | "FREE";
+            /** @example 5 */
+            pages: number;
+            /**
+             * @description Yaroqli asosiy lidlar (dublikat, yaroqsiz, tekshiruvdagi kirmaydi)
+             * @example 500
+             */
+            leads: number;
+            /** @example 250 */
+            confirmed: number;
+            /**
+             * @description Tasdiq %: tasdiqlangan / lidlar
+             * @example 50
+             */
+            confirmRate: number | null;
+            /**
+             * @description Mijoz olgan (yetkazilgan)
+             * @example 180
+             */
+            delivered: number;
+            /**
+             * @description Rad etilgan (yetkazilmasdan)
+             * @example 40
+             */
+            refused: number;
+            /**
+             * @description Sotilish %: yetkazilgan / (yetkazilgan + rad), TZ 1-bo‘lim
+             * @example 81.8
+             */
+            saleRate: number | null;
+            /**
+             * @description Platforma natijasi, so‘m: qaytarilmagan yetkazilgan buyurtmalarda platforma xizmati + ustamaning platforma ulushi [taklif]
+             * @example 3600000
+             */
+            platformResult: number;
+            /**
+             * @description Bir lidga platforma natijasi, so‘m
+             * @example 7200
+             */
+            platformResultPerLead: number | null;
+        };
+        DeliveryTestDifferenceDto: {
+            /**
+             * @description A − B (ulushda 0..1, natijada so‘m)
+             * @example 0.1
+             */
+            difference: number | null;
+            /** @description 95% oraliq quyi chegarasi */
+            ciLow: number | null;
+            /** @description 95% oraliq yuqori chegarasi */
+            ciHigh: number | null;
+            z: number | null;
+            /** @example 0.0015 */
+            pValue: number | null;
+            /** @enum {string} */
+            verdict: "SIGNIFICANT" | "INSUFFICIENT";
+        };
+        DeliveryTestComparisonDto: {
+            /** @description Ikki proporsiya z-testi */
+            confirmRate: components["schemas"]["DeliveryTestDifferenceDto"];
+            /** @description Ikki proporsiya z-testi */
+            saleRate: components["schemas"]["DeliveryTestDifferenceDto"];
+            /** @description Bir lidga platforma natijasi — o‘rtachalar farqi (Welch, normal yaqinlashuv) */
+            platformResultPerLead: components["schemas"]["DeliveryTestDifferenceDto"];
+        };
+        DeliveryTestReportDto: {
+            test: components["schemas"]["DeliveryTestDto"];
+            arms: components["schemas"]["DeliveryTestArmDto"][];
+            comparison: components["schemas"]["DeliveryTestComparisonDto"];
+            /** @description Sahifalar teng bo‘lingan (guruhlar farqi ko‘pi bilan 1) */
+            balanced: boolean;
+            /** Format: date-time */
+            generatedAt: string;
+            /** @description Usul izohi */
+            note?: string;
+        };
         LandingPageCreativeDto: {
             /** @example 9001 */
             id: string;
@@ -13173,6 +13391,11 @@ export interface components {
              * @example 50000
              */
             addressDeliveryFee: number;
+            /**
+             * @description BE-102: sahifa yetkazish rejimi sinovida bo‘lsa — shu sahifaning rejimi (narx va yetkazish shunga mos); sinovsiz — maydon yo‘q
+             * @enum {string}
+             */
+            deliveryMode?: "SEPARATE" | "PARTIAL" | "FREE";
         };
         LandingPageDto: {
             /** @example k7Qm2x */
@@ -27898,6 +28121,235 @@ export interface operations {
                 content: {
                     "text/csv": string;
                 };
+            };
+        };
+    };
+    AdminDeliveryTestsController_list: {
+        parameters: {
+            query?: {
+                productId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestListDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminDeliveryTestsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDeliveryTestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestDto"];
+                };
+            };
+            /** @description Rejimlar bir xil, davr noto‘g‘ri yoki maydon xato */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+            /** @description DELIVERY_TEST_OVERLAP — shu mahsulotda davri kesishgan sinov bor */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminDeliveryTestsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+            /** @description Sinov topilmadi */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminDeliveryTestsController_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestReportDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+            /** @description Sinov topilmadi */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminDeliveryTestsController_stop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+            /** @description Sinov topilmadi */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description DELIVERY_TEST_CLOSED — sinov allaqachon tugagan yoki to‘xtatilgan */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

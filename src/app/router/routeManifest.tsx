@@ -203,6 +203,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/supervisor/leads', load: leads, roles: ['SUPERVISOR'], label: 'nav.leads', navIcon: <Inbox /> },
   { path: '/supervisor/leads/:leadId', load: lead, roles: ['SUPERVISOR'], label: 'nav.leads', section: '/supervisor/leads' },
   { path: '/supervisor/orders', load: orders, roles: ['SUPERVISOR'], label: 'nav.orders', navIcon: <ShoppingBag /> },
+  // «Muammoli» tabi (FE-74, karkas-E 3.2.4 `nazoratchi-muammoli`): Buyurtmalar sahifasi, sabab bo'yicha ro'yxat (`?reason=`).
+  { path: '/supervisor/orders/problems', load: orders, roles: ['SUPERVISOR'], label: 'nav.orders', section: '/supervisor/orders' },
   { path: '/supervisor/orders/:orderId', load: order, roles: ['SUPERVISOR'], label: 'nav.orders', section: '/supervisor/orders' },
   { path: '/supervisor/operators', load: () => import('../../pages/SupervisorOperatorsPage/SupervisorOperatorsPage'), roles: ['SUPERVISOR'], label: 'nav.operators', navIcon: <Headset /> },
   // Operator profili (FE-21, nazoratchi-operator-profili): «Operatorlar» ichki sahifasi.
@@ -299,6 +301,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/admin/sellers/self-employed', load: selfEmployed, roles: ['ADMIN', 'SUPERADMIN', 'FINANCE'], label: 'jsh.title', section: '/admin/sellers' },
   { path: '/admin/sellers/self-employed/:applicationId', load: selfEmployed, roles: ['ADMIN', 'SUPERADMIN', 'FINANCE'], label: 'jsh.title', section: '/admin/sellers' },
   { path: '/admin/sellers/pages', load: () => import('../../pages/AdminSellerPagesPage/AdminSellerPagesPage'), roles: ADMIN_ROLES, label: 'jsh.tab.pages', section: '/admin/sellers' },
+  // «Ommaviy xabarlar» (FE-62, admin-ommaviy-xabarlar; karkas-E: «Sotuvchilar» tabi): tarix — admin va superadmin, yuborish — superadmin.
+  { path: '/admin/sellers/broadcasts', load: () => import('../../pages/AdminBroadcastsPage/AdminBroadcastsPage'), roles: ADMIN_ROLES, label: 'sel.tab.broadcasts', section: '/admin/sellers' },
   { path: '/admin/sellers/:sellerId', load: () => import('../../pages/AdminSellerPage/AdminSellerPage'), roles: ADMIN_ROLES, label: 'sel.card.title', section: '/admin/sellers' },
   // «Optoviklar»: yorliqlar — «Optoviklar» (FE-25, sukut), «Postavkalar» (FE-16, admin-postavka), «Yangi arizalar» (M2); postavka tafsiloti — ichki sahifa.
   { path: '/admin/wholesalers', load: () => import('../../pages/AdminWholesalersPage/AdminWholesalersPage'), roles: ADMIN_ROLES, label: 'nav.wholesalers', navIcon: <Building2 />, navGroup: 'navGroup.partners' },
@@ -324,6 +328,7 @@ export const appRoutes: readonly AppRoute[] = [
   // Integratsiyalar (FE-37): Elchi posilkalari va webhooklar, «Jurnal», «Tizim holati»; telefonda webhook tanasi va
   // «So‘rov va javob» — alohida sahifa.
   { path: '/admin/integrations', load: integrations, roles: ADMIN_ROLES, label: 'nav.integrations', navIcon: <Plug />, navGroup: 'navGroup.system' },
+  { path: '/admin/integrations/forecast', load: integrations, roles: ADMIN_ROLES, label: 'nav.integrations', section: '/admin/integrations' },
   { path: '/admin/integrations/journal', load: integrations, roles: ADMIN_ROLES, label: 'nav.integrations', section: '/admin/integrations' },
   { path: '/admin/integrations/system', load: integrations, roles: ADMIN_ROLES, label: 'nav.integrations', section: '/admin/integrations' },
   { path: '/admin/integrations/webhooks/:eventId', load: integrations, roles: ADMIN_ROLES, label: 'nav.integrations', section: '/admin/integrations' },

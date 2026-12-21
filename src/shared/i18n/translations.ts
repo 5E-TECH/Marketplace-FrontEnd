@@ -54,6 +54,7 @@ import { financeBonusReceiptsTranslations } from './financeBonusReceiptsTranslat
 import { selfEmployedReviewTranslations } from './selfEmployedReviewTranslations';
 import { supervisorTranslations } from './supervisorTranslations';
 import { redListTranslations } from './redListTranslations';
+import { problemOrdersTranslations } from './problemOrdersTranslations';
 import { supervisorWorkspaceTranslations } from './supervisorWorkspaceTranslations';
 import { operatorProfileTranslations } from './operatorProfileTranslations';
 import { callsPagesTranslations } from './callsPagesTranslations';
@@ -76,7 +77,11 @@ import { dashboardTranslations } from './dashboardTranslations';
 import { wholesalerPaymentsTranslations } from './wholesalerPaymentsTranslations';
 import { sellerLeadsTranslations } from './sellerLeadsTranslations';
 import { wholesalerOrdersTranslations } from './wholesalerOrdersTranslations';
+import { apiErrorTranslations } from './apiErrorTranslations';
 import { supervisorReportTranslations } from './supervisorReportTranslations';
+import { deliveryTestTranslations } from './deliveryTestTranslations';
+import { elchiForecastTranslations } from './elchiForecastTranslations';
+import { broadcastTranslations } from './broadcastTranslations';
 
 export const translations = {
   uz: {
@@ -180,7 +185,12 @@ export const translations = {
     ...wholesalerPaymentsTranslations.uz,
     ...sellerLeadsTranslations.uz,
     ...wholesalerOrdersTranslations.uz,
+    ...apiErrorTranslations.uz,
     ...supervisorReportTranslations.uz,
+    ...deliveryTestTranslations.uz,
+    ...elchiForecastTranslations.uz,
+    ...broadcastTranslations.uz,
+    ...problemOrdersTranslations.uz,
   },
   ru: {
     'common.search': 'Поиск...', 'common.save': 'Сохранить', 'common.cancel': 'Отмена',
@@ -283,7 +293,12 @@ export const translations = {
     ...wholesalerPaymentsTranslations.ru,
     ...sellerLeadsTranslations.ru,
     ...wholesalerOrdersTranslations.ru,
+    ...apiErrorTranslations.ru,
     ...supervisorReportTranslations.ru,
+    ...deliveryTestTranslations.ru,
+    ...elchiForecastTranslations.ru,
+    ...broadcastTranslations.ru,
+    ...problemOrdersTranslations.ru,
   },
   en: {
     'common.search': 'Search...', 'common.save': 'Save', 'common.cancel': 'Cancel',
@@ -386,7 +401,12 @@ export const translations = {
     ...wholesalerPaymentsTranslations.en,
     ...sellerLeadsTranslations.en,
     ...wholesalerOrdersTranslations.en,
+    ...apiErrorTranslations.en,
     ...supervisorReportTranslations.en,
+    ...deliveryTestTranslations.en,
+    ...elchiForecastTranslations.en,
+    ...broadcastTranslations.en,
+    ...problemOrdersTranslations.en,
   },
 } as const satisfies Record<Language, Record<string, string>>;
 
