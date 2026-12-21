@@ -2,13 +2,14 @@ import { delay, http, type HttpHandler } from 'msw';
 import { db } from '../db';
 import { mockProductReturns } from '../fixtures/wholesalerFinance';
 import {
-  MOCK_COUNTING, MOCK_DEFECT_PHOTOS, MOCK_RESERVED_ORDERS, mockExpiryDashboard, mockExpiryLots, mockStockDefects, mockStockHandover, mockStockMovements,
+  MOCK_COUNTING, MOCK_RESERVED_ORDERS, mockExpiryDashboard, mockExpiryLots, mockStockDefects, mockStockHandover, mockStockMovements,
 } from '../fixtures/wholesalerStock';
 import { samplePdf } from '../samplePdf';
 import type { components } from '../../generated/api-types';
 import { mockNow } from '../mockClock';
 import { API, fail, ok, pageOf, periodError, tashkentDate } from '../utils';
 import { cabinetLots, guard } from './wholesalerCabinet';
+import { MOCK_HANDED_ACT } from './wholesalerOrders';
 
 /**
  * Optovik kabineti (FE-23) — qoldiq sahifasi endpointlari (BE-25, backend dev be908a7; FE-23 §8–§9): partiyalar,
@@ -110,9 +111,8 @@ export const wholesalerStockHandlers: HttpHandler[] = [
     const { denied, wholesaler } = guard(request, cookies);
     if (denied) return denied;
     if (!isSample(wholesaler.id, scenarioOf(cookies))) return ok({ items: [], returnAct: null } satisfies Schemas['WholesalerStockDefectsDto']);
-    // Taklif fe-41 §4: brak rasmlari (`photos`) — backendda yo'q maydon.
-    const defects = mockStockDefects(tashkentDate(mockNow()), receivedAtOf);
-    return ok({ ...defects, items: defects.items.map((item) => ({ ...item, photos: MOCK_DEFECT_PHOTOS[item.id] ?? [] })) } satisfies Schemas['WholesalerStockDefectsDto']);
+    // Backend kabi: brak rasmlari (`photos`, taklif fe-41 §4) yo'q — oyna «rasmlarni server hali bermaydi» deydi.
+    return ok(mockStockDefects(tashkentDate(mockNow()), receivedAtOf) satisfies Schemas['WholesalerStockDefectsDto']);
   }),
 
   http.get(`${API}/wholesaler/stock/in-progress`, ({ request, cookies }) => {
@@ -170,8 +170,11 @@ export const wholesalerStockHandlers: HttpHandler[] = [
     const today = tashkentDate();
     const defects = mockStockDefects(today, receivedAtOf);
     const handover = mockStockMovements(today).filter((item) => item.type === 'SHIPPED' && item.act?.id === id);
+    // FE-41: topshirilgan OT-akt («Olib ketildi», `mockReturnActs=handed`) — partiyani qaytarib olish.
+    const handed = cookies.mockReturnActs === 'handed' && id === MOCK_HANDED_ACT.number;
     const lines = id === defects.returnAct.number
       ? [`Brakni topshirish akti ${id}`, wholesaler.name, ...defects.items.map((item) => `${item.productName}: ${item.quantity} dona`)]
+      : handed ? [`Optovikka topshirish akti ${id}`, wholesaler.name, `Qaytarib olish: ${MOCK_HANDED_ACT.lotReturn} dona`]
       : handover.length
         ? [`Kuryerga topshirish akti ${id}`, wholesaler.name, ...handover.map((item) => `${item.productName}: ${Math.abs(item.quantity)} dona · ${item.lotNumber ?? ''}`)]
         : defects.items.filter((item) => item.act?.id === id).map((item) => `Brak akti ${id} · ${item.productName}: ${item.quantity} dona · qaytgan ${item.orderNumber ?? ''}`);

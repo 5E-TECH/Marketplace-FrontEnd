@@ -3,6 +3,7 @@ import { saleUntil } from '../../features/inbound/lib/expiry';
 import { SHIPMENT_STATUSES, type ShipmentAuthorRole } from '../../features/inbound/model/inboundTypes';
 import { db } from '../db';
 import type { MockLot, MockShipment, MockShipmentItem } from '../fixtures/inbound';
+import type { MockMovement } from '../fixtures/skuCells';
 import { samplePdf } from '../samplePdf';
 import { API, fail, ok, pageOf, tashkentDate } from '../utils';
 import { currentMockUser } from './auth';
@@ -18,7 +19,7 @@ const ID = /^[1-9]\d{0,18}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const CELL = /^[A-Za-z0-9][A-Za-z0-9-]{0,31}$/;
 
-function guard(request: Request, cookies: Record<string, string>, roles = STAFF_ROLES) {
+export function guard(request: Request, cookies: Record<string, string>, roles = STAFF_ROLES) {
   const user = currentMockUser(request, cookies);
   if (!user) return { denied: fail(401, 'UNAUTHENTICATED', 'Sessiya tugagan'), user: null };
   if (!roles.includes(user.role)) return { denied: fail(403, 'FORBIDDEN', 'Bu amal sizning rolingizga ruxsat etilmagan'), user: null };
@@ -45,9 +46,9 @@ export function skuOf(productId: string) {
 const text = (value: unknown) => (typeof value === 'string' || typeof value === 'number' ? String(value) : '');
 
 /** Sotuvdan chiqqan (sotuv oxiri o'tgan) partiya «mavjud»ga kirmaydi. */
-const isBlocked = (lot: MockLot, today = tashkentDate()) => saleUntil(lot.expiryDate) < today;
-const lotDto = (lot: MockLot) => ({ ...lot, sellableUntil: saleUntil(lot.expiryDate), blocked: isBlocked(lot) });
-const blockedOf = (variantId: string) => inbound().lots.filter((lot) => lot.variantId === variantId && isBlocked(lot)).reduce((sum, lot) => sum + lot.quantity, 0);
+export const isBlocked = (lot: MockLot, today = tashkentDate()) => saleUntil(lot.expiryDate) < today;
+export const lotDto = (lot: MockLot) => ({ ...lot, sellableUntil: saleUntil(lot.expiryDate), blocked: isBlocked(lot) });
+export const blockedOf = (variantId: string) => inbound().lots.filter((lot) => lot.variantId === variantId && isBlocked(lot)).reduce((sum, lot) => sum + lot.quantity, 0);
 
 /** Admin mahsulotlari ro'yxatiga qo'shimcha: boshqa optoviklarning (Namuna Farm) SKU lari — `shopId` bo'yicha. */
 export function inboundProductRecords(shopId: string) {
@@ -57,7 +58,7 @@ export function inboundProductRecords(shopId: string) {
   }));
 }
 
-/** `GET /admin/inventory/stock` — omborchi ko'rinishi (BE-16, BE-17 `cell`, `blocked`) + taklif maydonlari. */
+/** `GET /admin/inventory/stock` — omborchi ko'rinishi (BE-16, BE-17 `cell`, `blocked`) + taklif maydonlari (FE-16, FE-39). */
 export function warehouseStockRows(shopId?: string | null) {
   const data = inbound();
   return data.skus.filter((item) => (item.onHand > 0 || item.defect > 0) && (!shopId || item.wholesalerId === shopId)).map((item) => {
@@ -68,8 +69,20 @@ export function warehouseStockRows(shopId?: string | null) {
       productName: item.name, variantName: null, sku: `SKU-${item.productId}`, catalogMissing: false, barcode: item.barcode, cell: item.cell,
       onHand: item.onHand, reserved: item.reserved, available: Math.max(0, item.onHand - item.reserved - blocked), blocked, lowStockThreshold: 5,
       defect: item.defect, reservedToday: item.reserved - item.reservedTomorrow, reservedTomorrow: item.reservedTomorrow,
+      // Taklif (FE-39 §1): turkum, og'irlik, muddat kuzatiladimi.
+      categoryName: item.category ?? null, weightKg: item.weightKg ?? null, expiryTracked: item.expiryTracked,
     };
   });
+}
+
+/** Harakatlar jurnali (BE-16 `stock_movement`): qabul, tuzatish va ko'chirish yozadi (FE-39 «Harakatlar»). */
+export function recordMovement(entry: Omit<MockMovement, 'id' | 'createdAt' | 'orderId' | 'fromCell' | 'toCell'> & Partial<Pick<MockMovement, 'orderId' | 'fromCell' | 'toCell'>>) {
+  const movement: MockMovement = {
+    orderId: null, fromCell: null, toCell: null, ...entry,
+    id: String(Math.max(0, ...inbound().movements.map((item) => Number(item.id))) + 1), createdAt: new Date().toISOString(),
+  };
+  inbound().movements.push(movement);
+  return movement;
 }
 
 function nextId() {
@@ -185,6 +198,12 @@ export const warehouseHandlers = [
         stock.onHand += good;
         stock.defect += defect;
         stock.cell = item.cell;
+        if (good > 0) {
+          recordMovement({
+            variantId: stock.variantId, type: 'INBOUND', quantity: good, onHandAfter: stock.onHand, reservedAfter: stock.reserved,
+            referenceType: 'INBOUND_SHIPMENT', referenceId: shipment.id, reason: `Postavka ${shipment.number}`, actorId: user.id, actorName: user.name,
+          });
+        }
       }
       if (good > 0 && item.expiryDate) {
         inbound().lots.push({ id: `${item.id}0`, variantId: item.variantId, sku: item.sku, productName: item.productName, batch: item.batch, expiryDate: item.expiryDate, quantity: good });
@@ -240,6 +259,10 @@ export const warehouseHandlers = [
     if (stock.onHand + delta < stock.reserved) return fail(409, 'CONFLICT', 'Qoldiq band qilingandan kam bo‘lmaydi');
     stock.onHand += delta;
     if (lot) lot.quantity += delta;
+    recordMovement({
+      variantId: stock.variantId, type: lot && delta < 0 ? 'WRITE_OFF' : 'ADJUST', quantity: delta, onHandAfter: stock.onHand, reservedAfter: stock.reserved,
+      referenceType: 'ADJUSTMENT', referenceId: null, reason: String(body.reason).trim(), actorId: null, actorName: null,
+    });
     const result = { variantId: stock.variantId, warehouseId: '1', onHand: stock.onHand, reserved: stock.reserved, available: Math.max(0, stock.onHand - stock.reserved - blockedOf(stock.variantId)) };
     if (key) inbound().replies.set(key, result);
     return ok(result);
