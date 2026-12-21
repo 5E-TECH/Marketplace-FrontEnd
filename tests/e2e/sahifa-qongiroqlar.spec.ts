@@ -4,8 +4,9 @@ import {
   addMockOperatorLiveCall,
   clearMockOperatorCalls,
   MOCK_OPERATOR_EXPIRED_DAYS,
+  mockBonusCancellations,
   mockOperatorCallId,
-  setMockOperatorBonusCancelled,
+  setMockOperatorBonus,
   setMockOperatorCallRecording,
   setMockOperatorCallsMoment,
 } from '../../src/mocks/handlers/operatorCalls';
@@ -144,14 +145,15 @@ test.describe('operator — Statistikam', () => {
     await expect(period).not.toContainText('NaN');
   });
 
-  test('bonus qaytarib olindi — «Batafsil» oynasi', async ({ page }) => {
-    setMockOperatorBonusCancelled(20_000);
+  test('bonus qaytarib olindi — «Batafsil» oynasi (BE-51 `bonusCancellations`)', async ({ page }) => {
+    setMockOperatorBonus({ salesEarned: 45_000, salesCount: 3, cancellations: mockBonusCancellations(NOW) });
     await signIn(page, OPERATOR);
     await page.goto('/operator/stats');
     const bonus = page.getByTestId('operator-stats-today').getByTestId('kpi-bonus');
-    await expect(bonus).toContainText(/Qaytarib olindi: 20\s000 so‘m/);
+    await expect(bonus).toContainText('Qaytarib olindi: 2 ta buyurtma');
     await bonus.getByTestId('bonus-details').click();
     const dialog = page.getByTestId('bonus-dialog');
+    await expect(dialog).toContainText('Bugun · 2 ta buyurtma bo‘yicha');
     await expect(dialog).toContainText('L-1219');
     await expect(dialog).toContainText('Soxta tasdiq');
   });

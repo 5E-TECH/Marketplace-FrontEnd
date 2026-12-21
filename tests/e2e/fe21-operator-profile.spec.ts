@@ -185,7 +185,8 @@ test('operator topilmadi (404): sarlavha va ro‘yxatga havola', async ({ page }
 test('taklif endpointlari yo‘q (404): ism, holat va qo‘ng‘iroqlar chiqadi, ko‘rsatkichlar «—», bloklar yashirilmaydi', async ({ page }) => {
   await page.route('**/api/v1/supervisor/operators/*/profile', (route) => route.fulfill(missing));
   await page.route('**/api/v1/supervisor/operators/*/stats**', (route) => route.fulfill(missing));
-  await page.route('**/api/v1/admin/operators/stats**', (route) => route.fulfill(missing));
+  // Zaxira manbai (BE-55 `/supervisor/metrics`) ham javob bermasa — ko'rsatkichlar «—», bloklar joyida.
+  await page.route('**/api/v1/supervisor/metrics**', (route) => route.fulfill(missing));
   await page.route('**/api/v1/supervisor/team**', (route) => route.fulfill(missing));
   await signIn(page);
   // Qo'ng'iroqlar — mavjud `GET /calls` dan (bugungi): namunadagi qo'ng'iroqlar nisbiy vaqtda, yarim tundan keyin kechaga
