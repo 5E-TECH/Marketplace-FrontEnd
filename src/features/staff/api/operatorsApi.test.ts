@@ -4,7 +4,9 @@ import { db } from '../../../mocks/db';
 import { findMockUserById, mockTokenFor, mockUserByRole } from '../../../mocks/fixtures/users';
 import { getApiErrorFields, getApiErrorMessage } from '../../../shared/api/apiError';
 import { httpClient } from '../../../shared/api/httpClient';
-import { assignTeam, changeTeamSupervisor, createTeam, deleteOperatorPhone, getOperatorPhone, getOperatorsLive, getOperatorsStats, setOperatorPhone, statsRange } from './operatorsApi';
+import {
+  assignTeam, changeTeamSupervisor, createTeam, deleteOperatorPhone, getOperatorPhone, getOperatorsLive, getOperatorsStats, parseOperatorMetricsRow, setOperatorPhone, statsRange,
+} from './operatorsApi';
 import { createStaff } from './staffApi';
 
 /** FE-15 «Operatorlar jamoasi»: queue-summary (BE-13/BE-25) va taklif endpointlari (§13) — mock orqali. */
@@ -64,14 +66,41 @@ describe('operatorlar jamoasi', () => {
     expect(await statusOf(setOperatorPhone({ id: 'U-1057', kind: 'EXTENSION', value: '1057' }))).toBe(403);
   });
 
-  it('ko‘rsatkichlar: bugun va oxirgi 7 kun (Toshkent sanasi), yaroqli lidlar bilan', async () => {
-    as('ADMIN');
+  it('ko‘rsatkichlar (QA 12-21, b0e9ab7): admin — /admin/metrics, nazoratchi — /supervisor/metrics, groupBy=OPERATOR', async () => {
     expect(statsRange('week', Date.parse('2026-11-27T10:00:00Z'))).toEqual({ from: '2026-11-21', to: '2026-11-27' });
-    const today = await getOperatorsStats('today');
-    expect(today?.find((row) => row.operatorId === 'U-0003')).toEqual({ operatorId: 'U-0003', attempts: 38, confirmed: 9, valid: 22, approveRate: 41, firstCallMedianMinutes: 4, sold: null, shipped: null, answered: 25 });
-    const week = await getOperatorsStats('week');
-    // FE-11 taklif: sotilish foizi — 7 kunda (mijoz olgan / jo'natilgan).
-    expect(week?.find((row) => row.operatorId === 'U-0003')).toMatchObject({ attempts: 391, confirmed: 94, valid: 216, approveRate: 44, sold: 18, shipped: 25 });
+    const urls: string[] = [];
+    const spy = httpClient.interceptors.request.use((config) => {
+      urls.push(`${config.url ?? ''}?${new URLSearchParams(config.params as Record<string, string>).toString()}`);
+      return config;
+    });
+    try {
+      as('ADMIN');
+      const today = await getOperatorsStats('today', 'admin');
+      // valid ← worked, sold ← delivered, shipped ← delivered + refused; suhbatlar soni backendda yo'q — null.
+      expect(today?.find((row) => row.operatorId === 'U-0003')).toEqual({ operatorId: 'U-0003', attempts: 38, confirmed: 9, valid: 22, approveRate: 41, firstCallMedianMinutes: 4, sold: 0, shipped: 0, answered: null });
+      const week = await getOperatorsStats('week', 'admin');
+      expect(week?.find((row) => row.operatorId === 'U-0003')).toMatchObject({ attempts: 391, confirmed: 94, valid: 216, approveRate: 44, sold: 18, shipped: 25 });
+      expect(week?.some((row) => row.operatorId === 'TOTAL')).toBe(false);
+      as('SUPERVISOR');
+      const team = await getOperatorsStats('today', 'supervisor');
+      expect(team?.find((row) => row.operatorId === 'U-1059')).toMatchObject({ attempts: 41, confirmed: 11, valid: 24, approveRate: 46 });
+      expect(urls.map((url) => url.replace(/from=[\d-]+&to=[\d-]+/, 'from&to'))).toEqual([
+        '/admin/metrics?from&to&groupBy=OPERATOR', '/admin/metrics?from&to&groupBy=OPERATOR', '/supervisor/metrics?from&to&groupBy=OPERATOR',
+      ]);
+      // Backend rollari: nazoratchiga /admin/metrics, adminga /supervisor/metrics — 403.
+      expect(await statusOf(getOperatorsStats('today', 'admin'))).toBe(403);
+      as('ADMIN');
+      expect(await statusOf(getOperatorsStats('today', 'supervisor'))).toBe(403);
+    } finally {
+      httpClient.interceptors.request.eject(spy);
+    }
+  });
+
+  it('ko‘rsatkichlar qatori: backend `PlatformLeadMetricsRowDto` (operator kesimi) → jadval qatori', () => {
+    const row = { key: '22', clicks: null, leads: null, invalid: null, duplicates: null, validLeads: null, noContact: null, attempts: 12, worked: 7, confirmed: 3, delivered: 2, refused: 1, validLeadRate: null, approveRate: 43, saleRate: 67, lostLeadRate: null, firstCallMedianMinutes: null, averageCheck: null, affiliateIncome: null, epc: null };
+    expect(parseOperatorMetricsRow(row)).toEqual({ operatorId: '22', attempts: 12, confirmed: 3, valid: 7, approveRate: 43, firstCallMedianMinutes: null, sold: 2, shipped: 3, answered: null });
+    // Davrda tasdiqlangan buyurtmalar hali yakunlanmagan: sotilish 0 / 0 — foiz chiqmaydi («—»).
+    expect(parseOperatorMetricsRow({ ...row, delivered: 0, refused: 0, approveRate: null })).toMatchObject({ sold: 0, shipped: 0, approveRate: null });
   });
 
   it('jamoa: yangi operator, jamoaga biriktirish; band nazoratchi — 409; nazoratchi bo‘lmagan — 400', async () => {

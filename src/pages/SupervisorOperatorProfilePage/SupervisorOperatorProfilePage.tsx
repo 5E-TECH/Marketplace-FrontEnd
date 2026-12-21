@@ -66,8 +66,8 @@ export default function SupervisorOperatorProfilePage() {
   const lastWeek = useOperatorPeriodStatsQuery(operatorId, ranges.last7);
   const selectedWeek = useOperatorPeriodStatsQuery(operatorId, ranges[period]);
   const p = profile.data ?? null;
-  // Zaxira: profil taklifi bugungi ko'rsatkichlarni bermasa — `/admin/operators/stats` (FE-15 taklifi).
-  const fallback = useOperatorsStatsQuery('today', !profile.isPending && !p?.today);
+  // Zaxira: profil taklifi bugungi ko'rsatkichlarni bermasa — `/supervisor/metrics` operator kesimi (BE-55).
+  const fallback = useOperatorsStatsQuery('today', 'supervisor', !profile.isPending && !p?.today);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
 
   const live = operators.data?.find((item) => item.operatorId === operatorId) ?? null;

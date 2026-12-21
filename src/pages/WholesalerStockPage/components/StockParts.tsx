@@ -1,9 +1,8 @@
 import { Image as ImageIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { StockMovementType } from '../../../features/wholesalerCabinet/model/stockTypes';
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
-import { MOVEMENT_TONE } from '../model/stockView';
+import { MOVEMENT_TONE, type MovementKind } from '../model/stockView';
 import styles from '../WholesalerStockPage.module.css';
 
 export type TagTone = 'success' | 'info' | 'warning' | 'danger' | 'neutral';
@@ -13,9 +12,9 @@ export function Tag({ tone, children }: { tone: TagTone; children: ReactNode }) 
   return <span className={styles.tag} data-tone={tone}>{children}</span>;
 }
 
-export function MoveTag({ type }: { type: StockMovementType }) {
+export function MoveTag({ kind }: { kind: MovementKind }) {
   const { t } = useTranslation();
-  return <Tag tone={MOVEMENT_TONE[type]}>{t(`wc.stock.move.${type}` as TranslationKey)}</Tag>;
+  return <Tag tone={MOVEMENT_TONE[kind]}>{t(`wc.stock.move.${kind}` as TranslationKey)}</Tag>;
 }
 
 /** Bo'lim sarlavhasi: nom va izoh (13/18). */

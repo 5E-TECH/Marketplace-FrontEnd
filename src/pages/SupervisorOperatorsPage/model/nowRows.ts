@@ -116,7 +116,10 @@ export interface TeamTotals {
   valid: number | null;
   sold: number | null;
   shipped: number | null;
-  /** Jamoa medianasi — operatorlar medianalarining medianasi (backend jamoa medianasini bermaydi). */
+  /**
+   * Jamoa medianasi — jadvaldagi operatorlar medianalarining medianasi. Backend `leads.totals` butun jamoa bo'yicha
+   * (bloklangan va nofaol a'zolar bilan), jadval qatorlari esa faqat ishlay oladiganlar — jami qatori qatorlardan yig'iladi.
+   */
   firstCallMedian: number | null;
 }
 

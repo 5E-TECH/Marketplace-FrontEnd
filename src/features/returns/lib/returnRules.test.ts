@@ -87,25 +87,27 @@ describe('qaytganlar: skan', () => {
 });
 
 describe('optovikka topshirish: skan', () => {
+  const extra = { sku: 'SKU-1', pickupDate: null, variantId: '1' };
   const lines = [
-    { id: 'P-0098', productName: 'Bolalar termos shishasi', barcode: '4780012345707', lot: 'P-0098', source: 'INBOUND' as const, basis: 'P-0098', basisAt: null, orderId: null, note: null, quantity: 2 },
-    { id: 'BA-0041', productName: 'Oshxona tarozisi', barcode: '4780012345684', lot: 'P-0104', source: 'RETURN' as const, basis: 'BA-0041', basisAt: null, orderId: '1012', note: null, quantity: 1 },
-    { id: 'BA-0050', productName: 'Oshxona tarozisi', barcode: '4780012345684', lot: 'P-0104', source: 'RETURN' as const, basis: 'BA-0050', basisAt: null, orderId: '1060', note: null, quantity: 1 },
-    { id: 'BA-0051', productName: 'Kodsiz tovar', barcode: null, lot: null, source: 'RETURN' as const, basis: 'BA-0051', basisAt: null, orderId: '1061', note: null, quantity: 1 },
+    { ...extra, id: 'RCV-98', productName: 'Bolalar termos shishasi', barcode: '4780012345707', lot: 'P-0098', source: 'INBOUND' as const, basis: 'P-0098', basisAt: null, orderId: null, note: null, quantity: 2 },
+    { ...extra, id: 'RET-1012', productName: 'Oshxona tarozisi', barcode: '4780012345684', lot: null, source: 'RETURN' as const, basis: 'BA-0041', basisAt: null, orderId: '1012', note: null, quantity: 1 },
+    { ...extra, id: 'RET-1060', productName: 'Oshxona tarozisi', barcode: '4780012345684', lot: null, source: 'RETURN' as const, basis: 'BA-0050', basisAt: null, orderId: '1060', note: null, quantity: 1 },
+    { ...extra, sku: 'kod siz-1', id: 'RET-1061', productName: 'Kodsiz tovar', barcode: null, lot: null, source: 'RETURN' as const, basis: 'BA-0051', basisAt: null, orderId: '1061', note: null, quantity: 1 },
   ];
 
-  it('aktda yo‘q — bloklanadi, ortig‘i — EXTRA, kodsiz qator — asos raqami bilan', () => {
+  it('aktda yo‘q — bloklanadi, ortig‘i — EXTRA, shtrix-kodsiz qator — SKU bilan', () => {
     expect(matchHandoverScan('4780012345677', lines, {})).toEqual({ kind: 'NOT_IN_ACT', code: '4780012345677' });
     expect(matchHandoverScan(' 4780012345707 ', lines, { '4780012345707': 1 })).toMatchObject({ kind: 'ACCEPTED', scanned: 2, expected: 2 });
     expect(matchHandoverScan('4780012345707', lines, { '4780012345707': 2 })).toMatchObject({ kind: 'EXTRA', scanned: 3, expected: 2 });
-    expect(matchHandoverScan('ba-0051', lines, {})).toMatchObject({ kind: 'ACCEPTED', code: 'BA-0051' });
+    // Shtrix-kodi yo'q qator — SKU bilan (backend kabi bo'shliqsiz, katta harf).
+    expect(matchHandoverScan('kodsiz-1', lines, {})).toMatchObject({ kind: 'ACCEPTED', code: 'KODSIZ-1' });
   });
 
   it('bir xil kodli qatorlar tartib bilan to‘ladi; 5 / 5 da yakunlash ochiladi', () => {
     const counts = { '4780012345707': 2, '4780012345684': 1 };
     expect(lineProgress(lines, counts)).toEqual([2, 1, 0, 0]);
     expect(handoverTotals(lines, counts)).toEqual({ expected: 5, scanned: 3, complete: false });
-    expect(handoverTotals(lines, { ...counts, '4780012345684': 2, 'BA-0051': 1 }).complete).toBe(true);
+    expect(handoverTotals(lines, { ...counts, '4780012345684': 2, 'KODSIZ-1': 1 }).complete).toBe(true);
     expect(actTotals(lines)).toEqual({ quantity: 5, products: 3 });
     expect(scansPayload({ a: 2, b: 0 })).toEqual([{ barcode: 'a', quantity: 2 }]);
   });

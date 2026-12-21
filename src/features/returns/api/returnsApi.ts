@@ -6,12 +6,14 @@ import { REQUEST_TIMEOUT } from '../../../shared/api/requestOptions';
 import { asRecord, readItems, readNumber, readText, type UnknownRecord } from '../../../shared/api/responseFields';
 import type {
   DefectAct, GradedReturn, GradeInput, HandoverInput, HandoverState, ReceiptLine, ReceiptScan, ReceiptScanResult, ReceiptsDay, ReceiptStatus,
-  ReturnInspection, ReturnLine, ReturnParcel, ReturnReason, ReturnReceipt, WholesalerAct, WholesalerBoard, WholesalerLine, WholesalerLineSource,
+  ReturnInspection, ReturnLine, ReturnParcel, ReturnReason, ReturnReceipt, WholesalerAct, WholesalerActStatus, WholesalerBoard, WholesalerLine, WholesalerLineSource,
+  WholesalerSignedScan,
 } from '../model/returnTypes';
 
 /**
  * Qaytganlarni saralash (FE-18). Real BE-17: `GET /warehouse/returns`, `POST /warehouse/returns/{orderId}/grade`,
  * `GET /warehouse/returns/{orderId}/defect-act.pdf` (ADMIN, WAREHOUSE, SUPERADMIN; saralash — WAREHOUSE, SUPERADMIN).
+ * Optovikka topshirish (FE-38) — real BE-57 `warehouse/wholesaler-returns*`.
  * Taklif — docs/api-taklif/fe-18-ombor-qaytganlar.md: backendda yo'q (404) bo'lsa `null` — sahifa blokni yashiradi.
  */
 const REASONS: readonly ReturnReason[] = ['REFUSED', 'CUSTOMER_RETURN'];
@@ -268,23 +270,42 @@ export async function reportUnknownParcel(code: string): Promise<void> {
   await httpClient.post<unknown>('/warehouse/returns/alerts', { code }, { timeout: REQUEST_TIMEOUT.action });
 }
 
-const SOURCES: readonly WholesalerLineSource[] = ['INBOUND', 'RETURN'];
+const SOURCES: readonly WholesalerLineSource[] = ['INBOUND', 'RETURN', 'LOT_RETURN'];
+const ACT_STATUSES: readonly WholesalerActStatus[] = ['AWAITING_SIGNATURE', 'HANDED', 'CANCELLED'];
+
+/** Manba maydoni kelmasa — qator ID sidan (`RCV-` / `RET-` / `RR-`). */
+function sourceOf(line: UnknownRecord): WholesalerLineSource {
+  const known = SOURCES.find((item) => item === line.source);
+  if (known) return known;
+  const id = readText(line, 'id').toUpperCase();
+  return id.startsWith('RR-') ? 'LOT_RETURN' : id.startsWith('RET-') || text(line, 'orderId') ? 'RETURN' : 'INBOUND';
+}
 
 function readWholesalerLine(value: unknown): WholesalerLine {
   const line = asRecord(value);
-  const source = SOURCES.find((item) => item === line.source) ?? (text(line, 'orderId') ? 'RETURN' : 'INBOUND');
   return {
     id: readText(line, 'id'),
     productName: readText(line, 'productName'),
+    sku: readText(line, 'sku'),
     barcode: text(line, 'barcode'),
     lot: text(line, 'lot'),
-    source,
+    source: sourceOf(line),
     basis: readText(line, 'basis') || readText(line, 'id'),
     basisAt: date(line, 'basisAt'),
     orderId: text(line, 'orderId'),
     note: text(line, 'note'),
     quantity: readNumber(line, ['quantity'], 1),
+    pickupDate: text(line, 'pickupDate'),
+    variantId: readText(line, 'variantId'),
   };
+}
+
+function readSignedScan(value: unknown): WholesalerSignedScan | null {
+  if (!value || typeof value !== 'object') return null;
+  const record = asRecord(value);
+  const fileName = readText(record, 'fileName');
+  if (!fileName) return null;
+  return { fileName, contentType: readText(record, 'contentType'), size: readNumber(record, ['size']), uploadedAt: readText(record, 'uploadedAt') };
 }
 
 export function parseWholesalerAct(value: unknown): WholesalerAct {
@@ -292,11 +313,14 @@ export function parseWholesalerAct(value: unknown): WholesalerAct {
   const id = readText(record, 'id');
   const createdAt = date(record, 'createdAt');
   if (!id || !createdAt) throw new Error('Topshirish akti noto‘g‘ri formatda');
+  const lines = (readItems(record, 'lines') ?? []).map(readWholesalerLine);
+  const sum = (filter: (line: WholesalerLine) => boolean) => lines.filter(filter).reduce((total, line) => total + line.quantity, 0);
   return {
     id,
+    number: readText(record, 'number') || id,
     wholesalerId: readText(record, 'wholesalerId'),
     wholesalerName: readText(record, 'wholesalerName'),
-    status: record.status === 'HANDED' ? 'HANDED' : 'AWAITING_SIGNATURE',
+    status: ACT_STATUSES.find((item) => item === record.status) ?? 'AWAITING_SIGNATURE',
     createdAt,
     createdBy: text(record, 'createdBy'),
     handedAt: date(record, 'handedAt'),
@@ -304,7 +328,13 @@ export function parseWholesalerAct(value: unknown): WholesalerAct {
     representative: text(record, 'representative'),
     proxyNo: text(record, 'proxyNo'),
     objection: text(record, 'objection'),
-    lines: (readItems(record, 'lines') ?? []).map(readWholesalerLine),
+    cancelledAt: date(record, 'cancelledAt'),
+    // Jamlar backenddan; kelmasa — qatorlardan (yolg'on son chiqmaydi: qatorlar shu aktniki).
+    totalQuantity: count(record, 'totalQuantity') ?? sum(() => true),
+    defectQuantity: count(record, 'defectQuantity') ?? sum((line) => line.source !== 'LOT_RETURN'),
+    lotReturnQuantity: count(record, 'lotReturnQuantity') ?? sum((line) => line.source === 'LOT_RETURN'),
+    signedScan: readSignedScan(record.signedScan),
+    lines,
   };
 }
 
@@ -325,10 +355,15 @@ export function parseWholesalerBoard(value: unknown): WholesalerBoard {
     }),
     sortingReturns: readNumber(record, ['sortingReturns'], 0),
     handed: (readItems(record, 'handed') ?? []).map(parseWholesalerAct),
+    truncated: record.truncated === true,
   };
 }
 
-/** Taklif: optovikka topshirish sahifasi (ombor-optovikka). 404 — `null`: sahifa «hali ulanmagan» holatini ko'rsatadi. */
+/**
+ * BE-57 `GET /warehouse/wholesaler-returns` (admin, omborchi, superadmin): tayyor qatorlar optovik bo‘yicha, imzo
+ * kutayotgan va oxirgi 30 kunda topshirilgan aktlar. Yo‘l umuman yo‘q (eski server, 404) — `null`: sahifa «hali
+ * ulanmagan» holatini ko‘rsatadi.
+ */
 export function getWholesalerBoard(signal?: AbortSignal): Promise<WholesalerBoard | null> {
   return unlessMissing(async () => {
     const { data } = await httpClient.get<unknown>('/warehouse/wholesaler-returns', { signal });
@@ -336,26 +371,36 @@ export function getWholesalerBoard(signal?: AbortSignal): Promise<WholesalerBoar
   });
 }
 
-/** Taklif: optovik bo'yicha topshirish akti yaratish (tanlangan brak qatorlari bilan). */
+/** OT-akt tuzish (admin yoki omborchi): tanlangan qatorlar to‘liq soni bilan. Qoldiq hali kamaymaydi. */
 export async function createWholesalerAct({ wholesalerId, lineIds }: { wholesalerId: string; lineIds: string[] }): Promise<WholesalerAct> {
   const { data } = await httpClient.post<unknown>('/warehouse/wholesaler-returns/acts', { wholesalerId, lineIds }, { timeout: REQUEST_TIMEOUT.action });
   return parseWholesalerAct(data);
 }
 
-/** Taklif: vakilga topshirildi — skanlar aktdagi son bilan tekshiriladi, brak qoldiqdan chiqadi. */
+/**
+ * Vakilga topshirish (omborchi, superadmin): skanlar aktdagi son bilan aynan mos bo‘lishi shart (aks holda 409 — hech
+ * narsa o‘zgarmaydi); brak va qoldiq bitta tranzaksiyada kamayadi. Takroriy chaqiruv — o‘sha akt.
+ */
 export async function handOverWholesalerAct({ id, ...body }: HandoverInput): Promise<WholesalerAct> {
   const { data } = await httpClient.post<unknown>(`/warehouse/wholesaler-returns/acts/${encodeURIComponent(id)}/handover`, body, { timeout: REQUEST_TIMEOUT.action });
   return parseWholesalerAct(data);
 }
 
-/** Taklif: topshirish akti PDF (hujjat-optovikka-topshirish). */
+/** Imzo kutayotgan aktni bekor qilish: qatorlar yana tayyor ro‘yxatga qaytadi; topshirilgani — 409. */
+export async function cancelWholesalerAct({ id, reason }: { id: string; reason?: string }): Promise<WholesalerAct> {
+  const { data } = await httpClient.post<unknown>(`/warehouse/wholesaler-returns/acts/${encodeURIComponent(id)}/cancel`, reason ? { reason } : {}, { timeout: REQUEST_TIMEOUT.action });
+  return parseWholesalerAct(data);
+}
+
+/** Akt PDF «Tovarni optovikka topshirish akti» (ikki imzo); bekor qilingani — 404. */
 export function fetchWholesalerActPdf(id: string, fallbackName: string): Promise<FetchedFile> {
   return fetchFile(`/warehouse/wholesaler-returns/acts/${encodeURIComponent(id)}/pdf`, fallbackName);
 }
 
-/** Taklif: ikki imzoli aktning skan nusxasi (PDF yoki rasm). */
-export async function uploadSignedWholesalerAct({ id, file }: { id: string; file: File }): Promise<void> {
+/** Imzolangan akt skani (PDF, JPG yoki PNG, 10 MB gacha) — faqat topshirilgan aktga, bir marta. */
+export async function uploadSignedWholesalerAct({ id, file }: { id: string; file: File }): Promise<WholesalerSignedScan | null> {
   const form = new FormData();
   form.append('file', file);
-  await httpClient.post<unknown>(`/warehouse/wholesaler-returns/acts/${encodeURIComponent(id)}/signed`, form, { timeout: REQUEST_TIMEOUT.file });
+  const { data } = await httpClient.post<unknown>(`/warehouse/wholesaler-returns/acts/${encodeURIComponent(id)}/signed`, form, { timeout: REQUEST_TIMEOUT.file });
+  return readSignedScan(asRecord(unwrapApiData(data)).signedScan);
 }

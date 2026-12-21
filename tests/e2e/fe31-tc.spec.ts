@@ -4,7 +4,9 @@ import {
   addMockOperatorConfirmations,
   clearMockOperatorCalls,
   keepMockOperatorCalls,
+  mockBonusCancellations,
   mockOperatorCallId,
+  setMockOperatorBonus,
   setMockOperatorCallsMoment,
 } from '../../src/mocks/handlers/operatorCalls';
 import { addDays, tashkentDate } from '../../src/shared/lib/tashkentTime';
@@ -17,7 +19,7 @@ import { installMockApi } from './support/mockApi';
  * FE-31: operator «Statistikam» (operator-statistikam) va «Mening qo‘ng‘iroqlarim» (operator-qongiroqlarim) — karta
  * TC1–TC8 va qabul mezonlari. Operator — Dilnoza R. (U-0003, 900000003), nazoratchi — Rustam Q. (900000004).
  * Sahifa soati va mock qo'ng'iroqlar lahzasi — bugun 14:37 (Toshkent). Raqamlar javobdan olinadi va ekrandagi bilan
- * solishtiriladi (BE-28 `GET /operator/stats` shakli; nazoratchi — `GET /admin/operators/stats`).
+ * solishtiriladi (BE-28 `GET /operator/stats` shakli; nazoratchi — BE-55 `GET /supervisor/metrics?groupBy=OPERATOR`).
  */
 const TODAY = tashkentDate();
 const WEEK_FROM = addDays(TODAY, -6);
@@ -39,15 +41,17 @@ interface StatsJson {
   refused?: number;
 }
 
+/** BE-55 `SupervisorMetricsRowDto` (operator kesimi): `worked` — tasdiq foizi maxraji, `delivered` / `refused` — sotilish. */
 interface OpsRow {
-  operatorId: string;
+  key: string;
   attempts: number;
   confirmed: number;
-  valid: number;
+  worked: number;
   firstCallMedianMinutes: number | null;
-  sold: number | null;
-  shipped: number | null;
+  delivered: number;
+  refused: number;
 }
+type OpsJson = { leads: { rows: OpsRow[] } };
 
 test.use({ viewport: { width: 1440, height: 1000 } });
 
@@ -335,21 +339,104 @@ test('mezon 3: 360 px — ikkala sahifada gorizontal aylantirish yo‘q', async 
   expect(await fits()).toBe(true);
 });
 
-test('mezon 5: Bonus — sotuv bonusi hisoblanmaguncha «— so‘m», upsell bonusi Upsell katagida; maydon kelsa — summa', async ({ page }) => {
+test('mezon 5: Bonus — davrda bonus yozilmagan bo‘lsa «— so‘m», upsell bonusi Upsell katagida', async ({ page }) => {
   await signIn(page);
   await page.goto('/operator/stats');
   const bonus = todayCard(page).getByTestId('kpi-bonus');
   await expect(bonus).toContainText('—');
   await expect(bonus).toContainText('so‘m');
-  await expect(bonus).toContainText('hali hisoblanmaydi');
+  await expect(bonus).toContainText('mijoz buyurtmani olganda yoziladi');
+  await expect(bonus.getByTestId('bonus-details')).toHaveCount(0);
   await expect(todayCard(page).getByTestId('kpi-upsell')).toContainText('bonus 20 000 so‘m · 2 ta tovar');
+});
 
-  // Sotuv bonusi maydoni (`salesBonus`) kelsa — summa ko'rsatiladi (BE-28 javobi + taklif maydoni).
-  const stats = { attempts: 38, confirmed: 9, approveRate: 41, saleRate: 72, firstCallMedianMinutes: 4, upsellRate: 15, upsellBonus: 20_000, upsellBonusCount: 2, upsellBonusCancelled: 0, salesBonus: 150_000 };
-  await page.route('**/api/v1/operator/stats?*', (route) => route.fulfill({ json: { statusCode: 200, message: 'OK', data: stats } }));
+test('b0e9ab7: sotuv bonusi `salesBonus` (BE-51) va bekor qilingan bonuslar `bonusCancellations` — katak va «Batafsil» = javob', async ({ page }) => {
+  setMockOperatorBonus({ salesEarned: 45_000, salesCount: 3, cancellations: mockBonusCancellations(NOW) });
+  await signIn(page);
+  const response = statsResponse(page, TODAY, TODAY);
+  await page.goto('/operator/stats');
+  const stats = await json<StatsJson & { salesBonus: number; salesBonusCount: number; salesBonusCancelled: number; upsellBonusCancelled: number; bonusCancellations: unknown[] }>(response);
+  // Backend hisobi: yozilgan minus bekor qilingan (turlar bo'yicha), ro'yxat — har bonus alohida.
+  expect(stats).toMatchObject({ salesBonus: 15_000, salesBonusCount: 1, salesBonusCancelled: 30_000, upsellBonus: 10_000, upsellBonusCount: 1, upsellBonusCancelled: 10_000 });
+  expect(stats.bonusCancellations).toHaveLength(3);
+  expect(stats).not.toHaveProperty('upsellBonusCancellations');
+
+  const bonus = todayCard(page).getByTestId('kpi-bonus');
+  await expect(bonus).toContainText(formatMoney(stats.salesBonus));
+  await expect(bonus).toContainText('1 ta buyurtma uchun');
+  await expect(bonus).toContainText('Qaytarib olindi: 2 ta buyurtma');
+  await expect(todayCard(page).getByTestId('kpi-upsell')).toContainText(`bonus ${formatMoney(stats.upsellBonus)} so‘m · ${stats.upsellBonusCount.toString()} ta tovar`);
+
+  await bonus.getByTestId('bonus-details').click();
+  const dialog = page.getByTestId('bonus-dialog');
+  await expect(dialog).toContainText('Bonus qaytarib olindi');
+  await expect(dialog).toContainText('Bugun · 2 ta buyurtma bo‘yicha');
+  const blocks = dialog.getByTestId('bonus-cancellation');
+  await expect(blocks).toHaveCount(2);
+  // L-1219: «Soxta tasdiq» qarori — sotuv va upsell bonusi bitta blokda, summa qo'shildi, qaror qilgan admin.
+  await expect(blocks.nth(0)).toContainText('L-1219');
+  await expect(blocks.nth(0)).toContainText('Soxta tasdiq — bonus qaytarib olinadi');
+  await expect(blocks.nth(0)).toContainText('Nodira Karimova');
+  await expect(blocks.nth(0)).toContainText('25 000 so‘m');
+  await expect(blocks.nth(0)).toContainText('sotuv bonusi, upsell bonusi');
+  // L-1204: yetkazilgan buyurtma qaytarildi — tizim.
+  await expect(blocks.nth(1)).toContainText('L-1204');
+  await expect(blocks.nth(1)).toContainText('Buyurtma qaytarildi — bonus bekor qilindi');
+  await expect(blocks.nth(1)).toContainText('Tizim (avtomatik)');
+  await expect(blocks.nth(1)).toContainText('15 000 so‘m');
+  await expect(dialog).not.toContainText('FRAUD');
+  await expect(dialog).not.toContainText('RETURNED');
+  // Pastdagi «Yopish» (sarlavhadagi × ham «Yopish» deb o'qiladi).
+  await dialog.getByRole('button', { name: 'Yopish' }).last().click();
+  await expect(dialog).toHaveCount(0);
+
+  // Telefon (390): «Bonus» qatori — o'sha `salesBonus`.
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
-  await expect(bonus).toContainText('150 000');
+  await expect(page.getByTestId('operator-stats-phone')).toContainText('15 000 so‘m');
+});
+
+test('b0e9ab7: boshqa qoidadagi firibgarlik qarori, qoidasiz qaror va manfiy sotuv bonusi', async ({ page }) => {
+  const at = new Date(NOW - 30 * 60_000).toISOString();
+  setMockOperatorBonus({
+    salesEarned: 0,
+    salesCount: 0,
+    cancellations: [
+      { kind: 'SALE', leadId: '1230', orderId: null, amount: 15_000, confirmedAt: null, cancelledAt: at, reason: 'FRAUD', rule: 'SELF_ORDER', decidedBy: 'Akbar Testov' },
+      { kind: 'UPSELL', leadId: '1231', orderId: '90231', amount: 10_000, confirmedAt: at, cancelledAt: at, reason: 'FRAUD', rule: null, decidedBy: null },
+    ],
+  });
+  await signIn(page);
+  await page.goto('/operator/stats');
+  const bonus = todayCard(page).getByTestId('kpi-bonus');
+  // Bonus o'tgan davrda yozilib, bugun bekor qilingan — sof summa manfiy (backend: «manfiy bo‘lishi mumkin»).
+  await expect(bonus).toContainText('-15 000');
   await expect(bonus).toContainText('tasdiqlangan buyurtmalar uchun');
+  await bonus.getByTestId('bonus-details').click();
+  const blocks = page.getByTestId('bonus-dialog').getByTestId('bonus-cancellation');
+  await expect(blocks).toHaveCount(2);
+  await expect(blocks.nth(0)).toContainText('Firibgarlik qarori: Sotuvchining o‘z buyurtmasi — bonus qaytarib olindi');
+  await expect(blocks.nth(0)).toContainText('Akbar Testov');
+  await expect(blocks.nth(0)).toContainText('sotuv bonusi');
+  await expect(blocks.nth(1)).toContainText('Firibgarlik qarori — bonus qaytarib olindi');
+  await expect(blocks.nth(1)).toContainText('upsell bonusi');
+  await expect(page.getByTestId('bonus-dialog')).not.toContainText('SELF_ORDER');
+});
+
+test('b0e9ab7: urinishsiz kunda yozilgan / bekor qilingan bonus — bo‘sh holat emas, davr katagida bonus = javob', async ({ page }) => {
+  // Bonus yetkazilganda yoziladi (tasdiqdan kunlar keyin) — operator bugun va 7 kunda qo'ng'iroq qilmagan bo'lishi mumkin.
+  clearMockOperatorCalls();
+  setMockOperatorBonus({ salesEarned: 15_000, salesCount: 1, cancellations: [] });
+  await signIn(page);
+  const response = statsResponse(page, WEEK_FROM, TODAY);
+  await page.goto('/operator/stats');
+  const week = await json<StatsJson & { salesBonus: number; salesBonusCount: number }>(response);
+  expect(week).toMatchObject({ attempts: 0, confirmed: 0, salesBonus: 15_000, salesBonusCount: 1 });
+  await expect(page.getByTestId('operator-stats-empty')).toHaveCount(0);
+  await expect(todayCard(page).getByTestId('kpi-attempts')).toContainText('0');
+  await expect(todayCard(page).getByTestId('kpi-bonus')).toContainText('15 000');
+  await expect(periodCard(page).getByTestId('kpi-bonus')).toContainText(formatMoney(week.salesBonus));
+  await expect(periodCard(page).getByTestId('kpi-bonus')).toContainText('1 ta buyurtma uchun');
 });
 
 test('mezon 6: FE-11 nazoratchi «Operatorlar» bilan bir xil — bugun va 7 kun (Dilnoza R.)', async ({ page, browser }) => {
@@ -363,12 +450,15 @@ test('mezon 6: FE-11 nazoratchi «Operatorlar» bilan bir xil — bugun va 7 kun
 
   const supervisor = await secondPage(browser);
   await signIn(supervisor, SUPERVISOR);
-  const isOps = (response: Response, from: string) => new URL(response.url()).pathname === '/api/v1/admin/operators/stats' && new URL(response.url()).searchParams.get('from') === from;
+  const isOps = (response: Response, from: string) => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/v1/supervisor/metrics' && url.searchParams.get('groupBy') === 'OPERATOR' && url.searchParams.get('from') === from;
+  };
   const opsToday = supervisor.waitForResponse((response) => isOps(response, TODAY));
   await supervisor.goto('/supervisor/operators');
-  const todayRows = await json<OpsRow[]>(opsToday);
-  const todayRow = todayRows.find((row) => row.operatorId === 'U-0003');
-  expect(todayRow).toMatchObject({ attempts: today.attempts, confirmed: today.confirmed, valid: today.validLeads, firstCallMedianMinutes: today.firstCallMedianMinutes });
+  const todayRows = (await json<OpsJson>(opsToday)).leads.rows;
+  const todayRow = todayRows.find((row) => row.key === 'U-0003');
+  expect(todayRow).toMatchObject({ attempts: today.attempts, confirmed: today.confirmed, worked: today.validLeads, firstCallMedianMinutes: today.firstCallMedianMinutes });
   const row = supervisor.getByTestId('ops-row').filter({ hasText: 'Dilnoza R.' });
   await expect(row.locator('td[data-col="attempts"]')).toHaveText(String(today.attempts));
   await expect(row).toContainText(`${percent(today.approveRate)}${String(today.confirmed)} / ${String(today.validLeads)}`);
@@ -376,8 +466,8 @@ test('mezon 6: FE-11 nazoratchi «Operatorlar» bilan bir xil — bugun va 7 kun
 
   const opsWeek = supervisor.waitForResponse((response) => isOps(response, WEEK_FROM));
   await supervisor.goto('/supervisor/operators?period=week');
-  const weekRow = (await json<OpsRow[]>(opsWeek)).find((item) => item.operatorId === 'U-0003');
-  expect(weekRow).toMatchObject({ attempts: week.attempts, confirmed: week.confirmed, valid: week.validLeads, firstCallMedianMinutes: week.firstCallMedianMinutes, sold: week.delivered, shipped: (week.delivered ?? 0) + (week.refused ?? 0) });
+  const weekRow = (await json<OpsJson>(opsWeek)).leads.rows.find((item) => item.key === 'U-0003');
+  expect(weekRow).toMatchObject({ attempts: week.attempts, confirmed: week.confirmed, worked: week.validLeads, firstCallMedianMinutes: week.firstCallMedianMinutes, delivered: week.delivered, refused: week.refused });
   await expect(row.locator('td[data-col="confirmed"]')).toHaveText(String(week.confirmed));
   await expect(row).toContainText(String(week.attempts));
   await expect(row).toContainText(`${percent(week.approveRate)}${String(week.confirmed)} / ${String(week.validLeads)}`);

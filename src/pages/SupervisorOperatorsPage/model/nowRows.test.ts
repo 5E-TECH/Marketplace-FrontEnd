@@ -55,4 +55,12 @@ describe('nazoratchi «Hozir» qatorlari', () => {
     expect(median([5, 1, 9])).toBe(5);
     expect(median([])).toBeNull();
   });
+
+  it('QA 12-21: qatori yo‘q operator (backend davrda ishlamaganga qator bermaydi) — «—»; jami faqat kelgan qatorlardan', () => {
+    const operators = [op('A', 'ONLINE'), op('C', 'ONLINE')];
+    const loaded = buildNowRows(operators, null, [stat('A', 38, 9, 22, 4)], NOW).rows;
+    expect(loaded.find((row) => row.id === 'C')?.stats).toBeNull();
+    expect(teamTotals(loaded)).toMatchObject({ attempts: 38, confirmed: 9, valid: 22, firstCallMedian: 4 });
+    expect(buildNowRows(operators, null, null, NOW).rows.every((row) => row.stats === null)).toBe(true);
+  });
 });

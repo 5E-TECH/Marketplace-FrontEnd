@@ -5,10 +5,13 @@ import type { WholesalerLine } from '../model/returnTypes';
  * bilan solishtiriladi. Aktda yo'q tovar — bloklanadi, aktdagidan ortig'i — yozilmaydi.
  */
 
-/** Skan kaliti: shtrix-kod; kodi yo'q qator — asos raqami («BA-0041»). */
-export const lineCode = (line: Pick<WholesalerLine, 'barcode' | 'id'>) => (line.barcode ?? line.id).toUpperCase();
-
 const normalize = (raw: string) => raw.trim().replace(/\s+/g, '').toUpperCase();
+
+/**
+ * Skan kaliti — backend kabi (BE-57): shtrix-kod, bo'lmasa SKU, bo'shliqsiz va katta harf; ikkalasi ham bo'lmasa — qator
+ * ID si (backend qatorda kod doim beradi).
+ */
+export const lineCode = (line: Pick<WholesalerLine, 'barcode' | 'id'> & Partial<Pick<WholesalerLine, 'sku'>>) => normalize(line.barcode || line.sku || line.id);
 
 export function expectedByCode(lines: readonly WholesalerLine[]): Map<string, number> {
   const result = new Map<string, number>();

@@ -2,7 +2,7 @@ import type { MockShipment } from './inbound';
 
 /**
  * Postavka kartasining taklif maydonlari (optovik-postavka-karta, FE-23): «Jo'natdim» vaqti, akt vaqti va brakni
- * qaytarish akti — `mockInbound()` postavkalari bilan bir xil raqamlar (P-0098: 63 / 61 / 2, OT-0001).
+ * qaytarish akti — `mockInbound()` postavkalari bilan bir xil raqamlar (P-0098: 63 / 61 / 2, OT-000001).
  */
 export interface MockCardPerson {
   id: string;
@@ -47,7 +47,7 @@ export function mockCardExtras(shipment: MockShipment): MockCardExtras {
         inTransitAt: minutesBefore(shipment.receivedAt, 7 * 60 + 15),
         inTransitBy: ADMIN,
         defectReturn: {
-          actNumber: 'OT-0001',
+          actNumber: 'OT-000001',
           actAt: new Date(Date.now() - 2 * 60 * 60_000).toISOString(),
           status: 'AWAITING_SIGNATURE',
           totalQuantity: 4,

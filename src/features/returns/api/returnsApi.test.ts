@@ -1,6 +1,6 @@
 import { AxiosError, AxiosHeaders } from 'axios';
 import { describe, expect, it } from 'vitest';
-import { defectActNumber, parseInspection, parseReceipt, parseReturnParcel, parseWholesalerBoard, unlessMissing } from './returnsApi';
+import { defectActNumber, parseInspection, parseReceipt, parseReturnParcel, parseWholesalerAct, parseWholesalerBoard, unlessMissing } from './returnsApi';
 
 const httpError = (status: number) => new AxiosError('xato', String(status), undefined, undefined, {
   status, statusText: '', data: {}, headers: {}, config: { headers: new AxiosHeaders() },
@@ -40,6 +40,29 @@ describe('BE-17 qaytganlar: o‘qish', () => {
     expect(board.acts[0].lines[0]).toMatchObject({ source: 'RETURN', basis: 'BA-0041', barcode: null });
     expect([board.sortingReturns, board.handed, board.upcoming]).toEqual([2, [], []]);
     expect(() => parseWholesalerBoard({ acts: [] })).toThrow('Optovikka topshirish ma’lumoti noto‘g‘ri formatda');
+  });
+
+  it('BE-57 akti: qaytarib olish qatori, jamlar, imzoli skan, bekor qilingan holat va `truncated`', () => {
+    const line = { id: 'RR-000007', source: 'LOT_RETURN', productName: 'Vitamin', sku: 'VIT-60', barcode: '4780012345678', lot: 'PS-000098', basis: 'RR-000007', basisAt: '2026-12-18T09:15:00.000Z', orderId: null, note: 'Qaytarib olish so‘rovi RR-000007', quantity: 5, pickupDate: '2026-12-20', variantId: '901' };
+    const defect = { ...line, id: 'RCV-12', source: 'INBOUND', basis: 'PS-000098', note: null, quantity: 3, pickupDate: null };
+    const act = parseWholesalerAct({
+      data: {
+        id: 'OT-000001', number: 'OT-000001', wholesalerId: '15', wholesalerName: 'Gadget Trade MChJ', status: 'HANDED', createdAt: '2026-12-18T09:15:00.000Z',
+        createdBy: 'Jasur T.', handedAt: '2026-12-18T10:00:00.000Z', handedBy: 'Jasur T.', representative: 'Karimov Akmal', proxyNo: '17/12', objection: null, cancelledAt: null,
+        totalQuantity: 8, defectQuantity: 3, lotReturnQuantity: 5,
+        signedScan: { fileName: 'OT-000001-imzoli.pdf', contentType: 'application/pdf', size: 182044, uploadedAt: '2026-12-18T10:05:00.000Z' },
+        lines: [line, defect],
+      },
+    });
+    expect(act).toMatchObject({ number: 'OT-000001', status: 'HANDED', totalQuantity: 8, defectQuantity: 3, lotReturnQuantity: 5 });
+    expect(act.lines.map((item) => [item.id, item.source, item.pickupDate, item.sku])).toEqual([['RR-000007', 'LOT_RETURN', '2026-12-20', 'VIT-60'], ['RCV-12', 'INBOUND', null, 'VIT-60']]);
+    expect(act.signedScan).toEqual({ fileName: 'OT-000001-imzoli.pdf', contentType: 'application/pdf', size: 182044, uploadedAt: '2026-12-18T10:05:00.000Z' });
+    // Jamlar kelmasa — qatorlardan; manba kelmasa — ID dan; noma'lum holat — imzo kutilmoqda emas, bekor qilingan o'qiladi.
+    const bare = parseWholesalerAct({ id: 'OT-000002', createdAt: '2026-12-18T09:15:00.000Z', status: 'CANCELLED', cancelledAt: '2026-12-18T09:20:00.000Z', signedScan: null, lines: [{ ...line, source: undefined }, defect] });
+    expect(bare).toMatchObject({ number: 'OT-000002', status: 'CANCELLED', totalQuantity: 8, defectQuantity: 3, lotReturnQuantity: 5, signedScan: null });
+    expect(bare.lines[0].source).toBe('LOT_RETURN');
+    const board = parseWholesalerBoard({ ready: [], acts: [], upcoming: [], sortingReturns: 0, handed: [], truncated: true });
+    expect(board.truncated).toBe(true);
   });
 });
 

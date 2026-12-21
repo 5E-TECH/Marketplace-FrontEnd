@@ -147,6 +147,8 @@ test('mezon: akt summasi moliya bilan mos — akt sahifasi, moliya API va admin 
 });
 
 test('TC2 E’tiroz yuborildi → moliyaga ko‘rindi: moliya API, admin kartasi, moliya javobi optovikda', async ({ page, browser }) => {
+  // Uch kontekst (optovik, moliya, admin): CI da ~30 s — chegaraga tegib turadi.
+  test.setTimeout(60_000);
   const comment = '10.01 gacha yetkazilgan 146 dona aktga kirmagan — sababi?';
   await openPayments(page, '/wholesaler/payments/acts/1');
   await expect(page.getByTestId('act-thread')).toContainText('Hali javob yo‘q');
