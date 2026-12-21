@@ -944,6 +944,7 @@ function deskStats(desk: Desk): Schemas['OperatorStatsDto'] {
     attempts, confirmed, approveRate: worked ? Math.round((confirmed * 100) / worked) : null, saleRate: null,
     firstCallMedianMinutes: median === null ? null : Math.round(median), upsellRate: confirmed ? 0 : null,
     upsellBonus: 0, upsellBonusCount: 0, upsellBonusCancelled: 0,
+    salesBonus: 0, salesBonusCount: 0, salesBonusCancelled: 0, bonusCancellations: [],
   };
 }
 
