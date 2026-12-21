@@ -26,7 +26,8 @@ const roleCases = [
   // Optovik kabineti (FE-23): 8 band; «To‘lovlar va aktlar» — FE-24; «Buyurtmalar», «Qaytganlar va brak» — FE-41.
   { role: 'WHOLESALER', home: '/wholesaler', title: 'Bosh sahifa', menu: ['Bosh sahifa', 'Mahsulotlar', 'Postavkalar', 'Qoldiq', 'Buyurtmalar', 'Qaytganlar va brak', 'To‘lovlar va aktlar', 'Profil'] },
   { role: 'OPERATOR_LEAD', home: '/operator', title: 'Ish joyi', menu: ['Ish joyi', 'Rejalashtirilgan qo‘ng‘iroqlar', 'Mening qo‘ng‘iroqlarim', 'Mening buyurtmalarim', 'Statistikam'] },
-  { role: 'SUPERVISOR', home: '/supervisor', title: 'Navbat', menu: ['Boshqaruv paneli', 'Navbat', 'Lidlar', 'Buyurtmalar', 'Operatorlar', 'Qo‘ng‘iroq yozuvlari', 'Qizil ro‘yxat'] },
+  // FE-32: «Ish joyi» — nazoratchi ham operator ish joyida lid oladi (14-qaror «ha»).
+  { role: 'SUPERVISOR', home: '/supervisor', title: 'Navbat', menu: ['Boshqaruv paneli', 'Ish joyi', 'Navbat', 'Lidlar', 'Buyurtmalar', 'Operatorlar', 'Qo‘ng‘iroq yozuvlari', 'Qizil ro‘yxat'] },
   { role: 'WAREHOUSE', home: '/warehouse', title: 'Postavka qabuli', menu: ['Bugun', 'Postavka qabuli', 'SKU va yacheykalar', 'Qoldiq', 'Yig‘ish va qadoq', 'Elchi’ga topshirish', 'Qaytganlarni saralash', 'Optovikka topshirish'] },
   { role: 'FINANCE', home: '/finance', title: 'Elchi sverkasi', menu: ['Elchi sverkasi', 'Hisoblar', 'Pul yechish so‘rovlari', 'Cheklar', 'Optoviklar hisobi'] },
   { role: 'ADMIN', home: '/admin/moderation', title: 'Moderatsiya', menu: ADMIN_MENU },
@@ -34,8 +35,11 @@ const roleCases = [
 ] as const;
 
 const forbidden = (page: Page) => page.getByTestId('forbidden-page');
-/** Boshqa rolning bosh sahifasi, lekin shu rolga ham ochiq (menyusida yo'q): superadmin — Elchi sverkasi (backend: FINANCE va SUPERADMIN). */
-const sharedHomes: Partial<Record<(typeof roleCases)[number]['role'], readonly string[]>> = { SUPERADMIN: ['/finance'] };
+/**
+ * Boshqa rolning bosh sahifasi, lekin shu rolga ham ochiq: superadmin — Elchi sverkasi (backend: FINANCE va SUPERADMIN;
+ * menyusida yo'q); nazoratchi — operator ish joyi (FE-32, menyuda «Ish joyi»).
+ */
+const sharedHomes: Partial<Record<(typeof roleCases)[number]['role'], readonly string[]>> = { SUPERADMIN: ['/finance'], SUPERVISOR: ['/operator'] };
 
 /**
  * Rol sessiyasi. Optovik kabineti darvozasi (FE-23) profil holatiga qaraydi — faol, shartnomali optovik profili

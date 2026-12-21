@@ -162,12 +162,8 @@ const uz = {
   'sq.dlg.todo.creative': 'Kreativ sahifadan olib tashlandi.',
   'sq.dlg.close': 'Yopish',
 
-  'sq.notif.headingStream': 'Sahifa {code} · {rule}',
-  'sq.notif.headingLead': 'L-{lead} · sahifa {code}',
-  'sq.notif.warnNext': 'Trafikni tekshiring: chegaradan past qolsa, sahifa to‘xtatiladi.',
-  'sq.notif.stopNext': 'Havola yangi ariza qabul qilmaydi; kelgan lidlar operatorlarda qoladi.',
-  'sq.notif.holdNext': 'Haq tekshiruvgacha ushlab turiladi — {days} kungacha.',
-  'sq.notif.holdNextShort': 'Haq tekshiruvgacha ushlab turiladi.',
+  'sq.notif.headingStream': 'Sahifa {code}',
+  'sq.notif.stopNext': 'Kelgan lidlar operatorlarda qoladi.',
 };
 
 const ru: Record<keyof typeof uz, string> = {
@@ -330,12 +326,8 @@ const ru: Record<keyof typeof uz, string> = {
   'sq.dlg.todo.creative': 'Креатив снят со страницы.',
   'sq.dlg.close': 'Закрыть',
 
-  'sq.notif.headingStream': 'Страница {code} · {rule}',
-  'sq.notif.headingLead': 'L-{lead} · страница {code}',
-  'sq.notif.warnNext': 'Проверьте трафик: если он останется ниже порога, страница будет остановлена.',
-  'sq.notif.stopNext': 'Ссылка не принимает новые заявки; поступившие лиды остаются у операторов.',
-  'sq.notif.holdNext': 'Вознаграждение удерживается до проверки — до {days} дней.',
-  'sq.notif.holdNextShort': 'Вознаграждение удерживается до проверки.',
+  'sq.notif.headingStream': 'Страница {code}',
+  'sq.notif.stopNext': 'Поступившие лиды остаются у операторов.',
 };
 
 const en: Record<keyof typeof uz, string> = {
@@ -498,12 +490,8 @@ const en: Record<keyof typeof uz, string> = {
   'sq.dlg.todo.creative': 'The creative was taken off the page.',
   'sq.dlg.close': 'Close',
 
-  'sq.notif.headingStream': 'Page {code} · {rule}',
-  'sq.notif.headingLead': 'L-{lead} · page {code}',
-  'sq.notif.warnNext': 'Check your traffic: if it stays below the threshold, the page will be stopped.',
-  'sq.notif.stopNext': 'The link no longer accepts new requests; leads already received stay with the operators.',
-  'sq.notif.holdNext': 'The fee is held until review — up to {days} days.',
-  'sq.notif.holdNextShort': 'The fee is held until review.',
+  'sq.notif.headingStream': 'Page {code}',
+  'sq.notif.stopNext': 'Leads already received stay with the operators.',
 };
 
 export const sellerQualityTranslations = { uz, ru, en } as const;

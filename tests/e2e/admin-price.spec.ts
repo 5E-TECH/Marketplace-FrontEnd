@@ -185,13 +185,79 @@ test('rad etish: sabab majburiy, mahsulot sotuvga chiqmaydi va navbatdan chiqadi
   expect(db.adminProducts.find((product) => product.id === '511')?.status).toBe('REJECTED');
 });
 
-test('yetkazish rejimi: «Alohida» — tavsiya 251 000, manba «shu mahsulot uchun»', async ({ page }) => {
+test('yetkazish rejimi: izoh so‘raladi — izohsiz «Saqlash» yopiq, so‘rov ketmaydi; izoh bilan «Alohida» — tavsiya 251 000, auditda izoh', async ({ page }) => {
+  // Backend b0e9ab7 `ProductPricePolicyDto`: `comment` majburiy (trim, 3–500) — rejim tugmasi izoh oynasini ochadi.
   await openPrices(page);
-  await page.getByTestId('price-calculation').getByRole('radio', { name: 'Alohida' }).click();
-  await expect(page.getByTestId('price-calculation').getByRole('radio', { name: 'Alohida' })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByTestId('price-calculation')).toContainText('alohida, shu mahsulot uchun');
+  const calc = page.getByTestId('price-calculation');
+  const puts: unknown[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().includes('/price-policy')) puts.push(request.postDataJSON());
+  });
+  await calc.getByRole('radio', { name: 'Alohida' }).click();
+  const dialog = page.getByTestId('price-mode-dialog');
+  await expect(dialog.getByRole('heading')).toHaveText('Yetkazish rejimini o‘zgartirish');
+  await expect(dialog).toContainText('Bolalar quloqchinlari: Qisman → Alohida');
+  await expect(calc.getByRole('radio', { name: 'Qisman' })).toHaveAttribute('aria-checked', 'true');
+  const field = dialog.getByLabel('Izoh');
+  const save = dialog.getByRole('button', { name: 'Saqlash' });
+  await expect(field).toHaveAttribute('aria-required', 'true');
+  await expect(field).toHaveAttribute('maxlength', '500');
+  await expect(dialog).toContainText('Sozlama o‘zgarsa majburiy: 3–500 belgi, kim so‘radi va nega — audit jurnaliga yoziladi.');
+  await expect(save).toBeDisabled();
+  await expect(page.getByTestId('price-mode-note')).toHaveText('Izoh yozing (kamida 3 belgi): kim so‘radi va nega. Keyin «Saqlash» yonadi.');
+  await field.fill('ab');
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await expect(dialog.getByRole('alert')).toHaveText('Izoh kamida 3 belgi');
+  await expect(dialog).toContainText('2 / 500');
+  await expect(save).toBeDisabled();
+  // Bekor qilish — rejim o'zgarmaydi, so'rov ketmaydi.
+  await dialog.getByRole('button', { name: 'Bekor qilish' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(calc.getByRole('radio', { name: 'Qisman' })).toHaveAttribute('aria-checked', 'true');
+  expect(puts).toEqual([]);
+
+  await calc.getByRole('radio', { name: 'Alohida' }).click();
+  await expect(field).toHaveValue('');
+  await field.fill('  Raqobatchilarda yetkazish alohida  ');
+  await expect(page.getByTestId('price-mode-note')).toHaveText('Tavsiya narx yangi rejim bo‘yicha qayta hisoblanadi. Rejim va izoh mahsulot auditiga yoziladi.');
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(dialog).toBeHidden();
+  expect(puts).toEqual([{ deliveryMode: 'SEPARATE', comment: 'Raqobatchilarda yetkazish alohida' }]);
+  await expect(page.getByText('Yetkazish rejimi saqlandi')).toBeVisible();
+  await expect(calc.getByRole('radio', { name: 'Alohida' })).toHaveAttribute('aria-checked', 'true');
+  await expect(calc).toContainText('alohida, shu mahsulot uchun');
   await expect(decision(page)).toContainText('tavsiya: 251 000 so‘m');
   await expect(priceInput(page)).toHaveValue(money('251 000'));
+  await expect(page.getByTestId('product-audit')).toContainText('Yetkazish rejimi: Alohida · Izoh: Raqobatchilarda yetkazish alohida');
+  expect(db.adminProducts.find((product) => product.id === '511')).toMatchObject({ deliveryMode: 'SEPARATE', deliveryModeSource: 'PRODUCT' });
+});
+
+test('yetkazish rejimi: server rad etsa (400) — xato oynada, izoh saqlanadi, rejim o‘zgarmaydi', async ({ page }) => {
+  await openPrices(page);
+  // Brauzerdagi tana almashtiriladi: izoh olib tashlanadi — mock backenddagidek 400 uch xabar qaytaradi.
+  await page.route('**/api/v1/admin/products/511/price-policy', async (route) => {
+    const rest = { ...(route.request().postDataJSON() as Record<string, unknown>) };
+    delete rest.comment;
+    await route.fallback({ postData: JSON.stringify(rest) });
+  });
+  const calc = page.getByTestId('price-calculation');
+  await calc.getByRole('radio', { name: 'Bepul' }).click();
+  const dialog = page.getByTestId('price-mode-dialog');
+  await dialog.getByLabel('Izoh').fill('Aksiya uchun bepul');
+  const response = page.waitForResponse((item) => item.url().includes('/admin/products/511/price-policy') && item.request().method() === 'PUT');
+  await dialog.getByRole('button', { name: 'Saqlash' }).click();
+  expect((await response).status()).toBe(400);
+  expect(await (await response).json()).toMatchObject({
+    errorCode: 'VALIDATION_ERROR',
+    message: ['comment must be shorter than or equal to 500 characters', 'comment must be longer than or equal to 3 characters', 'comment must be a string'],
+    details: [{ field: 'comment' }, { field: 'comment' }, { field: 'comment' }],
+  });
+  await expect(page.getByTestId('price-mode-error')).toContainText('Rejim saqlanmadi:');
+  await expect(dialog.getByLabel('Izoh')).toHaveValue('Aksiya uchun bepul');
+  await dialog.getByRole('button', { name: 'Bekor qilish' }).click();
+  await expect(calc.getByRole('radio', { name: 'Qisman' })).toHaveAttribute('aria-checked', 'true');
+  expect(db.adminProducts.find((product) => product.id === '511')).toMatchObject({ deliveryMode: 'PARTIAL', deliveryModeSource: 'GLOBAL' });
 });
 
 test('mahsulot kartasi «Narx» yorlig‘i: kalkulyator, tasdiqdan keyin «Narxni o‘zgartirish»', async ({ page }) => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { roleMenuKeys } from '../lib/roleMenu';
 import { MENU_PLAN, menuStats } from './menuPlan';
+import { SUPERVISOR_WORKSPACE } from '../../../shared/config/features';
 import { grantOf, MATRIX_ROLES, PERMISSIONS, rolePermissions } from './permissions';
 
 describe('rol menyusi rejasi (karkas-E §2) va ruxsatlar (admin-rollar)', () => {
@@ -16,7 +17,8 @@ describe('rol menyusi rejasi (karkas-E §2) va ruxsatlar (admin-rollar)', () => 
       AFFILIATE: { total: 9, current: 9 },
       WHOLESALER: { total: 8, current: 8 },
       OPERATOR_LEAD: { total: 5, current: 5 },
-      SUPERVISOR: { total: 8, current: 7 },
+      // «Ish joyi» (FE-32) qaror «ha» bo'lsa M1 da.
+      SUPERVISOR: { total: 8, current: SUPERVISOR_WORKSPACE ? 8 : 7 },
       WAREHOUSE: { total: 8, current: 8 },
       FINANCE: { total: 7, current: 5 },
       ADMIN: { total: 18, current: 16 },

@@ -6,8 +6,9 @@ ishlashda davom etadi (har bandning «hozir» qismi).
 
 Frontend — `src/features/priceLevels/*` (API, qoidalar), sahifa `src/pages/AdminSettingsPage/platform/priceLevels/*`
 (`/admin/settings/price-levels`), mahsulot kartasi `src/pages/AdminProductDetailPage/components/ProductLevelCard.tsx`.
-Mock — `src/mocks/handlers/priceLevels.ts`, holat `src/mocks/policyLayers.ts`. Cookie `mockSettingsApi=real` —
-faqat hozirgi backend (mahsulot qatlami 404, `scheduled` yo'q, `effectiveFrom` → 400 «should not exist»).
+Mock — `src/mocks/handlers/priceLevels.ts`, holat `src/mocks/policyLayers.ts`. Sukut bo'yicha mock — backend b0e9ab7
+(2026-12-20): izoh majburiy, mahsulot qatlami 404, `scheduled` yo'q, `effectiveFrom` → 400 «should not exist».
+Cookie `mockSettingsApi=taklif` — quyidagi takliflar (1–2-band) bilan.
 
 Dizayn: №171 `admin-narx-darajalar` chizilmagan (DZ-13) — ekran `admin-yetkazish` (№170) «Kategoriya va mahsulot»
 bloki, tahrir paneli va audit kartasi naqshidan qurilgan.
@@ -35,7 +36,9 @@ Backend qoidalari (ekranda ham shunday tekshiriladi, yakuniy tekshiruv — serve
   45 000» uchun shu darajada markazgacha 25 000 bo'ladi (sukut tarifda);
 - ekran PUT ga faqat o'zgargan kalitlarni yuboradi (`null` — «Merosga qaytarish»); qisman rejimda markazgacha yoki
   rejim o'zgarsa va eshikkacha shu darajada yozilgan bo'lsa — u ham yuboriladi (server qoidani tekshirsin);
-- `comment` (3–500, ixtiyoriy) faqat auditga yoziladi.
+- `comment` — **majburiy** (BE-27 QA, b0e9ab7: `@IsString @MinLength(3) @MaxLength(500)`, trim): izohsiz — 400
+  `["comment must be shorter than or equal to 500 characters", "comment must be longer than or equal to 3 characters",
+  "comment must be a string"]`; faqat auditga yoziladi (`meta.comment`). Ekran: izohsiz «Saqlash» yopiq.
 
 ## 1. Mahsulot qatlamini o'qish (taklif)
 
@@ -60,8 +63,9 @@ hozir har kategoriya alohida so'raladi.
 
 ## 2. Kuchga kirish vaqti — kategoriya va mahsulot (taklif, FE-14 §1 kengaytmasi)
 
-Kartada «tahrir — kuchga kirish vaqti va izoh bilan». Hozir kategoriya va mahsulot PUT darhol yozadi;
-`effectiveFrom` → 400 `property effectiveFrom should not exist`.
+Kartada «tahrir — kuchga kirish vaqti va izoh bilan». Backend b0e9ab7 da rejalashtirish faqat global darajada
+(`PUT /admin/pricing/policy` + `effectiveFrom`); kategoriya va mahsulot PUT darhol yozadi, `effectiveFrom` → 400
+`property effectiveFrom should not exist`.
 
 ```
 PUT /admin/pricing/policy/categories/{id}     + effectiveFrom?: string (ISO, kelajak)
