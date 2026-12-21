@@ -13,9 +13,10 @@ import { unlessMissing } from './staffApi';
 
 /**
  * «Operatorlar jamoasi» (FE-15). Backend: `GET /operator/queue-summary` (BE-13/BE-25: holat, bronlar, rejalashtirilgan
- * qo'ng'iroqlar, telefoniya bosqichi), operator telefoni `GET|PUT|DELETE /admin/operators/{id}/phone` (BE-15, FE-105).
- * Taklif (§13): holat qachondan, operator ko'rsatkichlari, jamoaga biriktirish, jamoa yaratish va nazoratchini
- * almashtirish — backendda yo'q bo'lsa (404) ekran ishlayveradi.
+ * qo'ng'iroqlar, telefoniya bosqichi), operator telefoni `GET|PUT|DELETE /admin/operators/{id}/phone` (BE-15, FE-105),
+ * operator ko'rsatkichlari `GET /admin/metrics` va `GET /supervisor/metrics` (`groupBy=OPERATOR`, BE-46/BE-55).
+ * Taklif (§13): holat qachondan, jamoaga biriktirish, jamoa yaratish va nazoratchini almashtirish — backendda yo'q
+ * bo'lsa (404) ekran ishlayveradi.
  */
 const STATES: readonly WorkState[] = ['ONLINE', 'BREAK', 'OFFLINE'];
 const ACTIVITIES: readonly ActivityKind[] = ['CONNECTING', 'RINGING', 'IN_CALL', 'WRAP_UP', 'IDLE'];
@@ -102,27 +103,49 @@ export function statsRange(period: StatsPeriod, now = Date.now()): { from: strin
   return { from: period === 'week' ? addDays(to, -6) : to, to };
 }
 
-/** Taklif: har operator ko'rsatkichlari (BE-13 `lead.stats.operator` admin uchun ro'yxat bo'lib). */
-export function getOperatorsStats(period: StatsPeriod, signal?: AbortSignal): Promise<OperatorStatsRow[] | null> {
+/**
+ * Ko'rsatkichlar manbai backend rollari bo'yicha: admin sahifalari — `GET /admin/metrics` (faqat ADMIN, SUPERADMIN),
+ * nazoratchi sahifalari — `GET /supervisor/metrics` (faqat SUPERVISOR, o'z jamoasi operatorlari).
+ */
+export type StatsScope = 'admin' | 'supervisor';
+
+const numberOrNull = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+
+/**
+ * BE-46 / BE-55 operator kesimi qatori (`PlatformLeadMetricsRowDto`, operator formulalari — operatorning o'z
+ * «Statistikam» i bilan bir xil SQL): `key` — operator ID; `worked` — ishlagan yaroqli lidlar (tasdiq foizi maxraji);
+ * `delivered` / `refused` — shu davrda tasdiqlaganlaridan mijoz olgan / olmagan, ya'ni sotilish foizi «olgan /
+ * yakunlangan». Suhbat bo'lgan urinishlar (`answered`) backendda yo'q — null (izoh qatori chiqmaydi).
+ */
+export function parseOperatorMetricsRow(value: unknown): OperatorStatsRow {
+  const row = asRecord(value);
+  const delivered = readNumber(row, ['delivered']);
+  return {
+    operatorId: readText(row, 'key'),
+    attempts: readNumber(row, ['attempts']),
+    confirmed: readNumber(row, ['confirmed']),
+    valid: readNumber(row, ['worked']),
+    approveRate: numberOrNull(row.approveRate),
+    firstCallMedianMinutes: numberOrNull(row.firstCallMedianMinutes),
+    sold: delivered,
+    shipped: delivered + readNumber(row, ['refused']),
+    answered: null,
+  };
+}
+
+/**
+ * Har operator ko'rsatkichlari davr bo'yicha (`groupBy=OPERATOR`, Toshkent sanasi): `rows` — faqat davrda ishlagan
+ * operatorlar, jami (`totals`) va moliya qismi olinmaydi. 404 (eski backend) — null, ekran «—» bilan ishlayveradi.
+ */
+export function getOperatorsStats(period: StatsPeriod, scope: StatsScope, signal?: AbortSignal): Promise<OperatorStatsRow[] | null> {
   return unlessMissing(async () => {
-    const { data } = await httpClient.get<unknown>('/admin/operators/stats', { params: statsRange(period), signal });
-    return list(unwrapApiData(data), 'items').map((value) => {
-      const row = asRecord(value);
-      const rate = row.approveRate;
-      const median = row.firstCallMedianMinutes;
-      return {
-        operatorId: readText(row, 'operatorId'),
-        attempts: readNumber(row, ['attempts']),
-        confirmed: readNumber(row, ['confirmed']),
-        valid: readNumber(row, ['valid']),
-        approveRate: typeof rate === 'number' ? rate : null,
-        firstCallMedianMinutes: typeof median === 'number' ? median : null,
-        // Taklif (fe-11): sotilish foizi — mijoz olgan / jo'natilgan buyurtmalar.
-        sold: typeof row.sold === 'number' ? row.sold : null,
-        shipped: typeof row.shipped === 'number' ? row.shipped : null,
-        answered: typeof row.answered === 'number' ? row.answered : null,
-      };
-    }).filter((row) => row.operatorId);
+    const params = { ...statsRange(period), groupBy: 'OPERATOR' };
+    const { data } = scope === 'admin'
+      ? await httpClient.get<unknown>('/admin/metrics', { params, signal })
+      : await httpClient.get<unknown>('/supervisor/metrics', { params, signal });
+    const rows = asRecord(asRecord(unwrapApiData(data)).leads).rows;
+    if (!Array.isArray(rows)) throw new Error('Operator ko‘rsatkichlari kutilgan formatda emas');
+    return rows.map(parseOperatorMetricsRow).filter((row) => row.operatorId && row.operatorId !== 'TOTAL');
   });
 }
 

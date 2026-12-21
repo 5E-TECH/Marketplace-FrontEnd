@@ -55,7 +55,7 @@ export function NowTab({ layout, onOpen, onChangeState }: NowTabProps) {
   const period: StatsPeriod = params.get('period') === 'week' ? 'week' : 'today';
   const operatorsQuery = useQueueOperatorsQuery();
   const team = useSupervisorTeamQuery();
-  const stats = useOperatorsStatsQuery(period);
+  const stats = useOperatorsStatsQuery(period, 'supervisor');
   const leadsQuery = useQueueLeadsQuery();
 
   const selfId = useAppSelector(selectAuthUser)?.id;

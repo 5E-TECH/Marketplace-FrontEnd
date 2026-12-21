@@ -22,7 +22,7 @@ Jonli yangilanish: SSE yo'q, har 5 soniyada so'rov (TC1, TC2 — «5 s ichida»)
 | Qo'ng'iroqlar | `GET /calls?from&to&operatorId&leadId&recording&page&limit` | «Yozuvsiz» tabi — `recording=MISSING`; `missingRecordings` — qizil banner |
 | Tinglash | `POST /calls/{id}/recording-link {mode: LISTEN}` | havola 10 daqiqa; audit `call.recording.listen` (TC3) |
 | Yuklab olish | `POST /calls/{id}/recording-link {mode: DOWNLOAD}` | nazoratchida tugma yo'q (TC4, TEL-7). Yuklab olish havolasi ochilsa (`/supervisor/recordings?call={id}&download=1`) frontend shu so'rovni bir marta yuboradi → backend 403 va audit `call.recording.denied`; ekranda «Xato 403 · yuklab olish» kartasi (holatlar 13) va «Yozuvni tinglash» |
-| Operator ko'rsatkichlari | `GET /admin/operators/stats?from&to` | FE-15 taklifi (§13); nazoratchiga ham ochish kerak — §4 |
+| Operator ko'rsatkichlari | `GET /supervisor/metrics?from&to&groupBy=OPERATOR` | BE-55: faqat SUPERVISOR, faqat o'z jamoasi (admin — `/admin/metrics`) — §4 |
 
 ## 2. Navbat ro'yxati — `GET /supervisor/queue` (taklif)
 
@@ -53,12 +53,23 @@ kun bo'yicha frontendda. Taklif endpointi 10 daqiqa qayta so'ralmaydi.
 |---|---|---|
 | `operators[].since` | «Onlayn · 13:15 dan», «Tanaffus · 22 daq», «Oflayn · bugun kirmagan» | vaqt ko'rsatilmaydi |
 
-## 4. Operator ko'rsatkichlari — `GET /admin/operators/stats` (FE-15 taklifi + FE-11)
+## 4. Operator ko'rsatkichlari — `GET /supervisor/metrics?groupBy=OPERATOR` (QA 12-21)
 
-- Nazoratchiga ham ochiq bo'lsin (SUPERVISOR): Operatorlar «Hozir» ro'yxati — urinishlar, tasdiq foizi, birinchi qo'ng'iroq.
-- «Oxirgi 7 kun» uchun qo'shimcha maydonlar: `sold` (mijoz olgan buyurtmalar), `shipped` (jo'natilganlar) —
-  «Sotilish foizi 72% · 18 / 25». Buyurtma yakunlangach hisoblanadi; «Bugun» da `null`.
-- `answered` — suhbat bo'lgan urinishlar (operator kartasi: «25 suhbat, 13 javobsiz»). Kelmasa — faqat «urinishlar».
+Taklif qilingan `GET /admin/operators/stats` kerak emas: backendda (b0e9ab7) bor endpointlar ishlatiladi —
+nazoratchi `GET /supervisor/metrics?from&to&groupBy=OPERATOR` (faqat SUPERVISOR, faqat o'z jamoasi operatorlari,
+qatorda `name`), admin `GET /admin/metrics?from&to&groupBy=OPERATOR` (ADMIN, SUPERADMIN). `groupBy` faqat `DAY` yoki
+`OPERATOR` — boshqa parametr yuborilmaydi.
+
+| Ekranda | Backend maydoni | Izoh |
+|---|---|---|
+| urinishlar | `attempts` | davrdagi urinishlar |
+| tasdiq · foiz | `confirmed`, `approveRate` | foiz maxraji — `worked` (yaroqli lidlar) |
+| birinchi qo'ng'iroq | `firstCallMedianMinutes` | |
+| sotilish foizi «18 / 25» | `delivered` / (`delivered` + `refused`) | davrda tasdiqlangan buyurtmalardan yakunlanganlari; «Bugun» da odatda 0 / 0 → «—» |
+| qatori yo'q operator | — | «—» (backend davrda ishlamaganga qator bermaydi; dizayndagi «bugun kirmagan» kabi) |
+
+Hali yo'q (taklif qoladi):
+- `answered` — suhbat bo'lgan urinishlar (operator kartasi: «25 suhbat, 13 javobsiz»). Kelmaydi — faqat «urinishlar».
 - Jamoa medianasi (birinchi qo'ng'iroq, «Hozir» jami qatori) backendda yo'q — frontend operatorlar medianalarining
   medianasini ko'rsatadi. Aniq jamoa medianasi kerak bo'lsa: javobga `team {firstCallMedianMinutes}`.
 

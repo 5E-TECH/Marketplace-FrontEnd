@@ -1,12 +1,11 @@
 import { http } from 'msw';
 import { db } from '../db';
-import { mockPercent, periodOf } from '../fixtures/operatorDays';
-import { mockOperatorStats, type MockAuditEntry } from '../fixtures/staff';
+import type { MockAuditEntry } from '../fixtures/staff';
 import { freshTwoFactorAccount } from '../fixtures/twoFactor';
 import { allMockAccounts, createMockStaff, digitsOf, findMockUser, findMockUserById, mockTokenFor, revokeMockSessions, type MockAccount } from '../fixtures/users';
 import { MOCK_OPERATORS } from '../orderStore';
 import { deleteMockOperatorPhone, mockOperatorPhone, setMockOperatorPhone } from '../telephony';
-import { API, fail, ok, pageOf, tashkentDate } from '../utils';
+import { API, fail, ok, pageOf } from '../utils';
 import { currentMockUser } from './auth';
 import { closeMockRemoteNow, mockQueueOperator, mockRemoteActivity, mockRemoteWaits, offlineIfOnRemote } from './operator';
 import { grantMockRemoteWork, mockRemoteWork, remoteWorkAbsent, remoteWorkDto, revokeMockRemoteWork } from '../remoteWork';
@@ -177,26 +176,6 @@ function phoneAudit(actor: MockAccount, action: string, target: MockAccount, met
 
 const operatorsOf = () => allMockAccounts().filter((account) => account.role === 'OPERATOR_LEAD' && !account.isDeleted);
 
-/**
- * FE-11 «Oxirgi 7 kun» qatori — operatorning o'z «Statistikam» davri bilan bir xil kunlardan (`periodOf`) va backend
- * formulasi bilan: bitta operator, bitta davr — ikki sahifada bitta raqam. «Bugun» — `mockOperatorStats`.
- */
-function operatorStatsRow(account: MockAccount, from: string, to: string) {
-  const base = mockOperatorStats(account.id, from !== to);
-  if (!base || from === to) return base;
-  const { total } = periodOf(account, from, to, tashkentDate());
-  return {
-    operatorId: account.id,
-    attempts: total.attempts,
-    confirmed: total.confirmed,
-    valid: total.valid,
-    approveRate: mockPercent(total.confirmed, total.valid),
-    firstCallMedianMinutes: total.firstCallMedianMinutes,
-    sold: total.received,
-    shipped: total.received + total.refused,
-    answered: Math.round(total.attempts * 0.66),
-  };
-}
 const teamDto = (team: { id: string; supervisorId: string; createdAt: string }) => ({
   id: team.id, supervisor: { id: team.supervisorId, name: findMockUserById(team.supervisorId)?.name ?? '' }, createdAt: team.createdAt,
   operatorCount: operatorsOf().filter((account) => account.staff?.teamId === team.id).length,
@@ -555,17 +534,5 @@ export const staffHandlers = [
     const target = targetOf(id);
     if (deleted && target) phoneAudit(actor, 'operator.phone.delete', target, { before: before && { kind: before.kind, value: before.value } });
     return ok({ deleted });
-  }),
-
-  // Taklif §13: operator ko'rsatkichlari davr bo'yicha (BE-13 `OperatorStatsDto` + `valid`).
-  // FE-11: nazoratchi ham oladi (Operatorlar «Hozir» ro'yxati) — `sold`/`shipped` 7 kunda.
-  http.get(`${API}/admin/operators/stats`, ({ request, cookies }) => {
-    const { denied } = guard(request, cookies, [...ADMIN_ROLES, 'SUPERVISOR']);
-    if (denied) return denied;
-    const url = new URL(request.url);
-    const from = url.searchParams.get('from');
-    const to = url.searchParams.get('to');
-    if (!from || !to) return invalid('from', 'from va to — Toshkent sanasi');
-    return ok(operatorsOf().map((account) => operatorStatsRow(account, from, to)).filter(Boolean));
   }),
 ];

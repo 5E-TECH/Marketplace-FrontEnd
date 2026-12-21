@@ -15,7 +15,6 @@
     {"operation": "POST /api/v1/admin/products/{}/certificate", "card": "BE-07 taklif", "note": "Sertifikat — yopiq fayl (multipart `file` + `note`), admin moderatsiyada ko‘radi — fe-25 §10"},
     {"operation": "DELETE /api/v1/admin/products/{}/certificate", "card": "BE-07 taklif", "note": "Sertifikatni olib tashlash — fe-25 §10"},
     {"operation": "POST /api/v1/admin/users/{}/welcome-sms", "card": "BE-05 / BE-27 taklif", "note": "Hali kirmagan xodimga vaqtinchalik parol SMS ini qayta yuborish (§4) — docs/api-taklif/fe-15-admin-foydalanuvchilar.md"},
-    {"operation": "GET /api/v1/admin/operators/stats", "card": "BE-05 / BE-13 / BE-15 taklif", "note": "Har operator ko'rsatkichlari davr bo'yicha: urinish, tasdiq, yaroqli, birinchi qo'ng'iroq medianasi (§13) — docs/api-taklif/fe-15-admin-foydalanuvchilar.md"},
     {"operation": "POST /api/v1/supervisor/team/operators", "card": "BE-05 / BE-13 taklif", "note": "Nazoratchi o'z jamoasiga operator qo'shadi (§14) — docs/api-taklif/fe-15-admin-foydalanuvchilar.md"},
     {"operation": "PATCH /api/v1/supervisor/team/operators/{}", "card": "BE-05 / BE-13 taklif", "note": "Operator ismi, telefoni, ish joyi (§14) — docs/api-taklif/fe-15-admin-foydalanuvchilar.md"},
     {"operation": "POST /api/v1/supervisor/team/operators/{}/deactivate", "card": "BE-05 / BE-13 taklif", "note": "Nofaol qilish — sabab bilan (§14) — docs/api-taklif/fe-15-admin-foydalanuvchilar.md"},
