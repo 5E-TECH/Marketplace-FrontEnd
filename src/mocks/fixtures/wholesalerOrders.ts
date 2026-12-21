@@ -7,9 +7,12 @@ import { REGION_TREE } from './regions';
  * Optovik buyurtmalari (FE-41, taklif docs/api-taklif/fe-41-optovik-buyurtmalar.md) — Namuna Savdo MChJ (7). Namuna
  * optovik-buyurtmalar taxtasi kabi «bugun 14:37» ga bog'langan (sana — mock soatidan, soat — dizayndagidek):
  *
- * - Simsiz quloqchinlar (501), oxirgi 7 kun: 102 buyurtma — omborda 8, yo'lda 3, yetkazilgan 63 (shundan qaytarish
- *   so'ralgan 2: L-0912 teskari yozilgan, L-1093), mijoz olmadi 27 (Elchi'da 2, omborda saralanmoqda 2, saralangan 23),
- *   bekor 1; sizga yozildi 62 × bazaviy narx. Termos (504) — 31, choynak (503) — 6.
+ * - Simsiz quloqchinlar (501), oxirgi 7 kun: 102 buyurtma — omborda 8, yo'lda 3, yetkazilgan 62 (shundan qaytarish
+ *   so'ralgan L-1093), mijoz qaytardi 1 (L-0912 — teskari yozilgan, saralangan, yaroqli), mijoz olmadi 27 (Elchi'da 2,
+ *   omborda saralanmoqda 2, saralangan 23), bekor 1; sizga yozildi 62 × bazaviy narx. Termos (504) — 31, choynak (503) — 6.
+ *   Mahsulot kartasi «Sotuv» (`/sales`) uchun yetkazilgan 63 — mijoz qaytargani ham (backend `WHOLESALER_SALES_STATUSES`).
+ * - Ko'p mahsulotli buyurtma L-0950 (pilot davrida bekor): quloqchin 1 + termos 2 — ro'yxatda ikki qator (BE-61 qatori —
+ *   buyurtma × mahsulot).
  * - Undan oldin (pilot boshidan, 30.12 dan): yetkazilgan 79 + 26 — jami yozilgan 141 va 46 dona panel «Sotilgan» bilan
  *   bir xil (`MOCK_PRODUCT_SALES`).
  * - Ochiq qaytishlar `mockProductReturns` bilan bir xil (Elchi'da L-1101, L-1078; saralanmoqda L-1044, L-1056, L-1036),
@@ -65,6 +68,7 @@ const clockOf = (minutes: number) => `${String(Math.floor(minutes / 60)).padStar
 interface Seed {
   number?: string;
   productId: string;
+  quantity?: number;
   region?: string;
   conf: At;
   status: WholesalerOrderStatus;
@@ -134,11 +138,12 @@ const NAMED: Seed[] = [
   // Yetkazildi — pul ushlab turilgan (oyna 2.1)
   { number: 'L-1183', productId: '501', region: '1714', conf: [-1, '12:41'], status: 'DELIVERED', steps: [['HANDED_TO_ELCHI', [-1, '18:00']], ['IN_TRANSIT', [0, '08:30']], ['DELIVERED', [0, '13:42']]], delivered: [0, '13:42'] },
   { number: 'L-1157', productId: '501', region: '1710', conf: [-1, '10:02'], status: 'DELIVERED', steps: [['HANDED_TO_ELCHI', [-1, '18:00']], ['IN_TRANSIT', [0, '08:30']], ['DELIVERED', [0, '13:05']]], delivered: [0, '13:05'] },
-  // Qaytarish so'raldi: L-0912 — teskari yozilgan (oyna 2.2, moliya L-0912), L-1093 — ko'rib chiqilmoqda
+  // Mijoz qaytardi: L-0912 — qaytarish tasdiqlangan, teskari yozilgan (oyna 2.2, moliya L-0912), omborda saralandi — yaroqli.
+  // Qaytarish so'raldi: L-1093 — ko'rib chiqilmoqda («Yetkazildi» tabida).
   {
-    number: 'L-0912', productId: '501', region: '1727', conf: [-5, '10:20'], status: 'RETURN_REQUESTED',
-    steps: [['HANDED_TO_ELCHI', [-5, '18:00']], ['IN_TRANSIT', [-4, '08:30']], ['DELIVERED', [-4, '14:30']], ['REMITTED', [-3, '16:05']], ['RETURN_REQUESTED', [0, '11:42']]],
-    delivered: [-4, '14:30'], paid: [-3, '16:05'], reversed: [0, '11:42'],
+    number: 'L-0912', productId: '501', region: '1727', conf: [-5, '10:20'], status: 'RETURNED_GRADED',
+    steps: [['HANDED_TO_ELCHI', [-5, '18:00']], ['IN_TRANSIT', [-4, '08:30']], ['DELIVERED', [-4, '14:30']], ['REMITTED', [-3, '16:05']], ['RETURN_REQUESTED', [0, '11:42']], ['RETURNING', [0, '11:42']], ['RETURNED_GRADED', [0, '12:15']]],
+    delivered: [-4, '14:30'], paid: [-3, '16:05'], reversed: [0, '11:42'], grade: { sellable: 1, defective: 0 },
   },
   {
     number: 'L-1093', productId: '501', region: '1726', conf: [-2, '11:00'], status: 'RETURN_REQUESTED',
@@ -160,6 +165,9 @@ const NAMED: Seed[] = [
   { number: 'L-1213', productId: '503', region: '1726', conf: [0, '08:50'], status: 'PACKED', steps: [['PICKING', [0, '09:40']], ['PACKED', [0, '12:10']]] },
   { number: 'L-1265', productId: '503', region: '1714', conf: [0, '13:20'], status: 'CONFIRMED', steps: [] },
   { number: 'L-1031', productId: '503', region: '1730', conf: [-8, '10:00'], status: 'RETURNED_GRADED', steps: [['HANDED_TO_ELCHI', [-8, '18:00']], ['IN_TRANSIT', [-7, '08:30']], ['REFUSED', [-6, '14:00']], ['RETURNING', [-1, '09:00']], ['RETURNED_GRADED', [0, '10:30']]], grade: { sellable: 0, defective: 1 } },
+  // Ko'p mahsulotli, pilot davrida bekor qilingan: quloqchin 1 + termos 2 (bitta buyurtma — ikki qator).
+  { number: 'L-0950', productId: '501', region: '1714', conf: [-10, '12:00'], status: 'CANCELLED', steps: [['CANCELLED', [-10, '12:40']]] },
+  { number: 'L-0950', productId: '504', quantity: 2, region: '1714', conf: [-10, '12:00'], status: 'CANCELLED', steps: [['CANCELLED', [-10, '12:40']]] },
   // Tarozi (502): brak L-1012 (BA-0041)
   { number: 'L-1012', productId: '502', region: '1703', conf: [-9, '11:00'], status: 'RETURNED_GRADED', steps: [['HANDED_TO_ELCHI', [-9, '18:00']], ['IN_TRANSIT', [-8, '08:30']], ['REFUSED', [-7, '14:00']], ['RETURNING', [-2, '09:00']], ['RETURNED_GRADED', [-1, '11:05']]], grade: { sellable: 0, defective: 1 } },
 ];
@@ -212,7 +220,7 @@ function build(now: number): MockWholesalerOrder[] {
     });
     const last = history[history.length - 1];
     return {
-      id: number.slice(2).replace(/^0+/, ''), number, wholesalerId: '7', productId: seed.productId, productName: NAMES[seed.productId] ?? '', quantity: 1,
+      id: number.slice(2).replace(/^0+/, ''), number, wholesalerId: '7', productId: seed.productId, productName: NAMES[seed.productId] ?? '', quantity: seed.quantity ?? 1,
       regionCode: region, regionName: regionName(region), confirmedAt, status: seed.status, statusAt: last.at, history,
       deliveredAt: seed.delivered ? isoOf(today, seed.delivered) : null, elchiPaidAt: seed.paid ? isoOf(today, seed.paid) : null,
       reversedAt: seed.reversed ? isoOf(today, seed.reversed) : null, grade: seed.grade ?? null,

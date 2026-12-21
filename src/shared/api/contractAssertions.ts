@@ -53,6 +53,16 @@ import type {
   StockReturnAct,
 } from '../../features/wholesalerCabinet/model/stockTypes';
 import type { BankChangeInput, BankChangeView, CodeChallenge, RequisitesChangeInput, RequisitesChangeView } from '../../features/wholesalerCabinet/model/profileTypes';
+import type {
+  OrderCounts,
+  ReturnCounts,
+  WholesalerOrderPage,
+  WholesalerOrderRow,
+  WholesalerReturnAct,
+  WholesalerReturnRow,
+  WholesalerReturnSorting,
+  WholesalerReturnsPage,
+} from '../../features/wholesalerCabinet/model/orderTypes';
 import type { confirmPhoneChange, requestPhoneChange } from '../../features/wholesalerCabinet/api/profileApi';
 import type { ShipmentDispute, ShipmentDisputeAnswer } from '../../features/wholesalerCabinet/api/shipmentCardApi';
 import type { BankChangeRequest, Wholesaler, WholesalerCabinet } from '../../features/wholesalers/model/wholesalerTypes';
@@ -294,6 +304,30 @@ type _ProductSalesCredited = Check<ExpectNoDrift<ProductSales['credited'], Schem
 type _ProductReturns = Check<ExpectNoDrift<ProductReturns, Schemas['WholesalerProductReturnsDto']>>;
 // prettier-ignore
 type _ProductReturn = Check<ExpectNoDrift<ProductReturn, Schemas['WholesalerProductReturnDto']>>;
+// FE-41 (BE-61, backend b0e9ab7): «Buyurtmalar» qatori va sahifasi, «Qaytganlar» qatori, saralash natijasi, OT-akt —
+// taklif istisnolarisiz; qiymat turlari ham (holat, tur, bosqich, null) backend bilan bir xil.
+// prettier-ignore
+type _WholesalerOrderRow = Check<ExpectNoDrift<WholesalerOrderRow, Schemas['WholesalerOrderRowDto']>>;
+// prettier-ignore
+type _WholesalerOrderRowValues = Check<ExpectAssignable<Schemas['WholesalerOrderRowDto'], WholesalerOrderRow>>;
+// prettier-ignore
+type _WholesalerOrderPage = Check<ExpectNoDrift<WholesalerOrderPage, Schemas['WholesalerOrdersPageDto']>>;
+// prettier-ignore
+type _WholesalerOrderCounts = Check<ExpectAssignable<Schemas['WholesalerOrderCountsDto'], OrderCounts>>;
+// prettier-ignore
+type _WholesalerReturnRow = Check<ExpectNoDrift<WholesalerReturnRow, Schemas['WholesalerReturnRowDto']>>;
+// prettier-ignore
+type _WholesalerReturnRowValues = Check<ExpectAssignable<Schemas['WholesalerReturnRowDto'], WholesalerReturnRow>>;
+// prettier-ignore
+type _WholesalerReturnSorting = Check<ExpectNoDrift<WholesalerReturnSorting, Schemas['WholesalerReturnSortingDto']>>;
+// prettier-ignore
+type _WholesalerReturnAct = Check<ExpectNoDrift<WholesalerReturnAct, Schemas['WholesalerCabinetReturnActDto']>>;
+// prettier-ignore
+type _WholesalerReturnActValues = Check<ExpectAssignable<Schemas['WholesalerCabinetReturnActDto'], WholesalerReturnAct>>;
+// prettier-ignore
+type _WholesalerReturnsPage = Check<ExpectNoDrift<WholesalerReturnsPage, Schemas['WholesalerReturnsPageDto']>>;
+// prettier-ignore
+type _WholesalerReturnCounts = Check<ExpectAssignable<Schemas['WholesalerReturnCountsDto'], ReturnCounts>>;
 // prettier-ignore
 type _ShipmentDispute = Check<ExpectNoDrift<ShipmentDispute, Schemas['ShipmentDisputeDto']>>;
 // prettier-ignore
@@ -416,6 +450,17 @@ export type ContractGuarded = [
   _ProductSalesCredited,
   _ProductReturns,
   _ProductReturn,
+  _WholesalerOrderRow,
+  _WholesalerOrderRowValues,
+  _WholesalerOrderPage,
+  _WholesalerOrderCounts,
+  _WholesalerReturnRow,
+  _WholesalerReturnRowValues,
+  _WholesalerReturnSorting,
+  _WholesalerReturnAct,
+  _WholesalerReturnActValues,
+  _WholesalerReturnsPage,
+  _WholesalerReturnCounts,
   _ShipmentDispute,
   _ShipmentDisputeAnswer,
   _RequisitesChangeInput,

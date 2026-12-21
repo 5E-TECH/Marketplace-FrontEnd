@@ -3,7 +3,7 @@ import { periodRange, PERIOD_PRESETS, type PeriodPreset } from '../../../feature
 import { ORDER_TABS, type OrderTab } from '../../../features/wholesalerCabinet/model/orderTypes';
 
 /**
- * Filtrlar manzilda (`?tab=RETURN&product=501&period=week`): telefonda buyurtma sahifasidan «Orqaga» qaytganda va
+ * Filtrlar manzilda (`?tab=REFUSED&product=501&period=week`): telefonda buyurtma sahifasidan «Orqaga» qaytganda va
  * havolani ulashganda saqlanadi. Davr standarti — oxirgi 7 kun (dizayn: «08.01–14.01.2027»); «Barchasi» —
  * `period=all` (pilot boshidan).
  */
