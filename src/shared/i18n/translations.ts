@@ -66,6 +66,7 @@ import { sellerQualityTranslations } from './sellerQualityTranslations';
 import { integrationTranslations } from './integrationTranslations';
 import { platformSettingsTranslations } from './platformSettingsTranslations';
 import { priceLevelsTranslations } from './priceLevelsTranslations';
+import { legalDocsTranslations } from './legalDocsTranslations';
 import { sellerFinanceTranslations } from './sellerFinanceTranslations';
 import { dashboardTranslations } from './dashboardTranslations';
 import { wholesalerPaymentsTranslations } from './wholesalerPaymentsTranslations';
@@ -164,6 +165,7 @@ export const translations = {
     ...integrationTranslations.uz,
     ...platformSettingsTranslations.uz,
     ...priceLevelsTranslations.uz,
+    ...legalDocsTranslations.uz,
     ...sellerFinanceTranslations.uz,
     ...dashboardTranslations.uz,
     ...wholesalerPaymentsTranslations.uz,
@@ -261,6 +263,7 @@ export const translations = {
     ...integrationTranslations.ru,
     ...platformSettingsTranslations.ru,
     ...priceLevelsTranslations.ru,
+    ...legalDocsTranslations.ru,
     ...sellerFinanceTranslations.ru,
     ...dashboardTranslations.ru,
     ...wholesalerPaymentsTranslations.ru,
@@ -358,6 +361,7 @@ export const translations = {
     ...integrationTranslations.en,
     ...platformSettingsTranslations.en,
     ...priceLevelsTranslations.en,
+    ...legalDocsTranslations.en,
     ...sellerFinanceTranslations.en,
     ...dashboardTranslations.en,
     ...wholesalerPaymentsTranslations.en,
