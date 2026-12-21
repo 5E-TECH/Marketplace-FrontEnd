@@ -14,6 +14,7 @@ import type { MockLayerChange, MockProductLayer } from './policyLayers';
 import { resetRegisteredMockAccounts } from './fixtures/users';
 import { resetMockNotifications } from './handlers/common';
 import { resetMockFraud } from './handlers/fraud';
+import { resetMockComplaints } from './handlers/complaints';
 import { resetMockAdminSellers } from './handlers/adminSellers';
 import { resetMockIntegrations } from './handlers/affiliateIntegrations';
 import { resetMockWithdrawals } from './handlers/financeWithdrawals';
@@ -199,6 +200,7 @@ export function resetMockDb(): void {
   resetMockSettings();
   resetMockPlatformSettings();
   resetMockFraud();
+  resetMockComplaints();
   resetMockAdminSellers();
   resetMockModerationLists();
   resetMockIntegrations();

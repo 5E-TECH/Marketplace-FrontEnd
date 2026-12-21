@@ -71,6 +71,7 @@ import { dashboardTranslations } from './dashboardTranslations';
 import { wholesalerPaymentsTranslations } from './wholesalerPaymentsTranslations';
 import { sellerLeadsTranslations } from './sellerLeadsTranslations';
 import { wholesalerOrdersTranslations } from './wholesalerOrdersTranslations';
+import { complaintTranslations } from './complaintTranslations';
 
 export const translations = {
   uz: {
@@ -169,6 +170,7 @@ export const translations = {
     ...wholesalerPaymentsTranslations.uz,
     ...sellerLeadsTranslations.uz,
     ...wholesalerOrdersTranslations.uz,
+    ...complaintTranslations.uz,
   },
   ru: {
     'common.search': 'Поиск...', 'common.save': 'Сохранить', 'common.cancel': 'Отмена',
@@ -266,6 +268,7 @@ export const translations = {
     ...wholesalerPaymentsTranslations.ru,
     ...sellerLeadsTranslations.ru,
     ...wholesalerOrdersTranslations.ru,
+    ...complaintTranslations.ru,
   },
   en: {
     'common.search': 'Search...', 'common.save': 'Save', 'common.cancel': 'Cancel',
@@ -363,6 +366,7 @@ export const translations = {
     ...wholesalerPaymentsTranslations.en,
     ...sellerLeadsTranslations.en,
     ...wholesalerOrdersTranslations.en,
+    ...complaintTranslations.en,
   },
 } as const satisfies Record<Language, Record<string, string>>;
 

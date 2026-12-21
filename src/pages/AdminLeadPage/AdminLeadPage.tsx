@@ -10,6 +10,7 @@ import { ReleaseDialog } from '../../features/adminLeads/ui/ReleaseDialog';
 import { ReopenDialog } from '../../features/adminLeads/ui/ReopenDialog';
 import { TransferDialog } from '../../features/adminLeads/ui/TransferDialog';
 import { useCurrentUserQuery } from '../../features/auth/api/useCurrentUserQuery';
+import { RelatedComplaints } from '../../features/complaints/ui/RelatedComplaints';
 import type { TranslationKey } from '../../shared/i18n/translations';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
@@ -117,6 +118,19 @@ export default function AdminLeadPage() {
           <SourceSection lead={lead} admin={admin} phone={phone} />
           <DuplicateSection lead={lead} phone={phone} leadHref={leadHref} />
           <OrderSection lead={lead} phone={phone} now={now} orderHref={orderHref} />
+          {admin ? (
+            <RelatedComplaints
+              kind="lead"
+              leadId={lead.id}
+              orderId={lead.orderId}
+              affiliateId={lead.stream?.affiliateId ?? null}
+              noSeller={lead.source === 'SITE'}
+              customerName={lead.customerName}
+              productId={lead.product.id}
+              productName={lead.product.name}
+              phone={phone}
+            />
+          ) : null}
         </div>
       </div>
 

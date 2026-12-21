@@ -16,6 +16,7 @@ import {
   Link,
   ListChecks,
   ListOrdered,
+  MessageSquareText,
   Package,
   PackageCheck,
   PackagePlus,
@@ -127,6 +128,7 @@ export const cabinetGateRoutes: readonly AppRoute[] = [
 const pending = () => import('../../pages/PlaceholderPage/PlaceholderPage');
 const fraud = () => import('../../pages/AdminFraudPage/AdminFraudPage');
 const feeHolds = () => import('../../pages/AdminFeeHoldsPage/AdminFeeHoldsPage');
+const complaints = () => import('../../pages/AdminComplaintsPage/AdminComplaintsPage');
 const settings = () => import('../../pages/AdminSettingsPage/AdminSettingsPage');
 const moderation = () => import('../../pages/AdminModerationPage/AdminModerationPage');
 const reports = () => import('../../pages/AdminReportsPage/AdminReportsPage');
@@ -285,6 +287,9 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/admin/fraud/fees', load: feeHolds, roles: ADMIN_ROLES, label: 'staff.menuItem.fraud', section: '/admin/fraud' },
   { path: '/admin/fraud/fees/:leadId', load: feeHolds, roles: ADMIN_ROLES, label: 'staff.menuItem.fraud', section: '/admin/fraud' },
   { path: '/admin/recordings', load: () => import('../../pages/AdminRecordingsPage/AdminRecordingsPage'), roles: ADMIN_ROLES, label: 'nav.callRecordings', navIcon: <AudioLines />, navGroup: 'navGroup.control' },
+  // FE-47: «Murojaatlar» bandi (karkas-E «Nazorat · Murojaatlar») — mijoz shikoyatlari; telefonda shikoyat alohida sahifada.
+  { path: '/admin/complaints', load: complaints, roles: ADMIN_ROLES, label: 'staff.menuItem.tickets', navIcon: <MessageSquareText />, navGroup: 'navGroup.control' },
+  { path: '/admin/complaints/:complaintId', load: complaints, roles: ADMIN_ROLES, label: 'staff.menuItem.tickets', section: '/admin/complaints' },
   { path: '/admin/audit-logs', load: () => import('../../pages/AdminAuditPage/AdminAuditPage'), roles: ADMIN_ROLES, label: 'nav.auditJournal', navIcon: <History />, navGroup: 'navGroup.control' },
   { path: '/admin/users', load: users, roles: ADMIN_ROLES, label: 'adminNav.users', navIcon: <Users />, navGroup: 'navGroup.system' },
   // «Yangi xodim» va xodim kartasi (FE-15, admin-foydalanuvchi-karta): ro'yxat yonida panel, telefonda ichki sahifa.

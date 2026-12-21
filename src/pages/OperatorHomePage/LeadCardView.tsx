@@ -1,5 +1,5 @@
 import { Dropdown } from 'antd';
-import { CalendarClock, ChevronDown, ChevronUp, CircleAlert, CodeXml, Ellipsis, Lock, PackageX, RotateCcw, ShoppingCart, Timer } from 'lucide-react';
+import { CalendarClock, ChevronDown, ChevronUp, CircleAlert, CodeXml, Ellipsis, Keyboard, Lock, MessageSquareWarning, Package, PackageX, RotateCcw, ShoppingCart, Timer } from 'lucide-react';
 import { useState, type SyntheticEvent } from 'react';
 import { clock, dayLabel, mmss, outcomeLabel, rejectLabel, sourceMark, statusLabel, sum } from '../../features/operator/lib/leadFormat';
 import { CALLBACK_GRACE_MINUTES, isNoAnswer, leadKind, scriptSteps } from '../../features/operator/lib/leadRules';
@@ -21,6 +21,9 @@ import { leadNumber } from '../../shared/lib/leadNumber';
 import { AttemptRecording, NoticeSkippedBanner } from './CallInfo';
 import { liveAttemptText, liveHistoryText, noticeSkipped } from './callText';
 import { RecordingDialog, type RecordingTarget } from './RecordingDialog';
+import type { Complaint } from '../../features/complaints/model/complaintTypes';
+import { parseComplaintText } from '../../features/complaints/lib/complaintRules';
+import rowMenu from '../../shared/ui/RowMenu/RowMenu.module.css';
 
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -51,6 +54,13 @@ interface LeadCardViewProps {
    * Kompyuterda (DZ-03) raqam umuman ko'rsatilmaydi — o'zgarmaydi.
    */
   remote?: boolean;
+  /** FE-47: ⋯ menyusidagi «Mijoz shikoyati» — oynani ochadi. */
+  onComplaint?: () => void;
+  /**
+   * Shu lid bo'yicha operator yuborgan shikoyatlar (yangisi birinchi): sarlavhada «Shikoyat yuborildi · 14:38» belgisi,
+   * lid tarixida qator. Backend shikoyatni lid tarixiga yozmaydi va operatorga qaytarmaydi — POST javobidan (sessiya).
+   */
+  complaints?: readonly Complaint[];
 }
 
 /**
@@ -59,7 +69,7 @@ interface LeadCardViewProps {
  * rejimi bilan, suhbat skripti, oldingi lidlar, urinishlar va tarix (manzil tuzatishi — eski va yangi qiymat,
  * FE-09 TC5). S1/S3 varianti operatorga ko'rsatilmaydi (ko'r sinov).
  */
-export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = false, remote = false }: LeadCardViewProps) {
+export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = false, remote = false, onComplaint, complaints = [] }: LeadCardViewProps) {
   const { t } = useTranslation();
   const me = useCurrentUserQuery().data;
   // «Qo'ng'iroq yozuvi» oynasi (operator-lid-kartasi 17); suhbat paytida yozuv ijro etilmaydi.
@@ -83,6 +93,8 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = 
   const at = (value: string) => (sameDay(value) ? clock(value) : `${dayLabel(value)}, ${clock(value)}`);
   // O'zgarishsiz manzil tasdig'i (`changes: []`) tarixda ko'rinmaydi — buyurtma tasdig'i o'zi aytadi (20-kadr).
   const history = card.history.filter((entry) => !entry.changes || entry.changes.length > 0);
+  // Yuborilgan shikoyatlar tarixda vaqt bo'yicha (eskisi tepada) — server tarixidan keyin.
+  const sent = [...complaints].reverse();
   const whereChanged = card.history.some((entry) => entry.changes?.some((change) => change.field === 'whereDeliver'));
   const addressText = card.address ? [card.address.regionName, card.address.districtName, card.address.addressLine].join(', ') : null;
   // Joriy qo'ng'iroq natijasi hali saqlanmagan: urinish va tarix qatori ekranda (backend natija bilan yozadi).
@@ -108,11 +120,12 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = 
           <Dropdown
             trigger={['click']}
             placement="bottomRight"
+            rootClassName={rowMenu.root}
             menu={{
               items: [
-                { key: 'product', label: t('opw.productInfo'), onClick: onProductInfo },
-                { type: 'divider' },
-                { key: 'help', label: t('opw.help'), onClick: onHelp },
+                { key: 'product', icon: <Package aria-hidden />, label: t('opw.productInfo'), onClick: onProductInfo },
+                ...(onComplaint ? [{ key: 'complaint', icon: <MessageSquareWarning aria-hidden />, label: t('cmp.menu'), onClick: onComplaint }] : []),
+                { key: 'help', icon: <Keyboard aria-hidden />, label: t('opw.help'), extra: <kbd className={styles.kbd}>?</kbd>, onClick: onHelp },
               ],
             }}
           >
@@ -138,6 +151,7 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = 
           {kind === 'retry' ? <Badge tone="warning" icon={RotateCcw}>{t('opw.kind.retry', { n: card.attemptsCount + 1 })}</Badge> : null}
           {kind === 'last' ? <Badge tone="danger" icon={CircleAlert}>{t('opw.kind.last', { n: card.attemptsCount + 1 })}</Badge> : null}
           {card.source === 'API' ? <Badge tone="neutral" icon={CodeXml}>{t('opw.apiTitle')}</Badge> : null}
+          {complaints[0] ? <Badge tone="neutral" icon={MessageSquareWarning} testId="complaint-badge">{t('cmp.badge', { time: clock(complaints[0].createdAt) })}</Badge> : null}
           {siteCart ? <Badge tone="neutral" icon={ShoppingCart} testId="site-cart">{t('opm.siteCart')}</Badge> : null}
           {card.stockShortage ? <Badge tone="danger" icon={PackageX}>{t('opw.stockTitle')}</Badge> : null}
         </div>
@@ -368,7 +382,7 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = 
         <ol className={styles.history}>
           {history.map((entry, index) => (
             <li key={`${entry.at}-${index}`}>
-              <span className={styles.historyRail} aria-hidden><span />{index < history.length - 1 || live?.history ? <span /> : null}</span>
+              <span className={styles.historyRail} aria-hidden><span />{index < history.length - 1 || sent.length || live?.history ? <span /> : null}</span>
               <span className={styles.historyBody}>
                 <span>{clock(entry.at)}</span>
                 <span>
@@ -381,6 +395,15 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = 
                     {entry.changes.map((change) => <span key={change.field}>{changeLabel(change, t)}</span>)}
                   </span>
                 ) : null}
+              </span>
+            </li>
+          ))}
+          {sent.map((complaint, index) => (
+            <li key={complaint.id} data-testid="complaint-history">
+              <span className={styles.historyRail} aria-hidden><span />{index < sent.length - 1 || live?.history ? <span /> : null}</span>
+              <span className={styles.historyBody}>
+                <span>{clock(complaint.createdAt)}</span>
+                <span>{complaintHistory(complaint, me?.name ?? null, t)}</span>
               </span>
             </li>
           ))}
@@ -411,6 +434,14 @@ function historyLabel(entry: LeadHistoryEntry, leadId: string, t: T): string {
   // Holat o'zgarmagan yozuv (backend izohi, masalan «Operator manzilni tuzatdi») — izoh bilan.
   if (entry.fromStatus === entry.toStatus && entry.note) return t('opo.historyNote', { note: entry.note, actor: entry.actor });
   return t('opw.historyChanged', { status: statusLabel(entry.toStatus, t), actor: entry.actor });
+}
+
+/** «Shikoyat yuborildi — soxta chegirma yoki «faqat bugun» · Dilnoza R.» (operator-shikoyat holatlari, «Yuborildi»). */
+function complaintHistory(complaint: Complaint, myName: string | null, t: T): string {
+  const parsed = parseComplaintText(complaint.text);
+  const reason = parsed.reason ? t(`cmp.reason.${parsed.reason}` as TranslationKey) : t('cmp.list.text');
+  const actor = complaint.createdByName ?? myName;
+  return t('cmp.history', { reason: reason.charAt(0).toLocaleLowerCase() + reason.slice(1), actor: actor ? shortPersonName(actor) : '—' });
 }
 
 /** «Tuman: Qo‘qon shahri → Farg‘ona shahri»; yetkazish — «Markazgacha → Eshikkacha». */

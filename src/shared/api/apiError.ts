@@ -46,7 +46,11 @@ type ApiErrorCode =
   | 'REMOTE_WORK_REQUIRED'
   | 'REMOTE_WORK_ENDING'
   | 'REMOTE_WORK_NOT_OPERATOR'
-  | 'REMOTE_WORK_USER_BLOCKED';
+  | 'REMOTE_WORK_USER_BLOCKED'
+  // Mijoz shikoyatlari (BE-67): sotuvchisiz lid, holat mos emas, chora shikoyatga mos emas.
+  | 'COMPLAINT_NO_AFFILIATE'
+  | 'COMPLAINT_STATUS_CONFLICT'
+  | 'COMPLAINT_MEASURE_NOT_APPLICABLE';
 
 const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'VALIDATION_ERROR',
@@ -86,6 +90,9 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'REMOTE_WORK_ENDING',
   'REMOTE_WORK_NOT_OPERATOR',
   'REMOTE_WORK_USER_BLOCKED',
+  'COMPLAINT_NO_AFFILIATE',
+  'COMPLAINT_STATUS_CONFLICT',
+  'COMPLAINT_MEASURE_NOT_APPLICABLE',
 ];
 
 const MAX_MESSAGE_LENGTH = 160;
@@ -194,6 +201,9 @@ const CODE_MESSAGES: Record<ApiErrorCode, string> = {
   REMOTE_WORK_ENDING: 'Masofadan ishlash o‘chirildi — yangi lid berilmaydi.',
   REMOTE_WORK_NOT_OPERATOR: 'Masofadan ishlash faqat operatorga beriladi.',
   REMOTE_WORK_USER_BLOCKED: 'Bloklangan xodimga ruxsat berib bo‘lmaydi.',
+  COMPLAINT_NO_AFFILIATE: 'Lid sotuvchi sahifasidan emas — shikoyat sotuvchiga bog‘lanmaydi.',
+  COMPLAINT_STATUS_CONFLICT: 'Shikoyat holati o‘zgargan — boshqa admin ko‘rib chiqmoqda yoki yopgan.',
+  COMPLAINT_MEASURE_NOT_APPLICABLE: 'Shikoyatda kreativ yo‘q — «Kreativni o‘chirish» mumkin emas.',
 };
 
 const MISSING_ROUTE_MESSAGE = 'Bu amal serverda hali yoqilmagan. Keyinroq qayta urinib ko‘ring.';
