@@ -1,5 +1,6 @@
-import { Ban, Pencil, Store } from 'lucide-react';
+import { Ban, Pencil, Store, Truck } from 'lucide-react';
 import { useId, useState } from 'react';
+import { getApiErrorMessage } from '../../../../shared/api/apiError';
 import type { TranslationKey } from '../../../../shared/i18n/translations';
 import { useTranslation } from '../../../../shared/i18n/useTranslation';
 import { useDebouncedValue } from '../../../../shared/lib/useDebouncedValue';
@@ -9,12 +10,15 @@ import { formatMoney } from '../../../../shared/ui/MoneyText/formatMoney';
 import { StatusBadge } from '../../../../shared/ui/StatusBadge/StatusBadge';
 import { useMarketPreviewQuery, useProductPricingQuery } from '../../api/adminProductsQueries';
 import { signedMoney } from '../../lib/pricingView';
-import type { PriceEvaluation, ProductPricing } from '../../model/adminProductTypes';
+import type { DeliveryMode, PriceEvaluation, ProductPricing } from '../../model/adminProductTypes';
 import { REJECT_REASON_MAX } from '../adminProductModerationConfig';
 import { MarketResult } from './PriceDecision';
 import styles from './Price.module.css';
 
 const SOURCE_MAX = 300;
+/** Narx sozlamasi izohi: backend `ProductPricePolicyDto.comment` — trim, 3–500 belgi (FE-48 daraja muharriri bilan bir xil). */
+const COMMENT_MIN = 3;
+const COMMENT_MAX = 500;
 
 interface MarketDialogProps {
   productId: string;
@@ -235,6 +239,75 @@ export function PriceRejectDialog({ name, basePrice, initialReason, saving, onCo
         {touched && missing ? <p className={styles.fieldError} role="alert">{t('anarx.rejectDialog.error')}</p> : null}
       </div>
       <p className={styles.dialogNote}>{t('anarx.rejectDialog.note')}</p>
+    </Dialog>
+  );
+}
+
+interface ModeDialogProps {
+  name: string;
+  from: DeliveryMode;
+  to: DeliveryMode;
+  saving: boolean;
+  /** Server rad etdi (masalan, 400) — xabar oynada qoladi, izoh yo'qolmaydi. */
+  error: unknown;
+  onConfirm: (comment: string) => void;
+  onClose: () => void;
+}
+
+/**
+ * Yetkazish rejimini almashtirish («Rejim» tugmalari): backend `PUT /admin/products/{id}/price-policy` izohsiz 400 qaytaradi
+ * (`ProductPricePolicyDto.comment` majburiy, trim, 3–500) — rejim darhol yuborilmaydi, izoh shu oynada so'raladi. Matnlar,
+ * 500 belgi chegarasi va «izohsiz Saqlash yopiq» — narx darajalari muharriridagi izoh bilan bir xil; izoh audit yozuviga tushadi.
+ */
+export function DeliveryModeDialog({ name, from, to, saving, error, onConfirm, onClose }: ModeDialogProps) {
+  const { t } = useTranslation();
+  const commentId = useId();
+  const [comment, setComment] = useState('');
+  const trimmed = comment.trim();
+  const missing = trimmed.length < COMMENT_MIN;
+  const short = trimmed.length > 0 && missing;
+  const modeName = (mode: DeliveryMode) => t(`anarx.modeName.${mode}` as TranslationKey);
+  const confirm = () => {
+    if (!missing && !saving) onConfirm(trimmed);
+  };
+  return (
+    <Dialog
+      open
+      title={t('anarx.modeDialog.title')}
+      description={t('anarx.modeDialog.sub', { name, from: modeName(from), to: modeName(to) })}
+      icon={<Truck />}
+      width={440}
+      locked={saving}
+      onClose={onClose}
+      testId="price-mode-dialog"
+      footer={(
+        <>
+          <DialogCancel onClick={onClose} disabled={saving}>{t('anarx.action.cancel')}</DialogCancel>
+          <DialogPrimary onClick={confirm} disabled={missing} saving={saving} savingLabel={t('moderation.saving')} shortcut={false}>{t('anarx.modeDialog.save')}</DialogPrimary>
+        </>
+      )}
+    >
+      {error ? <p className={styles.fieldError} role="alert" data-testid="price-mode-error">{`${t('anarx.delivery.error')}: ${getApiErrorMessage(error)}`}</p> : null}
+      <div className={styles.dialogField}>
+        <label htmlFor={commentId}>{t('plv.comment')} <span aria-hidden>{t('anarx.modeDialog.counter', { count: comment.length, max: COMMENT_MAX })}</span></label>
+        <textarea
+          id={commentId}
+          className={styles.textarea}
+          value={comment}
+          maxLength={COMMENT_MAX}
+          placeholder={t('plv.commentPlaceholder')}
+          aria-required
+          aria-invalid={short || undefined}
+          aria-describedby={`${commentId}-hint`}
+          autoFocus
+          disabled={saving}
+          onChange={(event) => setComment(event.target.value)}
+        />
+        {short
+          ? <p id={`${commentId}-hint`} className={styles.fieldError} role="alert">{t('pst.err.comment')}</p>
+          : <p id={`${commentId}-hint`} className={styles.dialogNote}>{t('plv.commentHint')}</p>}
+      </div>
+      <p className={styles.dialogNote} data-testid="price-mode-note">{missing ? t('plv.commentMissing') : t('anarx.modeDialog.note')}</p>
     </Dialog>
   );
 }

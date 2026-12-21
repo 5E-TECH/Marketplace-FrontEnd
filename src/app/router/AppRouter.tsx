@@ -7,8 +7,8 @@ import { SeoManager } from '../../shared/seo/SeoManager';
 import { useAppSelector } from '../store/hooks';
 import { selectAuthUser } from '../../features/auth/model/authSlice';
 import { WholesalerGate } from '../../features/wholesalerCabinet/ui/CabinetGate';
-import { appRoutes, cabinetGateRoutes, documentRoutes } from './routeManifest';
-import { getRoleHome } from './routeAccess';
+import { cabinetGateRoutes, documentRoutes } from './routeManifest';
+import { getRoleHome, pageRoutes } from './routeAccess';
 import { RequireRole } from './RequireRole';
 
 const AppShell = lazy(() => import('../../layouts/AppShell/AppShell'));
@@ -22,7 +22,7 @@ const SharedUiTestPage = import.meta.env.DEV
   : null;
 
 // Har sahifa uchun bitta lazy komponent: preload (`prefetchRoute`) bilan bir xil import.
-const pages = new Map([...appRoutes, ...documentRoutes, ...cabinetGateRoutes].map((route) => [route.path, lazy(route.load)]));
+const pages = new Map([...pageRoutes, ...documentRoutes, ...cabinetGateRoutes].map((route) => [route.path, lazy(route.load)]));
 
 /** `/` — rolning o'z bosh sahifasi. */
 function RoleHomeRedirect() {
@@ -57,7 +57,7 @@ export function AppRouter() {
             {/* Optovik: kabinet yopiq bo'lsa (ro'yxat, imzo, tekshiruv) karkassiz sahifaga (FE-23); boshqa rollarga ta'sirsiz. */}
             <Route element={<WholesalerGate><AppShell /></WholesalerGate>}>
               <Route index element={<RoleHomeRedirect />} />
-              {appRoutes.map((route) => {
+              {pageRoutes.map((route) => {
                 const Page = pages.get(route.path);
                 return Page ? (
                   <Route

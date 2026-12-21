@@ -48,9 +48,11 @@ import { wholesalerStockTranslations } from './wholesalerStockTranslations';
 import { financeReconciliationTranslations } from './financeReconciliationTranslations';
 import { adminIntegrationTranslations } from './adminIntegrationTranslations';
 import { financeWithdrawalsTranslations } from './financeWithdrawalsTranslations';
+import { financeBonusReceiptsTranslations } from './financeBonusReceiptsTranslations';
 import { selfEmployedReviewTranslations } from './selfEmployedReviewTranslations';
 import { supervisorTranslations } from './supervisorTranslations';
 import { redListTranslations } from './redListTranslations';
+import { supervisorWorkspaceTranslations } from './supervisorWorkspaceTranslations';
 import { operatorProfileTranslations } from './operatorProfileTranslations';
 import { callsPagesTranslations } from './callsPagesTranslations';
 import { fraudTranslations } from './fraudTranslations';
@@ -147,9 +149,11 @@ export const translations = {
     ...financeReconciliationTranslations.uz,
     ...adminIntegrationTranslations.uz,
     ...financeWithdrawalsTranslations.uz,
+    ...financeBonusReceiptsTranslations.uz,
     ...selfEmployedReviewTranslations.uz,
     ...supervisorTranslations.uz,
     ...redListTranslations.uz,
+    ...supervisorWorkspaceTranslations.uz,
     ...operatorProfileTranslations.uz,
     ...callsPagesTranslations.uz,
     ...fraudTranslations.uz,
@@ -245,9 +249,11 @@ export const translations = {
     ...financeReconciliationTranslations.ru,
     ...adminIntegrationTranslations.ru,
     ...financeWithdrawalsTranslations.ru,
+    ...financeBonusReceiptsTranslations.ru,
     ...selfEmployedReviewTranslations.ru,
     ...supervisorTranslations.ru,
     ...redListTranslations.ru,
+    ...supervisorWorkspaceTranslations.ru,
     ...operatorProfileTranslations.ru,
     ...callsPagesTranslations.ru,
     ...fraudTranslations.ru,
@@ -343,9 +349,11 @@ export const translations = {
     ...financeReconciliationTranslations.en,
     ...adminIntegrationTranslations.en,
     ...financeWithdrawalsTranslations.en,
+    ...financeBonusReceiptsTranslations.en,
     ...selfEmployedReviewTranslations.en,
     ...supervisorTranslations.en,
     ...redListTranslations.en,
+    ...supervisorWorkspaceTranslations.en,
     ...operatorProfileTranslations.en,
     ...callsPagesTranslations.en,
     ...fraudTranslations.en,

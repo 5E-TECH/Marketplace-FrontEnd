@@ -45,11 +45,45 @@ describe('bildirishnoma bosilsa ochiladigan sahifa (umumiy-bildirishnomalar §4)
     expect(getNotificationPath(item('offer_out_of_stock'), 'AFFILIATE')).toBe('/affiliate/offers');
   });
 
-  it('sotuvchi: firibgarlik chorasi — «Sifat va choralar», shu chora oynasi', () => {
-    expect(getNotificationPath(item('fraud_measure', { actionId: '4', action: 'WARN' }), 'AFFILIATE')).toBe('/affiliate/quality?measure=4');
-    expect(getNotificationPath(item('fraud_measure', { actionId: 7 }), 'AFFILIATE')).toBe('/affiliate/quality?measure=7');
-    expect(getNotificationPath(item('fraud_measure'), 'AFFILIATE')).toBe('/affiliate/quality');
-    expect(getNotificationPath(item('fraud_measure', { actionId: '4' }), 'ADMIN')).toBeNull();
+  it('b0e9ab7: sotuvchi — firibgarlik chorasi (`{action, streamId, streamCode}`) → «Sifat va choralar», chora ID siz', () => {
+    expect(getNotificationPath(item('fraud_measure', { action: 'WARN', streamId: '501', streamCode: 'm5t8kd' }), 'AFFILIATE')).toBe('/affiliate/quality');
+    expect(getNotificationPath(item('fraud_measure', { action: 'BLOCK_AFFILIATE', streamId: null, streamCode: null }), 'AFFILIATE')).toBe('/affiliate/quality');
+    expect(getNotificationPath(item('fraud_measure', { action: 'WARN' }), 'ADMIN')).toBeNull();
+  });
+
+  it('b0e9ab7: yangi turlar — sahifasi bor bo‘lsa shu sahifa, rol mos bo‘lmasa yoki sahifa yo‘q bo‘lsa — sahifasiz', () => {
+    // BE-68: offer narxi o'zgardi → sotuvchiga offer kartasi
+    expect(getNotificationPath(item('offer_price_changed', { productId: '504', previousPrice: 185000, price: 199000 }), 'AFFILIATE')).toBe('/affiliate/offers/504');
+    expect(getNotificationPath(item('offer_price_changed'), 'AFFILIATE')).toBe('/affiliate/offers');
+    // BE-66: qayta qo'ng'iroq vaqti yaqin → operatorga «Ish joyi» (§4: vaqtida lid navbatda birinchi)
+    expect(getNotificationPath(item('lead_callback_reminder', { leadId: '1284', callbackAt: '2027-01-14T09:35:00.000Z' }), 'OPERATOR_LEAD')).toBe('/operator');
+    expect(getNotificationPath(item('lead_callback_reminder', { leadId: '1284' }), 'SUPERVISOR')).toBeNull();
+    // BE-65: ushlangan haq muddati o'tdi → admin va superadminga «Ushlangan haqlar»
+    expect(getNotificationPath(item('fraud_fee_overdue', { mode: 'REMIND', maxDays: 30, leadIds: ['1242'] }), 'ADMIN')).toBe('/admin/fraud/fees');
+    expect(getNotificationPath(item('fraud_fee_overdue', { mode: 'RELEASED', maxDays: 30, leadIds: ['1242'] }), 'SUPERADMIN')).toBe('/admin/fraud/fees');
+    expect(getNotificationPath(item('fraud_fee_overdue', { mode: 'REMIND' }), 'AFFILIATE')).toBeNull();
+    // BE-58: partiya sotuvdan chiqdi → admin va superadminga «Qoldiq»
+    expect(getNotificationPath(item('lot_blocked', { lots: ['31'] }), 'ADMIN')).toBe('/admin/inventory');
+    expect(getNotificationPath(item('lot_blocked', { lots: ['31'] }), 'SUPERADMIN')).toBe('/admin/inventory');
+    // BE-68: bazaviy narx so'rovi ko'rib chiqildi → optovikka shu mahsulot
+    expect(getNotificationPath(item('base_price_approved', { requestId: '7', productId: '88', decision: 'APPROVED' }), 'WHOLESALER')).toBe('/wholesaler/products/88');
+    expect(getNotificationPath(item('base_price_rejected', { requestId: '8', productId: 89, decision: 'REJECTED' }), 'WHOLESALER')).toBe('/wholesaler/products/89');
+    expect(getNotificationPath(item('base_price_rejected', { requestId: '8' }), 'WHOLESALER')).toBe('/wholesaler/products');
+    expect(getNotificationPath(item('base_price_approved', { productId: '88' }), 'ADMIN')).toBeNull();
+    // BE-58/BE-98/BE-57: optovik partiyasi → «Qoldiq» (§4: «Qoldiq → «Muddat»; partiya»); backend `listPath` (sahifasi
+    // yo'q yo'l) ishlatilmaydi
+    for (const type of ['lot_expiry_warning', 'lot_blocked_wholesaler', 'lot_stale_weekly', 'lot_return_scheduled', 'lot_return_rejected']) {
+      expect(getNotificationPath(item(type, { lotId: '12', listPath: '/wholesaler/stock/stale-lots' }), 'WHOLESALER')).toBe('/wholesaler/stock');
+    }
+    // BE-57: optovikka topshirish akti → «Qaytgan tovar va brak» (OT-aktlar)
+    for (const type of ['wholesaler_return_ready', 'wholesaler_return_handed', 'wholesaler_return_cancelled']) {
+      expect(getNotificationPath(item(type, { actId: 'OT-000012' }), 'WHOLESALER')).toBe('/wholesaler/returns');
+      expect(getNotificationPath(item(type, { actId: 'OT-000012' }), 'ADMIN')).toBeNull();
+    }
+    // sahifasi yo'q turlar — matni backenddan, havolasiz (backend `path` ham ishlatilmaydi)
+    for (const [type, role] of [['broadcast', 'AFFILIATE'], ['broadcast', 'ADMIN'], ['problem_orders_daily', 'SUPERVISOR'], ['lot_return_requested', 'ADMIN'], ['lot_blocked', 'WHOLESALER'], ['lot_expiry_warning', 'ADMIN']] as const) {
+      expect(getNotificationPath(item(type, { path: '/supervisor/problem-orders' }), role)).toBeNull();
+    }
   });
 
   it('admin va superadmin: qoldiq tugadi → «Qoldiq»; boshqa tur va rol — sahifasiz', () => {

@@ -53,7 +53,14 @@ export default function AppShell() {
   const currentUserQuery = useCurrentUserQuery();
   const logoutMutation = useLogoutMutation();
   const shell = user ? getRoleShell(user.role) : null;
-  const layout = useShellLayout(shell?.variant);
+  const route = findRoute(pathname);
+  // FE-32: nazoratchi operator ish joyida — yuqori qator operatornikidek (holat, softfon, bronlar), ko'rinish ham
+  // operator ish joyidek (desktop 1280 dan): uch ustunli ish joyi chap menyu bilan torayib qolmasin.
+  // Faqat marshrut nazoratchiga ochiq bo'lsa: qaror «yo'q» (`VITE_SUPERVISOR_WORKSPACE=false`) da `/operator` 403 —
+  // u yerda holat, bronlar va softfon (`/operator/*` so'rovlari) ham bo'lmaydi.
+  const supervisorDesk = user?.role === 'SUPERVISOR' && Boolean(route?.path.startsWith('/operator')) && Boolean(route?.roles.includes('SUPERVISOR'));
+  const desk = user?.role === 'OPERATOR_LEAD' || supervisorDesk;
+  const layout = useShellLayout(supervisorDesk ? 'workspace' : shell?.variant);
   const [pageTitle, setPageTitle] = useState<string | null>(null);
   const [pageStatus, setPageStatus] = useState<PageStatus | null>(null);
   const [pageBack, setPageBack] = useState<PageBack | 'none' | null>(null);
@@ -80,7 +87,6 @@ export default function AppShell() {
 
   if (!user || !shell) return <PageLoader />;
 
-  const route = findRoute(pathname);
   const section = route?.section ? findNavSection(pathname) : undefined;
   const back = pageBack === 'none' ? undefined : pageBack ?? (section ? { path: section.path, label: t(section.label) } : undefined);
   const title = pageTitle ?? (route ? t(route.label) : '');
@@ -116,9 +122,9 @@ export default function AppShell() {
           title={title}
           back={back}
           onMenuOpen={usesDrawer ? () => setDrawerPath(pathname) : undefined}
-          afterTitle={user.role === 'OPERATOR_LEAD' ? (layout === 'desktop' ? (
+          afterTitle={desk ? (layout === 'desktop' ? (
             <>
-              <OperatorStateSwitch />
+              <OperatorStateSwitch supervisor={supervisorDesk} />
               {/* Operator sahifasi boshqaruvi (Statistikam «Davr:» — operator-statistikam, karkas-E 3.2). */}
               <span ref={setHeaderSlot} className={styles.headerSlot} />
             </>
@@ -129,7 +135,8 @@ export default function AppShell() {
               {pageStatus ? <PageStatusLine status={pageStatus} /> : null}
             </>
           )}
-          beforeTools={user.role === 'OPERATOR_LEAD' ? (layout === 'desktop' ? <OperatorBookingsClock /> : <OperatorStateSwitch compact />) : user.role === 'WAREHOUSE' ? <WarehouseTopStatus /> : user.role === 'SUPERVISOR' ? <SupervisorTopStatus clock={layout === 'desktop'} /> : undefined}
+          // Nazoratchi telefonda holatni o'zgartirmaydi (nazoratchi-ish-joyi.mobil) — yuqori qatorda faqat qo'ng'iroqcha va avatar.
+          beforeTools={desk ? (layout === 'desktop' ? <OperatorBookingsClock /> : supervisorDesk && layout === 'phone' ? undefined : <OperatorStateSwitch compact supervisor={supervisorDesk} />) : user.role === 'WAREHOUSE' ? <WarehouseTopStatus /> : user.role === 'SUPERVISOR' ? <SupervisorTopStatus clock={layout === 'desktop'} /> : undefined}
           bell={<NotificationBell role={user.role} layout={layout} />}
           user={
             <UserMenu
@@ -143,7 +150,7 @@ export default function AppShell() {
           }
         />
         {/* Operator, planshet (operator-softfon.planshet, operator-karkas.planshet): «Softfon · Bronlarim · soat» sarlavha ostida alohida qatorda. */}
-        {user.role === 'OPERATOR_LEAD' && layout === 'tablet' ? <div className={styles.subBar}><OperatorBookingsClock row /></div> : null}
+        {desk && layout === 'tablet' ? <div className={styles.subBar}><OperatorBookingsClock row /></div> : null}
         <ConnectionBanner />
         {accountLock ? <AccountLockDialog lock={accountLock} /> : sessionExpired ? <SessionExpiredDialog panelName={title} /> : user.role === 'AFFILIATE' ? <PendingAgreementsDialog /> : null}
         <main className={styles.main} data-app-main>
@@ -168,7 +175,8 @@ export default function AppShell() {
     </div>
   );
   // Operator softfoni (FE-10) butun panelda: sahifadan sahifaga o'tganda aloqa uzilmaydi, yuqori qatorda holati.
-  return user.role === 'OPERATOR_LEAD' ? <SoftphoneProvider>{shellView}</SoftphoneProvider> : shellView;
+  // Nazoratchida — faqat ish joyida (FE-32): nazorat sahifalarida softfon ham, mikrofon so'rovi ham yo'q.
+  return desk ? <SoftphoneProvider>{shellView}</SoftphoneProvider> : shellView;
 }
 
 /** «Statistika har soatda yangilanadi · 14:00» (sotuvchi-bosh yuqori qatori). */

@@ -1,8 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { App, Skeleton } from 'antd';
-import { ArrowRight, ChevronRight, CircleX, Coffee, Headset, Inbox, Power, Timer } from 'lucide-react';
+import { ArrowRight, ChevronRight, CircleX, Coffee, Headset, Inbox, Phone, Power, Search, Timer } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useAppSelector } from '../../app/store/hooks';
+import { selectAuthUser } from '../../features/auth/model/authSlice';
 import type { OperatorLead } from '../../features/operator/api/operatorApi';
 import {
   DEFAULT_MAX_BOOKINGS,
@@ -19,7 +21,7 @@ import {
   useTakeNextLeadMutation,
 } from '../../features/operator/api/operatorQueries';
 import { clock, durationLabel, outcomeLabel, rejectLabel, statusLabel } from '../../features/operator/lib/leadFormat';
-import { isNoAnswer } from '../../features/operator/lib/leadRules';
+import { BOOKING_MINUTES, isNoAnswer } from '../../features/operator/lib/leadRules';
 import { isMultiItem } from '../../features/operator/lib/orderLines';
 import { isRemoteOpen, OPERATOR_PHONE_MISSING, REMOTE_WORK_ENDING, REMOTE_WORK_REQUIRED } from '../../features/operator/lib/remoteWork';
 import { forgetLeadCall } from '../../features/operator/model/useLeadCall';
@@ -40,6 +42,9 @@ import { LinkFailedCard, LinkLostBanner, MicStateCard, PlayButton, type MicGate 
 import { RecordingDialog, type RecordingTarget } from './RecordingDialog';
 import { HelpDialog } from './HelpDialog';
 import { QueueColumn, TodayStatsList } from './QueueColumn';
+import { DevicePill, SupervisorPhoneStrip, SupervisorStrip, useRedLeadToast, WorkRules } from './SupervisorDesk';
+import { useRedListQuery } from '../../features/supervisor/api/supervisorQueries';
+import deskStyles from './SupervisorDesk.module.css';
 import {
   RemoteClosedCard,
   RemoteEndingNote,
@@ -82,9 +87,15 @@ const ATTEMPT_STATUS: Record<OperatorAttemptItem['outcome'], LeadStatus> = {
  * Operator «Ish joyi» (FE-08; operator-bosh, operator-lid-kartasi, operator-natija): navbat paneli,
  * lid kartasi va «Natija va buyurtma», pastda summa qatori. «Keyingi lid» javobi kartani darhol
  * ochadi (OPR-2: 1 soniyada); natijasiz lid yopilmaydi.
+ *
+ * Nazoratchi ham shu sahifada lid oladi (FE-32, nazoratchi-ish-joyi): navbat, bron va natija qoidalari bir xil (server
+ * rolga qaramaydi); ustida «Nazorat» qatori, «Oflayn» — kuzatish rejimi, pastda «Bugun — siz» va qisqa qoidalar.
  */
 export default function OperatorHomePage() {
   const { t } = useTranslation();
+  const authUser = useAppSelector(selectAuthUser);
+  const supervisor = authUser?.role === 'SUPERVISOR';
+  const selfId = authUser ? String(authUser.id) : null;
   const { message, notification } = App.useApp();
   const queryClient = useQueryClient();
   // FE-50 (DZ-11): kompyuter — ish joyi o'zgarmaydi; telefon va planshet — faqat admin ruxsati bilan (aks holda tushuntirish).
@@ -103,6 +114,8 @@ export default function OperatorHomePage() {
   const stats = useOperatorStatsQuery(today, today);
   const attempts = useOperatorAttemptsQuery(today, today);
   const takeNext = useTakeNextLeadMutation();
+  // Nazoratchi: qizil ro'yxat (Nazorat qatori, menyu va yuqori qator bilan bitta so'rov).
+  const redList = useRedListQuery(supervisor);
   const submitResult = useSubmitLeadResultMutation();
   const confirmOrder = useConfirmOrderMutation();
 
@@ -209,7 +222,7 @@ export default function OperatorHomePage() {
   let blockedReason: string | null = null;
   // Masofadan: telefoniya yoki mobil raqam yo'q bo'lsa lid berilmaydi (36-kadr) — aks holda bron bekorga ketadi.
   const remoteNoCall = remoteOpen && (!stateQuery.data?.callEnabled || !remote?.callPhone);
-  if (state === 'OFFLINE') blockedReason = t('opw.reasonOffline');
+  if (state === 'OFFLINE') blockedReason = t(supervisor ? 'nzw.reasonOffline' : 'opw.reasonOffline');
   else if (state === 'BREAK') blockedReason = t('opw.reasonBreak');
   else if (gate === 'ending') blockedReason = t('orw.reason.ending');
   else if (remoteNoCall) blockedReason = t('orw.reason.noCall');
@@ -377,6 +390,9 @@ export default function OperatorHomePage() {
     setDialog(choice);
   };
 
+  // Qizil ro'yxatga yangi lid tushsa — toast (faqat nazoratchi, faol lid ochiq bo'lmaganda).
+  useRedLeadToast(supervisor ? redList.data : undefined, Boolean(activeCard && !done) || phone);
+
   // Tezkor tugmalar (operator-yordam): F2, Alt + 1…7, Ctrl+Enter, «?». Matn yozilayotganda faqat F2 va Ctrl+Enter.
   const modalOpen = dialog !== null || helpOpen;
   const hotkeys = useRef({ onNext, choose, modalOpen });
@@ -420,20 +436,26 @@ export default function OperatorHomePage() {
 
   const todaySection = (
     <section className={styles.phoneToday} aria-labelledby="operator-today-title">
-      <div className={styles.todayHead}><h2 id="operator-today-title">{t('opw.todayTitle')}</h2></div>
-      <TodayStatsList stats={stats.data} />
+      <div className={styles.todayHead}>
+        <h2 id="operator-today-title">{t(supervisor ? 'nzw.todayTitle' : 'opw.todayTitle')}</h2>
+        {supervisor ? <span className={styles.todayLive}>{t('nzw.realtime')}</span> : null}
+      </div>
+      <TodayStatsList stats={stats.data} bonus={!supervisor} />
     </section>
   );
 
   if (gate === 'blocked') {
     // Ruxsatsiz telefon va planshet (karkas-E 4.7; operator-masofaviy 1, 29): ish joyi ochilmaydi — faol bron haqida
-    // eslatma, admin ruxsati yo'li, holat (bu qurilmadan o'zgarmaydi) va bugungi natija.
+    // eslatma, admin ruxsati yo'li, holat (bu qurilmadan o'zgarmaydi) va bugungi natija. Nazoratchi (FE-32,
+    // nazoratchi-ish-joyi.mobil): faqat telefonda; masofaviy ruxsat yo'q — ruxsat qatori o'rniga «Nazorat» qatori.
     const live = bookings[0];
     return (
       <OperatorPhoneStub
         tablet={device === 'TABLET'}
         cardTestId="desktop-only"
-        note={t(device === 'TABLET' ? 'orw.blocked.noteTablet' : 'opo.phoneStateNote')}
+        text={supervisor ? t('shell.desktopOnlyText') : undefined}
+        permit={!supervisor}
+        note={t(supervisor ? 'nzw.phoneNote' : device === 'TABLET' ? 'orw.blocked.noteTablet' : 'opo.phoneStateNote')}
         before={live ? (
           <div className={styles.phoneNote} role="note">
             <Headset aria-hidden />
@@ -444,6 +466,7 @@ export default function OperatorHomePage() {
           </div>
         ) : null}
       >
+        {supervisor ? <SupervisorPhoneStrip queue={queue.data} selfId={selfId} /> : null}
         {todaySection}
       </OperatorPhoneStub>
     );
@@ -481,6 +504,7 @@ export default function OperatorHomePage() {
       nextFailed={nextError !== null}
       onNext={onNext}
       onOpen={onOpen}
+      supervisor={supervisor}
     />
   );
 
@@ -576,19 +600,22 @@ export default function OperatorHomePage() {
   if (activeId && card.isPending) {
     stateBlock = <div className={styles.state} aria-busy="true" aria-label={t('opw.cardLoading')}><Skeleton active title paragraph={{ rows: 6 }} /></div>;
   } else if (state === 'OFFLINE') {
+    // Nazoratchi: kuzatish rejimi (nazoratchi-ish-joyi.holatlar 1) — urinishlar va qoidalar ham ko'rinadi.
+    withAttempts = supervisor;
     stateBlock = (
-      <StateBlock icon={<Power />} title={t('opw.offlineTitle')} text={t('opw.offlineText')}>
+      <StateBlock icon={<Power />} title={t(supervisor ? 'nzw.offlineTitle' : 'opw.offlineTitle')} text={t(supervisor ? 'nzw.offlineText' : 'opw.offlineText')}>
         <button type="button" className={styles.primaryButton} disabled={stateMutation.isPending} onClick={goOnline}><Power aria-hidden />{t('opw.goOnline')}</button>
       </StateBlock>
     );
   } else if (state === 'BREAK') {
     const since = stateQuery.data?.since ? Date.parse(stateQuery.data.since) : null;
+    withAttempts = supervisor;
     stateBlock = (
       <StateBlock
         icon={<Coffee />}
         tone="warning"
         title={since ? t('opw.breakTitleSince', { duration: formatMinutes(t, (now - since) / 60_000) }) : t('opw.breakTitle')}
-        text={`${since ? `${t('opw.breakSince', { time: clock(since) })} ` : ''}${t('opw.breakText')}`}
+        text={`${since ? `${t('opw.breakSince', { time: clock(since) })} ` : ''}${t(supervisor ? 'nzw.breakText' : 'opw.breakText')}`}
       >
         <button type="button" className={styles.primaryButton} disabled={stateMutation.isPending} onClick={goOnline}><Power aria-hidden />{t('opw.backToWork')}</button>
       </StateBlock>
@@ -614,6 +641,17 @@ export default function OperatorHomePage() {
   } else if (emptyQueue) {
     withAttempts = true;
     stateBlock = <StateBlock icon={<Inbox />} title={t('opw.emptyTitle')} text={t('opw.emptyText')} />;
+  } else if (supervisor) {
+    withAttempts = true;
+    stateBlock = (
+      <StateBlock
+        icon={<Phone />}
+        title={t('opw.idleTitle')}
+        text={<><span className={deskStyles.wideOnly}>{t('nzw.idleBeforeWide')}</span><span className={deskStyles.narrowOnly}>{t('nzw.idleBeforeNarrow')}</span> <kbd className={styles.kbd}>F2</kbd> {t('nzw.idleAfter')}</>}
+      >
+        <DevicePill softphone={softphone} />
+      </StateBlock>
+    );
   } else {
     withAttempts = true;
     stateBlock = (
@@ -625,6 +663,7 @@ export default function OperatorHomePage() {
     <div className={styles.page} data-remote={remoteDevice ?? undefined}>
       <div className={styles.workspace} data-active="idle">
         {softphone?.link === 'reconnecting' ? <LinkLostBanner stoppedAt={null} /> : null}
+        {supervisor ? <SupervisorStrip queue={queue.data} selfId={selfId} /> : null}
         {remoteDevice ? <div className={styles.remoteTop}>{remoteNotes}</div> : null}
         {queueColumn}
         <section className={`${styles.panel} ${styles.idle}`} aria-label={t('opw.idleTitle')}>
@@ -633,13 +672,14 @@ export default function OperatorHomePage() {
               <CircleX aria-hidden />
               <div>
                 <strong>{t('opw.nextFailedTitle')}</strong>
-                <p>{t('opw.nextFailedText')}</p>
+                <p>{t(supervisor ? 'nzw.nextFailedText' : 'opw.nextFailedText')}</p>
                 <small>{t('opw.errorNumber', { code: nextError.requestId ?? '—', time: clock(nextError.at) })}</small>
               </div>
             </div>
           ) : null}
           {stateBlock}
-          {withAttempts ? <TodayAttempts items={attempts.data?.items} total={attempts.data?.total} /> : null}
+          {withAttempts ? <TodayAttempts items={attempts.data?.items} total={attempts.data?.total} supervisor={supervisor} /> : null}
+          {supervisor && withAttempts ? <WorkRules minutes={BOOKING_MINUTES} max={max} telephony={telephony} onHelp={() => setHelpOpen(true)} /> : null}
         </section>
       </div>
       <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
@@ -658,8 +698,11 @@ function StateBlock({ icon, tone, title, text, children }: { icon: ReactNode; to
   );
 }
 
-/** «Bugungi urinishlarim · oxirgi 10 tasi, jami N» (operator-bosh). Yozuvlarni tinglash — FE-10. */
-function TodayAttempts({ items, total }: { items: OperatorAttemptItem[] | undefined; total: number | undefined }) {
+/**
+ * «Bugungi urinishlarim · oxirgi 10 tasi, jami N» (operator-bosh). Yozuvlarni tinglash — FE-10. Nazoratchida (FE-32):
+ * «· N», havola — «Qo'ng'iroq yozuvlari», bo'sh bo'lsa jadval sarlavhasi ostida izoh (nazoratchi-ish-joyi).
+ */
+function TodayAttempts({ items, total, supervisor = false }: { items: OperatorAttemptItem[] | undefined; total: number | undefined; supervisor?: boolean }) {
   const { t } = useTranslation();
   const me = useCurrentUserQuery().data;
   // ▶ (TC4): «Qo'ng'iroq yozuvi» oynasi — havola shu paytda so'raladi, tinglash audit jurnaliga yoziladi.
@@ -671,10 +714,14 @@ function TodayAttempts({ items, total }: { items: OperatorAttemptItem[] | undefi
       <div className={styles.idleDivider} />
       <div className={styles.attemptsSection}>
         <div className={styles.sectionHead}>
-          <h2>{t('opw.todayAttempts')} <span>{t('opw.todayAttemptsCount', { total: total ?? items.length })}</span></h2>
-          <Link to="/operator/calls" className={styles.textLink}>{t('opw.myCalls')}<ChevronRight size={16} aria-hidden /></Link>
+          <h2>{t('opw.todayAttempts')} <span>{t(supervisor ? 'nzw.attemptsCount' : 'opw.todayAttemptsCount', { total: total ?? items.length })}</span></h2>
+          {supervisor ? (
+            <Link to="/supervisor/recordings" className={styles.textLink}>{t('nzw.recordings')}<ChevronRight size={16} aria-hidden /></Link>
+          ) : (
+            <Link to="/operator/calls" className={styles.textLink}>{t('opw.myCalls')}<ChevronRight size={16} aria-hidden /></Link>
+          )}
         </div>
-        {items.length ? (
+        {items.length || supervisor ? (
           <div className={styles.tableWrap}>
             <table className={styles.table}>
               <caption className={styles.srOnly}>{t('opw.todayAttemptsCaption')}</caption>
@@ -689,6 +736,16 @@ function TodayAttempts({ items, total }: { items: OperatorAttemptItem[] | undefi
                 </tr>
               </thead>
               <tbody>
+                {!items.length ? (
+                  <tr className={deskStyles.attemptsEmptyRow}>
+                    <td colSpan={5} className={deskStyles.attemptsEmptyCell}>
+                      <div className={deskStyles.attemptsEmpty}>
+                        <span className={deskStyles.attemptsEmptyIcon} aria-hidden><Search /></span>
+                        <span className={deskStyles.attemptsEmptyText}><strong>{t('nzw.attemptsEmptyTitle')}</strong><span>{t('nzw.attemptsEmptyText')}</span></span>
+                      </div>
+                    </td>
+                  </tr>
+                ) : null}
                 {items.map((item, index) => {
                   let detail: string | null = null;
                   if (item.outcome === 'REJECTED' && item.rejectReason) detail = `«${rejectLabel(item.rejectReason, t)}»`;
