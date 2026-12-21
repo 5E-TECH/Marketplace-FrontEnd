@@ -737,7 +737,8 @@ export const adminHandlers = [
     // Foydalanuvchi yozuvlari (FE-15, BE-27): rol, blok, tiklash; xodim kartasida — `actorId` (oxirgi amallari).
     // Qo'ng'iroq yozuvi tarixi (admin-yozuvlar): `entityType=Call&entityId=` — tinglash, yuklab olish, nizo.
     // Firibgarlik chegaralari (taklif fe-46 §5): `entityType=FraudSetting` — `fraud.setting.update` / `.cancel`.
-    if (actorId || entityType === 'User' || entityType === 'Call' || entityType === 'FraudSetting' || (!entityId && !entityType)) {
+    // Huquqiy hujjat e'loni (FE-49): `entityType=LegalDocument`, `action=legal.document.publish`.
+    if (actorId || entityType === 'User' || entityType === 'Call' || entityType === 'FraudSetting' || entityType === 'LegalDocument' || (!entityId && !entityType)) {
       const rows = db.userAudit.filter((entry) => (!actorId || entry.actorId === actorId) && (!entityType || entry.entityType === entityType)
         && (!entityId || entry.entityId === entityId) && (!action || entry.action === action));
       return ok(pageOf(rows, url, 50));
@@ -756,7 +757,10 @@ export const adminHandlers = [
     const url = new URL(request.url);
     const user = currentMockUser(request, cookies);
     if (params.kind === 'stock' && !url.searchParams.get('productId') && user && ['ADMIN', 'SUPERADMIN', 'WAREHOUSE'].includes(user.role)) {
-      return ok({ ...pageOf(warehouseStockRows(url.searchParams.get('shopId')), url, 100), warnings: [], searchTruncated: false });
+      // BE-16 `StockQueryDto.variantId` — bitta SKU (backend kabi; FE-39 e2e TC5 shu bilan solishtiradi).
+      const variantId = url.searchParams.get('variantId');
+      const rows = warehouseStockRows(url.searchParams.get('shopId')).filter((row) => !variantId || row.variantId === variantId);
+      return ok({ ...pageOf(rows, url, 100), warnings: [], searchTruncated: false });
     }
     const { denied } = guard(request, cookies);
     if (denied) return denied;

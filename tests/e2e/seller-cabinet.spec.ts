@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { MOCK_OTP_CODE } from '../../src/mocks/handlers/sellerAuth';
+import { insertMockLegal } from '../../src/mocks/legalStore';
 import { installMockApi } from './support/mockApi';
 import { pageTitle } from './support/shell';
 
@@ -67,20 +68,20 @@ test('bosh sahifa telefonda: holat yozuvi mazmun tepasida, yuqori qator 56 px, g
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test('oferta yangi versiyasi: banner → «Oferta va roziliklar» → o‘qib qabul qilish → banner yo‘qoladi', async ({ page }) => {
-  // Platforma 1.1-versiyani e'lon qildi; sotuvchi 1.0 ni qabul qilgan.
-  await page.route('**/api/v1/legal/documents/affiliate-offer', (route) => route.fulfill({
-    json: {
-      statusCode: 200,
-      message: 'OK',
-      data: {
-        type: 'affiliate-offer', version: '1.1', effectiveAt: null,
-        summary: [{ term: 'Haq', text: 'faqat mijoz to‘lagan buyurtma uchun, so‘mda yoziladi.' }],
-        sections: [{ id: 's1', title: '1. Umumiy qoidalar', body: '[oferta matni — EQ-10]' }],
-      },
-    },
-  }));
+test('oferta yangi versiyasi: kirishda oyna («Keyinroq») → banner → «Oferta va roziliklar» → o‘qib qabul qilish → banner yo‘qoladi', async ({ page }) => {
+  // Superadmin 1.1-versiyani e'lon qildi (FE-49, mock backend holati); sotuvchi 1.0 ni qabul qilgan.
+  insertMockLegal({
+    type: 'affiliate-offer', version: '1.1', effectiveAt: null,
+    summary: [{ term: 'Haq', text: 'faqat mijoz to‘lagan buyurtma uchun, so‘mda yoziladi.' }],
+    sections: [{ id: 's1', title: '1. Umumiy qoidalar', body: 'Superadmin e’lon qilgan matn' }],
+    actor: { id: 'U-0008', name: 'Akmal Sobirov' }, at: Date.now(),
+  });
   await loginSeller(page);
+  // Kirishda qayta qabul oynasi; «Keyinroq» — shu kirishda yopiladi.
+  const reaccept = page.getByTestId('reaccept-dialog');
+  await expect(reaccept).toContainText('Sotuvchi ofertasining yangi versiyasi');
+  await reaccept.getByRole('button', { name: 'Keyinroq' }).click();
+  await expect(reaccept).toBeHidden();
   const banner = page.getByRole('status').filter({ hasText: 'Sotuvchi ofertasi yangilandi' });
   await expect(banner).toContainText('Yangi versiya: 1.1-versiya.');
   await banner.getByRole('link', { name: 'Ofertani o‘qish' }).click();
@@ -99,6 +100,7 @@ test('oferta yangi versiyasi: banner → «Oferta va roziliklar» → o‘qib qa
 
   await page.getByRole('link', { name: 'Bosh sahifa' }).click();
   await expect(page.getByText('Sotuvchi ofertasi yangilandi')).toHaveCount(0);
+  await expect(reaccept).toBeHidden();
 });
 
 test('oferta PDF yuklab olinadi', async ({ page }) => {

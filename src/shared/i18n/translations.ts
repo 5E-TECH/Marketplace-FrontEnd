@@ -33,6 +33,7 @@ import { statusTranslations } from './statusTranslations';
 import { sharedUiTranslations } from './sharedUiTranslations';
 import { fulfillmentTranslations } from './fulfillmentTranslations';
 import { inboundTranslations } from './inboundTranslations';
+import { skuCellsTranslations } from './skuCellsTranslations';
 import { warehouseTodayTranslations } from './warehouseTodayTranslations';
 import { returnsTranslations } from './returnsTranslations';
 import { wholesalerGateTranslations } from './wholesalerGateTranslations';
@@ -65,6 +66,7 @@ import { sellerQualityTranslations } from './sellerQualityTranslations';
 import { integrationTranslations } from './integrationTranslations';
 import { platformSettingsTranslations } from './platformSettingsTranslations';
 import { priceLevelsTranslations } from './priceLevelsTranslations';
+import { legalDocsTranslations } from './legalDocsTranslations';
 import { sellerFinanceTranslations } from './sellerFinanceTranslations';
 import { dashboardTranslations } from './dashboardTranslations';
 import { wholesalerPaymentsTranslations } from './wholesalerPaymentsTranslations';
@@ -129,6 +131,7 @@ export const translations = {
     ...statusTranslations.uz,
     ...sharedUiTranslations.uz,
     ...inboundTranslations.uz,
+    ...skuCellsTranslations.uz,
     ...warehouseTodayTranslations.uz,
     ...fulfillmentTranslations.uz,
     ...returnsTranslations.uz,
@@ -162,6 +165,7 @@ export const translations = {
     ...integrationTranslations.uz,
     ...platformSettingsTranslations.uz,
     ...priceLevelsTranslations.uz,
+    ...legalDocsTranslations.uz,
     ...sellerFinanceTranslations.uz,
     ...dashboardTranslations.uz,
     ...wholesalerPaymentsTranslations.uz,
@@ -225,6 +229,7 @@ export const translations = {
     ...statusTranslations.ru,
     ...sharedUiTranslations.ru,
     ...inboundTranslations.ru,
+    ...skuCellsTranslations.ru,
     ...warehouseTodayTranslations.ru,
     ...fulfillmentTranslations.ru,
     ...returnsTranslations.ru,
@@ -258,6 +263,7 @@ export const translations = {
     ...integrationTranslations.ru,
     ...platformSettingsTranslations.ru,
     ...priceLevelsTranslations.ru,
+    ...legalDocsTranslations.ru,
     ...sellerFinanceTranslations.ru,
     ...dashboardTranslations.ru,
     ...wholesalerPaymentsTranslations.ru,
@@ -321,6 +327,7 @@ export const translations = {
     ...statusTranslations.en,
     ...sharedUiTranslations.en,
     ...inboundTranslations.en,
+    ...skuCellsTranslations.en,
     ...warehouseTodayTranslations.en,
     ...fulfillmentTranslations.en,
     ...returnsTranslations.en,
@@ -354,6 +361,7 @@ export const translations = {
     ...integrationTranslations.en,
     ...platformSettingsTranslations.en,
     ...priceLevelsTranslations.en,
+    ...legalDocsTranslations.en,
     ...sellerFinanceTranslations.en,
     ...dashboardTranslations.en,
     ...wholesalerPaymentsTranslations.en,
