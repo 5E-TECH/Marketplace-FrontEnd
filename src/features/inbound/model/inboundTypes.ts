@@ -181,15 +181,19 @@ export interface WarehouseStockRow {
   available: number;
   /** Sotuvdan chiqqan partiyalardagi son — «mavjud»ga kirmaydi (BE-17). */
   blocked: number;
-  /** Taklif: brak, bugungi va ertangi to'lqindagi band (FE-17). */
+  /**
+   * Brak — optovikka hali topshirilmagan (qabul va qaytganlarni saralashdagi brak − OT-akt bilan topshirilgani), `onHand`
+   * ga kirmaydi (backend `AdminStockItemDto.defect`, BE-57).
+   */
   defect: number;
+  /** Taklif: bugungi va ertangi to'lqindagi band (FE-17). */
   reservedToday: number;
   reservedTomorrow: number;
   /**
-   * Backend bermagan taklif maydonlari (0 bilan o'qilgan): `defect` — brak, `wave` — bugungi/ertangi band.
-   * `useWarehouseStockView` ularni real ro'yxatlardan to'ldiradi (`fillStockGaps`).
+   * Backend bermagan taklif maydonlari (0 bilan o'qilgan): `wave` — bugungi/ertangi band. `useWarehouseStockView` ularni
+   * real ro'yxatlardan to'ldiradi (`fillStockGaps`).
    */
   absent?: readonly StockGap[];
 }
 
-export type StockGap = 'defect' | 'wave';
+export type StockGap = 'wave';
