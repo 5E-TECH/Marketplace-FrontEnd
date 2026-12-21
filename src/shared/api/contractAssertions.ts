@@ -29,7 +29,16 @@ import type {
   RemittanceItemPage,
 } from '../../features/financeReconciliation/model/reconciliationTypes';
 import type { ApiKey, IntegrationStream, JournalRow } from '../../features/affiliateIntegrations/model/integrationTypes';
-import type { ElchiTariffInput, FinanceSettingUpdate, PolicyUpdate, SettingState, SettingValue } from '../../features/platformSettings/model/platformSettingsTypes';
+import type {
+  ElchiTariffInput,
+  FinanceSettingUpdate,
+  LeadSettingCancel,
+  LeadSettingState,
+  LeadSettingUpdate,
+  PolicyUpdate,
+  SettingState,
+  SettingValue,
+} from '../../features/platformSettings/model/platformSettingsTypes';
 import type { Withdrawal as FinanceWithdrawal, WithdrawalApproval, WithdrawalProposed } from '../../features/financeWithdrawals/model/withdrawalTypes';
 import type {
   SelfEmployedApplication,
@@ -53,6 +62,16 @@ import type {
   StockReturnAct,
 } from '../../features/wholesalerCabinet/model/stockTypes';
 import type { BankChangeInput, BankChangeView, CodeChallenge, RequisitesChangeInput, RequisitesChangeView } from '../../features/wholesalerCabinet/model/profileTypes';
+import type {
+  OrderCounts,
+  ReturnCounts,
+  WholesalerOrderPage,
+  WholesalerOrderRow,
+  WholesalerReturnAct,
+  WholesalerReturnRow,
+  WholesalerReturnSorting,
+  WholesalerReturnsPage,
+} from '../../features/wholesalerCabinet/model/orderTypes';
 import type { confirmPhoneChange, requestPhoneChange } from '../../features/wholesalerCabinet/api/profileApi';
 import type { ShipmentDispute, ShipmentDisputeAnswer } from '../../features/wholesalerCabinet/api/shipmentCardApi';
 import type { BankChangeRequest, Wholesaler, WholesalerCabinet } from '../../features/wholesalers/model/wholesalerTypes';
@@ -236,15 +255,27 @@ type _OperatorPhone = Check<ExpectNoDrift<OperatorPhone, Schemas['OperatorPhoneD
 type _OperatorPhoneInput = Check<ExpectNoDrift<OperatorPhoneInput, Schemas['SetOperatorPhoneDto']>>;
 
 /**
- * FE-14 taklifi (docs/api-taklif/fe-14-sozlamalar.md): narx sozlamasini kelajak vaqtga saqlash (`effectiveFrom`, §1);
- * sozlama qiymatida ism, izoh va kiritilgan vaqt (§4) — kelmasa tarix audit jurnalidan olinadi.
+ * FE-14 (backend b0e9ab7): global narx sozlamasi `GlobalPricePolicyDto` (izoh majburiy, `effectiveFrom` — BE-25), Elchi
+ * tarifi (izoh majburiy), lid qoidalari (BE-48). Moliya sozlamasi qiymatida ism, izoh va kiritilgan vaqt yo'q — tarix
+ * audit jurnalidan olinadi (lid qoidalarida bor).
  */
-type PolicyUpdateProposed = 'effectiveFrom';
 type SettingValueProposed = 'changedByName' | 'comment' | 'createdAt';
 // prettier-ignore
-type _PolicyUpdate = Check<ExpectNoDrift<PolicyUpdate, Schemas['PricePolicyDto'], PolicyUpdateProposed>>;
+type _PolicyUpdate = Check<ExpectNoDrift<PolicyUpdate, Schemas['GlobalPricePolicyDto']>>;
+// prettier-ignore
+type _PolicyUpdateComment = Check<ExpectAssignable<PolicyUpdate['comment'], Schemas['GlobalPricePolicyDto']['comment']>>;
 // prettier-ignore
 type _ElchiTariffInput = Check<ExpectNoDrift<ElchiTariffInput, Schemas['ElchiTariffDto']>>;
+// prettier-ignore
+type _ElchiTariffComment = Check<ExpectAssignable<ElchiTariffInput['comment'], Schemas['ElchiTariffDto']['comment']>>;
+// prettier-ignore
+type _LeadSettingState = Check<ExpectNoDrift<LeadSettingState, Schemas['LeadRuleSettingStateDto']>>;
+// prettier-ignore
+type _LeadSettingValue = Check<ExpectNoDrift<SettingValue, Schemas['LeadRuleSettingValueDto']>>;
+// prettier-ignore
+type _LeadSettingUpdate = Check<ExpectNoDrift<LeadSettingUpdate, Schemas['UpdateLeadRuleSettingDto']>>;
+// prettier-ignore
+type _LeadSettingCancel = Check<ExpectNoDrift<LeadSettingCancel, Schemas['CancelLeadRuleSettingDto']>>;
 // prettier-ignore
 type _FinanceSettingUpdate = Check<ExpectNoDrift<FinanceSettingUpdate, Schemas['UpdateFinanceSettingDto']>>;
 // prettier-ignore
@@ -306,6 +337,30 @@ type _ProductSalesCredited = Check<ExpectNoDrift<ProductSales['credited'], Schem
 type _ProductReturns = Check<ExpectNoDrift<ProductReturns, Schemas['WholesalerProductReturnsDto']>>;
 // prettier-ignore
 type _ProductReturn = Check<ExpectNoDrift<ProductReturn, Schemas['WholesalerProductReturnDto']>>;
+// FE-41 (BE-61, backend b0e9ab7): «Buyurtmalar» qatori va sahifasi, «Qaytganlar» qatori, saralash natijasi, OT-akt —
+// taklif istisnolarisiz; qiymat turlari ham (holat, tur, bosqich, null) backend bilan bir xil.
+// prettier-ignore
+type _WholesalerOrderRow = Check<ExpectNoDrift<WholesalerOrderRow, Schemas['WholesalerOrderRowDto']>>;
+// prettier-ignore
+type _WholesalerOrderRowValues = Check<ExpectAssignable<Schemas['WholesalerOrderRowDto'], WholesalerOrderRow>>;
+// prettier-ignore
+type _WholesalerOrderPage = Check<ExpectNoDrift<WholesalerOrderPage, Schemas['WholesalerOrdersPageDto']>>;
+// prettier-ignore
+type _WholesalerOrderCounts = Check<ExpectAssignable<Schemas['WholesalerOrderCountsDto'], OrderCounts>>;
+// prettier-ignore
+type _WholesalerReturnRow = Check<ExpectNoDrift<WholesalerReturnRow, Schemas['WholesalerReturnRowDto']>>;
+// prettier-ignore
+type _WholesalerReturnRowValues = Check<ExpectAssignable<Schemas['WholesalerReturnRowDto'], WholesalerReturnRow>>;
+// prettier-ignore
+type _WholesalerReturnSorting = Check<ExpectNoDrift<WholesalerReturnSorting, Schemas['WholesalerReturnSortingDto']>>;
+// prettier-ignore
+type _WholesalerReturnAct = Check<ExpectNoDrift<WholesalerReturnAct, Schemas['WholesalerCabinetReturnActDto']>>;
+// prettier-ignore
+type _WholesalerReturnActValues = Check<ExpectAssignable<Schemas['WholesalerCabinetReturnActDto'], WholesalerReturnAct>>;
+// prettier-ignore
+type _WholesalerReturnsPage = Check<ExpectNoDrift<WholesalerReturnsPage, Schemas['WholesalerReturnsPageDto']>>;
+// prettier-ignore
+type _WholesalerReturnCounts = Check<ExpectAssignable<Schemas['WholesalerReturnCountsDto'], ReturnCounts>>;
 // prettier-ignore
 type _ShipmentDispute = Check<ExpectNoDrift<ShipmentDispute, Schemas['ShipmentDisputeDto']>>;
 // prettier-ignore
@@ -421,7 +476,13 @@ export type ContractGuarded = [
   _ApiKey,
   _IntegrationStream,
   _PolicyUpdate,
+  _PolicyUpdateComment,
   _ElchiTariffInput,
+  _ElchiTariffComment,
+  _LeadSettingState,
+  _LeadSettingValue,
+  _LeadSettingUpdate,
+  _LeadSettingCancel,
   _FinanceSettingUpdate,
   _SettingValue,
   _SettingState,
@@ -468,6 +529,17 @@ export type ContractGuarded = [
   _ProductSalesCredited,
   _ProductReturns,
   _ProductReturn,
+  _WholesalerOrderRow,
+  _WholesalerOrderRowValues,
+  _WholesalerOrderPage,
+  _WholesalerOrderCounts,
+  _WholesalerReturnRow,
+  _WholesalerReturnRowValues,
+  _WholesalerReturnSorting,
+  _WholesalerReturnAct,
+  _WholesalerReturnActValues,
+  _WholesalerReturnsPage,
+  _WholesalerReturnCounts,
   _ShipmentDispute,
   _ShipmentDisputeAnswer,
   _RequisitesChangeInput,
