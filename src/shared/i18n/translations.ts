@@ -49,6 +49,7 @@ import { financeReconciliationTranslations } from './financeReconciliationTransl
 import { adminIntegrationTranslations } from './adminIntegrationTranslations';
 import { financeWithdrawalsTranslations } from './financeWithdrawalsTranslations';
 import { financeAccountsTranslations } from './financeAccountsTranslations';
+import { financeBonusReceiptsTranslations } from './financeBonusReceiptsTranslations';
 import { selfEmployedReviewTranslations } from './selfEmployedReviewTranslations';
 import { supervisorTranslations } from './supervisorTranslations';
 import { redListTranslations } from './redListTranslations';
@@ -150,6 +151,7 @@ export const translations = {
     ...adminIntegrationTranslations.uz,
     ...financeWithdrawalsTranslations.uz,
     ...financeAccountsTranslations.uz,
+    ...financeBonusReceiptsTranslations.uz,
     ...selfEmployedReviewTranslations.uz,
     ...supervisorTranslations.uz,
     ...redListTranslations.uz,
@@ -250,6 +252,7 @@ export const translations = {
     ...adminIntegrationTranslations.ru,
     ...financeWithdrawalsTranslations.ru,
     ...financeAccountsTranslations.ru,
+    ...financeBonusReceiptsTranslations.ru,
     ...selfEmployedReviewTranslations.ru,
     ...supervisorTranslations.ru,
     ...redListTranslations.ru,
@@ -350,6 +353,7 @@ export const translations = {
     ...adminIntegrationTranslations.en,
     ...financeWithdrawalsTranslations.en,
     ...financeAccountsTranslations.en,
+    ...financeBonusReceiptsTranslations.en,
     ...selfEmployedReviewTranslations.en,
     ...supervisorTranslations.en,
     ...redListTranslations.en,

@@ -2,8 +2,8 @@
 
 **Holat (backend be908a7):** firibgarlik hodisalari va choralari (BE-35, `apps/lead-service/src/fraud.*`) faqat admin
 uchun bor: `GET /admin/fraud/incidents`, `GET /admin/fraud/actions` — ADMIN, SUPERADMIN. Sotuvchi o'z choralarini,
-ushlab turilgan haqini va sifat tekshiruvi natijasini ko'radigan endpoint **yo'q** (§1–§3). Sotuvchiga xabar ham
-yo'q: `fraud.measure.applied` hodisasi outbox ga yoziladi, lekin notification-service uni tinglamaydi (§4).
+ushlab turilgan haqini va sifat tekshiruvi natijasini ko'radigan endpoint **yo'q** (§1–§3). Sotuvchiga chora xabari
+backend dev b0e9ab7 (BE-66) dan beri **bor** — ogohlantirish, sahifani to'xtatish va bloklashda (§4).
 Firibgarlik chegaralari kodda (`FRAUD_RULES`, `LEAD_RULES`) — sozlama va uning auditi yo'q (FE-21 taklifi
 `docs/api-taklif/fe-21-sozlamalar.md`, bu yerda §5 — audit yozuvi).
 
@@ -112,23 +112,27 @@ keyingi oyna) — ekrandagi son tizim qaror qilgan son bilan bir xil bo'lishi ke
 `GET /affiliate/stats?groupBy=STREAM` (oxirgi 7 kun, Toshkent kunlari) va `GET /affiliate/streams` dan; ustun
 ostida «7 kun», tekshiruv vaqti ko'rsatilmaydi, chegaralar — kod qiymatlari (50 lid, 60 %, 25 %).
 
-## 4. Sotuvchiga xabar — `fraud_measure`
+## 4. Sotuvchiga xabar — `fraud_measure` (backend b0e9ab7, BE-66 — bor)
 
-notification-service `fraud.measure.applied` ni tinglasin va sotuvchiga **kabinet** xabarini yozsin (SMS ketmaydi —
-`xabar-sotuvchi` «kabinet · SMS ketmaydi»):
+notification-service `fraud.measure.applied` ni tinglaydi (`lead-messages.controller.ts` `onFraudMeasure`) va
+sotuvchiga **kabinet** xabarini yozadi:
 
 ```
 type: 'fraud_measure'
-title: chora nomi («Ogohlantirish», «Sahifa to‘xtatildi», «Haq ushlab turildi», «Haq qo‘yib yuborildi», «Hisobingiz bloklandi»)
-body: reason (§1 dagidek, telefonlar niqoblangan)
-data: { actionId, incidentId, action, rule, streamId, streamCode, leadId, maxDays }   — actionId — fraud_action.id (bosilsa shu chora oynasi ochiladi);
-      maxDays — faqat HOLD_FEE da: `fraud.fee_hold_max_days` (qolganlarida null)
-dedupe_key: `fraud:<fraud_action.id>`
+title: «Ogohlantirish» | «Sahifa to‘xtatildi» | «Hisobingiz bloklandi»
+body: chora va sabab, masalan «Sahifa k7m2qa bo‘yicha sizga ogohlantirish berildi. Sabab: …. Takrorlansa sahifa
+      to‘xtatilishi mumkin.» (`lead-messages.ts` `fraudMeasureMessage`)
+data: { action, streamId, streamCode }   — action: WARN | STOP_STREAM | BLOCK_AFFILIATE; bloklashda sahifa yo'q (null);
+      streamCode faqat xavfsiz belgilar (`[A-Za-z0-9_-]{1,32}`), boshqasi — null
 ```
 
-lead-service `fraud.measure.applied` ni hozir faqat `WARN`, `STOP_STREAM`, `BLOCK_AFFILIATE` da chiqaradi — `HOLD_FEE`
-(tizim ushlaganda ham) va `RELEASE_FEE` da ham chiqarsin, payload ga `rule`, `leadId` qo'shilsin. Bloklangan sotuvchi
-kabinetga kira oladimi (xabarni qayerda ko'radi) — egaga savol. Frontend: xabar bosilsa — `/affiliate/quality`.
+Xabar faqat `WARN`, `STOP_STREAM`, `BLOCK_AFFILIATE` da keladi; `HOLD_FEE` va `RELEASE_FEE` da sotuvchiga xabar yo'q.
+`data` da chora ID si, hodisa, qoida va lid **yo'q** — frontend: qatorda belgi `action` dan, sarlavha «Sahifa
+<kod>» (bloklashda — backend sarlavhasi), matn — backend `body`; bosilsa `/affiliate/quality` (chora oynasi ochilmaydi —
+`?measure=` qo'yilmaydi). SMS (`fraud_measure_sms`, sahifani to'xtatish va bloklashda) — `FRAUD_MEASURE_SMS=on` bo'lsa,
+kabinet ro'yxatiga kirmaydi.
+
+Taklif (qolgani): `data` ga `actionId` qo'shilsa — bosilganda shu chora oynasi ochiladi (`?measure=<id>`).
 
 ## 5. Chegara o'zgarishi auditi
 

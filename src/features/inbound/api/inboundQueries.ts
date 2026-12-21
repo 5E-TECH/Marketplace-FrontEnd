@@ -144,7 +144,7 @@ export function useWarehouseStockQuery() {
 
 /**
  * Qoldiq, backend bermagan maydonlari (`absent`) real ro'yxatlardan to'ldirilgan: bugungi/ertangi band — FE-17
- * `pick-list`, brak — qabul qilingan postavkalar. Qo'shimcha so'rovlar faqat maydon yo'q bo'lsa yuboriladi.
+ * `pick-list`. Brak — backend `defect` (b0e9ab7). Qo'shimcha so'rovlar faqat maydon yo'q bo'lsa yuboriladi.
  */
 export function useWarehouseStockView(today = tashkentDate()) {
   const stock = useWarehouseStockQuery();
@@ -152,13 +152,9 @@ export function useWarehouseStockView(today = tashkentDate()) {
   const tomorrow = addDays(today, 1);
   const wave = usePickListQuery(today, absent.has('wave'));
   const next = usePickListQuery(tomorrow, absent.has('wave'));
-  const received = useShipmentsQuery({ page: 1, limit: LIST_LIMIT, status: 'RECEIVED' }, absent.has('defect'));
-  const discrepancy = useShipmentsQuery({ page: 1, limit: LIST_LIMIT, status: 'DISCREPANCY' }, absent.has('defect'));
   const data = useMemo(
-    () => stock.data && fillStockGaps(stock.data, {
-      today: wave.data, tomorrow: next.data, tomorrowDate: tomorrow, received: [...(received.data?.items ?? []), ...(discrepancy.data?.items ?? [])],
-    }),
-    [stock.data, wave.data, next.data, tomorrow, received.data, discrepancy.data],
+    () => stock.data && fillStockGaps(stock.data, { today: wave.data, tomorrow: next.data, tomorrowDate: tomorrow }),
+    [stock.data, wave.data, next.data, tomorrow],
   );
   return { ...stock, data } as typeof stock;
 }

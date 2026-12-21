@@ -67,6 +67,7 @@ import type {
   FinanceAccount,
   LedgerEntry,
 } from '../../features/financeAccounts/model/accountTypes';
+import type { OperatorBonusReport, OperatorBonusRow } from '../../features/financeBonus/model/bonusTypes';
 import type { PayoutCard, PayoutCardInfo, PayoutCardSession, SellerBalance, Withdrawal, WithdrawalPage } from '../../features/sellerFinance/model/sellerFinanceTypes';
 import type { AppNotification, NotificationsPage } from '../../features/notifications/model/notificationTypes';
 import type { GradeInput, ReturnInspection } from '../../features/returns/model/returnTypes';
@@ -493,6 +494,25 @@ type _ElchiParcelValues = Check<ExpectAssignable<Schemas['ElchiParcelDto'], Elch
 type _ElchiParcelsPage = Check<ExpectNoDrift<ElchiParcelsPage, Schemas['ElchiParcelPageDto']>>;
 
 /**
+ * Operator bonuslari (FE-44): hisobot qatori va hisobot — backend `OperatorBonusReportRowDto` / `OperatorBonusReportDto`
+ * (BE-51) bilan bir xil maydon va tur. Qabul mezoni 3: qatordagi sof summalar (`salesBonus`, `upsellBonus`)
+ * `/operator/stats` dagi `OperatorStatsDto` bilan bir xil nom va tur — moliya ko'rgan summa operator ko'rgan summaga teng.
+ */
+type BonusStatsKeys = 'salesBonus' | 'upsellBonus';
+// prettier-ignore
+type _OperatorBonusRow = Check<ExpectNoDrift<OperatorBonusRow, Schemas['OperatorBonusReportRowDto']>>;
+// prettier-ignore
+type _OperatorBonusRowTypes = Check<ExpectAssignable<Schemas['OperatorBonusReportRowDto'], OperatorBonusRow>>;
+// prettier-ignore
+type _OperatorBonusReport = Check<ExpectNoDrift<OperatorBonusReport, Schemas['OperatorBonusReportDto']>>;
+// prettier-ignore
+type _OperatorBonusReportTypes = Check<ExpectAssignable<Schemas['OperatorBonusReportDto'], OperatorBonusReport>>;
+// prettier-ignore
+type _OperatorBonusStats = Check<ExpectNoDrift<Pick<OperatorBonusRow, BonusStatsKeys>, Schemas['OperatorStatsDto']>>;
+// prettier-ignore
+type _OperatorBonusStatsTypes = Check<ExpectAssignable<Pick<Schemas['OperatorStatsDto'], BonusStatsKeys>, Pick<OperatorBonusRow, BonusStatsKeys>>>;
+
+/**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
  * "ishlatilmagan" deb hisoblanmasligi uchun. Union emas, tuple: hammasi
  * `true` ga aylangani uchun union takrorlanuvchi bo'lib qolardi.
@@ -619,6 +639,12 @@ export type ContractGuarded = [
   _ElchiParcel,
   _ElchiParcelValues,
   _ElchiParcelsPage,
+  _OperatorBonusRow,
+  _OperatorBonusRowTypes,
+  _OperatorBonusReport,
+  _OperatorBonusReportTypes,
+  _OperatorBonusStats,
+  _OperatorBonusStatsTypes,
   _LegalDocument,
   _LegalDocumentValues,
   _PublishLegalBody,
