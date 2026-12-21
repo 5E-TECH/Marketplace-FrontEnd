@@ -49,7 +49,7 @@ describe('profileView', () => {
     expect(dayRows(null, { from: '2027-01-13', to: '2027-01-14' })).toEqual([{ date: '2027-01-14', day: null }, { date: '2027-01-13', day: null }]);
   });
 
-  it('zaxira: /admin/operators/stats qatoridan «Bugun» va jamoa', () => {
+  it('zaxira: /supervisor/metrics operator qatoridan «Bugun» va jamoa', () => {
     const rows = [
       { operatorId: 'U-0003', attempts: 38, confirmed: 9, valid: 22, approveRate: 41, firstCallMedianMinutes: 4, answered: 25 },
       { operatorId: 'U-1062', attempts: 31, confirmed: 8, valid: 17, approveRate: 47, firstCallMedianMinutes: 6 },

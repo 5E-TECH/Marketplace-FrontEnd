@@ -59,7 +59,7 @@ export function median(values: readonly number[]): number | null {
   return sorted.length % 2 ? sorted[middle] : Math.round((sorted[middle - 1] + sorted[middle]) / 2);
 }
 
-/** Zaxira: profil taklifi yo'q, lekin `/admin/operators/stats` (FE-15 taklifi) bor — «Bugun» shu qatordan. */
+/** Zaxira: profil taklifi yo'q — «Bugun» `/supervisor/metrics` operator qatoridan (BE-55; suhbatlar soni yo'q — null). */
 export function todayFromStatsRow(row: OperatorStatsRow | null | undefined): OperatorTodayStats | null {
   if (!row) return null;
   return {

@@ -17,7 +17,7 @@ import { installMockApi } from './support/mockApi';
  * FE-31: operator «Statistikam» (operator-statistikam) va «Mening qo‘ng‘iroqlarim» (operator-qongiroqlarim) — karta
  * TC1–TC8 va qabul mezonlari. Operator — Dilnoza R. (U-0003, 900000003), nazoratchi — Rustam Q. (900000004).
  * Sahifa soati va mock qo'ng'iroqlar lahzasi — bugun 14:37 (Toshkent). Raqamlar javobdan olinadi va ekrandagi bilan
- * solishtiriladi (BE-28 `GET /operator/stats` shakli; nazoratchi — `GET /admin/operators/stats`).
+ * solishtiriladi (BE-28 `GET /operator/stats` shakli; nazoratchi — BE-55 `GET /supervisor/metrics?groupBy=OPERATOR`).
  */
 const TODAY = tashkentDate();
 const WEEK_FROM = addDays(TODAY, -6);
@@ -39,15 +39,17 @@ interface StatsJson {
   refused?: number;
 }
 
+/** BE-55 `SupervisorMetricsRowDto` (operator kesimi): `worked` — tasdiq foizi maxraji, `delivered` / `refused` — sotilish. */
 interface OpsRow {
-  operatorId: string;
+  key: string;
   attempts: number;
   confirmed: number;
-  valid: number;
+  worked: number;
   firstCallMedianMinutes: number | null;
-  sold: number | null;
-  shipped: number | null;
+  delivered: number;
+  refused: number;
 }
+type OpsJson = { leads: { rows: OpsRow[] } };
 
 test.use({ viewport: { width: 1440, height: 1000 } });
 
@@ -363,12 +365,15 @@ test('mezon 6: FE-11 nazoratchi «Operatorlar» bilan bir xil — bugun va 7 kun
 
   const supervisor = await secondPage(browser);
   await signIn(supervisor, SUPERVISOR);
-  const isOps = (response: Response, from: string) => new URL(response.url()).pathname === '/api/v1/admin/operators/stats' && new URL(response.url()).searchParams.get('from') === from;
+  const isOps = (response: Response, from: string) => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/v1/supervisor/metrics' && url.searchParams.get('groupBy') === 'OPERATOR' && url.searchParams.get('from') === from;
+  };
   const opsToday = supervisor.waitForResponse((response) => isOps(response, TODAY));
   await supervisor.goto('/supervisor/operators');
-  const todayRows = await json<OpsRow[]>(opsToday);
-  const todayRow = todayRows.find((row) => row.operatorId === 'U-0003');
-  expect(todayRow).toMatchObject({ attempts: today.attempts, confirmed: today.confirmed, valid: today.validLeads, firstCallMedianMinutes: today.firstCallMedianMinutes });
+  const todayRows = (await json<OpsJson>(opsToday)).leads.rows;
+  const todayRow = todayRows.find((row) => row.key === 'U-0003');
+  expect(todayRow).toMatchObject({ attempts: today.attempts, confirmed: today.confirmed, worked: today.validLeads, firstCallMedianMinutes: today.firstCallMedianMinutes });
   const row = supervisor.getByTestId('ops-row').filter({ hasText: 'Dilnoza R.' });
   await expect(row.locator('td[data-col="attempts"]')).toHaveText(String(today.attempts));
   await expect(row).toContainText(`${percent(today.approveRate)}${String(today.confirmed)} / ${String(today.validLeads)}`);
@@ -376,8 +381,8 @@ test('mezon 6: FE-11 nazoratchi «Operatorlar» bilan bir xil — bugun va 7 kun
 
   const opsWeek = supervisor.waitForResponse((response) => isOps(response, WEEK_FROM));
   await supervisor.goto('/supervisor/operators?period=week');
-  const weekRow = (await json<OpsRow[]>(opsWeek)).find((item) => item.operatorId === 'U-0003');
-  expect(weekRow).toMatchObject({ attempts: week.attempts, confirmed: week.confirmed, valid: week.validLeads, firstCallMedianMinutes: week.firstCallMedianMinutes, sold: week.delivered, shipped: (week.delivered ?? 0) + (week.refused ?? 0) });
+  const weekRow = (await json<OpsJson>(opsWeek)).leads.rows.find((item) => item.key === 'U-0003');
+  expect(weekRow).toMatchObject({ attempts: week.attempts, confirmed: week.confirmed, worked: week.validLeads, firstCallMedianMinutes: week.firstCallMedianMinutes, delivered: week.delivered, refused: week.refused });
   await expect(row.locator('td[data-col="confirmed"]')).toHaveText(String(week.confirmed));
   await expect(row).toContainText(String(week.attempts));
   await expect(row).toContainText(`${percent(week.approveRate)}${String(week.confirmed)} / ${String(week.validLeads)}`);
