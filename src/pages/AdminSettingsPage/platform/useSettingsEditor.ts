@@ -38,6 +38,7 @@ export type CrossCheck = (values: Record<string, number>) => Record<string, Fiel
  * Bitta karta tahriri (dizayn: «Bitta bo‘lim tahrirlanadi; qolgan kartalar ko‘rish holatida qoladi»): maydon
  * matnlari, xatolar, o'zgarishlar va saqlash. Saqlash manbalar bo'yicha: narx sozlamasi — bitta `PUT`, moliya va
  * lid kalitlari — har biri alohida (BE-27 naqshi); biri yiqilsa qolgani yuborilmaydi, ro'yxat qayta so'raladi.
+ * Izoh har yozuvda yuboriladi — backend uni narx, moliya va lid sozlamasida talab qiladi (BE-27 QA, 0f38b17).
  */
 export function useSettingsEditor(specs: readonly SettingSpec[], data: PlatformSettings, cross?: CrossCheck) {
   const [draft, setDraft] = useState<Record<string, string> | null>(null);
@@ -45,8 +46,7 @@ export function useSettingsEditor(specs: readonly SettingSpec[], data: PlatformS
   const save = useSettingsMutation(async ({ changes, effectiveFrom, comment }: SaveInput & { changes: EditorChange[] }) => {
     const policy = changes.filter((change) => change.spec.source === 'policy');
     if (policy.length > 0) {
-      const body: PolicyUpdate = Object.fromEntries(policy.map((change) => [change.spec.key, change.after]));
-      if (comment) body.comment = comment;
+      const body: PolicyUpdate = { ...Object.fromEntries(policy.map((change) => [change.spec.key, change.after])), comment };
       if (effectiveFrom) body.effectiveFrom = effectiveFrom;
       await settingsWriters.savePricingPolicy(body);
     }
@@ -54,7 +54,7 @@ export function useSettingsEditor(specs: readonly SettingSpec[], data: PlatformS
       await settingsWriters.saveFinanceSetting(change.spec.key as FinanceSettingKey, { value: change.after, comment, ...(effectiveFrom ? { effectiveFrom } : {}) });
     }
     for (const change of changes.filter((item) => item.spec.source === 'lead')) {
-      await settingsWriters.saveLeadSetting(change.spec.key, { value: change.after, ...(comment ? { comment } : {}), ...(effectiveFrom ? { effectiveFrom } : {}) });
+      await settingsWriters.saveLeadSetting(change.spec.key, { value: change.after, comment, ...(effectiveFrom ? { effectiveFrom } : {}) });
     }
   });
   const cancel = useSettingsMutation(async ({ group, comment }: { group: ScheduledGroup; comment: string }) => {
@@ -64,7 +64,7 @@ export function useSettingsEditor(specs: readonly SettingSpec[], data: PlatformS
       await settingsWriters.cancelFinanceSetting(change.spec.key as FinanceSettingKey, { effectiveFrom: change.effectiveFrom, comment });
     }
     for (const change of group.changes.filter((item) => item.spec.source === 'lead')) {
-      await settingsWriters.cancelLeadSetting(change.spec.key, { effectiveFrom: change.effectiveFrom, ...(comment ? { comment } : {}) });
+      await settingsWriters.cancelLeadSetting(change.spec.key, { effectiveFrom: change.effectiveFrom, comment });
     }
   });
 
@@ -73,8 +73,10 @@ export function useSettingsEditor(specs: readonly SettingSpec[], data: PlatformS
     const errors: Record<string, FieldError> = {};
     const values: Record<string, number> = {};
     for (const spec of editableSpecs) {
-      const parsed = parseSettingInput(spec, draft[spec.key] ?? '');
-      if (parsed.error) errors[spec.key] = { key: FIELD_ERROR[parsed.error], values: { min: spec.min, max: spec.max } };
+      // Chegara — API dagi `min`/`max` (lid qoidalari, BE-48), bo'lmasa katalogdagi.
+      const limited = data.limitsOf(spec);
+      const parsed = parseSettingInput(limited, draft[spec.key] ?? '');
+      if (parsed.error) errors[spec.key] = { key: FIELD_ERROR[parsed.error], values: { min: limited.min, max: limited.max } };
       else values[spec.key] = parsed.value;
     }
     if (cross) {
@@ -103,8 +105,8 @@ export function useSettingsEditor(specs: readonly SettingSpec[], data: PlatformS
     cancel,
     /** Tanlangan o'zgarishlardan birortasi kelajak vaqtga saqlanmaydi (masalan, narx sozlamasi rejalashtirilmaydi). */
     canSchedule: (changes: readonly EditorChange[]) => changes.every((change) => data.canSchedule(change.spec)),
-    /** BE-27: moliya sozlamasida izoh majburiy (3–500). */
-    commentRequired: (changes: readonly EditorChange[]) => changes.some((change) => change.spec.source === 'finance'),
+    /** BE-27 QA (backend 0f38b17): narx, moliya va lid sozlamasida izoh majburiy (3–500) — har o'zgarishda. */
+    commentRequired: (changes: readonly EditorChange[]) => changes.length > 0,
   };
 }
 

@@ -1,23 +1,42 @@
-import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
 import type { ProductSales } from '../model/cabinetTypes';
-import type { WholesalerOrderParams } from '../model/orderTypes';
-import { getProductReturns, getProductSales } from './cabinetApi';
+import type { WholesalerOrderParams, WholesalerReturnParams } from '../model/orderTypes';
+import { getProductSales } from './cabinetApi';
 import { cabinetKeys } from './cabinetQueries';
-import { getStockReturnActs, getWholesalerOrder, getWholesalerOrders } from './ordersApi';
+import { getWholesalerOrder, getWholesalerOrders, getWholesalerReturns } from './ordersApi';
 
-/** Buyurtmalar va topshirish aktlari (taklif) — `cabinet` kaliti ostida: rol almashganda birga tozalanadi. */
+/** Buyurtmalar va qaytganlar — `cabinet` kaliti ostida: rol almashganda birga tozalanadi. */
 export const orderKeys = {
   all: ['cabinet', 'orders'] as const,
   list: (params: WholesalerOrderParams) => ['cabinet', 'orders', 'list', params] as const,
+  pages: (params: Omit<WholesalerOrderParams, 'page'>) => ['cabinet', 'orders', 'pages', params] as const,
   detail: (id: string) => ['cabinet', 'orders', 'detail', id] as const,
-  returnActs: ['cabinet', 'stock', 'return-acts'] as const,
+  returns: (params: WholesalerReturnParams) => ['cabinet', 'returns', params] as const,
 };
 
-/** Taklif §1: 404 — qayta urinmaydi (sahifa «server hali bermaydi» deydi); 60 s da yangilanadi. */
+/** BE-61 ro'yxat: 404 (eski backend — yo'l yo'q) qayta urinmaydi, sahifa «server hali bermaydi» deydi; 60 s da yangilanadi. */
 export function useWholesalerOrdersQuery(params: WholesalerOrderParams, enabled = true) {
   return useQuery({
     queryKey: orderKeys.list(params),
     queryFn: ({ signal }) => getWholesalerOrders(params, signal),
+    enabled,
+    placeholderData: keepPreviousData,
+    retry: false,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+}
+
+/**
+ * Telefon «Yana 10 ta» (optovik-buyurtmalar.mobil): sahifalar ketma-ket qo'shiladi — har so'rov `limit` o'zgarmaydi
+ * (backend chegarasi 100 dan oshmaydi), keyingi sahifa faqat yuklangani jamidan kam bo'lsa.
+ */
+export function useWholesalerOrderPages(params: Omit<WholesalerOrderParams, 'page'>, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: orderKeys.pages(params),
+    queryFn: ({ pageParam, signal }) => getWholesalerOrders({ ...params, page: pageParam }, signal),
+    initialPageParam: 1,
+    getNextPageParam: (last, pages) => (pages.reduce((sum, page) => sum + page.items.length, 0) < last.total && last.items.length > 0 ? pages.length + 1 : undefined),
     enabled,
     placeholderData: keepPreviousData,
     retry: false,
@@ -31,9 +50,17 @@ export function useWholesalerOrderQuery(id: string | null) {
   return useQuery({ queryKey: orderKeys.detail(id ?? ''), queryFn: ({ signal }) => getWholesalerOrder(id ?? '', signal), enabled: Boolean(id), retry: false, staleTime: 30_000 });
 }
 
-/** Taklif §3: brakni optovikka topshirish aktlari. */
-export function useStockReturnActsQuery(enabled = true) {
-  return useQuery({ queryKey: orderKeys.returnActs, queryFn: ({ signal }) => getStockReturnActs(signal), enabled, retry: false, staleTime: 30_000 });
+/** BE-61 qaytganlar: posilkalar (tur, mahsulot, sahifa) va OT-aktlar. */
+export function useWholesalerReturnsQuery(params: WholesalerReturnParams, enabled = true) {
+  return useQuery({
+    queryKey: orderKeys.returns(params),
+    queryFn: ({ signal }) => getWholesalerReturns(params, signal),
+    enabled,
+    placeholderData: keepPreviousData,
+    retry: false,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
 }
 
 export interface SalesSlice {
@@ -62,26 +89,6 @@ export function useSalesSlicesQueries(slices: readonly SalesSlice[], enabled = t
       error: results.find((result) => result.isError)?.error ?? null,
       fetching: results.some((result) => result.isFetching),
       updatedAt: Math.max(0, ...results.map((result) => result.dataUpdatedAt)),
-      refetch: () => Promise.all(results.map((result) => result.refetch())),
-    }),
-  });
-}
-
-/** BE-25 `GET /wholesaler/products/:id/returns` — har mahsulot (qaytganlar sahifasi). */
-export function useProductReturnsQueries(productIds: readonly string[], enabled = true) {
-  return useQueries({
-    queries: productIds.map((id) => ({
-      queryKey: cabinetKeys.returns(id),
-      queryFn: ({ signal }: { signal: AbortSignal }) => getProductReturns(id, signal),
-      enabled,
-      retry: false,
-      staleTime: 30_000,
-      refetchInterval: 60_000,
-    })),
-    combine: (results) => ({
-      data: results.every((result) => result.data) ? results.map((result, index) => ({ productId: productIds[index], ...(result.data as NonNullable<typeof result.data>) })) : null,
-      pending: results.some((result) => result.isPending),
-      error: results.find((result) => result.isError)?.error ?? null,
       refetch: () => Promise.all(results.map((result) => result.refetch())),
     }),
   });

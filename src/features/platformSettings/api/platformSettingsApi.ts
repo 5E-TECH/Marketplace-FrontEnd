@@ -10,6 +10,9 @@ import type {
   FinanceSettingKey,
   FinanceSettingSetResult,
   FinanceSettingUpdate,
+  LeadSettingCancel,
+  LeadSettingState,
+  LeadSettingUpdate,
   LeadSettingsSnapshot,
   PolicyPreview,
   PolicyPreviewInput,
@@ -24,10 +27,11 @@ import type {
 } from '../model/platformSettingsTypes';
 
 /**
- * Sozlamalar ekrani API si (FE-14). Real: BE-09 narx sozlamasi va Elchi tarifi, BE-27 moliya sozlamalari va audit.
- * Taklif (docs/api-taklif/fe-14-sozlamalar.md): lid qoidalari (`/admin/settings/leads`), narx sozlamasini
- * rejalashtirish (`effectiveFrom`, `scheduled`, `…/policy/scheduled/cancel`), ta'sir hisobi (`…/policy/preview`),
- * kelgusi Elchi tarifini tuzatish va bekor qilish (`…/elchi-tariffs/{id}`, `…/{id}/cancel`).
+ * Sozlamalar ekrani API si (FE-14): BE-09 narx sozlamasi va Elchi tarifi, BE-27 moliya sozlamalari va audit, BE-25
+ * narx sozlamasini rejalashtirish (`effectiveFrom`, `scheduled`, `…/policy/scheduled/cancel`), ta'sir hisobi
+ * (`…/policy/preview`), kelgusi Elchi tarifini tuzatish va bekor qilish (`…/elchi-tariffs/{id}`, `…/{id}/cancel`),
+ * BE-48 lid qoidalari (`/admin/settings/leads`). Yozishda izoh majburiy (BE-27 QA, backend 0f38b17) — faqat kelgusi
+ * tarifni bekor qilishda ixtiyoriy. Eski backend (BE-25/BE-48 gacha, 404) uchun zaxira yo'llar qoldirilgan.
  */
 
 const numberOrNull = (value: unknown): number | null => {
@@ -85,19 +89,22 @@ export async function getPricingPolicy(signal?: AbortSignal): Promise<PricingPol
   };
 }
 
-/** `PUT /admin/pricing/policy` — faqat SUPERADMIN; javob — yangi global sozlama. */
+/**
+ * `PUT /admin/pricing/policy` — faqat SUPERADMIN; izoh majburiy; `effectiveFrom` (kelajak) — rejalashtiriladi, o'tgan —
+ * 400, shu vaqtga bor — 409. Javob — yangi global sozlama.
+ */
 export async function savePricingPolicy(body: PolicyUpdate): Promise<void> {
   await httpClient.put<unknown>('/admin/pricing/policy', body, { timeout: REQUEST_TIMEOUT.action });
 }
 
-/** Taklif: `POST /admin/pricing/policy/scheduled/cancel` — hali kuchga kirmagan rejalashtirilgan sozlamani bekor qilish. */
+/** `POST /admin/pricing/policy/scheduled/cancel` (204) — hali kuchga kirmagan rejalashtirilgan sozlamani bekor qilish. */
 export async function cancelPolicySchedule(body: { effectiveFrom: string; comment: string }): Promise<void> {
   await httpClient.post<unknown>('/admin/pricing/policy/scheduled/cancel', body, { timeout: REQUEST_TIMEOUT.action });
 }
 
 /**
- * Taklif: `POST /admin/pricing/policy/preview` — tahrirdagi qiymatlar bilan namunalar hisobi (saqlanmaydi). Hisob
- * faqat serverda (BE-09 kalkulyatori); endpoint yo'q bo'lsa (404) — `null`, ekran jadvalni «—» bilan ko'rsatadi.
+ * `POST /admin/pricing/policy/preview` — tahrirdagi qiymatlar bilan namunalar hisobi (saqlanmaydi). Hisob faqat
+ * serverda (BE-09 kalkulyatori); endpoint yo'q bo'lsa (404, eski backend) — `null`, ekran jadvalni «—» bilan ko'rsatadi.
  */
 export async function previewPricingPolicy(input: PolicyPreviewInput, signal?: AbortSignal): Promise<PolicyPreview> {
   try {
@@ -138,17 +145,20 @@ export async function getElchiTariffs(signal?: AbortSignal): Promise<ElchiTariff
   });
 }
 
-/** `POST /admin/pricing/elchi-tariffs` — faqat SUPERADMIN; yangi qator qo'shiladi, eskisi o'zgarmaydi (NRX-7). */
+/**
+ * `POST /admin/pricing/elchi-tariffs` — faqat SUPERADMIN; izoh majburiy; yangi qator qo'shiladi, eskisi o'zgarmaydi
+ * (NRX-7); o'tgan vaqt (1 daqiqadan ko'p) — 400.
+ */
 export async function addElchiTariff(body: ElchiTariffInput): Promise<void> {
   await httpClient.post<unknown>('/admin/pricing/elchi-tariffs', body, { timeout: REQUEST_TIMEOUT.action });
 }
 
-/** Taklif: `PUT /admin/pricing/elchi-tariffs/{id}` — hali kuchga kirmagan tarifni tuzatish (kuchga kirgani — 409). */
+/** `PUT /admin/pricing/elchi-tariffs/{id}` (204) — hali kuchga kirmagan tarifni tuzatish; izoh majburiy, kuchga kirgani — 409. */
 export async function updateElchiTariff(id: string, body: ElchiTariffInput): Promise<void> {
   await httpClient.put<unknown>(`/admin/pricing/elchi-tariffs/${encodeURIComponent(id)}`, body, { timeout: REQUEST_TIMEOUT.action });
 }
 
-/** Taklif: `POST /admin/pricing/elchi-tariffs/{id}/cancel` — rejalashtirilgan tarifni bekor qilish (audit qoladi). */
+/** `POST /admin/pricing/elchi-tariffs/{id}/cancel` (204) — kelgusi tarifni bekor qilish; izoh ixtiyoriy (berilsa 3–500). */
 export async function cancelElchiTariff(id: string, body: { comment?: string }): Promise<void> {
   await httpClient.post<unknown>(`/admin/pricing/elchi-tariffs/${encodeURIComponent(id)}/cancel`, body, { timeout: REQUEST_TIMEOUT.action });
 }
@@ -171,24 +181,30 @@ export async function cancelFinanceSetting(key: FinanceSettingKey, body: { effec
   return readDto<SettingValue>(data, ['value', 'effectiveFrom']);
 }
 
-/** Taklif: `GET /admin/settings/leads` — 404 bo'lsa qiymatlar backend kodida (faqat o'qish). */
+/**
+ * `GET /admin/settings/leads` (BE-48) — ADMIN, SUPERADMIN. Amaldagi qiymat `value` da (`current` null bo'lishi mumkin).
+ * 404 (BE-48 gacha bo'lgan backend) — qiymatlar backend kodida, faqat o'qish.
+ */
 export async function getLeadSettings(signal?: AbortSignal): Promise<LeadSettingsSnapshot> {
   try {
     const { data } = await httpClient.get<unknown>('/admin/settings/leads', { signal });
-    return { source: 'api', states: readDtoList<SettingState>(data, ['key', 'current', 'scheduled', 'history']) };
+    return { source: 'api', states: readDtoList<LeadSettingState>(data, ['key', 'value', 'min', 'max', 'scheduled', 'history']) };
   } catch (error) {
     if (getApiErrorStatus(error) === 404) return { source: 'code', states: [] };
     throw error;
   }
 }
 
-/** Taklif: `PUT /admin/settings/leads/{key}` — faqat SUPERADMIN (BE-27 naqshi). */
-export async function saveLeadSetting(key: string, body: { value: number; effectiveFrom?: string; comment?: string }): Promise<void> {
+/**
+ * `PUT /admin/settings/leads/{key}` — faqat SUPERADMIN; izoh majburiy; chegaradan tashqari — 400 (xabar kalit nomi
+ * bilan), o'tgan vaqt — 400, shu vaqtga bor — 409.
+ */
+export async function saveLeadSetting(key: string, body: LeadSettingUpdate): Promise<void> {
   await httpClient.put<unknown>(`/admin/settings/leads/${encodeURIComponent(key)}`, body, { timeout: REQUEST_TIMEOUT.action });
 }
 
-/** Taklif: `POST /admin/settings/leads/{key}/cancel`. */
-export async function cancelLeadSetting(key: string, body: { effectiveFrom: string; comment?: string }): Promise<void> {
+/** `POST /admin/settings/leads/{key}/cancel` — rejalashtirilganni bekor qilish; izoh majburiy; kuchga kirgan bo'lsa 404. */
+export async function cancelLeadSetting(key: string, body: LeadSettingCancel): Promise<void> {
   await httpClient.post<unknown>(`/admin/settings/leads/${encodeURIComponent(key)}/cancel`, body, { timeout: REQUEST_TIMEOUT.action });
 }
 
