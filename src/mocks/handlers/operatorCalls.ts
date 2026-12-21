@@ -1,4 +1,5 @@
 import { http } from 'msw';
+import type { components } from '../../generated/api-types';
 import { callResultOf } from '../../features/supervisor/lib/callResult';
 import type { CallRecord } from '../../features/supervisor/model/supervisorTypes';
 import type { LeadOutcome, LeadRejectReason } from '../../features/operator/model/operatorTypes';
@@ -15,6 +16,8 @@ import { guard, invalid } from './staff';
  * `setMockOperatorCallsMoment` bilan beradi. Taklif parametrlari (`answered`, `result`, `productId`, `search`) va
  * `facets.products` — docs/api-taklif/sahifa-qongiroqlar.md §1.
  */
+type Schemas = components['schemas'];
+
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const OPERATOR = { operatorId: 'U-0003', operatorName: 'Dilnoza Rahimova' };
@@ -158,8 +161,11 @@ interface Store {
   calls: MockOperatorCall[];
   /** Yangi operator (holatlar «Bo‘sh», statistikam 3): urinish va statistika yo'q. */
   fresh: boolean;
-  /** Bugun bekor qilingan (qaytarib olingan) upsell bonusi (statistikam holatlar 2). */
-  bonusCancelled: { amount: number; withList: boolean } | null;
+  /**
+   * Bugungi sotuv bonuslari va bekor qilingan bonuslar (BE-51; statistikam holatlar 2). Yo'q bo'lsa — davrda bonus
+   * yozilmagan («— so‘m», taxtadagi sukut holati).
+   */
+  bonus: MockOperatorBonus | null;
   /** E2E: lahzadan keyin tasdiqlangan lidlar (FE-31 TC1/TC3) — «Bugun» va davr sanoqlariga qo'shiladi. */
   added: { confirmed: number; upsold: number };
 }
@@ -169,7 +175,7 @@ let pinnedMoment: number | null = null;
 const current = (): Store => {
   if (store) return store;
   const moment = pinnedMoment ?? Date.now();
-  store = { moment, calls: callsFrom(moment), fresh: false, bonusCancelled: null, added: { confirmed: 0, upsold: 0 } };
+  store = { moment, calls: callsFrom(moment), fresh: false, bonus: null, added: { confirmed: 0, upsold: 0 } };
   return store;
 };
 
@@ -202,9 +208,50 @@ export function clearMockOperatorCalls(): void {
   current().fresh = true;
 }
 
-/** E2E: bugun bonus qaytarib olindi (`withList` — taklif `upsellBonusCancellations` ham keladi). */
-export function setMockOperatorBonusCancelled(amount: number, withList = true): void {
-  current().bonusCancelled = { amount, withList };
+type BonusCancellation = Schemas['OperatorBonusCancellationDto'];
+
+/** Bugungi bonuslar: yozilgan sotuv bonuslari (so‘m, soni) va bekor qilinganlar — backend `bonusCancellations` shakli. */
+export interface MockOperatorBonus {
+  salesEarned: number;
+  salesCount: number;
+  cancellations: BonusCancellation[];
+}
+
+/**
+ * Namunaviy bekor qilishlar (backend shakli, yangisi birinchi): L-1219 — firibgarlik markazida «Soxta tasdiq» qarori
+ * (sotuv va upsell bonusi), L-1204 — yetkazilgan buyurtma qaytarildi (tizim).
+ */
+export function mockBonusCancellations(now = Date.now()): BonusCancellation[] {
+  const fraud = { leadId: '1219', orderId: '90219', confirmedAt: new Date(now - 3 * DAY).toISOString(), cancelledAt: new Date(now - 40 * MINUTE).toISOString(), reason: 'FRAUD' as const, rule: 'FAKE_CONFIRM', decidedBy: 'Nodira Karimova' };
+  return [
+    { ...fraud, kind: 'SALE', amount: 15_000 },
+    { ...fraud, kind: 'UPSELL', amount: 10_000 },
+    { kind: 'SALE', leadId: '1204', orderId: '90204', amount: 15_000, confirmedAt: new Date(now - 6 * DAY).toISOString(), cancelledAt: new Date(now - 2 * 60 * MINUTE).toISOString(), reason: 'RETURNED', rule: null, decidedBy: null },
+  ];
+}
+
+/** E2E: bugungi bonuslar (BE-51) — sotuv bonusi yozildi va/yoki bekor qilindi (`null` — bonus yo'q). */
+export function setMockOperatorBonus(bonus: MockOperatorBonus | null): void {
+  current().bonus = bonus;
+}
+
+/**
+ * Backend hisobi (lead-stats.service `operatorStats`): davrda yozilganlar minus davrda bekor qilinganlar, turlar
+ * bo'yicha. Bekor qilishlar bugun — bugunni o'z ichiga olgan davrga kiradi.
+ */
+function bonusFields(upsell: { upsellBonus: number; upsellBonusCount: number }, bonus: MockOperatorBonus | null) {
+  const list = bonus?.cancellations ?? [];
+  const sum = (kind: BonusCancellation['kind']) => list.filter((item) => item.kind === kind).reduce((total, item) => total + item.amount, 0);
+  const count = (kind: BonusCancellation['kind']) => list.filter((item) => item.kind === kind).length;
+  return {
+    upsellBonus: upsell.upsellBonus - sum('UPSELL'),
+    upsellBonusCount: upsell.upsellBonusCount - count('UPSELL'),
+    upsellBonusCancelled: sum('UPSELL'),
+    salesBonus: (bonus?.salesEarned ?? 0) - sum('SALE'),
+    salesBonusCount: (bonus?.salesCount ?? 0) - count('SALE'),
+    salesBonusCancelled: sum('SALE'),
+    bonusCancellations: list,
+  };
 }
 
 const ADDED_NAMES = ['Sevara', 'Bobur', 'Charos', 'Diyor', 'Gulchehra'];
@@ -275,7 +322,7 @@ export const mockOperatorCallId = (leadId: string, attempt = 1, old = false) => 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Bugungi «Bugun» ko'rsatkichlari — operator.ts dagi `/operator/stats` bilan bir xil (operator-bosh e2e). */
-const TODAY_STATS = { attempts: 38, confirmed: 9, approveRate: 41, saleRate: 72, firstCallMedianMinutes: 4, upsellRate: 15, upsellBonus: 20_000, upsellBonusCount: 2, upsellBonusCancelled: 0 };
+const TODAY_STATS = { attempts: 38, confirmed: 9, approveRate: 41, saleRate: 72, firstCallMedianMinutes: 4, upsellRate: 15, upsellBonus: 20_000, upsellBonusCount: 2, upsellBonusCancelled: 0, salesBonus: 0, salesBonusCount: 0, salesBonusCancelled: 0, bonusCancellations: [] };
 /** «Bugun» sanoqlari: 26 lid, 22 yaroqli (9 / 22 = 41%), qo'shimcha tovarli tasdiq — 1. */
 const TODAY_COUNTS = { leads: 26, validLeads: 22, upsold: 1 };
 /** Bitta upsell tovari bonusi (mock; real summa — admin sozlamasi). */
@@ -305,7 +352,7 @@ function attemptsOf(from: string | null, to: string | null) {
     }));
 }
 
-const ZERO_STATS = { attempts: 0, confirmed: 0, approveRate: null, saleRate: null, firstCallMedianMinutes: null, upsellRate: null, upsellBonus: 0, upsellBonusCount: 0, upsellBonusCancelled: 0 };
+const ZERO_STATS = { attempts: 0, confirmed: 0, approveRate: null, saleRate: null, firstCallMedianMinutes: null, upsellRate: null, upsellBonus: 0, upsellBonusCount: 0, upsellBonusCancelled: 0, salesBonus: 0, salesBonusCount: 0, salesBonusCancelled: 0, bonusCancellations: [] };
 /** Backend foizi (`Math.round(part * 100 / whole)`). */
 const rate = mockPercent;
 
@@ -325,7 +372,7 @@ export const operatorCallsHandlers = [
     return ok({ items: items.slice(0, Math.min(100, limit)), total: items.length });
   }),
 
-  // BE-25/BE-45 `GET /operator/stats` + taklif maydonlari (leads, validLeads, delivered, refused, bekor qilingan bonuslar).
+  // BE-25/BE-45/BE-51 `GET /operator/stats` (sotuv bonusi, bekor qilingan bonuslar) + taklif maydonlari (leads, validLeads, delivered, refused).
   http.get(`${API}/operator/stats`, ({ request, cookies }) => {
     const { actor, denied } = guard(request, cookies, ['OPERATOR_LEAD', 'SUPERVISOR', 'SUPERADMIN']);
     if (denied) return denied;
@@ -334,19 +381,17 @@ export const operatorCallsHandlers = [
     const to = query.get('to') ?? '';
     if (!DATE.test(from)) return invalid('from', 'from YYYY-MM-DD bo‘lishi kerak');
     if (!DATE.test(to)) return invalid('to', 'to YYYY-MM-DD bo‘lishi kerak');
-    if (current().fresh) return ok({ ...ZERO_STATS, leads: 0, validLeads: 0, delivered: 0, refused: 0 });
     const today = tashkentDate();
+    // Bugungi bonuslar — bugunni o'z ichiga olgan har davrga (backend: davrda yozilgan / bekor qilingan).
+    const bonus = from <= today && today <= to ? current().bonus : null;
+    // Urinishsiz operator: bonus faqat yetkazish / qaytarish / firibgarlik qarorida yoziladi — urinishsiz kunda ham.
+    if (current().fresh) return ok({ ...ZERO_STATS, ...bonusFields({ upsellBonus: 0, upsellBonusCount: 0 }, bonus), leads: 0, validLeads: 0, delivered: 0, refused: 0 });
     const account = findMockUserById(actor.id);
     if (!account) return undefined;
-    const cancelled = current().bonusCancelled;
-    const extra = cancelled && to === today ? {
-      upsellBonusCancelled: cancelled.amount,
-      ...(cancelled.withList ? { upsellBonusCancellations: [{ orderId: 'L-1219', confirmedAt: new Date(Date.now() - 3 * DAY).toISOString(), cancelledAt: new Date(Date.now() - 40 * MINUTE).toISOString(), reason: 'FAKE_CONFIRM', decidedBy: 'Nodira Karimova', amount: cancelled.amount }] } : {}),
-    } : {};
     const added = actor.id === FIXTURE_OPERATOR && from <= today && today <= to ? current().added : { confirmed: 0, upsold: 0 };
     if (from === today && to === today) {
       if (actor.id !== FIXTURE_OPERATOR) return undefined;
-      if (!added.confirmed) return ok({ ...TODAY_STATS, leads: TODAY_COUNTS.leads, validLeads: TODAY_COUNTS.validLeads, delivered: 0, refused: 0, ...extra });
+      if (!added.confirmed) return ok({ ...TODAY_STATS, ...bonusFields(TODAY_STATS, bonus), leads: TODAY_COUNTS.leads, validLeads: TODAY_COUNTS.validLeads, delivered: 0, refused: 0 });
       // Yangi tasdiqlar (TC1/TC3): backend formulasi — tasdiq / yaroqli lid, qo'shimcha tovarli / tasdiq.
       const confirmed = TODAY_STATS.confirmed + added.confirmed;
       const validLeads = TODAY_COUNTS.validLeads + added.confirmed;
@@ -356,13 +401,11 @@ export const operatorCallsHandlers = [
         confirmed,
         approveRate: rate(confirmed, validLeads),
         upsellRate: rate(TODAY_COUNTS.upsold + added.upsold, confirmed),
-        upsellBonus: TODAY_STATS.upsellBonus + added.upsold * UPSELL_ITEM_BONUS,
-        upsellBonusCount: TODAY_STATS.upsellBonusCount + added.upsold,
+        ...bonusFields({ upsellBonus: TODAY_STATS.upsellBonus + added.upsold * UPSELL_ITEM_BONUS, upsellBonusCount: TODAY_STATS.upsellBonusCount + added.upsold }, bonus),
         leads: TODAY_COUNTS.leads + added.confirmed,
         validLeads,
         delivered: 0,
         refused: 0,
-        ...extra,
       });
     }
     const period = periodOf(account, from, to, today);
@@ -375,14 +418,11 @@ export const operatorCallsHandlers = [
       saleRate: rate(total.received, total.received + total.refused),
       firstCallMedianMinutes: total.attempts ? total.firstCallMedianMinutes : null,
       upsellRate: rate(upsold, total.confirmed),
-      upsellBonus: upsold * UPSELL_ITEM_BONUS - (cancelled && to === today ? cancelled.amount : 0),
-      upsellBonusCount: upsold,
-      upsellBonusCancelled: 0,
+      ...bonusFields({ upsellBonus: upsold * UPSELL_ITEM_BONUS, upsellBonusCount: upsold }, bonus),
       leads: total.valid + Math.round(total.valid * 0.18),
       validLeads: total.valid,
       delivered: total.received,
       refused: total.refused,
-      ...extra,
     });
   }),
 
