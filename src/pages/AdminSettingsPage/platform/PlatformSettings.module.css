@@ -295,6 +295,13 @@
 .ruleTable td.ruleText { line-height: 22px; }
 .ruleTable[data-editing] td.ruleText { padding-top: 6px; padding-bottom: 6px; }
 .ruleValue { font-weight: 700; color: var(--color-text); font-variant-numeric: tabular-nums; }
+/* 9-qoidaning ikkinchi gapi (yakunlangan buyurtmadan keyingi ariza) — alohida qatorda. */
+.ruleExtra { display: block; margin-top: 4px; }
+/* Backendda hali sozlama bo'lmagan qiymat izohi — gap ostida, xira. */
+.ruleCode { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--color-text-faint); }
+/* Gap ichidagi o'chirib-yoqish: maydon balandligida (36 px), qatorni ko'tarmaydi. */
+.inlineSegment { height: 36px; padding: 2px; vertical-align: middle; }
+.inlineSegment > button { height: 30px; padding: 0 10px; font-size: 13px; }
 .inlineField { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; vertical-align: middle; }
 
 .inlineInput {
@@ -325,7 +332,10 @@
 .ruleItemName { font-size: 15px; line-height: 22px; font-weight: 600; }
 .ruleLine { font-size: 14px; line-height: 22px; }
 .ruleList[data-editing] .ruleLine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 6px; }
-.ruleList[data-editing] .ruleLine > p { flex-basis: 100%; }
+.ruleList[data-editing] .ruleLine > p,
+.ruleList[data-editing] .ruleLine > .ruleExtra,
+.ruleList[data-editing] .ruleLine > .ruleCode { flex-basis: 100%; }
+.ruleList[data-editing] .ruleExtra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 6px; margin-top: 0; }
 .ruleList .inlineInput { height: 44px; border-radius: 12px; font-size: 16px; line-height: 24px; }
 .lockedSub { margin: 0 0 4px; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
 .fixedItem { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
