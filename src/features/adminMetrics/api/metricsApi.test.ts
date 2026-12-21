@@ -6,7 +6,7 @@ import { setMockMetricsToday } from '../../../mocks/handlers/metrics';
 import { server } from '../../../mocks/node';
 import { API, fail, ok } from '../../../mocks/utils';
 import { httpClient } from '../../../shared/api/httpClient';
-import { isMissing } from '../model/metricsTypes';
+import { isMissing, type MetricsRow } from '../model/metricsTypes';
 import { offerRows, topEpc, topSeller } from '../model/rowsView';
 import {
   getAffiliateBalances,
@@ -131,6 +131,46 @@ describe('taklif endpointlari', () => {
     const metrics = await getSupervisorMetrics({ from: TODAY, to: TODAY, groupBy: 'OPERATOR' });
     expect(isMissing(metrics) ? null : metrics.totals).toMatchObject({ attempts: 312, confirmed: 72, approveRate: 42 });
     expect(await statusOf(getSupervisorMetrics({ from: TODAY, to: TODAY, groupBy: 'OFFER' }))).toBe(400);
+  });
+
+  it('FE-54: nazoratchi qatorlari — jamoa, ism va admin qatori bilan bir xil sonlar', async () => {
+    setMockMetricsToday(TODAY);
+    const query = { from: '2027-01-08', to: TODAY, groupBy: 'OPERATOR' as const };
+    as('ADMIN');
+    const admin = await getPlatformMetrics(query);
+    as('SUPERVISOR');
+    const own = await getSupervisorMetrics(query);
+    if (isMissing(own) || isMissing(admin)) throw new Error('kutilmagan MISSING');
+    expect(own.team).toEqual({ id: 'T-1', supervisorId: 'U-0004', supervisorName: 'Rustam Qodirov' });
+    expect(own.operators?.find((item) => item.id === 'U-1062')).toEqual({ id: 'U-1062', name: 'Temur Komilov' });
+    const temur = own.rows.find((row) => row.key === 'U-1062');
+    expect(temur?.name).toBe('Temur Komilov');
+    // Nazoratchi qatori = admin qatori (hisobot va KPI faylidagi hamma son).
+    const numbers = (row: MetricsRow | undefined) => row && {
+      attempts: row.attempts, worked: row.worked, confirmed: row.confirmed, delivered: row.delivered, refused: row.refused,
+      approveRate: row.approveRate, saleRate: row.saleRate, firstCallMedianMinutes: row.firstCallMedianMinutes,
+    };
+    expect(own.rows.length).toBeGreaterThan(0);
+    for (const row of own.rows) expect(numbers(admin.rows.find((item) => item.key === row.key))).toEqual(numbers(row));
+    // Admin va nazoratchidan boshqa rol — 403 (BE-55 `@Roles(SUPERVISOR)`).
+    for (const role of ['ADMIN', 'SUPERADMIN', 'OPERATOR_LEAD', 'FINANCE']) {
+      as(role);
+      expect(await statusOf(getSupervisorMetrics(query))).toBe(403);
+    }
+  });
+
+  it('FE-54: jamoa yo‘q — `team: null`, qatorlar bo‘sh, jami nol', async () => {
+    server.use(http.get(`${API}/supervisor/metrics`, () => ok({
+      from: TODAY, to: TODAY, groupBy: 'OPERATOR', finance: null, team: null, operators: [],
+      leads: { rows: [], totals: { key: 'TOTAL', attempts: 0, worked: 0, confirmed: 0, delivered: 0, refused: 0, approveRate: null, saleRate: null, firstCallMedianMinutes: null } },
+    })));
+    as('SUPERVISOR');
+    const metrics = await getSupervisorMetrics({ from: TODAY, to: TODAY, groupBy: 'OPERATOR' });
+    if (isMissing(metrics)) throw new Error('kutilmagan MISSING');
+    expect(metrics.team).toBeNull();
+    expect(metrics.operators).toEqual([]);
+    expect(metrics.rows).toEqual([]);
+    expect(metrics.totals).toMatchObject({ attempts: 0, confirmed: 0, approveRate: null });
   });
 });
 

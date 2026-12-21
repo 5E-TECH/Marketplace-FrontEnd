@@ -97,6 +97,16 @@ describe('bildirishnoma bosilsa ochiladigan sahifa (umumiy-bildirishnomalar §4)
     expect(getNotificationPath(item('return_submitted'), 'AFFILIATE')).toBeNull();
   });
 
+  it('optovik: «Pul o‘tkazildi» (`wholesaler_paid`, `{settlementId, number}`) — shu akt; ID yo‘q — aktlar ro‘yxati', () => {
+    expect(getNotificationPath(item('wholesaler_paid', { settlementId: '12', number: 'AS-000012' }), 'WHOLESALER'))
+      .toBe('/wholesaler/payments/acts/12');
+    expect(getNotificationPath(item('wholesaler_paid', { settlementId: 12 }), 'WHOLESALER')).toBe('/wholesaler/payments/acts/12');
+    expect(getNotificationPath(item('wholesaler_paid'), 'WHOLESALER')).toBe('/wholesaler/payments/acts');
+    for (const role of ['AFFILIATE', 'FINANCE', 'ADMIN', 'SUPERADMIN', undefined] as (UserRole | undefined)[]) {
+      expect(getNotificationPath(item('wholesaler_paid', { settlementId: '12' }), role)).toBeNull();
+    }
+  });
+
   it('pul xabari boshqa rolda (moliya, admin, rolsiz) — sotuvchi Balansiga olib bormaydi', () => {
     const roles: (UserRole | undefined)[] = ['FINANCE', 'ADMIN', 'SUPERADMIN', 'WHOLESALER', undefined];
     for (const role of roles) {

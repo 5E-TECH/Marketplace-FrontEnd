@@ -1,6 +1,7 @@
 import { Download, Info, MoreVertical, SearchX } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { getApiErrorMessage } from '../../../shared/api/apiError';
 import { saveCsv } from '../../../shared/api/download';
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
@@ -12,16 +13,22 @@ import { KpiSkeleton, LiveStatus } from './MetricsParts';
 import shared from './metrics.module.css';
 import styles from './reports.module.css';
 
-/** Eksport: joriy jadval qatorlari CSV ga (faqat jamlangan sonlar, mijoz ma'lumoti yo'q). */
+/**
+ * Eksport (faqat jamlangan sonlar, mijoz ma'lumoti yo'q): `build` — joriy jadval brauzerda CSV ga; `download` — server
+ * tayyorlagan fayl (operatorlar KPI, BE-79: auditga yoziladi). Ikkalasidan biri bo'ladi.
+ */
 export interface ReportExporter {
   /** «Sotuvchilar» — «Sotuvchilar kesimi». */
   name: string;
-  /** Jadval qatorlari soni (jamisiz). */
+  /** Fayldagi qatorlar soni (jamisiz). */
   count: number;
   fileName: string;
-  build: () => string;
+  build?: () => string;
+  download?: () => Promise<unknown>;
   /** Sahifalar kesimi varianti (sotuvchilar) — taklif, tanlab bo'lmaydi. */
   streams?: boolean;
+  /** Oyna pastidagi izoh (sukut — «Eksport — faqat admin»). */
+  note?: string;
 }
 
 /** Hisobot yuqori qatori uchun ma'lumot: yangilanish vaqti va eksport. */
@@ -40,7 +47,6 @@ export function ReportToolbar({ tab, search, periodLabel, period, info }: { tab:
   const { t } = useTranslation();
   const navigate = useNavigate();
   const phone = useMediaQuery('(max-width: 767.98px)');
-  const [exporting, setExporting] = useState(false);
   const tabs = (
     <div role="tablist" aria-label={t('rep.tabs')} className={styles.tabs}>
       {REPORT_TABS.map((key) => (
@@ -58,31 +64,37 @@ export function ReportToolbar({ tab, search, periodLabel, period, info }: { tab:
       ))}
     </div>
   );
-  const exportButton = info.exporter ? (
-    phone ? (
-      <button type="button" className={styles.iconButton} aria-haspopup="dialog" aria-label={t('rep.export')} title={t('rep.export')} onClick={() => setExporting(true)} data-testid="report-export">
-        <MoreVertical aria-hidden />
-      </button>
-    ) : (
-      <button type="button" className={styles.exportButton} aria-haspopup="dialog" onClick={() => setExporting(true)} data-testid="report-export">
-        <Download aria-hidden />
-        {t('rep.export')}
-      </button>
-    )
-  ) : null;
   return (
     <>
       <div className={styles.toolbar}>
         {period ? <div className={styles.toolbarLeft}>{period}<LiveStatus updatedAt={info.updatedAt} stale={info.stale} /></div> : tabs}
         <div className={styles.toolbarRight}>
           {period ? null : <LiveStatus updatedAt={info.updatedAt} stale={info.stale} />}
-          {exportButton}
+          {info.exporter ? <ReportExportButton tab={tab} periodLabel={periodLabel} exporter={info.exporter} compact={phone} /> : null}
         </div>
       </div>
       {period ? tabs : null}
-      {exporting && info.exporter ? (
-        <ReportExportDialog tab={tab} periodLabel={periodLabel} exporter={info.exporter} onClose={() => setExporting(false)} />
-      ) : null}
+    </>
+  );
+}
+
+/** «Eksport» tugmasi (telefonda — «⋮») va uning oynasi: admin hisobotlari va nazoratchi «Operatorlar → Hisobot». */
+export function ReportExportButton({ tab, periodLabel, exporter, compact }: { tab: ReportTab; periodLabel: string; exporter: ReportExporter; compact: boolean }) {
+  const { t } = useTranslation();
+  const [exporting, setExporting] = useState(false);
+  return (
+    <>
+      {compact ? (
+        <button type="button" className={styles.iconButton} aria-haspopup="dialog" aria-label={t('rep.export')} title={t('rep.export')} onClick={() => setExporting(true)} data-testid="report-export">
+          <MoreVertical aria-hidden />
+        </button>
+      ) : (
+        <button type="button" className={styles.exportButton} aria-haspopup="dialog" onClick={() => setExporting(true)} data-testid="report-export">
+          <Download aria-hidden />
+          {t('rep.export')}
+        </button>
+      )}
+      {exporting ? <ReportExportDialog tab={tab} periodLabel={periodLabel} exporter={exporter} onClose={() => setExporting(false)} /> : null}
     </>
   );
 }
@@ -90,8 +102,20 @@ export function ReportToolbar({ tab, search, periodLabel, period, info }: { tab:
 /** Eksport oynasi (admin-hisobot-sotuvchi holatlar): CSV, UTF-8, «;»; nima eksport qilinadi; faqat jamlangan sonlar. */
 export function ReportExportDialog({ tab, periodLabel, exporter, onClose }: { tab: ReportTab; periodLabel: string; exporter: ReportExporter; onClose: () => void }) {
   const { t } = useTranslation();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const download = () => {
-    saveCsv(exporter.build(), exporter.fileName);
+    if (exporter.download) {
+      // Server fayli (BE-79): tayyorlanguncha oyna ochiq; xato (403, 503 — audit yozilmadi) oynada, fayl berilmaydi.
+      setSaving(true);
+      setError(null);
+      exporter.download().then(onClose, (reason: unknown) => {
+        setSaving(false);
+        setError(getApiErrorMessage(reason));
+      });
+      return;
+    }
+    if (exporter.build) saveCsv(exporter.build(), exporter.fileName);
     onClose();
   };
   return (
@@ -101,12 +125,13 @@ export function ReportExportDialog({ tab, periodLabel, exporter, onClose }: { ta
       description={t('rep.export.desc')}
       icon={<Download />}
       width={520}
+      locked={saving}
       onClose={onClose}
       testId="report-export-dialog"
       footer={(
         <>
-          <DialogCancel onClick={onClose}>{t('rep.export.cancel')}</DialogCancel>
-          <DialogPrimary onClick={download} shortcut={false} icon={<Download />}>{t('rep.export.download')}</DialogPrimary>
+          <DialogCancel onClick={onClose} disabled={saving}>{t('rep.export.cancel')}</DialogCancel>
+          <DialogPrimary onClick={download} shortcut={false} icon={<Download />} saving={saving} savingLabel={t('nzh.export.saving')}>{t('rep.export.download')}</DialogPrimary>
         </>
       )}
     >
@@ -134,7 +159,8 @@ export function ReportExportDialog({ tab, periodLabel, exporter, onClose }: { ta
             </label>
           ) : null}
         </fieldset>
-        <p className={styles.exportNote}><Info aria-hidden /><span>{t('rep.export.note')}</span></p>
+        <p className={styles.exportNote}><Info aria-hidden /><span>{exporter.note ?? t('rep.export.note')}</span></p>
+        {error ? <p className={styles.exportError} role="alert" data-testid="report-export-error">{t('nzh.export.error', { message: error })}</p> : null}
       </div>
     </Dialog>
   );
@@ -156,14 +182,15 @@ export function ReportLoading({ labels, wideLast = false }: { labels: readonly s
   );
 }
 
-/** Bo'sh: «Bu davrda ma’lumot yo‘q». */
-export function ReportEmpty({ title, text }: { title?: string; text?: string }) {
+/** Bo'sh: «Bu davrda ma’lumot yo‘q»; `action` — masalan, davrni kengaytirish tugmasi (admin-hisobot-operatorlar.holatlar). */
+export function ReportEmpty({ title, text, action }: { title?: string; text?: string; action?: ReactNode }) {
   const { t } = useTranslation();
   return (
     <div className={shared.stateBody} data-testid="report-empty">
       <span className={shared.stateIcon} aria-hidden><SearchX /></span>
       <p className={shared.stateTitle}>{title ?? t('rep.empty.title')}</p>
       <p className={shared.stateText}>{text ?? t('rep.empty.text')}</p>
+      {action}
     </div>
   );
 }
