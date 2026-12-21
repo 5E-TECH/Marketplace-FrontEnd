@@ -115,18 +115,18 @@ function record(value: Omit<FraudAction, 'id' | 'createdAt' | 'affiliateName' | 
 }
 
 /**
- * Backend BE-66: sotuvchiga kabinet xabari faqat ogohlantirish, sahifani to'xtatish va bloklashda (`SELLER_MEASURES`;
- * haq ushlash va qo'yib yuborishda xabar yo'q). `streamId` — hodisa sahifasi (bloklashda yo'q).
+ * Backend (BE-66): sotuvchiga chora xabari faqat shu choralarda (`lead-messages.ts` SELLER_MEASURES) — haqni ushlash va
+ * qo'yib yuborish moliyaga ketadi, sotuvchiga xabar yo'q.
  */
 const SELLER_MEASURES = ['WARN', 'STOP_STREAM', 'BLOCK_AFFILIATE'] as const;
 type SellerMeasureKind = (typeof SELLER_MEASURES)[number];
 const isSellerMeasure = (action: string): action is SellerMeasureKind => (SELLER_MEASURES as readonly string[]).includes(action);
 
+/** Backend `fraud.service` `measure()`: sahifa — hodisaniki (bloklashda yo'q), kodi `lead.stream` dan. */
 function notifySeller(action: FraudAction): void {
   if (!action.affiliateId || !isSellerMeasure(action.action)) return;
   const incident = store.incidents.find((item) => item.id === action.incidentId);
-  const streamId = action.action === 'BLOCK_AFFILIATE' ? null
-    : action.targetType === 'STREAM' ? action.target : incident?.streamId ?? null;
+  const streamId = action.action === 'BLOCK_AFFILIATE' ? null : incident?.streamId ?? (action.targetType === 'STREAM' ? action.target : null);
   pushMockFraudMeasureNotification({
     userId: action.affiliateId,
     action: action.action,

@@ -1,4 +1,4 @@
-import { Ban, CircleCheck, CircleDot, CircleMinus, CirclePause, CircleX, Lock, LockOpen, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { Ban, CircleCheck, CircleDot, CircleMinus, CirclePause, CircleX, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { addDays, tashkentClock, tashkentDate, tashkentDateTime, tashkentDay } from '../../../shared/lib/tashkentTime';
 import { formatMoneyNbsp } from '../../../shared/ui/MoneyText/formatMoney';
@@ -36,14 +36,13 @@ const KINDS: Record<string, NotificationKind> = {
 export const notificationKind = (type: string): NotificationKind | null => KINDS[type] ?? null;
 
 /**
- * Firibgarlik chorasi (`fraud_measure`, BE-66; xabar-sotuvchi «3 · Choralar»): belgi chora turidan — nomi FE-21 admin
- * qarori bilan bir xil. Backend xabarni ogohlantirish, sahifani to'xtatish va bloklashda yuboradi.
+ * Firibgarlik chorasi (`fraud_measure`; xabar-sotuvchi «3 · Choralar»): belgi chora turidan — nomi FE-21 admin qarori
+ * bilan bir xil. Backend (BE-66, notification-service `lead-messages.controller.ts`) xabarni faqat shu uch chora uchun
+ * yuboradi: ogohlantirish, sahifani to‘xtatish (qaror yoki admin to‘xtatishi), sotuvchini bloklash.
  */
 const FRAUD_KINDS: Record<string, NotificationKind> = {
   WARN: { label: 'fr.action.WARN', tone: 'warning', icon: TriangleAlert },
   STOP_STREAM: { label: 'fr.action.STOP_STREAM', tone: 'neutral', icon: CirclePause },
-  HOLD_FEE: { label: 'fr.action.HOLD_FEE', tone: 'warning', icon: Lock },
-  RELEASE_FEE: { label: 'fr.action.RELEASE_FEE', tone: 'success', icon: LockOpen },
   BLOCK_AFFILIATE: { label: 'fr.action.BLOCK_AFFILIATE', tone: 'danger', icon: Ban },
 };
 
@@ -153,13 +152,17 @@ export function describeNotification(notification: AppNotification, role: UserRo
       };
     }
     case 'fraud_measure': {
-      // Backend BE-66 (`lead-messages.ts`): sarlavha va matn tayyor (sabab va keyingi qadam bilan) — o'zgarishsiz;
-      // `data` — `{action, streamId, streamCode}`. Sahifa kodi bo'lsa — «Sahifa m5t8kd» (xabar-sotuvchi «3 · Choralar»).
+      // Backend `data = {action, streamId, streamCode}` (qoida, lid, chora ID si yo'q). Sarlavha — sahifa kodi
+      // (bloklashda sahifa yo'q — backend sarlavhasi), matn — backend matni (chora va admin yozgan sabab).
       const action = text(data.action) ?? '';
-      const title = text(notification.title);
-      const heading = stream ? t('sq.notif.heading', { code: stream }) : title ?? body ?? '';
+      const heading = stream ? t('sq.notif.headingStream', { code: stream }) : text(notification.title) ?? body ?? '';
       // Mijoz raqami ko'rinmaydi (FE-46 3-mezon): sabab ichidagi telefon niqoblanadi.
-      return { kind: FRAUD_KINDS[action] ?? null, amount: null, short: stream ?? title ?? heading, heading, text: body ? maskPhones(body) : null };
+      const masked = body ? maskPhones(body) : null;
+      const sentence = masked ? (/[.!?…]$/.test(masked) ? masked : `${masked}.`) : null;
+      return {
+        kind: FRAUD_KINDS[action] ?? null, amount: null, short: stream ?? heading,
+        heading, text: [sentence, action === 'STOP_STREAM' ? t('sq.notif.stopNext') : null].filter(Boolean).join(' ') || null,
+      };
     }
     default:
       // Boshqa kartalarning turlari: backend sarlavhasi va matni o'zgarishsiz.

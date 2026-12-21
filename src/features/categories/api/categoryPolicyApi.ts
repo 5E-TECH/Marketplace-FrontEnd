@@ -108,12 +108,15 @@ export function useCategoryPoliciesQuery(ids: readonly string[]) {
   });
 }
 
-/** SUPERADMIN: kategoriya qatlamini saqlash (`null` — globaldan). Ro'yxat va narx hisobi qayta so'raladi. */
+/**
+ * SUPERADMIN: kategoriya qatlamini saqlash (`null` — globaldan). Izoh majburiy (backend `PricePolicyDto.comment`, 3–500;
+ * izohsiz — 400), faqat auditga yoziladi. Ro'yxat va narx hisobi qayta so'raladi.
+ */
 export function useSaveCategoryPolicyMutation() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, values, comment }: { id: string; values: PolicyValues; comment?: string }) => {
-      await httpClient.put(`/admin/pricing/policy/categories/${encodeURIComponent(id)}`, comment ? { ...values, comment } : values);
+    mutationFn: async ({ id, values, comment }: { id: string; values: PolicyValues; comment: string }) => {
+      await httpClient.put(`/admin/pricing/policy/categories/${encodeURIComponent(id)}`, { ...values, comment });
     },
     onSuccess: () => Promise.all([
       client.invalidateQueries({ queryKey: policyKey }),

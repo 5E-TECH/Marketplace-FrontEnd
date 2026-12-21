@@ -3,10 +3,12 @@ import type { UserRole } from '../../features/auth/model/authTypes';
 import type { TranslationKey } from '../../shared/i18n/translations';
 import { appRoutes, roleShells, type AppRoute, type RoleShell } from './routeManifest';
 
+// Sahifa marshrutlari — faqat menyu bandlari (`navOnly`) bundan chiqariladi: sahifa asosiy yozuvniki.
+export const pageRoutes = appRoutes.filter((route) => !route.navOnly);
 // Statik yo'l (`/admin/users/new`) parametrli yo'ldan (`/admin/users/:userId`) oldin tekshiriladi.
-const staticRoutes = appRoutes.filter(({ path }) => !path.includes(':'));
-const paramRoutes = appRoutes.filter(({ path }) => path.includes(':'));
-const routesByPath = new Map(appRoutes.map((route) => [route.path, route]));
+const staticRoutes = pageRoutes.filter(({ path }) => !path.includes(':'));
+const paramRoutes = pageRoutes.filter(({ path }) => path.includes(':'));
+const routesByPath = new Map(pageRoutes.map((route) => [route.path, route]));
 
 function toPathname(path: string): string {
   const pathname = path.split(/[?#]/, 1)[0] || '/';

@@ -48,7 +48,11 @@ const confirm = (page: Page) => page.getByTestId('level-confirm');
 /** Pul maydonidagi qiymat guruhlarni bo'linmas bo'shliq bilan ajratadi. */
 const money = (value: string) => new RegExp(`^${value.replace(/\s/g, '\\s')}$`);
 
-async function saveLevel(page: Page) {
+/** Izoh majburiy (backend: izohsiz 400) — tahrir panelidagi (yoki oynadagi) yagona izoh maydoni. */
+const comment = (page: Page) => page.locator('#level-category-comment, #level-product-comment');
+
+async function saveLevel(page: Page, note = 'Narx siyosati qarori') {
+  await comment(page).fill(note);
   await page.getByTestId('level-save').click();
   await confirm(page).getByRole('button', { name: 'Saqlash' }).click();
   await expect(confirm(page)).toBeHidden();
@@ -198,6 +202,7 @@ test('TC3 tarifdan katta summa: maydon xatosi (saqlab bo‘lmaydi) va server xat
   await page.locator('#level-product-center').fill('38000');
   await page.locator('#level-product-address').fill('58000');
   await expect(page.getByTestId('level-check')).toHaveText('Ikkala summa Elchi tarifidan oshmaydi');
+  await comment(page).fill('Tarif kelishuvi');
   await page.getByTestId('level-save').click();
   await confirm(page).getByRole('button', { name: 'Saqlash' }).click();
   await expect(confirm(page).getByRole('alert')).toContainText('Ko‘rinadigan yetkazish (markazgacha) Elchi tarifidan (35000) oshmaydi');
@@ -218,6 +223,7 @@ test('TC4 «Merosga qaytarish» → kategoriya qiymati o‘chadi, global sukut i
   await expect(page.locator('#level-category-center')).toHaveValue('');
   await expect(page.locator('#level-category-address')).toHaveValue('');
   await expect(page.getByTestId('level-change')).toContainText('Markazgacha:Oldin:25 000 so‘mKeyin:30 000 so‘m (global sukutdan)');
+  await comment(page).fill('Kategoriya globalga qaytdi');
   await page.getByTestId('level-save').click();
   await expect(confirm(page)).toBeVisible();
   await expect(confirm(page).getByTestId('level-hidden-warn')).toHaveCount(0);
@@ -279,13 +285,16 @@ test('mezon 3: ustama chegarasi serverdan (kodda qotirilmagan) — global 12.5% 
   await expect(editor(page)).toContainText('bo‘sh — yuqoridan 12.5%');
 });
 
-test('kuchga kirish vaqti: ertaga 00:00 dan «Alohida» — belgi, audit «Rejalashtirilgan», vaqti kelgach amalda', async ({ page, context }) => {
+test('taklif: kuchga kirish vaqti — ertaga 00:00 dan «Alohida» — belgi, audit «Rejalashtirilgan», vaqti kelgach amalda', async ({ page, context }) => {
+  // Kategoriya va mahsulotda rejalashtirish backendda yo'q (faqat global) — taklif rejimi (`mockSettingsApi=taklif`).
+  await context.addCookies([{ name: 'mockSettingsApi', value: 'taklif', url: test.info().project.use.baseURL }]);
   await signIn(page);
   await openLevels(page);
   await page.getByTestId('level-edit-c:13').click();
   await page.getByRole('radio', { name: 'Alohida' }).click();
   await page.getByTestId('level-when-later').check();
   await expect(page.getByTestId('level-change')).toContainText('15.01.2027, 00:00 dan');
+  await comment(page).fill('Yangi yetkazish shartnomasi');
   await page.getByTestId('level-save').click();
   await expect(confirm(page)).toContainText(/Kuchga kiradi\s*15\.01\.2027,? 00:00/);
   await confirm(page).getByRole('button', { name: 'Saqlash' }).click();
@@ -304,8 +313,7 @@ test('kuchga kirish vaqti: ertaga 00:00 dan «Alohida» — belgi, audit «Rejal
   await expect(row(page, 'p:504')).toContainText('Alohida');
 });
 
-test('hozirgi backend: rejalashtirish yo‘q (darhol), mahsulot qiymati audit jurnalidan; ADMIN kategoriyani faqat ko‘radi', async ({ page, context }) => {
-  await context.addCookies([{ name: 'mockSettingsApi', value: 'real', url: test.info().project.use.baseURL }]);
+test('backend b0e9ab7: rejalashtirish yo‘q (darhol), mahsulot qiymati audit jurnalidan; ADMIN kategoriyani faqat ko‘radi', async ({ page, context }) => {
   await signIn(page, '900000007');
   await openLevels(page);
   await expect(page.getByTestId('level-audit-fallback')).toBeVisible();
@@ -330,6 +338,58 @@ test('hozirgi backend: rejalashtirish yo‘q (darhol), mahsulot qiymati audit ju
   await expect(audit).not.toContainText('Rejalashtirilgan');
   await page.reload();
   await expect(row(page, 'p:502')).toContainText('Bepul');
+});
+
+test('b0e9ab7: izoh majburiy — izohsiz «Saqlash» yopiq va sababi yozilgan; 1–2 belgi — maydon xatosi', async ({ page }) => {
+  await signIn(page);
+  await openLevels(page);
+  await page.getByTestId('level-edit-c:13').click();
+  await page.getByRole('radio', { name: 'Alohida' }).click();
+  await expect(page.locator('#level-category-comment')).toHaveAttribute('aria-required', 'true');
+  await expect(editor(page)).toContainText('Sozlama o‘zgarsa majburiy: 3–500 belgi, kim so‘radi va nega — audit jurnaliga yoziladi.');
+  await expect(page.getByTestId('level-save')).toBeDisabled();
+  await expect(page.getByTestId('level-save-reason')).toHaveText('Izoh yozing (kamida 3 belgi): kim so‘radi va nega. Keyin «Saqlash» yonadi.');
+  await comment(page).fill('ab');
+  await expect(page.locator('#level-category-comment')).toHaveAttribute('aria-invalid', 'true');
+  await expect(editor(page)).toContainText('Izoh kamida 3 belgi');
+  await expect(page.getByTestId('level-save')).toBeDisabled();
+  await comment(page).fill('  Yetkazish shartnomasi  ');
+  await expect(page.getByTestId('level-save')).toBeEnabled();
+  await page.getByTestId('level-save').click();
+  await expect(confirm(page)).toContainText('IzohYetkazish shartnomasi');
+  const sent = page.waitForRequest((request) => request.url().includes('/admin/pricing/policy/categories/13') && request.method() === 'PUT');
+  await confirm(page).getByRole('button', { name: 'Saqlash' }).click();
+  expect((await sent).postDataJSON()).toEqual({ deliveryMode: 'SEPARATE', comment: 'Yetkazish shartnomasi' });
+  await expect(confirm(page)).toBeHidden();
+  expect(db.policyAudit[0]).toMatchObject({ entityId: '13', meta: { scope: 'CATEGORY', comment: 'Yetkazish shartnomasi' } });
+});
+
+test('b0e9ab7: server izohsiz yoki «effectiveFrom» bilan so‘rovni rad etadi — xato oynada, qiymat o‘zgarmaydi', async ({ page }) => {
+  await signIn(page);
+  await openLevels(page);
+  // Brauzerdagi so'rov tanasi almashtiriladi: izoh olib tashlanadi va `effectiveFrom` qo'shiladi (backend 400 massivi).
+  await page.route('**/api/v1/admin/products/502/price-policy', async (route) => {
+    const rest = { ...(route.request().postDataJSON() as Record<string, unknown>) };
+    delete rest.comment;
+    // `fallback` — mock marshrutiga o'zgargan tana bilan (`continue` tarmoqqa ketardi).
+    await route.fallback({ postData: JSON.stringify({ ...rest, effectiveFrom: '2027-01-15T00:00:00+05:00' }) });
+  });
+  await page.getByTestId('level-edit-p:502').click();
+  await page.getByRole('radio', { name: 'Bepul' }).click();
+  await comment(page).fill('Aksiya');
+  await page.getByTestId('level-save').click();
+  const response = page.waitForResponse((item) => item.url().includes('/admin/products/502/price-policy') && item.request().method() === 'PUT');
+  await confirm(page).getByRole('button', { name: 'Saqlash' }).click();
+  // Backend `ValidationPipe`: avval noma'lum maydon, keyin izoh xabarlari (dekoratorlar pastdan); ekranda — birinchisi.
+  expect((await response).status()).toBe(400);
+  expect(await (await response).json()).toMatchObject({
+    errorCode: 'VALIDATION_ERROR',
+    message: ['property effectiveFrom should not exist', 'comment must be shorter than or equal to 500 characters', 'comment must be longer than or equal to 3 characters', 'comment must be a string'],
+    details: [{ field: 'effectiveFrom' }, { field: 'comment' }, { field: 'comment' }, { field: 'comment' }],
+  });
+  await expect(confirm(page).getByRole('alert')).toContainText('property effectiveFrom should not exist');
+  await expect(confirm(page)).toBeVisible();
+  expect(db.productPolicies['502']).toBeUndefined();
 });
 
 test('planshet (900) va telefon (390): gorizontal aylanma yo‘q, telefonda tahrir — oynada', async ({ page }) => {

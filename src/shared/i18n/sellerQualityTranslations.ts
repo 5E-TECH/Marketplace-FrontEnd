@@ -151,8 +151,9 @@ const uz = {
   'sq.dlg.todo.resume': 'Sahifa havolasi yana yangi ariza qabul qiladi; sifat qaytadan o‘lchanadi.',
   'sq.dlg.todo.block': 'Pul yechish yopiq; ushlab turilgan haq bekor qilinadi.',
   'sq.dlg.close': 'Yopish',
-  'sq.notif.heading': 'Sahifa {code}',
 
+  'sq.notif.headingStream': 'Sahifa {code}',
+  'sq.notif.stopNext': 'Kelgan lidlar operatorlarda qoladi.',
 };
 
 const ru: Record<keyof typeof uz, string> = {
@@ -304,8 +305,9 @@ const ru: Record<keyof typeof uz, string> = {
   'sq.dlg.todo.resume': 'Ссылка страницы снова принимает новые заявки; качество измеряется заново.',
   'sq.dlg.todo.block': 'Вывод денег закрыт; удержанное вознаграждение аннулируется.',
   'sq.dlg.close': 'Закрыть',
-  'sq.notif.heading': 'Страница {code}',
 
+  'sq.notif.headingStream': 'Страница {code}',
+  'sq.notif.stopNext': 'Поступившие лиды остаются у операторов.',
 };
 
 const en: Record<keyof typeof uz, string> = {
@@ -457,8 +459,9 @@ const en: Record<keyof typeof uz, string> = {
   'sq.dlg.todo.resume': 'The page link accepts new requests again; quality is measured afresh.',
   'sq.dlg.todo.block': 'Withdrawals are closed; the held fee is cancelled.',
   'sq.dlg.close': 'Close',
-  'sq.notif.heading': 'Page {code}',
 
+  'sq.notif.headingStream': 'Page {code}',
+  'sq.notif.stopNext': 'Leads already received stay with the operators.',
 };
 
 export const sellerQualityTranslations = { uz, ru, en } as const;

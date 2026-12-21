@@ -219,10 +219,9 @@ export async function getWarehouseStock(params: { shopId?: string } = {}, signal
       defect: readNumber(record, ['defect']),
       reservedToday: readNumber(record, ['reservedToday']),
       reservedTomorrow: readNumber(record, ['reservedTomorrow']),
-      absent: [
-        ...(typeof record.defect === 'number' ? [] : ['defect' as const]),
-        ...(typeof record.reservedToday === 'number' && typeof record.reservedTomorrow === 'number' ? [] : ['wave' as const]),
-      ],
+      // `defect` — backend b0e9ab7 dan beri doim keladi (BE-57: optovikka hali topshirilmagan brak). Bugungi/ertangi band —
+      // hali taklif: kelmasa `pick-list` dan to'ldiriladi.
+      absent: typeof record.reservedToday === 'number' && typeof record.reservedTomorrow === 'number' ? [] : ['wave' as const],
     };
   });
 }

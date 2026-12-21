@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { depleteMockOfferStock, pushMockSellerOrderNotification, pushMockWithdrawalNotification, resetMockNotifications } from '../../src/mocks/handlers/common';
+import { db } from '../../src/mocks/db';
+import { depleteMockOfferStock, pushMockFraudMeasureNotification, pushMockSellerOrderNotification, pushMockWithdrawalNotification, resetMockNotifications } from '../../src/mocks/handlers/common';
 import { MOCK_OTP_CODE } from '../../src/mocks/handlers/sellerAuth';
 import { setMockSellerFinanceNow } from '../../src/mocks/handlers/sellerFinance';
 import { openStaffLogin } from './support/auth';
@@ -404,5 +405,111 @@ test.describe('QA 12-16: pul xabari «Pul yechish so‘rovlari» tabini ochadi',
     await expect(history(page).locator('li[data-selected]')).toHaveCSS('background-color', 'rgb(232, 237, 253)');
     await expect(history(page).locator('li[data-selected]')).toContainText('650 000 so‘m');
     await expect(withdrawalRow(page, 'wd-4004')).toBeInViewport();
+  });
+});
+
+test.describe('b0e9ab7: backend xabar shakllari va yangi turlar havolasi', () => {
+  /** Backend yozgan xabar (notification-service matni va `data` si) — mock bazasiga, o'qilmagan. */
+  const push = (id: string, userId: string, type: string, title: string, body: string, data: Record<string, unknown>) => {
+    db.notifications.push({ id, userId, type, title, body, isRead: false, data, createdAt: new Date(NOW - 60_000).toISOString() });
+  };
+
+  test('firibgarlik chorasi: `data = {action, streamId, streamCode}`, faqat 3 chora — matn backenddan, bosilsa «Sifat va choralar»', async ({ page }) => {
+    pushMockFraudMeasureNotification({ userId: 'U-0001', action: 'WARN', streamId: '501', streamCode: 'k7m2qa', reason: '51 lid, yaroqli 55% — chegara 60%', createdAt: new Date(NOW - 120_000).toISOString() });
+    pushMockFraudMeasureNotification({ userId: 'U-0001', action: 'BLOCK_AFFILIATE', streamId: null, streamCode: null, reason: 'Soxta sharhlar', createdAt: new Date(NOW - 60_000).toISOString() });
+    await startClock(page);
+    const list = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/notifications');
+    await loginSeller(page);
+    const { data } = (await (await list).json()) as { data: { items: Array<{ type: string; data: Record<string, unknown> }> } };
+    const measures = data.items.filter((entry) => entry.type === 'fraud_measure');
+    expect(measures.map((entry) => entry.data)).toEqual([
+      { action: 'BLOCK_AFFILIATE', streamId: null, streamCode: null },
+      { action: 'WARN', streamId: '501', streamCode: 'k7m2qa' },
+    ]);
+    await bell(page).click();
+    const block = item(page, 'Hisobingiz bloklandi');
+    await expect(block).toContainText('Sotuvchi bloklandi');
+    await expect(block).toContainText('Hisobingiz bloklandi, hamma sahifalaringiz to‘xtatildi. Sabab: Soxta sharhlar. Savol bo‘lsa — qo‘llab-quvvatlashga yozing.');
+    const warn = item(page, 'Sahifa k7m2qa');
+    await expect(warn).toHaveAttribute('data-type', 'fraud_measure');
+    await expect(warn).toContainText('Ogohlantirish');
+    await expect(warn).toContainText('Sahifa k7m2qa bo‘yicha sizga ogohlantirish berildi. Sabab: 51 lid, yaroqli 55% — chegara 60%. Takrorlansa sahifa to‘xtatilishi mumkin.');
+    await expect(panel(page)).not.toContainText('undefined');
+    await warn.getByRole('link').click();
+    await expect(page).toHaveURL(/\/affiliate\/quality$/);
+  });
+
+  test('sotuvchi: offer narxi o‘zgardi → offer kartasi', async ({ page }) => {
+    push('901', 'U-0001', 'offer_price_changed', 'Offer narxi o‘zgardi', '«Simsiz quloqchinlar»: mijoz narxi 185 000 → 199 000 so‘m (yangi buyurtmalarga). Sahifangizdagi narx yangi narxdan past bo‘lsa, sahifa endi 199 000 so‘mdan ko‘rsatadi — narxingizni tekshiring.', { productId: '501', previousPrice: 185000, price: 199000 });
+    await startClock(page);
+    await loginSeller(page);
+    await bell(page).click();
+    const row = item(page, 'Offer narxi o‘zgardi');
+    await expect(row).toContainText('«Simsiz quloqchinlar»: mijoz narxi 185 000 → 199 000 so‘m (yangi buyurtmalarga).');
+    await row.getByRole('link').click();
+    await expect(page).toHaveURL(/\/affiliate\/offers\/501$/);
+  });
+
+  test('operator: qayta qo‘ng‘iroq vaqti yaqin → «Ish joyi» (umumiy-bildirishnomalar §4)', async ({ page }) => {
+    push('902', 'U-0003', 'lead_callback_reminder', 'Qayta qo‘ng‘iroq vaqti yaqin', 'Lid #1284: 14:44 da mijozga qayta qo‘ng‘iroq qilish kerak.', { leadId: '1284', callbackAt: new Date(NOW + 5 * 60_000).toISOString() });
+    await startClock(page);
+    await page.goto('/login');
+    await openStaffLogin(page);
+    await page.getByLabel('Telefon raqami').fill('900000003');
+    await page.getByLabel('Parol').fill('Secure123');
+    await page.getByRole('button', { name: 'Kirish', exact: true }).click();
+    await expect(page).toHaveURL(/\/operator/);
+    // Boshqa sahifadan — bosilsa «Ish joyi» ochiladi.
+    await page.goto('/operator/callbacks');
+    await bell(page).click();
+    const row = item(page, 'Qayta qo‘ng‘iroq vaqti yaqin');
+    await expect(row).toContainText('Lid #1284: 14:44 da mijozga qayta qo‘ng‘iroq qilish kerak.');
+    await row.getByRole('link').click();
+    await expect(page).toHaveURL(/\/operator$/);
+  });
+
+  test('admin: ushlangan haq muddati o‘tdi → «Ushlangan haqlar»; umumiy e’lon va qaytarib olish so‘rovi (sahifa yo‘q) — havolasiz', async ({ page }) => {
+    push('903', 'U-0007', 'fraud_fee_overdue', 'Ushlangan haq muddati o‘tdi', '1 ta lid bo‘yicha sotuvchi haqi 30 kundan ortiq ushlab turilibdi — qaror kerak (Firibgarlik markazi): #1242.', { mode: 'REMIND', maxDays: 30, leadIds: ['1242'] });
+    push('904', 'U-0007', 'broadcast', 'Tizim yangilanadi', 'Bugun 22:00 da 10 daqiqa ishlamaydi.', {});
+    push('908', 'U-0007', 'lot_return_requested', 'Partiyani qaytarib olish so‘rovi', 'Vita Farm MChJ: «Vitamin D3» (VIT-D3-60), partiya PS-000101 — 5 dona qaytarib olishni so‘radi (QS-000004). Ombor → Qaytarib olish so‘rovlari.', { requestId: '4', number: 'QS-000004', lotId: '12', wholesalerId: '3' });
+    await startClock(page);
+    await loginStaff(page);
+    await bell(page).click();
+    const info = item(page, 'Tizim yangilanadi');
+    await expect(info).toContainText('Bugun 22:00 da 10 daqiqa ishlamaydi.');
+    await expect(info.getByRole('link')).toHaveCount(0);
+    // Adminda qaytarib olish so'rovlari sahifasi yo'q — matn backenddan, havolasiz.
+    const request = item(page, 'Partiyani qaytarib olish so‘rovi');
+    await expect(request).toContainText('5 dona qaytarib olishni so‘radi (QS-000004).');
+    await expect(request.getByRole('link')).toHaveCount(0);
+    const row = item(page, 'Ushlangan haq muddati o‘tdi');
+    await expect(row).toContainText('#1242');
+    await row.getByRole('link').click();
+    await expect(page).toHaveURL(/\/admin\/fraud\/fees$/);
+  });
+
+  test('optovik: bazaviy narx → mahsulot kartasi; partiya muddati → «Qoldiq»; OT-akt → «Qaytgan tovar va brak»', async ({ page }) => {
+    // Backend matnlari: base-price-messages `basePriceReviewedText`, notification-templates `lot_expiry_warning`,
+    // wholesaler-return-messages `wholesalerReturnTexts.ready`; `data` — controllerlardagidek.
+    push('905', 'U-0002', 'base_price_approved', 'Bazaviy narx o‘zgardi', '«Simsiz quloqchinlar»: bazaviy narx 100 000 → 120 000 so‘m. Yangi narx yangi buyurtmalarga qo‘llanadi, avvalgi buyurtmalar eski narxda qoladi.', { requestId: '7', productId: '501', decision: 'APPROVED' });
+    push('906', 'U-0002', 'lot_expiry_warning', 'Partiya sotuvdan chiqishiga 14 kun qoldi', '«Vitamin D3» (VIT-D3-60), partiya PS-000101, 5 dona: 28.01.2027 dan keyin sotuvdan chiqadi (yaroqlilik muddati 29.03.2027). Sotilmasa, qaytarib olishni so‘rang — Qoldiq → Partiyalar.', { lotId: '12', stockLotId: '31', lotNumber: 'PS-000101', productId: '501', expiryDate: '2027-03-29', sellableUntil: '2027-01-28', quantity: 5, returnRequest: { label: 'Qaytarib olishni so‘rash', method: 'POST', path: '/wholesaler/stock/lots/12/return-request' }, daysLeft: 14 });
+    push('907', 'U-0002', 'wholesaler_return_ready', 'Topshirish akti tayyor', 'OT-000012: 8 dona (brak 3, qaytarib olish 5) topshirishga tayyor, olib ketish kuni 16.01.2027. Vakilingiz ishonchnoma bilan omborga kelsin — akt kabinetda (Qoldiq → Brak).', { actId: 'OT-000012', pickupDate: '2027-01-16' });
+    await startClock(page);
+    await page.goto('/login');
+    await page.getByLabel('Telefon raqami').fill('900000002');
+    await page.getByRole('button', { name: 'Kod olish' }).click();
+    await page.getByLabel('SMS kod', { exact: true }).fill(MOCK_OTP_CODE);
+    await page.getByRole('button', { name: 'Kirish', exact: true }).click();
+    await expect(page).toHaveURL(/\/wholesaler$/);
+    await bell(page).click();
+    await expect(item(page, 'Partiya sotuvdan chiqishiga 14 kun qoldi')).toContainText('28.01.2027 dan keyin sotuvdan chiqadi');
+    await item(page, 'Bazaviy narx o‘zgardi').getByRole('link').click();
+    await expect(page).toHaveURL(/\/wholesaler\/products\/501$/);
+    await bell(page).click();
+    await item(page, 'Partiya sotuvdan chiqishiga 14 kun qoldi').getByRole('link').click();
+    await expect(page).toHaveURL(/\/wholesaler\/stock$/);
+    await bell(page).click();
+    await item(page, 'Topshirish akti tayyor').getByRole('link').click();
+    await expect(page).toHaveURL(/\/wholesaler\/returns$/);
   });
 });

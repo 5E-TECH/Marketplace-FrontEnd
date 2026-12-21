@@ -23,8 +23,24 @@ export const withdrawalsPath = (withdrawalId: string | null): string =>
  *  - «Pul o‘tkazildi», «To‘lov o‘tmadi» (`{withdrawalId}`) va «rad etildi» (taklif) → Balans, «Pul yechish so‘rovlari»,
  *    shu so'rov ajratilgan (`?tab=withdrawals&withdrawal=`);
  *  - «Offer qoldig‘i tugadi» (`{productId}`) → sotuvchiga offer kartasi, adminga «Qoldiq»;
- *  - firibgarlik chorasi (taklif fe-46, `{actionId}`) → «Sifat va choralar» (`?measure=`).
- * Sahifasi yo'q tur (boshqa rollar va kartalar) — null: xabar faqat o'qilgan bo'ladi.
+ *  - offer narxi o‘zgardi (BE-68 `offer_price_changed`, `{productId, previousPrice, price}`) → sotuvchiga offer kartasi;
+ *  - firibgarlik chorasi (BE-66 `fraud_measure`, `{action, streamId, streamCode}` — chora ID si yo'q) → «Sifat va
+ *    choralar»;
+ *  - qayta qo‘ng‘iroq vaqti yaqin (BE-66 `lead_callback_reminder`, `{leadId, callbackAt}`) → operatorga «Ish joyi»
+ *    (§4: «Ish joyi: vaqtida lid navbatda birinchi»);
+ *  - ushlangan haq muddati o‘tdi (BE-65 `fraud_fee_overdue`, `{mode, maxDays, leadIds}`) → admin va superadminga
+ *    «Ushlangan haqlar»;
+ *  - partiya sotuvdan chiqdi (BE-58 `lot_blocked`, `{lots}`) → admin va superadminga «Qoldiq»;
+ *  - bazaviy narx so‘rovi tasdiqlandi / rad etildi (BE-68 `base_price_approved|rejected`, `{requestId, productId}`) →
+ *    optovikka shu mahsulot kartasi;
+ *  - optovik partiyasi: muddat yaqin, sotuvdan chiqdi, haftalik sotilmayotganlar, qaytarib olish so‘roviga javob
+ *    (BE-58, BE-98, BE-57 `lot_expiry_warning`, `lot_blocked_wholesaler`, `lot_stale_weekly`, `lot_return_scheduled`,
+ *    `lot_return_rejected`) → optovikka «Qoldiq» (§4: «Qoldiq → «Muddat»; partiya»);
+ *  - optovikka topshirish akti tayyor, topshirildi, bekor qilindi (BE-57 `wholesaler_return_ready|handed|cancelled`,
+ *    `{actId}`) → optovikka «Qaytgan tovar va brak» (OT-aktlar).
+ * Sahifasi yo'q tur (umumiy e’lon `broadcast`, nazoratchiga muammoli buyurtmalar `problem_orders_daily`, adminga
+ * qaytarib olish so‘rovi `lot_return_requested`, boshqa rollar) — null: xabar faqat o'qilgan bo'ladi, matni
+ * backenddan.
  */
 export function getNotificationPath(notification: AppNotification, role: UserRole | undefined): string | null {
   const { data } = notification;
@@ -40,17 +56,50 @@ export function getNotificationPath(notification: AppNotification, role: UserRol
       case 'withdrawal_failed':
       case 'withdrawal_rejected':
         return withdrawalsPath(id(data.withdrawalId));
-      case 'offer_out_of_stock': {
+      case 'offer_out_of_stock':
+      case 'offer_price_changed': {
         const productId = id(data.productId);
         return productId ? `/affiliate/offers/${encodeURIComponent(productId)}` : '/affiliate/offers';
       }
-      // Firibgarlik chorasi (BE-66: `data` — `{action, streamId, streamCode}`, chora ID si yo'q) → «Sifat va choralar».
+      // Firibgarlik chorasi → «Sifat va choralar» (backend chora ID sini bermaydi — `?measure=` qo'yilmaydi).
       case 'fraud_measure':
         return '/affiliate/quality';
       default:
         return null;
     }
   }
-  if (staff && notification.type === 'offer_out_of_stock') return '/admin/inventory';
+  if (staff) {
+    switch (notification.type) {
+      case 'offer_out_of_stock':
+      case 'lot_blocked':
+        return '/admin/inventory';
+      case 'fraud_fee_overdue':
+        return '/admin/fraud/fees';
+      default:
+        return null;
+    }
+  }
+  if (role === 'OPERATOR_LEAD') return notification.type === 'lead_callback_reminder' ? '/operator' : null;
+  if (role === 'WHOLESALER') {
+    switch (notification.type) {
+      case 'base_price_approved':
+      case 'base_price_rejected': {
+        const productId = id(data.productId);
+        return productId ? `/wholesaler/products/${encodeURIComponent(productId)}` : '/wholesaler/products';
+      }
+      case 'lot_expiry_warning':
+      case 'lot_blocked_wholesaler':
+      case 'lot_stale_weekly':
+      case 'lot_return_scheduled':
+      case 'lot_return_rejected':
+        return '/wholesaler/stock';
+      case 'wholesaler_return_ready':
+      case 'wholesaler_return_handed':
+      case 'wholesaler_return_cancelled':
+        return '/wholesaler/returns';
+      default:
+        return null;
+    }
+  }
   return null;
 }

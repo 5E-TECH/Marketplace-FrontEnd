@@ -129,35 +129,50 @@ export function withdrawalNotification(id: string, result: 'PAID' | 'FAILED', ev
   };
 }
 
+/**
+ * Backend `fraud.measure.applied` hodisasi (BE-66, `FraudMeasureEvent`): faqat sotuvchiga ko'rinadigan uch chora —
+ * ogohlantirish, sahifani to'xtatish (qaror yoki admin to'xtatishi), bloklash.
+ */
 export interface FraudMeasureEvent {
-  /** Sotuvchi (`fraud_action.affiliate_id`). */
+  /** Sotuvchi (`affiliateId`). */
   userId: string;
-  /** Xabar faqat shu choralarda (backend `SELLER_MEASURES`); haq ushlash va qo'yib yuborishda xabar yo'q. */
   action: 'WARN' | 'STOP_STREAM' | 'BLOCK_AFFILIATE';
   streamId: string | null;
   streamCode: string | null;
-  /** Admin qarori matni (o'zgarishsiz). */
+  /** Admin yozgan sabab. */
   reason: string;
   createdAt: string;
 }
 
-/**
- * Backend BE-66 (`notification-service/src/lead-messages.ts`, `fraudMeasureMessage`): `fraud.measure.applied` →
- * sotuvchiga kabinet xabari `fraud_measure`; sarlavha va matn — chora va sabab bilan, `data` — `{action, streamId,
- * streamCode}` (sahifa kodi faqat xavfsiz belgilar bo'lsa).
- */
-export function fraudMeasureNotification(id: string, event: FraudMeasureEvent): MockNotification {
-  const { userId, action, streamId, reason: raw, createdAt } = event;
-  const reason = raw.trim().slice(0, 1000);
+/** Sahifa kodi — faqat xavfsiz belgilar (backend `streamCodeOf`); boshqasi — kodsiz matn. */
+const safeCode = (code: string | null) => (code && /^[A-Za-z0-9_-]{1,32}$/.test(code.trim()) ? code.trim() : null);
+
+/** Backend matni (notification-service `lead-messages.ts` `fraudMeasureMessage`): sarlavha va kabinet matni. */
+function fraudMeasureText(action: FraudMeasureEvent['action'], rawReason: string, streamCode: string | null): { title: string; body: string } {
+  const reason = rawReason.trim().slice(0, 1000);
   const because = reason ? ` Sabab: ${reason}` : '';
   const dot = reason && !/[.!?]$/.test(reason) ? '.' : '';
-  const code = event.streamCode && /^[A-Za-z0-9_-]{1,32}$/.test(event.streamCode.trim()) ? event.streamCode.trim() : null;
-  const message = action === 'WARN'
-    ? { title: 'Ogohlantirish', body: `${code ? `Sahifa ${code} bo‘yicha sizga` : 'Sizga'} ogohlantirish berildi.${because}${dot} Takrorlansa sahifa to‘xtatilishi mumkin.` }
-    : action === 'STOP_STREAM'
-      ? { title: 'Sahifa to‘xtatildi', body: `${code ? `Sahifa ${code}` : 'Sahifangiz'} to‘xtatildi — yangi buyurtma qabul qilinmaydi.${because}${dot}` }
-      : { title: 'Hisobingiz bloklandi', body: `Hisobingiz bloklandi, hamma sahifalaringiz to‘xtatildi.${because}${dot} Savol bo‘lsa — qo‘llab-quvvatlashga yozing.` };
-  return { id, userId, type: 'fraud_measure', ...message, isRead: false, data: { action, streamId, streamCode: code }, createdAt };
+  const code = safeCode(streamCode);
+  switch (action) {
+    case 'WARN':
+      return { title: 'Ogohlantirish', body: `${code ? `Sahifa ${code} bo‘yicha sizga` : 'Sizga'} ogohlantirish berildi.${because}${dot} Takrorlansa sahifa to‘xtatilishi mumkin.` };
+    case 'STOP_STREAM':
+      return { title: 'Sahifa to‘xtatildi', body: `${code ? `Sahifa ${code}` : 'Sahifangiz'} to‘xtatildi — yangi buyurtma qabul qilinmaydi.${because}${dot}` };
+    case 'BLOCK_AFFILIATE':
+      return { title: 'Hisobingiz bloklandi', body: `Hisobingiz bloklandi, hamma sahifalaringiz to‘xtatildi.${because}${dot} Savol bo‘lsa — qo‘llab-quvvatlashga yozing.` };
+  }
+}
+
+/**
+ * Backend (BE-66, `lead-messages.controller.ts` `onFraudMeasure`): `fraud.measure.applied` → sotuvchiga kabinet xabari
+ * `fraud_measure`, `data = {action, streamId, streamCode}` (chora va hodisa ID si, qoida, lid — yo'q).
+ */
+export function fraudMeasureNotification(id: string, event: FraudMeasureEvent): MockNotification {
+  const { userId, action, streamId, streamCode, reason, createdAt } = event;
+  return {
+    id, userId, type: 'fraud_measure', ...fraudMeasureText(action, reason, streamCode), isRead: false,
+    data: { action, streamId, streamCode: safeCode(streamCode) }, createdAt,
+  };
 }
 
 /** Javobdagi ko'rinish (`NotificationDto`) — qabul qiluvchisiz. */
