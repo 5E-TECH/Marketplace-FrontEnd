@@ -108,6 +108,17 @@ import type { createProductBody } from '../../features/adminProducts/api/adminPr
 import type { ProductBody } from '../../features/adminProducts/model/productForm';
 import type { ElchiRefreshResult, ElchiResendResult, GeoSyncResult } from '../../features/adminIntegrations/model/integrationTypes';
 import type { LegalDocument } from '../../features/sellerAuth/api/sellerAuthApi';
+import type {
+  ProblemCounts,
+  ProblemCustomer,
+  ProblemOrder,
+  ProblemOrderHistory,
+  ProblemOrdersPage,
+  ProblemResolution,
+  ProblemSignal,
+  ProblemSignalRow,
+  ResolveProblemInput,
+} from '../../features/problemOrders/model/problemOrderTypes';
 import type { PublishLegalInput } from '../../features/legalDocuments/model/legalTypes';
 
 type Schemas = components['schemas'];
@@ -551,6 +562,43 @@ type _OperatorBonusStats = Check<ExpectNoDrift<Pick<OperatorBonusRow, BonusStats
 type _OperatorBonusStatsTypes = Check<ExpectAssignable<Pick<Schemas['OperatorStatsDto'], BonusStatsKeys>, Pick<OperatorBonusRow, BonusStatsKeys>>>;
 
 /**
+ * FE-74: nazoratchi «Muammoli buyurtmalar» (BE-96): ro'yxat, tab sonlari, «Hal qilindi» va tarix. So'rov tanasida
+ * `orderId` — yo'lda (`/supervisor/problem-orders/{orderId}/resolve`), tanada emas.
+ */
+// prettier-ignore
+type _ProblemSignal = Check<ExpectNoDrift<ProblemSignal, Schemas['ProblemOrderSignalDto']>>;
+// prettier-ignore
+type _ProblemSignalValues = Check<ExpectAssignable<Schemas['ProblemOrderSignalDto'], ProblemSignal>>;
+// prettier-ignore
+type _ProblemCustomer = Check<ExpectNoDrift<ProblemCustomer, Schemas['ProblemOrderCustomerDto']>>;
+// prettier-ignore
+type _ProblemCustomerValues = Check<ExpectAssignable<Schemas['ProblemOrderCustomerDto'], ProblemCustomer>>;
+// prettier-ignore
+type _ProblemOrder = Check<ExpectNoDrift<ProblemOrder, Schemas['ProblemOrderDto']>>;
+// prettier-ignore
+type _ProblemOrderValues = Check<ExpectAssignable<Schemas['ProblemOrderDto'], ProblemOrder>>;
+// prettier-ignore
+type _ProblemCounts = Check<ExpectNoDrift<ProblemCounts, Schemas['ProblemOrderCountsDto']>>;
+// prettier-ignore
+type _ProblemOrdersPage = Check<ExpectNoDrift<ProblemOrdersPage, Schemas['ProblemOrdersPageDto']>>;
+// prettier-ignore
+type _ProblemOrdersPageValues = Check<ExpectAssignable<Schemas['ProblemOrdersPageDto'], ProblemOrdersPage>>;
+// prettier-ignore
+type _ProblemResolution = Check<ExpectNoDrift<ProblemResolution, Schemas['ProblemOrderResolutionDto']>>;
+// prettier-ignore
+type _ProblemResolutionValues = Check<ExpectAssignable<Schemas['ProblemOrderResolutionDto'], ProblemResolution>>;
+// prettier-ignore
+type _ProblemSignalRow = Check<ExpectNoDrift<ProblemSignalRow, Schemas['ProblemOrderSignalRowDto']>>;
+// prettier-ignore
+type _ProblemOrderHistory = Check<ExpectNoDrift<ProblemOrderHistory, Schemas['ProblemOrderHistoryDto']>>;
+// prettier-ignore
+type _ProblemOrderHistoryValues = Check<ExpectAssignable<Schemas['ProblemOrderHistoryDto'], ProblemOrderHistory>>;
+// prettier-ignore
+type _ResolveProblemBody = Check<ExpectNoDrift<Omit<ResolveProblemInput, 'orderId'>, Schemas['ResolveProblemOrderDto']>>;
+// prettier-ignore
+type _ResolveProblemValues = Check<ExpectAssignable<Omit<ResolveProblemInput, 'orderId'>, Schemas['ResolveProblemOrderDto']>>;
+
+/**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
  * "ishlatilmagan" deb hisoblanmasligi uchun. Union emas, tuple: hammasi
  * `true` ga aylangani uchun union takrorlanuvchi bo'lib qolardi.
@@ -704,4 +752,20 @@ export type ContractGuarded = [
   _LegalDocumentValues,
   _PublishLegalBody,
   _PublishLegalValues,
+  _ProblemSignal,
+  _ProblemSignalValues,
+  _ProblemCustomer,
+  _ProblemCustomerValues,
+  _ProblemOrder,
+  _ProblemOrderValues,
+  _ProblemCounts,
+  _ProblemOrdersPage,
+  _ProblemOrdersPageValues,
+  _ProblemResolution,
+  _ProblemResolutionValues,
+  _ProblemSignalRow,
+  _ProblemOrderHistory,
+  _ProblemOrderHistoryValues,
+  _ResolveProblemBody,
+  _ResolveProblemValues,
 ];
