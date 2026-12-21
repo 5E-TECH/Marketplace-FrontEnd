@@ -16,7 +16,9 @@ describe('sotuvchi profili (FE-04 taklifi) — mock bilan', () => {
     signInAs('AFFILIATE');
     const profile = await getSellerProfile();
     expect(profile).toMatchObject({ firstName: 'Jasur', lastName: 'Toshmatov', selfEmployed: { status: 'VERIFIED', pinflLast4: '4018' }, card: { last4: '7731' } });
-    expect(profile.agreements.map((item) => [item.type, item.version, item.current])).toEqual([['affiliate-offer', '1.0', true], ['personal-data-consent', '1.0', true]]);
+    // Backend tartibi (`accepted_at DESC, id DESC`): ro'yxatda ikkalasi bir vaqtda — rozilik (keyingi id) birinchi.
+    expect(profile.agreements.map((item) => [item.type, item.version, item.current])).toEqual([['personal-data-consent', '1.0', true], ['affiliate-offer', '1.0', true]]);
+    expect(profile.pendingAgreements).toEqual([]);
   });
 
   it('ism o‘zgarsa tasdiqlangan maqom qayta tekshiruvga tushadi', async () => {

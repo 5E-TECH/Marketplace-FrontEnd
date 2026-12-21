@@ -6,6 +6,7 @@ import { mockDelivery, mockPricing, type MockAdminProduct } from '../fixtures/ad
 import type { MockInboundWholesaler, MockShipment } from '../fixtures/inbound';
 import type { MockAccount } from '../fixtures/users';
 import { profileExtras } from '../fixtures/wholesalerProfile';
+import { currentLegalRow, mockLegalVersion, mockNowOf } from '../legalStore';
 import { MOCK_PRODUCT_SALES, mockProductReturns, mockWholesalerMoney } from '../fixtures/wholesalerFinance';
 import { mockOrderSales, mockWholesalerOrders } from '../fixtures/wholesalerOrders';
 import { samplePdf } from '../samplePdf';
@@ -271,9 +272,8 @@ export const wholesalerCabinetHandlers = [
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     const problems = validateRequisites(body);
     if (problems.length) return invalid(problems);
-    if (text(body.contractVersion) !== WHOLESALER_CONTRACT_VERSION || text(body.consentVersion) !== '1.0') {
-      return fail(400, 'OFFER_NOT_ACCEPTED', 'Komissiya shartnomasi va rozilikning joriy versiyasini qabul qiling');
-    }
+    const documents = documentsError(body, mockNowOf(cookies));
+    if (documents) return documents;
     const existing = ownerOf(user);
     if (existing && existing.status !== 'REJECTED') return ok(cabinetProfile(existing));
     if (db.inbound.wholesalers.some((item) => item.tin === text(body.tin) && item.status !== 'REJECTED' && item !== existing)) {
@@ -288,11 +288,10 @@ export const wholesalerCabinetHandlers = [
     const { denied, wholesaler } = guard(request, cookies);
     if (denied) return denied;
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    if (text(body.contractVersion) !== WHOLESALER_CONTRACT_VERSION || text(body.consentVersion) !== '1.0') {
-      return fail(400, 'OFFER_NOT_ACCEPTED', 'Komissiya shartnomasi va rozilikning joriy versiyasini qabul qiling');
-    }
+    const documents = documentsError(body, mockNowOf(cookies));
+    if (documents) return documents;
     if (wholesaler.status === 'REJECTED' || wholesaler.status === 'SUSPENDED') return fail(403, 'FORBIDDEN', `Optovik holati ${wholesaler.status}`);
-    wholesaler.contractVersion = WHOLESALER_CONTRACT_VERSION;
+    wholesaler.contractVersion = text(body.contractVersion);
     wholesaler.contractAcceptedAt = new Date().toISOString();
     // Qog'oz shartnomasi yo'q (raqam/sana bo'sh) — elektron imzo shartnoma bo'ladi: `OPT-E-<id>`, sana — bugun (o'zi
     // ro'yxatdan o'tgandagi kabi); bo'lmasa `hasContract` yopiq qolib, imzodan keyin ham mahsulot qo'shib bo'lmasdi.
@@ -300,7 +299,7 @@ export const wholesalerCabinetHandlers = [
       wholesaler.contractNumber = `OPT-E-${wholesaler.id}`;
       wholesaler.contractDate = tashkentDate();
     }
-    wholesaler.history.push({ id: `H-${wholesaler.id}-${wholesaler.history.length + 1}-${Date.now()}`, at: wholesaler.contractAcceptedAt, actorName: wholesaler.name, action: 'wholesaler.contract.accept', meta: { contractVersion: WHOLESALER_CONTRACT_VERSION } });
+    wholesaler.history.push({ id: `H-${wholesaler.id}-${wholesaler.history.length + 1}-${Date.now()}`, at: wholesaler.contractAcceptedAt, actorName: wholesaler.name, action: 'wholesaler.contract.accept', meta: { contractVersion: wholesaler.contractVersion } });
     return ok(cabinetProfile(wholesaler));
   }),
 
@@ -566,8 +565,21 @@ export const wholesalerCabinetHandlers = [
 
 // ── Ro'yxat (OPT-1) ─────────────────────────────────────────────────────────
 
-/** Joriy komissiya shartnomasi versiyasi (mock `GET /legal/documents/wholesaler-contract`). */
-export const WHOLESALER_CONTRACT_VERSION = '1.0';
+/**
+ * Shartnoma va rozilik (backend `acceptWholesalerDocuments`): joriy versiya — e'lon qilinganlardan (legalStore, FE-49);
+ * matni yo'q — 409, joriy bo'lmagan versiya — 400. Xato bo'lmasa — null.
+ */
+function documentsError(body: Record<string, unknown>, now: number): Response | null {
+  const contract = currentLegalRow('wholesaler-contract', now);
+  const consent = currentLegalRow('personal-data-consent', now);
+  if (!contract?.sections.length || !consent?.sections.length) {
+    return fail(409, 'OFFER_NOT_ACCEPTED', 'Komissiya shartnomasi yoki rozilik matni hali e’lon qilinmagan');
+  }
+  if (text(body.contractVersion) !== contract.version || text(body.consentVersion) !== consent.version) {
+    return fail(400, 'OFFER_NOT_ACCEPTED', 'Komissiya shartnomasi va rozilikning joriy versiyasini qabul qiling');
+  }
+  return null;
+}
 
 /** `CompleteWholesalerProfileDto` rekvizitlari (class-validator xabarlari bilan). */
 export function validateRequisites(body: Record<string, unknown>): Problem[] {
@@ -590,7 +602,7 @@ export function saveSelfWholesaler(user: MockAccount, body: Record<string, unkno
   const requisites = {
     name: text(body.name), legalType: body.legalType as MockInboundWholesaler['legalType'], tin: text(body.tin), bankName: text(body.bankName),
     bankAccount: text(body.bankAccount), bankMfo: text(body.bankMfo), address: text(body.address) || null, description: text(body.description) || null,
-    directorName: text(body.directorName) || null, status: 'PENDING' as const, contractVersion: WHOLESALER_CONTRACT_VERSION, contractAcceptedAt: now,
+    directorName: text(body.directorName) || null, status: 'PENDING' as const, contractVersion: text(body.contractVersion) || mockLegalVersion('wholesaler-contract'), contractAcceptedAt: now,
     contractDate: tashkentDate(), moderationNote: null, statusChangedAt: now,
   };
   if (existing) {
