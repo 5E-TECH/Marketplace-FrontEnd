@@ -79,11 +79,11 @@ describe('fraudRules', () => {
     expect(checkDraft(values, draftOf(values)).changes).toHaveLength(0);
   });
 
-  it('katalog — backend BE-65 dagi 21 kalit, tartibi, sukuti va chegaralari bir xil', () => {
+  it('katalog — backend BE-65 dagi 22 kalit (BE-83 sotilish % bilan), tartibi, sukuti va chegaralari bir xil', () => {
     // apps/lead-service/src/fraud-settings.ts `FRAUD_SETTINGS`: [kalit, min, max, sukut]
     const backend: [string, number, number, number][] = [
       ['quality_min_valid_percent', 0, 100, 60], ['quality_min_confirm_percent', 0, 100, 25], ['quality_min_leads', 1, 10_000, 50],
-      ['quality_window_days', 1, 90, 7], ['check_interval_hours', 1, 24, 1], ['self_order_lookback_hours', 1, 168, 24],
+      ['quality_window_days', 1, 90, 7], ['quality_min_sale_percent', 0, 100, 0], ['check_interval_hours', 1, 24, 1], ['self_order_lookback_hours', 1, 168, 24],
       ['same_address_min_leads', 2, 100, 3], ['same_address_window_days', 1, 90, 7], ['same_device_min_leads', 2, 100, 3],
       ['same_device_window_hours', 1, 720, 24], ['fee_hold_max_days', 1, 365, 30], ['fee_hold_auto_release', 0, 1, 0],
       ['spam_ip_max_leads', 1, 1000, 5], ['spam_ip_window_minutes', 1, 1440, 10], ['spam_device_max_leads', 1, 1000, 5],
@@ -157,7 +157,7 @@ describe('fraudRules', () => {
     ]);
     expect(entries[0]).toMatchObject({ immediate: true, scheduled: false, initial: false });
     expect(entries[1].initial).toBe(true);
-    expect(entries[1].changes).toHaveLength(21);
+    expect(entries[1].changes).toHaveLength(22);
     expect(lastChange(data)?.createdAt).toBe(changedAt);
     expect(inEffect(data)?.effectiveFrom).toBe(changedAt);
     expect(inEffect({ source: 'code', states: [] })).toBeNull();
@@ -171,7 +171,7 @@ describe('fraudRules', () => {
     const entries = historyEntries(data, Date.parse('2027-01-14T09:37:00.000Z'));
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({ initial: true, system: true, changedByName: null, comment: null });
-    expect(entries[0].changes).toHaveLength(21);
+    expect(entries[0].changes).toHaveLength(22);
     expect(lastChange(data)?.comment).toBeNull();
   });
 
