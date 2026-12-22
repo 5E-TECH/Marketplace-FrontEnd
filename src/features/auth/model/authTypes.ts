@@ -131,18 +131,3 @@ export interface AuthDeviceSession {
   lastUsedAt: string | null;
   current: boolean;
 }
-
-/** `POST /admin/users/:id/impersonate` natijasi (15 daqiqalik, refresh qilinmaydigan token). */
-export interface ImpersonationGrant {
-  token: string;
-  expiresAt: string;
-  user: { id: string; name: string; role: UserRole };
-}
-
-/** Faol "nomidan kirish": tugaganda admin sessiyasi va sahifasi tiklanadi. */
-export interface ImpersonationSession extends ImpersonationGrant {
-  returnTo: string;
-  admin: { accessToken: string | null; cookieSession: boolean };
-}
-
-export type ImpersonationEndReason = 'exited' | 'expired';

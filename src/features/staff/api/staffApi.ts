@@ -4,7 +4,7 @@ import { httpClient } from '../../../shared/api/httpClient';
 import { withOptionalBody, withOptionalParams } from '../../../shared/api/optionalParams';
 import { REQUEST_TIMEOUT } from '../../../shared/api/requestOptions';
 import { asRecord, readItems, readNumber, readPagination, readText, type UnknownRecord } from '../../../shared/api/responseFields';
-import { isUserRole, type ImpersonationGrant } from '../../auth/model/authTypes';
+import { isUserRole } from '../../auth/model/authTypes';
 import { parseRemoteActivity, parseRemoteWork, type RemoteRevokeMode } from '../../operator/lib/remoteWork';
 import { userCode } from '../model/staffRules';
 import type {
@@ -336,27 +336,4 @@ export async function getAuditEntries(params: { actorId?: string; entityType?: s
       action: readText(row, 'action'), entityType: readText(row, 'entityType'), entityId: readText(row, 'entityId'), meta: asRecord(row.meta),
     };
   }).filter((entry) => entry.id && entry.action);
-}
-
-/**
- * Superadmin sotuvchi yoki optovik nomidan kiradi (`POST /admin/users/{id}/impersonate`, faqat AFFILIATE va WHOLESALER):
- * 15 daqiqalik, refresh qilinmaydigan token.
- */
-export async function impersonateUser(id: string): Promise<ImpersonationGrant> {
-  const { data } = await httpClient.post<unknown>(`/admin/users/${encodeURIComponent(id)}/impersonate`);
-  const row = asRecord(unwrapApiData(data));
-  const user = asRecord(row.user);
-  const token = row.impersonationToken;
-  const role = typeof user.role === 'string' ? user.role.toUpperCase() : '';
-  const expiresAt = typeof row.expiresAt === 'string' && !Number.isNaN(Date.parse(row.expiresAt))
-    ? row.expiresAt
-    : typeof row.expiresIn === 'number' && row.expiresIn > 0 ? new Date(Date.now() + row.expiresIn * 1000).toISOString() : null;
-  if (
-    typeof token !== 'string' || !token || token.length > 16_384 || /\s/.test(token) ||
-    // Nomidan kirilgan foydalanuvchi panelga kiradi — rol panel rollaridan bo'lishi shart.
-    !expiresAt || (typeof user.id !== 'string' && typeof user.id !== 'number') || !isUserRole(role)
-  ) {
-    throw new Error('Serverdan kutilmagan javob olindi');
-  }
-  return { token, expiresAt, user: { id: String(user.id), name: readText(user, 'name') || '—', role } };
 }
