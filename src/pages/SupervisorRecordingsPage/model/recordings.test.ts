@@ -23,6 +23,7 @@ const call = (patch: Partial<CallRecord> = {}): CallRecord => ({
   suggestedOutcome: null,
   recording: 'READY',
   attemptId: '7003',
+  retention: { keepUntil: null, dispute: null, copy: null },
   outcome: 'CONFIRMED',
   ...patch,
 });
