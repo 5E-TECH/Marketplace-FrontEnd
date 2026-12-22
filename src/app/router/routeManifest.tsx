@@ -157,6 +157,7 @@ const withdrawals = () => import('../../pages/FinanceWithdrawalsPage/FinanceWith
 const selfEmployed = () => import('../../pages/AdminSelfEmployedPage/AdminSelfEmployedPage');
 // Optovik «Buyurtmalar» va «Sotuv hisoboti» (FE-41).
 const wholesalerOrders = () => import('../../pages/WholesalerOrdersPage/WholesalerOrdersPage');
+const wholesalerStock = () => import('../../pages/WholesalerStockPage/WholesalerStockPage');
 // Operator ish joyi (FE-08) — nazoratchi ham shu sahifada lid oladi (FE-32; backend operator yo'llarini SUPERVISOR ga ochgan).
 // Nazoratchiga: ish joyi va undan ochiladigan «Rejalashtirilgan qo'ng'iroqlar» (nazoratchi-ish-joyi). «Mening buyurtmalarim»
 // — backend `GET /operator/orders` faqat OPERATOR_LEAD; qo'ng'iroqlar va statistika o'rnida nazoratchida «Qo'ng'iroq
@@ -261,10 +262,14 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/wholesaler/shipments', load: () => import('../../pages/WholesalerShipmentsPage/WholesalerShipmentsPage'), roles: ['WHOLESALER'], label: 'staff.menuItem.supplies', navIcon: <PackagePlus /> },
   { path: '/wholesaler/shipments/new', load: () => import('../../pages/WholesalerShipmentFormPage/WholesalerShipmentFormPage'), roles: ['WHOLESALER'], label: 'wc.shipNew.title', section: '/wholesaler/shipments' },
   { path: '/wholesaler/shipments/:shipmentId', load: () => import('../../pages/WholesalerShipmentPage/WholesalerShipmentPage'), roles: ['WHOLESALER'], label: 'staff.menuItem.supplies', section: '/wholesaler/shipments' },
-  { path: '/wholesaler/stock', load: () => import('../../pages/WholesalerStockPage/WholesalerStockPage'), roles: ['WHOLESALER'], label: 'nav.stock', navIcon: <Warehouse /> },
-  // «Buyurtmalar» va «Sotuv hisoboti» (FE-41) — bitta sahifa, bo'lim tablari alohida manzil; telefonda buyurtma — sahifa (R8).
+  { path: '/wholesaler/stock', load: wholesalerStock, roles: ['WHOLESALER'], label: 'nav.stock', navIcon: <Warehouse /> },
+  // «Sekin sotilayotgan» (FE-76, optovik-sekin) — «Qoldiq» ichida tab; manzil backend haftalik xabaridagi `listPath`.
+  { path: '/wholesaler/stock/stale-lots', load: wholesalerStock, roles: ['WHOLESALER'], label: 'nav.stock', section: '/wholesaler/stock' },
+  // «Buyurtmalar», «Sotuv hisoboti» (FE-41) va «Tahlil» (FE-76) — bitta sahifa, bo'lim tablari alohida manzil; telefonda
+  // buyurtma — sahifa (R8).
   { path: '/wholesaler/orders', load: wholesalerOrders, roles: ['WHOLESALER'], label: 'nav.orders', navIcon: <ShoppingBag /> },
   { path: '/wholesaler/orders/report', load: wholesalerOrders, roles: ['WHOLESALER'], label: 'nav.orders', section: '/wholesaler/orders' },
+  { path: '/wholesaler/orders/analytics', load: wholesalerOrders, roles: ['WHOLESALER'], label: 'nav.orders', section: '/wholesaler/orders' },
   { path: '/wholesaler/orders/:orderId', load: () => import('../../pages/WholesalerOrderPage/WholesalerOrderPage'), roles: ['WHOLESALER'], label: 'nav.orders', section: '/wholesaler/orders' },
   { path: '/wholesaler/returns', load: () => import('../../pages/WholesalerReturnsPage/WholesalerReturnsPage'), roles: ['WHOLESALER'], label: 'staff.menuItem.returns', navIcon: <Undo2 /> },
   { path: '/wholesaler/payments', load: () => import('../../pages/WholesalerPaymentsPage/WholesalerPaymentsPage'), roles: ['WHOLESALER'], label: 'staff.menuItem.payments', navIcon: <ReceiptText /> },

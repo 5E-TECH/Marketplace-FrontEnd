@@ -1,0 +1,82 @@
+/*
+ * «Tahlil» (optovik-sotuv-tahlili №252, taxtasi chizilmagan): «Sotuv hisoboti» sarlavhasi va filtrlari, «Buyurtmalar»
+ * KPI kartochkalari, admin «Hisobot: offerlar» rad sabablari chiziqlari va kabinet jadvali — o'sha uslublar.
+ * Planshet — 999 px, telefon — 575 px (`content` konteyneri).
+ */
+
+/* ── Sarlavha va filtrlar ─────────────────────────────────────────────── */
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; min-width: 0; }
+.title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.title > h2 { margin: 0; font-size: 16px; font-weight: 700; line-height: 24px; }
+.sub { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-left: auto; min-width: 0; }
+.fresh { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.fresh > svg { display: block; flex: none; width: 14px; height: 14px; }
+
+/* ── KPI ──────────────────────────────────────────────────────────────── */
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; min-width: 0; }
+.kpi { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 16px 18px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.kpiLabel { color: var(--color-text-secondary); font-size: 13px; font-weight: 600; line-height: 18px; }
+.kpiValue { font-size: 28px; font-weight: 700; line-height: 36px; letter-spacing: -0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kpiValue > span { color: var(--color-text-secondary); font-size: 14px; font-weight: 600; line-height: 20px; letter-spacing: 0; }
+.kpiSub { color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.kpiSub[data-tone='warning'] { color: var(--color-warning); font-weight: 600; }
+.bone { display: block; height: 14px; border-radius: 8px; background: var(--color-sunken); animation: analytics-pulse 1.2s ease-in-out infinite; }
+.bone[data-tall] { height: 28px; }
+@keyframes analytics-pulse { 50% { opacity: 0.55; } }
+
+/* ── Bloklar ──────────────────────────────────────────────────────────── */
+.grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; min-width: 0; }
+.rate { display: inline-flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.rate > span:last-child { min-width: 40px; text-align: right; }
+.rateTrack { display: block; flex: none; width: 56px; height: 8px; overflow: hidden; border-radius: 999px; background: var(--color-sunken); }
+.rateTrack > span { display: block; height: 100%; border-radius: 999px; background: var(--color-success); }
+.regionName { font-weight: 600; }
+.table tfoot td, .table tfoot th { height: 52px; border-bottom: 0; background: var(--color-sunken); font-weight: 700; }
+.table tfoot th { padding: 0 14px; border-radius: 12px 0 0 12px; text-align: left; }
+.table tfoot td:last-child { border-radius: 0 12px 12px 0; }
+
+/* Rad sabablari (admin-hisobot-offerlar «Rad sabablari» chiziqlari) */
+.subhead { margin: 0; color: var(--color-text-secondary); font-size: 12px; font-weight: 600; line-height: 18px; letter-spacing: 0.04em; text-transform: uppercase; }
+.reasons { margin: 0; padding: 0; list-style: none; }
+.reasons > li { display: grid; grid-template-columns: minmax(0, 170px) minmax(0, 1fr) 36px 44px; align-items: center; gap: 12px; padding: 6px 0; }
+.reasonName { font-size: 14px; font-weight: 600; line-height: 20px; }
+.reasonCount { font-size: 14px; font-weight: 700; line-height: 20px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.reasonShare { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; text-align: right; font-variant-numeric: tabular-nums; }
+.track { display: block; min-width: 40px; height: 10px; overflow: hidden; border-radius: 999px; background: var(--color-sunken); }
+.track > span { display: block; height: 100%; border-radius: 999px; background: var(--color-danger); }
+.track > span[data-tone='parcel'] { background: var(--color-warning); }
+.reasonGroup { display: flex; flex-direction: column; gap: 4px; }
+
+/* ── Holatlar ─────────────────────────────────────────────────────────── */
+.state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 24px; box-sizing: border-box; text-align: center; }
+.stateIcon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); }
+.stateIcon > svg { width: 24px; height: 24px; }
+.state h3 { margin: 4px 0 0; font-size: 16px; font-weight: 700; line-height: 24px; }
+.state > p { max-width: 520px; margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.loading { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.spinner { display: block; flex: none; width: 14px; height: 14px; box-sizing: border-box; border: 2px solid var(--color-border-strong); border-top-color: var(--color-nav); border-radius: 999px; animation: analytics-spin 0.9s linear infinite; }
+@keyframes analytics-spin { to { transform: rotate(360deg); } }
+.foot { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner, .bone { animation: none; }
+}
+
+/* ── Planshet ─────────────────────────────────────────────────────────── */
+@container content (max-width: 999px) {
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi { padding: 14px 16px; }
+  .kpiValue { font-size: 24px; line-height: 32px; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── Telefon ──────────────────────────────────────────────────────────── */
+@container content (max-width: 575px) {
+  .filters { margin-left: 0; }
+  .kpis { gap: 12px; }
+  .kpi { padding: 14px; }
+  .reasons > li { grid-template-columns: minmax(0, 1fr) 28px 40px; gap: 4px 8px; }
+  .reasons > li > .track { grid-column: 1 / -1; grid-row: 2; }
+  .state { padding: 28px 16px; }
+}
