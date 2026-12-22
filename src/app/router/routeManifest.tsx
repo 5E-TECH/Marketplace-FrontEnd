@@ -5,6 +5,7 @@ import {
   Banknote,
   Building2,
   CalendarClock,
+  CalendarRange,
   ChartColumn,
   ClockAlert,
   FolderTree,
@@ -204,6 +205,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/operator/callbacks', load: () => import('../../pages/OperatorCallbacksPage/OperatorCallbacksPage'), roles: WORKSPACE_ROLES, navRoles: ['OPERATOR_LEAD'], label: 'nav.scheduledCalls', navIcon: <CalendarClock /> },
   { path: '/operator/calls', load: () => import('../../pages/OperatorCallsPage/OperatorCallsPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myCalls', navIcon: <AudioLines /> },
   { path: '/operator/orders', load: () => import('../../pages/OperatorOrdersPage/OperatorOrdersPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myOrders', navIcon: <ShoppingBag /> },
+  // FE-63 (karkas-E: «Smenam» — «Statistikam» dan oldin): smena jadvali, kechikish va tanaffus hisobi.
+  { path: '/operator/shift', load: () => import('../../pages/OperatorShiftPage/OperatorShiftPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myShift', navIcon: <CalendarRange /> },
   { path: '/operator/stats', load: () => import('../../pages/OperatorStatsPage/OperatorStatsPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myStatistics', navIcon: <ChartColumn /> },
   // FE-57: YaTT operator kabineti (holat, shartnoma, haq balansi, pul yechish) — menyuda faqat YaTT operatorga.
   { path: '/operator/cabinet', load: () => import('../../pages/OperatorCabinetPage/OperatorCabinetPage'), roles: ['OPERATOR_LEAD'], label: 'omk.nav.cabinet', navIcon: <Wallet />, useNavVisible: useIndependentOperatorNav },

@@ -35,6 +35,7 @@ import { createOrderFromLead, MOCK_OPERATORS, mockOperatorLoad, mockOperatorOver
 import { checkMockCallResult, getMockCall, hangupMockCall, mockAttemptCall, mockCallEnabled, mockLiveCall, mockOperatorPhone, mockTelephony, resetMockTelephony, startMockCall } from '../telephony';
 import { closeMockRemotePending, mockRemoteSeen, mockRemoteWork, remoteDeviceOf, remoteWorkAbsent, remoteWorkDto, resetMockRemoteWork, touchMockRemote } from '../remoteWork';
 import { deliveryView, elchiTariffFor } from '../pricingCalculator';
+import { recordMockStateEvent } from '../shiftStore';
 import { API, fail, ok, seeded } from '../utils';
 import { currentMockUser } from './auth';
 
@@ -557,7 +558,11 @@ export const mockOperatorState = (id: string) => (id === 'U-0003' ? db.operator.
  * Tanaffus va oflaynda bronlar navbatga qaytadi — operatorning o'zi o'zgartirgandagidek.
  */
 export function setMockOwnOperatorState(state: 'ONLINE' | 'BREAK' | 'OFFLINE', reason = 'Nazoratchi holatni o‘zgartirdi — navbatga qaytdi'): void {
-  if (state !== db.operator.state) current().stateSince = new Date().toISOString();
+  if (state !== db.operator.state) {
+    current().stateSince = new Date().toISOString();
+    // FE-63: davomat holat hodisalaridan hisoblanadi (smena jadvali taklifi).
+    recordMockStateEvent(OWN_OPERATOR, state);
+  }
   db.operator.state = state;
   if (state !== 'ONLINE') for (const lead of mine().filter((item) => item.status === 'BOOKED')) release(lead, reason);
 }
@@ -1018,7 +1023,11 @@ export const operatorHandlers = [
       return fail(400, 'VALIDATION_ERROR', 'state: ONLINE, BREAK yoki OFFLINE');
     }
     const desk = deskOf(user);
-    if (body.state !== desk.state) desk.stateSince = new Date().toISOString();
+    if (body.state !== desk.state) {
+      desk.stateSince = new Date().toISOString();
+      // FE-63: operator holati — davomat hodisasi (kirish, tanaffus, ketish).
+      if (user?.role === 'OPERATOR_LEAD') recordMockStateEvent(user.id, body.state);
+    }
     desk.state = body.state;
     if ('touched' in desk) desk.touched = true;
     // Tanaffus va oflayn — bronlar navbatga qaytadi; rejalashtirilganlar operatorda qoladi (operator-karkas 3).

@@ -60,7 +60,7 @@ async function changeRole(admin: Page, name: string, role: string) {
 test('TC1: operatorga nazoratchi roli berildi → qayta kirgach «Rolingiz o‘zgardi», menyu — nazoratchiniki', async ({ page, browser }) => {
   await signIn(page, '911001054');
   await expect(page).toHaveURL(/\/operator$/);
-  await expect(mainNav(page).getByRole('link')).toHaveText(['Ish joyi', 'Rejalashtirilgan qo‘ng‘iroqlar', 'Mening qo‘ng‘iroqlarim', 'Mening buyurtmalarim', 'Statistikam']);
+  await expect(mainNav(page).getByRole('link')).toHaveText(['Ish joyi', 'Rejalashtirilgan qo‘ng‘iroqlar', 'Mening qo‘ng‘iroqlarim', 'Mening buyurtmalarim', 'Smenam', 'Statistikam']);
 
   const admin = await staffBrowser(browser, '900000007');
   await changeRole(admin, 'Lola A.', 'Nazoratchi');

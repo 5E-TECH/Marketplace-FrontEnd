@@ -11,6 +11,7 @@ import {
   type SupervisorQueueSeed,
 } from '../fixtures/supervisorQueue';
 import { addMockOperatorLoad, MOCK_OPERATORS, setMockOperatorOverride } from '../orderStore';
+import { recordMockStateEvent } from '../shiftStore';
 import { mockAttemptCall, mockCallOwner } from '../telephony';
 import { mockOperatorCallOwner } from './operatorCalls';
 import { API, fail, ok, tashkentDate } from '../utils';
@@ -180,8 +181,12 @@ export function addMockSupervisorQueueLead(seed: SupervisorQueueSeed = SUPERVISO
 /** TC2: operator holati o'zgardi (masalan, natijani saqlab tanaffusga chiqdi). */
 export function setMockSupervisorOperatorState(operatorId: string, state: 'ONLINE' | 'BREAK' | 'OFFLINE'): void {
   // Dilnoza R. (U-0003) holati — operator ish joyining o'zidagi holat.
-  if (operatorId === 'U-0003') setMockOwnOperatorState(state);
-  else setMockOperatorOverride(operatorId, state);
+  if (operatorId === 'U-0003') {
+    setMockOwnOperatorState(state);
+    return;
+  }
+  if (state !== mockOperatorState(operatorId)) recordMockStateEvent(operatorId, state);
+  setMockOperatorOverride(operatorId, state);
 }
 
 /** FE-21 (o'zgarish qatori): operator navbatdan lidni oldi — lid uning bronida, qizil ro'yxatdan chiqadi. */

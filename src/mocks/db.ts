@@ -18,6 +18,7 @@ import { resetMockComplaints } from './handlers/complaints';
 import { resetMockAdminSellers } from './handlers/adminSellers';
 import { resetMockDeliveryTests } from './handlers/deliveryTests';
 import { resetMockElchiForecast } from './handlers/elchiForecast';
+import { resetMockShifts } from './shiftStore';
 import { resetMockBroadcasts } from './handlers/broadcasts';
 import { resetMockIntegrations } from './handlers/affiliateIntegrations';
 import { resetMockWithdrawals } from './handlers/financeWithdrawals';
@@ -217,6 +218,7 @@ export function resetMockDb(): void {
   resetMockAdminSellers();
   resetMockDeliveryTests();
   resetMockElchiForecast();
+  resetMockShifts();
   resetMockBroadcasts();
   resetMockModerationLists();
   resetMockIntegrations();

@@ -2,8 +2,11 @@ import { displayName } from '../../../features/staff/lib/staffFormat';
 import type { OperatorLive, SoftphoneStatus, Workspace } from '../../../features/staff/model/operatorTypes';
 import { MEMBER_STATES, memberState, type MemberState, type TeamMember } from '../../../features/staff/model/teamTypes';
 
-/** «Operatorlar» bo'limi yorliqlari (nazoratchi-operatorlar): «Hozir», «Hisobot», «Quvvat rejasi» — FE-11; «Jamoa» — FE-15. */
-export const SUPERVISOR_TABS = ['now', 'report', 'team', 'capacity'] as const;
+/**
+ * «Operatorlar» bo'limi yorliqlari (nazoratchi-operatorlar): «Hozir», «Hisobot», «Quvvat rejasi» — FE-11; «Jamoa» —
+ * FE-15; «Smena» — FE-63 (karkas-E: nazoratchi-smena «Operatorlar» ichida tab).
+ */
+export const SUPERVISOR_TABS = ['now', 'report', 'team', 'shift', 'capacity'] as const;
 export type SupervisorTab = (typeof SUPERVISOR_TABS)[number];
 export const parseSupervisorTab = (value: string | null): SupervisorTab => ((SUPERVISOR_TABS as readonly string[]).includes(value ?? '') ? value as SupervisorTab : 'now');
 
@@ -84,4 +87,14 @@ export function teamCounts(rows: readonly MemberRow[]): TeamCounts {
     browser: working.filter((row) => row.member.softphone?.workspace === 'BROWSER').length,
     sip: working.filter((row) => row.member.softphone?.workspace === 'SIP').length,
   };
+}
+
+/** Jadvalga kira oladigan operatorlar: nofaol va bloklanganlar smena olmaydi (backend ham 409 qaytaradi). */
+export function scheduleMembers(members: readonly TeamMember[]): TeamMember[] {
+  return members
+    .filter((member) => {
+      const state = memberState(member);
+      return state !== 'BLOCKED' && state !== 'INACTIVE';
+    })
+    .sort((a, b) => displayName(a.user).localeCompare(displayName(b.user), 'uz'));
 }
