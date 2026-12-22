@@ -40,7 +40,9 @@ export const withdrawalsPath = (withdrawalId: string | null): string =>
  *  - optovikka topshirish akti tayyor, topshirildi, bekor qilindi (BE-57 `wholesaler_return_ready|handed|cancelled`,
  *    `{actId}`) → optovikka «Qaytgan tovar va brak» (OT-aktlar);
  *  - nazoratchiga kunlik muammoli buyurtmalar (BE-96 `problem_orders_daily`, `{date, total, counts, path}`) →
- *    «Buyurtmalar» → «Muammoli» tabi (FE-74; backend `path` `/supervisor/problem-orders` — frontendda yo'l boshqa).
+ *    «Buyurtmalar» → «Muammoli» tabi (FE-74; backend `path` `/supervisor/problem-orders` — frontendda yo'l boshqa);
+ *  - Elchi prognozi yuborilmadi (BE-101 `elchi_forecast_failed`, `{date, channel, path}`) → admin va superadminga
+ *    Integratsiyalar → «Elchi prognozi» (FE-79; backend `path` `/admin/elchi-forecast` — frontendda yo'l boshqa).
  * Sahifasi yo'q tur (umumiy e’lon `broadcast`, adminga qaytarib olish so‘rovi `lot_return_requested`, boshqa rollar)
  * — null: xabar faqat o'qilgan bo'ladi, matni backenddan.
  */
@@ -77,6 +79,8 @@ export function getNotificationPath(notification: AppNotification, role: UserRol
         return '/admin/inventory';
       case 'fraud_fee_overdue':
         return '/admin/fraud/fees';
+      case 'elchi_forecast_failed':
+        return '/admin/integrations/forecast';
       default:
         return null;
     }

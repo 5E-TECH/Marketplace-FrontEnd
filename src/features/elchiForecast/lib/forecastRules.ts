@@ -1,42 +1,78 @@
-import { tashkentClock, tashkentDate } from '../../../shared/lib/tashkentTime';
-import type { ElchiForecast, ForecastRegion, ForecastSend } from '../model/forecastTypes';
+import type { ElchiForecast, ForecastDay, ForecastDispatch, ForecastRegion } from '../model/forecastTypes';
 
 /**
- * Elchi prognozi qoidalari (FE-79, ELC-7): prognoz va yuborish serverda; ekran faqat bugungi yuborish holatini, eng
- * band viloyatni va hafta kunini aniqlaydi.
+ * Elchi prognozi qoidalari (FE-79, ELC-7): prognoz va kunlik yuborish serverda (BE-101); ekran faqat oxirgi yuborish
+ * holatini, viloyat qatorlarini (kunlar bo'yicha) va eng band viloyatni aniqlaydi — sonlarni qayta hisoblamaydi.
  */
 
 /**
- * Yuborish holati (bugungi jadval bo'yicha; oxirgi yuborish xato bo'lsa — qaysi kun bo'lmasin, xato):
- * - `sent` — bugun yuborildi; `failed` — oxirgi urinish xato; `pending` — navbatda;
- * - `waiting` — bugungi vaqt hali kelmadi (kechagisi yuborilgan); `late` — jadval vaqti o'tdi, bugun yuborilmagan;
- * - `none` — hali bironta yuborish yo'q.
+ * Sahifadagi yuborish holati — tarixdagi eng yangi qator (kunga bitta) va bugungi Toshkent kuni bo'yicha:
+ * - `failed` — oxirgi qator `FAILED` (urinishlar tugadi, adminlarga xabar berildi) — qaysi kun bo'lmasin;
+ * - `pending` — oxirgi qator `PENDING` (yuborilmoqda yoki qayta urinish kutilmoqda);
+ * - `sent` / `skipped` — bugungi qator: yuborildi / kanal o'chiq (saqlandi, Elchi'ga yuborilmadi);
+ * - `waiting` — bugungi qator hali yo'q (server belgilangan vaqtda yaratadi);
+ * - `none` — tarix bo'sh.
  */
-export type SendState = 'sent' | 'failed' | 'pending' | 'waiting' | 'late' | 'none';
+export type DispatchState = 'sent' | 'skipped' | 'pending' | 'failed' | 'waiting' | 'none';
 
-export function sendState(lastSend: ForecastSend | null, scheduleTime: string, now: number): SendState {
-  if (!lastSend) return 'none';
-  if (lastSend.status === 'FAILED') return 'failed';
-  if (lastSend.status === 'PENDING') return 'pending';
-  if (lastSend.day === tashkentDate(now)) return 'sent';
-  return tashkentClock(now) < scheduleTime ? 'waiting' : 'late';
+export function dispatchState(latest: ForecastDispatch | null | undefined, today: string): DispatchState {
+  if (!latest) return 'none';
+  if (latest.status === 'FAILED') return 'failed';
+  if (latest.status === 'PENDING') return 'pending';
+  if (latest.date !== today) return 'waiting';
+  return latest.status === 'SENT' ? 'sent' : 'skipped';
 }
 
-/** Qayta yuborish tugmasi: xato, kechikkan yoki hali yuborilmagan kunda (navbatdagisi bor — yo'q). */
-export const canResend = (state: SendState) => state === 'failed' || state === 'late' || state === 'none';
+/** Qo'lda qayta yuborish (taklif) — faqat `FAILED` kunda. */
+export const canRetry = (state: DispatchState) => state === 'failed';
 
-/** 7 kun jami bo'yicha eng band viloyat (teng bo'lsa — ro'yxatdagi birinchi). */
-export function busiestRegion(regions: readonly ForecastRegion[]): ForecastRegion | null {
-  return regions.reduce<ForecastRegion | null>((best, region) => (!best || region.total > best.total ? region : best), null);
+export interface RegionRow {
+  regionSoato: string;
+  regionName: string | null;
+  /** `forecast.days` tartibida; viloyat shu kunda bo'lmasa — null. */
+  cells: Array<ForecastRegion | null>;
+  /** Kunlar bo'yicha prognozlar yig'indisi. */
+  total: number;
 }
+
+/**
+ * Viloyat × kun qatorlari: server har kunda bir xil viloyatlarni beradi (SOATO tartibida); ekran ko'pidan ozga
+ * (kunlar jami bo'yicha, teng bo'lsa — SOATO) tartiblaydi. Biror kunda yo'q viloyat — bo'sh katak.
+ */
+export function regionRows(days: readonly ForecastDay[]): RegionRow[] {
+  const rows = new Map<string, RegionRow>();
+  days.forEach((day, index) => {
+    for (const region of day.regions) {
+      let row = rows.get(region.regionSoato);
+      if (!row) {
+        row = { regionSoato: region.regionSoato, regionName: region.regionName, cells: days.map(() => null), total: 0 };
+        rows.set(region.regionSoato, row);
+      }
+      row.regionName ??= region.regionName;
+      row.cells[index] = region;
+      row.total += region.forecast;
+    }
+  });
+  return [...rows.values()].sort((a, b) => b.total - a.total || a.regionSoato.localeCompare(b.regionSoato));
+}
+
+/** Kunlar jami (server `day.total` lari yig'indisi). */
+export const forecastTotal = (forecast: Pick<ElchiForecast, 'days'>) => forecast.days.reduce((sum, day) => sum + day.total, 0);
+
+/** Ertangi kundagi tasdiqlangan, hali Elchi'ga topshirilmagan buyurtmalar. */
+export const pendingOf = (day: ForecastDay | undefined) => (day ? day.regions.reduce((sum, region) => sum + region.pending, 0) : 0);
+
+/** Eng band viloyat (qatorlar allaqachon tartiblangan) — prognozi 0 bo'lsa yo'q. */
+export const busiestRegion = (rows: readonly RegionRow[]): RegionRow | null => (rows[0] && rows[0].total > 0 ? rows[0] : null);
 
 /** Kuniga o'rtacha (butun): jami / kunlar. */
-export function dailyAverage(forecast: Pick<ElchiForecast, 'total' | 'dates'>): number {
-  return forecast.dates.length ? Math.round(forecast.total / forecast.dates.length) : 0;
-}
+export const dailyAverage = (total: number, days: number) => (days ? Math.round(total / days) : 0);
 
 /** `YYYY-MM-DD` → hafta kuni (0 — yakshanba). */
 export const weekdayOf = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay();
 
 /** «22.12» */
 export const shortDay = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}`;
+
+/** «22.12.2026» */
+export const fullDay = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}`;
