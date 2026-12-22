@@ -48,6 +48,7 @@ export const MOCK_FRAUD_SETTING_DEFS: readonly SettingDef[] = [
   def('quality_min_confirm_percent', 'QUALITY', 'PERCENT', 0, 100, 25),
   def('quality_min_leads', 'QUALITY', 'COUNT', 1, 10_000, 50),
   def('quality_window_days', 'QUALITY', 'DAYS', 1, 90, 7),
+  def('quality_min_sale_percent', 'QUALITY', 'PERCENT', 0, 100, 0),
   def('check_interval_hours', 'QUALITY', 'HOURS', 1, 24, 1),
   def('self_order_lookback_hours', 'SELF_ORDER', 'HOURS', 1, 168, 24),
   def('same_address_min_leads', 'SELF_ORDER', 'COUNT', 2, 100, 3),
