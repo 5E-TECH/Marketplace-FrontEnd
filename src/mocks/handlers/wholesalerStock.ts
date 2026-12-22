@@ -58,6 +58,13 @@ function returnRequestsOf(): Map<string, ReturnRequest> {
   return current;
 }
 
+/** Partiyaning ochiq so'rovi — `GET /wholesaler/stock/lots` va «Sekin sotilayotgan» (`stale-lots`) da bir xil `returnRequest`. */
+export function openReturnRequestOf(lotId: string): Schemas['WholesalerStockLotReturnRequestDto'] | null {
+  const open = returnRequestsOf().get(lotId);
+  // Mockdagi so'rov faqat REQUESTED — olib ketish kuni hali belgilanmagan (backend: `SCHEDULED` da sana).
+  return open ? { id: open.id, quantity: open.quantity, status: open.status, createdAt: open.createdAt, pickupDate: null } : null;
+}
+
 export const wholesalerStockHandlers: HttpHandler[] = [
   // ── Dizayn holatlari (cookie) — panel, postavkalar va partiyalar ustidan ──
   http.get(`${API}/wholesaler/dashboard`, async ({ cookies }) => {
@@ -85,15 +92,10 @@ export const wholesalerStockHandlers: HttpHandler[] = [
     }
     const lots: Array<ReturnType<typeof cabinetLots>[number] | ReturnType<typeof mockExpiryLots>[number]> = scenario === 'stock-empty' ? []
       : scenario === 'stock-expiry' || scenario === 'stock-warning' ? mockExpiryLots(tashkentDate(), scenario === 'stock-warning') : cabinetLots(wholesaler);
-    const requests = returnRequestsOf();
-    const items = lots.filter((lot) => !productId || lot.productId === productId).map((lot) => {
-      const open = requests.get(lot.id);
-      return {
-        ...lot, stockLotId: lot.expiryDate ? lot.id : null, batch: null, expiryWarning: 'expiryWarning' in lot ? lot.expiryWarning : false,
-        // Mockdagi so'rov faqat REQUESTED — olib ketish kuni hali belgilanmagan (backend: `SCHEDULED` da sana).
-        returnRequest: open ? { id: open.id, quantity: open.quantity, status: open.status, createdAt: open.createdAt, pickupDate: null } : null,
-      };
-    });
+    const items = lots.filter((lot) => !productId || lot.productId === productId).map((lot) => ({
+      ...lot, stockLotId: lot.expiryDate ? lot.id : null, batch: null, expiryWarning: 'expiryWarning' in lot ? lot.expiryWarning : false,
+      returnRequest: openReturnRequestOf(lot.id),
+    }));
     return ok({ items } satisfies Schemas['WholesalerStockLotsDto']);
   }),
 
@@ -170,7 +172,8 @@ export const wholesalerStockHandlers: HttpHandler[] = [
     if (quantity > lot.onHand) return invalid('quantity', `quantity — 1 dan ${lot.onHand} gacha butun son`);
     const comment = typeof body.comment === 'string' && body.comment.trim() ? body.comment.trim() : null;
     if (comment && comment.length > 500) return invalid('comment', 'Izoh 500 belgidan oshmasin');
-    const created = { id: `RR-${String(returnRequests.size + 1).padStart(4, '0')}`, lotId: lot.id, quantity, status: 'REQUESTED' as const, createdAt: new Date().toISOString(), comment };
+    // Raqam backenddagidek: `RR-` + 6 xona (`lotReturnRequestNumber`).
+    const created = { id: `RR-${String(returnRequests.size + 1).padStart(6, '0')}`, lotId: lot.id, quantity, status: 'REQUESTED' as const, createdAt: new Date().toISOString(), comment };
     returnRequests.set(lot.id, created);
     return ok(created satisfies Schemas['WholesalerLotReturnRequestResultDto'], 201);
   }),

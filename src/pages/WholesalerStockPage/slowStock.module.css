@@ -1,0 +1,61 @@
+/*
+ * «Qoldiq» bo'limlari (tab) va «Sekin sotilayotgan» ro'yxati (optovik-sekin №253, taxtasi chizilmagan): tablar —
+ * «Buyurtmalar» sahifasidagi bo'lim tablaridan, jadval va telefon ro'yxati — «Qoldiq» partiyalar blokidan
+ * (`WholesalerStockPage.module.css`). Planshet — 999 px, telefon — 575 px (`content` konteyneri).
+ */
+
+/* ── Bo'lim tablari («Buyurtmalar | Sotuv hisoboti | Tahlil» bilan bir xil) ── */
+.sections { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.tab {
+  display: inline-flex; flex: none; align-items: center; gap: 8px; height: 40px; margin: 0; padding: 0 16px; box-sizing: border-box;
+  border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: var(--color-text-secondary);
+  font-family: inherit; font-size: 14px; font-weight: 600; line-height: 20px; text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+.tab[data-count] { padding-right: 8px; }
+.tab:hover { border-color: var(--color-border-strong); color: var(--color-text-secondary); }
+.tab[aria-current='page'] { border-color: var(--color-action-soft); background: var(--color-action-soft); color: var(--color-action); }
+.tab:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.count {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 7px; box-sizing: border-box;
+  border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); font-size: 12px; font-weight: 600; line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.count[data-tone='warning'] { background: var(--color-warning-soft); color: var(--color-warning); }
+.tab[aria-current='page'] .count { background: var(--color-surface); color: var(--color-action); }
+
+/* ── Sarlavha, filtr va jamlama ───────────────────────────────────────── */
+.head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 16px; min-width: 0; }
+.title { display: flex; flex: 1 1 280px; flex-direction: column; gap: 2px; min-width: 0; }
+.title > h2 { margin: 0; font-size: 16px; font-weight: 700; line-height: 24px; }
+.title > p { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-left: auto; min-width: 0; }
+.summary { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.summary > strong { color: var(--color-text); font-weight: 600; }
+
+/* ── Jadval ───────────────────────────────────────────────────────────── */
+.days { color: var(--color-warning); font-weight: 700; white-space: nowrap; }
+.request { white-space: nowrap; }
+
+/* ── Holatlar ─────────────────────────────────────────────────────────── */
+.state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 24px; box-sizing: border-box; text-align: center; }
+.stateIcon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); }
+.stateIcon[data-tone='success'] { background: var(--color-success-soft); color: var(--color-success); }
+.stateIcon > svg { width: 24px; height: 24px; }
+.state h3 { margin: 4px 0 0; font-size: 16px; font-weight: 700; line-height: 24px; }
+.state > p { max-width: 520px; margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+
+/* ── Telefon ro'yxati: amal qatori ────────────────────────────────────── */
+.itemAction { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* ── Planshet ─────────────────────────────────────────────────────────── */
+@container content (max-width: 999px) {
+  .tab { height: 44px; }
+  .request { min-height: 44px; }
+}
+
+/* ── Telefon ──────────────────────────────────────────────────────────── */
+@container content (max-width: 575px) {
+  /* Ikki tab sig'adi — chetga chiqmaydi (sahifa ichki chegarasi ichida qoladi). */
+  .sections { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .filters { width: 100%; margin-left: 0; }
+}

@@ -34,9 +34,10 @@ export const withdrawalsPath = (withdrawalId: string | null): string =>
  *  - partiya sotuvdan chiqdi (BE-58 `lot_blocked`, `{lots}`) → admin va superadminga «Qoldiq»;
  *  - bazaviy narx so‘rovi tasdiqlandi / rad etildi (BE-68 `base_price_approved|rejected`, `{requestId, productId}`) →
  *    optovikka shu mahsulot kartasi;
- *  - optovik partiyasi: muddat yaqin, sotuvdan chiqdi, haftalik sotilmayotganlar, qaytarib olish so‘roviga javob
- *    (BE-58, BE-98, BE-57 `lot_expiry_warning`, `lot_blocked_wholesaler`, `lot_stale_weekly`, `lot_return_scheduled`,
- *    `lot_return_rejected`) → optovikka «Qoldiq» (§4: «Qoldiq → «Muddat»; partiya»);
+ *  - optovik partiyasi: muddat yaqin, sotuvdan chiqdi, qaytarib olish so‘roviga javob (BE-58, BE-57
+ *    `lot_expiry_warning`, `lot_blocked_wholesaler`, `lot_return_scheduled`, `lot_return_rejected`) → optovikka
+ *    «Qoldiq» (§4: «Qoldiq → «Muddat»; partiya»); haftalik sotilmayotganlar (BE-98 `lot_stale_weekly`, `{listPath}`)
+ *    → «Qoldiq» → «Sekin sotilayotgan» tabi (backend `listPath` bilan bir xil yo'l);
  *  - optovikka topshirish akti tayyor, topshirildi, bekor qilindi (BE-57 `wholesaler_return_ready|handed|cancelled`,
  *    `{actId}`) → optovikka «Qaytgan tovar va brak» (OT-aktlar);
  *  - nazoratchiga kunlik muammoli buyurtmalar (BE-96 `problem_orders_daily`, `{date, total, counts, path}`) →
@@ -90,9 +91,10 @@ export function getNotificationPath(notification: AppNotification, role: UserRol
         const productId = id(data.productId);
         return productId ? `/wholesaler/products/${encodeURIComponent(productId)}` : '/wholesaler/products';
       }
+      case 'lot_stale_weekly':
+        return '/wholesaler/stock/stale-lots';
       case 'lot_expiry_warning':
       case 'lot_blocked_wholesaler':
-      case 'lot_stale_weekly':
       case 'lot_return_scheduled':
       case 'lot_return_rejected':
         return '/wholesaler/stock';
