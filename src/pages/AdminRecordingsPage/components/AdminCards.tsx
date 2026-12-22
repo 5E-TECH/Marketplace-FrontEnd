@@ -3,7 +3,7 @@ import { ChevronRight, Info } from 'lucide-react';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppSelector } from '../../../app/store/hooks';
-import { useCallAuditTrailQuery } from '../../../features/adminRecordings/api/adminRecordingsQueries';
+import { useCallAuditTrailQuery, useRecordingRetentionQuery } from '../../../features/adminRecordings/api/adminRecordingsQueries';
 import { selectAuthUser } from '../../../features/auth/model/authSlice';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { tashkentClock, tashkentDate, tashkentDay } from '../../../shared/lib/tashkentTime';
@@ -17,21 +17,28 @@ import { AUDIT_HREF, historyRowsOf } from '../model/historyRows';
 const TELEPHONY_HREF = '/admin/settings/telephony';
 
 /**
- * «Saqlash va ruxsat» (admin-yozuvlar): saqlash muddati (90 kun, nizoli — 1 yil), joyi, kim tinglaydi va yuklab
- * olish qoidasi (TEL-6, TEL-7). Telefonda qatorlar ustun bo'lib, «Telefoniya sozlamalari» — kartaning pastida.
+ * «Saqlash va ruxsat» (admin-yozuvlar): saqlash muddati va nizoli yozuv muddati — serverdagi sozlamadan
+ * (BE-52 `GET /calls/recording-retention`: `retentionDays`, `disputeKeepDays`), joyi, kim tinglaydi va yuklab olish
+ * qoidasi (TEL-6, TEL-7). Sozlama ochilmasa — muddat o'rnida «—» va izoh. Telefonda qatorlar ustun bo'lib,
+ * «Telefoniya sozlamalari» — kartaning pastida.
  */
 export function StorageCard({ phone = false }: { phone?: boolean }) {
   const { t } = useTranslation();
+  const setting = useRecordingRetentionQuery();
   const link = <Link to={TELEPHONY_HREF} className={base.headLink}>{t('arec.s.settings')}<ChevronRight aria-hidden /></Link>;
+  const data = setting.data;
+  const disputeDays = data?.disputeKeepDays;
+  let disputedValue = '—';
+  if (disputeDays) disputedValue = disputeDays === 365 ? t('arec.s.disputedValue') : t('arec.s.days', { days: disputeDays });
   const rows: Array<[string, string, string?]> = [
-    [t('arec.s.kept'), t('arec.s.keptValue'), t('arec.s.keptSub')],
-    [t('arec.s.disputed'), t('arec.s.disputedValue'), t('arec.s.disputedSub')],
+    [t('arec.s.kept'), data ? t('arec.s.keptValue', { days: data.retentionDays }) : '—', setting.isError ? t('arec.s.failed') : t('arec.s.keptSub')],
+    [t('arec.s.disputed'), disputedValue, t('arec.s.disputedSub')],
     [t('arec.s.where'), t('arec.s.whereValue')],
     [t('arec.s.who'), t('arec.s.whoValue')],
     [t('arec.s.download'), t('arec.s.downloadValue')],
   ];
   return (
-    <section className={base.card} aria-labelledby="call-storage-title" data-testid="call-storage">
+    <section className={base.card} aria-labelledby="call-storage-title" data-testid="call-storage" aria-busy={setting.isPending || undefined}>
       <div className={base.cardHead}>
         <h2 id="call-storage-title" className={base.cardTitle}>{t('arec.s.title')}</h2>
         {phone ? null : link}

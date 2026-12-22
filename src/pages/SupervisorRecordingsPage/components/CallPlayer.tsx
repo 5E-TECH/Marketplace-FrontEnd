@@ -22,8 +22,9 @@ const FLAT: readonly number[] = new Array<number>(WAVE_BARS).fill(0.06);
 
 export interface CallPlayerProps {
   view: CallView;
-  /** Telefon (R1): nizo amali «⋮» varag'ida, boshqaruv markazda, vaqt va tezlik ostida. */
+  /** Telefon (R1): admin amallari «⋮» varag'ida, boshqaruv markazda, vaqt va tezlik ostida. */
   phone?: boolean;
+  /** «Nizoli deb belgilash» — faqat admin (BE-52: nazoratchiga 403). */
   onDispute: (view: CallView) => void;
   onMenu?: (view: CallView) => void;
   leadHref: string;
@@ -33,6 +34,7 @@ export interface CallPlayerProps {
 
 export interface AdminPlayerActions {
   onDownload: (view: CallView) => void;
+  /** Nizo belgisini olish (BE-52 `DELETE /calls/{id}/dispute`). */
   onCloseDispute: (view: CallView) => void;
   /** «Yozuv topilmadi» — «Integratsiya jurnalini ochish». */
   integrationsHref: string;
@@ -43,15 +45,18 @@ export interface AdminPlayerActions {
 /**
  * Pleyer (nazoratchi-yozuvlar o'ng ustun): kim, qachon, urinish, kanal, kim tugatdi; lid va natija; stereo to'lqin;
  * −10 s · ijro · +10 s · vaqt · tezlik; pastda audit, saqlash muddati va «Yuklab olish — faqat admin» (TEL-7).
- * Holatlar: yuklanmoqda, ochib bo'lmadi, tayyorlanmoqda, jonli, yozuv yo'q, o'chirilgan, nizoli.
+ * Holatlar: yuklanmoqda, ochib bo'lmadi, tayyorlanmoqda, jonli, yozuv yo'q, saqlash muddati tugagan, nizoli.
+ * Amallar faqat adminda (BE-52: nizo belgisini ADMIN, SUPERADMIN qo'yadi va oladi; nazoratchi faqat ko'radi).
  */
 export function CallPlayer({ view, phone = false, onDispute, onMenu, leadHref, admin }: CallPlayerProps) {
   const { t } = useTranslation();
   const playback = usePlayback();
   const { call } = view;
-  const canDispute = view.state === 'READY' && !view.disputed;
-  // Admin: tayyor yozuvni yuklab olish mumkin, nizoli bo'lsa — «Nizoni yopish» (yozuvsiz qo'ng'iroqda amal yo'q).
-  const hasActions = admin ? view.state === 'READY' : canDispute;
+  // Admin: tayyor yozuvni yuklab oladi va nizoli deb belgilaydi; nizo belgisi bo'lsa (qaysi holatda bo'lsa ham) — oladi.
+  const canDownload = Boolean(admin) && view.state === 'READY';
+  const canDispute = Boolean(admin) && view.state === 'READY' && !view.disputed;
+  const canClear = Boolean(admin) && view.disputed;
+  const hasActions = canDownload || canDispute || canClear;
   const meta = [
     tashkentDateTime(view.at),
     call.attemptNumber ? t('nrec.p.attempt', { number: call.attemptNumber }) : null,
@@ -78,6 +83,7 @@ export function CallPlayer({ view, phone = false, onDispute, onMenu, leadHref, a
       </StateBox>
     );
   } else if (view.state === 'EXPIRED') {
+    // BE-52: muddat tugagan — tinglash ham, yuklab olish ham yo'q (server 404 `RECORDING_EXPIRED`).
     const date = view.keptUntil === null ? '—' : tashkentDay(view.keptUntil);
     body = (
       <>
@@ -85,7 +91,7 @@ export function CallPlayer({ view, phone = false, onDispute, onMenu, leadHref, a
           {admin ? <Link to={admin.auditHref} className={styles.textLink}>{t('arec.p.openAudit')}<ChevronRight aria-hidden /></Link> : null}
         </StateBox>
         <ul className={styles.notes}>
-          <li><History aria-hidden /><span>{admin ? boldDate(t('arec.p.expiredAudit', { date: '\u0000' }), date) : t('nrec.p.expiredAudit', { date })}</span></li>
+          <li><History aria-hidden /><span>{t(admin ? 'arec.p.expiredAudit' : 'nrec.p.expiredAudit')}</span></li>
         </ul>
       </>
     );
@@ -126,23 +132,21 @@ export function CallPlayer({ view, phone = false, onDispute, onMenu, leadHref, a
       </div>
       {admin && hasActions ? (
         <div className={styles.actions}>
-          <button type="button" className={styles.secondary} aria-haspopup="dialog" onClick={() => admin.onDownload(view)} data-testid="call-download">
-            <Download aria-hidden />{t('arec.p.download')}
-          </button>
-          {view.disputed ? (
+          {canDownload ? (
+            <button type="button" className={styles.secondary} aria-haspopup="dialog" onClick={() => admin.onDownload(view)} data-testid="call-download">
+              <Download aria-hidden />{t('arec.p.download')}
+            </button>
+          ) : null}
+          {canClear ? (
             <button type="button" className={styles.secondary} aria-haspopup="dialog" onClick={() => admin.onCloseDispute(view)} data-testid="call-dispute-close">
               <FlagOff aria-hidden />{t('arec.p.closeDispute')}
             </button>
-          ) : (
+          ) : canDispute ? (
             <button type="button" className={styles.secondary} aria-haspopup="dialog" onClick={() => onDispute(view)} data-testid="call-dispute">
               <Flag aria-hidden />{t('nrec.p.dispute')}
             </button>
-          )}
+          ) : null}
         </div>
-      ) : !admin && canDispute ? (
-        <button type="button" className={styles.secondary} aria-haspopup="dialog" onClick={() => onDispute(view)} data-testid="call-dispute">
-          <Flag aria-hidden />{t('nrec.p.dispute')}
-        </button>
       ) : null}
     </div>
   );
@@ -248,7 +252,7 @@ function PlaybackView({ playback, phone, admin }: { playback: Playback; phone: b
               {playback.auditAt ? <span>{t('nrec.p.audited')} <strong>{tashkentClock(playback.auditAt)}</strong></span> : <span>{t('nrec.p.auditOnPlay')}</span>}
             </li>
           ) : null}
-          {kept ? <li><Archive aria-hidden /><span>{keptText(t, kept, view.disputed)}</span></li> : null}
+          {kept ? <li data-testid="call-kept-note"><Archive aria-hidden /><span>{keptText(t, kept, view)}</span></li> : null}
           <li><Lock aria-hidden /><span>{admin ? t('arec.p.encrypted') : view.disputed ? t('nrec.p.adminCloses') : t('nrec.p.noDownload')}</span></li>
         </ul>
       )}
@@ -256,15 +260,16 @@ function PlaybackView({ playback, phone, admin }: { playback: Playback; phone: b
   );
 }
 
-/** «Audit: <b>14.04.2027</b> · Tizim · …» — `\u0000` o'rniga qalin sana. */
-function boldDate(template: string, date: string): ReactNode {
-  const [before, after] = template.split('\u0000');
-  return <>{before}<strong>{date}</strong>{after}</>;
-}
-
-/** «<b>14.04.2027</b> gacha saqlanadi (90 kun)» — sana qalin. */
-function keptText(t: Translate, date: string, disputed: boolean): ReactNode {
+/**
+ * «<b>14.04.2027</b> gacha saqlanadi (90 kun)» yoki nizoli — «(1 yil, nizoli)» (BE-52 `retention.keepUntil`); kunlar
+ * noma'lum bo'lsa — qavssiz. Sana qalin.
+ */
+function keptText(t: Translate, date: string, view: CallView): ReactNode {
   const marker = '\u0000';
-  const [before, after] = t(disputed ? 'nrec.p.keptDisputed' : 'nrec.p.kept', { date: marker }).split(marker);
+  let text: string;
+  if (view.keptByDispute) text = t('nrec.p.keptDisputed', { date: marker });
+  else if (view.keepDays !== null) text = t('nrec.p.kept', { date: marker, days: view.keepDays });
+  else text = t('nrec.p.keptPlain', { date: marker });
+  const [before, after] = text.split(marker);
   return <>{before}<strong>{date}</strong>{after}</>;
 }

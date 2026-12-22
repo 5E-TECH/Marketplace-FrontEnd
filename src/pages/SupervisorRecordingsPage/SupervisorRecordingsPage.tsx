@@ -3,7 +3,7 @@ import { AudioLines } from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAdminLeadQuery } from '../../features/adminLeads/api/adminLeadsQueries';
-import { adminRecordingsKeys } from '../../features/adminRecordings/api/adminRecordingsQueries';
+import { adminRecordingsKeys, useDisputeSetterName } from '../../features/adminRecordings/api/adminRecordingsQueries';
 import { useOperatorNamesQuery } from '../../features/adminMetrics/api/metricsQueries';
 import { useOperatorsStatsQuery } from '../../features/staff/api/staffQueries';
 import { useCallDownloadAttemptQuery, useCallsQuery, useQueueOperatorsQuery } from '../../features/supervisor/api/supervisorQueries';
@@ -48,8 +48,9 @@ export default function SupervisorRecordingsPage() {
 
 /**
  * Yozuvlar ekrani — nazoratchi va admin (admin-yozuvlar) uchun umumiy. Admin: operatorlar xodimlar ro'yxatidan
- * (`queue-summary` adminga yopiq), pleyerda «Yuklab olish» va «Nizoni yopish», operator va sifat kartalari o'rnida —
- * «Saqlash va ruxsat» hamda «Yozuv tarixi» (audit jurnalidan). Haftalik kvota ikkalasida; baholaydi — faqat nazoratchi,
+ * (`queue-summary` adminga yopiq), pleyerda «Yuklab olish», «Nizoli deb belgilash» va «Nizoni yopish» (BE-52 — faqat
+ * ADMIN, SUPERADMIN), operator va sifat kartalari o'rnida — «Saqlash va ruxsat» hamda «Yozuv tarixi» (audit jurnalidan).
+ * Nazoratchi nizo belgisi va saqlash muddatini faqat ko'radi. Haftalik kvota ikkalasida; baholaydi — faqat nazoratchi,
  * varaqani (mezon va ballar) — admin.
  */
 export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
@@ -94,21 +95,26 @@ export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
   const listed = params.callId
     ? found ?? (remembered?.id === params.callId ? remembered : null)
     : phone ? null : items?.find((item) => item.recording === 'READY') ?? null;
-  // Admin: nizo yopilgan/belgilangan yozuv — ro'yxat yangilanguncha (nizoli tabdan chiqsa — doim) server javobidagisi.
+  // Admin: nizo belgisi qo'yilgan/olingan yozuv — ro'yxat yangilanguncha (nizoli tabdan chiqsa — doim) server javobidagisi.
   const [patched, setPatched] = useState<{ call: CallRecord; at: number } | null>(null);
   const fresher = patched && listed?.id === patched.call.id && !(found && calls.dataUpdatedAt > patched.at);
   const selectedCall = fresher ? patched.call : listed;
   const queryClient = useQueryClient();
-  // Nizo belgilandi yoki yopildi — «Yozuv tarixi» (audit) ham yangilanadi.
+  // Nizo belgilandi yoki olindi — «Yozuv tarixi» (audit) ham yangilanadi.
   const onSaved = (call: CallRecord) => {
     setPatched({ call, at: Date.now() });
     void queryClient.invalidateQueries({ queryKey: adminRecordingsKeys.audit(call.id) });
   };
   const view: CallView | null = selectedCall ? callViewOf(selectedCall, now) : null;
   const leadQuery = useAdminLeadQuery(view?.call.leadId ?? '');
+  const card = leadQuery.data ?? null;
   const area = admin ? '/admin' : '/supervisor';
   const leadHref = view ? `${area}/leads/${encodeURIComponent(view.call.leadId)}` : `${area}/leads`;
   const [disputing, setDisputing] = useState<CallView | null>(null);
+  const dispute = view?.call.retention?.dispute ?? null;
+  // Qo'lda qo'yilgan nizoni kim belgilagani — faqat adminga (audit jurnali); avtomatik nizolar — «Tizim».
+  const disputeBy = useDisputeSetterName(admin && dispute?.reason === 'ADMIN' ? view?.id ?? null : null);
+  const disputeFacts = view && dispute ? <DisputeFacts view={view} dispute={dispute} card={card} leadHref={leadHref} by={disputeBy} /> : null;
   const [menu, setMenu] = useState<CallView | null>(null);
   const downloadAttempt = useCallDownloadAttemptQuery(!admin && params.download ? params.callId : null);
   // Admin: yuklab olish (havola bilan kelsa — oyna darhol ochiladi) va nizoni yopish oynalari.
@@ -160,11 +166,10 @@ export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
       now={now}
     />
   );
-  const card = leadQuery.data ?? null;
   const playerCard = view ? (
     <>
       <CallPlayer view={view} onDispute={setDisputing} leadHref={leadHref} admin={adminActions} />
-      {view.call.dispute ? <DisputeFacts view={view} dispute={view.call.dispute} card={card} leadHref={leadHref} /> : null}
+      {disputeFacts}
     </>
   ) : calls.data ? (
     <section className={player.player} aria-label={t('nrec.p.empty')}>
@@ -219,9 +224,9 @@ export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
   };
   const dialog = (
     <>
-      {disputing ? <DisputeDialog view={disputing} card={card} admin={admin} onSaved={admin ? onSaved : undefined} onClose={() => setDisputing(null)} /> : null}
+      {admin && disputing ? <DisputeDialog view={disputing} card={card} onSaved={onSaved} onClose={() => setDisputing(null)} /> : null}
       {downloadView ? <DownloadDialog view={downloadView} onClose={closeDownload} /> : null}
-      {/* Nizoli tabda yopilgan yozuv ro'yxatdan chiqadi — pleyer yangilangan yozuv bilan qoladi. */}
+      {/* Nizoli tabda belgisi olingan yozuv ro'yxatdan chiqadi — pleyer yangilangan yozuv bilan qoladi. */}
       {closing ? <CloseDisputeDialog view={closing} onClose={() => setClosing(null)} onClosed={onSaved} /> : null}
     </>
   );
@@ -238,7 +243,7 @@ export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
         {params.player && view ? (
           <PhonePlayerPage title={view.lead} backHref={listHref}>
             <CallPlayer view={view} phone onDispute={setDisputing} onMenu={setMenu} leadHref={leadHref} admin={adminActions} />
-            {view.call.dispute ? <DisputeFacts view={view} dispute={view.call.dispute} card={card} leadHref={leadHref} /> : null}
+            {disputeFacts}
             {evaluationCard}
             <LeadOrderCard view={view} card={card} loading={leadQuery.isPending} failed={leadQuery.isError} leadHref={leadHref} phoneNote={phoneNote} />
             <LeadHistoryCard view={view} card={card} loading={leadQuery.isPending} failed={leadQuery.isError} />
@@ -254,7 +259,7 @@ export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
             <MiniPlayer href={playerHref} />
           </div>
         )}
-        {menu ? (
+        {admin && menu ? (
           <ActionsSheet
             view={menu}
             onClose={() => setMenu(null)}
@@ -262,16 +267,14 @@ export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
               setMenu(null);
               setDisputing(menu);
             }}
-            admin={admin ? {
-              onDownload: () => {
-                setMenu(null);
-                setDownloading(menu);
-              },
-              onCloseDispute: () => {
-                setMenu(null);
-                setClosing(menu);
-              },
-            } : undefined}
+            onDownload={() => {
+              setMenu(null);
+              setDownloading(menu);
+            }}
+            onCloseDispute={() => {
+              setMenu(null);
+              setClosing(menu);
+            }}
           />
         ) : null}
         {dialog}

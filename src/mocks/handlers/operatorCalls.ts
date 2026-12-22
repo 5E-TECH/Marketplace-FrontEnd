@@ -1,7 +1,7 @@
 import { http } from 'msw';
 import type { components } from '../../generated/api-types';
 import { callResultOf } from '../../features/supervisor/lib/callResult';
-import { mockCallRetention } from '../callRetention';
+import { mockCallRetention, mockDisputeUntil, mockRetainUntil, mockRetentionView, type MockRetentionState } from '../callRetention';
 import type { CallRecord } from '../../features/supervisor/model/supervisorTypes';
 import type { LeadOutcome, LeadRejectReason } from '../../features/operator/model/operatorTypes';
 import { mockPercent, periodOf } from '../fixtures/operatorDays';
@@ -12,8 +12,8 @@ import { guard, invalid } from './staff';
 /**
  * «Mening qo‘ng‘iroqlarim» (operator-qongiroqlarim): BE-15 `GET /operator/calls` — faqat o'z qo'ng'iroqlari (TEL-7).
  * Dizayn lahzasi: Dilnoza R. (U-0003) bugun 14:37 — 38 ta tugagan qo'ng'iroq (25 suhbat, 13 javobsiz), Aziza (L-1284)
- * bilan suhbat 14:36:30 dan davom etmoqda (ro'yxatga tushmaydi). 91 kun oldingi kun — o'sha 38 ta, yozuvlari o'chirilgan,
- * Murod (L-1262) — nizoli buyurtma (1 yil saqlanadi). Vaqt — «lahza» dan necha daqiqa oldin; e2e lahzani
+ * bilan suhbat 14:36:30 dan davom etmoqda (ro'yxatga tushmaydi). 91 kun oldingi kun — o'sha 38 ta, saqlash muddati
+ * tugagan (BE-52 `recording: EXPIRED`), Murod (L-1262) — buyurtma nizosi (tizim belgisi, 1 yil saqlanadi). Vaqt — «lahza» dan necha daqiqa oldin; e2e lahzani
  * `setMockOperatorCallsMoment` bilan beradi. Taklif parametrlari (`answered`, `result`, `productId`, `search`) va
  * `facets.products` — docs/api-taklif/sahifa-qongiroqlar.md §1.
  */
@@ -111,10 +111,17 @@ function callsFrom(moment: number, withLive = false): MockOperatorCall[] {
     seen.set(seed.leadId, number);
     attempt.set(seed, number);
   }
-  const build = (seed: Seed, shift: number, prefix: string): MockOperatorCall => {
+  const build = (seed: Seed, shift: number, prefix: string, dispute: MockRetentionState['dispute'] = null): MockOperatorCall => {
     const at = moment - shift - seed.ago * MINUTE;
     const answeredAt = seed.answered ? at + 9_000 : null;
     const endedAt = (answeredAt ?? at) + seed.seconds * 1000;
+    // BE-52: oddiy muddat yozuv kelgandan 90 kun; o'tgan bo'lsa (lahzaga nisbatan) — `EXPIRED`, nizoli — 1 yil.
+    const base = seed.answered || seed.recorded ? 'READY' as const : 'NONE' as const;
+    const view = mockRetentionView(base, {
+      retainUntil: base === 'READY' ? mockRetainUntil(new Date(endedAt).toISOString()) : null,
+      dispute,
+      copy: dispute && base === 'READY' ? 'STORED' : null,
+    }, moment);
     return {
       id: `${prefix}-${seed.leadId}-${(attempt.get(seed) ?? 1).toString()}`,
       leadId: seed.leadId,
@@ -128,27 +135,24 @@ function callsFrom(moment: number, withLive = false): MockOperatorCall[] {
       durationSeconds: seed.seconds,
       endReason: seed.answered ? 'ANSWERED' : END_REASON[seed.outcome] ?? 'NO_ANSWER',
       suggestedOutcome: seed.answered ? null : seed.outcome,
-      recording: seed.answered || seed.recorded ? 'READY' : 'NONE',
+      recording: view.recording,
       attemptId: `A-${prefix}-${seed.leadId}-${(attempt.get(seed) ?? 1).toString()}`,
-      retention: mockCallRetention(seed.answered || seed.recorded ? 'READY' : 'NONE', new Date(endedAt).toISOString()),
+      retention: view.retention,
       productId: seed.product.productId,
       productName: seed.product.productName,
       outcome: seed.outcome,
       attemptNumber: attempt.get(seed) ?? 1,
       rejectReason: seed.rejectReason ?? null,
       nextAttemptAt: seed.next === undefined ? null : new Date(moment - shift + seed.next * MINUTE).toISOString(),
-      keptUntil: null,
-      dispute: null,
     };
   };
   const today = seeds.map((seed) => build(seed, 0, 'OC'));
   const shift = MOCK_OPERATOR_EXPIRED_DAYS * DAY;
   const old = seeds.map((seed) => {
-    const call = build(seed, shift, 'OCX');
-    if (seed !== DESIGN[2]) return call;
-    // Nizoli buyurtma: yozuv qo'ng'iroqdan 1 yil saqlanadi.
-    const at = Date.parse(call.requestedAt);
-    return { ...call, keptUntil: new Date(at + 365 * DAY).toISOString(), dispute: { at: new Date(at + 2 * DAY).toISOString(), by: 'Rustam Qodirov', reason: 'Mijoz buyurtmani bermaganini aytmoqda', kind: 'CUSTOMER_COMPLAINT' as const } };
+    if (seed !== DESIGN[2]) return build(seed, shift, 'OCX');
+    // Buyurtma nizosi (checkout `order.dispute.opened` → lidning qo'ng'iroqlari): qo'ng'iroqdan 2 kun keyin, 1 yil.
+    const disputeAt = moment - shift - seed.ago * MINUTE + 2 * DAY;
+    return build(seed, shift, 'OCX', { reason: 'ORDER_DISPUTE', note: null, at: new Date(disputeAt).toISOString(), until: mockDisputeUntil(disputeAt) });
   });
   const liveAt = moment - 30_000;
   const live: MockOperatorCall = {
@@ -199,9 +203,12 @@ export function addMockOperatorLiveCall(): void {
   state.calls = [live, ...state.calls];
 }
 
-/** E2E: yozuv holati (tayyorlanmoqda, topilmadi). */
+/** E2E: yozuv holati (tayyorlanmoqda, topilmadi). Yozuv kelmagan bo'lsa backend `keepUntil` bermaydi. */
 export function setMockOperatorCallRecording(callId: string, recording: CallRecord['recording']): void {
-  current().calls = current().calls.map((call) => (call.id === callId ? { ...call, recording } : call));
+  const ready = recording === 'READY' || recording === 'EXPIRED';
+  current().calls = current().calls.map((call) => (call.id === callId
+    ? { ...call, recording, retention: ready ? call.retention : { ...call.retention, keepUntil: null, copy: null } }
+    : call));
 }
 
 /** E2E: yangi operator — qo'ng'iroq, urinish va statistika yo'q. */
@@ -294,8 +301,6 @@ export function addMockOperatorConfirmations(count: number, upsell = 0): string[
       attemptNumber: 1,
       rejectReason: null,
       nextAttemptAt: null,
-      keptUntil: null,
-      dispute: null,
     };
   });
   state.calls = [...added.reverse(), ...state.calls];

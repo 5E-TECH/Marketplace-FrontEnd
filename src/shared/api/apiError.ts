@@ -43,6 +43,9 @@ type ApiErrorCode =
   | 'CALL_REQUIRED'
   | 'CALL_OUTCOME_MISMATCH'
   | 'RECORDING_NOT_READY'
+  // BE-52: yozuv saqlash muddati tugagan (recording-link 404) va nizo belgisi yo'q (DELETE dispute 409).
+  | 'RECORDING_EXPIRED'
+  | 'CALL_DISPUTE_MISSING'
   | 'SOFTPHONE_NOT_AVAILABLE'
   // Masofadan ishlash (FE-50 taklifi): telefon/planshetdan ish joyi faqat admin ruxsati bilan.
   | 'REMOTE_WORK_REQUIRED'
@@ -87,6 +90,8 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'CALL_REQUIRED',
   'CALL_OUTCOME_MISMATCH',
   'RECORDING_NOT_READY',
+  'RECORDING_EXPIRED',
+  'CALL_DISPUTE_MISSING',
   'SOFTPHONE_NOT_AVAILABLE',
   'REMOTE_WORK_REQUIRED',
   'REMOTE_WORK_ENDING',

@@ -21,7 +21,11 @@ export interface SupervisorCallSeed {
   missing?: boolean;
   live?: boolean;
   /** Nizoli deb belgilangan (nazoratchi-yozuvlar.holatlar 2, 12): kim, sabab, tur, necha daqiqa oldin. */
-  dispute?: { by: string; reason: string; kind: 'CUSTOMER_COMPLAINT' | 'FRAUD_CHECK'; ago: number };
+  /**
+   * BE-52 nizo belgisi: `ADMIN` — admin qo'lda (izoh, kim — audit jurnalida `call.recording.dispute.set`), qolganlari —
+   * tizim (izohsiz). `ago` — necha daqiqa oldin belgilangan.
+   */
+  dispute?: { reason: 'ADMIN' | 'FRAUD' | 'ORDER_DISPUTE' | 'RETURN_REQUESTED' | 'ELCHI_CONFLICT'; note: string | null; by: { id: string; name: string } | null; ago: number };
 }
 
 const SHOHRUH = { operatorId: 'U-1059', operatorName: 'Shohruh M.' };
@@ -80,15 +84,20 @@ const OTHERS: Array<[string, string, number, string, string, string, LeadOutcome
 
 const DAY = 24 * 60;
 
-/** «Nizoli» tabi: pilot boshidan 2 ta nizoli yozuv (1 yil saqlanadi). */
+/** «Nizoli» tabi: pilot boshidan 2 ta nizoli yozuv (1 yil saqlanadi): firibgarlik hodisasi (tizim) va admin belgisi. */
 const DISPUTED: SupervisorCallSeed[] = [
   {
     leadId: 'L-1118', customerName: 'Ulug‘bek', productName: 'Elektr choynak', operatorId: 'U-1062', operatorName: 'Temur K.', ago: 3 * DAY + 115, outcome: 'CONFIRMED', seconds: 97, attempt: 1,
-    dispute: { by: 'Rustam Q.', reason: 'Operator mijozga summani aytmagan, tasdiq so‘zi yo‘q.', kind: 'FRAUD_CHECK', ago: 2 * DAY },
+    dispute: { reason: 'FRAUD', note: null, by: null, ago: 2 * DAY },
   },
   {
     leadId: 'L-1092', customerName: 'Gulchehra', productName: 'Simsiz quloqchinlar', operatorId: 'U-1057', operatorName: 'Sabina X.', ago: 4 * DAY + 205, outcome: 'CONFIRMED', seconds: 130, attempt: 1,
-    dispute: { by: 'Nodira K.', reason: '«buyurtma bermaganman»; 2-marta posilkani olmadi, qora ro‘yxat', kind: 'CUSTOMER_COMPLAINT', ago: 3 * DAY },
+    dispute: {
+      reason: 'ADMIN',
+      note: 'Mijoz e’tirozi — «buyurtma bermaganman»; 2-marta posilkani olmadi, qora ro‘yxat',
+      by: { id: 'U-0007', name: 'Nodira Karimova' },
+      ago: 3 * DAY,
+    },
   },
 ];
 

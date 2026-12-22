@@ -3,13 +3,12 @@ import type { CallRecord, CallResult } from '../../../features/supervisor/model/
 import { leadNumber } from '../../../shared/lib/leadNumber';
 
 const DAY = 24 * 60 * 60_000;
-/** TEL-7: yozuv 90 kun saqlanadi (nizoli — 1 yil); backend `keptUntil` bermasa shu hisoblanadi. */
+/** TEL-6: oddiy yozuv sukut bo'yicha 90 kun saqlanadi (sozlama `recording_retention_days`), nizoli — 1 yil. */
 export const KEEP_DAYS = 90;
-export const KEEP_DISPUTED_DAYS = 365;
 
 /**
  * Yozuv holati (qator va pleyer): suhbat davom etmoqda, tayyorlanmoqda (suhbat tugadi, yozuv hali kelmadi), tayyor,
- * yozuv yo'q (hisobotda xato), o'chirilgan (saqlash muddati o'tdi) va suhbat bo'lmagan (javob bermadi, band).
+ * yozuv yo'q (hisobotda xato), saqlash muddati tugagan (backend `EXPIRED`) va suhbat bo'lmagan (javob bermadi, band).
  */
 export type CallState = 'LIVE' | 'PENDING' | 'READY' | 'MISSING' | 'EXPIRED' | 'NO_TALK';
 
@@ -24,8 +23,14 @@ export interface CallView {
   result: CallResult | null;
   /** Suhbat davomiyligi, soniya; jonli suhbatda — hozirgacha o'tgani. */
   seconds: number | null;
+  /** BE-52 `retention.keepUntil` — amaldagi saqlash muddati; yozuv yo'q — null. */
   keptUntil: number | null;
+  /** Nizo belgisi bor (`retention.dispute`) — qaysi manbadan bo'lsa ham. */
   disputed: boolean;
+  /** Muddatni nizo belgilaydi (`dispute.until` ≥ `keepUntil`): «1 yil, nizoli». */
+  keptByDispute: boolean;
+  /** Oddiy muddat, kun («90 kun») — `keepUntil` va suhbat tugagan vaqtdan; nizoli yoki noma'lum — null. */
+  keepDays: number | null;
 }
 
 const parse = (value: string | null | undefined) => {
@@ -33,32 +38,28 @@ const parse = (value: string | null | undefined) => {
   return Number.isNaN(time) ? null : time;
 };
 
-export function keptUntilOf(call: CallRecord): number | null {
-  const kept = parse(call.keptUntil ?? call.retainUntil);
-  if (kept !== null) return kept;
-  const at = parse(call.requestedAt);
-  return at === null || call.recording === 'NONE' ? null : at + KEEP_DAYS * DAY;
+/** Nizoli deb belgilansa yozuv qachongacha saqlanadi: belgilangan paytdan 1 yil (backend `setUTCFullYear(+1)`), oddiy muddat kechroq bo'lsa — u. */
+export function disputedKeptUntil(view: CallView, now: number): number {
+  const until = new Date(now);
+  until.setUTCFullYear(until.getUTCFullYear() + 1);
+  return Math.max(until.getTime(), view.keptUntil ?? 0);
 }
 
-/** Nizoli deb belgilansa yozuv qachongacha saqlanadi: qo'ng'iroqdan 1 yil (taklif; javobda `keptUntil` keladi). */
-export function disputedKeptUntil(view: CallView): number {
-  return view.at + KEEP_DISPUTED_DAYS * DAY;
-}
-
-export function callStateOf(call: CallRecord, now: number): CallState {
-  if (call.recording === 'LIVE') return 'LIVE';
-  if (call.recording === 'PENDING') return 'PENDING';
-  if (call.recording === 'MISSING') return 'MISSING';
-  if (call.recording === 'READY') {
-    const kept = keptUntilOf(call);
-    return kept !== null && kept < now && !call.dispute ? 'EXPIRED' : 'READY';
+/** Server holati: `EXPIRED` — saqlash muddati tugagan (yozuv o'chirilgan yoki o'chiriladi), tinglab bo'lmaydi. */
+export function callStateOf(call: CallRecord): CallState {
+  switch (call.recording) {
+    case 'LIVE':
+    case 'PENDING':
+    case 'READY':
+    case 'MISSING':
+    case 'EXPIRED': return call.recording;
+    default: return 'NO_TALK';
   }
-  return 'NO_TALK';
 }
 
 export function callViewOf(call: CallRecord, now: number): CallView {
   const at = parse(call.requestedAt) ?? now;
-  const state = callStateOf(call, now);
+  const state = callStateOf(call);
   const answered = parse(call.answeredAt);
   const seconds = state === 'LIVE'
     ? (answered === null ? null : Math.max(0, Math.floor((now - answered) / 1000)))
@@ -73,9 +74,20 @@ export function callViewOf(call: CallRecord, now: number): CallView {
     state,
     result: callResultOf(call.outcome ?? call.suggestedOutcome),
     seconds,
-    keptUntil: keptUntilOf(call),
-    disputed: Boolean(call.dispute),
+    ...retentionOf(call),
   };
+}
+
+/** `retention` (BE-52) → muddat, nizo va oddiy muddat kunlari. Eski backend `retention` bermasa — muddat ko'rsatilmaydi. */
+function retentionOf(call: CallRecord): Pick<CallView, 'keptUntil' | 'disputed' | 'keptByDispute' | 'keepDays'> {
+  const retention = (call as Partial<Pick<CallRecord, 'retention'>>).retention ?? null;
+  const keptUntil = parse(retention?.keepUntil);
+  const dispute = retention?.dispute ?? null;
+  const until = parse(dispute?.until);
+  const keptByDispute = keptUntil !== null && until !== null && until >= keptUntil;
+  const ended = parse(call.endedAt);
+  const keepDays = keptUntil !== null && !keptByDispute && ended !== null ? Math.max(1, Math.round((keptUntil - ended) / DAY)) : null;
+  return { keptUntil, disputed: Boolean(dispute), keptByDispute, keepDays };
 }
 
 /** Suhbat bo'lmagan qo'ng'iroq sababi: «javob bermadi», «band», «aloqa yo'q». */
