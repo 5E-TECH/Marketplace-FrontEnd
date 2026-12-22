@@ -47,7 +47,8 @@
 .historyTable .right { text-align: right; }
 .sub { display: block; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
 .errorText { display: block; color: var(--color-danger); font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
-.historyList { display: flex; flex-direction: column; border-top: 1px solid var(--color-border); }
+/* Oyna ichida ham brauzer `ul` chekinishi qolmasin (telefonda qatorlar oyna chetidan boshlanadi). */
+.historyList { display: flex; flex-direction: column; margin: 0; padding: 0; border-top: 1px solid var(--color-border); list-style: none; }
 .historyItem { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--color-border); font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
 .historyTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .historyTop strong { font-weight: 600; }
