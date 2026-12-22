@@ -225,9 +225,9 @@ export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
       {closing ? <CloseDisputeDialog view={closing} onClose={() => setClosing(null)} onClosed={onSaved} /> : null}
     </>
   );
-  // FE-64: «Sifat bahosi» pleyer ostida (faqat nazoratchi baholaydi), «Haftalik kvota» — ro'yxat yonida.
+  // FE-64: «Sifat bahosi» pleyer ostida (baholaydi faqat nazoratchi, admin ko'radi), «Haftalik kvota» — ro'yxat yonida.
   const scorecardHref = `${area}/recordings/scorecard`;
-  const evaluationCard = admin ? null : <EvaluationCard key={view?.id ?? 'none'} view={view} now={now} scorecardHref={scorecardHref} />;
+  const evaluationCard = <EvaluationCard key={view?.id ?? 'none'} view={view} now={now} scorecardHref={scorecardHref} readOnly={admin} />;
   const quotaCard = (
     <QuotaCard now={now} operatorId={params.operatorId} onOperator={(operatorId) => onChange({ operatorId, page: 1, callId: null })} scorecardHref={scorecardHref} />
   );

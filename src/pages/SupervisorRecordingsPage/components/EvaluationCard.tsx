@@ -17,14 +17,16 @@ interface EvaluationCardProps {
   now: number;
   /** «Baholash varaqasi ›» — nazoratchida faqat ko'rish, adminda tahrir. */
   scorecardHref: string;
+  /** Admin: bahoni ko'radi, baholamaydi (baholaydi — faqat nazoratchi). */
+  readOnly?: boolean;
 }
 
 /**
  * «Sifat bahosi» (nazoratchi-baholash №129, TEL-12): pleyer yonida — tanlangan qo'ng'iroq operatorining haftalik
  * kvotasi, baho (mezonlar, ball, izoh) yoki «Baholanmagan» va baholash formasi. Server bermasa — halol izoh, pleyer va
- * boshqa kartalar ishlayveradi.
+ * boshqa kartalar ishlayveradi. Adminda — faqat ko'rish.
  */
-export function EvaluationCard({ view, now, scorecardHref }: EvaluationCardProps) {
+export function EvaluationCard({ view, now, scorecardHref, readOnly = false }: EvaluationCardProps) {
   const { t } = useTranslation();
   const callId = view?.id ?? null;
   const template = useEvaluationTemplateQuery(Boolean(view));
@@ -42,7 +44,7 @@ export function EvaluationCard({ view, now, scorecardHref }: EvaluationCardProps
     body = (
       <div className={styles.missing} role="status" data-testid="evaluation-missing">
         <p className={styles.missingTitle}>{t('cev.card.missingTitle')}</p>
-        <p className={styles.missingText}>{t('cev.card.missingText')}</p>
+        <p className={styles.missingText}>{t(readOnly ? 'cev.card.missingTextAdmin' : 'cev.card.missingText')}</p>
       </div>
     );
   } else if (evaluation.isPending || (template.isPending && !evaluation.data)) {
@@ -53,6 +55,8 @@ export function EvaluationCard({ view, now, scorecardHref }: EvaluationCardProps
     body = <EvaluationResult evaluation={evaluation.data.data} now={now} />;
   } else if (view.state !== 'READY') {
     body = <p className={page.note} data-testid="evaluation-not-ready"><Info aria-hidden /><span>{t('cev.card.notReady')}</span></p>;
+  } else if (readOnly) {
+    body = <p className={page.muted} data-testid="evaluation-pending">{t('cev.card.notEvaluatedYet')}</p>;
   } else if (editing && template.data?.available) {
     body = <EvaluationForm view={view} template={template.data.data} onCancel={() => setEditing(false)} onDone={() => setEditing(false)} />;
   } else {

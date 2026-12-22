@@ -1,5 +1,6 @@
 /* «Sifat bahosi» va «Haftalik kvota» (FE-64): karta asosi — SupervisorRecordingsPage.module.css (.card, .cardHead). */
 .headText { display: flex; flex: 1 1 200px; flex-direction: column; gap: 2px; min-width: 0; }
+.headText > * { flex: none; }
 .quotaLine { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
 .quotaLine strong { color: var(--color-text); font-weight: 600; }
 .chip { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; box-sizing: border-box; border-radius: 999px; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }

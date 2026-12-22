@@ -37,7 +37,8 @@ export function QuotaCard({ now, operatorId, onOperator, scorecardHref }: QuotaC
   const range = rangeText(shownWeek, data?.weekEnd ?? weekEndOf(shownWeek));
   const rows = data ? sortQuotaRows(data.operators, data.target) : [];
   const met = data ? data.operators.filter((row) => row.evaluated >= data.target).length : 0;
-  const visible = all ? rows : rows.slice(0, SHORT_ROWS);
+  // Qisqa ko'rinishda ham tanlangan operator (ro'yxat filtri) qatori ko'rinadi.
+  const visible = all ? rows : rows.filter((row, index) => index < SHORT_ROWS || row.operatorId === operatorId);
 
   return (
     <section className={page.card} aria-labelledby="eval-quota-title" data-testid="evaluation-quota-card">
