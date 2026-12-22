@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import { digitsOf, findMockUser, mockTokenFor, registerMockAffiliate } from '../fixtures/users';
+import { digitsOf, findMockUser, mockTokenFor, registerMockAffiliate, type MockAccount } from '../fixtures/users';
 import { isUzMobileNumber } from '../../shared/lib/phone';
 import { API, fail, ok } from '../utils';
 import { accountLockResponse, sessionCookie } from './auth';
@@ -37,7 +37,15 @@ export function resetMockOtp(): void {
 }
 
 /** Kabinetga SMS bilan faqat sotuvchi va optovik kiradi; xodimlar — parol bilan. */
-const canUseSms = (role: string) => role === 'AFFILIATE' || role === 'WHOLESALER';
+/** SMS bilan kirish: sotuvchi, optovik va (taklif fe-57 §2) YaTT operator; xodimlar — parol bilan. */
+const canUseSms = (account: MockAccount) => account.role === 'AFFILIATE' || account.role === 'WHOLESALER' || account.operatorKind === 'INDEPENDENT';
+
+/** Ro'yxat tokeni egasining telefoni (9 raqam) — YaTT operator ro'yxati (FE-57) ham shu SMS tokenidan foydalanadi. */
+export const registrationDigitsOf = (token: unknown): string | null => (typeof token === 'string' ? registrationTokens.get(token) ?? null : null);
+
+export function consumeRegistrationToken(token: string): void {
+  registrationTokens.delete(token);
+}
 
 const blocked = (state: OtpState | undefined) => (state && state.blockedUntil > Date.now() ? state : null);
 
@@ -55,7 +63,7 @@ export const sellerAuthHandlers = [
 
     const account = findMockUser(digits);
     if (purpose === 'REGISTER' && account) return fail(409, 'PHONE_ALREADY_REGISTERED', 'Bu raqam bilan hisob bor');
-    if (purpose === 'LOGIN' && (!account || !canUseSms(account.role))) return fail(404, 'ACCOUNT_NOT_FOUND', 'Bu raqam bilan hisob topilmadi');
+    if (purpose === 'LOGIN' && (!account || !canUseSms(account))) return fail(404, 'ACCOUNT_NOT_FOUND', 'Bu raqam bilan hisob topilmadi');
 
     const previous = blocked(otp.get(digits));
     if (previous) return blockedResponse(previous);

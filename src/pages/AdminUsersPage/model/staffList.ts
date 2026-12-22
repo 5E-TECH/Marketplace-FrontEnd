@@ -3,7 +3,8 @@ import { accountStatus } from '../../../features/staff/model/staffRules';
 import { STAFF_ROLES, isStaffRole, type StaffRole, type UserAccount } from '../../../features/staff/model/staffTypes';
 
 /** «Foydalanuvchilar» yorliqlari (admin-foydalanuvchilar): URL `?tab=` — sukut «Xodimlar». */
-export const USER_TABS = ['staff', 'affiliates', 'wholesalers', 'teams', 'roles'] as const;
+/** `market` — «Operator bozori» (FE-57): YaTT operator arizalari. */
+export const USER_TABS = ['staff', 'affiliates', 'wholesalers', 'market', 'teams', 'roles'] as const;
 export type UsersTab = (typeof USER_TABS)[number];
 export const parseUsersTab = (value: string | null): UsersTab => ((USER_TABS as readonly string[]).includes(value ?? '') ? value as UsersTab : 'staff');
 

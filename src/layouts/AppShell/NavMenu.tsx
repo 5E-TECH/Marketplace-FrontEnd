@@ -24,12 +24,16 @@ export function BrandRow({ children }: { children?: React.ReactNode }) {
 }
 
 const noCount = () => null;
+const alwaysVisible = () => true;
 
 /** Menyu bandi; jonli soni bo'lsa — o'ngda pill, ekran o'quvchiga to'liq nom («Navbat, 14 ta lid»). */
 function NavItem({ route, active, onNavigate }: { route: AppRoute; active: boolean; onNavigate?: () => void }) {
   const { t } = useTranslation();
   const useCount = route.useNavCount ?? noCount;
+  const useVisible = route.useNavVisible ?? alwaysVisible;
   const badge = useCount();
+  // Rol ichidagi guruh bandi (YaTT operator «Kabinetim», FE-57): boshqalarga chiqmaydi.
+  if (!useVisible()) return null;
   return (
     <li>
       <Link
@@ -56,7 +60,7 @@ function NavItems({ role, onNavigate }: { role: UserRole; onNavigate?: () => voi
   const active = findNavSection(pathname)?.path;
   return (
     <div className={styles.menu}>
-      {getNavGroups(role).map((group, index) => (
+      {getNavGroups(role, { withAudience: true }).map((group, index) => (
         <Fragment key={group.label ?? index}>
           {group.label ? <p className={styles.groupLabel}>{t(group.label)}</p> : null}
           <ul className={styles.items}>

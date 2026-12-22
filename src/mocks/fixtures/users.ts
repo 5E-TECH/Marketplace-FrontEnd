@@ -4,6 +4,7 @@
  * E2E ham shu ro'yxatdan foydalanadi (`tests/e2e/support/auth.ts` → `roleUsers`).
  */
 import { MOCK_AFFILIATES } from '../orderStore';
+import { INDEPENDENT_OPERATOR_SEEDS } from './operatorMarket';
 import { EXTRA_SELLER_ACCOUNTS, sellerInfoFor, type MockSellerInfo } from './sellers';
 import { deviceOf, EXTRA_STAFF_ACCOUNTS, staffInfoFor, type MockLoginMethod, type MockLoginOutcome, type MockStaffInfo } from './staff';
 
@@ -60,6 +61,8 @@ export interface MockAccount {
   seller?: MockSellerInfo;
   /** Oxirgi rol o'zgarishi (taklif fe-15 §15: `/auth/me` `roleChange`). */
   lastRoleChange?: { before: string; after: string; at: string; by: { name: string; role: string } };
+  /** YaTT operator (FE-57, taklif fe-57 §1: `/auth/me` `operatorKind`); shtatdagi operatorda yo'q. */
+  operatorKind?: 'INDEPENDENT';
 }
 
 /** Ishlab turgan hisoblar (telefonning 9 raqami → hisob); `resetMockDb()` boshlang'ich holatga qaytaradi. */
@@ -95,6 +98,10 @@ function seedAccounts(): void {
       authVersion: 0, sessionEpoch: 0, staff: staffInfoFor(id),
     });
   }
+  // YaTT operatorlar (FE-57): xodim kartasi yo'q, jamoaga kirmaydi — SMS kod bilan kiradi.
+  for (const { digits, id, firstName, lastName } of INDEPENDENT_OPERATOR_SEEDS) {
+    accounts.set(digits, { ...base, id, role: 'OPERATOR_LEAD', operatorKind: 'INDEPENDENT', name: `${firstName} ${lastName}`, phone: `+998${digits}`, authVersion: 0, sessionEpoch: 0 });
+  }
 }
 seedAccounts();
 
@@ -126,6 +133,21 @@ export function registerMockAffiliate(phoneOrDigits: string, role: 'AFFILIATE' |
   accounts.set(digits, account);
   return account;
 }
+
+/** YaTT operator (FE-57, taklif `POST /auth/register/operator`): xodim emas — jamoasiz, SMS kod bilan kiradi. */
+export function registerMockOperator(phoneOrDigits: string, name: string): MockAccount {
+  const digits = digitsOf(phoneOrDigits);
+  const account: MockAccount = {
+    ...base, id: `U-${(3000 + registered.size + 1).toString()}`, role: 'OPERATOR_LEAD', operatorKind: 'INDEPENDENT', name, phone: `+998${digits}`,
+    authVersion: 0, sessionEpoch: 0,
+  };
+  registered.add(digits);
+  accounts.set(digits, account);
+  return account;
+}
+
+/** YaTT operator (FE-57) — xodimlar ro'yxati va operator jamoalariga kirmaydi (taklif fe-57 §10). */
+export const isIndependentMockOperator = (account: Pick<MockAccount, 'operatorKind'>) => account.operatorKind === 'INDEPENDENT';
 
 /** Admin qo'shgan xodim (`POST /admin/team`): ID dizayndagidek U-2088 dan; vaqtinchalik parol bilan, hali kirmagan. */
 export function createMockStaff(input: { phone: string; role: string; firstName: string; lastName: string; createdBy: { id: string; name: string }; teamId: string | null; smsSent: boolean; workspace?: 'BROWSER' | 'SIP' }): MockAccount {

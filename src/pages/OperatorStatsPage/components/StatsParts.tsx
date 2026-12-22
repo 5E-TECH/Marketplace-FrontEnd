@@ -9,8 +9,9 @@ import styles from '../OperatorStatsPage.module.css';
 type Translate = ReturnType<typeof useTranslation>['t'];
 
 /** Ko'rsatkichlar qatori: desktopda 6 ustun, planshetda 3 (operator-statistikam.planshet). */
-export function TileGrid({ children }: { children: ReactNode }) {
-  return <div className={styles.tiles}>{children}</div>;
+/** `className` — ustunlar sonini o'zgartirish uchun (FE-57 «Kabinetim»: 4 ko'rsatkich). */
+export function TileGrid({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={className ? `${styles.tiles} ${className}` : styles.tiles}>{children}</div>;
 }
 
 interface TileProps {
