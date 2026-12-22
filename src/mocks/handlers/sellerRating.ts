@@ -167,20 +167,19 @@ function countsOf(account: MockAccount, day: string): DayCounts {
 
 const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part * 100) / whole) : null);
 
-/** Hisob paytidagi jazo — admin «Sotuvchilar» ustunligi: blok > haq ushlangan > ogohlantirish (30 kun). */
+/**
+ * Hisob paytidagi jazo — admin «Sotuvchilar» ustunligi: blok > haq ushlangan > ogohlantirish (30 kun). Manba — FE-21
+ * firibgarlik ombori (sotuvchining «Sifat va choralar» sahifasi bilan bir xil: BE-66 `sanction`).
+ */
 function sanctionAt(account: MockAccount, at: number): RatingSanction | null {
   const blockAt = blockAtOf(account);
   if (blockAt !== null && blockAt <= at) return 'BLOCKED';
   const actions = mockFraudActionsOf(account.id).filter((item) => Date.parse(item.createdAt) <= at);
-  const stored = account.seller?.sanction;
-  const holdAction = actions.some((item) => item.action === 'HOLD_FEE' && !actions.some((later) => Number(later.id) > Number(item.id)
+  const holdActive = actions.some((item) => item.action === 'HOLD_FEE' && !actions.some((later) => Number(later.id) > Number(item.id)
     && (later.action === 'RELEASE_FEE' || later.action === 'HOLD_FEE') && later.target === item.target));
-  if ((stored?.kind === 'HOLD' && Date.parse(stored.since) <= at) || holdAction) return 'HOLD';
-  const warnAt = [
-    ...(stored?.kind === 'WARNING' ? [Date.parse(stored.since)] : []),
-    ...actions.filter((item) => item.action === 'WARN').map((item) => Date.parse(item.createdAt)),
-  ].filter((time) => time <= at && at - time <= WARNING_DAYS * DAY);
-  return warnAt.length ? 'WARNING' : null;
+  if (holdActive) return 'HOLD';
+  const warned = actions.some((item) => item.action === 'WARN' && at - Date.parse(item.createdAt) <= WARNING_DAYS * DAY);
+  return warned ? 'WARNING' : null;
 }
 
 /** `date` kuni reytingi: birinchi so'ralganda o'sha paytdagi chegaralar bilan hisoblanadi va saqlanadi. */
