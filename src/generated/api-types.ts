@@ -4674,6 +4674,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/finance/tax/withholding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Oylik 1% soliq reestri: har sotuvchi (JShShIR) bo‘yicha to‘langan va ushlangan
+         * @description Faqat «To‘landi» (PAID) pul yechishlar — rad etilgan, kartaga o‘tmagan va teskari yozilganlar kirmaydi. Oy — to‘lov jurnali vaqti (Toshkent). `ledger` — TAX hisobidagi oy yozuvlari bilan solishtiruv (`ok` = reestr jami teng). JShShIR — niqob; to‘liq raqam faqat eksportda.
+         */
+        get: operations["AdminTaxWithholdingController_registry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/finance/tax/withholding/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reestr fayli (CSV yoki XLSX) — to‘liq JShShIR bilan; har yuklash auditda
+         * @description Ustunlar: №, sotuvchi ID, F.I.Sh., JShShIR, to‘lovlar soni, to‘langan summa, ushlangan 1%, kartaga o‘tkazilgan, to‘lov sanalari; oxirida «Jami». CSV — UTF-8 BOM, «;». Audit (`tax-withholding.export`) yozilmasa — 503.
+         */
+        get: operations["AdminTaxWithholdingController_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/finance/operator-bonuses/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Operator bonus vedomosti (PDF) — BE-51 oylik hisobotidan
+         * @description Qatorlar va «Jami» — `GET /admin/finance/operator-bonuses` javobining `items` va `totals` i (qayta hisoblanmaydi). A4 albom, DejaVu shrift, har qatorda «Imzo» katagi. Yuklash auditda: `finance.operator-bonus.export` (`format: pdf`); audit yozilmasa fayl berilmaydi.
+         */
+        get: operations["AdminFinanceDocumentsController_bonusPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/finance/withdrawals/{id}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * To‘langan pul yechish kvitansiyasi (PDF) — moliya uchun
+         * @description Sotuvchi kabinetidagi kvitansiyaning o‘zi (`GET /affiliate/withdrawals/{id}/receipt`): to‘langan summa, ushlangan 1% soliq, kartaga o‘tgani, to‘lov sanasi, karta — faqat oxirgi 4 raqam. Summalar pul yechish yozuvidan. Faqat `PAID` so‘rov; boshqasi yoki yo‘q — 404. Yuklash auditda: `finance.withdrawal-receipt.download`.
+         */
+        get: operations["AdminFinanceDocumentsController_receipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/affiliate/income-statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Daromad ma’lumotnomasi (PDF): yil bo‘yicha oyma-oy to‘langan va ushlangan 1%
+         * @description Faqat o‘z «To‘landi» pul yechishlari (rad etilgan va qaytganlar kirmaydi). `year` berilmasa — joriy yil (Toshkent). To‘lov bo‘lmasa ham PDF (nollar bilan).
+         */
+        get: operations["AffiliateIncomeStatementController_statement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/wholesaler/settlements": {
         parameters: {
             query?: never;
@@ -5663,6 +5763,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/metrics/gates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Darvozalar (TZ 10): A va B mezonlari haftalik, ketma-ket haftalar
+         * @description To‘liq haftalar (Dush–Yak, Toshkent), eskidan yangiga. Har mezon: oxirgi hafta qiymati, holati (MET / NOT_MET / NO_DATA), ketma-ket haftalar soni va tarixi. «Hissa» va «oylik operatsion foyda» xarajat kiritilmaguncha (EQ-21) — NO_DATA: bajarilmagan deb hisoblanmaydi va ketma-ketlikni buzmaydi, lekin darvoza `passed` bo‘lmaydi.
+         */
+        get: operations["AdminGatesController_gates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/metrics/export": {
         parameters: {
             query?: never;
@@ -6170,6 +6290,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/calls/recording-retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Yozuv saqlash muddati (TEL-6)
+         * @description Oddiy yozuv — `retentionDays` (sukut 90); nizoli — 1 yil.
+         */
+        get: operations["CallsController_retention"];
+        /**
+         * Yozuv saqlash muddatini o‘zgartirish (superadmin)
+         * @description Yangi yozuvlarga qo‘llanadi; mavjud yozuvlarning muddati o‘zgarmaydi. Auditda avvalgi va yangi qiymat.
+         */
+        put: operations["CallsController_setRetention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calls/{id}/dispute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Qo‘ng‘iroqni nizoli deb belgilash (yozuv 1 yil, o‘z nusxasi)
+         * @description Buyurtma nizosi, qaytarish so‘rovi, Elchi ziddiyati va firibgarlik avtomatik belgilanadi; bu — qo‘lda.
+         */
+        put: operations["CallsController_setDispute"];
+        post?: never;
+        /**
+         * Nizo belgisini olish
+         * @description Muddat yana oddiy; o‘z nusxasi muddat tugaganda kunlik jarayonda o‘chiriladi.
+         */
+        delete: operations["CallsController_clearDispute"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/call-recordings/{token}": {
         parameters: {
             query?: never;
@@ -6606,6 +6774,125 @@ export interface paths {
          * @description Faqat omborchi va superadmin. Tartib: akt (404) → topshirilgan bo‘lsin (409 «Akt hali topshirilmagan») → skan hali yo‘q (409 «Imzolangan akt allaqachon yuklangan» — almashtirilmaydi [taklif]) → fayl: bitta, `file` maydonida, JPG/PNG/PDF (tarkibidan), 10 MB gacha — 400 `details[file]`. Yopiq saqlanadi. Audit `…act.signed`. Bir daqiqada 30 tadan ortiq — 429.
          */
         post: operations["WarehouseWholesalerReturnsController_signed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/warehouse/sku/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kod skani: SKU, shtrix-kod yoki yacheyka
+         * @description `type` berilmasa — avval yacheyka, keyin SKU / shtrix-kod (aniq moslik). SKU: qoldiq, band, sotuvga tayyor, yacheykalar bo‘yicha dona, partiyalar (muddat, yacheyka), oxirgi 10 harakat. Yacheyka: undagi tovarlar va partiyalar.
+         */
+        get: operations["WarehouseSkuController_lookup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/warehouse/sku/{variantId}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Yacheykadan yacheykaga ko‘chirish
+         * @description Qoldiq o‘zgarmaydi, faqat joyi; harakat jurnalida `TRANSFER` (`referenceType: CELL_MOVE`). `lotId` berilsa — partiya ham ko‘chadi, berilmasa partiyalar o‘z yacheykasida qoladi.
+         */
+        post: operations["WarehouseSkuController_move"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/warehouse/sku/{variantId}/label": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SKU yorlig‘i PDF (Code128)
+         * @description Termo yorliq (sukut 100×60 mm, sozlamadan): nom, Code128 — yig‘ish skaneri taniydigan kod (shtrix-kod bo‘lsa — u, bo‘lmasa SKU), SKU va yacheyka. `copies` — nusxa (har biri alohida bet).
+         */
+        get: operations["WarehouseSkuController_label"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/warehouse/cells": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Yacheykalar ma’lumotnomasi
+         * @description Kod tartibida; har yacheykada jami dona va SKU soni.
+         */
+        get: operations["WarehouseSkuController_cells"];
+        put?: never;
+        /** Yangi yacheyka */
+        post: operations["WarehouseSkuController_createCell"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/warehouse/cells/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Yacheyka tahriri: kod, zona, faollik
+         * @description Kod o‘zgarsa — SKU larning asosiy yacheykasi ham. Nofaol yacheykaga ko‘chirish va qabul bo‘lmaydi; undagi tovar joyida qoladi.
+         */
+        patch: operations["WarehouseSkuController_updateCell"];
+        trace?: never;
+    };
+    "/api/v1/warehouse/settings/sku-label": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** SKU yorlig‘i o‘lchami (mm) */
+        get: operations["WarehouseSkuController_labelSettings"];
+        /** SKU yorlig‘i o‘lchamini o‘zgartirish (printer tanlanganda) */
+        put: operations["WarehouseSkuController_setLabelSettings"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7522,6 +7809,70 @@ export interface paths {
          * @description Qatorlar JSON dagi `items` bilan bir xil, oxirida «Jami». Yuklab olish auditga yoziladi: `finance.operator-bonus.export` (`entityType=OperatorBonusReport`, `entityId` — oy); audit yozilmasa fayl berilmaydi.
          */
         get: operations["AdminOperatorBonusReportController_csv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/operators/{id}/remote-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Masofadan ishlash ruxsati
+         * @description `mobileReady` — operatorga MOBILE telefon biriktirilgan (masofadan lid olish uchun shart, BE-15 telefon yo‘li).
+         */
+        get: operations["AdminOperatorRemoteAccessController_get"];
+        /**
+         * Masofadan ishlashga ruxsat berish yoki olish
+         * @description Faqat operatorga (OPERATOR_LEAD). `false` — ochiq sessiyalar darhol tugaydi (keyingi so‘rov 401), bronlar navbatga qaytadi, holat «chiqdi». Har o‘zgarish auditda.
+         */
+        put: operations["AdminOperatorRemoteAccessController_set"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/elchi-forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Elchi quvvat prognozi: viloyatlar bo‘yicha ertangi va keyingi kunlar posilka soni
+         * @description Hozirgi holat bo‘yicha hisoblanadi (saqlanmaydi, yuborilmaydi). Ertangi kun — tasdiqlangan, hali Elchi’ga topshirilmagan buyurtmalar (CONFIRMED, PICKING, PACKED) + oxirgi 4 hafta haftaning shu kunidagi yangi buyurtmalar o‘rtachasi; keyingi kunlar — faqat o‘rtacha (yuqoriga yaxlitlangan). Elchi’ga har kuni 18:00 (Toshkent, sozlama) yuboriladi — tarix: `GET admin/elchi-forecast/dispatches`.
+         */
+        get: operations["AdminElchiForecastController_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/elchi-forecast/dispatches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Elchi prognozi yuborish tarixi (kunga bitta qator, yangisi tepada)
+         * @description Holat: SENT — yuborildi; PENDING — qayta urinish kutilmoqda; FAILED — urinishlar tugadi, adminga xabar berildi; SKIPPED — kanal o‘chiq (EQ-06 gacha), prognoz saqlandi. `forecast` — yuborilgan nusxa.
+         */
+        get: operations["AdminElchiForecastController_dispatches"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9389,7 +9740,7 @@ export interface components {
         };
         OrderSmsResendRequestDto: {
             /**
-             * @description Qaysi SMS: shablon kodi (`order_confirmed | order_in_transit | order_delivered`) yoki jurnaldagi `title`
+             * @description Qaysi SMS: shablon kodi (`order_confirmed | order_in_transit | order_delivered | order_cancelled | order_return_requested`) yoki jurnaldagi `title`
              * @example order_confirmed
              */
             template: string;
@@ -9399,7 +9750,7 @@ export interface components {
              * @example order_confirmed
              * @enum {string}
              */
-            template: "order_confirmed" | "order_in_transit" | "order_delivered";
+            template: "order_confirmed" | "order_in_transit" | "order_delivered" | "order_cancelled" | "order_return_requested";
             /**
              * @description Qo‘lda qayta yuborilganida — «… — qayta yuborildi»
              * @example Buyurtma tasdiqlandi
@@ -16213,6 +16564,79 @@ export interface components {
             /** @example 1 */
             totalPages: number;
         };
+        TaxWithholdingRowDto: {
+            /** @example 42 */
+            affiliateId: string;
+            /** @example 7 */
+            applicationId: string | null;
+            /** @example Aliyev Vali */
+            fullName: string | null;
+            /**
+             * @description JShShIR niqobi (oxirgi 4 raqam). To‘liq raqam faqat eksportda — yuklash auditga yoziladi
+             * @example **********1234
+             */
+            pinflMasked: string | null;
+            /** @example 1 */
+            payments: number;
+            /**
+             * @description To‘langan summa (brutto)
+             * @example 1000000
+             */
+            gross: number;
+            /**
+             * @description Ushlangan 1%
+             * @example 10000
+             */
+            tax: number;
+            /**
+             * @description Kartaga o‘tkazilgan
+             * @example 990000
+             */
+            net: number;
+            /**
+             * @example [
+             *       "2026-12-14"
+             *     ]
+             */
+            paidDates: string[];
+            /**
+             * @example [
+             *       "15"
+             *     ]
+             */
+            withdrawalIds: string[];
+        };
+        TaxWithholdingTotalsDto: {
+            sellers: number;
+            payments: number;
+            gross: number;
+            tax: number;
+            net: number;
+            /** @description JShShIRsiz qatorlar (maqom qo‘lda belgilangan) */
+            withoutPinfl: number;
+        };
+        TaxWithholdingLedgerCheckDto: {
+            /** @description TAX hisobidagi shu oy yozuvlari yig‘indisi */
+            taxEntriesSum: number;
+            taxEntries: number;
+            /** @description Shu jurnallarda sotuvchi hisobidan yechilgan summa */
+            withdrawnSum: number;
+            diff: number;
+            /** @description Reestr jami = TAX hisobidagi oy yozuvlari */
+            ok: boolean;
+            taxAccountBalance: number;
+            taxAccountEntriesSum: number;
+            taxAccountOk: boolean;
+        };
+        TaxWithholdingRegistryDto: {
+            /** @example 2026-12 */
+            month: string;
+            rows: components["schemas"]["TaxWithholdingRowDto"][];
+            totals: components["schemas"]["TaxWithholdingTotalsDto"];
+            ledger: components["schemas"]["TaxWithholdingLedgerCheckDto"];
+            payerName: string | null;
+            payerTin: string | null;
+        };
         WholesalerProfileDto: {
             /** @example 15 */
             id: string;
@@ -17507,6 +17931,71 @@ export interface components {
             /** @description Faqat kun kesimida */
             finance: components["schemas"]["PlatformFinanceMetricsDto"] | null;
         };
+        GateWeekDto: {
+            /**
+             * @description Dushanba (kiradi)
+             * @example 2026-12-14
+             */
+            from: string;
+            /**
+             * @description Yakshanba (kiradi)
+             * @example 2026-12-20
+             */
+            to: string;
+        };
+        GateCriterionWeekDto: {
+            /**
+             * @description Hafta dushanbasi
+             * @example 2026-12-14
+             */
+            week: string;
+            value: number | null;
+            /** @enum {string} */
+            status: "MET" | "NOT_MET" | "NO_DATA";
+        };
+        GateCriterionDto: {
+            /** @example A_APPROVE_RATE */
+            key: string;
+            /** @example approveRate */
+            metric: string;
+            /** @example Tasdiq foizi */
+            title: string;
+            /** @enum {string} */
+            operator: ">=" | "<=" | ">";
+            /** @example 45 */
+            threshold: number;
+            /** @example % */
+            unit: string;
+            /** @description Oxirgi hafta qiymati */
+            value: number | null;
+            /**
+             * @description Oxirgi hafta holati
+             * @enum {string}
+             */
+            status: "MET" | "NOT_MET" | "NO_DATA";
+            /** @description Oxirgi haftadan orqaga ketma-ket bajarilgan haftalar; «ma’lumot yo‘q» haftasi sanalmaydi va ketma-ketlikni buzmaydi [taklif] */
+            consecutiveWeeks: number;
+            /** @description Eskidan yangiga */
+            history: components["schemas"]["GateCriterionWeekDto"][];
+        };
+        GateDto: {
+            /** @enum {string} */
+            gate: "A" | "B";
+            /** @description Ketma-ket haftalar: haftada hech bir mezon «bajarilmadi» emas va kamida bittasi bajarilgan («ma’lumot yo‘q» mezon ketma-ketlikni buzmaydi) [taklif] */
+            consecutiveWeeks: number;
+            /** @example 4 */
+            requiredWeeks: number;
+            /** @description Darvozadan o‘tildi: ketma-ket haftalar ≥ talab va oxirgi haftada barcha mezonlar o‘lchangan (`missingData` bo‘sh) */
+            passed: boolean;
+            /** @description Oxirgi haftada «ma’lumot yo‘q» mezonlar kalitlari */
+            missingData: string[];
+            criteria: components["schemas"]["GateCriterionDto"][];
+        };
+        MetricsGatesDto: {
+            /** @description Eskidan yangiga */
+            weeks: components["schemas"]["GateWeekDto"][];
+            gates: components["schemas"]["GateDto"][];
+        };
         WholesalerSalesExportRequestDto: {
             /**
              * @description Davr boshi — Toshkent kuni (kiradi)
@@ -17658,7 +18147,7 @@ export interface components {
             /** @example 118 */
             durationSeconds: number | null;
             /** @enum {string} */
-            recording: "NONE" | "LIVE" | "PENDING" | "READY" | "MISSING";
+            recording: "NONE" | "LIVE" | "PENDING" | "READY" | "MISSING" | "EXPIRED";
         };
         LeadAttemptDto: {
             /**
@@ -18316,6 +18805,32 @@ export interface components {
              */
             comment: string;
         };
+        CallRecordingDisputeDto: {
+            /** @enum {string} */
+            reason: "RETURN_REQUESTED" | "ORDER_DISPUTE" | "ELCHI_CONFLICT" | "FRAUD" | "ADMIN";
+            /** @example Mijoz shikoyati */
+            note: string | null;
+            /** @example 2026-12-22T09:00:00.000Z */
+            at: string;
+            /**
+             * @description Nizo sababli shu vaqtgacha saqlanadi
+             * @example 2027-12-22T09:00:00.000Z
+             */
+            until: string;
+        };
+        CallRecordingRetentionDto: {
+            /**
+             * @description Amaldagi saqlash muddati (oddiy yoki nizo — qaysi kechroq); yozuv yo‘q — null
+             * @example 2027-03-22T09:00:00.000Z
+             */
+            keepUntil: string | null;
+            dispute: components["schemas"]["CallRecordingDisputeDto"] | null;
+            /**
+             * @description O‘z shifrlangan nusxasi (faqat nizoli yozuvda); STORED — provayderdan mustaqil tinglanadi
+             * @enum {string|null}
+             */
+            copy: "PENDING" | "STORED" | "FAILED" | "DELETED" | null;
+        };
         LeadCallDto: {
             /** @example 501 */
             id: string;
@@ -18363,16 +18878,18 @@ export interface components {
              */
             suggestedOutcome: "CONFIRMED" | "NO_ANSWER" | "BUSY" | "PHONE_OFF" | "CALL_LATER" | "THINKING" | "REJECTED" | "INVALID" | "DUPLICATE" | null;
             /**
-             * @description NONE — suhbat bo‘lmagan; LIVE — suhbat ketmoqda; PENDING — yozuv kutilmoqda; MISSING — yozuvsiz, hisobotda xato (TEL-3)
+             * @description NONE — suhbat bo‘lmagan; LIVE — suhbat ketmoqda; PENDING — yozuv kutilmoqda; MISSING — yozuvsiz, hisobotda xato (TEL-3); EXPIRED — saqlash muddati tugagan (TEL-6)
              * @example READY
              * @enum {string}
              */
-            recording: "NONE" | "LIVE" | "PENDING" | "READY" | "MISSING";
+            recording: "NONE" | "LIVE" | "PENDING" | "READY" | "MISSING" | "EXPIRED";
             /**
              * @description Natija kiritilgan urinish; hali natijasiz — null
              * @example 9001
              */
             attemptId: string | null;
+            /** @description BE-52 (TEL-6): yozuv muddati, nizo belgisi va o‘z nusxasi */
+            retention: components["schemas"]["CallRecordingRetentionDto"];
         };
         CallPageDto: {
             items: components["schemas"]["LeadCallDto"][];
@@ -18395,6 +18912,30 @@ export interface components {
              * @enum {string}
              */
             mode?: "LISTEN" | "DOWNLOAD";
+        };
+        RecordingRetentionSettingDto: {
+            /** @example 90 */
+            retentionDays: number;
+            /**
+             * @description Nizoli yozuv: 1 yil (TZ, o‘zgarmaydi)
+             * @example 365
+             */
+            disputeKeepDays: number;
+            /** @example 1 */
+            updatedBy: string | null;
+            /** @example 2026-12-22T09:00:00.000Z */
+            updatedAt: string;
+        };
+        UpdateRecordingRetentionDto: {
+            /**
+             * @description Yangi yozuvlarga qo‘llanadi; mavjudlarining muddati o‘zgarmaydi
+             * @example 90
+             */
+            retentionDays: number;
+        };
+        SetCallDisputeDto: {
+            /** @example Mijoz operator gapini rad etmoqda */
+            note: string;
         };
         OperatorPhoneDto: {
             /** @example 41 */
@@ -18776,6 +19317,57 @@ export interface components {
             /** @example OT-000001 */
             id: string;
             signedScan: components["schemas"]["WholesalerReturnSignedScanDto"];
+        };
+        WarehouseSkuMoveDto: {
+            /**
+             * @description Qaysi yacheykadan
+             * @example A-01
+             */
+            fromCell: string;
+            /**
+             * @description Qaysi yacheykaga (faol)
+             * @example B-02
+             */
+            toCell: string;
+            /** @example 10 */
+            quantity: number;
+            /**
+             * @description Partiya (muddatli tovar): shu partiya ham yangi yacheykaga o‘tadi (qisman bo‘lsa — partiya ikkiga bo‘linadi)
+             * @example 42
+             */
+            lotId?: string;
+        };
+        WarehouseCellCreateDto: {
+            /**
+             * @description Yacheyka kodi (katta harfga o‘tkaziladi), takrori — 409
+             * @example A-01
+             */
+            code: string;
+            /**
+             * @description Zona; berilmasa — koddagi birinchi «-» gacha qism
+             * @example A
+             */
+            zone?: string;
+        };
+        WarehouseCellUpdateDto: {
+            /**
+             * @description Yangi kod — SKU larning asosiy yacheykasi ham yangilanadi; takrori — 409
+             * @example A-02
+             */
+            code?: string;
+            /** @example A */
+            zone?: string;
+            /**
+             * @description false — yangi joylash va qabul bu yacheykaga bo‘lmaydi
+             * @example false
+             */
+            isActive?: boolean;
+        };
+        SkuLabelSettingsDto: {
+            /** @example 100 */
+            widthMm: number;
+            /** @example 60 */
+            heightMm: number;
         };
         AdminLotReturnRequestScheduleDto: {
             /**
@@ -19854,7 +20446,7 @@ export interface components {
              * @example booking_minutes
              * @enum {string}
              */
-            key: "retry_1_minutes" | "retry_2_hours" | "retry_3_hours" | "retry_next_day_at" | "max_attempts" | "contact_window_days" | "call_window_start" | "call_window_end" | "callback_grace_minutes" | "booking_minutes" | "max_new_bookings" | "reminder_minutes" | "finished_order_new_lead";
+            key: "retry_1_minutes" | "retry_2_hours" | "retry_3_hours" | "retry_next_day_at" | "max_attempts" | "contact_window_days" | "call_window_start" | "call_window_end" | "callback_grace_minutes" | "booking_minutes" | "max_new_bookings" | "reminder_minutes" | "finished_order_new_lead" | "no_answer_sms";
             /**
              * @description TZ 5-bo‘lim qoidasi raqami
              * @example 5
@@ -19907,7 +20499,7 @@ export interface components {
              * @example booking_minutes
              * @enum {string}
              */
-            key: "retry_1_minutes" | "retry_2_hours" | "retry_3_hours" | "retry_next_day_at" | "max_attempts" | "contact_window_days" | "call_window_start" | "call_window_end" | "callback_grace_minutes" | "booking_minutes" | "max_new_bookings" | "reminder_minutes" | "finished_order_new_lead";
+            key: "retry_1_minutes" | "retry_2_hours" | "retry_3_hours" | "retry_next_day_at" | "max_attempts" | "contact_window_days" | "call_window_start" | "call_window_end" | "callback_grace_minutes" | "booking_minutes" | "max_new_bookings" | "reminder_minutes" | "finished_order_new_lead" | "no_answer_sms";
             /**
              * @description Yangi qiymat kuchga kiradigan paytdagi oldingi qiymat
              * @example 10
@@ -19946,7 +20538,7 @@ export interface components {
              * @example booking_minutes
              * @enum {string}
              */
-            key: "retry_1_minutes" | "retry_2_hours" | "retry_3_hours" | "retry_next_day_at" | "max_attempts" | "contact_window_days" | "call_window_start" | "call_window_end" | "callback_grace_minutes" | "booking_minutes" | "max_new_bookings" | "reminder_minutes" | "finished_order_new_lead";
+            key: "retry_1_minutes" | "retry_2_hours" | "retry_3_hours" | "retry_next_day_at" | "max_attempts" | "contact_window_days" | "call_window_start" | "call_window_end" | "callback_grace_minutes" | "booking_minutes" | "max_new_bookings" | "reminder_minutes" | "finished_order_new_lead" | "no_answer_sms";
             /**
              * @description Bekor qilingach o‘sha vaqtda amalda bo‘ladigan qiymat
              * @example 10
@@ -20894,6 +21486,134 @@ export interface components {
             items: components["schemas"]["OperatorBonusReportRowDto"][];
             /** @description Jami (operatorId va operatorName — bo‘sh) */
             totals: components["schemas"]["OperatorBonusReportRowDto"];
+        };
+        OperatorRemoteAccessDto: {
+            /** @example 41 */
+            operatorId: string;
+            /**
+             * @description Sukut — `false`
+             * @example false
+             */
+            allowed: boolean;
+            /**
+             * @description Operatorga MOBILE telefon biriktirilgan (`PUT /admin/operators/{id}/phone`). `false` bo‘lsa masofaviy operatorga lid berilmaydi (409 OPERATOR_MOBILE_MISSING)
+             * @example false
+             */
+            mobileReady: boolean;
+            /**
+             * @description Ruxsat olinganda navbatga qaytgan bronlar soni (boshqa holatda 0)
+             * @example 0
+             */
+            releasedBookings: number;
+        };
+        SetOperatorRemoteAccessDto: {
+            /**
+             * @description `true` — telefon yoki planshetdan ishlashi mumkin
+             * @example true
+             */
+            allowed: boolean;
+        };
+        ElchiForecastRegionDto: {
+            /**
+             * @description Viloyat SOATO kodi
+             * @example 1726
+             */
+            regionSoato: string;
+            /**
+             * @description Elchi geo keshidan; olinmasa — null
+             * @example Toshkent shahri
+             */
+            regionName: string | null;
+            /**
+             * @description Tasdiqlangan, hali Elchi’ga topshirilmagan buyurtmalar (faqat ertangi kunda, boshqa kunlarda 0)
+             * @example 120
+             */
+            pending: number;
+            /**
+             * @description Oxirgi 4 hafta haftaning shu kunidagi yangi buyurtmalar o‘rtachasi
+             * @example 35.5
+             */
+            average: number;
+            /**
+             * @description Prognoz: pending + o‘rtacha (yuqoriga yaxlitlangan)
+             * @example 156
+             */
+            forecast: number;
+        };
+        ElchiForecastDayDto: {
+            /**
+             * @description Kun (Toshkent)
+             * @example 2026-12-23
+             */
+            date: string;
+            /**
+             * @description Barcha viloyatlar yig‘indisi
+             * @example 196
+             */
+            total: number;
+            regions: components["schemas"]["ElchiForecastRegionDto"][];
+        };
+        ElchiForecastDto: {
+            /**
+             * @description Idempotent kalit (kunga bitta): qabul qiluvchi takrorni shu bilan tashlaydi
+             * @example elchi-forecast:2026-12-22
+             */
+            key: string;
+            /**
+             * @description Prognoz tuzilgan kun (Toshkent)
+             * @example 2026-12-22
+             */
+            asOfDate: string;
+            /** @example 2026-12-22T13:00:00.000Z */
+            generatedAt: string;
+            /** @example PENDING_PLUS_WEEKDAY_AVG_4W */
+            method: string;
+            /**
+             * @description O‘rtacha uchun haftalar soni
+             * @example 4
+             */
+            weeks: number;
+            days: components["schemas"]["ElchiForecastDayDto"][];
+        };
+        ElchiForecastDispatchDto: {
+            /**
+             * @description Yuborish kuni (Toshkent) — kunga bitta
+             * @example 2026-12-22
+             */
+            date: string;
+            /** @enum {string} */
+            status: "PENDING" | "SENT" | "FAILED" | "SKIPPED";
+            /**
+             * @description Kanal adapteri (off, stub; EQ-06 dan keyin — haqiqiy)
+             * @example off
+             */
+            channel: string;
+            /** @example 1 */
+            attempts: number;
+            lastError: string | null;
+            lastAttemptAt: string | null;
+            /** @description Keyingi urinish (PENDING da) */
+            nextAttemptAt: string | null;
+            sentAt: string | null;
+            /** @description Kanal javobidagi havola/ID */
+            reference: string | null;
+            /** @description Adminga xabar yozilgan vaqt (FAILED) */
+            alertedAt: string | null;
+            /**
+             * @description Ertangi kun jami
+             * @example 196
+             */
+            nextDayTotal: number;
+            /** @description Yuborilgan (yoki yuboriladigan) nusxa */
+            forecast: components["schemas"]["ElchiForecastDto"];
+            createdAt: string;
+        };
+        ElchiForecastDispatchPageDto: {
+            items: components["schemas"]["ElchiForecastDispatchDto"][];
+            total: number;
+            page: number;
+            limit: number;
+            totalPages: number;
         };
     };
     responses: never;
@@ -30586,6 +31306,207 @@ export interface operations {
             };
         };
     };
+    AdminTaxWithholdingController_registry: {
+        parameters: {
+            query: {
+                /** @description Oy (Toshkent vaqti): to‘lov jurnali shu oyda yozilgan */
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxWithholdingRegistryDto"];
+                };
+            };
+            /** @description month: YYYY-MM */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Faqat FINANCE va SUPERADMIN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminTaxWithholdingController_export: {
+        parameters: {
+            query: {
+                /** @description Oy (Toshkent vaqti): to‘lov jurnali shu oyda yozilgan */
+                month: string;
+                format?: "csv" | "xlsx";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fayl: `Content-Disposition: attachment; filename="soliq-reestri_<YYYY-MM>.<csv|xlsx>"` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description month: YYYY-MM; format: csv | xlsx */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Faqat FINANCE va SUPERADMIN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Audit yozilmadi yoki JShShIR kaliti sozlanmagan */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminFinanceDocumentsController_bonusPdf: {
+        parameters: {
+            query: {
+                /** @description Oy, `YYYY-MM` (Toshkent vaqti bo‘yicha 1-kun 00:00 dan keyingi oyning 1-kuni 00:00 gacha) */
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF: `Content-Disposition: attachment; filename="operator-bonus_<YYYY-MM>.pdf"` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description `month` — YYYY-MM emas */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FINANCE yoki SUPERADMIN emas; cookie bilan so‘rovda `Authorization` ham, `X-Requested-With` ham yo‘q */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Audit yozilmadi (fayl berilmaydi) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminFinanceDocumentsController_receipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF: `Content-Disposition: attachment; filename="kvitansiya_<id>.pdf"` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description FINANCE yoki SUPERADMIN emas; cookie bilan so‘rovda `Authorization` ham, `X-Requested-With` ham yo‘q */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Kvitansiya topilmadi */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Audit yozilmadi (fayl berilmaydi) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AffiliateIncomeStatementController_statement: {
+        parameters: {
+            query?: {
+                /** @description Yil (Toshkent vaqti); berilmasa — joriy yil */
+                year?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF, `Content-Disposition: attachment; filename="daromad-malumotnomasi_<yil>.pdf"` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description year: YYYY */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Audit yozilmadi */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WholesalerSettlementsController_list: {
         parameters: {
             query?: {
@@ -33207,6 +34128,37 @@ export interface operations {
             };
         };
     };
+    AdminGatesController_gates: {
+        parameters: {
+            query?: {
+                /** @description Nechta to‘liq hafta (Dush–Yak, Toshkent), sukutda 8 */
+                weeks?: number;
+                /** @description Oxirgi hafta shu kundan kech tugamaydi (Toshkent kuni). Sukutda — kechagi kun: joriy (tugamagan) hafta kirmaydi */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricsGatesDto"];
+                };
+            };
+            /** @description SUPERADMIN dan boshqa rol */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AdminMetricsExportController_export: {
         parameters: {
             query: {
@@ -33400,7 +34352,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description errorCode OPERATOR_ON_BREAK — operator tanaffusda; OPERATOR_OFFLINE — «ishda» holati tanlanmagan; BOOKING_LIMIT_REACHED — 5 ta bron to‘lgan */
+            /** @description errorCode OPERATOR_ON_BREAK — operator tanaffusda; OPERATOR_OFFLINE — «ishda» holati tanlanmagan; BOOKING_LIMIT_REACHED — 5 ta bron to‘lgan; OPERATOR_MOBILE_MISSING — telefon yoki planshetdan ishlayotgan operatorga mobil raqam biriktirilmagan (BE-78) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -33924,7 +34876,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description OPERATOR_PHONE_MISSING — telefon biriktirilmagan; CALL_ACTIVE — operatorda yoki shu lidda tugamagan qo‘ng‘iroq bor; CALL_REQUEST_EXPIRED — so‘rov eskirdi */
+            /** @description OPERATOR_PHONE_MISSING — telefon biriktirilmagan; OPERATOR_MOBILE_MISSING — telefon yoki planshetdan ishlayotgan operatorga mobil raqam biriktirilmagan (BE-78); CALL_ACTIVE — operatorda yoki shu lidda tugamagan qo‘ng‘iroq bor; CALL_REQUEST_EXPIRED — so‘rov eskirdi */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -33957,7 +34909,7 @@ export interface operations {
                 operatorId?: string;
                 leadId?: string;
                 /** @description MISSING — yozuvsiz qo‘ng‘iroqlar (xato) */
-                recording?: "NONE" | "LIVE" | "PENDING" | "READY" | "MISSING";
+                recording?: "NONE" | "LIVE" | "PENDING" | "READY" | "MISSING" | "EXPIRED";
                 page?: number;
                 limit?: number;
             };
@@ -34043,7 +34995,7 @@ export interface operations {
                 operatorId?: string;
                 leadId?: string;
                 /** @description MISSING — yozuvsiz qo‘ng‘iroqlar (xato) */
-                recording?: "NONE" | "LIVE" | "PENDING" | "READY" | "MISSING";
+                recording?: "NONE" | "LIVE" | "PENDING" | "READY" | "MISSING" | "EXPIRED";
                 page?: number;
                 limit?: number;
             };
@@ -34099,6 +35051,101 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    CallsController_retention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingRetentionSettingDto"];
+                };
+            };
+        };
+    };
+    CallsController_setRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRecordingRetentionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordingRetentionSettingDto"];
+                };
+            };
+        };
+    };
+    CallsController_setDispute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCallDisputeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallRecordingRetentionDto"];
+                };
+            };
+            /** @description Qo‘ng‘iroq yo‘q */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CallsController_clearDispute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallRecordingRetentionDto"];
+                };
             };
         };
     };
@@ -35185,6 +36232,318 @@ export interface operations {
             };
             /** @description So‘rov kech yetib keldi — qayta yuboring */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WarehouseSkuController_lookup: {
+        parameters: {
+            query?: {
+                /** @description Kod turi aniq bo‘lsa; berilmasa — avval yacheyka, keyin SKU/shtrix-kod */
+                type?: "sku" | "cell";
+            };
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description `type: SKU` yoki `type: CELL` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown | unknown;
+                };
+            };
+            /** @description Rol ruxsat etilmagan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CODE_NOT_FOUND — bunday SKU, shtrix-kod yoki yacheyka yo‘q */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description AMBIGUOUS_CODE — shtrix-kod bir nechta tovarda */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WarehouseSkuController_move: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                variantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WarehouseSkuMoveDto"];
+            };
+        };
+        responses: {
+            /** @description SKU ning yangi holati */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Rol ruxsat etilmagan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SKU_NOT_IN_STOCK, CELL_NOT_FOUND, LOT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INSUFFICIENT_IN_CELL — yacheykada yetarli emas; CELL_INACTIVE; LOT_NOT_IN_CELL; INSUFFICIENT_IN_LOT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WarehouseSkuController_label: {
+        parameters: {
+            query?: {
+                copies?: number;
+                /** @description Yorliqdagi yacheyka; berilmasa — SKU ning asosiy yacheykasi */
+                cell?: string;
+            };
+            header?: never;
+            path: {
+                variantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chop etishga tayyor PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description CODE_NOT_ENCODABLE — kod Code128 ga sig‘maydi */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rol ruxsat etilmagan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SKU_NOT_FOUND, CELL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WarehouseSkuController_cells: {
+        parameters: {
+            query?: {
+                /** @description Kod bo‘yicha qidiruv */
+                search?: string;
+                zone?: string;
+                active?: boolean;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Rol ruxsat etilmagan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WarehouseSkuController_createCell: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WarehouseCellCreateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Rol ruxsat etilmagan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CELL_EXISTS — kod takrori */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WarehouseSkuController_updateCell: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WarehouseCellUpdateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Rol ruxsat etilmagan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CELL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CELL_EXISTS — kod takrori */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WarehouseSkuController_labelSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkuLabelSettingsDto"];
+                };
+            };
+            /** @description Rol ruxsat etilmagan */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WarehouseSkuController_setLabelSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkuLabelSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkuLabelSettingsDto"];
+                };
+            };
+            /** @description Rol ruxsat etilmagan */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -36343,7 +37702,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                key: "retry_1_minutes" | "retry_2_hours" | "retry_3_hours" | "retry_next_day_at" | "max_attempts" | "contact_window_days" | "call_window_start" | "call_window_end" | "callback_grace_minutes" | "booking_minutes" | "max_new_bookings" | "reminder_minutes" | "finished_order_new_lead";
+                key: "retry_1_minutes" | "retry_2_hours" | "retry_3_hours" | "retry_next_day_at" | "max_attempts" | "contact_window_days" | "call_window_start" | "call_window_end" | "callback_grace_minutes" | "booking_minutes" | "max_new_bookings" | "reminder_minutes" | "finished_order_new_lead" | "no_answer_sms";
             };
             cookie?: never;
         };
@@ -36398,7 +37757,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                key: "retry_1_minutes" | "retry_2_hours" | "retry_3_hours" | "retry_next_day_at" | "max_attempts" | "contact_window_days" | "call_window_start" | "call_window_end" | "callback_grace_minutes" | "booking_minutes" | "max_new_bookings" | "reminder_minutes" | "finished_order_new_lead";
+                key: "retry_1_minutes" | "retry_2_hours" | "retry_3_hours" | "retry_next_day_at" | "max_attempts" | "contact_window_days" | "call_window_start" | "call_window_end" | "callback_grace_minutes" | "booking_minutes" | "max_new_bookings" | "reminder_minutes" | "finished_order_new_lead" | "no_answer_sms";
             };
             cookie?: never;
         };
@@ -37489,6 +38848,160 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    AdminOperatorRemoteAccessController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorRemoteAccessDto"];
+                };
+            };
+            /** @description Foydalanuvchi operator emas */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Foydalanuvchi topilmadi */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminOperatorRemoteAccessController_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetOperatorRemoteAccessDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorRemoteAccessDto"];
+                };
+            };
+            /** @description `allowed` boolean emas yoki foydalanuvchi operator emas */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Foydalanuvchi topilmadi */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminElchiForecastController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ElchiForecastDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminElchiForecastController_dispatches: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ElchiForecastDispatchPageDto"];
+                };
+            };
+            /** @description page yoki limit noto‘g‘ri */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
             };
         };
     };

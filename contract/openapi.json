@@ -16352,6 +16352,239 @@
         ]
       }
     },
+    "/api/v1/admin/finance/tax/withholding": {
+      "get": {
+        "description": "Faqat «To‘landi» (PAID) pul yechishlar — rad etilgan, kartaga o‘tmagan va teskari yozilganlar kirmaydi. Oy — to‘lov jurnali vaqti (Toshkent). `ledger` — TAX hisobidagi oy yozuvlari bilan solishtiruv (`ok` = reestr jami teng). JShShIR — niqob; to‘liq raqam faqat eksportda.",
+        "operationId": "AdminTaxWithholdingController_registry",
+        "parameters": [
+          {
+            "name": "month",
+            "required": true,
+            "in": "query",
+            "description": "Oy (Toshkent vaqti): to‘lov jurnali shu oyda yozilgan",
+            "schema": {
+              "example": "2026-12",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxWithholdingRegistryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "month: YYYY-MM"
+          },
+          "403": {
+            "description": "Faqat FINANCE va SUPERADMIN"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Oylik 1% soliq reestri: har sotuvchi (JShShIR) bo‘yicha to‘langan va ushlangan",
+        "tags": [
+          "admin-finance"
+        ]
+      }
+    },
+    "/api/v1/admin/finance/tax/withholding/export": {
+      "get": {
+        "description": "Ustunlar: №, sotuvchi ID, F.I.Sh., JShShIR, to‘lovlar soni, to‘langan summa, ushlangan 1%, kartaga o‘tkazilgan, to‘lov sanalari; oxirida «Jami». CSV — UTF-8 BOM, «;». Audit (`tax-withholding.export`) yozilmasa — 503.",
+        "operationId": "AdminTaxWithholdingController_export",
+        "parameters": [
+          {
+            "name": "month",
+            "required": true,
+            "in": "query",
+            "description": "Oy (Toshkent vaqti): to‘lov jurnali shu oyda yozilgan",
+            "schema": {
+              "example": "2026-12",
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "xlsx",
+              "type": "string",
+              "enum": [
+                "csv",
+                "xlsx"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Fayl: `Content-Disposition: attachment; filename=\"soliq-reestri_<YYYY-MM>.<csv|xlsx>\"`"
+          },
+          "400": {
+            "description": "month: YYYY-MM; format: csv | xlsx"
+          },
+          "403": {
+            "description": "Faqat FINANCE va SUPERADMIN"
+          },
+          "503": {
+            "description": "Audit yozilmadi yoki JShShIR kaliti sozlanmagan"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reestr fayli (CSV yoki XLSX) — to‘liq JShShIR bilan; har yuklash auditda",
+        "tags": [
+          "admin-finance"
+        ]
+      }
+    },
+    "/api/v1/admin/finance/operator-bonuses/pdf": {
+      "get": {
+        "description": "Qatorlar va «Jami» — `GET /admin/finance/operator-bonuses` javobining `items` va `totals` i (qayta hisoblanmaydi). A4 albom, DejaVu shrift, har qatorda «Imzo» katagi. Yuklash auditda: `finance.operator-bonus.export` (`format: pdf`); audit yozilmasa fayl berilmaydi.",
+        "operationId": "AdminFinanceDocumentsController_bonusPdf",
+        "parameters": [
+          {
+            "name": "month",
+            "required": true,
+            "in": "query",
+            "description": "Oy, `YYYY-MM` (Toshkent vaqti bo‘yicha 1-kun 00:00 dan keyingi oyning 1-kuni 00:00 gacha)",
+            "schema": {
+              "example": "2026-12",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF: `Content-Disposition: attachment; filename=\"operator-bonus_<YYYY-MM>.pdf\"`",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`month` — YYYY-MM emas"
+          },
+          "403": {
+            "description": "FINANCE yoki SUPERADMIN emas; cookie bilan so‘rovda `Authorization` ham, `X-Requested-With` ham yo‘q"
+          },
+          "503": {
+            "description": "Audit yozilmadi (fayl berilmaydi)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Operator bonus vedomosti (PDF) — BE-51 oylik hisobotidan",
+        "tags": [
+          "admin-finance"
+        ]
+      }
+    },
+    "/api/v1/admin/finance/withdrawals/{id}/receipt": {
+      "get": {
+        "description": "Sotuvchi kabinetidagi kvitansiyaning o‘zi (`GET /affiliate/withdrawals/{id}/receipt`): to‘langan summa, ushlangan 1% soliq, kartaga o‘tgani, to‘lov sanasi, karta — faqat oxirgi 4 raqam. Summalar pul yechish yozuvidan. Faqat `PAID` so‘rov; boshqasi yoki yo‘q — 404. Yuklash auditda: `finance.withdrawal-receipt.download`.",
+        "operationId": "AdminFinanceDocumentsController_receipt",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF: `Content-Disposition: attachment; filename=\"kvitansiya_<id>.pdf\"`",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FINANCE yoki SUPERADMIN emas; cookie bilan so‘rovda `Authorization` ham, `X-Requested-With` ham yo‘q"
+          },
+          "404": {
+            "description": "Kvitansiya topilmadi"
+          },
+          "503": {
+            "description": "Audit yozilmadi (fayl berilmaydi)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "To‘langan pul yechish kvitansiyasi (PDF) — moliya uchun",
+        "tags": [
+          "admin-finance"
+        ]
+      }
+    },
+    "/api/v1/affiliate/income-statement": {
+      "get": {
+        "description": "Faqat o‘z «To‘landi» pul yechishlari (rad etilgan va qaytganlar kirmaydi). `year` berilmasa — joriy yil (Toshkent). To‘lov bo‘lmasa ham PDF (nollar bilan).",
+        "operationId": "AffiliateIncomeStatementController_statement",
+        "parameters": [
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "description": "Yil (Toshkent vaqti); berilmasa — joriy yil",
+            "schema": {
+              "example": "2026",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF, `Content-Disposition: attachment; filename=\"daromad-malumotnomasi_<yil>.pdf\"`"
+          },
+          "400": {
+            "description": "year: YYYY"
+          },
+          "503": {
+            "description": "Audit yozilmadi"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Daromad ma’lumotnomasi (PDF): yil bo‘yicha oyma-oy to‘langan va ushlangan 1%",
+        "tags": [
+          "affiliate"
+        ]
+      }
+    },
     "/api/v1/wholesaler/settlements": {
       "get": {
         "operationId": "WholesalerSettlementsController_list",
@@ -20017,6 +20250,60 @@
         ]
       }
     },
+    "/api/v1/admin/metrics/gates": {
+      "get": {
+        "description": "To‘liq haftalar (Dush–Yak, Toshkent), eskidan yangiga. Har mezon: oxirgi hafta qiymati, holati (MET / NOT_MET / NO_DATA), ketma-ket haftalar soni va tarixi. «Hissa» va «oylik operatsion foyda» xarajat kiritilmaguncha (EQ-21) — NO_DATA: bajarilmagan deb hisoblanmaydi va ketma-ketlikni buzmaydi, lekin darvoza `passed` bo‘lmaydi.",
+        "operationId": "AdminGatesController_gates",
+        "parameters": [
+          {
+            "name": "weeks",
+            "required": false,
+            "in": "query",
+            "description": "Nechta to‘liq hafta (Dush–Yak, Toshkent), sukutda 8",
+            "schema": {
+              "minimum": 1,
+              "maximum": 26,
+              "example": 8,
+              "type": "number"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "Oxirgi hafta shu kundan kech tugamaydi (Toshkent kuni). Sukutda — kechagi kun: joriy (tugamagan) hafta kirmaydi",
+            "schema": {
+              "example": "2026-12-20",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricsGatesDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SUPERADMIN dan boshqa rol"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Darvozalar (TZ 10): A va B mezonlari haftalik, ketma-ket haftalar",
+        "tags": [
+          "admin-metrics"
+        ]
+      }
+    },
     "/api/v1/admin/metrics/export": {
       "get": {
         "description": "Qatorlar va jami — `GET /admin/metrics` shu `from`/`to`/`groupBy` bilan qaytaradigan qiymatlar (bitta funksiya). Kesimda null bo‘lgan ustunlar faylga kirmaydi; kun kesimida moliya ustunlari (hissa, platforma ulushi, sverka farqi, pul yechish muddati) kun qatorida. Sotuvchi va operator kesimida — ism (identity), offer kesimida — mahsulot nomi (catalog); topilmasa `#ID`. PDF — ko‘pi bilan 1000 qator (oshsa 400). Auditga yoziladi: `metrics.export` (davr, kesim, format, qatorlar soni, IP).",
@@ -20294,7 +20581,7 @@
             "description": "Navbat bo‘sh: errorCode LEAD_QUEUE_EMPTY"
           },
           "409": {
-            "description": "errorCode OPERATOR_ON_BREAK — operator tanaffusda; OPERATOR_OFFLINE — «ishda» holati tanlanmagan; BOOKING_LIMIT_REACHED — 5 ta bron to‘lgan"
+            "description": "errorCode OPERATOR_ON_BREAK — operator tanaffusda; OPERATOR_OFFLINE — «ishda» holati tanlanmagan; BOOKING_LIMIT_REACHED — 5 ta bron to‘lgan; OPERATOR_MOBILE_MISSING — telefon yoki planshetdan ishlayotgan operatorga mobil raqam biriktirilmagan (BE-78)"
           }
         },
         "security": [
@@ -21059,7 +21346,7 @@
             "description": "Lid topilmadi yoki bu operatorda emas"
           },
           "409": {
-            "description": "OPERATOR_PHONE_MISSING — telefon biriktirilmagan; CALL_ACTIVE — operatorda yoki shu lidda tugamagan qo‘ng‘iroq bor; CALL_REQUEST_EXPIRED — so‘rov eskirdi"
+            "description": "OPERATOR_PHONE_MISSING — telefon biriktirilmagan; OPERATOR_MOBILE_MISSING — telefon yoki planshetdan ishlayotgan operatorga mobil raqam biriktirilmagan (BE-78); CALL_ACTIVE — operatorda yoki shu lidda tugamagan qo‘ng‘iroq bor; CALL_REQUEST_EXPIRED — so‘rov eskirdi"
           },
           "502": {
             "description": "TELEPHONY_FAILED — provayder qo‘ng‘iroqni boshlamadi"
@@ -21133,7 +21420,8 @@
                 "LIVE",
                 "PENDING",
                 "READY",
-                "MISSING"
+                "MISSING",
+                "EXPIRED"
               ]
             }
           },
@@ -21315,7 +21603,8 @@
                 "LIVE",
                 "PENDING",
                 "READY",
-                "MISSING"
+                "MISSING",
+                "EXPIRED"
               ]
             }
           },
@@ -21411,6 +21700,155 @@
           }
         ],
         "summary": "Yozuvni tinglash yoki yuklab olish havolasi (vaqtli)",
+        "tags": [
+          "calls"
+        ]
+      }
+    },
+    "/api/v1/calls/recording-retention": {
+      "get": {
+        "description": "Oddiy yozuv — `retentionDays` (sukut 90); nizoli — 1 yil.",
+        "operationId": "CallsController_retention",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordingRetentionSettingDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Yozuv saqlash muddati (TEL-6)",
+        "tags": [
+          "calls"
+        ]
+      },
+      "put": {
+        "description": "Yangi yozuvlarga qo‘llanadi; mavjud yozuvlarning muddati o‘zgarmaydi. Auditda avvalgi va yangi qiymat.",
+        "operationId": "CallsController_setRetention",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRecordingRetentionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordingRetentionSettingDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Yozuv saqlash muddatini o‘zgartirish (superadmin)",
+        "tags": [
+          "calls"
+        ]
+      }
+    },
+    "/api/v1/calls/{id}/dispute": {
+      "put": {
+        "description": "Buyurtma nizosi, qaytarish so‘rovi, Elchi ziddiyati va firibgarlik avtomatik belgilanadi; bu — qo‘lda.",
+        "operationId": "CallsController_setDispute",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCallDisputeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallRecordingRetentionDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Qo‘ng‘iroq yo‘q"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Qo‘ng‘iroqni nizoli deb belgilash (yozuv 1 yil, o‘z nusxasi)",
+        "tags": [
+          "calls"
+        ]
+      },
+      "delete": {
+        "description": "Muddat yana oddiy; o‘z nusxasi muddat tugaganda kunlik jarayonda o‘chiriladi.",
+        "operationId": "CallsController_clearDispute",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallRecordingRetentionDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Nizo belgisini olish",
         "tags": [
           "calls"
         ]
@@ -23227,6 +23665,605 @@
           }
         ],
         "summary": "Imzolangan akt skanini yuklash",
+        "tags": [
+          "warehouse"
+        ]
+      }
+    },
+    "/api/v1/warehouse/sku/{code}": {
+      "get": {
+        "description": "`type` berilmasa — avval yacheyka, keyin SKU / shtrix-kod (aniq moslik). SKU: qoldiq, band, sotuvga tayyor, yacheykalar bo‘yicha dona, partiyalar (muddat, yacheyka), oxirgi 10 harakat. Yacheyka: undagi tovarlar va partiyalar.",
+        "operationId": "WarehouseSkuController_lookup",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "description": "Kod turi aniq bo‘lsa; berilmasa — avval yacheyka, keyin SKU/shtrix-kod",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sku",
+                "cell"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`type: SKU` yoki `type: CELL`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "example": {
+                        "type": "SKU",
+                        "code": "VITC-1000",
+                        "sku": {
+                          "variantId": "815",
+                          "productId": "15",
+                          "productName": "Vitamin C 1000 mg",
+                          "variantName": null,
+                          "sku": "VITC-1000",
+                          "barcode": null,
+                          "scanCode": "VITC-1000",
+                          "onHand": 40,
+                          "reserved": 3,
+                          "blocked": 0,
+                          "available": 37,
+                          "cell": "A-01",
+                          "cells": [
+                            {
+                              "code": "A-01",
+                              "zone": "A",
+                              "quantity": 30,
+                              "primary": true
+                            },
+                            {
+                              "code": "B-02",
+                              "zone": "B",
+                              "quantity": 10,
+                              "primary": false
+                            }
+                          ],
+                          "lots": [
+                            {
+                              "id": "42",
+                              "batch": "L-2401",
+                              "expiryDate": "2027-09-30",
+                              "sellableUntil": "2027-08-01",
+                              "quantity": 30,
+                              "cell": "A-01",
+                              "blocked": false
+                            }
+                          ],
+                          "movements": [
+                            {
+                              "id": "9001",
+                              "type": "TRANSFER",
+                              "quantity": 10,
+                              "onHandAfter": 40,
+                              "reason": "Yacheyka A-01 → B-02",
+                              "referenceType": "CELL_MOVE",
+                              "referenceId": "7",
+                              "actorId": "61",
+                              "createdAt": "2026-12-22T09:15:00.000Z"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "example": {
+                        "type": "CELL",
+                        "code": "B-02",
+                        "cell": {
+                          "id": "7",
+                          "code": "B-02",
+                          "zone": "B",
+                          "isActive": true,
+                          "quantity": 10,
+                          "skuCount": 1,
+                          "createdAt": "2026-12-20T05:00:00.000Z",
+                          "updatedAt": "2026-12-20T05:00:00.000Z"
+                        },
+                        "items": [
+                          {
+                            "variantId": "815",
+                            "productName": "Vitamin C 1000 mg",
+                            "sku": "VITC-1000",
+                            "quantity": 10,
+                            "primary": false,
+                            "lots": []
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol ruxsat etilmagan"
+          },
+          "404": {
+            "description": "CODE_NOT_FOUND — bunday SKU, shtrix-kod yoki yacheyka yo‘q"
+          },
+          "409": {
+            "description": "AMBIGUOUS_CODE — shtrix-kod bir nechta tovarda"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Kod skani: SKU, shtrix-kod yoki yacheyka",
+        "tags": [
+          "warehouse"
+        ]
+      }
+    },
+    "/api/v1/warehouse/sku/{variantId}/move": {
+      "post": {
+        "description": "Qoldiq o‘zgarmaydi, faqat joyi; harakat jurnalida `TRANSFER` (`referenceType: CELL_MOVE`). `lotId` berilsa — partiya ham ko‘chadi, berilmasa partiyalar o‘z yacheykasida qoladi.",
+        "operationId": "WarehouseSkuController_move",
+        "parameters": [
+          {
+            "name": "variantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WarehouseSkuMoveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "SKU ning yangi holati",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "variantId": "815",
+                    "productId": "15",
+                    "productName": "Vitamin C 1000 mg",
+                    "variantName": null,
+                    "sku": "VITC-1000",
+                    "barcode": null,
+                    "scanCode": "VITC-1000",
+                    "onHand": 40,
+                    "reserved": 3,
+                    "blocked": 0,
+                    "available": 37,
+                    "cell": "A-01",
+                    "cells": [
+                      {
+                        "code": "A-01",
+                        "zone": "A",
+                        "quantity": 30,
+                        "primary": true
+                      },
+                      {
+                        "code": "B-02",
+                        "zone": "B",
+                        "quantity": 10,
+                        "primary": false
+                      }
+                    ],
+                    "lots": [
+                      {
+                        "id": "42",
+                        "batch": "L-2401",
+                        "expiryDate": "2027-09-30",
+                        "sellableUntil": "2027-08-01",
+                        "quantity": 30,
+                        "cell": "A-01",
+                        "blocked": false
+                      }
+                    ],
+                    "movements": [
+                      {
+                        "id": "9001",
+                        "type": "TRANSFER",
+                        "quantity": 10,
+                        "onHandAfter": 40,
+                        "reason": "Yacheyka A-01 → B-02",
+                        "referenceType": "CELL_MOVE",
+                        "referenceId": "7",
+                        "actorId": "61",
+                        "createdAt": "2026-12-22T09:15:00.000Z"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol ruxsat etilmagan"
+          },
+          "404": {
+            "description": "SKU_NOT_IN_STOCK, CELL_NOT_FOUND, LOT_NOT_FOUND"
+          },
+          "409": {
+            "description": "INSUFFICIENT_IN_CELL — yacheykada yetarli emas; CELL_INACTIVE; LOT_NOT_IN_CELL; INSUFFICIENT_IN_LOT"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Yacheykadan yacheykaga ko‘chirish",
+        "tags": [
+          "warehouse"
+        ]
+      }
+    },
+    "/api/v1/warehouse/sku/{variantId}/label": {
+      "get": {
+        "description": "Termo yorliq (sukut 100×60 mm, sozlamadan): nom, Code128 — yig‘ish skaneri taniydigan kod (shtrix-kod bo‘lsa — u, bo‘lmasa SKU), SKU va yacheyka. `copies` — nusxa (har biri alohida bet).",
+        "operationId": "WarehouseSkuController_label",
+        "parameters": [
+          {
+            "name": "variantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "copies",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maximum": 100,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cell",
+            "required": false,
+            "in": "query",
+            "description": "Yorliqdagi yacheyka; berilmasa — SKU ning asosiy yacheykasi",
+            "schema": {
+              "example": "A-01",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Chop etishga tayyor PDF",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "CODE_NOT_ENCODABLE — kod Code128 ga sig‘maydi"
+          },
+          "403": {
+            "description": "Rol ruxsat etilmagan"
+          },
+          "404": {
+            "description": "SKU_NOT_FOUND, CELL_NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "SKU yorlig‘i PDF (Code128)",
+        "tags": [
+          "warehouse"
+        ]
+      }
+    },
+    "/api/v1/warehouse/cells": {
+      "get": {
+        "description": "Kod tartibida; har yacheykada jami dona va SKU soni.",
+        "operationId": "WarehouseSkuController_cells",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Kod bo‘yicha qidiruv",
+            "schema": {
+              "example": "A-0",
+              "type": "string"
+            }
+          },
+          {
+            "name": "zone",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "A",
+              "type": "string"
+            }
+          },
+          {
+            "name": "active",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maximum": 200,
+              "default": 50,
+              "example": 50,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "items": [
+                      {
+                        "id": "7",
+                        "code": "B-02",
+                        "zone": "B",
+                        "isActive": true,
+                        "quantity": 10,
+                        "skuCount": 1,
+                        "createdAt": "2026-12-20T05:00:00.000Z",
+                        "updatedAt": "2026-12-20T05:00:00.000Z"
+                      }
+                    ],
+                    "total": 1,
+                    "page": 1,
+                    "limit": 50
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol ruxsat etilmagan"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Yacheykalar ma’lumotnomasi",
+        "tags": [
+          "warehouse"
+        ]
+      },
+      "post": {
+        "operationId": "WarehouseSkuController_createCell",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WarehouseCellCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "id": "7",
+                    "code": "B-02",
+                    "zone": "B",
+                    "isActive": true,
+                    "quantity": 10,
+                    "skuCount": 1,
+                    "createdAt": "2026-12-20T05:00:00.000Z",
+                    "updatedAt": "2026-12-20T05:00:00.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol ruxsat etilmagan"
+          },
+          "409": {
+            "description": "CELL_EXISTS — kod takrori"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Yangi yacheyka",
+        "tags": [
+          "warehouse"
+        ]
+      }
+    },
+    "/api/v1/warehouse/cells/{id}": {
+      "patch": {
+        "description": "Kod o‘zgarsa — SKU larning asosiy yacheykasi ham. Nofaol yacheykaga ko‘chirish va qabul bo‘lmaydi; undagi tovar joyida qoladi.",
+        "operationId": "WarehouseSkuController_updateCell",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WarehouseCellUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "id": "7",
+                    "code": "B-02",
+                    "zone": "B",
+                    "isActive": true,
+                    "quantity": 10,
+                    "skuCount": 1,
+                    "createdAt": "2026-12-20T05:00:00.000Z",
+                    "updatedAt": "2026-12-20T05:00:00.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol ruxsat etilmagan"
+          },
+          "404": {
+            "description": "CELL_NOT_FOUND"
+          },
+          "409": {
+            "description": "CELL_EXISTS — kod takrori"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Yacheyka tahriri: kod, zona, faollik",
+        "tags": [
+          "warehouse"
+        ]
+      }
+    },
+    "/api/v1/warehouse/settings/sku-label": {
+      "get": {
+        "operationId": "WarehouseSkuController_labelSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkuLabelSettingsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol ruxsat etilmagan"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "SKU yorlig‘i o‘lchami (mm)",
+        "tags": [
+          "warehouse"
+        ]
+      },
+      "put": {
+        "operationId": "WarehouseSkuController_setLabelSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkuLabelSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkuLabelSettingsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol ruxsat etilmagan"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "SKU yorlig‘i o‘lchamini o‘zgartirish (printer tanlanganda)",
         "tags": [
           "warehouse"
         ]
@@ -25070,7 +26107,8 @@
                 "booking_minutes",
                 "max_new_bookings",
                 "reminder_minutes",
-                "finished_order_new_lead"
+                "finished_order_new_lead",
+                "no_answer_sms"
               ],
               "type": "string"
             }
@@ -25157,7 +26195,8 @@
                 "booking_minutes",
                 "max_new_bookings",
                 "reminder_minutes",
-                "finished_order_new_lead"
+                "finished_order_new_lead",
+                "no_answer_sms"
               ],
               "type": "string"
             }
@@ -26790,6 +27829,221 @@
         "summary": "Xuddi shu hisobot CSV da (UTF-8 BOM, «;») — ish haqi uchun",
         "tags": [
           "admin-finance-operator-bonuses"
+        ]
+      }
+    },
+    "/api/v1/admin/operators/{id}/remote-access": {
+      "get": {
+        "description": "`mobileReady` — operatorga MOBILE telefon biriktirilgan (masofadan lid olish uchun shart, BE-15 telefon yo‘li).",
+        "operationId": "AdminOperatorRemoteAccessController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorRemoteAccessDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Foydalanuvchi operator emas"
+          },
+          "404": {
+            "description": "Foydalanuvchi topilmadi"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Masofadan ishlash ruxsati",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "description": "Faqat operatorga (OPERATOR_LEAD). `false` — ochiq sessiyalar darhol tugaydi (keyingi so‘rov 401), bronlar navbatga qaytadi, holat «chiqdi». Har o‘zgarish auditda.",
+        "operationId": "AdminOperatorRemoteAccessController_set",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetOperatorRemoteAccessDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorRemoteAccessDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`allowed` boolean emas yoki foydalanuvchi operator emas"
+          },
+          "404": {
+            "description": "Foydalanuvchi topilmadi"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Masofadan ishlashga ruxsat berish yoki olish",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/elchi-forecast": {
+      "get": {
+        "description": "Hozirgi holat bo‘yicha hisoblanadi (saqlanmaydi, yuborilmaydi). Ertangi kun — tasdiqlangan, hali Elchi’ga topshirilmagan buyurtmalar (CONFIRMED, PICKING, PACKED) + oxirgi 4 hafta haftaning shu kunidagi yangi buyurtmalar o‘rtachasi; keyingi kunlar — faqat o‘rtacha (yuqoriga yaxlitlangan). Elchi’ga har kuni 18:00 (Toshkent, sozlama) yuboriladi — tarix: `GET admin/elchi-forecast/dispatches`.",
+        "operationId": "AdminElchiForecastController_preview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ElchiForecastDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Elchi quvvat prognozi: viloyatlar bo‘yicha ertangi va keyingi kunlar posilka soni",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/elchi-forecast/dispatches": {
+      "get": {
+        "description": "Holat: SENT — yuborildi; PENDING — qayta urinish kutilmoqda; FAILED — urinishlar tugadi, adminga xabar berildi; SKIPPED — kanal o‘chiq (EQ-06 gacha), prognoz saqlandi. `forecast` — yuborilgan nusxa.",
+        "operationId": "AdminElchiForecastController_dispatches",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ElchiForecastDispatchPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "page yoki limit noto‘g‘ri"
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Elchi prognozi yuborish tarixi (kunga bitta qator, yangisi tepada)",
+        "tags": [
+          "admin"
         ]
       }
     }
@@ -30968,7 +32222,7 @@
           "template": {
             "type": "string",
             "example": "order_confirmed",
-            "description": "Qaysi SMS: shablon kodi (`order_confirmed | order_in_transit | order_delivered`) yoki jurnaldagi `title`"
+            "description": "Qaysi SMS: shablon kodi (`order_confirmed | order_in_transit | order_delivered | order_cancelled | order_return_requested`) yoki jurnaldagi `title`"
           }
         },
         "required": [
@@ -30983,7 +32237,9 @@
             "enum": [
               "order_confirmed",
               "order_in_transit",
-              "order_delivered"
+              "order_delivered",
+              "order_cancelled",
+              "order_return_requested"
             ],
             "example": "order_confirmed"
           },
@@ -44575,6 +45831,191 @@
           "totalPages"
         ]
       },
+      "TaxWithholdingRowDto": {
+        "type": "object",
+        "properties": {
+          "affiliateId": {
+            "type": "string",
+            "example": "42"
+          },
+          "applicationId": {
+            "type": "string",
+            "nullable": true,
+            "example": "7"
+          },
+          "fullName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Aliyev Vali"
+          },
+          "pinflMasked": {
+            "type": "string",
+            "nullable": true,
+            "example": "**********1234",
+            "description": "JShShIR niqobi (oxirgi 4 raqam). To‘liq raqam faqat eksportda — yuklash auditga yoziladi"
+          },
+          "payments": {
+            "type": "number",
+            "example": 1
+          },
+          "gross": {
+            "type": "number",
+            "example": 1000000,
+            "description": "To‘langan summa (brutto)"
+          },
+          "tax": {
+            "type": "number",
+            "example": 10000,
+            "description": "Ushlangan 1%"
+          },
+          "net": {
+            "type": "number",
+            "example": 990000,
+            "description": "Kartaga o‘tkazilgan"
+          },
+          "paidDates": {
+            "example": [
+              "2026-12-14"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "withdrawalIds": {
+            "example": [
+              "15"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "affiliateId",
+          "applicationId",
+          "fullName",
+          "pinflMasked",
+          "payments",
+          "gross",
+          "tax",
+          "net",
+          "paidDates",
+          "withdrawalIds"
+        ]
+      },
+      "TaxWithholdingTotalsDto": {
+        "type": "object",
+        "properties": {
+          "sellers": {
+            "type": "number"
+          },
+          "payments": {
+            "type": "number"
+          },
+          "gross": {
+            "type": "number"
+          },
+          "tax": {
+            "type": "number"
+          },
+          "net": {
+            "type": "number"
+          },
+          "withoutPinfl": {
+            "type": "number",
+            "description": "JShShIRsiz qatorlar (maqom qo‘lda belgilangan)"
+          }
+        },
+        "required": [
+          "sellers",
+          "payments",
+          "gross",
+          "tax",
+          "net",
+          "withoutPinfl"
+        ]
+      },
+      "TaxWithholdingLedgerCheckDto": {
+        "type": "object",
+        "properties": {
+          "taxEntriesSum": {
+            "type": "number",
+            "description": "TAX hisobidagi shu oy yozuvlari yig‘indisi"
+          },
+          "taxEntries": {
+            "type": "number"
+          },
+          "withdrawnSum": {
+            "type": "number",
+            "description": "Shu jurnallarda sotuvchi hisobidan yechilgan summa"
+          },
+          "diff": {
+            "type": "number"
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "Reestr jami = TAX hisobidagi oy yozuvlari"
+          },
+          "taxAccountBalance": {
+            "type": "number"
+          },
+          "taxAccountEntriesSum": {
+            "type": "number"
+          },
+          "taxAccountOk": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "taxEntriesSum",
+          "taxEntries",
+          "withdrawnSum",
+          "diff",
+          "ok",
+          "taxAccountBalance",
+          "taxAccountEntriesSum",
+          "taxAccountOk"
+        ]
+      },
+      "TaxWithholdingRegistryDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-12"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxWithholdingRowDto"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/TaxWithholdingTotalsDto"
+          },
+          "ledger": {
+            "$ref": "#/components/schemas/TaxWithholdingLedgerCheckDto"
+          },
+          "payerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "payerTin": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "month",
+          "rows",
+          "totals",
+          "ledger",
+          "payerName",
+          "payerTin"
+        ]
+      },
       "WholesalerProfileDto": {
         "type": "object",
         "properties": {
@@ -47121,6 +48562,189 @@
           "finance"
         ]
       },
+      "GateWeekDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "example": "2026-12-14",
+            "description": "Dushanba (kiradi)"
+          },
+          "to": {
+            "type": "string",
+            "example": "2026-12-20",
+            "description": "Yakshanba (kiradi)"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "GateCriterionWeekDto": {
+        "type": "object",
+        "properties": {
+          "week": {
+            "type": "string",
+            "example": "2026-12-14",
+            "description": "Hafta dushanbasi"
+          },
+          "value": {
+            "type": "number",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "MET",
+              "NOT_MET",
+              "NO_DATA"
+            ]
+          }
+        },
+        "required": [
+          "week",
+          "value",
+          "status"
+        ]
+      },
+      "GateCriterionDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "A_APPROVE_RATE"
+          },
+          "metric": {
+            "type": "string",
+            "example": "approveRate"
+          },
+          "title": {
+            "type": "string",
+            "example": "Tasdiq foizi"
+          },
+          "operator": {
+            "type": "string",
+            "enum": [
+              ">=",
+              "<=",
+              ">"
+            ]
+          },
+          "threshold": {
+            "type": "number",
+            "example": 45
+          },
+          "unit": {
+            "type": "string",
+            "example": "%"
+          },
+          "value": {
+            "type": "number",
+            "nullable": true,
+            "description": "Oxirgi hafta qiymati"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "MET",
+              "NOT_MET",
+              "NO_DATA"
+            ],
+            "description": "Oxirgi hafta holati"
+          },
+          "consecutiveWeeks": {
+            "type": "number",
+            "description": "Oxirgi haftadan orqaga ketma-ket bajarilgan haftalar; «ma’lumot yo‘q» haftasi sanalmaydi va ketma-ketlikni buzmaydi [taklif]"
+          },
+          "history": {
+            "description": "Eskidan yangiga",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GateCriterionWeekDto"
+            }
+          }
+        },
+        "required": [
+          "key",
+          "metric",
+          "title",
+          "operator",
+          "threshold",
+          "unit",
+          "value",
+          "status",
+          "consecutiveWeeks",
+          "history"
+        ]
+      },
+      "GateDto": {
+        "type": "object",
+        "properties": {
+          "gate": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B"
+            ]
+          },
+          "consecutiveWeeks": {
+            "type": "number",
+            "description": "Ketma-ket haftalar: haftada hech bir mezon «bajarilmadi» emas va kamida bittasi bajarilgan («ma’lumot yo‘q» mezon ketma-ketlikni buzmaydi) [taklif]"
+          },
+          "requiredWeeks": {
+            "type": "number",
+            "example": 4
+          },
+          "passed": {
+            "type": "boolean",
+            "description": "Darvozadan o‘tildi: ketma-ket haftalar ≥ talab va oxirgi haftada barcha mezonlar o‘lchangan (`missingData` bo‘sh)"
+          },
+          "missingData": {
+            "description": "Oxirgi haftada «ma’lumot yo‘q» mezonlar kalitlari",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "criteria": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GateCriterionDto"
+            }
+          }
+        },
+        "required": [
+          "gate",
+          "consecutiveWeeks",
+          "requiredWeeks",
+          "passed",
+          "missingData",
+          "criteria"
+        ]
+      },
+      "MetricsGatesDto": {
+        "type": "object",
+        "properties": {
+          "weeks": {
+            "description": "Eskidan yangiga",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GateWeekDto"
+            }
+          },
+          "gates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GateDto"
+            }
+          }
+        },
+        "required": [
+          "weeks",
+          "gates"
+        ]
+      },
       "WholesalerSalesExportRequestDto": {
         "type": "object",
         "properties": {
@@ -47395,7 +49019,8 @@
               "LIVE",
               "PENDING",
               "READY",
-              "MISSING"
+              "MISSING",
+              "EXPIRED"
             ]
           }
         },
@@ -48845,6 +50470,77 @@
           "comment"
         ]
       },
+      "CallRecordingDisputeDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "RETURN_REQUESTED",
+              "ORDER_DISPUTE",
+              "ELCHI_CONFLICT",
+              "FRAUD",
+              "ADMIN"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "example": "Mijoz shikoyati"
+          },
+          "at": {
+            "type": "string",
+            "example": "2026-12-22T09:00:00.000Z"
+          },
+          "until": {
+            "type": "string",
+            "example": "2027-12-22T09:00:00.000Z",
+            "description": "Nizo sababli shu vaqtgacha saqlanadi"
+          }
+        },
+        "required": [
+          "reason",
+          "note",
+          "at",
+          "until"
+        ]
+      },
+      "CallRecordingRetentionDto": {
+        "type": "object",
+        "properties": {
+          "keepUntil": {
+            "type": "string",
+            "nullable": true,
+            "example": "2027-03-22T09:00:00.000Z",
+            "description": "Amaldagi saqlash muddati (oddiy yoki nizo — qaysi kechroq); yozuv yo‘q — null"
+          },
+          "dispute": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CallRecordingDisputeDto"
+              }
+            ]
+          },
+          "copy": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "PENDING",
+              "STORED",
+              "FAILED",
+              "DELETED"
+            ],
+            "description": "O‘z shifrlangan nusxasi (faqat nizoli yozuvda); STORED — provayderdan mustaqil tinglanadi"
+          }
+        },
+        "required": [
+          "keepUntil",
+          "dispute",
+          "copy"
+        ]
+      },
       "LeadCallDto": {
         "type": "object",
         "properties": {
@@ -48948,16 +50644,25 @@
               "LIVE",
               "PENDING",
               "READY",
-              "MISSING"
+              "MISSING",
+              "EXPIRED"
             ],
             "example": "READY",
-            "description": "NONE — suhbat bo‘lmagan; LIVE — suhbat ketmoqda; PENDING — yozuv kutilmoqda; MISSING — yozuvsiz, hisobotda xato (TEL-3)"
+            "description": "NONE — suhbat bo‘lmagan; LIVE — suhbat ketmoqda; PENDING — yozuv kutilmoqda; MISSING — yozuvsiz, hisobotda xato (TEL-3); EXPIRED — saqlash muddati tugagan (TEL-6)"
           },
           "attemptId": {
             "type": "string",
             "nullable": true,
             "example": "9001",
             "description": "Natija kiritilgan urinish; hali natijasiz — null"
+          },
+          "retention": {
+            "description": "BE-52 (TEL-6): yozuv muddati, nizo belgisi va o‘z nusxasi",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CallRecordingRetentionDto"
+              }
+            ]
           }
         },
         "required": [
@@ -48975,7 +50680,8 @@
           "endReason",
           "suggestedOutcome",
           "recording",
-          "attemptId"
+          "attemptId",
+          "retention"
         ]
       },
       "CallPageDto": {
@@ -49026,6 +50732,63 @@
             "description": "DOWNLOAD — faqat admin va superadmin (TEL-7)"
           }
         }
+      },
+      "RecordingRetentionSettingDto": {
+        "type": "object",
+        "properties": {
+          "retentionDays": {
+            "type": "number",
+            "example": 90
+          },
+          "disputeKeepDays": {
+            "type": "number",
+            "example": 365,
+            "description": "Nizoli yozuv: 1 yil (TZ, o‘zgarmaydi)"
+          },
+          "updatedBy": {
+            "type": "string",
+            "nullable": true,
+            "example": "1"
+          },
+          "updatedAt": {
+            "type": "string",
+            "example": "2026-12-22T09:00:00.000Z"
+          }
+        },
+        "required": [
+          "retentionDays",
+          "disputeKeepDays",
+          "updatedBy",
+          "updatedAt"
+        ]
+      },
+      "UpdateRecordingRetentionDto": {
+        "type": "object",
+        "properties": {
+          "retentionDays": {
+            "type": "number",
+            "example": 90,
+            "minimum": 1,
+            "maximum": 3650,
+            "description": "Yangi yozuvlarga qo‘llanadi; mavjudlarining muddati o‘zgarmaydi"
+          }
+        },
+        "required": [
+          "retentionDays"
+        ]
+      },
+      "SetCallDisputeDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "example": "Mijoz operator gapini rad etmoqda",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "note"
+        ]
       },
       "OperatorPhoneDto": {
         "type": "object",
@@ -49826,6 +51589,94 @@
         "required": [
           "id",
           "signedScan"
+        ]
+      },
+      "WarehouseSkuMoveDto": {
+        "type": "object",
+        "properties": {
+          "fromCell": {
+            "type": "string",
+            "example": "A-01",
+            "description": "Qaysi yacheykadan"
+          },
+          "toCell": {
+            "type": "string",
+            "example": "B-02",
+            "description": "Qaysi yacheykaga (faol)"
+          },
+          "quantity": {
+            "type": "number",
+            "example": 10,
+            "minimum": 1
+          },
+          "lotId": {
+            "type": "string",
+            "example": "42",
+            "description": "Partiya (muddatli tovar): shu partiya ham yangi yacheykaga o‘tadi (qisman bo‘lsa — partiya ikkiga bo‘linadi)"
+          }
+        },
+        "required": [
+          "fromCell",
+          "toCell",
+          "quantity"
+        ]
+      },
+      "WarehouseCellCreateDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "A-01",
+            "description": "Yacheyka kodi (katta harfga o‘tkaziladi), takrori — 409"
+          },
+          "zone": {
+            "type": "string",
+            "example": "A",
+            "description": "Zona; berilmasa — koddagi birinchi «-» gacha qism"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "WarehouseCellUpdateDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "A-02",
+            "description": "Yangi kod — SKU larning asosiy yacheykasi ham yangilanadi; takrori — 409"
+          },
+          "zone": {
+            "type": "string",
+            "example": "A"
+          },
+          "isActive": {
+            "type": "boolean",
+            "example": false,
+            "description": "false — yangi joylash va qabul bu yacheykaga bo‘lmaydi"
+          }
+        }
+      },
+      "SkuLabelSettingsDto": {
+        "type": "object",
+        "properties": {
+          "widthMm": {
+            "type": "number",
+            "example": 100,
+            "minimum": 30,
+            "maximum": 150
+          },
+          "heightMm": {
+            "type": "number",
+            "example": 60,
+            "minimum": 30,
+            "maximum": 150
+          }
+        },
+        "required": [
+          "widthMm",
+          "heightMm"
         ]
       },
       "AdminLotReturnRequestScheduleDto": {
@@ -52375,7 +54226,8 @@
               "booking_minutes",
               "max_new_bookings",
               "reminder_minutes",
-              "finished_order_new_lead"
+              "finished_order_new_lead",
+              "no_answer_sms"
             ],
             "example": "booking_minutes"
           },
@@ -52495,7 +54347,8 @@
               "booking_minutes",
               "max_new_bookings",
               "reminder_minutes",
-              "finished_order_new_lead"
+              "finished_order_new_lead",
+              "no_answer_sms"
             ],
             "example": "booking_minutes"
           },
@@ -52591,7 +54444,8 @@
               "booking_minutes",
               "max_new_bookings",
               "reminder_minutes",
-              "finished_order_new_lead"
+              "finished_order_new_lead",
+              "no_answer_sms"
             ],
             "example": "booking_minutes"
           },
@@ -54618,6 +56472,271 @@
           "upsellBonusSetting",
           "items",
           "totals"
+        ]
+      },
+      "OperatorRemoteAccessDto": {
+        "type": "object",
+        "properties": {
+          "operatorId": {
+            "type": "string",
+            "example": "41"
+          },
+          "allowed": {
+            "type": "boolean",
+            "example": false,
+            "description": "Sukut — `false`"
+          },
+          "mobileReady": {
+            "type": "boolean",
+            "example": false,
+            "description": "Operatorga MOBILE telefon biriktirilgan (`PUT /admin/operators/{id}/phone`). `false` bo‘lsa masofaviy operatorga lid berilmaydi (409 OPERATOR_MOBILE_MISSING)"
+          },
+          "releasedBookings": {
+            "type": "number",
+            "example": 0,
+            "description": "Ruxsat olinganda navbatga qaytgan bronlar soni (boshqa holatda 0)"
+          }
+        },
+        "required": [
+          "operatorId",
+          "allowed",
+          "mobileReady",
+          "releasedBookings"
+        ]
+      },
+      "SetOperatorRemoteAccessDto": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "example": true,
+            "description": "`true` — telefon yoki planshetdan ishlashi mumkin"
+          }
+        },
+        "required": [
+          "allowed"
+        ]
+      },
+      "ElchiForecastRegionDto": {
+        "type": "object",
+        "properties": {
+          "regionSoato": {
+            "type": "string",
+            "example": "1726",
+            "description": "Viloyat SOATO kodi"
+          },
+          "regionName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Toshkent shahri",
+            "description": "Elchi geo keshidan; olinmasa — null"
+          },
+          "pending": {
+            "type": "number",
+            "example": 120,
+            "description": "Tasdiqlangan, hali Elchi’ga topshirilmagan buyurtmalar (faqat ertangi kunda, boshqa kunlarda 0)"
+          },
+          "average": {
+            "type": "number",
+            "example": 35.5,
+            "description": "Oxirgi 4 hafta haftaning shu kunidagi yangi buyurtmalar o‘rtachasi"
+          },
+          "forecast": {
+            "type": "number",
+            "example": 156,
+            "description": "Prognoz: pending + o‘rtacha (yuqoriga yaxlitlangan)"
+          }
+        },
+        "required": [
+          "regionSoato",
+          "regionName",
+          "pending",
+          "average",
+          "forecast"
+        ]
+      },
+      "ElchiForecastDayDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "example": "2026-12-23",
+            "description": "Kun (Toshkent)"
+          },
+          "total": {
+            "type": "number",
+            "example": 196,
+            "description": "Barcha viloyatlar yig‘indisi"
+          },
+          "regions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ElchiForecastRegionDto"
+            }
+          }
+        },
+        "required": [
+          "date",
+          "total",
+          "regions"
+        ]
+      },
+      "ElchiForecastDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "elchi-forecast:2026-12-22",
+            "description": "Idempotent kalit (kunga bitta): qabul qiluvchi takrorni shu bilan tashlaydi"
+          },
+          "asOfDate": {
+            "type": "string",
+            "example": "2026-12-22",
+            "description": "Prognoz tuzilgan kun (Toshkent)"
+          },
+          "generatedAt": {
+            "type": "string",
+            "example": "2026-12-22T13:00:00.000Z"
+          },
+          "method": {
+            "type": "string",
+            "example": "PENDING_PLUS_WEEKDAY_AVG_4W"
+          },
+          "weeks": {
+            "type": "number",
+            "example": 4,
+            "description": "O‘rtacha uchun haftalar soni"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ElchiForecastDayDto"
+            }
+          }
+        },
+        "required": [
+          "key",
+          "asOfDate",
+          "generatedAt",
+          "method",
+          "weeks",
+          "days"
+        ]
+      },
+      "ElchiForecastDispatchDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "example": "2026-12-22",
+            "description": "Yuborish kuni (Toshkent) — kunga bitta"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "SENT",
+              "FAILED",
+              "SKIPPED"
+            ]
+          },
+          "channel": {
+            "type": "string",
+            "example": "off",
+            "description": "Kanal adapteri (off, stub; EQ-06 dan keyin — haqiqiy)"
+          },
+          "attempts": {
+            "type": "number",
+            "example": 1
+          },
+          "lastError": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastAttemptAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "nextAttemptAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Keyingi urinish (PENDING da)"
+          },
+          "sentAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "reference": {
+            "type": "string",
+            "nullable": true,
+            "description": "Kanal javobidagi havola/ID"
+          },
+          "alertedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Adminga xabar yozilgan vaqt (FAILED)"
+          },
+          "nextDayTotal": {
+            "type": "number",
+            "example": 196,
+            "description": "Ertangi kun jami"
+          },
+          "forecast": {
+            "description": "Yuborilgan (yoki yuboriladigan) nusxa",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ElchiForecastDto"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "status",
+          "channel",
+          "attempts",
+          "lastError",
+          "lastAttemptAt",
+          "nextAttemptAt",
+          "sentAt",
+          "reference",
+          "alertedAt",
+          "nextDayTotal",
+          "forecast",
+          "createdAt"
+        ]
+      },
+      "ElchiForecastDispatchPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ElchiForecastDispatchDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "limit",
+          "totalPages"
         ]
       }
     }
