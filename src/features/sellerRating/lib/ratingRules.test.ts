@@ -120,7 +120,7 @@ describe('effectOf — ta’sir BE-66 choralaridan', () => {
 
   it('to‘xtatilgan sahifa sababi — oxirgi «Sahifa to‘xtatildi» chorasi', () => {
     const stop = measure('5', 'STOP_STREAM', NOW - DAY, { streamId: 's1', streamCode: 'k9' });
-    const stream = { streamId: 's1', code: 'k9', productId: 'p', status: 'STOPPED' as const, stoppedBy: 'FRAUD' as const, from: iso(NOW), leads: 0, validLeads: 0, confirmed: 0, validRate: null, confirmRate: null, quality: 'NOT_RATED' as const };
+    const stream = { streamId: 's1', code: 'k9', productId: 'p', status: 'STOPPED' as const, stoppedBy: 'FRAUD' as const, from: iso(NOW), leads: 0, validLeads: 0, confirmed: 0, validRate: null, confirmRate: null, quality: 'NOT_RATED' as const, warnedAt: null };
     const effect = effectOf(overview({ streams: [stream] }), [stop], NOW, 30);
     expect(effect.stopped).toEqual([{ streamId: 's1', code: 'k9', since: stop.createdAt, reason: 'sabab 5', measureId: '5', by: 'FRAUD' }]);
   });
