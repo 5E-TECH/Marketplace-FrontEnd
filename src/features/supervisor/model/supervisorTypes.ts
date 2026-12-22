@@ -116,21 +116,28 @@ export interface CallNotice {
   to: number;
 }
 
-/** Nizo turi (taklif, nazoratchi-yozuvlar «Nizoli deb belgilash»). */
+/**
+ * «Nizoli deb belgilash» oynasidagi nizo turi (admin-yozuvlar). Backend (BE-52 `PUT /calls/{id}/dispute`) faqat izoh
+ * (`note`) oladi — tur izoh boshiga yoziladi («Mijoz e’tirozi — …»), alohida maydon emas.
+ */
 export const DISPUTE_KINDS = ['CUSTOMER_COMPLAINT', 'FRAUD_CHECK', 'WRONG_INFO', 'CONDUCT', 'OTHER'] as const;
 export type DisputeKind = (typeof DISPUTE_KINDS)[number];
 
-/** Nizoli deb belgilangan yozuv (taklif): 1 yil saqlanadi. */
-export interface CallDispute {
-  at: string;
-  by: string;
-  reason: string;
-  kind?: DisputeKind | null;
-}
+/** BE-52 (TEL-6): yozuv saqlash muddati, nizo belgisi va o'z nusxasi (`LeadCallDto.retention`). */
+export type CallRetention = Schemas['CallRecordingRetentionDto'];
+/** Nizo belgisi: manba (qaytarish so'rovi, buyurtma nizosi, Elchi ziddiyati, firibgarlik, admin), izoh, vaqt va muddat. */
+export type CallDispute = Schemas['CallRecordingDisputeDto'];
+export type DisputeReason = CallDispute['reason'];
+/** `GET /calls/recording-retention` (ADMIN, SUPERADMIN): oddiy muddat va nizoli muddat, kun. */
+export type RecordingRetentionSetting = Schemas['RecordingRetentionSettingDto'];
+
+/** BE-52: nizo belgisi izohi 3–300 belgi (`SetCallDisputeDto`, bo'shliqlar kesilgandan keyin). */
+export const DISPUTE_NOTE_MIN = 3;
+export const DISPUTE_NOTE_MAX = 300;
 
 /**
- * Qo'ng'iroq (BE-41 `LeadCallDto`). Taklif maydonlari (backend bermasa ekran ularsiz): mahsulot, natija, urinish
- * raqami, kim tugatdi, saqlash muddati, ogohlantirish, nizoli.
+ * Qo'ng'iroq (BE-41 `LeadCallDto`, BE-52 `retention` bilan). Taklif maydonlari (backend bermasa ekran ularsiz):
+ * mahsulot, natija, urinish raqami, kim tugatdi, ogohlantirish.
  */
 export type CallRecord = Schemas['LeadCallDto'] & {
   productName?: string | null;
@@ -138,11 +145,7 @@ export type CallRecord = Schemas['LeadCallDto'] & {
   outcome?: LeadOutcome | null;
   attemptNumber?: number | null;
   endedBy?: 'OPERATOR' | 'CUSTOMER' | 'SYSTEM' | null;
-  keptUntil?: string | null;
-  /** BE-52 kartasidagi nom (`retain_until`) — backend shu nom bilan bersa ham o'qiladi. */
-  retainUntil?: string | null;
   notice?: CallNotice | null;
-  dispute?: CallDispute | null;
 };
 
 export const CALL_TABS = ['all', 'missing', 'disputed'] as const;
@@ -173,7 +176,7 @@ export interface CallsPage {
   page: number;
   limit: number;
   missingRecordings: number;
-  /** Taklif: nizoli yozuvlar soni («Nizoli 0»); backend bermasa — null. */
+  /** Taklif (`disputedCount`): nizoli yozuvlar soni («Nizoli 0»); backend bermaydi — null. */
   disputed?: number | null;
   /** Taklif parametrlari backendda yo'q — filtr qo'llanmadi. */
   dropped: string[];

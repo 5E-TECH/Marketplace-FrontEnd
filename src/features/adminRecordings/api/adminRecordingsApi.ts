@@ -5,26 +5,32 @@ import { readDto } from '../../../shared/api/readDto';
 import { REQUEST_TIMEOUT } from '../../../shared/api/requestOptions';
 import { unwrapApiData } from '../../../shared/api/apiResponse';
 import { asRecord, readItems, readText } from '../../../shared/api/responseFields';
-import type { CallRecord } from '../../supervisor/model/supervisorTypes';
+import type { CallRetention, RecordingRetentionSetting } from '../../supervisor/model/supervisorTypes';
 
 /**
- * Admin «Qo‘ng‘iroq yozuvlari» (admin-yozuvlar): yozuvni yuklab olish (TEL-7 — faqat admin, audit), nizoni yopish
- * [taklif] va yozuv tarixi (`/admin/audit`, `entityType=Call`). Ro'yxat, tinglash va nizo belgisi — FE-11 API si.
+ * Admin «Qo‘ng‘iroq yozuvlari» (admin-yozuvlar): yozuvni yuklab olish (TEL-7 — faqat admin, audit), nizo belgisini
+ * qo'yish va olish, saqlash muddati sozlamasi (BE-52, TEL-6) va yozuv tarixi (`/admin/audit`, `entityType=Call`).
+ * Ro'yxat va tinglash — FE-11 API si.
  */
 
 /** Yozuv tarixidagi bitta yozuv (audit jurnalidan). */
 export interface CallAuditEntry {
   id: string;
   at: string;
-  /** `call.recording.listen|play|download|denied|dispute|dispute.close` va boshqalar. */
+  /** `call.recording.listen|play|download|denied`, BE-52: `dispute.set|dispute.clear` (admin), `dispute|expired` (tizim). */
   action: string;
   actorId: string | null;
   /** Tizim amalida — null. */
   actorName: string | null;
   /** `meta.role` — backend tinglash/yuklab olish auditiga yozadi (calls.controller). */
   role: string | null;
-  /** Yuklab olish sababi (taklif — `meta.reason`). */
+  /**
+   * `meta.reason`: yuklab olish sababi (taklif) yoki tizim nizosining manbai (`RETURN_REQUESTED`, `FRAUD` …,
+   * `call.recording.dispute`).
+   */
   reason: string | null;
+  /** Nizo izohi (`call.recording.dispute.set` → `meta.note`). */
+  note: string | null;
   /** `call.recording.play` da — havola turi (`LISTEN` / `DOWNLOAD`): yuklab olingan fayl ham `play` bilan yoziladi. */
   mode: string | null;
 }
@@ -44,6 +50,7 @@ function entryOf(value: unknown): CallAuditEntry | null {
     actorName: readText(row, 'actorName') || null,
     role: readText(meta, 'role') || null,
     reason: readText(meta, 'reason') || null,
+    note: readText(meta, 'note') || null,
     mode: readText(meta, 'mode') || null,
   };
 }
@@ -73,10 +80,27 @@ export async function downloadCallRecording({ callId, reason }: { callId: string
 }
 
 /**
- * Taklif: nizoni yopish (`POST /calls/{id}/dispute/close` {resolution}) — belgi olib tashlanadi, saqlash muddati
- * odatdagi 90 kunga qaytadi; audit `call.recording.dispute.close`. Faqat admin.
+ * BE-52 `PUT /calls/{id}/dispute {note}` — qo'ng'iroqni nizoli deb belgilash (ADMIN, SUPERADMIN): yozuv belgilangan
+ * paytdan 1 yil saqlanadi, o'z shifrlangan nusxasi olinadi; audit `call.recording.dispute.set`. Javob — yangi
+ * `retention`. Allaqachon nizoli bo'lsa muddat faqat uzayadi, manba va izoh birinchisi qoladi. Xatolar: 400 (`note`
+ * 3–300 belgi), 403 (boshqa rol), 404 (qo'ng'iroq yo'q).
  */
-export async function closeCallDispute({ callId, resolution }: { callId: string; resolution: string }): Promise<CallRecord> {
-  const { data } = await httpClient.post<unknown>(`/calls/${encodeURIComponent(callId)}/dispute/close`, { resolution }, { timeout: REQUEST_TIMEOUT.action });
-  return readDto<CallRecord>(data, ['id']);
+export async function setCallDispute({ callId, note }: { callId: string; note: string }): Promise<CallRetention> {
+  const { data } = await httpClient.put<unknown>(`/calls/${encodeURIComponent(callId)}/dispute`, { note }, { timeout: REQUEST_TIMEOUT.action });
+  return readDto<CallRetention>(data, ['keepUntil', 'dispute']);
+}
+
+/**
+ * BE-52 `DELETE /calls/{id}/dispute` — nizo belgisini olish (ADMIN, SUPERADMIN): muddat yana oddiy (yozuv kelgan
+ * kundan); audit `call.recording.dispute.clear`. Nizoli emas — 409 `CALL_DISPUTE_MISSING`.
+ */
+export async function clearCallDispute(callId: string): Promise<CallRetention> {
+  const { data } = await httpClient.delete<unknown>(`/calls/${encodeURIComponent(callId)}/dispute`, { timeout: REQUEST_TIMEOUT.action });
+  return readDto<CallRetention>(data, ['keepUntil', 'dispute']);
+}
+
+/** BE-52 `GET /calls/recording-retention` (ADMIN, SUPERADMIN): oddiy yozuv muddati (sukut 90 kun) va nizoli (365 kun). */
+export async function getRecordingRetention(signal?: AbortSignal): Promise<RecordingRetentionSetting> {
+  const { data } = await httpClient.get<unknown>('/calls/recording-retention', { signal });
+  return readDto<RecordingRetentionSetting>(data, ['retentionDays', 'disputeKeepDays']);
 }

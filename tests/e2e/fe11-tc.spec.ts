@@ -37,7 +37,8 @@ async function adminBrowser(browser: Browser): Promise<Page> {
  * Yozuvlar sahifasi — «Oxirgi 7 kun»: mock qo'ng'iroqlar «hozirdan 4–325 daqiqa oldin», Toshkent 00:00–05:30 da ularning
  * bir qismi kechagi kunga tushadi va «Bugun» (standart) davri test vaqtiga qarab o'zgarardi.
  */
-const callActions = () => db.userAudit.filter((entry) => entry.action.startsWith('call.recording.')).map((entry) => entry.action);
+// Pilot boshidagi nizo belgilari (mock: admin `call.recording.dispute.set`, `CA-seed-*`) — sinovdagi amallar emas.
+const callActions = () => db.userAudit.filter((entry) => entry.action.startsWith('call.recording.') && !entry.id.startsWith('CA-seed-')).map((entry) => entry.action);
 const playerTitle = (page: Page) => page.getByTestId('call-player').getByRole('heading', { level: 2 });
 
 test('TC1: yangi lid navbat soniga 5 s ichida qo‘shiladi', async ({ page }) => {
@@ -175,38 +176,35 @@ test('qidiruv va «Natija» backendda yo‘q (400) — filtrsiz ro‘yxat emas, 
   await expect(page.getByTestId('call-row')).toHaveCount(0);
 });
 
-test('nizoli deb belgilash: tur va izoh majburiy, yozuv 1 yil saqlanadi, «Nizoli» tabida', async ({ page }) => {
+test('nizo belgisi (BE-52): nazoratchi faqat ko‘radi — kim/nima, sabab, 1 yil; belgilash va yopish tugmasi yo‘q (adminda)', async ({ page }) => {
   await signIn(page);
   await page.goto('/supervisor/recordings?period=week&operator=U-1059&call=9011');
   await expect(playerTitle(page)).toHaveText(/L-1276/);
-  await page.getByTestId('call-dispute').click();
-  const dialog = page.getByTestId('dispute-dialog');
-  await dialog.getByRole('button', { name: 'Nizoli deb belgilash' }).click();
-  await expect(dialog).toContainText('Nizo turini tanlang');
-  await expect(dialog).toContainText('Izoh yozing — u nizo yopilguncha yozuv yonida turadi');
-
-  await dialog.getByTestId('dispute-kind').selectOption('WRONG_INFO');
-  await dialog.getByTestId('dispute-reason').fill('Operator yetkazish narxini aytmagan');
-  await dialog.getByRole('button', { name: 'Nizoli deb belgilash' }).click();
-  await expect(page.getByText('Nizoli deb belgilandi')).toBeVisible();
-  await expect(dialog).toBeHidden();
-
-  const facts = page.getByTestId('call-dispute-facts');
-  await expect(facts).toContainText('Rustam Q.');
-  await expect(facts).toContainText('Noto‘g‘ri ma’lumot aytilgan — Operator yetkazish narxini aytmagan');
-  await expect(facts).toContainText('(1 yil)');
+  await expect(page.getByTestId('call-playback')).toHaveAttribute('data-ready', 'true', { timeout: 15_000 });
   await expect(page.getByTestId('call-dispute')).toHaveCount(0);
-  await expect(page.getByTestId('call-player')).toContainText('Nizoni admin yopadi');
-  expect(db.userAudit[0]).toMatchObject({ action: 'call.recording.dispute', meta: { leadId: 'L-1276' } });
+  await expect(page.getByTestId('call-menu')).toHaveCount(0);
+  await expect(page.getByTestId('call-player')).toContainText('Yuklab olish — faqat admin');
 
-  await page.getByRole('tab', { name: /Nizoli/ }).click();
-  await expect(page.getByTestId('call-row').filter({ hasText: 'L-1276' })).toContainText('Nizoli');
+  // Nizoli yozuvlar (pilot): firibgarlik — tizim, mijoz e'tirozi — admin.
+  await page.goto('/supervisor/recordings?period=week&tab=disputed');
+  await page.getByTestId('call-row').filter({ hasText: 'L-1118' }).click();
+  const facts = page.getByTestId('call-dispute-facts');
+  await expect(facts).toContainText('Tizim (avtomatik)');
+  await expect(facts).toContainText('Firibgarlik hodisasi');
+  await expect(facts).toContainText('(1 yil)');
+  await expect(facts).toContainText('nizo yopilsa — odatdagi muddat');
+  await expect(page.getByTestId('call-player')).toContainText('Nizoni admin yopadi');
+  await expect(page.getByTestId('call-dispute-close')).toHaveCount(0);
+  await page.getByTestId('call-row').filter({ hasText: 'L-1092' }).click();
+  await expect(facts).toContainText('Admin ·');
+  await expect(facts).toContainText('Mijoz e’tirozi — «buyurtma bermaganman»');
+  expect(db.userAudit.some((entry) => entry.action.startsWith('call.recording.dispute') && entry.actorId === 'U-0004')).toBe(false);
 });
 
 test.describe('telefon', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('qator pleyer sahifasini ochadi; orqaga — ro‘yxat va pastda mini-pleyer; «⋯» — faqat nizo', async ({ page }) => {
+  test('qator pleyer sahifasini ochadi; orqaga — ro‘yxat va pastda mini-pleyer; nazoratchida «⋯» amallari yo‘q', async ({ page }) => {
     await signIn(page);
     await page.goto('/supervisor/recordings?period=week&operator=U-1059');
     await expect(page.getByTestId('call-player')).toHaveCount(0);
@@ -215,11 +213,9 @@ test.describe('telefon', () => {
     await page.getByTestId('call-row').filter({ hasText: 'L-1276' }).click();
     await expect(page).toHaveURL(/player=1/);
     await expect(page.getByTestId('call-playback')).toHaveAttribute('data-ready', 'true', { timeout: 15_000 });
-    await page.getByTestId('call-menu').click();
-    const sheet = page.getByTestId('call-actions-sheet');
-    await expect(sheet.getByRole('menuitem')).toHaveText(['Nizoli deb belgilash']);
-    await expect(sheet).toContainText('Yuklab olish — faqat admin');
-    await sheet.getByRole('button', { name: 'Yopish' }).click();
+    // Yuklab olish va nizo belgisi — faqat admin (TEL-7, BE-52): nazoratchi pleyerida amallar varag'i yo'q.
+    await expect(page.getByTestId('call-menu')).toHaveCount(0);
+    await expect(page.getByTestId('call-player')).toContainText('Yuklab olish — faqat admin');
 
     await page.getByTestId('call-play').click();
     await page.getByRole('link', { name: /Qo‘ng‘iroq yozuvlari/ }).first().click();

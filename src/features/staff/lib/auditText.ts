@@ -38,6 +38,11 @@ const ACTION_KEYS: Record<string, TranslationKey> = {
   'call.recording.download': 'staff.audit.call.recording.download',
   'call.recording.denied': 'staff.audit.call.recording.denied',
   'call.recording.dispute': 'staff.audit.call.recording.dispute',
+  // BE-52: nizo belgisi (admin), saqlash muddati tugashi va sozlamasi.
+  'call.recording.dispute.set': 'staff.audit.call.recording.dispute.set',
+  'call.recording.dispute.clear': 'staff.audit.call.recording.dispute.clear',
+  'call.recording.expired': 'staff.audit.call.recording.expired',
+  'call.recording.retention.update': 'staff.audit.call.recording.retention.update',
   'operator.state.update': 'staff.audit.operator.state.update',
   'operator.bonus.revoke-request': 'staff.audit.operator.bonus.revoke-request',
   // FE-35: sahifani to'xtatish va qayta ochish (BE-55, `entityType: 'Stream'`); haqni ushlash — taklif fe-35.

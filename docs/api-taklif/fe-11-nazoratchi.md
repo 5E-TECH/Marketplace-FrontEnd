@@ -79,7 +79,7 @@ Hali yo'q (taklif qoladi):
 
 | Parametr | Nima uchun | Backend rad etsa |
 |---|---|---|
-| `disputed=true` | «Nizoli» tabi | tab bo'sh, «serverda hali yoqilmagan» izohi |
+| `disputed=true` | «Nizoli» tabi (BE-52 dan keyin ham backendda yo'q) | tab bo'sh, izoh: nizoli yozuvlar «Hammasi» ro'yxatida «Nizoli» belgisi bilan |
 | `result` (`CONFIRMED`, `CALLBACK`, `REJECTED`, `INVALID`) | «Natija» filtri (lid holati bo'yicha guruh) | ro'yxat bo'sh, «Qidiruv va «Natija» filtri serverda hali yoqilmagan» |
 | `search` | lid raqami yoki mijoz ismi | ro'yxat bo'sh, o'sha izoh |
 
@@ -93,19 +93,21 @@ bo'yicha ro'yxat (backendda bor) odatdagidek ishlaydi.
 | `outcome` | natija belgisi: Tasdiqlandi, Qayta qo'ng'iroq, Rad etildi, Yaroqsiz | `suggestedOutcome`, jonli — «Suhbatda» |
 | `attemptNumber` | «1-urinish» | ko'rsatilmaydi |
 | `endedBy` (`OPERATOR`, `CUSTOMER`, `SYSTEM`) | «operator tugatdi» | ko'rsatilmaydi |
-| `keptUntil` | «14.04.2027 gacha saqlanadi (90 kun)»; nizoli — 1 yil | qo'ng'iroq vaqti + 90 kun |
+| ~~`keptUntil`~~ → BE-52 `retention.keepUntil` (**bor**, dev 1c296dd) | «14.04.2027 gacha saqlanadi (90 kun)»; nizoli — «(1 yil, nizoli)»; kunlar `keepUntil − endedAt` dan | muddat ko'rsatilmaydi (taxmin qilinmaydi) |
 | `notice {from, to}` | «Ogohlantirish bor · 00:00–00:03» (TEL-2) | ko'rsatilmaydi |
-| `dispute {at, by, reason, kind}` | nizoli belgisi va faktlari: «Belgiladi Nodira K. · 14.01, 11:20», «Sabab: Mijoz e’tirozi — …» (`by` — to'liq ism, frontend qisqartiradi) | yo'q |
-| sahifa: `disputedCount` | «Nizoli 0» tab soni | son ko'rsatilmaydi |
+| ~~`dispute {at, by, reason, kind}`~~ → BE-52 `retention.dispute {reason, note, at, until}` (**bor**) | faktlar: «Belgiladi Admin · 14.01, 11:20» (admin sahifasida ism audit jurnalidan), avtomatik nizo — «Tizim (avtomatik)» va manba; «Sabab» — izoh | yo'q |
+| BE-52 `recording: EXPIRED` (**bor**) | «Saqlash muddati tugagan — yozuvni tinglab bo‘lmaydi», pleyer yo'q | — |
+| taklif: `dispute.byName` | nazoratchida kim belgilagani (auditga ruxsati yo'q) | «Admin» |
+| sahifa: `disputedCount` (taklif, backendda yo'q) | «Nizoli 0» tab soni | son ko'rsatilmaydi |
 
 ## 6. Amallar (taklif)
 
-1. `POST /calls/{id}/dispute {kind, reason}` — yozuvni «Nizoli» deb belgilash (nazoratchi, admin; holatlar 14–16).
-   `kind` majburiy: `CUSTOMER_COMPLAINT` (mijoz e’tirozi), `FRAUD_CHECK` (firibgarlik tekshiruvi), `WRONG_INFO`
-   (noto'g'ri ma'lumot aytilgan), `CONDUCT` (muomala), `OTHER`. Izoh majburiy (3–500 belgi). Yozuv qo'ng'iroqdan
-   1 yil saqlanadi (`keptUntil` yangilanadi; nizo yopilsa — odatdagi 90 kun). Nizoni faqat admin yopadi. Yozuv
-   tayyor bo'lmasa — 409 `RECORDING_NOT_READY`. Audit: `call.recording.dispute` `{kind, reason}`. Javob — yangilangan
-   qo'ng'iroq (`dispute`, `keptUntil`).
+1. ~~`POST /calls/{id}/dispute {kind, reason}`~~ — BE-52 da (dev 1c296dd) **bor**, boshqa shaklda:
+   `PUT /calls/{id}/dispute {note}` (3–300 belgi) va `DELETE /calls/{id}/dispute` — faqat **ADMIN, SUPERADMIN**
+   (nazoratchiga 403). Shu sababli nazoratchi «Yozuvlar»ida (va operator profilidagi tinglash oynasida) «Nizoli deb
+   belgilash» tugmasi olib tashlandi — nazoratchi nizo belgisini, sababini va 1 yillik muddatni faqat ko'radi;
+   belgilash va yopish — admin «Qo‘ng‘iroq yozuvlari»da (FE-34, sahifa-qongiroqlar.md §5). «Nizo turi» izohga
+   qo'shiladi; muddat belgilangandan 1 yil; audit `call.recording.dispute.set` / `.clear`.
 2. `POST /supervisor/operators/{id}/state {state: BREAK | OFFLINE, reason}` — [savol 62]: nazoratchi operatorni
    tanaffus yoki oflayn qiladi; onlayn qilish — faqat operatorning o'zi. Suhbatdagi operatorga — 409
    `OPERATOR_IN_CALL`. Bronlari navbatga qaytadi (operator o'zi tanaffusga chiqqandagidek). Audit:
@@ -120,8 +122,9 @@ sozlamaga o'tkaziladi.
 
 ## 7. Audit nomlari
 
-`call.recording.listen`, `call.recording.download`, `call.recording.denied`, `call.recording.play` (BE-41) va taklif
-`call.recording.dispute`, `operator.state.update` — admin «Audit jurnali»da (`/admin/audit-logs`) kod bilan, xodim
+`call.recording.listen`, `call.recording.download`, `call.recording.denied`, `call.recording.play` (BE-41), BE-52
+`call.recording.dispute.set`, `call.recording.dispute.clear`, `call.recording.dispute` (tizim), `call.recording.expired`,
+`call.recording.retention.update` va taklif `operator.state.update` — admin «Audit jurnali»da (`/admin/audit-logs`) kod bilan, xodim
 kartasidagi «Oxirgi amallari»da o'qiladigan nom bilan chiqadi: «Yozuv tinglandi · L-1276», «Yuklab olish rad etildi
 · L-1276», «Operator holati · Shohruh M. — Onlayn → Tanaffus · sabab» (TC3). Audit `meta` da `leadId` bo'lsin.
 

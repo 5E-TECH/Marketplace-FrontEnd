@@ -1,11 +1,12 @@
 import { App } from 'antd';
 import { ArrowLeftRight, Info, Pencil, Printer, ScanLine, Send } from 'lucide-react';
-import { useMemo, useState, type KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { useCurrentUserQuery } from '../../../features/auth/api/useCurrentUserQuery';
-import { useAdjustRequestMutation, useMoveSkuMutation, useSkuBatches } from '../../../features/skuCells/api/skuCellsQueries';
+import { fetchSkuLabel } from '../../../features/skuCells/api/skuCellsApi';
+import { useAdjustRequestMutation, useMoveSkuMutation, useSkuBatches, useSkuDetail, useSkuLabelSize } from '../../../features/skuCells/api/skuCellsQueries';
 import { normalizeCell, parseCell } from '../../../features/skuCells/lib/cellAddress';
 import { skuLabelDocument } from '../../../features/skuCells/lib/labelDocument';
-import { findCell, freeLabelledCells, isCellOccupied, skuCodeOf } from '../../../features/skuCells/lib/skuView';
+import { findCell, freeLabelledCells, isCellOccupied, skuCodeOf, stockedCells } from '../../../features/skuCells/lib/skuView';
 import type { AdjustKind, CellsDirectory, SkuBatch, SkuRow } from '../../../features/skuCells/model/skuCellsTypes';
 import { BarcodeSvg } from '../../../features/skuCells/ui/BarcodeSvg';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
@@ -13,12 +14,17 @@ import { printHtmlDocument } from '../../../shared/lib/printText';
 import { tashkentClock, tashkentDay } from '../../../shared/lib/tashkentTime';
 import { useMediaQuery } from '../../../shared/lib/useMediaQuery';
 import { Dialog, DialogCancel, DialogPrimary } from '../../../shared/ui/Dialog/Dialog';
+import { PrintDialog } from '../../../shared/ui/PrintDialog/PrintDialog';
 import { dayOf, useActionError, useCellDescription } from './hooks';
 import styles from './Dialogs.module.css';
 
 const isValidAddress = (value: string) => /^[A-Za-z0-9][A-Za-z0-9-]{0,31}$/.test(value);
 
-/** «Yacheykani o'zgartirish» (ombor-sku 3-bo'lim): skan yoki bo'sh (yorlig'i chop etilgan) yacheyka; hamma dona ko'chadi. */
+/**
+ * «Yacheykani o'zgartirish» (ombor-sku 3-bo'lim): skan yoki bo'sh yacheyka; tanlangan yacheykadagi hamma dona ko'chadi
+ * (BE-59 `POST /warehouse/sku/{variantId}/move {fromCell, toCell, quantity}`, qoldiq o'zgarmaydi, jurnalda «Ko'chirish»).
+ * SKU bir nechta yacheykada tursa (BE-59) — qaysi yacheykadan ko'chirilishi tanlanadi.
+ */
 export function MoveDialog({ row, directory, onClose }: { row: SkuRow; directory: CellsDirectory | undefined; onClose: () => void }) {
   const { t } = useTranslation();
   const { notification } = App.useApp();
@@ -26,32 +32,37 @@ export function MoveDialog({ row, directory, onClose }: { row: SkuRow; directory
   const describe = useCellDescription();
   const actionError = useActionError();
   const move = useMoveSkuMutation();
+  const detail = useSkuDetail(row);
+  const placed = stockedCells(detail.data ?? undefined, row);
+  const [from, setFrom] = useState<string | null>(null);
+  const source = placed.find((cell) => cell.code === from) ?? placed[0] ?? null;
   const [typed, setTyped] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
-  const [comment, setComment] = useState('');
   const [serverError, setServerError] = useState<string | null>(null);
-  const free = freeLabelledCells(directory, row.cell);
-  const unlabelled = directory?.source === 'server' ? directory.items.filter((cell) => !cell.labelPrintedAt && !isCellOccupied(cell)).map((cell) => cell.code) : [];
-  const current = row.cell ? parseCell(row.cell) : null;
+  const free = freeLabelledCells(directory, source?.code);
+  const unlabelled = directory?.source === 'server' && directory.labels
+    ? directory.items.filter((cell) => cell.isActive && !cell.labelPrintedAt && !isCellOccupied(cell)).map((cell) => cell.code)
+    : [];
+  const current = source ? parseCell(source.code) : null;
   const target = typed.trim() ? normalizeCell(typed) : picked;
+  const targetCell = target ? findCell(directory, target) : null;
 
-  const clientError = useMemo(() => {
+  const clientError = (() => {
     if (!target) return null;
     if (!isValidAddress(target)) return t('skc.move.unknownCell', { code: target });
-    if (row.cell && normalizeCell(row.cell) === target) return t('skc.move.sameCell', { code: target });
+    if (source && normalizeCell(source.code) === target) return t('skc.move.sameCell', { code: target });
     if (directory?.source !== 'server') return null;
-    const cell = findCell(directory, target);
-    if (!cell) return t('skc.move.unknownCell', { code: target });
-    const other = cell.skus.find((sku) => sku.variantId !== row.variantId);
-    return other ? t('skc.move.occupied', { code: target, name: other.productName }) : null;
-  }, [target, row, directory, t]);
-  const targetCell = target ? findCell(directory, target) : null;
-  const noLabel = directory?.source === 'server' && targetCell && !targetCell.labelPrintedAt;
+    if (!targetCell) return t('skc.move.unknownCell', { code: target });
+    return targetCell.isActive ? null : t('skc.move.inactive', { code: target });
+  })();
+  // BE-59: yacheykada bir nechta SKU tura oladi — boshqa tovar borligi xato emas, eslatma.
+  const shared = !clientError && targetCell && isCellOccupied(targetCell) && targetCell.skus.every((sku) => sku.variantId !== row.variantId) ? targetCell : null;
+  const noLabel = directory?.source === 'server' && directory.labels && targetCell && !targetCell.labelPrintedAt;
 
   const submit = () => {
-    if (!target || clientError) return;
+    if (!target || clientError || !source) return;
     setServerError(null);
-    move.mutate({ variantId: row.variantId, toCell: target, comment: comment.trim() || undefined }, {
+    move.mutate({ variantId: row.variantId, fromCell: source.code, toCell: target, quantity: source.quantity }, {
       onSuccess: () => {
         notification.success({ title: t('skc.move.done', { name: row.name, code: target }), placement: phone ? 'top' : 'bottomRight', duration: 4 });
         onClose();
@@ -78,7 +89,7 @@ export function MoveDialog({ row, directory, onClose }: { row: SkuRow; directory
       footer={(
         <>
           <DialogCancel onClick={onClose} disabled={move.isPending}>{t('skc.cancel')}</DialogCancel>
-          <DialogPrimary onClick={submit} disabled={!target || Boolean(clientError)} saving={move.isPending} savingLabel={t('skc.move.saving')} shortcut={false}>
+          <DialogPrimary onClick={submit} disabled={!target || Boolean(clientError) || !source} saving={move.isPending} savingLabel={t('skc.move.saving')} shortcut={false}>
             {target && !clientError ? t('skc.move.submit', { code: target }) : t('skc.move.submitPlain')}
           </DialogPrimary>
         </>
@@ -86,10 +97,18 @@ export function MoveDialog({ row, directory, onClose }: { row: SkuRow; directory
     >
       <div className={styles.form}>
         <div className={styles.facts}>
-          <div><span>{t('skc.move.current')}</span><strong>{row.cell ?? '—'}</strong></div>
-          <div><span>{t('skc.move.moving')}</span><strong>{t('skc.move.movingValue', { count: row.onHand })}</strong></div>
-          {row.reserved > 0 ? <div><span>{t('skc.move.reserved')}</span><strong>{t('skc.move.reservedValue', { count: row.reserved })}</strong></div> : null}
+          <div>
+            <span>{t('skc.move.current')}</span>
+            {placed.length > 1 ? (
+              <select className={styles.selectInput} aria-label={t('skc.move.fromAria')} value={source?.code ?? ''} onChange={(event) => { setFrom(event.target.value); setServerError(null); }} data-testid="move-from">
+                {placed.map((cell) => <option key={cell.code} value={cell.code}>{t('skc.move.fromOption', { code: cell.code, count: cell.quantity })}</option>)}
+              </select>
+            ) : <strong>{source?.code ?? row.cell ?? '—'}</strong>}
+          </div>
+          <div><span>{t('skc.move.moving')}</span><strong>{source ? t(placed.length > 1 ? 'skc.move.movingCell' : 'skc.move.movingValue', { count: source.quantity, code: source.code }) : '—'}</strong></div>
+          {row.reserved > 0 && source ? <div><span>{t('skc.move.reserved')}</span><strong>{t('skc.move.reservedValue', { count: Math.min(row.reserved, source.quantity) })}</strong></div> : null}
         </div>
+        {source ? null : <p className={styles.note} data-testid="move-nothing">{t('skc.move.nothing')}</p>}
         <label className={styles.field}>
           <span className={styles.label}>{t('skc.move.newCell')}</span>
           <span className={styles.scanInput}>
@@ -123,15 +142,12 @@ export function MoveDialog({ row, directory, onClose }: { row: SkuRow; directory
                   </span>
                 </label>
               );
-            }) : <p className={styles.note}>{t('skc.move.noFree')}</p>}
+            }) : <p className={styles.note}>{t(directory.labels ? 'skc.move.noFree' : 'skc.move.noFreeCell')}</p>}
           </fieldset>
         ) : null}
         {unlabelled.length ? <p className={styles.note}>{t('skc.move.unlabelledNote', { codes: unlabelled.join(', ') })}</p> : null}
-        <label className={styles.field}>
-          <span className={styles.label}>{t('skc.move.comment')}</span>
-          <textarea className={styles.textarea} maxLength={500} placeholder={t('skc.move.commentPlaceholder')} value={comment} onChange={(event) => setComment(event.target.value)} />
-        </label>
         {target && clientError ? <p className={styles.error} role="alert">{clientError}</p> : null}
+        {shared ? <p className={styles.note} data-testid="move-shared">{t('skc.move.shared', { code: shared.code, count: shared.quantity })}</p> : null}
         {noLabel && !clientError ? <p className={styles.note}>{t('skc.move.noLabelWarn', { code: target ?? '' })}</p> : null}
         {serverError ? <p className={styles.error} role="alert" data-testid="move-error">{serverError}</p> : null}
       </div>
@@ -141,12 +157,19 @@ export function MoveDialog({ row, directory, onClose }: { row: SkuRow; directory
 
 const batchDate = (batch: SkuBatch) => dayOf(batch.receivedAt ?? batch.expiryDate);
 const MAX_LABELS = 210;
+/** BE-59: termo yorliq PDF — bir so'rovda 1–100 nusxa. */
+const MAX_THERMAL = 100;
 
-/** «Yorliq chop etish» — SKU yorlig'i (hujjat-shtrix-kod 1-bet): A4 stiker varag'i, 63.5 × 38.1 mm, varaqda 21 ta. */
-export function SkuLabelDialog({ row, onClose }: { row: SkuRow; onClose: () => void }) {
+/**
+ * «Yorliq chop etish» — SKU yorlig'i (hujjat-shtrix-kod 1-bet): A4 stiker varag'i, 63.5 × 38.1 mm, varaqda 21 ta
+ * (brauzerda chiziladi) yoki termo yorliq — server PDF (BE-59, ega qarori: 100 × 60 mm, Code 128; o'lcham sozlamadan).
+ */
+export function SkuLabelDialog({ row, onClose, onThermal }: { row: SkuRow; onClose: () => void; onThermal: (copies: number) => void }) {
   const { t } = useTranslation();
   const user = useCurrentUserQuery().data;
-  const batches = useSkuBatches(row.variantId);
+  const size = useSkuLabelSize();
+  const batches = useSkuBatches(row);
+  const [format, setFormat] = useState<'a4' | 'thermal'>('a4');
   const options = (batches.data?.items ?? []).filter((batch) => batch.state !== 'RECEIVING' && batch.batch);
   const fallback = options.filter((batch) => batch.quantity > 0).at(-1) ?? null;
   const [chosen, setChosen] = useState<string | null>(null);
@@ -154,12 +177,17 @@ export function SkuLabelDialog({ row, onClose }: { row: SkuRow; onClose: () => v
   const batch = options.find((item) => item.batch === batchKey) ?? null;
   const [count, setCount] = useState('1');
   const amount = Number(count);
-  const countError = !/^\d+$/.test(count) || amount < 1 || amount > MAX_LABELS;
+  const limit = format === 'thermal' ? MAX_THERMAL : MAX_LABELS;
+  const countError = !/^\d+$/.test(count) || amount < 1 || amount > limit;
   const code = skuCodeOf(row);
   const batchLine = batch ? t('skc.label.batchLine', { batch: batch.batch, date: batchDate(batch) }) : null;
 
   const print = () => {
     if (countError) return;
+    if (format === 'thermal') {
+      onThermal(amount);
+      return;
+    }
     const doc = skuLabelDocument({
       name: row.name,
       wholesaler: row.wholesalerName,
@@ -195,7 +223,7 @@ export function SkuLabelDialog({ row, onClose }: { row: SkuRow; onClose: () => v
         <div className={styles.row}>
           <label className={styles.field}>
             <span className={styles.label}>{t('skc.label.batch')}</span>
-            <select className={styles.selectInput} value={batchKey} onChange={(event) => setChosen(event.target.value)}>
+            <select className={styles.selectInput} value={format === 'thermal' ? '' : batchKey} disabled={format === 'thermal'} onChange={(event) => setChosen(event.target.value)}>
               <option value="">{t('skc.label.noBatch')}</option>
               {options.map((item) => <option key={item.batch} value={item.batch}>{t('skc.label.batchOption', { batch: item.batch, date: batchDate(item) })}</option>)}
             </select>
@@ -206,18 +234,21 @@ export function SkuLabelDialog({ row, onClose }: { row: SkuRow; onClose: () => v
               <input className={styles.input} inputMode="numeric" value={count} aria-invalid={countError || undefined} onChange={(event) => setCount(event.target.value.replace(/\D/g, '').slice(0, 3))} />
               <span>{t('skc.label.unit')}</span>
             </span>
-            {countError ? <span className={styles.error}>{t('skc.label.countError')}</span> : null}
+            {countError ? <span className={styles.error}>{t(format === 'thermal' ? 'skc.label.countErrorThermal' : 'skc.label.countError')}</span> : null}
           </label>
         </div>
         <fieldset className={styles.options}>
           <span className={styles.label}>{t('skc.label.format')}</span>
           <label className={styles.option}>
-            <input type="radio" name="skc-label-format" checked readOnly />
+            <input type="radio" name="skc-label-format" checked={format === 'a4'} onChange={() => setFormat('a4')} />
             <span className={styles.optionText}><strong>{t('skc.label.a4Sticker')}</strong><span>{t('skc.label.a4StickerNote')}</span></span>
           </label>
           <label className={styles.option}>
-            <input type="radio" name="skc-label-format" disabled />
-            <span className={styles.optionText}><strong>{t('skc.label.thermal')}</strong><span>{t('skc.label.thermalNote')}</span></span>
+            <input type="radio" name="skc-label-format" checked={format === 'thermal'} onChange={() => setFormat('thermal')} data-testid="sku-label-thermal" />
+            <span className={styles.optionText}>
+              <strong>{t('skc.label.thermal')}</strong>
+              <span>{size.data ? t('skc.label.thermalSize', { width: size.data.widthMm, height: size.data.heightMm }) : t('skc.label.thermalServer')}</span>
+            </span>
           </label>
         </fieldset>
         <div className={styles.field}>
@@ -238,6 +269,31 @@ export function SkuLabelDialog({ row, onClose }: { row: SkuRow; onClose: () => v
 }
 
 /**
+ * Termo yorliq (BE-59 `GET /warehouse/sku/{variantId}/label?copies=`): server PDF — nom, Code 128 (yig'ish skaneri
+ * taniydigan kod: shtrix-kod, bo'lmasa SKU), SKU va yacheyka; umumiy chop etish oynasida.
+ */
+export function SkuThermalLabelDialog({ row, copies, onClose }: { row: SkuRow; copies: number; onClose: () => void }) {
+  const { t } = useTranslation();
+  const size = useSkuLabelSize();
+  const fileName = `sku-${(row.sku ?? row.variantId).replace(/[^A-Za-z0-9_-]+/g, '_')}.pdf`;
+  return (
+    <PrintDialog
+      open
+      title={t('skc.label.thermalTitle')}
+      description={`${row.name} · ${skuCodeOf(row)}`}
+      load={() => fetchSkuLabel(row.variantId, { copies, fileName })}
+      facts={[
+        [t('skc.label.count'), t('skc.pcs', { count: copies })],
+        [t('skc.label.format'), size.data ? t('skc.label.thermalSize', { width: size.data.widthMm, height: size.data.heightMm }) : t('skc.label.thermal')],
+      ]}
+      previewCaption={t('skc.label.thermalCaption')}
+      onClose={onClose}
+      testId="sku-thermal-dialog"
+    />
+  );
+}
+
+/**
  * «Tuzatish yoki hisobdan chiqarish» (ombor-sku 3-bo'lim): omborchi qoldiqni o'zi o'zgartirmaydi — so'rov adminga
  * (taklif §8), tasdiqlangach qoldiq o'zgaradi. Ko'rinish: omborda / mavjud o'zgarishi, band o'zgarmaydi.
  */
@@ -247,7 +303,8 @@ export function AdjustDialog({ row, onClose }: { row: SkuRow; onClose: () => voi
   const phone = useMediaQuery('(max-width: 767.98px)');
   const actionError = useActionError();
   const request = useAdjustRequestMutation();
-  const batches = useSkuBatches(row.variantId);
+  const batches = useSkuBatches(row);
+  const cell = useSkuDetail(row).data?.cell ?? row.cell;
   const options = (batches.data?.items ?? []).filter((batch) => batch.state === 'IN_STOCK' && batch.quantity > 0 && batch.batch);
   const [kind, setKind] = useState<AdjustKind>('CORRECTION');
   const [chosen, setChosen] = useState<string | null>(null);
@@ -286,7 +343,7 @@ export function AdjustDialog({ row, onClose }: { row: SkuRow; onClose: () => voi
     <Dialog
       open
       title={t('skc.adjust.title')}
-      description={[row.name, row.cell].filter(Boolean).join(' · ')}
+      description={[row.name, cell].filter(Boolean).join(' · ')}
       icon={<Pencil />}
       tone="warning"
       locked={request.isPending}
