@@ -31,6 +31,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   ShoppingBag,
+  Split,
   Store,
   Tag,
   Truck,
@@ -196,6 +197,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/affiliate/postback/log', load: () => import('../../pages/AffiliateDeliveryLogPage/AffiliateDeliveryLogPage'), roles: ['AFFILIATE'], label: 'nav.postbackApi', section: '/affiliate/postback' },
   { path: '/affiliate/postback/keys', load: () => import('../../pages/AffiliateApiKeysPage/AffiliateApiKeysPage'), roles: ['AFFILIATE'], label: 'nav.postbackApi', section: '/affiliate/postback' },
   { path: '/affiliate/postback/docs', load: () => import('../../pages/AffiliateApiDocsPage/AffiliateApiDocsPage'), roles: ['AFFILIATE'], label: 'pb.docs.title', section: '/affiliate/postback' },
+  // FE-56: «Lid taqsimoti» — sahifa lidiga kim qo'ng'iroq qiladi, o'z operatorlari, operatorlar katalogi (№93 `sotuvchi-lid-taqsimoti`).
+  { path: '/affiliate/distribution', load: () => import('../../pages/AffiliateDistributionPage/AffiliateDistributionPage'), roles: ['AFFILIATE'], label: 'ld.nav', navIcon: <Split /> },
   // FE-46: «Sifat va choralar» — sifat tekshiruvi, choralar va ushlab turilgan haq (sotuvchi-sifat-choralar №87).
   { path: '/affiliate/quality', load: () => import('../../pages/AffiliateQualityPage/AffiliateQualityPage'), roles: ['AFFILIATE'], label: 'staff.menuItem.quality', navIcon: <ShieldCheck /> },
   { path: '/profile', load: profile, roles: USER_ROLES, label: 'nav.profileShort', navIcon: <UserRound />, navRoles: ['AFFILIATE'] },
@@ -220,6 +223,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/supervisor/dashboard', load: () => import('../../pages/SupervisorDashboardPage/SupervisorDashboardPage'), roles: ['SUPERVISOR'], label: 'staff.menuItem.dashboard', navIcon: <Gauge /> },
   ...supervisorWorkspaceNav,
   { path: '/supervisor', load: () => import('../../pages/SupervisorQueuePage/SupervisorQueuePage'), roles: ['SUPERVISOR'], label: 'nav.queue', navIcon: <ListOrdered />, useNavCount: useQueueNavCount },
+  // «Taqsimot» (FE-56, karkas-E `nazoratchi-taqsimot` №132): «Navbat» ichidagi yorliq — lid taqsimlash rejimlari va guruhlar.
+  { path: '/supervisor/distribution', load: () => import('../../pages/SupervisorDistributionPage/SupervisorDistributionPage'), roles: ['SUPERVISOR'], label: 'ld.svTitle', section: '/supervisor' },
   { path: '/supervisor/leads', load: leads, roles: ['SUPERVISOR'], label: 'nav.leads', navIcon: <Inbox /> },
   { path: '/supervisor/leads/:leadId', load: lead, roles: ['SUPERVISOR'], label: 'nav.leads', section: '/supervisor/leads' },
   { path: '/supervisor/orders', load: orders, roles: ['SUPERVISOR'], label: 'nav.orders', navIcon: <ShoppingBag /> },
