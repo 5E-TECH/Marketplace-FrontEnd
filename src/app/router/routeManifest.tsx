@@ -42,6 +42,7 @@ import {
 } from 'lucide-react';
 import type { ComponentType, ReactNode } from 'react';
 import { USER_ROLES, type UserRole } from '../../features/auth/model/authTypes';
+import { useIndependentOperatorNav } from '../../features/operatorMarket/lib/useIndependentOperatorNav';
 import { useQueueNavCount } from '../../features/supervisor/api/supervisorQueries';
 import { SUPERVISOR_WORKSPACE } from '../../shared/config/features';
 import type { TranslationKey } from '../../shared/i18n/translations';
@@ -83,6 +84,11 @@ export interface AppRoute {
    * ikonkasi va yorlig'i bilan turadi. Router, sarlavha va rol tekshiruvi uni hisobga olmaydi.
    */
   navOnly?: boolean;
+  /**
+   * Menyu bandi rol ichida faqat bir guruhga (FE-57: YaTT operator «Kabinetim», shtatdagi operatorda yo'q) — hook
+   * `false` bersa band chiqmaydi. Bunday band rol menyusi rejasiga (`roleMenuKeys`, rol paneli) kirmaydi.
+   */
+  useNavVisible?: () => boolean;
 }
 
 /**
@@ -131,6 +137,8 @@ export const cabinetGateRoutes: readonly AppRoute[] = [
   { path: '/wholesaler/register', load: () => import('../../pages/WholesalerRegisterPage/WholesalerRegisterPage'), roles: ['WHOLESALER'], label: 'wc.reg.title' },
   { path: '/wholesaler/contract', load: () => import('../../pages/WholesalerContractPage/WholesalerContractPage'), roles: ['WHOLESALER'], label: 'wc.sign.title' },
   { path: '/wholesaler/status', load: () => import('../../pages/WholesalerStatusPage/WholesalerStatusPage'), roles: ['WHOLESALER'], label: 'wc.closed.pendingTitle' },
+  // YaTT operator (FE-57): ish joyi yopiq — ariza tekshiruvda, rad etilgan yoki shartnoma yangilangan (`OperatorGate`).
+  { path: '/operator/application', load: () => import('../../pages/OperatorApplicationPage/OperatorApplicationPage'), roles: ['OPERATOR_LEAD'], label: 'omk.app.title' },
 ];
 
 // Sahifasi hali qurilmagan bandlar: o'z kartasi kelganda shu yerda `load` almashtiriladi.
@@ -200,6 +208,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/operator/stats', load: () => import('../../pages/OperatorStatsPage/OperatorStatsPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myStatistics', navIcon: <ChartColumn /> },
   // «Sifat baholarim» (FE-64, karkas-E `operator-baholarim` №112): Statistikam ichidagi tab, menyu bandi yo'q.
   { path: '/operator/stats/evaluations', load: () => import('../../pages/OperatorEvaluationsPage/OperatorEvaluationsPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myStatistics', section: '/operator/stats' },
+  // FE-57: YaTT operator kabineti (holat, shartnoma, haq balansi, pul yechish) — menyuda faqat YaTT operatorga.
+  { path: '/operator/cabinet', load: () => import('../../pages/OperatorCabinetPage/OperatorCabinetPage'), roles: ['OPERATOR_LEAD'], label: 'omk.nav.cabinet', navIcon: <Wallet />, useNavVisible: useIndependentOperatorNav },
 
   // ── Nazoratchi (2.3) ───────────────────────────────────────────────────────
   // Boshqaruv paneli (FE-22, nazoratchi-panel): menyuda birinchi; bosh sahifa o'zgarmaydi (Navbat).

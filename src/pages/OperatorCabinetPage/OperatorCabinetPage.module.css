@@ -1,0 +1,44 @@
+/* YaTT operator «Kabinetim» (FE-57): sotuvchi balansi sahifasi (AffiliateBalancePage) uslubida — kartalar, KPI,
+   jadval; bu yerda faqat holat kartasi, «server hali bermaydi» bloki va tarix qatorlari. */
+.page { min-width: 0; }
+.status { gap: 16px; }
+.statusTop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.statusWho { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.statusName { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; overflow-wrap: anywhere; }
+.statusSub { margin: 0; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.statusFacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 24px; margin: 0; }
+.statusFacts > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.statusFacts dt { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.statusFacts dd { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+.missing { display: flex; align-items: flex-start; gap: 12px; padding: 16px; border: 1px dashed var(--color-border-strong); border-radius: 12px; background: var(--color-sunken); }
+.missing > svg { flex: none; width: 20px; height: 20px; margin-top: 2px; color: var(--color-text-secondary); }
+.missing p { margin: 0; }
+.missingTitle { font-size: 14px; line-height: 20px; font-weight: 700; }
+.missingText { margin-top: 2px !important; font-size: 13px; line-height: 19px; color: var(--color-text-secondary); }
+
+.statsHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+/* 4 ko'rsatkich: kengda bir qator, telefonda 2 × 2 (haq summasi tor ustunga siqilmasin). */
+.stats .statsTiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 767.98px) {
+  .stats .statsTiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.row { display: grid; grid-template-columns: 150px minmax(0, 1fr) 160px 140px; align-items: center; gap: 12px; min-height: 52px; padding: 8px 4px; border-bottom: 1px solid var(--color-border); font-size: 14px; line-height: 20px; }
+.row:last-child { border-bottom: 0; }
+.rowHead { min-height: 40px; padding: 0 4px; border-bottom: 0; border-radius: 12px; background: var(--color-sunken); color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; }
+.rowMain { display: flex; flex-direction: column; min-width: 0; }
+.rowMain span:first-child { font-weight: 600; overflow-wrap: anywhere; }
+.rowMain span + span { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.rowWhen { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.rowSum { justify-self: end; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rowSum[data-negative] { color: var(--color-danger); }
+.empty { margin: 0; padding: 16px 0; font-size: 13px; line-height: 19px; color: var(--color-text-secondary); }
+
+.page[data-layout='phone'] .row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'main sum' 'when state'; row-gap: 6px; padding: 12px 0; }
+.page[data-layout='phone'] .rowHead { display: none; }
+.page[data-layout='phone'] .rowMain { grid-area: main; }
+.page[data-layout='phone'] .rowSum { grid-area: sum; }
+.page[data-layout='phone'] .rowWhen { grid-area: when; font-size: 12px; }
+.page[data-layout='phone'] .rowState { grid-area: state; justify-self: end; }
