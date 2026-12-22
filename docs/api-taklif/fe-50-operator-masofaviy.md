@@ -1,154 +1,77 @@
-# FE-50: operatorning masofaviy ish joyi (telefon va planshet) va admin «Masofadan ishlash» ruxsati — API taklifi
+# FE-50: operatorning masofaviy ish joyi (telefon va planshet) va admin «Masofadan ishlash» ruxsati — API
 
-**Holat:** backendda (dev be908a7) ruxsat belgisi, uni yoqish/o'chirish va qurilma bo'yicha cheklov **yo'q**. Frontend
-quyidagi shaklni kutadi. Mock — `src/mocks/remoteWork.ts` (ruxsat holati), `src/mocks/handlers/operator.ts` (qurilma
-tekshiruvi, «Suhbatdan keyin» / «Hozir» yopilishi, audit `user.remote_work.close`), `src/mocks/handlers/staff.ts`
-(`PATCH /admin/users/{id}/remote-work`, `remoteWork` maydoni, blokda o'chirish). Cookie `mockRemoteWork=absent` —
-hozirgi backendni takrorlaydi (maydon yo'q, PATCH → 404).
+**Holat (2026-12-22):** frontend backend **BE-78** ga ulandi (backend dev 1c296dd, `docs/BE-78-MASOFAVIY-RUXSAT.md`).
+Avvalgi taklif (`PATCH /admin/users/{id}/remote-work`, `remoteWork` maydoni, `X-Client-Device` sarlavhasi, «Suhbatdan
+keyin» rejimi) o'rniga backenddagi shakl ishlatiladi. §1–§3 — backendda **bor**, frontend aynan shuni ishlatadi; §4 —
+backendda hali **yo'q** (taklif), frontend ularsiz ham ishlaydi.
 
-**Maydon kelmasa** (hozirgi backend): telefon va planshetda ish joyi **ochilmaydi** — «Faqat kompyuterda» (xavfsiz sukut:
-backend ruxsat bermagan narsani frontend o'zi ochmaydi). Admin kartasida «Masofadan ishlash» bo'limi «holati hozircha
-ko‘rinmaydi», «Ruxsat berish» tugmasi o'chiq. Kompyuterdagi ish joyi o'zgarmaydi.
+Mock (backend bilan bir xil): `src/mocks/remoteWork.ts` (ruxsat, `isRemoteClient`), `src/mocks/handlers/auth.ts` (har yopiq
+yo'lda 403, kirish va refresh 403), `src/mocks/handlers/staff.ts` (`GET/PUT /admin/operators/{id}/remote-access`, audit,
+rol o'zgarsa o'chadi), `src/mocks/handlers/operator.ts` (409 `OPERATOR_MOBILE_MISSING`, bronlarni qaytarish).
 
 Dizayn: Panel 1 — `operator-masofaviy` (+ `.holatlar`, `.planshet`, `.mobil`), `admin-operator-ruxsat` (+ `.holatlar`,
 `.planshet`, `.mobil`), DZ-11.
 
-## 0. Ishlatilgan (bor) endpointlar
+## 1. Ruxsat — `GET/PUT /admin/operators/{id}/remote-access` (bor)
+
+- Rollar: ADMIN, SUPERADMIN (boshqasi — 403 `FORBIDDEN`). Javob `OperatorRemoteAccessDto`
+  `{operatorId, allowed, mobileReady, releasedBookings}`; `mobileReady` — «Qo‘ng‘iroq telefoni» MOBILE turida.
+- `PUT` tanasi `SetOperatorRemoteAccessDto` — faqat `{allowed: boolean}` (boshqa maydon — 400 «property X should not exist»;
+  avval ortiqcha maydonlar, keyin «allowed must be a boolean value»). Operator emas — 400 «Masofadan ishlash ruxsati faqat
+  operatorga beriladi» (GET da ham), topilmasa — 404, `id` raqam emas — 400.
+- `false`: `remote_allowed=false`, `auth_version`+1, **hamma** refresh sessiyasi bekor (kompyuter ham) — ochiq telefonning
+  keyingi so'rovi 401 → frontendda «Sessiya tugadi» oynasi. Suhbatsiz bronlar natijasiz navbatga qaytadi
+  (`releasedBookings`, tarixda `REMOTE_REVOKED`), suhbatdagi lid operatorda qoladi, rejalashtirilganlar tegmaydi, holat —
+  «Oflayn». Qaytarish har `false` da (qiymat o'zgarmasa ham).
+- Bir xil qiymat — audit yozilmaydi, sessiya tegmaydi. Rol o'zgarsa ruxsat o'chadi. Blok ruxsatni **o'zgartirmaydi**
+  (frontend bloklangan xodimga «Ruxsat berish» ni o'chiq ko'rsatadi — dizayn qarori; backend beradi).
+- Audit: `user.remote-access.update`, `entityType: User`, meta `{from, to, sessionsEnded, ip}` — xodim kartasidagi «Oxirgi
+  amallari»: «Masofadan ishlash: o‘chiq → yoqilgan» / «yoqilgan → o‘chiq · hamma sessiyalar tugadi».
+
+## 2. Qurilma va tekshiruv (bor)
+
+- So'rov masofaviy (`isRemoteClient`): `X-Client-Platform: mobile` **yoki** telefon/planshet User-Agent
+  (`iPhone|iPad|iPod|Android|Mobile`). Frontend sarlavhani `/operator/*` so'rovlariga ekran telefon yoki sensorli planshet
+  bo'lsa qo'shadi (`src/shared/api/httpClient.ts`) — kompyuter brauzerida tor oyna ham masofaviy hisoblanadi. YaTT ariza
+  va kabineti (FE-57: `/operator/independent/*`, `/operator/earnings*`, `/operator/withdrawals*`) ish joyi emas — ularga
+  sarlavha qo'yilmaydi.
+- Ruxsatsiz OPERATOR_LEAD ning har yopiq so'rovi — 403 `REMOTE_ACCESS_DENIED` «Telefon yoki planshetdan ishlashga ruxsat
+  yo‘q. Kompyuterdan kiring yoki adminga murojaat qiling» (`/operator/state`, `/auth/me`, bildirishnomalar …). Kirish,
+  refresh, SMS kod va 2FA ham 403 — sessiya ochilmaydi (frontend kirish sahifasida «Ish joyi faqat kompyuterda»).
+- Ruxsatli masofaviy operatorda MOBILE telefon bo'lmasa `POST /operator/leads/next` va `POST /operator/leads/{id}/call` —
+  409 `OPERATOR_MOBILE_MISSING` (frontend: «Qo‘ng‘iroq ulanmagan» kartasi, «Keyingi lid» 1 daqiqa o'chiq).
+- Nazoratchi, admin va boshqa rollar tekshirilmaydi.
+
+## 3. Operator ish joyi (bor endpointlar)
 
 | Amal | Yo'l | Izoh |
 |---|---|---|
-| Holat, bronlar, qo'ng'iroq bormi | `GET/PUT /operator/state` | §1 — `remoteWork` qo'shiladi |
-| Keyingi lid | `POST /operator/leads/next` | §3 — telefondan 409 `REMOTE_WORK_ENDING` / `OPERATOR_PHONE_MISSING` |
-| Lid kartasi | `GET /operator/leads/{id}` → `phoneMasked` | backendda allaqachon `****4567` — oxirgi **4** raqam (`apps/lead-service/src/lead-card.service.ts:62 maskPhone`); to'liq raqam operatorga kelmaydi |
-| Qo'ng'iroq | `POST /operator/leads/{id}/call`, `GET /operator/calls/{id}`, `POST /operator/calls/{id}/hangup` | MOBILE raqamli operatorda provayder avval operator telefoniga qiladi (`APP_BRIDGE`), keyin mijozga ulaydi |
+| Holat, bronlar, qo'ng'iroq bormi | `GET/PUT /operator/state` | ruxsat maydoni yo'q — telefondan javob keldi = ruxsat bor, 403 = yo'q |
+| Keyingi lid | `POST /operator/leads/next` | §2 — 409 `OPERATOR_MOBILE_MISSING` |
+| Lid kartasi | `GET /operator/leads/{id}` → `phoneMasked` | `****4567` — oxirgi 4 raqam; frontend nusxalashni bloklaydi |
+| Qo'ng'iroq | `POST /operator/leads/{id}/call`, `GET /operator/calls/{id}`, `POST /operator/calls/{id}/hangup` | MOBILE raqamli operatorda `APP_BRIDGE`: avval operator telefoni, keyin mijoz |
 | Natija, buyurtma | `POST /operator/leads/{id}/result`, `/quote`, `/items` | o'zgarmaydi |
-| Operator telefoni | `GET/PUT /admin/operators/{id}/phone` (BE-15, FE-105) | `kind: MOBILE` raqami — masofadan qo'ng'iroq keladigan raqam (`callPhone`) |
-| Xodimlar, karta | `GET /admin/users`, `GET /admin/users/{id}` | §1 — `remoteWork` qo'shiladi |
+| Operator telefoni | `GET/PUT /admin/operators/{id}/phone` (BE-15) | kartadagi «Qo‘ng‘iroq» qatori — MOBILE raqam |
+| Xodimlar ro'yxati | `GET /admin/users` | qator (entity) `remoteAllowed` ni beradi — «Ish joyi» filtri va «masofadan» belgisi |
 
-## 1. `RemoteWorkDto` — `GET/PUT /operator/state` va `AdminUserDto.remoteWork`
+## 4. Backendda hali yo'q (taklif) — frontend nima qiladi
 
-```
-RemoteWorkDto {
-  allowed: boolean                       — ruxsat yoqilgan («Suhbatdan keyin o‘chadi» kutilayotganda ham true)
-  pending: { at, by: Actor, comment|null } | null   — «Suhbatdan keyin» o'chirilgan, hali yopilmagan
-  grantedAt: ISO|null,  grantedBy: Actor|null       — oxirgi yoqish
-  revokedAt: ISO|null,  revokedBy: Actor|null       — oxirgi o'chirish
-  revokeMode: 'AFTER_CALL'|'NOW'|null
-  closedAt: ISO|null                     — telefondagi ish joyi haqiqatan yopilgan payt
-  lastRemoteAt: ISO|null                 — oxirgi marta telefon yoki planshetdan so'rov
-  callPhone: string|null                 — masofadan qo'ng'iroq keladigan raqam = operatorning MOBILE telefoni
-                                           (BE-15 operator_phone, kind=MOBILE); EXTENSION yoki yo'q bo'lsa — null
-}
-Actor { id, name, role }
-```
-
-- `GET /operator/state` va `PUT /operator/state` javobida — `remoteWork: RemoteWorkDto` (faqat OPERATOR_LEAD).
-- `GET /admin/users`, `GET /admin/users/{id}` — operator qatorida `remoteWork: RemoteWorkDto & { activity }`, boshqa
-  rollarda maydon yo'q. `activity` — oxirgi 2 daqiqada telefon/planshetdan so'rov bo'lgan bo'lsa (admin «Hozir» qatori):
-
-```
-activity: {
-  device: 'PHONE'|'TABLET', seenAt: ISO, state: 'ONLINE'|'BREAK'|'OFFLINE',
-  bookings: number, maxBookings: number,
-  lead: { id, customerName, bookedUntil|null } | null,     — joriy bron (eng yaqin muddatli) yoki qo'ng'iroqdagi lid
-  call: { requestedAt, answeredAt|null } | null,           — tugamagan qo'ng'iroq
-  callbacksToday: ISO[]                                    — bugungi rejalashtirilgan qo'ng'iroqlar
-} | null
-```
-
-Ro'yxatdagi «Ish joyi» filtri (Faqat kompyuter / Masofadan ishlaydi) va qatordagi «masofadan» belgisi — shu maydondan,
-brauzerda (xodimlar soni kichik). Server filtri kerak emas.
-
-## 2. Yoqish va o'chirish — `PATCH /admin/users/{id}/remote-work`
-
-Rollar: **ADMIN, SUPERADMIN** (boshqasi — 403 `FORBIDDEN`).
-
-```
-Yoqish:     { allowed: true }
-O'chirish:  { allowed: false, mode: 'AFTER_CALL'|'NOW', comment?: string (≤ 500) }
-→ 200 AdminUserDto (yangilangan `remoteWork` bilan)
-```
-
-Tekshiruv tartibi (ValidationPipe `whitelist + forbidNonWhitelisted`):
-
-| Holat | Javob |
-|---|---|
-| Noma'lum kalit | 400 `VALIDATION_ERROR` «property X should not exist» |
-| `allowed` boolean emas | 400 `VALIDATION_ERROR` |
-| `allowed: true` bilan `mode`/`comment` | 400 `VALIDATION_ERROR` |
-| `allowed: false` va `mode` noto'g'ri | 400 `VALIDATION_ERROR` «mode must be one of the following values: AFTER_CALL, NOW» |
-| `comment` > 500 | 400 `VALIDATION_ERROR` |
-| Foydalanuvchi yo'q | 404 `NOT_FOUND` |
-| Operator emas | 409 `REMOTE_WORK_NOT_OPERATOR` |
-| Bloklanganga yoqish | 409 `REMOTE_WORK_USER_BLOCKED` |
-
-- Allaqachon yoqilgan (kutilayotgan o'chirish yo'q) — yoqish o'zgarishsiz 200, audit yo'q.
-- «Suhbatdan keyin» kutilayotganda yoqish — **kutishni bekor qiladi** (kartadagi «Bekor qilish»), audit `grant`.
-- Allaqachon o'chiq — o'chirish o'zgarishsiz 200. Kutilayotganda yana `AFTER_CALL` — o'zgarishsiz; `NOW` — darhol yopadi
-  («Hozir yopish»).
-
-## 3. Qurilma: `X-Client-Device` sarlavhasi va tekshiruv
-
-Frontend `/operator/*` so'rovlarida `X-Client-Device: PHONE|TABLET|DESKTOP` yuboradi (telefon — ekran < 768 px;
-planshet — < 1280 px va sensorli ekran; qolgani — kompyuter). Backend hozir sarlavhani e'tiborsiz qoldiradi.
-
-Taklif: OPERATOR_LEAD so'rovi `PHONE`/`TABLET` bilan kelsa va `remoteWork.allowed = false` bo'lsa:
-
-- **403 `REMOTE_WORK_REQUIRED`** — ish amallari: `POST /operator/leads/next`, `GET /operator/leads/{id}` (+ `/product`,
-  `/upsell`), `/result`, `/quote`, `/items`, `/upsell/decline`, `/call`, `/operator/calls/*`, `/operator/orders/*`.
-- **ruxsatsiz ham ochiq** (o'qish — «Ish joyi faqat kompyuterda» sahifasi uchun): `GET /operator/state`,
-  `GET /operator/queue-summary`, `GET /operator/leads` (bronlar, bugungi qo'ng'iroqlar), `GET /operator/attempts`,
-  `GET /operator/stats`.
-- `POST /operator/leads/next` telefondan: kutilayotgan o'chirish bo'lsa — **409 `REMOTE_WORK_ENDING`**; MOBILE raqam
-  biriktirilmagan bo'lsa — **409 `OPERATOR_PHONE_MISSING`** (kod backendda bor: `libs/common/src/dto/lead-telephony.dto.ts:88`).
-- Ruxsat bilan kelgan telefon/planshet so'rovi `lastRemoteAt` va `activity` ni yangilaydi.
-
-Sarlavha — qulaylik, xavfsizlik chegarasi emas (brauzer uni o'zgartira oladi). Qat'iy cheklov kerak bo'lsa — login
-paytida qurilma (§7).
-
-## 4. «Suhbatdan keyin» va «Hozir» — ochiq sessiyaga qanday yetadi
-
-- **`AFTER_CALL`**: bron yoki tugamagan qo'ng'iroq bo'lsa — `pending` yoziladi, `allowed` hali `true`; yangi lid
-  berilmaydi (409 `REMOTE_WORK_ENDING`). Oxirgi bron natijasi saqlanganda yoki bron muddati o'tganda — `allowed: false`,
-  `closedAt`, holat «Oflayn» (telefonda), audit `user.remote_work.close {mode: AFTER_CALL, leadId}`. Bron bo'lmasa — darhol
-  yopiladi.
-- **`NOW`**: tugamagan qo'ng'iroq provayderda uziladi, bronlar natijasiz navbat boshiga qaytadi, holat «Oflayn», audit
-  `close {mode: NOW, leadId}`. Urinish **yozilmaydi** (natija yo'q). Dizayn «urinish ‘uzildi’ deb yoziladi» deydi —
-  backend qaroriga qoldirildi; frontend ikkalasida ham ishlaydi.
-- **Yetkazish**: SSE yo'q. Frontend telefon/planshetda `GET /operator/state` ni har 10 soniyada so'raydi (kompyuterda — 30; ruxsat
-  berilganda ham «Faqat kompyuterda» sahifasi shu bilan ochiladi),
-  qo'ng'iroq davomida `GET /operator/calls/{id}` — har 1 soniyada. Ish amallaridagi 403 `REMOTE_WORK_REQUIRED` va 409
-  `REMOTE_WORK_ENDING` holatni darhol qayta so'ratadi — sahifa ~1 soniyada yopiladi. Kelajakda: SSE hodisasi
-  `operator.remote_work.changed` (bildirishnomalar kanalida).
-
-## 5. Audit (`admin-audit`, «Xodim hisobi»)
-
-| Amal | Kim | `meta` |
+| Taklif | Nega kerak | Hozir frontendda |
 |---|---|---|
-| `user.remote_work.grant` | admin | `{ before: {allowed, pending}, after: {allowed: true} }` |
-| `user.remote_work.revoke` | admin | `{ before: {allowed: true}, after: {allowed: false}, mode, comment? , reason?: 'USER_BLOCKED' }` |
-| `user.remote_work.close` | Tizim | `{ mode, leadId|null }` — telefondagi ish joyi haqiqatan yopilgan payt |
+| `remoteAllowed` ni `AdminUserDto` (va `CurrentUserDto`) da hujjatlash | maydon javobda bor, OpenAPI da yo'q — kontrakt kafolati yo'q | o'qiladi; kelmasa filtr va belgi yashiriladi |
+| «Suhbatdan keyin» o'chirish (`mode: AFTER_CALL`) | dizayn sukuti: suhbat tugagach yopiladi | oynada ko'rinadi, tanlab bo'lmaydi («hozircha yo‘q»); faqat «Hozir» |
+| O'chirish izohi (`comment`) auditga | dizayn: «Izoh — ixtiyoriy» | maydon o'chiq, izohi bilan |
+| Faqat telefon sessiyasini tugatish (BE-94: platforma sessiyada) | hozir kompyuterdagi sessiya ham tugaydi | oynada «Hamma sessiyalar tugaydi — kompyuterda ham qayta kirish kerak» |
+| Operatorga kim va qachon yoqqani (`grantedBy/At`) | 2-kadr «Nodira K. bugun 14:38 da yoqdi» | umumiy matn «Admin masofadan ishlashni yoqdi» |
+| Kartadagi «Hozir» (telefonda / suhbatda / lid), «Yoqilgan», «Oxirgi o‘zgarish» qatorlari | admin kim telefonda ishlayotganini ko'radi | qatorlar ko'rsatilmaydi; «Audit jurnali» havolasi |
+| Ruxsat olinganini darhol bildirish (SSE/WebSocket) | ochiq telefon keyingi so'rovgacha bilmaydi | holat har 10 soniyada so'raladi → 401 → «Sessiya tugadi» |
+| «Ish joyi yopildi» (TC4) sahifasi | dizayn: oxirgi lid va «Rejalashtirilgan» | «Sessiya tugadi»; qayta kirish — «Ish joyi faqat kompyuterda» |
+| YaTT operator (FE-57, `operatorKind: INDEPENDENT`) ariza holati va kabinetini telefonda ochish | BE-78 har OPERATOR_LEAD ni telefonda kirishdan to'sadi — FE-57 telefon taxtalari (ariza holati, kabinet) ruxsatsiz ochilmaydi | kirish sahifasida «Ish joyi faqat kompyuterda»; backend qarori kerak (ariza/kabinet yo'llarini yoki YaTT ni ozod qilish) |
 
-Kartadagi «Oxirgi amallari»: «Masofadan ishlash: o‘chiq → yoqilgan», «Masofadan ishlash: yoqilgan → o‘chiq · «Suhbatdan
-keyin»; izoh yo‘q», «Telefondagi ish joyi yopildi · L-1284 natijasi saqlangach».
+## 5. Dizayndan farqlar (frontend qarori)
 
-## 6. Mijoz raqami
-
-`phoneMasked` allaqachon `****` + oxirgi 4 raqam — o'zgarish kerak emas. Frontend masofaviy rejimda raqamni nusxalab
-bo'lmaydigan qiladi (`user-select: none`, `copy`/`cut`/`contextmenu` bloklanadi); to'liq raqam DOM ga tushmaydi.
-
-## 7. Kirish, rollar, blok
-
-- Yangi operatorda sukut — `allowed: false`.
-- Ko'radi va o'zgartiradi: ADMIN, SUPERADMIN (bo'lim boshqa rollarga ko'rinmaydi).
-- **Blok**: `POST /admin/users/{id}/block` operatorda ruxsat yoqilgan bo'lsa — `revoke {mode: NOW, reason: USER_BLOCKED}`
-  va `close`. Blokdan chiqarilganda ruxsat **o'chiq qoladi**.
-- Login paytida qurilma tekshiruvi (ixtiyoriy, qat'iyroq): `POST /auth/login` da `device` → sessiyaga yoziladi, §3 tekshiruvi
-  sarlavha o'rniga sessiyadagi qurilmadan.
-
-## 8. Dizayndan farqlar (frontend qarori)
-
-- «Qo‘ng‘iroq keladi» raqami — dizaynda «kirish raqami»; backendda operatorga bitta qo'ng'iroq telefoni (BE-15
-  `operator_phone`) bor, shuning uchun `callPhone` = MOBILE turdagi shu raqam. Kirish raqamidan boshqa raqamni SMS kod
-  bilan tasdiqlash — keyinroq.
+- «Qo‘ng‘iroq keladi» raqami — dizaynda «kirish raqami»; backendda operatorga bitta qo'ng'iroq telefoni (BE-15) — MOBILE
+  turdagi shu raqam ko'rsatiladi.
+- Ruxsatsiz operatorga server telefondan holatni ham bermaydi — «Faqat kompyuterda» sahifasida «Holat va bronlar» bloki
+  ko'rsatilmaydi (soxta «Oflayn 0/3» yo'q).
 - «Ish joyi» filtri ochilgan ro'yxatda sonlar (20 / 12 / 1) — standart `select` da sonsiz.

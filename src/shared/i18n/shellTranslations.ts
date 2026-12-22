@@ -132,6 +132,7 @@ const uz = {
   'login.serverTitle': 'Tizim javob bermadi',
   'login.serverText': 'Internet aloqasini tekshirib, qayta urinib ko‘ring — kiritgan raqamingiz saqlandi.',
   'login.failedTitle': 'Kirib bo‘lmadi',
+  'login.remoteDeniedTitle': 'Ish joyi faqat kompyuterda',
 } as const;
 
 type ShellTranslationKey = keyof typeof uz;
@@ -266,6 +267,7 @@ const ru: Record<ShellTranslationKey, string> = {
   'login.serverTitle': 'Система не ответила',
   'login.serverText': 'Проверьте подключение к интернету и попробуйте снова — введённый номер сохранён.',
   'login.failedTitle': 'Не удалось войти',
+  'login.remoteDeniedTitle': 'Рабочее место — только на компьютере',
 };
 
 const en: Record<ShellTranslationKey, string> = {
@@ -398,6 +400,7 @@ const en: Record<ShellTranslationKey, string> = {
   'login.serverTitle': 'The system did not respond',
   'login.serverText': 'Check your internet connection and try again — the number you entered is kept.',
   'login.failedTitle': 'Could not sign in',
+  'login.remoteDeniedTitle': 'Workspace is desktop-only',
 };
 
 export const shellTranslations = { uz, ru, en } as const;

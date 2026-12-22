@@ -31,14 +31,12 @@ describe('audit yozuvi matni (xodim kartasi «Oxirgi amallari»)', () => {
     expect(auditText(entry({ action: 'operator.phone.delete', entityType: 'Operator', meta: { before: { kind: 'EXTENSION', value: '201' } } }), t).detail).toBe('201');
   });
 
-  it('masofadan ishlash (FE-50): yoqildi, o‘chirildi (rejim va izoh), telefonda yopildi (lid)', () => {
-    expect(auditText(entry({ action: 'user.remote_work.grant', entityId: 'U-1055', meta: { before: { allowed: false }, after: { allowed: true } } }), t))
+  it('masofadan ishlash (BE-78 user.remote-access.update): yoqildi; o‘chirildi — sessiyalar tugadi', () => {
+    expect(auditText(entry({ action: 'user.remote-access.update', entityId: '1055', meta: { from: false, to: true, sessionsEnded: false, ip: '127.0.0.1' } }), t))
       .toEqual({ title: 'Masofadan ishlash: o‘chiq → yoqilgan · U-1055', detail: '' });
-    expect(auditText(entry({ action: 'user.remote_work.revoke', entityId: 'U-1051', meta: { before: { allowed: true }, after: { allowed: false }, mode: 'AFTER_CALL' } }), t))
-      .toEqual({ title: 'Masofadan ishlash: yoqilgan → o‘chiq · U-1051', detail: '«Suhbatdan keyin»; izoh yo‘q' });
-    expect(auditText(entry({ action: 'user.remote_work.revoke', meta: { mode: 'NOW', comment: 'Ofisga qaytdi' } }), t).detail).toBe('«Hozir»; Ofisga qaytdi');
-    expect(auditText(entry({ action: 'user.remote_work.close', actorName: 'Tizim', meta: { mode: 'AFTER_CALL', leadId: '1284' } }), t))
-      .toEqual({ title: 'Telefondagi ish joyi yopildi · U-1059', detail: 'L-1284 natijasi saqlangach' });
-    expect(auditText(entry({ action: 'user.remote_work.close', meta: { mode: 'NOW', leadId: null } }), t).detail).toBe('ochiq lid yo‘q edi');
+    expect(auditText(entry({ action: 'user.remote-access.update', entityId: '1051', meta: { from: true, to: false, sessionsEnded: true, ip: null } }), t))
+      .toEqual({ title: 'Masofadan ishlash: yoqilgan → o‘chiq · U-1051', detail: 'hamma sessiyalar tugadi' });
+    // Noma'lum shakl — umumiy nom, «undefined» yozilmaydi.
+    expect(auditText(entry({ action: 'user.remote-access.update', entityId: '1051', meta: {} }), t)).toEqual({ title: 'Masofadan ishlash · U-1051', detail: '' });
   });
 });

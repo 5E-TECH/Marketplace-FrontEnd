@@ -1,12 +1,9 @@
-import { AudioLines, Check, CircleCheck, Inbox, Lock, PhoneCall, PhoneIncoming, PhoneMissed, PhoneOff, Power, Smartphone, TriangleAlert } from 'lucide-react';
+import { AudioLines, Check, CircleCheck, Inbox, Lock, PhoneCall, PhoneIncoming, PhoneMissed, PhoneOff, Power, Smartphone } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { ROLE_LABEL_KEYS } from '../../features/auth/lib/roleLabels';
-import { isUserRole } from '../../features/auth/model/authTypes';
 import { DEFAULT_MAX_BOOKINGS, useOperatorLeadsQuery, useOperatorStateQuery } from '../../features/operator/api/operatorQueries';
 import { callClock, callSeconds, isCallLive } from '../../features/operator/lib/callRules';
 import { clock } from '../../features/operator/lib/leadFormat';
 import { closesAsNoContact, isNoAnswer, nextRetryAt } from '../../features/operator/lib/leadRules';
-import type { RemoteWork } from '../../features/operator/lib/remoteWork';
 import type { LeadCard } from '../../features/operator/model/operatorTypes';
 import type { LeadCallModel } from '../../features/operator/model/useLeadCall';
 import { OperatorStateSwitch } from '../../features/operator/ui/OperatorStatusBar';
@@ -14,9 +11,7 @@ import { useCallbackReminders } from '../../features/operator/ui/useCallbackRemi
 import type { TranslationKey } from '../../shared/i18n/translations';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { leadNumber } from '../../shared/lib/leadNumber';
-import { shortPersonName } from '../../shared/lib/personName';
-import { formatUzPhone } from '../../shared/lib/phone';
-import { tashkentClock, tashkentDate, tashkentDateTime } from '../../shared/lib/tashkentTime';
+import { tashkentClock } from '../../shared/lib/tashkentTime';
 import { useNow } from '../../shared/lib/useNow';
 import { Dialog, DialogCancel, DialogPrimary } from '../../shared/ui/Dialog/Dialog';
 import { formatMoney } from '../../shared/ui/MoneyText/formatMoney';
@@ -25,15 +20,12 @@ import styles from './RemoteWork.module.css';
 
 /**
  * Masofadan ishlash (FE-50, DZ-11 operator-masofaviy): telefon va planshetdagi ish joyi qismlari — holat qatori,
- * ruxsat berildi / o'chirildi / yopildi kartalari, qo'ng'iroq bosqichi, telefondagi pastki panel va qo'ng'iroq
- * tugagach o'zi ochiladigan natija varag'i. Kompyuterdagi ish joyi bu fayldan foydalanmaydi.
+ * ruxsat berildi kartasi, qo'ng'iroq bosqichi, telefondagi pastki panel va qo'ng'iroq tugagach o'zi ochiladigan natija
+ * varag'i. Kompyuterdagi ish joyi bu fayldan foydalanmaydi. Ruxsat olinsa (BE-78) server sessiyani tugatadi — sahifani
+ * umumiy «Sessiya tugadi» oynasi yopadi.
  */
 
 export type RemoteDevice = 'PHONE' | 'TABLET';
-
-/** «Nodira K.» va «bugun 14:38» / «10.01.2027, 10:12». */
-const whenText = (iso: string, now: number, t: (key: TranslationKey, params?: Record<string, string | number>) => string) =>
-  tashkentDate(Date.parse(iso)) === tashkentDate(now) ? t('orw.todayAt', { time: tashkentClock(Date.parse(iso)) }) : t('orw.onDate', { date: tashkentDateTime(iso) });
 
 /** Telefon: sarlavha ostidagi holat qatori (operator-masofaviy.mobil): «● Onlayn ⌄ · Bronlarim: 1/5 · 14:37». */
 export function RemoteStatusRow({ readOnly = false }: { readOnly?: boolean }) {
@@ -95,86 +87,25 @@ export function RemoteInfoCard({ icon, title, text, testId }: { icon: ReactNode;
   );
 }
 
-/** 2-kadr: ruxsat berildi, operator «Oflayn» — nima o'zgarishi va «Onlayn bo'lish». */
-export function RemoteGrantedCard({ remote, device, max, now }: { remote: RemoteWork; device: RemoteDevice; max: number; now: number }) {
+/**
+ * 2-kadr: ruxsat berildi, operator «Oflayn» — nima o'zgarishi va «Onlayn bo'lish». BE-78 operatorga kim va qachon
+ * yoqqanini va mobil raqamni bermaydi — umumiy matn (raqam admin xodim kartasida).
+ */
+export function RemoteGrantedCard({ device, max }: { device: RemoteDevice; max: number }) {
   const { t } = useTranslation();
-  const by = remote.grantedBy ? shortPersonName(remote.grantedBy.name) : '';
   return (
     <section className={styles.card} aria-labelledby="remote-granted-title" data-testid="remote-granted">
       <div className={styles.cardHead}>
         <span className={styles.cardIcon} data-tone="success" aria-hidden><Smartphone /></span>
         <h2 id="remote-granted-title">{t(device === 'PHONE' ? 'orw.granted.titlePhone' : 'orw.granted.titleTablet')}</h2>
-        <p>{remote.grantedAt && by ? t('orw.granted.by', { name: by, when: whenText(remote.grantedAt, now, t) }) : t('orw.granted.byUnknown')}</p>
+        <p>{t('orw.granted.byUnknown')}</p>
       </div>
       <ul className={styles.infoList}>
-        <li>
-          <PhoneCall aria-hidden />
-          <span>
-            {remote.callPhone ? <>{t('orw.granted.callBefore')} <strong>{formatUzPhone(remote.callPhone)}</strong>. {t('orw.granted.callAfter')}</> : t('orw.granted.callNoPhone')}
-          </span>
-        </li>
+        <li><PhoneCall aria-hidden /><span>{t('orw.granted.call')}</span></li>
         <li><Lock aria-hidden /><span>{t('orw.granted.hidden')}</span></li>
         <li><AudioLines aria-hidden /><span>{t('orw.granted.record')}</span></li>
         <li><Inbox aria-hidden /><span>{t('orw.granted.booking', { max })}</span></li>
       </ul>
-    </section>
-  );
-}
-
-/** 4-kadr: «Suhbatdan keyin» — yangi lid berilmaydi, natija kiritilgach ish joyi yopiladi. */
-export function RemoteEndingNote({ remote, device }: { remote: RemoteWork; device: RemoteDevice }) {
-  const { t } = useTranslation();
-  const at = remote.pending?.at ?? remote.revokedAt;
-  return (
-    <div className={styles.note} data-tone="warning" role="note" data-testid="remote-ending">
-      <TriangleAlert aria-hidden />
-      <div>
-        <p>{at ? t('orw.ending.title', { time: clock(at) }) : t('orw.ending.titleNoTime')}</p>
-        <p>{t(device === 'PHONE' ? 'orw.ending.textPhone' : 'orw.ending.textTablet')}</p>
-      </div>
-    </div>
-  );
-}
-
-/** Ish joyi yopilishidan oldin shu qurilmada nima bo'lgani: buyurtma yoki natija saqlandi, suhbat uzildi. */
-export interface RemoteLastLead {
-  id: string;
-  name: string;
-  kind: 'order' | 'result' | 'dropped';
-  at: number;
-}
-
-/** 5, 6, 30-kadrlar: ruxsat o'chirildi — telefondagi (planshetdagi) ish joyi yopildi; kompyuterdagisi ochiq. */
-export function RemoteClosedCard({ remote, device, last, bookings, max, callbacks }: {
-  remote: RemoteWork;
-  device: RemoteDevice;
-  last: RemoteLastLead | null;
-  bookings: number;
-  max: number;
-  callbacks: number;
-}) {
-  const { t } = useTranslation();
-  const by = remote.revokedBy;
-  const role = by && isUserRole(by.role) ? t(ROLE_LABEL_KEYS[by.role]).toLocaleLowerCase() : '';
-  const lead = last ? `${leadNumber(last.id)} · ${last.name}` : '';
-  let text = t('orw.closed.generic');
-  if (last?.kind === 'order') text = t('orw.closed.saved', { lead, time: clock(last.at) });
-  else if (last?.kind === 'result') text = t('orw.closed.result', { lead, time: clock(last.at) });
-  else if (last?.kind === 'dropped') text = t('orw.closed.dropped', { lead: leadNumber(last.id), time: clock(remote.revokedAt ?? last.at) });
-  return (
-    <section className={styles.card} aria-labelledby="remote-closed-title" data-testid="remote-closed">
-      <div className={styles.cardHead}>
-        <span className={styles.cardIcon} aria-hidden><Lock /></span>
-        <h2 id="remote-closed-title">{t(device === 'PHONE' ? 'orw.closed.titlePhone' : 'orw.closed.titleTablet')}</h2>
-        <p>{text}</p>
-      </div>
-      <dl className={styles.facts}>
-        <div><dt>{t('orw.closed.remote')}</dt><dd>{remote.revokedAt ? t('orw.closed.off', { time: clock(remote.revokedAt) }) : t('orw.closed.offNoTime')}</dd></div>
-        {by ? <div><dt>{t('orw.closed.who')}</dt><dd>{role ? `${shortPersonName(by.name)} (${role})` : shortPersonName(by.name)}</dd></div> : null}
-        <div><dt>{t('orw.closed.bookings')}</dt><dd>{bookings}/{max}</dd></div>
-        <div><dt>{t('orw.closed.callbacks')}</dt><dd>{callbacks ? t('orw.closed.callbacksValue', { count: callbacks }) : t('orw.closed.callbacksNone')}</dd></div>
-      </dl>
-      <p className={styles.cardNote}>{t('orw.closed.note')}</p>
     </section>
   );
 }
@@ -197,9 +128,8 @@ export function RemoteNoCallCard() {
  * Qo'ng'iroq bosqichi (8, 9, 11, 12-kadrlar; planshet 31): provayder avval operator telefoniga, keyin mijozga qiladi.
  * Mijozgacha yetmagan qo'ng'iroq urinish hisoblanmaydi.
  */
-export function RemoteStageCard({ model, card, callPhone }: { model: LeadCallModel; card: LeadCard; callPhone: string | null }) {
+export function RemoteStageCard({ model, card }: { model: LeadCallModel; card: LeadCard }) {
   const { t } = useTranslation();
-  const phone = callPhone ? formatUzPhone(callPhone) : null;
   const { call, phase } = model;
   if (phase === 'connecting' || phase === 'deskRinging') {
     return (
@@ -207,7 +137,7 @@ export function RemoteStageCard({ model, card, callPhone }: { model: LeadCallMod
         <span className={styles.stageIcon} aria-hidden><PhoneIncoming /></span>
         <div>
           <p>{t('orw.stage.ringingMe')}</p>
-          <p>{phone ? t('orw.stage.ringingMeText', { phone }) : t('orw.stage.ringingMeTextNoPhone')}</p>
+          <p>{t('orw.stage.ringingMeTextNoPhone')}</p>
         </div>
         <span className={styles.spinner} aria-hidden />
       </div>
@@ -234,7 +164,7 @@ export function RemoteStageCard({ model, card, callPhone }: { model: LeadCallMod
           <p>{t(missed ? 'orw.stage.meMissed' : 'orw.stage.failed')}</p>
           <p>
             {missed
-              ? (phone ? t('orw.stage.meMissedText', { phone }) : t('orw.stage.meMissedTextNoPhone'))
+              ? t('orw.stage.meMissedTextNoPhone')
               : card.bookedUntil ? t('orw.stage.failedText', { time: clock(card.bookedUntil) }) : t('orw.stage.failedTextNoTime')}
           </p>
         </div>

@@ -18,7 +18,6 @@ import type {
   SoftphoneConfig,
   WhereDeliver,
 } from '../model/operatorTypes';
-import { parseRemoteWork } from '../lib/remoteWork';
 
 /** Operator navbati API (BE-13, BE-25 shartnomasi). Tiplar — generatsiya qilingan DTO'lar. */
 type Schemas = components['schemas'];
@@ -35,17 +34,12 @@ const LEAD_CARD_KEYS = ['id', 'status', 'customerName', 'product', 'address', 'a
  */
 export async function getOperatorState(signal?: AbortSignal): Promise<OperatorStateInfo> {
   const { data } = await httpClient.get<unknown>('/operator/state', { signal });
-  return withRemoteWork(readDto<OperatorStateInfo>(data, ['state', 'activeBookings', 'maxBookings']));
+  return readDto<OperatorStateInfo>(data, ['state', 'activeBookings', 'maxBookings']);
 }
 
 export async function updateOperatorState(state: OperatorState): Promise<OperatorStateInfo> {
   const { data } = await httpClient.put<unknown>('/operator/state', { state }, { timeout: REQUEST_TIMEOUT.action });
-  return withRemoteWork(readDto<OperatorStateInfo>(data, ['state', 'activeBookings', 'maxBookings']));
-}
-
-/** Taklif (FE-50 §1) `remoteWork`: kelgan bo'lsa tekshirib o'qiladi; kelmasa maydon yo'q (hozirgi backend). */
-function withRemoteWork(dto: OperatorStateInfo): OperatorStateInfo {
-  return 'remoteWork' in dto ? { ...dto, remoteWork: parseRemoteWork(dto.remoteWork) } : dto;
+  return readDto<OperatorStateInfo>(data, ['state', 'activeBookings', 'maxBookings']);
 }
 
 /** Mening bronlarim va rejalashtirilgan qo'ng'iroqlarim. */

@@ -7,8 +7,8 @@ import { MOCK_OPERATORS } from '../orderStore';
 import { deleteMockOperatorPhone, mockOperatorPhone, setMockOperatorPhone } from '../telephony';
 import { API, fail, ok, pageOf } from '../utils';
 import { currentMockUser } from './auth';
-import { closeMockRemoteNow, mockQueueOperator, mockRemoteActivity, mockRemoteWaits, offlineIfOnRemote } from './operator';
-import { grantMockRemoteWork, mockRemoteWork, remoteWorkAbsent, remoteWorkDto, revokeMockRemoteWork } from '../remoteWork';
+import { mockQueueOperator, releaseMockRemoteOperator } from './operator';
+import { mockRemoteAllowed, setMockRemoteAllowed } from '../remoteWork';
 
 /**
  * Foydalanuvchilar va xodimlar (FE-15): backend `/admin/users`, `/admin/team` (BE-05, BE-26, BE-27) va taklif
@@ -87,21 +87,18 @@ export function view(account: MockAccount) {
       block: staff.block, twoFactorReset: tfa && !tfa.enabledAt ? tfa.reset : null, team: teamView(staff.teamId),
     } : {}),
     ...sellerView(account),
-    // Taklif (FE-50 §1): operatorda masofadan ishlash ruxsati va telefon/planshetdagi faollik.
-    ...(account.role === 'OPERATOR_LEAD' ? { remoteWork: { ...remoteWorkDto(account.id, mockOperatorPhone(account.id)), activity: mockRemoteActivity(account.id) } } : {}),
+    // BE-78: ro'yxat va karta foydalanuvchi qatorini (entity) beradi — `remoteAllowed` ham (DTO da hujjatlanmagan).
+    remoteAllowed: mockRemoteAllowed(account.id),
   };
 }
 
-/** `mockRemoteWork=absent` — hozirgi backend: `remoteWork` maydoni yo'q. */
-const withoutRemote = <T extends object>(row: T, cookies: Record<string, string>): T => {
-  if (!remoteWorkAbsent(cookies) || !('remoteWork' in row)) return row;
-  const rest: Record<string, unknown> = { ...row };
-  delete rest.remoteWork;
-  return rest as T;
-};
+/** BE-78 `OperatorRemoteAccessDto`: `mobileReady` — operatorga MOBILE telefon biriktirilgan. */
+const remoteAccessView = (account: MockAccount, releasedBookings = 0) => ({
+  operatorId: account.id, allowed: mockRemoteAllowed(account.id), mobileReady: mockOperatorPhone(account.id)?.kind === 'MOBILE', releasedBookings,
+});
 
-const REMOTE_KEYS = ['allowed', 'mode', 'comment'];
-const REMOTE_MODES = ['AFTER_CALL', 'NOW'];
+/** BE-78 `assertGated`: ruxsat faqat operatorga (GET ham). */
+const notOperator = () => fail(400, 'VALIDATION_ERROR', 'Masofadan ishlash ruxsati faqat operatorga beriladi');
 
 /** `PATCH …/role` va `POST /admin/team` qisqa javobi (backend). */
 const shortView = (account: MockAccount) => ({
@@ -202,7 +199,7 @@ export const staffHandlers = [
       .filter((account) => (role ? account.role === role : unknownRole || account.role !== 'SUPERADMIN'))
       .filter((account) => blocked === null || account.isBlocked === (blocked === 'true'))
       .filter((account) => !search || [account.name, account.phone.replace(/\D/g, ''), account.id, ...(account.seller?.codes ?? [])].some((value) => value.toLowerCase().includes(search)));
-    const rows = accounts.map((account) => withoutRemote(view(account), cookies))
+    const rows = accounts.map((account) => view(account))
       .filter((row) => sanction === null || (('sanction' in row && row.sanction?.kind) || 'NONE') === sanction)
       .sort(role === 'AFFILIATE' ? byLastLogin : (a, b) => b.createdAt.localeCompare(a.createdAt));
     return ok(pageOf(rows, url));
@@ -213,43 +210,45 @@ export const staffHandlers = [
     const { denied } = guard(request, cookies);
     if (denied) return denied;
     const account = targetOf(params.id);
-    return account ? ok(withoutRemote(view(account), cookies)) : fail(409, 'CONFLICT', 'Foydalanuvchi topilmadi');
+    return account ? ok(view(account)) : fail(409, 'CONFLICT', 'Foydalanuvchi topilmadi');
   }),
 
-  // Taklif (FE-50 §2): masofadan ishlash ruxsati. ValidationPipe (whitelist, forbidNonWhitelisted) → foydalanuvchi →
-  // faqat operator → bloklanganga berilmaydi. Berish — `{allowed: true}` («Suhbatdan keyin» kutilayotgan bo'lsa — bekor
-  // qiladi); o'chirish — `{allowed: false, mode, comment?}`. Audit: `user.remote_work.grant|revoke|close`.
-  http.patch(`${API}/admin/users/:id/remote-work`, async ({ request, cookies, params }) => {
-    if (remoteWorkAbsent(cookies)) return fail(404, 'NOT_FOUND', `Cannot PATCH /api/v1/admin/users/${String(params.id)}/remote-work`);
+  // BE-78: masofadan ishlash ruxsati — ADMIN, SUPERADMIN. Operator emas — 400, topilmasa — 404.
+  http.get(`${API}/admin/operators/:id/remote-access`, ({ request, cookies, params }) => {
+    const { denied } = guard(request, cookies);
+    if (denied) return denied;
+    const target = targetOf(params.id);
+    if (!target) return fail(404, 'NOT_FOUND', 'Foydalanuvchi topilmadi');
+    if (target.role !== 'OPERATOR_LEAD') return notOperator();
+    return ok(remoteAccessView(target));
+  }),
+
+  // Backend tartibi: `SetOperatorRemoteAccessDto` (whitelist, forbidNonWhitelisted: avval ortiqcha maydonlar, keyin
+  // `allowed`) → foydalanuvchi (404) → faqat operator (400). Bir xil qiymat — audit yozilmaydi, sessiya tegmaydi. `false`
+  // bo'lsa: `authVersion`+1, hamma sessiya bekor (kompyuter ham), audit `user.remote-access.update` `{from, to,
+  // sessionsEnded, ip}`; bronlar navbatga qaytishi (lead-service) — har `false` da, qiymat o'zgarmasa ham.
+  // Bloklangan operatorga ham beriladi (blok ruxsatni o'zgartirmaydi).
+  http.put(`${API}/admin/operators/:id/remote-access`, async ({ request, cookies, params }) => {
     const { actor, denied } = guard(request, cookies);
     if (denied) return denied;
     const body = asRecord(await request.json().catch(() => ({})));
-    const extra = Object.keys(body).filter((key) => !REMOTE_KEYS.includes(key));
-    if (extra.length) return invalid(extra[0], `property ${extra[0]} should not exist`);
-    if (typeof body.allowed !== 'boolean') return invalid('allowed', 'allowed must be a boolean value');
-    if (body.allowed && (body.mode !== undefined || body.comment !== undefined)) return invalid('mode', 'mode va comment faqat o‘chirishda');
-    if (!body.allowed && !REMOTE_MODES.includes(String(body.mode))) return invalid('mode', `mode must be one of the following values: ${REMOTE_MODES.join(', ')}`);
-    if (body.comment !== undefined && (typeof body.comment !== 'string' || body.comment.length > 500)) return invalid('comment', 'comment must be shorter than or equal to 500 characters');
+    const errors = extraFields(Object.keys(body), ['allowed']);
+    if (typeof body.allowed !== 'boolean') errors.push({ field: 'allowed', error: 'allowed must be a boolean value' });
+    if (errors.length) return rejected(errors);
     const target = targetOf(params.id);
     if (!target) return fail(404, 'NOT_FOUND', 'Foydalanuvchi topilmadi');
-    if (target.role !== 'OPERATOR_LEAD') return fail(409, 'REMOTE_WORK_NOT_OPERATOR', 'Masofadan ishlash faqat operatorga beriladi');
-    const before = mockRemoteWork(target.id);
-    const by = { id: actor.id, name: actor.name, role: actor.role };
-    if (body.allowed) {
-      if (target.isBlocked) return fail(409, 'REMOTE_WORK_USER_BLOCKED', 'Bloklangan xodimga ruxsat berib bo‘lmaydi');
-      if (before.allowed && !before.pending) return ok(view(target));
-      grantMockRemoteWork(target.id, by);
-      audit(actor, 'user.remote_work.grant', target, { before: { allowed: before.allowed, pending: Boolean(before.pending) }, after: { allowed: true } });
-      return ok(view(target));
+    if (target.role !== 'OPERATOR_LEAD') return notOperator();
+    const allowed = body.allowed as boolean;
+    const before = mockRemoteAllowed(target.id);
+    if (before !== allowed) {
+      setMockRemoteAllowed(target.id, allowed);
+      if (!allowed) {
+        bumpAuth(target);
+        revokeMockSessions(target);
+      }
+      audit(actor, 'user.remote-access.update', target, { from: before, to: allowed, sessionsEnded: !allowed });
     }
-    const mode = body.mode as 'AFTER_CALL' | 'NOW';
-    if (!before.allowed || (before.pending && mode === 'AFTER_CALL')) return ok(view(target));
-    const comment = typeof body.comment === 'string' && body.comment.trim() ? body.comment.trim() : null;
-    revokeMockRemoteWork(target.id, by, mode, comment, mockRemoteWaits(target.id));
-    audit(actor, 'user.remote_work.revoke', target, { before: { allowed: true }, after: { allowed: false }, mode, ...(comment ? { comment } : {}) });
-    if (mode === 'NOW') closeMockRemoteNow(target.id);
-    else if (!mockRemoteWork(target.id).pending) offlineIfOnRemote(target.id);
-    return ok(view(target));
+    return ok(remoteAccessView(target, allowed ? 0 : releaseMockRemoteOperator(target.id)));
   }),
 
   // Backend: faqat SUPERADMIN; `{name, phone, role, password?}` → 201 + `temporaryPassword` (SMS yo'q).
@@ -301,6 +300,8 @@ export const staffHandlers = [
       target.lastRoleChange = { before, after: body.role, at: new Date().toISOString(), by: { name: actor.name, role: actor.role } };
       bumpAuth(target);
       revokeMockSessions(target);
+      // BE-78 (`admin-user-access`): rol o'zgarsa masofadan ishlash ruxsati o'chadi.
+      setMockRemoteAllowed(target.id, false);
       audit(actor, 'user.role.update', target, { before: { role: before }, after: { role: body.role } });
     }
     return ok(shortView(target));
@@ -352,12 +353,6 @@ export const staffHandlers = [
     // Nazoratchining bloklash / blokdan chiqarish so'rovi admin amali bilan yopiladi (taklif §14).
     if (target.staff) target.staff.request = null;
     audit(actor, blocking ? 'user.block' : 'user.unblock', target, reason ? { reason } : {});
-    // Taklif (FE-50 §7): blok masofadan ishlashni «Hozir» o'chiradi; blokdan chiqarilganda o'chiq qoladi.
-    if (blocking && target.role === 'OPERATOR_LEAD' && mockRemoteWork(target.id).allowed) {
-      revokeMockRemoteWork(target.id, { id: actor.id, name: actor.name, role: actor.role }, 'NOW', null, false);
-      audit(actor, 'user.remote_work.revoke', target, { before: { allowed: true }, after: { allowed: false }, mode: 'NOW', reason: 'USER_BLOCKED' });
-      closeMockRemoteNow(target.id);
-    }
     return ok(view(target), 201);
   })),
 

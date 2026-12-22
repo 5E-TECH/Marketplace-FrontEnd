@@ -10,6 +10,7 @@ import {
   setMockOperatorCallRecording,
   setMockOperatorCallsMoment,
 } from '../../src/mocks/handlers/operatorCalls';
+import { setMockRemoteAllowed } from '../../src/mocks/remoteWork';
 import { addDays, tashkentDate } from '../../src/shared/lib/tashkentTime';
 import { openStaffLogin } from './support/auth';
 import { installMockApi } from './support/mockApi';
@@ -117,6 +118,8 @@ test.describe('operator — Mening qo‘ng‘iroqlarim', () => {
   });
 
   test('telefon: ish joyi faqat kompyuterda, bugungi qo‘ng‘iroqlar soni', async ({ page }) => {
+  // Telefondan holat, bronlar va statistika — faqat masofadan ishlash ruxsati bilan (BE-78): ruxsatsiz operatorga server 403 beradi.
+  setMockRemoteAllowed('U-0003', true);
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page, OPERATOR);
     await page.goto('/operator/calls');
