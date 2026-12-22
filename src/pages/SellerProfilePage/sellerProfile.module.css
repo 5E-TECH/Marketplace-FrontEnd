@@ -723,6 +723,8 @@
 }
 
 .docBox > svg { display: block; width: 18px; height: 18px; }
+/* Akademiya belgisi (FE-60). */
+.docBox[data-tone='success'] { background: var(--color-success-soft); color: var(--color-success); }
 .docText { display: flex; flex-direction: column; min-width: 0; }
 .docName { font-size: 14px; font-weight: 600; line-height: 20px; }
 .docFoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
