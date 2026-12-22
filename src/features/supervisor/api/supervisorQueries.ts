@@ -5,7 +5,7 @@ import { transferLead } from '../../adminLeads/api/adminLeadsApi';
 import { adminLeadKeys } from '../../adminLeads/api/adminLeadsQueries';
 import { staffKeys } from '../../staff/api/staffQueries';
 import { SUPERVISOR_LIVE_MS, type CallsQuery } from '../model/supervisorTypes';
-import { disputeCall, getCalls, getQueueLeads, getQueueOperators, getRedList, getTransfers, requestCallDownload, setOperatorState } from './supervisorApi';
+import { getCalls, getQueueLeads, getQueueOperators, getRedList, getTransfers, requestCallDownload, setOperatorState } from './supervisorApi';
 
 export const supervisorKeys = {
   all: ['supervisor'] as const,
@@ -97,14 +97,6 @@ export const useCallDownloadAttemptQuery = (callId: string | null) => useQuery({
   gcTime: 0,
   retry: false,
 });
-
-export function useDisputeCallMutation() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: disputeCall,
-    onSettled: () => client.invalidateQueries({ queryKey: [...supervisorKeys.all, 'calls'] }),
-  });
-}
 
 export function useSetOperatorStateMutation() {
   const client = useQueryClient();

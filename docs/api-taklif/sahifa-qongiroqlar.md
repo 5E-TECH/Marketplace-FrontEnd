@@ -24,7 +24,10 @@ Dizayn: `operator-qongiroqlarim` (№105), `operator-statistikam` (№106), `adm
 | `/admin/recordings` | Yuklab olish | `POST /calls/{id}/recording-link {mode: DOWNLOAD}` → `GET /call-recordings/{token}` | faqat ADMIN/SUPERADMIN; audit `call.recording.download` |
 | `/admin/recordings` | Operator filtri | `GET /admin/users?roles=OPERATOR_LEAD` | `queue-summary` adminga yopiq |
 | `/admin/recordings` | «Yozuv tarixi» | `GET /admin/audit?entityType=Call&entityId={id}` | `actorName`, `meta.role`, `createdAt`; `listen` + `play` bitta qator |
-| `/admin/recordings` | Nizoli deb belgilash | `POST /calls/{id}/dispute` | FE-11 §6.1 taklifi |
+| `/admin/recordings` | Nizoli deb belgilash | `PUT /calls/{id}/dispute {note}` | BE-52 (dev 1c296dd): ADMIN, SUPERADMIN; javob `CallRecordingRetentionDto`; audit `call.recording.dispute.set` |
+| `/admin/recordings` | Nizoni yopish (belgini olish) | `DELETE /calls/{id}/dispute` | BE-52: ADMIN, SUPERADMIN; nizoli emas — 409 `CALL_DISPUTE_MISSING`; audit `call.recording.dispute.clear` |
+| `/admin/recordings` | Saqlash muddati, nizo, o'z nusxasi | `GET /calls` → `retention {keepUntil, dispute, copy}`, `recording: EXPIRED` | BE-52; muddati tugagan yozuvni tinglash — 404 `RECORDING_EXPIRED` |
+| `/admin/recordings` | «Saqlash va ruxsat» (kunlar) | `GET /calls/recording-retention` | BE-52: ADMIN, SUPERADMIN (nazoratchiga 403); o'zgartirish `PUT` — faqat SUPERADMIN (UI yo'q) |
 
 ## 1. `GET /operator/calls` — taklif parametrlar va maydonlar
 
@@ -92,24 +95,24 @@ chiqmaydi. `validLeads` (= `worked`) javobga qo'shilsa izoh doim aniq bo'ladi.
 («kim, qachon, nima uchun»). Backend maydonni bilmasa (400 «property reason should not exist») — so'rov sababsiz qayta
 yuboriladi, fayl baribir yuklanadi.
 
-### 4.2. Nizoni yopish — `POST /calls/{id}/dispute/close` (yangi endpoint)
+### 4.2. Nizoni yopish — BE-52 da bor (`DELETE /calls/{id}/dispute`); qolgan taklif
 
-```json
-{ "resolution": "Mijoz yozuvni eshitdi, e’tiroz qaytarib olindi" }
-```
+Belgi olinadi, muddat yana oddiy (`retain_until`), hali yuklanmagan nusxa o'chadi; audit `call.recording.dispute.clear`
+(`meta {ip}`). Dizayndagi «Qanday hal bo‘ldi» maydoni backendda **yo'q** — oynadan olib tashlandi (DELETE tanasiz).
+Taklif (ixtiyoriy): `DELETE /calls/{id}/dispute` ga `{resolution}` (3–500) — audit `meta.resolution`; qo'shilsa oynada
+maydon qaytariladi.
 
-Faqat ADMIN/SUPERADMIN. `dispute` → `null`, `keptUntil` → `requestedAt + 90 kun`; audit
-`call.recording.dispute.close` (`meta.resolution`). Javob — yangilangan `CallDto`. Xatolar: 400 `resolution`,
-404, 409 `NOT_DISPUTED`. Yo'q bo'lsa (404/405) oynada «Nizoni yopish serverda hali yo'q» — belgi turibdi.
+### 4.3. Audit yozuvlari — BE-52 da bor
 
-### 4.3. Audit yozuvlari
+`call.recording.dispute.set` (admin, `meta {note, until, ip}`), `call.recording.dispute.clear` (admin, `meta {ip}`),
+`call.recording.dispute` (tizim, `actorId: null`, `meta {reason, until, …}`), `call.recording.expired` (tizim,
+kunlik jarayon 03:20, `meta {keepUntil, ownCopy}`), `call.recording.retention.update` (superadmin,
+`entityId: retention`, `meta {before, after, ip}`) — hammasi `entityType: Call`. «Yozuv tarixi» shulardan.
 
-«Yozuv tarixi» uchun `call.recording.dispute` va `call.recording.dispute.close` ham `entityType: Call` bilan yozilsin;
-muddati tugab o'chirilgan yozuv — `call.recording.expire` (tizim, `actorName: null`).
+## 5. FE-34 — admin yozuvlari karta bo'yicha: backend (dev 1c296dd, BE-52) va taklif
 
-## 5. FE-34 — admin yozuvlari karta bo'yicha: backend (dev be908a7) va taklif
-
-Lokal real backend (dev be908a7, soxta telefoniya provayderi bilan haqiqiy qo'ng'iroqlar) da 2026-12-18 tekshirildi. Kartadagi har talab:
+Lokal real backend (dev be908a7) da 2026-12-18, nizo va muddat — dev 1c296dd (BE-52) da 2026-12-22 tekshirildi
+(soxta telefoniya provayderi bilan haqiqiy qo'ng'iroqlar). Kartadagi har talab:
 
 | Karta talabi | Backendda | Frontend |
 |---|---|---|
@@ -121,22 +124,18 @@ Lokal real backend (dev be908a7, soxta telefoniya provayderi bilan haqiqiy qo'ng
 | Tinglash | `POST /calls/{id}/recording-link {}` → audit `call.recording.listen`; fayl so'rovi → `call.recording.play` (`meta.mode: LISTEN`) | har tanlangan yozuv — yangi havola; «Yozuv tarixi» da bitta «Tingladi» |
 | Yuklab olish | `{mode: DOWNLOAD}` — faqat ADMIN, SUPERADMIN → audit `call.recording.download` (+ fayl so'rovi `call.recording.play`, `meta.mode: DOWNLOAD`); SUPERVISOR, OPERATOR — 403 «Yozuvni yuklab olish faqat admin uchun» va `call.recording.denied` (`DOWNLOAD_FORBIDDEN`) | tugma faqat admin sahifasida; «Yozuv tarixi» da `play` (DOWNLOAD) «Tingladi» deb ko'rsatilmaydi |
 | Yuklab olish sababi | **yo'q** — `reason` → 400 | so'rov sababsiz qayta yuboriladi, fayl yuklanadi; xabarda «sabab saqlanmadi» deyiladi (§4.1) |
-| Nizo belgisi va izohi | **yo'q** — `POST /calls/{id}/dispute` → 404 «Cannot POST» (BE-52, EQ-02 to'sig'i) | oyna ochiladi, saqlashda «Nizoli belgisi serverda hali yoqilmagan»; muddat 90 kunligicha qoladi (soxta 1 yil ko'rsatilmaydi) |
-| Saqlash muddati | **yo'q** — `LeadCallDto` da muddat maydoni yo'q | qo'ng'iroq vaqti + 90 kun («14.04.2027 gacha saqlanadi (90 kun)») |
+| Nizo belgisi va izohi | **bor** — `PUT /calls/{id}/dispute {note}` (3–300 belgi, trim; ADMIN, SUPERADMIN; nazoratchi, operator — 403); faqat shu qo'ng'iroq, sabab `ADMIN`, muddat belgilangandan 1 yil (UTC yil +1), qayta belgilansa faqat uzayadi | «Nizo turi» (dizayn) izohga qo'shiladi: `note = "<tur> — <izoh>"`; ro'yxatda «Nizoli · <sana> gacha», pleyerda «(1 yil, nizoli)», faktlarda kim (audit `dispute.set` dan) va izoh; nazoratchida faqat ko'rish |
+| Nizoni yopish | **bor** — `DELETE /calls/{id}/dispute`; 409 `CALL_DISPUTE_MISSING` | oyna: ogohlantirish (odatdagi muddat qaytadi), toastda server bergan sana |
+| Saqlash muddati | **bor** — `retention.keepUntil` (`GREATEST(retain_until, dispute_until)`, yozuv kelmagan — `null`), `recording: EXPIRED`; sozlama `GET /calls/recording-retention` | pleyer «<sana> gacha saqlanadi (90 kun)» (kunlar = `keepUntil − endedAt`), «Saqlash va ruxsat» sozlamadan; muddati tugagan — pleyer o'rnida «Saqlash muddati tugagan», tinglash 404 `RECORDING_EXPIRED` |
+| Avtomatik nizolar | **bor** — qaytarish so'rovi, buyurtma nizosi, Elchi ziddiyati, firibgarlik (`retention.dispute.reason`) | faktlarda «Tizim (avtomatik)» va manba nomi |
 
-### 5.1. BE-52 uchun aniq shakl (frontend shu bilan ishlaydi, mock — `src/mocks/handlers/supervisor.ts`)
+### 5.1. BE-52 dan keyin qolgan taklif (backend 1c296dd da yo'q)
 
-1. `LeadCallDto` ga: `keptUntil: string | null` (ISO; BE-52 dagi `retain_until`; frontend `retainUntil` nomini ham
-   o'qiydi), `dispute: {at, by, reason, kind} | null` (`by` — to'liq ism). Yozuvsiz qo'ng'iroqda `keptUntil: null`.
-2. `POST /calls/{id}/dispute {kind, reason}` — ADMIN, SUPERADMIN (BE-52 «nizo qo'yish (ADMIN)»; nazoratchi ham
-   belgilasinmi — FE-11 §6, egasi qarori; ruxsat bo'lmasa 403 — oynada server xabari). `kind`:
-   `CUSTOMER_COMPLAINT | FRAUD_CHECK | WRONG_INFO | CONDUCT | OTHER`, `reason` 3–500 belgi. `keptUntil` =
-   `requestedAt + 1 yil`. Yozuv tayyor emas — 409 `RECORDING_NOT_READY`. Audit `call.recording.dispute`
-   `{kind, reason, keptUntil}`. Javob — yangilangan `LeadCallDto`.
-3. `POST /calls/{id}/dispute/close {resolution}` — ADMIN, SUPERADMIN; `dispute: null`, `keptUntil` =
-   `requestedAt + recording_retention_days`; 409 `NOT_DISPUTED`; audit `call.recording.dispute.close` (§4.2).
-4. `GET /calls?disputed=true` va sahifa javobida `disputedCount` — «Nizoli» tabi va soni.
-5. Muddat sozlamasi (`recording_retention_days`, sukut 90) o'zgarsa — «Saqlash va ruxsat» kartasidagi «90 kun» matni
-   sozlamadan o'qilishi uchun `GET /admin/settings/telephony` javobida `recordingRetentionDays` bo'lsin.
-6. Muddati o'tib o'chirilgan yozuv — audit `call.recording.expire` (tizim, `actorName: null`), qo'ng'iroq ro'yxatda
-   qoladi («O‘chirilgan»).
+1. `GET /calls?disputed=true` va sahifa javobida `disputedCount` — «Nizoli» tabi va soni. Hozir 400 «property disputed
+   should not exist» → tab bo'sh, izoh: «Nizoli yozuvlarni alohida saralash hali ishlamaydi — nizoli yozuvlar
+   «Hammasi» ro‘yxatida «Nizoli» belgisi bilan ko‘rinadi». Mock bu filtrni `retention.dispute` bo'yicha beradi.
+2. `CallRecordingDisputeDto` ga kim belgilagani (`byName`) — hozir admin sahifasi ismni audit jurnalidan
+   (`call.recording.dispute.set` → `actorName`) oladi, nazoratchida (auditga ruxsat yo'q) «Admin» deyiladi.
+3. «Nizo turi» alohida maydon (`kind`) — hozir izoh matnining boshida.
+4. Nizoni yopishda «qanday hal bo'ldi» (`resolution`) — §4.2.
+5. Yuklab olish sababi (`reason`) — §4.1; natija va ism bo'yicha qidiruv (`result`, `search`) — §5 jadval.
