@@ -10,10 +10,8 @@ import { getAdminLeads } from '../../adminLeads/api/adminLeadsApi';
 import type { AdminLeadListItem } from '../../adminLeads/model/adminLeadTypes';
 import { getOperatorsLive } from '../../staff/api/operatorsApi';
 import type {
-  CallRecord,
   CallsPage,
   CallsQuery,
-  DisputeKind,
   LeadTransfer,
   QueueLead,
   QueueLeadsResult,
@@ -123,10 +121,11 @@ export async function getQueueLeads(signal?: AbortSignal): Promise<QueueLeadsRes
 const CALL_OPTIONAL = ['disputed', 'result', 'search'] as const;
 
 /**
- * Qo'ng'iroqlar (BE-41 `GET /calls`, yangisi tepada). Backend filtrlari: operator, davr, lid (`leadId`) va «Yozuvsiz»
- * (`recording=MISSING`). «Nizoli», natija va ism bo'yicha qidiruv — taklif: backend parametrni rad etsa (400), ro'yxat
- * bo'sh qaytadi va `dropped` da qaysi filtr serverda yo'qligi aytiladi — filtrsiz ro'yxatni filtrlangandek ko'rsatib
- * bo'lmaydi (real backend be908a7: uchalasi ham 400 «property … should not exist»).
+ * Qo'ng'iroqlar (BE-41 `GET /calls`, yangisi tepada; BE-52 — har qatorda `retention`). Backend filtrlari: operator,
+ * davr, lid (`leadId`) va «Yozuvsiz» (`recording=MISSING`). «Nizoli» (`disputed`, son — `disputedCount`), natija va ism
+ * bo'yicha qidiruv — taklif: backend parametrni rad etsa (400), ro'yxat bo'sh qaytadi va `dropped` da qaysi filtr
+ * serverda yo'qligi aytiladi — filtrsiz ro'yxatni filtrlangandek ko'rsatib bo'lmaydi (real backend 1c296dd: uchalasi ham
+ * 400 «property … should not exist»).
  */
 export async function getCalls(query: CallsQuery, signal?: AbortSignal): Promise<CallsPage> {
   const params = {
@@ -160,12 +159,6 @@ export async function getCalls(query: CallsQuery, signal?: AbortSignal): Promise
     disputed: typeof data.disputedCount === 'number' ? data.disputedCount : null,
     dropped,
   };
-}
-
-/** Taklif: yozuvni «Nizoli» deb belgilash — tur va izoh majburiy, yozuv 1 yil saqlanadi; audit `call.recording.dispute`. */
-export async function disputeCall({ callId, kind, reason }: { callId: string; kind: DisputeKind; reason: string }): Promise<CallRecord> {
-  const { data } = await httpClient.post<unknown>(`/calls/${encodeURIComponent(callId)}/dispute`, { kind, reason }, { timeout: REQUEST_TIMEOUT.action });
-  return readDto<CallRecord>(data, ['id']);
 }
 
 /**

@@ -43,6 +43,9 @@ type ApiErrorCode =
   | 'CALL_REQUIRED'
   | 'CALL_OUTCOME_MISMATCH'
   | 'RECORDING_NOT_READY'
+  // BE-52: yozuv saqlash muddati tugagan (recording-link 404) va nizo belgisi yo'q (DELETE dispute 409).
+  | 'RECORDING_EXPIRED'
+  | 'CALL_DISPUTE_MISSING'
   | 'SOFTPHONE_NOT_AVAILABLE'
   // Masofadan ishlash (BE-78): ruxsatsiz operator telefon yoki planshetdan — 403; mobil raqamsiz — «Keyingi lid» va
   // qo'ng'iroq 409.
@@ -86,6 +89,8 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'CALL_REQUIRED',
   'CALL_OUTCOME_MISMATCH',
   'RECORDING_NOT_READY',
+  'RECORDING_EXPIRED',
+  'CALL_DISPUTE_MISSING',
   'SOFTPHONE_NOT_AVAILABLE',
   'REMOTE_ACCESS_DENIED',
   'OPERATOR_MOBILE_MISSING',

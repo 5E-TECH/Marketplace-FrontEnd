@@ -223,7 +223,7 @@ test.describe('admin — Qo‘ng‘iroq yozuvlari', () => {
     await expect(playerTitle(page)).toHaveText(/L-1276/);
   });
 
-  test('nizoni yopish va qayta belgilash; yopish serverda yo‘q (404)', async ({ page }) => {
+  test('nizoni yopish (DELETE) va qayta belgilash (PUT); server xatosi — oynada', async ({ page }) => {
     await signIn(page, ADMIN);
     await page.goto('/admin/recordings?period=month&tab=disputed');
     await page.getByTestId('call-row').filter({ hasText: 'L-1092' }).click();
@@ -231,20 +231,22 @@ test.describe('admin — Qo‘ng‘iroq yozuvlari', () => {
     const callId = new URL(page.url()).searchParams.get('call');
     await expect(page.getByTestId('call-dispute-facts')).toContainText('Nodira K.');
 
-    await page.route('**/api/v1/calls/*/dispute/close', (route) => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ statusCode: 404, message: 'Cannot POST' }) }));
+    await page.route('**/api/v1/calls/*/dispute', (route) => (route.request().method() === 'DELETE'
+      ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ statusCode: 500, message: 'Ichki xato', errorCode: 'INTERNAL_ERROR', requestId: 'e2e-500' }) })
+      : route.fallback()));
     await page.getByTestId('call-dispute-close').click();
     const close = page.getByTestId('close-dispute-dialog');
+    await expect(close).toContainText('Nodira K.');
+    await expect(close).toContainText('1 yillik muddat bekor bo‘ladi');
+    await expect(close.getByRole('textbox')).toHaveCount(0);
     await close.getByRole('button', { name: 'Nizoni yopish' }).click();
-    await expect(close).toContainText('Nizo qanday hal bo‘lganini yozing');
-    await close.getByTestId('close-dispute-resolution').fill('Mijoz yozuvni eshitdi, e’tiroz qaytarib olindi');
-    await close.getByRole('button', { name: 'Nizoni yopish' }).click();
-    await expect(close.getByTestId('admin-dialog-error')).toContainText('Nizoni yopish serverda hali yo‘q');
+    await expect(close.getByTestId('admin-dialog-error')).toContainText('Nizo yopilmadi');
 
-    await page.unroute('**/api/v1/calls/*/dispute/close');
+    await page.unroute('**/api/v1/calls/*/dispute');
     await close.getByRole('button', { name: 'Nizoni yopish' }).click();
     await expect(page.getByText('Nizo yopildi')).toBeVisible();
     await expect(close).toBeHidden();
-    expect(db.userAudit[0]).toMatchObject({ action: 'call.recording.dispute.close', entityId: callId });
+    expect(db.userAudit[0]).toMatchObject({ action: 'call.recording.dispute.clear', entityId: callId, meta: { ip: '127.0.0.1' } });
     // Yozuv nizoli tabdan chiqdi — pleyerda yangilangan holat («Nizoli deb belgilash» qaytdi).
     await page.getByTestId('call-dispute').click();
     const mark = page.getByTestId('dispute-dialog');
@@ -254,6 +256,7 @@ test.describe('admin — Qo‘ng‘iroq yozuvlari', () => {
     await mark.getByRole('button', { name: 'Nizoli deb belgilash' }).click();
     await expect(page.getByText('Nizoli deb belgilandi')).toBeVisible();
     await expect(page.getByTestId('call-dispute-close')).toBeVisible();
+    expect(db.userAudit[0]).toMatchObject({ action: 'call.recording.dispute.set', entityId: callId, meta: { note: 'Mijoz e’tirozi — Mijoz yana e’tiroz bildirdi' } });
   });
 
   test('yozuvsiz qo‘ng‘iroq — integratsiya jurnali havolasi, amallar yo‘q', async ({ page }) => {

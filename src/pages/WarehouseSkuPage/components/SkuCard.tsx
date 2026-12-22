@@ -1,9 +1,9 @@
 import { ArrowLeftRight, CalendarClock, ChevronRight, CircleMinus, Info, MapPin, Pencil, Printer, TriangleAlert, CircleCheck, Ban } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { useMovementsQuery, useSkuBatches } from '../../../features/skuCells/api/skuCellsQueries';
+import { useMovementsQuery, useSkuBatches, useSkuDetail } from '../../../features/skuCells/api/skuCellsQueries';
 import { isEan13 } from '../../../features/skuCells/lib/barcode';
-import { isBatchBlocked, skuChip, skuCodeOf, type IncomingShipment } from '../../../features/skuCells/lib/skuView';
+import { isBatchBlocked, skuChip, skuCodeOf, stockedCells, type IncomingShipment } from '../../../features/skuCells/lib/skuView';
 import type { SkuBatch, SkuRow, StockMovement } from '../../../features/skuCells/model/skuCellsTypes';
 import { BarcodeSvg } from '../../../features/skuCells/ui/BarcodeSvg';
 import { daysBetween } from '../../../features/inbound/lib/expiry';
@@ -36,7 +36,13 @@ export function SkuCard({ row, today, incoming, phone, movesOpen, onMove, onPrin
   const { t } = useTranslation();
   const describe = useCellDescription();
   const arrival = useArrival();
-  const batches = useSkuBatches(row.variantId);
+  const batches = useSkuBatches(row);
+  // BE-59 kod skani: yig'ish ro'yxatidagi yacheyka (asosiyda dona bo'lmasa — eng ko'p dona turgani) va boshqa yacheykalar.
+  const detail = useSkuDetail(row).data ?? undefined;
+  const cell = detail ? detail.cell : row.cell;
+  const others = stockedCells(detail, row).filter((item) => item.code !== cell);
+  // Qabul tovarni asosiy yacheykaga yozadi (qoldiqdagi `cell`) — ko'chirilgan dona boshqa joyda tursa ham.
+  const receiveCell = detail?.cells.find((item) => item.primary)?.code ?? row.cell;
   const items = batches.data?.items;
   const chip = skuChip(row, items, today);
   const code = skuCodeOf(row);
@@ -87,9 +93,13 @@ export function SkuCard({ row, today, incoming, phone, movesOpen, onMove, onPrin
           <p className={styles.panelLabel}>{t('skc.sku.cell')}</p>
           <div className={styles.cellLine}>
             <MapPin aria-hidden />
-            <span className={styles.cellCode} data-empty={row.cell ? undefined : ''} data-testid="sku-cell">{row.cell ?? t('skc.sku.noCell')}</span>
+            <span className={styles.cellCode} data-empty={cell ? undefined : ''} data-testid="sku-cell">{cell ?? t('skc.sku.noCell')}</span>
           </div>
-          <p className={styles.panelSub}>{row.cell ? describe(row.cell) ?? '\u00a0' : t('skc.sku.noCellHint')}</p>
+          <p className={styles.panelSub} data-testid={others.length ? 'sku-other-cells' : undefined}>
+            {others.length
+              ? t('skc.sku.otherCells', { list: others.map((item) => t('skc.sku.otherCell', { code: item.code, count: item.quantity })).join(', ') })
+              : cell ? describe(cell) ?? '\u00a0' : t('skc.sku.noCellHint')}
+          </p>
           <div className={styles.panelAction}>
             <button type="button" className={styles.secondary} onClick={onMove}><ArrowLeftRight aria-hidden />{t('skc.sku.moveCell')}</button>
           </div>
@@ -133,7 +143,7 @@ export function SkuCard({ row, today, incoming, phone, movesOpen, onMove, onPrin
             <Info aria-hidden />
             <div className={styles.alertBody}>
               <p className={styles.alertTitle}>{t('skc.incoming.title', { count: incomingTotal })}</p>
-              <p>{row.cell ? t('skc.incoming.text', { number: firstIncoming.number, cell: row.cell }) : t('skc.incoming.textNoCell', { number: firstIncoming.number })}</p>
+              <p>{receiveCell ? t('skc.incoming.text', { number: firstIncoming.number, cell: receiveCell }) : t('skc.incoming.textNoCell', { number: firstIncoming.number })}</p>
             </div>
           </div>
           <Link className={styles.link} to={receivingLink}>{t('skc.incoming.link')}<ChevronRight aria-hidden /></Link>

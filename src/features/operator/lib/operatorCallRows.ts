@@ -77,7 +77,7 @@ const parse = (value: string | null | undefined) => {
  */
 export function resultDetailOf(call: OperatorCallRow, keptUntil: number | null): ResultDetail | null {
   const outcome = call.outcome ?? call.suggestedOutcome ?? null;
-  if (call.dispute && keptUntil !== null) return { kind: 'DISPUTED', until: keptUntil };
+  if (call.retention?.dispute && keptUntil !== null) return { kind: 'DISPUTED', until: keptUntil };
   if (!outcome) return null;
   if (outcome === 'CONFIRMED') return { kind: 'ORDER' };
   if (outcome === 'REJECTED') return { kind: 'REJECTED', reason: call.rejectReason ?? null };

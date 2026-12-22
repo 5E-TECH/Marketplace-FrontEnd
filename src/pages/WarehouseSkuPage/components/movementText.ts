@@ -27,7 +27,9 @@ export function useMovementText() {
       title: (movement: StockMovement) => (movement.type === 'TRANSFER' ? typeLabel(movement) : `${typeLabel(movement)} ${signedQuantity(movement.quantity)}`),
       quantity: (movement: StockMovement) => (movement.type === 'TRANSFER' ? String(movement.quantity) : signedQuantity(movement.quantity)),
       basis: (movement: StockMovement) => {
-        if (movement.type === 'TRANSFER' && (movement.fromCell || movement.toCell)) return t('skc.mv.transfer', { from: movement.fromCell ?? '—', to: movement.toCell ?? '—' });
+        // BE-59 ko'chirish: `referenceId` — qabul qilgan yacheyka ID si (raqam ma'nosiz), yacheykalar sababda
+        // («Yacheyka A-01 → B-02») — izoh ustunida.
+        if (movement.referenceType === 'CELL_MOVE') return null;
         if (movement.orderId) return movement.orderId;
         if (!movement.referenceId) return null;
         const key = `skc.ref.${movement.referenceType ?? ''}`;

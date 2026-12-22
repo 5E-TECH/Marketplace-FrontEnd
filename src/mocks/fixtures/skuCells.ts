@@ -1,18 +1,28 @@
 import { addDays } from '../utils';
 
 /**
- * «SKU va yacheykalar» (FE-39) mock bazasi: yacheykalar ma'lumotnomasi (taklif BE-59 §2), harakatlar jurnali
- * (BE-16 `StockMovementDto` + taklif maydonlari §6) va tuzatish so'rovlari (§8). Namuna — ombor-yacheykalar
- * (9 yacheyka: A-01-1…3, B-02-1…3, C-03-1…3; C-03-2 va C-03-3 yorliqsiz) va ombor-sku (Simsiz quloqchinlarning bugungi
- * harakatlari).
+ * «SKU va yacheykalar» (FE-39) mock bazasi: yacheykalar ma'lumotnomasi (BE-59 `inventory.warehouse_cell`), SKU ning
+ * asosiydan boshqa yacheykalardagi donasi (BE-59 `inventory.stock_cell`), harakatlar jurnali (BE-16 `stock_movement`)
+ * va tuzatish so'rovlari (taklif §8). Namuna — ombor-yacheykalar (9 yacheyka: A-01-1…3, B-02-1…3, C-03-1…3) va ombor-sku
+ * (Simsiz quloqchinlarning bugungi harakatlari).
  */
 export interface MockCell {
+  id: string;
+  /** Katta harfda (BE-59: ombor ichida `upper(code)` noyob). */
   code: string;
-  zone: string;
-  rack: number;
-  level: number;
+  zone: string | null;
+  isActive: boolean;
   createdAt: string;
+  updatedAt: string;
+  /** Taklif §5 (`POST /warehouse/cells/labels`) — ichki holat; BE-59 `GET /warehouse/cells` javobida yo'q. */
   labelPrintedAt: string | null;
+}
+
+/** BE-59 `stock_cell`: SKU ning asosiy (`stock.cell`) yacheykasidan boshqa yacheykadagi donasi. */
+export interface MockPlacement {
+  variantId: string;
+  cellId: string;
+  quantity: number;
 }
 
 export interface MockMovement {
@@ -26,10 +36,6 @@ export interface MockMovement {
   referenceId: string | null;
   reason: string | null;
   actorId: string | null;
-  actorName: string | null;
-  orderId: string | null;
-  fromCell: string | null;
-  toCell: string | null;
   createdAt: string;
 }
 
@@ -53,9 +59,10 @@ export const tashkentIso = (day: string, clock: string) => new Date(`${day}T${cl
 export function mockCells(today: string): MockCell[] {
   const first = addDays(today, -17);
   const second = addDays(today, -8);
+  let id = 0;
   const cell = (code: string, created: string, label: string | null): MockCell => {
-    const [zone, rack, level] = code.split('-');
-    return { code, zone, rack: Number(rack), level: Number(level), createdAt: created, labelPrintedAt: label };
+    id += 1;
+    return { id: String(id), code, zone: code.split('-')[0], isActive: true, createdAt: created, updatedAt: created, labelPrintedAt: label };
   };
   return [
     cell('A-01-1', tashkentIso(second, '15:00'), tashkentIso(second, '15:20')),
@@ -70,23 +77,24 @@ export function mockCells(today: string): MockCell[] {
   ];
 }
 
-/** Simsiz quloqchinlar (50101): bugun 5 ta harakat — qaytgan 1 dona va to'rtta band (ombor-sku 2-bo'lim). */
+/**
+ * Simsiz quloqchinlar (50101): bugun 5 ta harakat — qaytgan 1 dona va to'rtta band (ombor-sku 2-bo'lim). Maydonlar —
+ * BE-16 `stock_movement` (lid raqami va xodim ismi backendda yo'q: bron — `referenceId`, xodim — `actorId`).
+ */
 export function mockMovements(today: string): MockMovement[] {
   const row = (id: string, clock: string, type: string, reservedAfter: number, extra: Partial<MockMovement>): MockMovement => ({
     id, variantId: '50101', type, quantity: 1, onHandAfter: 128, reservedAfter, referenceType: 'RESERVATION', referenceId: id,
-    reason: null, actorId: null, actorName: null, orderId: null, fromCell: null, toCell: null, createdAt: tashkentIso(today, clock), ...extra,
+    reason: null, actorId: null, createdAt: tashkentIso(today, clock), ...extra,
   });
   return [
-    row('9105', '14:24', 'RESERVE', 8, { orderId: 'L-1262', reason: 'ertangi to‘lqin' }),
-    row('9104', '14:01', 'RESERVE', 7, { orderId: 'L-1245', reason: 'ertangi to‘lqin' }),
-    row('9103', '13:55', 'RESERVE', 6, { orderId: 'L-1276', reason: 'bugungi to‘lqin' }),
-    row('9102', '12:47', 'RESERVE', 5, { orderId: 'L-1250', reason: 'bugungi to‘lqin' }),
-    row('9101', '10:21', 'RETURN', 4, {
-      referenceType: 'RETURN_INSPECTION', referenceId: '31', orderId: 'L-1029', reason: 'saralash: sotuvga yaroqli', actorId: 'U-0005', actorName: 'Otabek N.',
-    }),
+    row('9105', '14:24', 'RESERVE', 8, { referenceId: '1262' }),
+    row('9104', '14:01', 'RESERVE', 7, { referenceId: '1245' }),
+    row('9103', '13:55', 'RESERVE', 6, { referenceId: '1276' }),
+    row('9102', '12:47', 'RESERVE', 5, { referenceId: '1250' }),
+    row('9101', '10:21', 'RETURN', 4, { referenceType: 'RETURN_INSPECTION', referenceId: '31', reason: 'saralash: sotuvga yaroqli', actorId: 'U-0005' }),
     // P-0097 qabuli (8 kun oldin) — «Bugun» filtrida chiqmaydi, «30 kun»da chiqadi.
     row('9001', '11:05', 'INBOUND', 0, {
-      referenceType: 'INBOUND_SHIPMENT', referenceId: '97', reason: 'Postavka P-0097', actorId: 'U-0005', actorName: 'Otabek N.', onHandAfter: 200,
+      referenceType: 'INBOUND_SHIPMENT', referenceId: '97', reason: 'Postavka P-0097', actorId: 'U-0005', onHandAfter: 200,
       quantity: 200, createdAt: tashkentIso(addDays(today, -8), '11:05'),
     }),
   ];

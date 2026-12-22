@@ -185,9 +185,11 @@ function DesktopView() {
     const who = shortPersonName(view.call.operatorName ?? me) || '—';
     const day = tashkentDate(view.at) === today ? t('oqc.player.today') : tashkentDay(view.at);
     const subtitleText = [who, `${day} ${tashkentClock(view.at)}`, view.seconds === null ? null : formatAudioTime(view.seconds)].filter(Boolean).join(' · ');
-    const kept = view.keptUntil === null
-      ? null
-      : rich(t(view.disputed ? 'oqc.player.keptDisputed' : 'oqc.player.kept'), { date: <strong>{tashkentDay(view.keptUntil)}</strong> });
+    // BE-52 `retention.keepUntil`: oddiy muddat kunlari bilan, nizo belgilagan muddat — «nizoli — 1 yil».
+    let keptTemplate: string;
+    if (view.keptByDispute) keptTemplate = t('oqc.player.keptDisputed');
+    else keptTemplate = view.keepDays === null ? t('oqc.player.keptPlain') : t('oqc.player.kept', { days: view.keepDays });
+    const kept = view.keptUntil === null ? null : rich(keptTemplate, { date: <strong>{tashkentDay(view.keptUntil)}</strong> });
     return <PlayerSlot title={view.title} subtitle={subtitleText} kept={kept} />;
   };
 

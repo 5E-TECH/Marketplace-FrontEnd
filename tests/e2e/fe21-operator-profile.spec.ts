@@ -158,7 +158,7 @@ test('holatni o‘zgartirish: ⋯ → Tanaffus + sabab — profil holati yangila
   await expect(page.getByTestId('profile-card')).toContainText('Tanaffus');
 });
 
-test('tinglash: yozuv oynasi, audit jurnaliga yoziladi; «Nizoli deb belgilash» oynasi ochiladi', async ({ page }) => {
+test('tinglash: yozuv oynasi, audit jurnaliga yoziladi; saqlash muddati ko‘rinadi, nizo belgisi tugmasi yo‘q (faqat admin)', async ({ page }) => {
   await signIn(page);
   await page.goto('/supervisor/operators/U-0003');
   const call = page.getByTestId('profile-call').first();
@@ -168,8 +168,10 @@ test('tinglash: yozuv oynasi, audit jurnaliga yoziladi; «Nizoli deb belgilash»
   await expect(dialog.getByTestId('listen-audited')).toContainText('Tinglash audit jurnaliga yozildi', { timeout: 15_000 });
   expect(db.userAudit.some((entry) => entry.action === 'call.recording.listen' && entry.actorId === 'U-0004')).toBe(true);
   await expect(dialog).toContainText('Yuklab olish — faqat admin');
-  await dialog.getByRole('button', { name: 'Nizoli deb belgilash' }).click();
-  await expect(page.getByTestId('dispute-dialog')).toBeVisible();
+  await expect(dialog).toContainText(/gacha saqlanadi/);
+  // BE-52: nizo belgisini nazoratchi qo'ya olmaydi (server 403) — tugma yo'q.
+  await expect(dialog.getByRole('button', { name: 'Nizoli deb belgilash' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Yopish' }).last().click();
   await expect(dialog).toBeHidden();
 });
 
