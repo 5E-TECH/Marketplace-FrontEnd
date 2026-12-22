@@ -10,6 +10,7 @@ import { loadingCountText } from '../../shared/lib/countText';
 import { tashkentDate } from '../../shared/lib/tashkentTime';
 import { usePageBack } from '../../shared/ui/PageHeader/pageTitle';
 import { OrdersSection } from './components/OrdersSection';
+import { SalesAnalytics } from './components/SalesAnalytics';
 import { SalesReport } from './components/SalesReport';
 import { DEFAULT_PERIOD, listRange, useOrderFilters, writeFilters } from './model/filters';
 import { useSales, type SalesState } from './model/sales';
@@ -19,8 +20,9 @@ import styles from './WholesalerOrdersPage.module.css';
 const SOLD_STATUSES = new Set<CabinetProduct['status']>(['ACTIVE', 'OUT_OF_STOCK', 'ARCHIVED']);
 
 /**
- * «Buyurtmalar» (FE-41, optovik-buyurtmalar №242): bo'lim tablari «Buyurtmalar N | Sotuv hisoboti» — alohida manzil
- * (`/wholesaler/orders`, `/wholesaler/orders/report`). Mijoz ismi, telefoni va manzili hech qayerda yo'q (OPT-3).
+ * «Buyurtmalar» (FE-41, optovik-buyurtmalar №242): bo'lim tablari «Buyurtmalar N | Sotuv hisoboti | Tahlil» — alohida
+ * manzil (`/wholesaler/orders`, `/wholesaler/orders/report`, `/wholesaler/orders/analytics` — FE-76, №252). Mijoz ismi,
+ * telefoni va manzili hech qayerda yo'q (OPT-3).
  */
 export default function WholesalerOrdersPage() {
   const { t } = useTranslation();
@@ -41,12 +43,12 @@ export default function WholesalerOrdersPage() {
   const kpiSales = withProducts(useSales(products, kpiIds, filters.period, today, section === 'orders'));
   const reportSales = withProducts(useSales(products, soldIds, filters.period, today, section === 'report'));
 
-  // «Buyurtmalar N»: ro'yxat bo'limida — joriy filtrdagi jami (bo'lim o'zi beradi); hisobotda — davrdagi jami.
+  // «Buyurtmalar N»: ro'yxat bo'limida — joriy filtrdagi jami (bo'lim o'zi beradi); hisobot va tahlilda — davrdagi jami.
   const [total, setTotal] = useState<{ value: number | null; failed: boolean }>({ value: null, failed: false });
   const onTotal = useCallback((value: number | null, failed: boolean) => setTotal({ value, failed }), []);
   const reportCount = useWholesalerOrdersQuery(
     { status: 'ALL', productId: '', ...listRange(filters.period, today), page: 1, limit: 1 },
-    section === 'report',
+    section !== 'orders',
   );
   const count = section === 'orders' ? total : { value: reportCount.data?.counts.ALL ?? null, failed: reportCount.isError };
 
@@ -59,7 +61,7 @@ export default function WholesalerOrdersPage() {
         {(Object.keys(ORDER_SECTIONS) as OrderSection[]).map((key) => (
           <Link
             key={key}
-            to={`${ORDER_SECTIONS[key]}${key === section ? '' : periodSearch}`}
+            to={`${ORDER_SECTIONS[key]}${key === section || key === 'analytics' ? '' : periodSearch}`}
             className={styles.tab}
             aria-current={section === key ? 'page' : undefined}
             data-count={key === 'orders' ? true : undefined}
@@ -83,6 +85,7 @@ export default function WholesalerOrdersPage() {
           retryProducts={() => void productsQuery.refetch()}
         />
       ) : null}
+      {section === 'analytics' ? <SalesAnalytics products={products ? sold : undefined} productsFailed={productsFailed} today={today} /> : null}
     </div>
   );
 }

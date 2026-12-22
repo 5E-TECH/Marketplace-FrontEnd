@@ -78,6 +78,7 @@ import { dashboardTranslations } from './dashboardTranslations';
 import { wholesalerPaymentsTranslations } from './wholesalerPaymentsTranslations';
 import { sellerLeadsTranslations } from './sellerLeadsTranslations';
 import { wholesalerOrdersTranslations } from './wholesalerOrdersTranslations';
+import { wholesalerAnalyticsTranslations } from './wholesalerAnalyticsTranslations';
 import { complaintTranslations } from './complaintTranslations';
 import { apiErrorTranslations } from './apiErrorTranslations';
 import { supervisorReportTranslations } from './supervisorReportTranslations';
@@ -86,6 +87,7 @@ import { elchiForecastTranslations } from './elchiForecastTranslations';
 import { operatorMarketTranslations } from './operatorMarketTranslations';
 import { shiftTranslations } from './shiftTranslations';
 import { broadcastTranslations } from './broadcastTranslations';
+import { callEvaluationTranslations } from './callEvaluationTranslations';
 
 export const translations = {
   uz: {
@@ -190,6 +192,7 @@ export const translations = {
     ...wholesalerPaymentsTranslations.uz,
     ...sellerLeadsTranslations.uz,
     ...wholesalerOrdersTranslations.uz,
+    ...wholesalerAnalyticsTranslations.uz,
     ...complaintTranslations.uz,
     ...apiErrorTranslations.uz,
     ...supervisorReportTranslations.uz,
@@ -198,6 +201,7 @@ export const translations = {
     ...operatorMarketTranslations.uz,
     ...shiftTranslations.uz,
     ...broadcastTranslations.uz,
+    ...callEvaluationTranslations.uz,
     ...problemOrdersTranslations.uz,
   },
   ru: {
@@ -302,6 +306,7 @@ export const translations = {
     ...wholesalerPaymentsTranslations.ru,
     ...sellerLeadsTranslations.ru,
     ...wholesalerOrdersTranslations.ru,
+    ...wholesalerAnalyticsTranslations.ru,
     ...complaintTranslations.ru,
     ...apiErrorTranslations.ru,
     ...supervisorReportTranslations.ru,
@@ -310,6 +315,7 @@ export const translations = {
     ...operatorMarketTranslations.ru,
     ...shiftTranslations.ru,
     ...broadcastTranslations.ru,
+    ...callEvaluationTranslations.ru,
     ...problemOrdersTranslations.ru,
   },
   en: {
@@ -414,6 +420,7 @@ export const translations = {
     ...wholesalerPaymentsTranslations.en,
     ...sellerLeadsTranslations.en,
     ...wholesalerOrdersTranslations.en,
+    ...wholesalerAnalyticsTranslations.en,
     ...complaintTranslations.en,
     ...apiErrorTranslations.en,
     ...supervisorReportTranslations.en,
@@ -422,6 +429,7 @@ export const translations = {
     ...operatorMarketTranslations.en,
     ...shiftTranslations.en,
     ...broadcastTranslations.en,
+    ...callEvaluationTranslations.en,
     ...problemOrdersTranslations.en,
   },
 } as const satisfies Record<Language, Record<string, string>>;

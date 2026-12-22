@@ -21,6 +21,7 @@ import { usePageHeaderSlot } from '../../shared/ui/PageHeader/pageTitle';
 import { BonusDialog } from './components/BonusDialog';
 import { PeriodCard } from './components/PeriodCard';
 import { Tile, TileGrid, UpsellTiles } from './components/StatsParts';
+import { StatsTabs } from './components/StatsTabs';
 import styles from './OperatorStatsPage.module.css';
 
 type Translate = ReturnType<typeof useTranslation>['t'];
@@ -29,7 +30,8 @@ type Translate = ReturnType<typeof useTranslation>['t'];
  * «Statistikam» (operator-statistikam, №106; OPR-7, BE-28 TC3): «Bugun» bloki doim jonli (har daqiqa), bugungi
  * natijalar taqsimoti va hisob asosi, tanlangan davr (sukut — oxirgi 7 kun) va kunlar jadvali. Backend:
  * `GET /operator/stats`, `GET /operator/attempts`; taklif — kunlar (`/operator/stats/days`) va sanoq maydonlari.
- * Telefonda — ish joyi qopqog'i va «Bugun» ko'rsatkichlari (operator-statistikam.mobil).
+ * Telefonda — ish joyi qopqog'i va «Bugun» ko'rsatkichlari (operator-statistikam.mobil). Desktopda tepada
+ * «Ko‘rsatkichlar · Sifat baholarim» tablari (FE-64).
  */
 export default function OperatorStatsPage() {
   const phone = useMediaQuery('(max-width: 767.98px)');
@@ -60,6 +62,7 @@ function DesktopView() {
 
   return (
     <div className={styles.page} data-testid="operator-stats-page">
+      <StatsTabs current="stats" />
       {headerSlot ? createPortal(picker, headerSlot) : <div className={styles.toolbar}>{picker}</div>}
       <TodayCard
         t={t}
