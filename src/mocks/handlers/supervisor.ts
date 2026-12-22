@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import type { LeadOutcome } from '../../features/operator/model/operatorTypes';
 import { DISPUTE_KINDS, type CallRecord, type LeadTransfer, type QueueLead, type RedListItem } from '../../features/supervisor/model/supervisorTypes';
+import { mockCallRetention } from '../callRetention';
 import { db } from '../db';
 import { supervisorCallSeeds } from '../fixtures/supervisorCalls';
 import {
@@ -118,6 +119,13 @@ function callsFrom(now: number): MockCall[] {
       suggestedOutcome: seed.outcome && !answered ? seed.outcome : null,
       recording,
       attemptId: seed.live ? null : String(7001 + index),
+      // BE-52: nizo sababi backend ro'yxatida (FRAUD_CHECK → FRAUD, mijoz shikoyati → ORDER_DISPUTE), 1 yil saqlanadi.
+      retention: mockCallRetention(recording, endedAt === null ? null : iso(endedAt), seed.dispute ? {
+        reason: seed.dispute.kind === 'FRAUD_CHECK' ? 'FRAUD' : 'ORDER_DISPUTE',
+        note: seed.dispute.reason,
+        at: iso(now - seed.dispute.ago * MINUTE),
+        until: iso(now - seed.dispute.ago * MINUTE + 365 * 24 * 60 * MINUTE),
+      } : null),
       // ── taklif ──
       productName: seed.productName,
       outcome: seed.outcome,

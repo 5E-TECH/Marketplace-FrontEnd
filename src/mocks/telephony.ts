@@ -6,6 +6,7 @@ import type {
   LeadCallStatus,
   LeadOutcome,
 } from '../features/operator/model/operatorTypes';
+import { mockCallRetention } from './callRetention';
 
 /**
  * Mock telefoniya (BE-15, TZ 6.4 TEL-1–5): server qo'ng'irog'i bosqichlari, «Tugatish», yozuv holati va natija
@@ -213,6 +214,7 @@ function view(row: MockCallRow): LeadCall {
     suggestedOutcome: row.endReason ? CALL_OUTCOME[row.endReason] ?? null : null,
     recording: recordingOf(row, now),
     attemptId: row.attemptId,
+    retention: mockCallRetention(recordingOf(row, now), iso(row.endedAt)),
     ...(config.notice !== 'NONE' && noticeState ? { notice: { state: noticeState, seconds: config.noticeSeconds } } : {}),
     ...(talking && config.supervisor ? { supervisor: config.supervisor } : {}),
   };

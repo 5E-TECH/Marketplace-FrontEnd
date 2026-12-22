@@ -8,7 +8,7 @@ const at = (seconds: number) => new Date(T0 + seconds * 1000).toISOString();
 const call = (patch: Partial<LeadCall> = {}): LeadCall => ({
   id: '90001', leadId: 'L-1284', operatorId: '3', operatorName: 'Dilnoza R.', customerName: 'Aziza', channel: 'OFFICE',
   status: 'REQUESTED', requestedAt: at(0), answeredAt: null, endedAt: null, durationSeconds: null, endReason: null,
-  suggestedOutcome: null, recording: 'NONE', attemptId: null, ...patch,
+  suggestedOutcome: null, recording: 'NONE', attemptId: null, retention: { keepUntil: null, dispute: null, copy: null }, ...patch,
 });
 
 describe('qo‘ng‘iroq holatlari (BE-15, operator-softfon 1–18)', () => {

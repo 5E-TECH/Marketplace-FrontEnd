@@ -13,6 +13,7 @@ const call: CallRecord = {
   id: '9011', leadId: 'L-1276', operatorId: 'U-1059', operatorName: 'Shohruh M.', customerName: 'Rustam', channel: 'OFFICE', status: 'ENDED',
   requestedAt: '2027-01-14T08:51:00.000Z', answeredAt: '2027-01-14T08:51:12.000Z', endedAt: '2027-01-14T08:54:36.000Z', durationSeconds: 204,
   endReason: 'ANSWERED', suggestedOutcome: null, recording: 'READY', attemptId: '7011',
+  retention: { keepUntil: null, dispute: null, copy: null },
 };
 const entry = (id: string, at: string, action: string, actorId: string | null, actorName: string | null, role: string | null, reason: string | null = null, mode: string | null = null): CallAuditEntry => ({ id, at, action, actorId, actorName, role, reason, mode });
 
