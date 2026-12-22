@@ -8,7 +8,8 @@ import { server } from '../../../mocks/node';
 import { httpClient } from '../../../shared/api/httpClient';
 import { tashkentDate } from '../../../shared/lib/tashkentTime';
 import { splitQueue } from '../lib/queueView';
-import { disputeCall, getCalls, getQueueLeads, getQueueOperators, getRedList, resetSupervisorApiMemory, setOperatorState } from './supervisorApi';
+import { setCallDispute } from '../../adminRecordings/api/adminRecordingsApi';
+import { getCalls, getQueueLeads, getQueueOperators, getRedList, resetSupervisorApiMemory, setOperatorState } from './supervisorApi';
 
 /** FE-11: navbat, qizil ro'yxat, operatorlar va qo'ng'iroqlar — mock (dizayn lahzasi 14:37) orqali. */
 const as = (role: string) => {
@@ -119,12 +120,20 @@ describe('qo‘ng‘iroq yozuvlari', () => {
     expect(db.userAudit.slice(0, 2).map((entry) => entry.action)).toEqual(['call.recording.listen', 'call.recording.denied']);
   });
 
-  it('nizoli (taklif): sabab bilan belgilanadi, «Nizoli» tabida chiqadi; backend `disputed` ni bilmasa — tab bo‘sh', async () => {
+  it('nizo belgisi (BE-52): nazoratchiga 403, admin qo‘yadi — «Nizoli» tabida (taklif filtr); backend `disputed` ni bilmasa — tab bo‘sh', async () => {
     as('SUPERVISOR');
     const page = await getCalls({ tab: 'all', operatorId: 'U-1059', from: today, to: today, page: 1, limit: 10 });
     const call = page.items.find((item) => item.leadId === 'L-1276');
-    const disputed = await disputeCall({ callId: String(call?.id), kind: 'WRONG_INFO', reason: 'Mijoz narxni boshqacha eshitgan' });
-    expect(disputed.dispute).toMatchObject({ kind: 'WRONG_INFO', reason: 'Mijoz narxni boshqacha eshitgan' });
+    expect(call?.retention).toMatchObject({ dispute: null, copy: null });
+    expect(await statusOf(setCallDispute({ callId: String(call?.id), note: 'Mijoz narxni boshqacha eshitgan' }))).toBe(403);
+    as('ADMIN');
+    const retention = await setCallDispute({ callId: String(call?.id), note: 'Mijoz narxni boshqacha eshitgan' });
+    expect(retention.dispute).toMatchObject({ reason: 'ADMIN', note: 'Mijoz narxni boshqacha eshitgan' });
+    // Muddat — belgilangan paytdan 1 yil (UTC yil +1), o'z nusxasi navbatda.
+    expect(retention.keepUntil).toBe(retention.dispute?.until);
+    expect(new Date(String(retention.dispute?.until)).getUTCFullYear() - new Date(String(retention.dispute?.at)).getUTCFullYear()).toBe(1);
+    expect(retention.copy).toBe('PENDING');
+    as('SUPERVISOR');
     // Pilot boshidan: bugungi L-1276 va oldingi kunlardagi 2 ta nizoli yozuv (yangisi tepada).
     const tab = await getCalls({ tab: 'disputed', page: 1, limit: 10 });
     expect(tab.items.map((item) => item.leadId)).toEqual(['L-1276', 'L-1118', 'L-1092']);

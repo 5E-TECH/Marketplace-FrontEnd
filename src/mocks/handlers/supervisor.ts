@@ -1,7 +1,16 @@
 import { http, HttpResponse } from 'msw';
 import type { LeadOutcome } from '../../features/operator/model/operatorTypes';
-import { DISPUTE_KINDS, type CallRecord, type LeadTransfer, type QueueLead, type RedListItem } from '../../features/supervisor/model/supervisorTypes';
-import { mockCallRetention } from '../callRetention';
+import type { CallRecord, LeadTransfer, QueueLead, RecordingRetentionSetting, RedListItem } from '../../features/supervisor/model/supervisorTypes';
+import {
+  MOCK_DISPUTE_KEEP_DAYS,
+  MOCK_RECORDING_KEEP_DAYS,
+  mockClearDispute,
+  mockDisputeUntil,
+  mockMarkDispute,
+  mockRetainUntil,
+  mockRetentionView,
+  type MockRetentionState,
+} from '../callRetention';
 import { db } from '../db';
 import { supervisorCallSeeds } from '../fixtures/supervisorCalls';
 import {
@@ -18,11 +27,12 @@ import { API, fail, ok, tashkentDate } from '../utils';
 import { currentMockUser } from './auth';
 import { mockAdminLeadCard, mockAdminLeadExists } from './leadOrders';
 import { mockOperatorState, mockQueueOperator, setMockOwnOperatorState } from './operator';
-import { guard, IN_CALL, invalid, liveOf } from './staff';
+import { extraFields, guard, IN_CALL, invalid, liveOf, rejected } from './staff';
 
 /**
  * Nazoratchi paneli (FE-11): navbat ro'yxati (taklif `GET /supervisor/queue`), qizil ro'yxat (BE-35), qo'ng'iroqlar
- * (BE-41 `GET /calls`), yozuv havolasi va audit (TEL-7), nizoli belgisi va operator holatini o'zgartirish (taklif).
+ * (BE-41 `GET /calls`), yozuv havolasi va audit (TEL-7), yozuv saqlash muddati va nizo belgisi (BE-52, TEL-6) va operator
+ * holatini o'zgartirish (taklif).
  * FE-21: lidni boshqa operatorga o'tkazish va «Bugun o'tkazilgan» (BE-35 `GET /supervisor/transfers`).
  * Taklif — docs/api-taklif/fe-11-nazoratchi.md, docs/api-taklif/fe-21-qizil-royxat.md.
  */
@@ -38,12 +48,15 @@ const RECORDING_DENIED = {
 const GRACE_MINUTES = 15;
 const BOOKING_MINUTES = 10;
 const RED_WAIT_MINUTES = 10;
-const KEEP_DAYS = 90;
 const iso = (at: number) => new Date(at).toISOString();
+/** Backend `ParseLeadIdPipe`: musbat butun son. */
+const POSITIVE_ID = /^[1-9]\d{0,18}$/;
 
-interface MockCall extends CallRecord {
+/** Ichki qo'ng'iroq: `recording` — telefoniya holati (EXPIRED emas), saqlash ustunlari — `keep` (javobda hisoblanadi). */
+interface MockCall extends Omit<CallRecord, 'retention'> {
   /** Yozuv davomiyligi, soniya (mock audio uzunligi). */
   audioSeconds: number;
+  keep: MockRetentionState;
 }
 
 interface HistoryEntry {
@@ -62,6 +75,8 @@ interface SupervisorStore {
   /** FE-21: o'tkazishlar (yangisi oxirida) va lid tarixiga qo'shilgan yozuvlar (o'tkazish, natija). */
   transfers: LeadTransfer[];
   history: Map<string, HistoryEntry[]>;
+  /** BE-52 `lead.call_recording_setting` (id 1). */
+  retention: { retentionDays: number; updatedBy: string | null; updatedAt: string };
 }
 
 function leadFrom(seed: SupervisorQueueSeed, now: number): QueueLead {
@@ -119,23 +134,41 @@ function callsFrom(now: number): MockCall[] {
       suggestedOutcome: seed.outcome && !answered ? seed.outcome : null,
       recording,
       attemptId: seed.live ? null : String(7001 + index),
-      // BE-52: nizo sababi backend ro'yxatida (FRAUD_CHECK → FRAUD, mijoz shikoyati → ORDER_DISPUTE), 1 yil saqlanadi.
-      retention: mockCallRetention(recording, endedAt === null ? null : iso(endedAt), seed.dispute ? {
-        reason: seed.dispute.kind === 'FRAUD_CHECK' ? 'FRAUD' : 'ORDER_DISPUTE',
-        note: seed.dispute.reason,
-        at: iso(now - seed.dispute.ago * MINUTE),
-        until: iso(now - seed.dispute.ago * MINUTE + 365 * 24 * 60 * MINUTE),
-      } : null),
+      // BE-52: oddiy muddat — yozuv kelgan vaqtdan (mockda suhbat tugagan vaqt) 90 kun; nizoli — belgilangandan 1 yil.
+      keep: {
+        retainUntil: recording === 'READY' && endedAt !== null ? mockRetainUntil(iso(endedAt)) : null,
+        dispute: seed.dispute ? {
+          reason: seed.dispute.reason,
+          note: seed.dispute.note,
+          at: iso(now - seed.dispute.ago * MINUTE),
+          until: mockDisputeUntil(now - seed.dispute.ago * MINUTE),
+        } : null,
+        copy: seed.dispute && recording === 'READY' ? 'STORED' : null,
+        expiredAt: null,
+      },
       // ── taklif ──
       productName: seed.productName,
       outcome: seed.outcome,
       attemptNumber: seed.attempt,
       endedBy: answered && !seed.live ? 'OPERATOR' : null,
-      keptUntil: answered ? iso(requestedAt + (seed.dispute ? 365 : KEEP_DAYS) * 24 * 60 * MINUTE) : null,
       notice: answered ? { from: 0, to: 3 } : null,
-      dispute: seed.dispute ? { at: iso(now - seed.dispute.ago * MINUTE), by: seed.dispute.by, reason: seed.dispute.reason, kind: seed.dispute.kind } : null,
       audioSeconds: seconds ?? 0,
     };
+  });
+}
+
+/** Admin qo'lda belgilagan nizolar audit jurnalida (backend gateway `call.recording.dispute.set`, meta `{note, until, ip}`). */
+function seedDisputeAudit(calls: readonly MockCall[]): void {
+  const seeds = supervisorCallSeeds();
+  calls.forEach((call, index) => {
+    const by = seeds[index]?.dispute?.by;
+    const dispute = call.keep.dispute;
+    if (!by || !dispute || db.userAudit.some((entry) => entry.id === `CA-seed-${call.id}`)) return;
+    db.userAudit.push({
+      id: `CA-seed-${call.id}`, createdAt: dispute.at, actorId: by.id, actorName: by.name,
+      action: 'call.recording.dispute.set', entityType: 'Call', entityId: call.id,
+      meta: { note: dispute.note, until: dispute.until, ip: '127.0.0.1' },
+    });
   });
 }
 
@@ -167,7 +200,9 @@ const current = (): SupervisorStore => {
   store = {
     leads: supervisorQueueSeeds().map((seed) => leadFrom(seed, now)), calls: callsFrom(now), links: new Map(),
     transfers: transfersFrom(now), history: new Map(),
+    retention: { retentionDays: MOCK_RECORDING_KEEP_DAYS, updatedBy: null, updatedAt: iso(now - 30 * 24 * 60 * MINUTE) },
   };
+  seedDisputeAudit(store.calls);
   return store;
 };
 
@@ -181,7 +216,21 @@ export function resetMockSupervisor(): void {
 }
 
 /** FE-64 (baholash mocki): «Qo‘ng‘iroq yozuvlari» ro'yxatidagi qo'ng'iroqlar — baho shu qo'ng'iroqlarga qo'yiladi. */
-export const mockSupervisorCalls = (): readonly CallRecord[] => current().calls;
+export const mockSupervisorCalls = (): readonly CallRecord[] => current().calls.map((call) => publicCall(call));
+
+/** e2e (FE-34): qo'ng'iroqning saqlash ustunlari — UI va «baza» solishtiriladi. */
+export function mockSupervisorCallKeep(callId: string): Readonly<MockRetentionState> | null {
+  return current().calls.find((call) => call.id === callId)?.keep ?? null;
+}
+
+/**
+ * e2e (FE-34): oddiy saqlash muddati o'tdi (real tekshiruvdagi `retain_until = now() - 1 daqiqa`) — nizo bo'lmasa
+ * yozuv `EXPIRED`, tinglash 404 `RECORDING_EXPIRED`.
+ */
+export function expireMockSupervisorCall(callId: string, at = Date.now() - MINUTE): void {
+  const call = current().calls.find((item) => item.id === callId);
+  if (call && call.keep.retainUntil !== null) call.keep.retainUntil = iso(at);
+}
 
 /** TC1: admin arizani tekshiruvdan navbatga qo'ydi — navbat 14 → 15 (e2e shu yordamchini chaqiradi). */
 export function addMockSupervisorQueueLead(seed: SupervisorQueueSeed = SUPERVISOR_REVIEW_LEAD): void {
@@ -272,13 +321,13 @@ function dialogueWav(seconds: number): ArrayBuffer {
   return buffer;
 }
 
-function filterCalls(url: URL): { rows: MockCall[]; missing: number; disputed: number } {
+function filterCalls(url: URL): { rows: CallRecord[]; missing: number; disputed: number } {
   const p = url.searchParams;
   const from = p.get('from');
   const to = p.get('to');
   const search = (p.get('search') ?? '').trim().toLowerCase().replace(/^l-?/, '');
   const result = p.get('result');
-  const base = current().calls.filter((call) => {
+  const base = current().calls.map((call) => publicCall(call)).filter((call) => {
     const day = tashkentDate(Date.parse(call.requestedAt));
     if (from && day < from) return false;
     if (to && day > to) return false;
@@ -291,8 +340,9 @@ function filterCalls(url: URL): { rows: MockCall[]; missing: number; disputed: n
   });
   const recording = p.get('recording');
   const disputedOnly = p.get('disputed') === 'true';
-  const rows = base.filter((call) => (!recording || call.recording === recording) && (!disputedOnly || call.dispute));
-  return { rows, missing: base.filter((call) => call.recording === 'MISSING').length, disputed: base.filter((call) => call.dispute).length };
+  // Taklif `disputed` (backend 1c296dd da yo'q — 400): BE-52 `retention.dispute` bo'yicha.
+  const rows = base.filter((call) => (!recording || call.recording === recording) && (!disputedOnly || call.retention.dispute));
+  return { rows, missing: base.filter((call) => call.recording === 'MISSING').length, disputed: base.filter((call) => call.retention.dispute).length };
 }
 
 /** Yozuvlar ro'yxatidagi natija guruhi (lid holati): qayta qo'ng'iroqqa javob bermadi va band ham kiradi. */
@@ -382,7 +432,7 @@ function callAttempts(leadId: string, calls: MockCall[], comments: ReadonlyArray
     operatorName: call.operatorName,
     outcome: call.outcome as LeadOutcome,
     comment: comments[index] ?? (call.outcome === 'CONFIRMED' ? CALL_LEAD_COMMENTS[leadId] ?? null : null),
-    call: { id: call.id, startedAt: call.requestedAt, answered: call.recording !== 'NONE', durationSeconds: call.durationSeconds, recording: call.recording },
+    call: { id: call.id, startedAt: call.requestedAt, answered: call.recording !== 'NONE', durationSeconds: call.durationSeconds, recording: publicCall(call).recording },
   }));
 }
 
@@ -443,11 +493,18 @@ function callLeadCardOf(leadId: string) {
   };
 }
 
-function publicCall(call: MockCall): CallRecord {
-  const { audioSeconds, ...rest } = call;
+/** Javobdagi qo'ng'iroq: `recording` (EXPIRED ham) va `retention` saqlash ustunlaridan hisoblanadi (backend `CALL_SELECT`). */
+function publicCall(call: MockCall, now = Date.now()): CallRecord {
+  const { audioSeconds, keep, ...rest } = call;
   void audioSeconds;
-  return rest;
+  return { ...rest, ...mockRetentionView(call.recording, keep, now) };
 }
+
+/** JSON tana obyekt bo'lmasa — bo'sh (backend `ValidationPipe` maydonlarni tekshiradi). */
+const asBody = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+
+const retentionSetting = (): RecordingRetentionSetting => ({ ...current().retention, disputeKeepDays: MOCK_DISPUTE_KEEP_DAYS });
 
 export const supervisorHandlers = [
   // Lid kartasi va o'tkazish — navbat namunasidagi lid uchun (FE-26 do'konidagi lid — o'sha handlerga o'tadi).
@@ -582,7 +639,7 @@ export const supervisorHandlers = [
     const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit')) || 20));
     const { rows, missing, disputed } = filterCalls(url);
     return ok({
-      items: rows.slice((page - 1) * limit, page * limit).map(publicCall),
+      items: rows.slice((page - 1) * limit, page * limit),
       total: rows.length, page, limit, missingRecordings: missing, disputedCount: disputed,
     });
   }),
@@ -591,7 +648,8 @@ export const supervisorHandlers = [
    * BE-15 `POST /calls/{id}/recording-link` (calls.controller + call.service `recordingAccess`) aynan: rol guard'i yo'q —
    * ruxsatni server hal qiladi (TEL-7). Tartib: qo'ng'iroq yo'q — 404; operator va nazoratchi/admin/superadmindan boshqa
    * rol — 403 ROLE; operator boshqaning qo'ng'irog'i — 403 NOT_OWNER; yuklab olish admin emas — 403 DOWNLOAD_FORBIDDEN;
-   * yozuv tayyor emas — 404 RECORDING_NOT_READY. Har rad `call.recording.denied` bilan auditga yoziladi; ruxsat —
+   * saqlash muddati tugagan — 404 RECORDING_EXPIRED (BE-52); yozuv tayyor emas — 404 RECORDING_NOT_READY. Har rad
+   * `call.recording.denied` bilan auditga yoziladi; ruxsat —
    * `call.recording.listen` / `download`. Tinglash havolasi 10 daqiqa.
    */
   http.post(`${API}/calls/:id/recording-link`, async ({ request, cookies, params }) => {
@@ -602,7 +660,8 @@ export const supervisorHandlers = [
     const mode = body.mode ?? 'LISTEN';
     // FE-10 (mock telefoniya) va «Mening qo‘ng‘iroqlarim» qo'ng'iroqlari, keyin nazoratchi/admin ro'yxatidagilar.
     const own = mockCallOwner(String(params.id)) ?? mockOperatorCallOwner(String(params.id));
-    const call = own ?? current().calls.find((item) => item.id === params.id) ?? null;
+    const stored = current().calls.find((item) => item.id === params.id);
+    const call = own ?? (stored ? publicCall(stored) : null);
     if (!call) return fail(404, 'NOT_FOUND', 'Qo‘ng‘iroq topilmadi');
     const all = STAFF.includes(actor.role);
     const deny = (reason: keyof typeof RECORDING_DENIED) => {
@@ -612,6 +671,7 @@ export const supervisorHandlers = [
     if (!all && actor.role !== 'OPERATOR_LEAD') return deny('ROLE');
     if (!all && call.operatorId !== actor.id) return deny('NOT_OWNER');
     if (mode === 'DOWNLOAD' && !ADMIN.includes(actor.role)) return deny('DOWNLOAD_FORBIDDEN');
+    if (call.recording === 'EXPIRED') return fail(404, 'RECORDING_EXPIRED', 'Yozuvning saqlash muddati tugagan');
     if (call.recording !== 'READY') return fail(404, 'RECORDING_NOT_READY', 'Yozuv yo‘q yoki hali tayyor emas');
     // Taklif (admin-yozuvlar): yuklab olish sababi auditga yoziladi.
     const reason = !own && typeof body.reason === 'string' && body.reason.trim() ? { reason: body.reason.trim() } : {};
@@ -632,39 +692,84 @@ export const supervisorHandlers = [
     return new HttpResponse(dialogueWav(seconds), { headers: { 'Content-Type': 'audio/wav' } });
   }),
 
-  // Taklif: yozuvni «Nizoli» deb belgilash — 1 yil saqlanadi, sabab majburiy.
-  http.post(`${API}/calls/:id/dispute`, async ({ request, cookies, params }) => {
-    const { actor, denied } = guard(request, cookies, STAFF);
+  /*
+   * BE-52 (calls.controller, TEL-6): saqlash muddati sozlamasi — o'qish ADMIN, SUPERADMIN; o'zgartirish faqat
+   * SUPERADMIN (yangi yozuvlarga qo'llanadi, mavjudlarining muddati o'zgarmaydi), audit `call.recording.retention.update`.
+   */
+  http.get(`${API}/calls/recording-retention`, ({ request, cookies }) => {
+    const { denied } = guard(request, cookies, ADMIN);
     if (denied) return denied;
-    const call = current().calls.find((item) => item.id === params.id);
-    if (!call) return fail(404, 'NOT_FOUND', 'Qo‘ng‘iroq topilmadi');
-    const body = (await request.json().catch(() => ({}))) as { reason?: string; kind?: string };
-    const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
-    const kind = DISPUTE_KINDS.find((item) => item === body.kind);
-    if (!kind) return invalid('kind', 'Nizo turini tanlang');
-    if (reason.length < 3) return invalid('reason', 'Sababni yozing');
-    if (call.recording !== 'READY') return fail(409, 'RECORDING_NOT_READY', 'Yozuvsiz qo‘ng‘iroqni nizoli qilib bo‘lmaydi');
-    const at = Date.now();
-    call.dispute = { at: iso(at), by: actor.name, reason, kind };
-    call.keptUntil = iso(Date.parse(call.requestedAt) + 365 * 24 * 60 * MINUTE);
-    auditCall(actor, 'call.recording.dispute', call, { kind, reason });
-    return ok(publicCall(call));
+    return ok(retentionSetting());
   }),
 
-  // Taklif (admin-yozuvlar): nizoni yopish — faqat admin, «qanday hal bo'ldi» majburiy; saqlash 90 kunga qaytadi.
-  http.post(`${API}/calls/:id/dispute/close`, async ({ request, cookies, params }) => {
+  http.put(`${API}/calls/recording-retention`, async ({ request, cookies }) => {
+    const { actor, denied } = guard(request, cookies, ['SUPERADMIN']);
+    if (denied) return denied;
+    const body = asBody(await request.json().catch(() => ({})));
+    const days = body.retentionDays === undefined || body.retentionDays === null ? Number.NaN : Number(body.retentionDays);
+    const errors = extraFields(Object.keys(body), ['retentionDays']);
+    if (days > 3650 || Number.isNaN(days)) errors.push({ field: 'retentionDays', error: 'retentionDays must not be greater than 3650' });
+    if (days < 1 || Number.isNaN(days)) errors.push({ field: 'retentionDays', error: 'retentionDays must not be less than 1' });
+    if (!Number.isInteger(days)) errors.push({ field: 'retentionDays', error: 'retentionDays must be an integer number' });
+    if (errors.length) return rejected(errors);
+    const before = current().retention.retentionDays;
+    current().retention = { retentionDays: days, updatedBy: actor.id, updatedAt: new Date().toISOString() };
+    db.userAudit.unshift({
+      id: `CA-${Date.now().toString(36)}-${db.userAudit.length.toString()}`, createdAt: new Date().toISOString(),
+      actorId: actor.id, actorName: actor.name, action: 'call.recording.retention.update', entityType: 'Call', entityId: 'retention',
+      meta: { before, after: days, ip: '127.0.0.1' },
+    });
+    return ok(retentionSetting());
+  }),
+
+  /*
+   * BE-52 `PUT /calls/{id}/dispute {note}` — faqat ADMIN, SUPERADMIN (nazoratchi, operator — 403). Izoh trim, 3–300
+   * belgi; faqat shu qo'ng'iroq, sabab `ADMIN`; muddat belgilangandan 1 yil, allaqachon nizoli bo'lsa faqat uzayadi
+   * (birinchi sabab va izoh qoladi). Javob — `CallRecordingRetentionDto`; audit `call.recording.dispute.set`
+   * (meta `{note, until, ip}` — leadId va rolsiz). Qo'ng'iroq yo'q — 404.
+   */
+  http.put(`${API}/calls/:id/dispute`, async ({ request, cookies, params }) => {
     const { actor, denied } = guard(request, cookies, ADMIN);
     if (denied) return denied;
+    if (!POSITIVE_ID.test(String(params.id))) return fail(400, 'VALIDATION_ERROR', 'id musbat son bo‘lishi kerak');
+    const body = asBody(await request.json().catch(() => ({})));
+    const note = typeof body.note === 'string' ? body.note.trim() : body.note;
+    const errors = extraFields(Object.keys(body), ['note']);
+    const text = typeof note === 'string' ? note : null;
+    if (text === null || text.length > 300) errors.push({ field: 'note', error: 'note must be shorter than or equal to 300 characters' });
+    if (text === null || text.length < 3) errors.push({ field: 'note', error: 'note must be longer than or equal to 3 characters' });
+    if (text === null) errors.push({ field: 'note', error: 'note must be a string' });
+    if (errors.length || text === null) return rejected(errors);
     const call = current().calls.find((item) => item.id === params.id);
     if (!call) return fail(404, 'NOT_FOUND', 'Qo‘ng‘iroq topilmadi');
-    const body = (await request.json().catch(() => ({}))) as { resolution?: string };
-    const resolution = typeof body.resolution === 'string' ? body.resolution.trim() : '';
-    if (resolution.length < 3) return invalid('resolution', 'Nizo qanday hal bo‘lganini yozing');
-    if (!call.dispute) return fail(409, 'NOT_DISPUTED', 'Yozuv nizoli emas');
-    call.dispute = null;
-    call.keptUntil = iso(Date.parse(call.requestedAt) + KEEP_DAYS * 24 * 60 * MINUTE);
-    auditCall(actor, 'call.recording.dispute.close', call, { resolution });
-    return ok(publicCall(call));
+    mockMarkDispute(call.keep, 'ADMIN', text);
+    const { retention } = publicCall(call);
+    db.userAudit.unshift({
+      id: `CA-${Date.now().toString(36)}-${db.userAudit.length.toString()}`, createdAt: new Date().toISOString(),
+      actorId: actor.id, actorName: actor.name, action: 'call.recording.dispute.set', entityType: 'Call', entityId: call.id,
+      meta: { note: text, until: retention.dispute?.until ?? null, ip: '127.0.0.1' },
+    });
+    return ok(retention);
+  }),
+
+  /*
+   * BE-52 `DELETE /calls/{id}/dispute` — faqat ADMIN, SUPERADMIN: belgi olinadi, muddat yana oddiy, hali yuklanmagan
+   * nusxa o'chadi; nizoli emas — 409 `CALL_DISPUTE_MISSING`. Audit `call.recording.dispute.clear` (meta `{ip}`).
+   */
+  http.delete(`${API}/calls/:id/dispute`, ({ request, cookies, params }) => {
+    const { actor, denied } = guard(request, cookies, ADMIN);
+    if (denied) return denied;
+    if (!POSITIVE_ID.test(String(params.id))) return fail(400, 'VALIDATION_ERROR', 'id musbat son bo‘lishi kerak');
+    const call = current().calls.find((item) => item.id === params.id);
+    if (!call) return fail(404, 'NOT_FOUND', 'Qo‘ng‘iroq topilmadi');
+    if (!call.keep.dispute) return fail(409, 'CALL_DISPUTE_MISSING', 'Qo‘ng‘iroq nizoli emas');
+    mockClearDispute(call.keep);
+    db.userAudit.unshift({
+      id: `CA-${Date.now().toString(36)}-${db.userAudit.length.toString()}`, createdAt: new Date().toISOString(),
+      actorId: actor.id, actorName: actor.name, action: 'call.recording.dispute.clear', entityType: 'Call', entityId: call.id,
+      meta: { ip: '127.0.0.1' },
+    });
+    return ok(publicCall(call).retention);
   }),
 
   // Taklif ([savol] 62): nazoratchi operatorni tanaffus yoki oflayn qiladi; onlayn — faqat operatorning o'zi.
