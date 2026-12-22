@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import type { AffiliateStream } from '../../../features/affiliate/api/offersApi';
 import { StreamStatusBadges } from '../../../features/affiliate/ui/StreamStatusBadges';
 import { useCopyLink } from '../../../features/affiliate/ui/useCopyLink';
+import { DistributionSummaryLine } from '../../../features/leadDistribution/ui/DistributionParts';
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { CodeBadge } from '../../../shared/ui/Badge/Badge';
@@ -115,6 +116,7 @@ export function StreamsTable({ rows, selectedId, onSelect, totals }: StreamsTabl
               <span className={styles.stack}>
                 <StreamStatusBadges stream={row.stream} status={row.status} />
                 {row.status !== 'ACTIVE' ? <span className={styles.sub}>{t(`pages.reason.${row.status}` as TranslationKey)}</span> : null}
+                <DistributionSummaryLine stream={row.stream} />
               </span>
             </td>
             <td className={styles.num}>

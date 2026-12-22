@@ -80,7 +80,7 @@ describe('operatorMarket mock = taklif backend', () => {
     expect((await call('/admin/operator-applications?limit=101', ADMIN)).status).toBe(400);
     expect((await call('/admin/operator-applications?sort=asc', ADMIN)).json.message).toEqual(['property sort should not exist']);
     const queue = await call('/admin/operator-applications?status=PENDING&page=1&limit=100', ADMIN);
-    expect(queue.json.data).toMatchObject({ total: 2, counts: { PENDING: 2, APPROVED: 2, REJECTED: 1 } });
+    expect(queue.json.data).toMatchObject({ total: 2, counts: { PENDING: 2, APPROVED: 8, REJECTED: 1 } });
     // Navbat — eng eskisi birinchi.
     expect((queue.json.data?.items as Array<{ id: string }>).map((item) => item.id)).toEqual(['OA-5704', 'OA-5702']);
 

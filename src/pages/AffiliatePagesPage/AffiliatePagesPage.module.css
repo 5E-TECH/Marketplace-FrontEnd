@@ -403,7 +403,8 @@
 }
 
 @container content (max-width: 575px) {
-  .toolbar { flex-direction: column; align-items: stretch; }
+  /* nowrap: ustun ko'rinishida qator kengligi yorliqlar kengligiga cho'zilmasin (360 px da toshardi) — yorliqlar o'zi suriladi. */
+  .toolbar { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
   .tabs { flex-wrap: nowrap; overflow-x: auto; }
   .tab { height: 44px; }
   .filters { flex: none; flex-flow: column nowrap; align-items: stretch; }

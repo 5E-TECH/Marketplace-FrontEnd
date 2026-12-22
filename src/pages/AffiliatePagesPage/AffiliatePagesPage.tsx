@@ -6,6 +6,7 @@ import { useAllAffiliateOffersQuery } from '../../features/affiliate/api/offersA
 import { AdRulesDialog } from '../../features/affiliate/ui/AdRules';
 import { CopyLinkButton } from '../../features/affiliate/ui/StreamLink';
 import { StreamStatusBadges } from '../../features/affiliate/ui/StreamStatusBadges';
+import { DistributionSummaryLine } from '../../features/leadDistribution/ui/DistributionParts';
 import type { TranslationKey } from '../../shared/i18n/translations';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { tashkentClock, tashkentDate } from '../../shared/lib/tashkentTime';
@@ -236,6 +237,7 @@ function PhoneCards({ rows, onSelect, asOf }: { rows: readonly StreamRow[]; onSe
             {row.fee !== null ? ` · ${t('pages.feeShort', { amount: formatMoney(row.fee) })}` : ''}
           </span>
           <StreamStatusBadges stream={row.stream} status={row.status} />
+          <DistributionSummaryLine stream={row.stream} />
           <div className={styles.cardStats}>
             <div><span>{t('offers.col.clicks')}</span><span>{formatMoney(row.stream.clicks)}</span></div>
             <div><span>{t('offers.col.leads')}</span><span>{formatMoney(row.stream.leads)}</span></div>
