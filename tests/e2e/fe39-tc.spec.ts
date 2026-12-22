@@ -8,7 +8,9 @@ import { installMockApi } from './support/mockApi';
 
 /**
  * FE-39 (ombor-sku №210, ombor-yacheykalar №211, hujjat-shtrix-kod №268): «SKU va yacheykalar» — skan, qoldiq,
- * ko'chirish, yorliq. Mock taklif BE-59 (docs/api-taklif/fe-39-ombor-sku.md) bilan bir xil ishlaydi.
+ * ko'chirish, yorliq. Mock real BE-59 (dev 1c296dd: `GET /warehouse/sku/{code}`, `POST /warehouse/sku/{id}/move`,
+ * `GET|POST /warehouse/cells`, `PATCH /warehouse/cells/{id}`, yorliq PDF) qoidalari bilan ishlaydi; backendda hali
+ * yo'q yo'llar (yorliq belgisi, partiyalar, tuzatish so'rovi) — docs/api-taklif/fe-39-ombor-sku.md.
  * TC1 — SKU skan → karta 1 s ichida; TC2 — noma'lum kod → ogohlantirish; TC3 — ko'chirish → jurnalda yangi qator;
  * TC4 — 360 px da gorizontal aylantirish yo'q; TC5 — shtrix-kod → tovar, yacheyka, qoldiq; TC6 — yangi yacheyka qabulda
  * (FE-16) tanlanadi; TC7 — yorliq shtrix-kodi skanerda o'qiladi (ekrandagi va chop etiladigan chizma qayta dekodlanadi).
@@ -140,7 +142,7 @@ test('TC2 noma’lum kod → ogohlantirish, karta ochilmaydi, ma’lumot o‘zga
   await expect(page.getByTestId('sku-unknown')).toContainText('Z-99-9 hech bir SKU yoki yacheykada yo‘q.');
 });
 
-test('TC3 ko‘chirish → SKU yangi yacheykada, jurnalda yangi «Ko‘chirish» qatori', async ({ page }) => {
+test('TC3 ko‘chirish → tovar yangi yacheykada, jurnalda yangi «Ko‘chirish» qatori, qoldiq o‘zgarmaydi', async ({ page }) => {
   // Fiksturadagi bugungi harakatlar vaqti (14:24 va h.k.) hozirgidan keyin bo'lsa olib tashlanadi — test soatga bog'liq emas.
   db.inbound.movements = db.inbound.movements.filter((item) => Date.parse(item.createdAt) <= Date.now());
   await openSku(page, `/warehouse/sku?code=${HEADPHONES}`);
@@ -150,39 +152,108 @@ test('TC3 ko‘chirish → SKU yangi yacheykada, jurnalda yangi «Ko‘chirish»
   const dialog = page.getByTestId('move-dialog');
   await expect(dialog).toContainText('Simsiz quloqchinlar · 4780012345677');
   await expect(dialog).toContainText('128 dona');
-  // Faqat bo'sh va yorlig'i chop etilgan yacheykalar taklif qilinadi; yorliqsizlar izohda.
-  await expect(dialog.getByRole('radio')).toHaveCount(3);
-  await expect(dialog).toContainText('C-03-2, C-03-3');
+  // BE-59 ma'lumotnomasidan faol va bo'sh yacheykalar; izoh maydoni yo'q (backend qabul qilmaydi).
+  await expect(dialog.getByRole('radio')).toHaveCount(5);
+  await expect(dialog.getByLabel('Izoh')).toHaveCount(0);
+  const request = page.waitForRequest((item) => item.method() === 'POST' && item.url().endsWith('/api/v1/warehouse/sku/50101/move'));
   await dialog.getByLabel(/B-02-3/).check();
-  await dialog.getByLabel('Izoh').fill('Javon ta’miri');
   await dialog.getByRole('button', { name: 'B-02-3 ga ko‘chirish' }).click();
+  expect((await request).postDataJSON()).toEqual({ fromCell: 'B-02-1', toCell: 'B-02-3', quantity: 128 });
   await expect(page.getByText('Simsiz quloqchinlar B-02-3 ga ko‘chirildi')).toBeVisible();
   await expect(dialog).toBeHidden();
   await expect(card.getByTestId('sku-cell')).toHaveText('B-02-3');
+  await expect(card.getByTestId('sku-onhand')).toContainText('128');
+  // Qabul tovarni asosiy yacheykaga yozadi (FE-16 qoldiqdagi `cell` ni yuboradi) — eslatma B-02-1 ni aytadi.
+  await expect(card.getByTestId('sku-incoming')).toContainText('P-0112 yakunlangach «mavjud»ga qo‘shiladi va yacheyka B-02-1 ga joylanadi.');
 
-  // Server: SKU yacheykasi va jurnal yozuvi.
-  expect(db.inbound.skus.find((item) => item.variantId === '50101')?.cell).toBe('B-02-3');
-  const entry = db.inbound.movements.at(-1);
-  expect(entry).toMatchObject({ variantId: '50101', type: 'TRANSFER', fromCell: 'B-02-1', toCell: 'B-02-3', reason: 'Javon ta’miri', actorName: 'Otabek Nurmatov' });
+  // Server (BE-59): qoldiq va asosiy yacheyka (`stock.cell`) o'zgarmaydi, 128 dona B-02-3 da (`stock_cell`); jurnalda TRANSFER.
+  const headphones = db.inbound.skus.find((item) => item.variantId === '50101');
+  expect([headphones?.cell, headphones?.onHand, headphones?.reserved]).toEqual(['B-02-1', 128, 8]);
+  const target = db.inbound.cells.find((item) => item.code === 'B-02-3');
+  expect(db.inbound.placements).toEqual([{ variantId: '50101', cellId: target?.id, quantity: 128 }]);
+  expect(db.inbound.movements.at(-1)).toMatchObject({
+    variantId: '50101', type: 'TRANSFER', quantity: 128, onHandAfter: 128, reservedAfter: 8, referenceType: 'CELL_MOVE', referenceId: target?.id,
+    reason: 'Yacheyka B-02-1 → B-02-3', actorId: 'U-0005',
+  });
 
   // Bugungi harakatlar va «Hamma harakatlar» — eng yangisi tepada.
   const today = page.getByTestId('sku-today-moves');
-  await expect(today.locator('tbody tr').first()).toContainText('Ko‘chirish · B-02-1 → B-02-3');
-  await expect(today.locator('tbody tr').first()).toContainText('Javon ta’miri');
+  await expect(today.locator('tbody tr').first()).toContainText('Ko‘chirish');
+  await expect(today.locator('tbody tr').first()).toContainText('Yacheyka B-02-1 → B-02-3');
   await card.getByRole('button', { name: 'Hamma harakatlar' }).click();
   const journal = page.getByTestId('movements-table');
   const first = journal.locator('tbody tr').first();
   await expect(first).toHaveAttribute('data-type', 'TRANSFER');
   await expect(first).toContainText('Ko‘chirish');
-  await expect(first).toContainText('B-02-1 → B-02-3');
-  await expect(first).toContainText('Otabek Nurmatov');
+  await expect(first).toContainText('Yacheyka B-02-1 → B-02-3');
+  await expect(first).toContainText('xodim #U-0005');
   await expect(first).toContainText('128');
 
-  // Yacheykalar: B-02-1 bo'shadi, B-02-3 da tovar.
+  // Yacheykalar: B-02-1 bo'shadi, B-02-3 da tovar (qoldiq qatori hali asosiy yacheykani ko'rsatadi — nom yacheyka skanidan).
   await page.getByRole('tab', { name: /Yacheykalar/ }).click();
   const table = page.getByTestId('cells-table');
   await expect(table.locator('tr', { hasText: 'B-02-3' })).toContainText('Simsiz quloqchinlar');
   await expect(table.locator('tr', { hasText: 'B-02-1' })).toContainText('Bo‘sh');
+});
+
+test('TC3: SKU bir nechta yacheykada — kartada qolgan yacheykalar, ko‘chirishda qaysi yacheykadan tanlanadi', async ({ page }) => {
+  // 28 dona B-02-3 da (BE-59 `stock_cell`), 100 dona asosiy B-02-1 da.
+  const second = db.inbound.cells.find((item) => item.code === 'B-02-3');
+  db.inbound.placements.push({ variantId: '50101', cellId: second?.id ?? '', quantity: 28 });
+  await openSku(page, `/warehouse/sku?code=${HEADPHONES}`);
+  const card = page.getByTestId('sku-card');
+  await expect(card.getByTestId('sku-cell')).toHaveText('B-02-1');
+  await expect(card.getByTestId('sku-other-cells')).toHaveText('Yana: B-02-3 · 28 dona');
+  await card.getByRole('button', { name: 'Yacheykani o‘zgartirish' }).click();
+  const dialog = page.getByTestId('move-dialog');
+  const from = dialog.getByTestId('move-from');
+  await expect(from.locator('option')).toHaveText(['B-02-1 · 100 dona', 'B-02-3 · 28 dona']);
+  await from.selectOption('B-02-3');
+  await expect(dialog).toContainText('28 dona · B-02-3 dagi hammasi');
+  // Tovar bor yacheykaga ham ko'chiriladi (BE-59: yacheykada bir nechta SKU) — eslatma bilan.
+  await dialog.getByPlaceholder(/skanerlang|Skanerlang/).fill('a-01-3');
+  await expect(dialog.getByTestId('move-shared')).toContainText('A-01-3 da boshqa tovar ham bor (49 dona)');
+  const request = page.waitForRequest((item) => item.method() === 'POST' && item.url().endsWith('/api/v1/warehouse/sku/50101/move'));
+  await dialog.getByRole('button', { name: 'A-01-3 ga ko‘chirish' }).click();
+  expect((await request).postDataJSON()).toEqual({ fromCell: 'B-02-3', toCell: 'A-01-3', quantity: 28 });
+  await expect(dialog).toBeHidden();
+  await expect(card.getByTestId('sku-other-cells')).toHaveText('Yana: A-01-3 · 28 dona');
+  const scale = db.inbound.cells.find((item) => item.code === 'A-01-3');
+  expect(db.inbound.placements).toEqual([{ variantId: '50101', cellId: scale?.id, quantity: 28 }]);
+  expect(db.inbound.movements.at(-1)).toMatchObject({ type: 'TRANSFER', quantity: 28, reason: 'Yacheyka B-02-3 → A-01-3', referenceId: scale?.id });
+
+  // Yacheyka skani — ikkala tovar (server `items`).
+  await scan(page, 'A-01-3');
+  const cellCard = page.getByTestId('cell-card');
+  await expect(cellCard).toContainText('Oshxona tarozisi');
+  await expect(cellCard).toContainText('Simsiz quloqchinlar');
+});
+
+test('TC3: server rad etsa — matni dialogda, hech narsa o‘zgarmaydi (409 yacheykada kam, nofaol yacheyka)', async ({ page }) => {
+  await openSku(page, `/warehouse/sku?code=${HEADPHONES}`);
+  const card = page.getByTestId('sku-card');
+  await card.getByRole('button', { name: 'Yacheykani o‘zgartirish' }).click();
+  const dialog = page.getByTestId('move-dialog');
+  await expect(dialog).toContainText('128 dona');
+  // Dialog ochiq turganda tovarning bir qismi boshqa joyga yozildi: serverda B-02-1 da endi 100 dona.
+  const other = db.inbound.cells.find((item) => item.code === 'C-03-3');
+  db.inbound.placements.push({ variantId: '50101', cellId: other?.id ?? '', quantity: 28 });
+  await dialog.getByLabel(/A-01-1/).check();
+  await dialog.getByRole('button', { name: 'A-01-1 ga ko‘chirish' }).click();
+  await expect(dialog.getByTestId('move-error')).toHaveText('B-02-1 da bu tovardan 100 dona bor — 128 ko‘chirib bo‘lmaydi');
+  expect(db.inbound.placements).toHaveLength(1);
+  expect(db.inbound.movements.some((item) => item.type === 'TRANSFER')).toBe(false);
+  await dialog.getByRole('button', { name: 'Bekor qilish' }).click();
+
+  // Nofaol yacheyka tanlovda yo'q; qo'lda yozilsa — sahifa yuborishdan oldin to'xtatadi.
+  const inactive = db.inbound.cells.find((item) => item.code === 'A-01-2');
+  if (inactive) inactive.isActive = false;
+  await page.getByRole('button', { name: 'Yangilash' }).first().click();
+  await card.getByRole('button', { name: 'Yacheykani o‘zgartirish' }).click();
+  await expect(dialog.getByLabel(/A-01-2/)).toHaveCount(0);
+  await dialog.getByPlaceholder(/skanerlang|Skanerlang/).fill('A-01-2');
+  await expect(dialog.getByRole('alert')).toHaveText('A-01-2 nofaol — unga joylab bo‘lmaydi');
+  await expect(dialog.getByRole('button', { name: 'Ko‘chirish', exact: true })).toBeDisabled();
 });
 
 test('TC4 360 px: SKU kartasi, harakatlar, noma’lum kod, yacheykalar va dialoglarda gorizontal aylantirish yo‘q', async ({ page }) => {
@@ -239,7 +310,7 @@ test('TC5 shtrix-kod skanerlandi → tovar, yacheyka va qoldiq (server sonlari)'
   await expect(card.getByTestId('sku-available')).toContainText(`Mavjud ${stock.available}`);
 });
 
-test('TC6 yangi yacheyka (yorlig‘i chop etilgan) qabulda tanlanadi va tovar shu yerga yoziladi', async ({ page }) => {
+test('TC6 yangi yacheyka qabulda (FE-16) tanlanadi va tovar shu yerga yoziladi', async ({ page }) => {
   test.setTimeout(120_000);
   await stubPrint(page);
   // Termos (P-0113) qoldiqda yacheykasiz — qabul yakunida yacheyka so'raladi.
@@ -254,14 +325,16 @@ test('TC6 yangi yacheyka (yorlig‘i chop etilgan) qabulda tanlanadi va tovar sh
   await add.getByLabel(/^Qavat/).fill('1');
   await expect(add.getByTestId('add-cell-preview')).toContainText('D-04-1');
   await expect(add.getByTestId('add-cell-preview')).toContainText('D zona · 4-javon · 1-qavat');
+  const created = page.waitForRequest((item) => item.method() === 'POST' && item.url().endsWith('/api/v1/warehouse/cells'));
   await add.getByRole('button', { name: 'Qo‘shish', exact: true }).click();
+  expect((await created).postDataJSON()).toEqual({ code: 'D-04-1', zone: 'D' });
   await expect(page.getByText('1 ta yacheyka qo‘shildi')).toBeVisible();
-  // «Yorlig'ini darhol chop etish» — yorliq oynasi, chop etilgach server belgisi.
+  expect(db.inbound.cells.find((cell) => cell.code === 'D-04-1')).toMatchObject({ zone: 'D', isActive: true });
+  // «Yorlig'ini darhol chop etish» — yorliq oynasi (chop etildi belgisi — taklif yo'li).
   const labels = page.getByTestId('cell-labels-dialog');
   await expect(labels).toContainText('D-04-1');
   await labels.getByRole('button', { name: 'Chop etish (1)' }).click();
   await expect.poll(() => printed(page)).toBe(1);
-  await expect.poll(() => db.inbound.cells.find((cell) => cell.code === 'D-04-1')?.labelPrintedAt ?? null).not.toBeNull();
   await expect(page.getByTestId('cells-table').locator('tr', { hasText: 'D-04-1' })).toContainText('Bo‘sh');
 
   // FE-16 qabul: P-0113 → 1 dona skan → yakunlash → yacheyka tanlovida D-04-1.
@@ -275,10 +348,8 @@ test('TC6 yangi yacheyka (yorlig‘i chop etilgan) qabulda tanlanadi va tovar sh
   const options = finish.getByTestId('finish-cell-options').locator('option');
   const optionValues = () => options.evaluateAll((nodes) => nodes.map((node) => (node as HTMLOptionElement).value));
   await expect.poll(optionValues).toContain('D-04-1');
-  const values = await optionValues();
-  // Yorlig'i yo'q (C-03-2, C-03-3) va tovar bor yacheykalar taklif qilinmaydi.
-  expect(values).not.toContain('C-03-2');
-  expect(values).not.toContain('B-02-1');
+  // Faol va bo'sh yacheykalar (BE-59 ma'lumotnomasi); tovar bor yacheyka taklif qilinmaydi.
+  expect(await optionValues()).toEqual(['A-01-1', 'A-01-2', 'B-02-3', 'C-03-1', 'C-03-2', 'C-03-3', 'D-04-1']);
   const cellInput = finish.getByLabel('Bolalar termos shishasi — yacheyka');
   await expect(cellInput).toHaveAttribute('list', /cells$/);
   await cellInput.fill('D-04-1');
@@ -287,9 +358,54 @@ test('TC6 yangi yacheyka (yorlig‘i chop etilgan) qabulda tanlanadi va tovar sh
   expect(db.inbound.shipments.find((item) => item.id === '113')?.items[0].cell).toBe('D-04-1');
   expect(db.inbound.skus.find((item) => item.productId === '504')?.cell).toBe('D-04-1');
 
-  // SKU va yacheykalar: D-04-1 endi band.
+  // SKU va yacheykalar: D-04-1 endi band (server yacheyka skani).
   await page.goto('/warehouse/sku?code=D-04-1');
   await expect(page.getByTestId('cell-card')).toContainText('Bolalar termos shishasi');
+});
+
+test('TC6: nofaol yacheyka qabulda taklif qilinmaydi, qo‘lda yozilsa server rad etadi; faollashtirilgach — yana bor', async ({ page }) => {
+  test.setTimeout(120_000);
+  // Termos yacheykasiz — qabul yakunida yacheyka so'raladi.
+  const thermos = db.inbound.skus.find((item) => item.productId === '504');
+  if (thermos) thermos.cell = null;
+  await openSku(page, '/warehouse/sku?tab=cells');
+  const table = page.getByTestId('cells-table');
+  const row = table.locator('tr', { hasText: 'C-03-3' });
+  await row.getByRole('button', { name: /amallar/ }).click();
+  await page.getByRole('menuitem', { name: 'Nofaol qilish' }).click();
+  const confirm = page.getByTestId('cell-active-dialog');
+  await expect(confirm).toContainText('C-03-3 yacheykasini nofaol qilasizmi?');
+  const patch = page.waitForRequest((item) => item.method() === 'PATCH');
+  await confirm.getByRole('button', { name: 'Nofaol qilish' }).click();
+  const sent = await patch;
+  const cell = db.inbound.cells.find((item) => item.code === 'C-03-3');
+  expect(sent.url()).toMatch(new RegExp(`/api/v1/warehouse/cells/${cell?.id ?? ''}$`));
+  expect(sent.postDataJSON()).toEqual({ isActive: false });
+  await expect(page.getByText('C-03-3 nofaol qilindi')).toBeVisible();
+  await expect(row).toContainText('Nofaol');
+  expect(cell?.isActive).toBe(false);
+
+  // Qabul: tanlovda yo'q; qo'lda yozilsa — server 400, qabul yozilmaydi.
+  await page.goto('/warehouse');
+  await page.getByTestId('awaiting-list').getByRole('button', { name: 'P-0113 qabulini boshlash' }).click();
+  await scan(page, THERMOS, 'scan-field');
+  await expect(page.locator('[data-count="accepted"] dd')).toHaveText('1');
+  await page.getByTestId('act-card').getByRole('button', { name: 'Qabulni yakunlash' }).click();
+  const finish = page.getByTestId('finish-dialog');
+  const options = finish.getByTestId('finish-cell-options').locator('option');
+  await expect.poll(() => options.evaluateAll((nodes) => nodes.map((node) => (node as HTMLOptionElement).value))).not.toContain('C-03-3');
+  await finish.getByLabel('Bolalar termos shishasi — yacheyka').fill('C-03-3');
+  await finish.getByRole('button', { name: 'Kam deb yakunlash' }).click();
+  await expect(page.getByText('Yacheyka C-03-3 faol emas — boshqa yacheyka tanlang')).toBeVisible();
+  expect(db.inbound.shipments.find((item) => item.id === '113')?.status).not.toBe('DISCREPANCY');
+
+  // Faollashtirish — yana tanlovda.
+  await page.goto('/warehouse/sku?tab=cells');
+  await page.getByTestId('cells-table').locator('tr', { hasText: 'C-03-3' }).getByRole('button', { name: /amallar/ }).click();
+  await page.getByRole('menuitem', { name: 'Faollashtirish' }).click();
+  await page.getByTestId('cell-active-dialog').getByRole('button', { name: 'Faollashtirish' }).click();
+  await expect(page.getByText('C-03-3 faollashtirildi')).toBeVisible();
+  expect(cell?.isActive).toBe(true);
 });
 
 test.describe('TC7 yorliq shtrix-kodi skanerda o‘qiladi', () => {
@@ -316,6 +432,23 @@ test.describe('TC7 yorliq shtrix-kodi skanerda o‘qiladi', () => {
     const markup = await svgs.first().evaluate((node) => node.outerHTML);
     const paper = await scanline(page, svgSource(markup), 0.3, 6);
     expect(decodeBarcode(widthsFromScanline(paper))).toBe(HEADPHONES);
+
+    // Termo yorliq — server PDF (BE-59, Code 128; o'lcham ombor sozlamasidan).
+    await page.getByTestId('sku-card').getByRole('button', { name: 'Yorliq chop etish' }).click();
+    await expect(dialog).toContainText('100 × 60 mm · Code 128 · har nusxa alohida yorliq');
+    await dialog.getByTestId('sku-label-thermal').check();
+    await dialog.getByLabel('Soni').fill('2');
+    const pdf = page.waitForResponse((response) => response.url().includes('/api/v1/warehouse/sku/50101/label'));
+    await dialog.getByRole('button', { name: 'Chop etish', exact: true }).click();
+    const response = await pdf;
+    expect(new URL(response.url()).searchParams.get('copies')).toBe('2');
+    expect(response.headers()['content-type']).toContain('application/pdf');
+    expect(response.headers()['content-disposition']).toContain('sku-SKU-501.pdf');
+    const thermal = page.getByTestId('sku-thermal-dialog');
+    await expect(thermal.getByTestId('print-preview')).toBeVisible();
+    await expect(thermal).toContainText('Yorliqda: nom, Code 128');
+    await page.keyboard.press('Escape');
+    await expect(thermal).toBeHidden();
 
     // Yacheyka yorlig'i — Code 128, ichida manzil.
     await page.goto('/warehouse/sku?code=B-02-3');
@@ -397,16 +530,65 @@ test('mezon 1: server xatosi — sahifa yiqilmaydi, skan bloki qoladi, qayta uri
   await expect(page.getByTestId('sku-table')).toBeVisible();
 });
 
-test('mezon 1: backend hali bermagan yo‘llar (404) — «server hali bermaydi», soxta qator yo‘q, bloklar joyida', async ({ page }) => {
+test('mezon 1: backendda hali yo‘q yo‘llar (404) — partiyalar SKU skanidan, yorliq belgisi va tuzatish so‘rovi rostini aytadi', async ({ page }) => {
   const missing = (method: string, path: string) => JSON.stringify({ statusCode: 404, message: `Cannot ${method} ${path}`, errorCode: 'NOT_FOUND', requestId: 'e2e' });
   await stubPrint(page);
-  await page.route((url) => ['/api/v1/warehouse/cells', '/api/v1/warehouse/cells/labels'].includes(url.pathname) || /^\/api\/v1\/warehouse\/skus\/[^/]+\/(batches|move)$/.test(url.pathname), (route) => {
+  // Real backend (BE-59) holati: shu uch yo'l yo'q, qolgani bor.
+  await page.route((url) => url.pathname === '/api/v1/warehouse/cells/labels' || url.pathname === '/api/v1/warehouse/stock-adjust-requests'
+    || /^\/api\/v1\/warehouse\/skus\/[^/]+\/batches$/.test(url.pathname), (route) => {
+    const url = new URL(route.request().url());
+    return route.fulfill({ status: 404, contentType: 'application/json', body: missing(route.request().method(), url.pathname) });
+  });
+  const today = tashkentDate();
+  seedLot('511', 140, addDays(today, 259), 'P-0120-1');
+  const vitamin = db.inbound.skus.find((item) => item.productId === '511');
+  if (vitamin) vitamin.cell = 'C-03-2';
+  await openSku(page, '/warehouse/sku?code=4780012345714');
+  const card = page.getByTestId('sku-card');
+  // Muddatli partiya — BE-59 SKU skanidan; muddatsizlari hali yo'q (izoh bilan).
+  await expect(page.getByTestId('sku-batches')).toContainText('P-0120-1');
+  await expect(card).toContainText('Muddatsiz partiyalarni server hali bermaydi — faqat muddatli partiyalar ko‘rsatildi.');
+
+  // Partiyasiz tovar: ro'yxat yo'qligi aytiladi, soxta qator yo'q.
+  await scan(page, HEADPHONES);
+  await expect(page.getByTestId('batches-unavailable')).toHaveText('Partiyalar ro‘yxatini server hali bermaydi.');
+
+  // Tuzatish so'rovi — server hali qabul qilmaydi: dialogda rostini aytadi, qoldiq o'zgarmaydi.
+  await page.getByTestId('sku-card').getByRole('button', { name: 'Tuzatish yoki hisobdan chiqarish' }).click();
+  const adjust = page.getByTestId('adjust-dialog');
+  await adjust.getByRole('textbox', { name: /^Haqiqiy son/ }).fill('127');
+  await adjust.getByLabel(/^Sabab/).fill('javonda 127 dona sanaldi');
+  await adjust.getByRole('button', { name: 'Adminga yuborish' }).click();
+  await expect(adjust.getByRole('alert')).toContainText('Server hali bermaydi');
+  expect(db.inbound.skus.find((item) => item.variantId === '50101')?.onHand).toBe(128);
+  await adjust.getByRole('button', { name: 'Bekor qilish' }).click();
+
+  // Yacheyka yorlig'i baribir chop etiladi; «chop etildi» belgisi saqlanmasa — rostini aytadi.
+  await scan(page, 'B-02-1');
+  await page.getByTestId('cell-card').getByRole('button', { name: /Yorliq/ }).first().click();
+  await page.getByTestId('cell-labels-dialog').getByRole('button', { name: 'Chop etish (1)' }).click();
+  await expect.poll(() => printed(page)).toBe(1);
+  await expect(page.getByText('Yorliq chop etildi; «chop etildi» belgisini server hali saqlamaydi.')).toBeVisible();
+
+  // Yacheykalar ro'yxatida yorliq holati «—», «Yorliqsiz» filtri yo'q (server belgini bermaydi).
+  await page.getByRole('tab', { name: /Yacheykalar/ }).click();
+  await expect(page.getByTestId('cells-table')).toBeVisible();
+  await expect(page.getByTestId('cells-server-missing')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Yorliqsiz/ })).toHaveCount(0);
+});
+
+test('mezon 1: eski backend (BE-59 yo‘q, 404) — sahifa qoldiqdan ishlaydi, «server hali bermaydi», soxta qator yo‘q', async ({ page }) => {
+  const missing = (method: string, path: string) => JSON.stringify({ statusCode: 404, message: `Cannot ${method} ${path}`, errorCode: 'NOT_FOUND', requestId: 'e2e' });
+  await stubPrint(page);
+  await page.route((url) => url.pathname.startsWith('/api/v1/warehouse/cells') || url.pathname.startsWith('/api/v1/warehouse/sku/')
+    || url.pathname.startsWith('/api/v1/warehouse/skus/') || url.pathname === '/api/v1/warehouse/settings/sku-label', (route) => {
     const url = new URL(route.request().url());
     return route.fulfill({ status: 404, contentType: 'application/json', body: missing(route.request().method(), url.pathname) });
   });
   await openSku(page, `/warehouse/sku?code=${HEADPHONES}`);
   const card = page.getByTestId('sku-card');
   await expect(card).toBeVisible();
+  await expect(card.getByTestId('sku-cell')).toHaveText('B-02-1');
   await expect(page.getByTestId('batches-unavailable')).toHaveText('Partiyalar ro‘yxatini server hali bermaydi.');
   await expect(page.getByTestId('sku-today-moves')).toBeVisible();
 
@@ -415,8 +597,12 @@ test('mezon 1: backend hali bermagan yo‘llar (404) — «server hali bermaydi�
   await dialog.getByPlaceholder(/skanerlang|Skanerlang/).fill('A-01-1');
   await dialog.getByRole('button', { name: 'A-01-1 ga ko‘chirish' }).click();
   await expect(dialog.getByTestId('move-error')).toContainText('Server hali bermaydi');
-  expect(db.inbound.skus.find((item) => item.variantId === '50101')?.cell).toBe('B-02-1');
+  expect(db.inbound.placements).toEqual([]);
   await dialog.getByRole('button', { name: 'Bekor qilish' }).click();
+
+  // Noma'lum kod — server tasdiqlamasa ham, qoldiq va yacheykalar bo'yicha ogohlantirish.
+  await scan(page, UNKNOWN);
+  await expect(page.getByTestId('sku-unknown')).toContainText(`${UNKNOWN} hech bir SKU yoki yacheykada yo‘q.`);
 
   await page.getByRole('tab', { name: /Yacheykalar/ }).click();
   await expect(page.getByTestId('cells-server-missing')).toContainText('Server hali bermaydi: yacheykalar ma’lumotnomasi');
@@ -425,13 +611,20 @@ test('mezon 1: backend hali bermagan yo‘llar (404) — «server hali bermaydi�
   await expect(table.locator('tbody tr')).toHaveCount(4);
   await expect(table).not.toContainText('A-01-1');
   await expect(page.getByTestId('cells-map')).toBeVisible();
+});
 
-  // Yacheyka yorlig'i baribir chop etiladi; «chop etildi» belgisi saqlanmasa — rostini aytadi.
-  await scan(page, 'B-02-1');
-  await page.getByTestId('cell-card').getByRole('button', { name: /Yorliq/ }).first().click();
-  await page.getByTestId('cell-labels-dialog').getByRole('button', { name: 'Chop etish (1)' }).click();
-  await expect.poll(() => printed(page)).toBe(1);
-  await expect(page.getByText('Yorliq chop etildi; «chop etildi» belgisini server hali saqlamaydi.')).toBeVisible();
+test('TC2: shtrix-kod bir nechta tovarda (409) — server matni bilan ogohlantirish, karta ochilmaydi', async ({ page }) => {
+  const scale = db.inbound.skus.find((item) => item.productId === '502');
+  if (scale) scale.barcode = HEADPHONES;
+  await openSku(page);
+  await expect(page.getByTestId('sku-table')).toBeVisible();
+  const lookup = page.waitForResponse((response) => response.url().includes(`/api/v1/warehouse/sku/${HEADPHONES}`));
+  await scan(page, HEADPHONES);
+  expect((await lookup).status()).toBe(409);
+  const warning = page.getByTestId('sku-unknown');
+  await expect(warning).toContainText('Kod bir nechta tovarda');
+  await expect(warning).toContainText(`«${HEADPHONES}» bir nechta tovarda bor (SKU-501, SKU-502) — SKU ni skanerlang`);
+  await expect(page.getByTestId('sku-card')).toHaveCount(0);
 });
 
 test('mezon 2: sonlar serverdan — qoldiq o‘zgarsa «Yangilash» dan keyin karta va ro‘yxat yangi son ko‘rsatadi', async ({ page }) => {

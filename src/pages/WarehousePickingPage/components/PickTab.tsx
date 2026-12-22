@@ -5,9 +5,9 @@ import { createPortal } from 'react-dom';
 import { useScanTaskMutation } from '../../../features/fulfillment/api/fulfillmentQueries';
 import { byPackedDesc, currentPickTask, goodsOf, lineByCode, neededLine, productsOf, taskBadge } from '../../../features/fulfillment/lib/pickRules';
 import type { PickLine, PickTask } from '../../../features/fulfillment/model/fulfillmentTypes';
-import { useSkuLookup } from '../../../features/skuCells/api/skuCellsQueries';
+import { useCodeLookup, useSkuLookup } from '../../../features/skuCells/api/skuCellsQueries';
 import { findSkuByCode } from '../../../features/skuCells/lib/skuView';
-import type { SkuRow } from '../../../features/skuCells/model/skuCellsTypes';
+import type { CodeLookup, SkuRow } from '../../../features/skuCells/model/skuCellsTypes';
 import { ScanField } from '../../../features/warehouse/ui/ScanField';
 import { getApiErrorCode, getApiErrorMessage } from '../../../shared/api/apiError';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
@@ -25,9 +25,16 @@ type ScanOutcome =
 
 const kg = (value: number | null) => (value === null ? '—' : `${value} kg`);
 
-/** Bugungi posilkalarda yo'q tovar — qoldiqdan (SKU va yacheykalar): nomi, yacheykasi, kodi. */
-function stockLine(rows: readonly SkuRow[] | undefined, code: string): PickLine | null {
+/**
+ * Bugungi posilkalarda yo'q tovar — «SKU va yacheykalar» ma'lumotidan: BE-59 kod skani (nomi va yig'ish ro'yxatidagi
+ * yacheyka — ko'chirilgan bo'lsa yangisi), u kelguncha yoki bermasa — qoldiq ro'yxatidan.
+ */
+function stockLine(rows: readonly SkuRow[] | undefined, code: string, server: CodeLookup | null | undefined): PickLine | null {
   const row = rows ? findSkuByCode(rows, code) : null;
+  if (server?.kind === 'sku') {
+    const { sku } = server;
+    return { productName: sku.name, sku: sku.sku, barcode: sku.barcode, quantity: 0, pickedQty: 0, cell: sku.cell ?? row?.cell ?? null, weightKg: row?.weightKg ?? null };
+  }
   return row ? { productName: row.name, sku: row.sku, barcode: row.barcode, quantity: 0, pickedQty: 0, cell: row.cell, weightKg: row.weightKg } : null;
 }
 const Cell = ({ value }: { value: string | null }) => (value ? <span className={styles.cell}>{value}</span> : <>—</>);
@@ -117,8 +124,10 @@ function CurrentParcel({ task, catalog, phone, scanSlot, onFocus, onPack }: Curr
 
   const wrongOutcome = outcome?.kind === 'wrong' ? outcome : null;
   // Noto'g'ri kod boshqa posilkalarda ham yo'q — tovar va yacheykasi qoldiqdan topiladi (FE-39 mezon 3).
-  const lookup = useSkuLookup(Boolean(wrongOutcome && !wrongOutcome.scanned));
-  const wrong = wrongOutcome && !wrongOutcome.scanned ? { ...wrongOutcome, scanned: stockLine(lookup.data, wrongOutcome.code) } : wrongOutcome;
+  const foreignCode = wrongOutcome && !wrongOutcome.scanned ? wrongOutcome.code : null;
+  const lookup = useSkuLookup(Boolean(foreignCode));
+  const server = useCodeLookup(foreignCode, 'sku');
+  const wrong = wrongOutcome && foreignCode ? { ...wrongOutcome, scanned: stockLine(lookup.data, foreignCode, server.isError ? null : server.data) } : wrongOutcome;
   const ok = outcome?.kind === 'ok' ? outcome : null;
   const packButton = (
     <button type="button" className={`${styles.primary} ${phone ? styles.barPrimary : ''}`} data-size="large" disabled={!picked} aria-describedby={picked ? undefined : lockId} onClick={onPack}>

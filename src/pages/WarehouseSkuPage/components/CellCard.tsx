@@ -1,6 +1,6 @@
-import { CircleMinus, Ellipsis, Package, Printer, ScanBarcode } from 'lucide-react';
-import { useSkuBatches } from '../../../features/skuCells/api/skuCellsQueries';
-import type { WarehouseCell } from '../../../features/skuCells/model/skuCellsTypes';
+import { Ban, CircleMinus, Ellipsis, Package, Printer, ScanBarcode } from 'lucide-react';
+import { useCodeLookup } from '../../../features/skuCells/api/skuCellsQueries';
+import type { CellSku, WarehouseCell } from '../../../features/skuCells/model/skuCellsTypes';
 import { isCellOccupied } from '../../../features/skuCells/lib/skuView';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import styles from '../WarehouseSkuPage.module.css';
@@ -10,27 +10,35 @@ interface CellCardProps {
   cell: WarehouseCell;
   /** `stock` — ma'lumotnoma yo'q (404): yacheyka qoldiqdan topildi. */
   fromStock: boolean;
+  /** Server yorliq belgisini beradimi (taklif §5); bermasa yorliq holati «—». */
+  labels: boolean;
   phone: boolean;
   onOpenSku: (variantId: string) => void;
   onPrint: (code: string) => void;
   onActions: (cell: WarehouseCell) => void;
 }
 
-/** «partiya P-0097» — yacheykadagi tovarning qoldiqdagi partiyasi (bir nechta bo'lsa soni); bilinmasa hech narsa. */
-function BatchNote({ variantId }: { variantId: string }) {
+/** «partiya P-0097» — shu yacheykadagi partiya (BE-59 yacheyka skani; bir nechta bo'lsa soni); bilinmasa hech narsa. */
+function BatchNote({ sku }: { sku: CellSku }) {
   const { t } = useTranslation();
-  const batches = useSkuBatches(variantId);
-  const inStock = (batches.data?.items ?? []).filter((batch) => batch.state === 'IN_STOCK' && batch.quantity > 0 && batch.batch);
-  if (!inStock.length) return null;
-  return <span className={styles.small}>{inStock.length === 1 ? t('skc.cell.batchOne', { batch: inStock[0].batch }) : t('skc.cell.batchMany', { count: inStock.length })}</span>;
+  if (!sku.batches.length) return null;
+  return <span className={styles.small}>{sku.batches.length === 1 ? t('skc.cell.batchOne', { batch: sku.batches[0] }) : t('skc.cell.batchMany', { count: sku.batches.length })}</span>;
 }
 
-/** Yacheyka skani (ombor-sku 1-bo'lim): undagi tovar (yoki bo'sh), yorliq, joylashgan SKU; SKU ni ochish va yorliq. */
-export function CellCard({ cell, fromStock, phone, onOpenSku, onPrint, onActions }: CellCardProps) {
+/**
+ * Yacheyka skani (ombor-sku 1-bo'lim): undagi tovar (yoki bo'sh), yorliq, joylashgan SKU; SKU ni ochish va yorliq.
+ * Ma'lumotnomadan tanlanganda — BE-59 yacheyka skani (`?type=cell`): har tovarning shu yacheykadagi donasi va partiyasi.
+ */
+export function CellCard({ cell: base, fromStock, labels, phone, onOpenSku, onPrint, onActions }: CellCardProps) {
   const { t } = useTranslation();
   const describe = useCellDescription();
+  const lookup = useCodeLookup(base.code, 'cell', base.id !== null);
+  const server = lookup.data?.kind === 'cell' ? lookup.data.cell : null;
+  const cell: WarehouseCell = server
+    ? { ...server, labelPrintedAt: server.labelPrintedAt ?? base.labelPrintedAt, skus: server.skus.map((sku) => ({ ...sku, barcode: sku.barcode ?? base.skus.find((item) => item.variantId === sku.variantId)?.barcode ?? null })) }
+    : base;
   const occupied = isCellOccupied(cell);
-  const label = fromStock ? t('skc.cell.labelUnknown') : cell.labelPrintedAt ? t('skc.cell.labelPrinted', { date: dayOf(cell.labelPrintedAt) }) : t('skc.cell.labelMissing');
+  const label = fromStock || !labels ? t('skc.cell.labelUnknown') : cell.labelPrintedAt ? t('skc.cell.labelPrinted', { date: dayOf(cell.labelPrintedAt) }) : t('skc.cell.labelMissing');
   const first = cell.skus[0];
   return (
     <section className={styles.card} aria-labelledby="skc-cell-title" data-testid="cell-card" data-cell={cell.code}>
@@ -40,6 +48,7 @@ export function CellCard({ cell, fromStock, phone, onOpenSku, onPrint, onActions
           {describe(cell.code) ? <span className={styles.sub}>{describe(cell.code)}</span> : null}
         </div>
         <div className={styles.headActions}>
+          {cell.isActive ? null : <span className={styles.badge} data-tone="warning" data-testid="cell-inactive"><Ban aria-hidden />{t('skc.cell.inactive')}</span>}
           <span className={styles.badge} data-tone={occupied ? 'info' : undefined}>
             {occupied ? <Package aria-hidden /> : <CircleMinus aria-hidden />}{t(occupied ? 'skc.cell.occupied' : 'skc.cell.free')}
           </span>
@@ -60,7 +69,7 @@ export function CellCard({ cell, fromStock, phone, onOpenSku, onPrint, onActions
               </button>
               <span className={styles.qty}>
                 <strong>{sku.onHand}<span>{'\u00a0'}{t('skc.unit')}</span></strong>
-                <BatchNote variantId={sku.variantId} />
+                <BatchNote sku={sku} />
               </span>
             </div>
           ))}
@@ -75,9 +84,9 @@ export function CellCard({ cell, fromStock, phone, onOpenSku, onPrint, onActions
         </div>
       )}
       <div className={styles.factRows}>
-        <div><span>{t('skc.cell.label')}</span><strong className={!fromStock && !cell.labelPrintedAt ? styles.warn : undefined}>{label}</strong></div>
+        <div><span>{t('skc.cell.label')}</span><strong className={!fromStock && labels && !cell.labelPrintedAt ? styles.warn : undefined}>{label}</strong></div>
         {occupied
-          ? <div><span>{t('skc.cell.skus')}</span><strong>{t('skc.cell.skusCount', { count: cell.skus.length })}</strong></div>
+          ? <div><span>{t('skc.cell.skus')}</span><strong>{t('skc.cell.skusCount', { count: Math.max(cell.skuCount, cell.skus.length) })}</strong></div>
           : <div><span>{t('skc.cell.created')}</span><strong>{dayOf(cell.createdAt)}</strong></div>}
       </div>
       {fromStock ? <p className={styles.footnote}>{t('skc.cell.fromStock')}</p> : null}
