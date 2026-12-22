@@ -1,42 +1,41 @@
 import { App } from 'antd';
-import { isAxiosError } from 'axios';
 import { ChevronDown, CircleX, Flag } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { AdminLeadCard } from '../../../features/adminLeads/model/adminLeadTypes';
-import { useDisputeCallMutation } from '../../../features/supervisor/api/supervisorQueries';
+import { useSetDisputeMutation } from '../../../features/adminRecordings/api/adminRecordingsQueries';
+import { disputeNoteOf, disputeTextMax } from '../../../features/adminRecordings/lib/disputeNote';
 import { DISPUTE_KINDS, type CallRecord, type DisputeKind } from '../../../features/supervisor/model/supervisorTypes';
 import { getApiErrorMessage } from '../../../shared/api/apiError';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { tashkentDateTime, tashkentDay } from '../../../shared/lib/tashkentTime';
 import { useMediaQuery } from '../../../shared/lib/useMediaQuery';
+import { useNow } from '../../../shared/lib/useNow';
 import { formatAudioTime } from '../../../shared/ui/AudioPlayer/audioTime';
 import { Dialog, DialogCancel, DialogPrimary } from '../../../shared/ui/Dialog/Dialog';
 import { statusKey } from '../../../shared/ui/StatusBadge/statusConfig';
 import { disputedKeptUntil, type CallView } from '../model/callView';
 import styles from './DisputeDialog.module.css';
 
-const REASON_MAX = 500;
-
 interface DisputeDialogProps {
   view: CallView;
   card: AdminLeadCard | null;
   onClose: () => void;
-  /** Admin (admin-yozuvlar.holatlar): «Yopadi» qatori yo'q — nizoni admin o'zi yopadi. */
-  admin?: boolean;
-  /** Belgilangan yozuv (server javobi) — ro'yxat yangilanguncha pleyerda shu ko'rsatiladi. */
+  /** Belgilangan yozuv (server javobidagi `retention` bilan) — ro'yxat yangilanguncha pleyerda shu ko'rsatiladi. */
   onSaved?: (call: CallRecord) => void;
 }
 
 /**
- * «Nizoli deb belgilash» [taklif] (nazoratchi-yozuvlar.holatlar 14–16, 33–35): yozuv, qo'ng'iroq va buyurtma;
- * nizo turi va izoh majburiy; belgilangandan keyin — 90 kun o'rniga 1 yil saqlanadi, nizoni faqat admin yopadi.
- * Taklif `POST /supervisor/calls/{id}/dispute` (audit `call.recording.dispute`); 404/405 — serverda hali yo'q.
+ * «Nizoli deb belgilash» (admin-yozuvlar.holatlar «Oynalar»; faqat ADMIN, SUPERADMIN — nazoratchiga backend 403):
+ * yozuv, qo'ng'iroq va buyurtma; nizo turi va izoh majburiy — backendga bitta izoh bo'lib boradi
+ * (BE-52 `PUT /calls/{id}/dispute {note}`, audit `call.recording.dispute.set`). Belgilangandan keyin yozuv shu paytdan
+ * 1 yil saqlanadi (oddiy muddat kechroq bo'lsa — u); aniq sana server javobidan.
  */
-export function DisputeDialog({ view, card, onClose, admin = false, onSaved }: DisputeDialogProps) {
+export function DisputeDialog({ view, card, onClose, onSaved }: DisputeDialogProps) {
   const { t } = useTranslation();
   const { notification } = App.useApp();
   const phone = useMediaQuery('(max-width: 767.98px)');
-  const mutation = useDisputeCallMutation();
+  const now = useNow();
+  const mutation = useSetDisputeMutation();
   const [kind, setKind] = useState<DisputeKind | ''>('');
   const [reason, setReason] = useState('');
   const [touched, setTouched] = useState(false);
@@ -47,7 +46,9 @@ export function DisputeDialog({ view, card, onClose, admin = false, onSaved }: D
   const invalidKind = touched && !kind;
   const invalidReason = touched && !reason.trim();
   const oldKept = view.keptUntil === null ? null : tashkentDay(view.keptUntil);
-  const newKept = tashkentDay(disputedKeptUntil(view));
+  const newKept = tashkentDay(disputedKeptUntil(view, now));
+  const kindLabel = (value: DisputeKind) => t(`nrec.d.kind.${value}`);
+  const textMax = disputeTextMax(DISPUTE_KINDS.map(kindLabel));
   const order = card?.order ?? null;
   const leadStatus = view.result ? t(statusKey('lead', view.result)) : null;
   let orderText: string | null = null;
@@ -60,17 +61,15 @@ export function DisputeDialog({ view, card, onClose, admin = false, onSaved }: D
   const submit = () => {
     setTouched(true);
     if (!kind || !reason.trim() || mutation.isPending) return;
-    mutation.mutate({ callId: call.id, kind, reason: reason.trim() }, {
-      onSuccess: (saved) => {
-        onSaved?.(saved);
-        const kept = saved.keptUntil ? tashkentDay(saved.keptUntil) : newKept;
-        notification.success({ title: t('nrec.d.toast'), description: t(admin ? 'arec.d.toastText' : 'nrec.d.toastText', { lead: view.lead, date: kept }), placement: phone ? 'top' : 'bottomRight', duration: 5 });
+    mutation.mutate({ callId: call.id, note: disputeNoteOf(kindLabel(kind), reason) }, {
+      onSuccess: (retention) => {
+        onSaved?.({ ...call, retention });
+        const kept = retention.keepUntil ? tashkentDay(retention.keepUntil) : newKept;
+        notification.success({ title: t('nrec.d.toast'), description: t('arec.d.toastText', { lead: view.lead, date: kept }), placement: phone ? 'top' : 'bottomRight', duration: 5 });
         onClose();
       },
       onError: (error) => {
-        const status = isAxiosError(error) ? error.response?.status : undefined;
-        const description = status === 404 || status === 405 ? t('nrec.d.notReady') : status === 409 ? t('nrec.d.noRecording') : getApiErrorMessage(error);
-        notification.error({ title: t('nrec.d.failed'), description, placement: phone ? 'top' : 'bottomRight' });
+        notification.error({ title: t('nrec.d.failed'), description: getApiErrorMessage(error), placement: phone ? 'top' : 'bottomRight' });
       },
     });
   };
@@ -116,7 +115,7 @@ export function DisputeDialog({ view, card, onClose, admin = false, onSaved }: D
             data-testid="dispute-kind"
           >
             <option value="" disabled>{t('nrec.d.kindPlaceholder')}</option>
-            {DISPUTE_KINDS.map((value) => <option key={value} value={value}>{t(`nrec.d.kind.${value}`)}</option>)}
+            {DISPUTE_KINDS.map((value) => <option key={value} value={value}>{kindLabel(value)}</option>)}
           </select>
           <ChevronDown aria-hidden />
         </div>
@@ -129,7 +128,7 @@ export function DisputeDialog({ view, card, onClose, admin = false, onSaved }: D
           id={reasonId}
           className={styles.textarea}
           value={reason}
-          maxLength={REASON_MAX}
+          maxLength={textMax}
           required
           placeholder={t('nrec.d.reasonPlaceholder')}
           aria-invalid={invalidReason || undefined}
@@ -151,7 +150,6 @@ export function DisputeDialog({ view, card, onClose, admin = false, onSaved }: D
             </dd>
           </div>
           <div><dt>{t('nrec.d.sees')}</dt><dd>{t('nrec.d.seesValue')}</dd></div>
-          {admin ? null : <div><dt>{t('nrec.d.closes')}</dt><dd>{t('nrec.d.closesValue')}</dd></div>}
         </dl>
       </div>
     </Dialog>

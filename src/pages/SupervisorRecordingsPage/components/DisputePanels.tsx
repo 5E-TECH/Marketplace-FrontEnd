@@ -20,21 +20,31 @@ function shortDateTime(value: string): string {
 }
 
 /**
- * Nizoli yozuv (nazoratchi-yozuvlar.holatlar 12, 31): kim va qachon belgilagan, sabab (nizo turi — izoh), buyurtma
- * va saqlash muddati. Nazoratchi nizoni yopmaydi — faqat admin.
+ * Nizoli yozuv (nazoratchi-yozuvlar.holatlar 12, 31; admin-yozuvlar): kim yoki nima belgilagan va qachon (BE-52
+ * `retention.dispute`: admin — qo'lda, aks holda tizim: qaytarish so'rovi, buyurtma nizosi, Elchi ziddiyati,
+ * firibgarlik), sabab (izoh), buyurtma va saqlash muddati. Backend kim belgilaganini bermaydi — admin sahifasi ismni
+ * audit jurnalidan oladi (`by`), nazoratchida «Admin». Nizo belgisini faqat admin oladi.
  */
-export function DisputeFacts({ view, dispute, card, leadHref }: { view: CallView; dispute: CallDispute; card: AdminLeadCard | null; leadHref: string }) {
+export function DisputeFacts({ view, dispute, card, leadHref, by = null }: { view: CallView; dispute: CallDispute; card: AdminLeadCard | null; leadHref: string; by?: string | null }) {
   const { t } = useTranslation();
-  const kept = view.keptUntil === null ? '—' : tashkentDay(view.keptUntil);
-  const reason = dispute.kind ? `${t(`nrec.d.kind.${dispute.kind}`)} — ${dispute.reason}` : dispute.reason;
+  const kept = view.keptUntil === null ? null : tashkentDay(view.keptUntil);
+  const admin = dispute.reason === 'ADMIN';
+  const who = admin ? by ?? t('nrec.p.d.admin') : t('nrec.p.d.system');
+  const reason = admin
+    ? dispute.note ?? '—'
+    : [t(`nrec.p.d.source.${dispute.reason}`), dispute.note].filter(Boolean).join(' — ');
   const order = card?.order ?? null;
   const orderText = order
     ? [t(statusKey('order', order.status)), order.status === 'CONFIRMED' ? tashkentDay(order.createdAt) : null].filter(Boolean).join(' · ')
     : view.result ? t(statusKey('lead', view.result)) : null;
+  let keptValue: string;
+  if (kept === null) keptValue = t('nrec.p.d.keptNone');
+  else if (view.keptByDispute) keptValue = t('nrec.p.d.keptValue', { date: kept });
+  else keptValue = t('nrec.p.d.keptPlain', { date: kept });
   return (
-    <div className={styles.disputeBox} data-testid="call-dispute-facts">
+    <div className={styles.disputeBox} data-testid="call-dispute-facts" data-reason={dispute.reason}>
       <dl className={styles.facts} data-narrow>
-        <div><dt>{t('nrec.p.d.by')}</dt><dd>{`${shortPersonName(dispute.by)} · ${shortDateTime(dispute.at)}`}</dd></div>
+        <div><dt>{t('nrec.p.d.by')}</dt><dd>{`${who} · ${shortDateTime(dispute.at)}`}</dd></div>
         <div><dt>{t('nrec.p.d.reason')}</dt><dd>{reason}</dd></div>
         <div>
           <dt>{t('nrec.p.d.order')}</dt>
@@ -42,7 +52,7 @@ export function DisputeFacts({ view, dispute, card, leadHref }: { view: CallView
         </div>
         <div>
           <dt>{t('nrec.p.d.kept')}</dt>
-          <dd>{t('nrec.p.d.keptValue', { date: kept })}<small>{t('nrec.p.d.keptSub')}</small></dd>
+          <dd>{keptValue}{view.keptByDispute ? <small>{t('nrec.p.d.keptSub')}</small> : null}</dd>
         </div>
       </dl>
     </div>

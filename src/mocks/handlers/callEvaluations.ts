@@ -176,7 +176,7 @@ function seed(now: number): Store {
   const weekStartMs = Date.parse(`${currentWeek(now)}T00:00:00+05:00`);
   const listed = mockSupervisorCalls();
   // Ro'yxatdagi tayyor yozuvlardan eskisini baholaymiz: dizayndagi (yangi) qo'ng'iroqlar baholanmagan qoladi (TC1, TC3).
-  const readyOf = (operatorId: string) => listed.filter((call) => call.operatorId === operatorId && call.recording === 'READY' && call.endReason === 'ANSWERED' && !call.dispute)
+  const readyOf = (operatorId: string) => listed.filter((call) => call.operatorId === operatorId && call.recording === 'READY' && call.endReason === 'ANSWERED' && !call.retention.dispute)
     .sort((a, b) => Date.parse(a.requestedAt) - Date.parse(b.requestedAt));
   // Ro'yxatda yo'q qo'ng'iroq: id 8001+, lid raqamlari 9xxx — ro'yxatdagi 1xxx lar bilan to'qnashmaydi.
   const synthetic = (operatorId: string, at: number): PastCall => {
