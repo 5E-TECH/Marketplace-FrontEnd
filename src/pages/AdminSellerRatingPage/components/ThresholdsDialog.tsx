@@ -7,7 +7,6 @@ import { useFraudSettingsQuery, useSaveFraudSettingsMutation } from '../../../fe
 import { commentReady, currentValues, fraudRuleOf, parseRuleInput, UNIT_SHORT } from '../../../features/fraudSettings/lib/fraudRules';
 import type { FraudSettingKey } from '../../../features/fraudSettings/model/fraudSettingsTypes';
 import { ratingKeys } from '../../../features/sellerRating/api/ratingApi';
-import type { RatingRules } from '../../../features/sellerRating/model/ratingTypes';
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { Dialog, DialogCancel, DialogPrimary } from '../../../shared/ui/Dialog/Dialog';
@@ -15,32 +14,34 @@ import { CommentField, SaveError } from '../../AdminSettingsPage/components/Frau
 import fraud from '../../AdminSettingsPage/components/FraudSection.module.css';
 import styles from '../AdminSellerRatingPage.module.css';
 
-/** Reyting chegaralari — firibgarlik sozlamasining «Sifat» kalitlari (BE-65; sifat tekshiruvi bilan umumiy). */
+/**
+ * Reyting chegaralari — firibgarlik sozlamasining «Sifat» kalitlari (BE-65; sifat tekshiruvi bilan umumiy) va BE-83
+ * sotilish % chegarasi (`quality_min_sale_percent`, 0 — chegara yo'q, faqat reytingda).
+ */
 const KEYS: readonly { key: FraudSettingKey; label: TranslationKey; hint: TranslationKey }[] = [
   { key: 'quality_min_valid_percent', label: 'fs.rule.validPercent', hint: 'srt.limits.validHint' },
   { key: 'quality_min_confirm_percent', label: 'fs.rule.confirmPercent', hint: 'srt.limits.confirmHint' },
+  { key: 'quality_min_sale_percent', label: 'srt.limits.sale', hint: 'srt.limits.saleHint' },
   { key: 'quality_min_leads', label: 'fs.rule.minLeads', hint: 'srt.limits.leadsHint' },
   { key: 'quality_window_days', label: 'fs.rule.windowDays', hint: 'srt.limits.windowHint' },
 ];
 
-/** Sotilish chegarasi — yangi kalit (taklif `quality_min_sale_percent`): server bersa — qiymati, aks holda — reyting javobidagisi. */
-const SALE_KEY = 'quality_min_sale_percent';
+/** Sotilish chegarasi 0 — «Chegara yo‘q». */
+const SALE_KEY: FraudSettingKey = 'quality_min_sale_percent';
 
 interface ThresholdsDialogProps {
   open: boolean;
   /** Faqat SUPERADMIN o'zgartiradi (backend `PUT /admin/settings/fraud/{key}`). */
   editable: boolean;
-  /** Reyting javobidagi chegaralar (server reyting bersa). */
-  rules: RatingRules | null;
   onClose: () => void;
 }
 
 /**
  * «Reyting chegaralari» oynasi (admin-sifat-reytingi «sozlash · oyna: chegaralar»; firibgarlik sozlamalari oynasi
- * naqshida). Qiymatlar — `GET /admin/settings/fraud`; superadmin to'rt sifat chegarasini izoh bilan saqlaydi (har kalitga
- * `PUT`, darhol kuchga kiradi — hisoblangan kunlar o'zgarmaydi). Admin — faqat ko'radi.
+ * naqshida). Qiymatlar — `GET /admin/settings/fraud`; superadmin besh chegarani izoh bilan saqlaydi (har kalitga `PUT`,
+ * darhol kuchga kiradi — hisoblangan kunlar o'zgarmaydi). Admin — faqat ko'radi.
  */
-export function ThresholdsDialog({ open, editable, rules, onClose }: ThresholdsDialogProps) {
+export function ThresholdsDialog({ open, editable, onClose }: ThresholdsDialogProps) {
   const { t } = useTranslation();
   const { message } = App.useApp();
   const queryClient = useQueryClient();
@@ -51,8 +52,6 @@ export function ThresholdsDialog({ open, editable, rules, onClose }: ThresholdsD
   const values = currentValues(query.data);
   const fromServer = query.data?.source === 'api';
   const canEdit = editable && fromServer;
-  const saleState = query.data?.states.find((state) => state.key === SALE_KEY);
-  const sale = saleState?.value ?? rules?.salePercent ?? null;
 
   const close = () => {
     if (save.isPending) return;
@@ -87,6 +86,14 @@ export function ThresholdsDialog({ open, editable, rules, onClose }: ThresholdsD
         },
       },
     );
+  };
+
+  /** Faqat ko'rish: «60%», «50 lid»; sotilish chegarasi 0 — «Chegara yo‘q». */
+  const valueText = (key: FraudSettingKey, unit: string) => {
+    const value = values[key];
+    if (value === null) return '—';
+    if (key === SALE_KEY && value === 0) return t('srt.limits.saleNone');
+    return fraudRuleOf(key)?.unit === 'percent' ? `${String(value)}%` : `${String(value)} ${unit}`;
   };
 
   const errorText = (field: (typeof fields)[number]) => {
@@ -148,19 +155,12 @@ export function ThresholdsDialog({ open, editable, rules, onClose }: ThresholdsD
                     </span>
                   ) : (
                     <output id={`rating-limit-${field.key}`} className={styles.limitValue} data-testid="rating-limit-value">
-                      {values[field.key] === null ? '—' : field.spec?.unit === 'percent' ? `${String(values[field.key])}%` : `${String(values[field.key])} ${unit}`}
+                      {valueText(field.key, unit)}
                     </output>
                   )}
                 </li>
               );
             })}
-            <li data-testid={`rating-limit-${SALE_KEY}`}>
-              <span className={styles.limitText}>
-                <span className={styles.limitLabel}>{t('srt.limits.sale')}</span>
-                <span className={styles.limitHint}>{t(saleState ? 'srt.limits.saleHint' : 'srt.limits.saleMissing')}</span>
-              </span>
-              <output className={styles.limitValue} data-testid="rating-limit-value">{sale === null ? '—' : `${String(sale)}%`}</output>
-            </li>
           </ul>
         ) : null}
         {query.data && !fromServer ? <p className={styles.limitNote}><Info aria-hidden />{t('srt.limits.codeValues')}</p> : null}

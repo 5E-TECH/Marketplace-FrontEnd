@@ -4,8 +4,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCurrentUserQuery } from '../../features/auth/api/useCurrentUserQuery';
 import { FraudErrorBlock } from '../../features/adminFraud/ui/FraudStates';
 import { SellersSectionTabs } from '../../features/adminSellers/ui/SellersSectionTabs';
+import { useFraudSettingsQuery } from '../../features/fraudSettings/api/fraudSettingsQueries';
+import { currentValues } from '../../features/fraudSettings/lib/fraudRules';
 import { useAdminRatingsQuery } from '../../features/sellerRating/api/ratingApi';
-import { dayOptions, ratingParams } from '../../features/sellerRating/lib/ratingRules';
+import { RATING_CALC_TIME, dayOptions, nextCalcAt, ratingParams } from '../../features/sellerRating/lib/ratingRules';
 import { RATING_LEVELS, RATING_SANCTION_FILTERS, RATING_SORTS, type RatingLevel, type RatingSort } from '../../features/sellerRating/model/ratingTypes';
 import { LEVEL_VIEW } from '../../features/sellerRating/ui/ratingView';
 import { rich } from '../../shared/i18n/richText';
@@ -13,6 +15,7 @@ import { useTranslation } from '../../shared/i18n/useTranslation';
 import { formatCsvDate } from '../../shared/lib/csv';
 import { useDebouncedValue } from '../../shared/lib/useDebouncedValue';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
+import { useNow } from '../../shared/lib/useNow';
 import { tashkentClock, tashkentDateTime } from '../../shared/lib/tashkentTime';
 import { Dialog, DialogCancel } from '../../shared/ui/Dialog/Dialog';
 import { Pager } from '../../shared/ui/Pager/Pager';
@@ -20,6 +23,7 @@ import { PillSelect, type PillOption } from '../../shared/ui/PillSelect/PillSele
 import { FilterEmpty, sellerPath } from '../AdminSellersPage/components/SellersList';
 import list from '../AdminSellersPage/AdminSellersPage.module.css';
 import { RatingCards, RatingTable } from './components/RatingList';
+import { RatingIncidents } from './components/RatingIncidents';
 import { ThresholdsDialog } from './components/ThresholdsDialog';
 import styles from './AdminSellerRatingPage.module.css';
 
@@ -29,13 +33,16 @@ const DOT: Record<RatingLevel, string | undefined> = { OK: undefined, LOW: 'dang
 
 /**
  * Admin «Sotuvchi sifat reytingi» (FE-58, SOT-8; admin-sifat-reytingi №188 — taxta chizilmagan, karkas-E: «Sotuvchilar»
- * bo'limidagi tab; «Sotuvchilar» №150 sahifasi naqshida). Tanlangan kun (sukut — oxirgi hisoblangani) reytinglari:
- * holat kartalari, qidiruv, kun, ta'sir va saralash, jadval yoki telefon kartalari. «Chegaralar» — firibgarlik
- * sozlamasining sifat kalitlari: admin ko'radi, superadmin o'zgartiradi. Server reyting bermasa (404) — ochiq matn.
+ * bo'limidagi tab; «Sotuvchilar» №150 sahifasi naqshida). Uch qism:
+ * - barcha sotuvchilarning kunlik reytingi (holat kartalari, qidiruv, kun, ta'sir, saralash, jadval / telefon kartalari) —
+ *   taklif `GET /admin/seller-ratings`; backend bermasa (404) — ochiq matn;
+ * - past reyting hodisalari — real `GET /admin/fraud/incidents?rule=QUALITY` (kunlik hisob past reytingda ochadi);
+ * - «Chegaralar» — firibgarlik sozlamasining sifat kalitlari (sotilish % bilan): admin ko'radi, superadmin o'zgartiradi.
  */
 export default function AdminSellerRatingPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const now = useNow();
   const phone = useMediaQuery('(max-width: 767.98px)');
   const tablet = useMediaQuery('(max-width: 1399.98px)');
   const role = useCurrentUserQuery().data?.role;
@@ -45,16 +52,17 @@ export default function AdminSellerRatingPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [phoneLimit, setPhoneLimit] = useState(PAGE_SIZE);
   const searchId = useId();
+  const settings = useFraudSettingsQuery();
 
   const search = params.get('q') ?? '';
   const debounced = useDebouncedValue(search.trim(), 300);
-  const { date, level, sanction, sort } = ratingParams(params);
+  const { day, quality, sanction, sort } = ratingParams(params);
   const pageSize = Number(params.get('qatorlar')) === 25 ? 25 : PAGE_SIZE;
   const page = Math.max(1, Number(params.get('sahifa')) || 1);
 
   const query = useAdminRatingsQuery({
-    date,
-    level,
+    day,
+    quality,
     sanction,
     search: debounced || undefined,
     sort,
@@ -84,22 +92,23 @@ export default function AdminSellerRatingPage() {
 
   const days = dayOptions(data?.latest ?? null, 30);
   const dayOptionsList: PillOption[] = days.length
-    ? days.map((day, index) => ({ value: index === 0 ? '' : day, label: index === 0 ? t('srt.admin.dayLatest', { date: formatCsvDate(day) }) : formatCsvDate(day) }))
+    ? days.map((item, index) => ({ value: index === 0 ? '' : item, label: index === 0 ? t('srt.admin.dayLatest', { date: formatCsvDate(item) }) : formatCsvDate(item) }))
     : [{ value: '', label: t('srt.admin.dayNone') }];
-  if (date && !days.includes(date)) dayOptionsList.push({ value: date, label: formatCsvDate(date) });
+  if (day && !days.includes(day)) dayOptionsList.push({ value: day, label: formatCsvDate(day) });
   const sanctionOptions: PillOption[] = [{ value: '', label: t('sel.filter.all') }, ...RATING_SANCTION_FILTERS.map((value) => ({ value, label: t(`srt.sanction.${value}`) }))];
   const sortOptions: PillOption[] = RATING_SORTS.map((value) => ({ value, label: t(`srt.sort.${value}`) }));
-  const setSort = (next: RatingSort) => update({ saralash: next === 'level' ? null : next });
+  const setSort = (next: RatingSort) => update({ saralash: next === 'quality' ? null : next });
   const setDay = (value: string) => update({ kun: value && value !== data?.latest ? value : null });
 
   const filtered = Boolean(debounced || sanction);
-  const dayText = data?.date ? formatCsvDate(data.date) : date ? formatCsvDate(date) : null;
-  const title = level
-    ? t('srt.admin.titleLevel', { level: t(LEVEL_VIEW[level].key), count: total })
+  const dayText = data?.day ? formatCsvDate(data.day) : day ? formatCsvDate(day) : null;
+  const title = quality
+    ? t('srt.admin.titleLevel', { level: t(LEVEL_VIEW[quality].key), count: total })
     : t('srt.admin.titleAll', { count: total });
+  const windowDays = data?.rules.windowDays ?? null;
   const sub = [
     dayText ? t('srt.admin.subDay', { date: dayText }) : null,
-    data ? t('srt.admin.subWindow', { days: data.rules.windowDays }) : null,
+    windowDays ? t('srt.admin.subWindow', { days: windowDays }) : null,
     debounced ? t('sel.table.subSearch', { query: debounced }) : null,
     t(`srt.sub.${sort}`),
   ].filter(Boolean).join(' · ');
@@ -123,13 +132,13 @@ export default function AdminSellerRatingPage() {
 
   const countCards = (
     <div className={styles.counts} role="group" aria-label={t('srt.admin.countAria')} data-testid="ratings-counts">
-      <button type="button" className={list.countCard} aria-pressed={!level} onClick={() => update({ holat: null })} data-testid="ratings-count-ALL">
+      <button type="button" className={list.countCard} aria-pressed={!quality} onClick={() => update({ holat: null })} data-testid="ratings-count-ALL">
         <span className={list.countLabel}>{t('sel.count.all')}</span>
         <span className={list.countValue}>{counts ? counts.ALL : '—'}</span>
         <span className={list.countSub}>{t('srt.admin.countAllSub')}</span>
       </button>
       {RATING_LEVELS.map((value) => (
-        <button key={value} type="button" className={list.countCard} aria-pressed={level === value} onClick={() => update({ holat: level === value ? null : value })} data-testid={`ratings-count-${value}`}>
+        <button key={value} type="button" className={list.countCard} aria-pressed={quality === value} onClick={() => update({ holat: quality === value ? null : value })} data-testid={`ratings-count-${value}`}>
           <span className={list.countLabel}>
             <span className={`${list.dot} ${value === 'NOT_RATED' ? styles.dotMuted : ''}`} data-tone={DOT[value]} aria-hidden />
             {t(LEVEL_VIEW[value].key)}
@@ -148,7 +157,7 @@ export default function AdminSellerRatingPage() {
       <input id={searchId} type="search" value={search} placeholder={t(phone ? 'sel.search.phone' : 'sel.search')} onChange={(event) => update({ q: event.target.value || null })} data-testid="ratings-search" />
     </span>
   );
-  const dayPill = <PillSelect label={t('srt.admin.day')} value={date && date !== data?.latest ? date : ''} onChange={setDay} options={dayOptionsList} icon={CalendarDays} disabled={!days.length} />;
+  const dayPill = <PillSelect label={t('srt.admin.day')} value={day && day !== data?.latest ? day : ''} onChange={setDay} options={dayOptionsList} icon={CalendarDays} disabled={!days.length} />;
   const sanctionPill = <PillSelect label={t('srt.col.sanction')} value={sanction ?? ''} onChange={(value) => update({ tasir: value || null })} options={sanctionOptions} onClear={sanction ? () => update({ tasir: null }) : undefined} clearLabel={t('srt.admin.sanctionClear')} />;
 
   const emptyNode = <FilterEmpty search={debounced} onClear={clearFilters} />;
@@ -174,7 +183,7 @@ export default function AdminSellerRatingPage() {
           <Info aria-hidden />
           <div>
             <p>{t('srt.admin.notComputed', { date: dayText ?? '—' })}</p>
-            <p>{t('srt.admin.notComputedSub', { time: tashkentDateTime(data.nextCalcAt) })}</p>
+            <p>{t('srt.admin.notComputedSub', { time: tashkentDateTime(nextCalcAt(now)) })}</p>
           </div>
         </div>
       );
@@ -213,19 +222,22 @@ export default function AdminSellerRatingPage() {
     );
   };
 
-  const footnote = data ? (
+  // Amaldagi chegaralar — firibgarlik sozlamasidan (real); sotilish chegarasi 0 — yo'q.
+  const values = settings.data ? currentValues(settings.data) : null;
+  const sale = values?.quality_min_sale_percent ?? null;
+  const footnote = values ? (
     <p className={list.footnote} data-testid="ratings-foot">
       {t('srt.admin.foot', {
-        days: data.rules.windowDays,
-        valid: data.rules.validPercent,
-        confirm: data.rules.confirmPercent,
-        sale: data.rules.salePercent,
-        min: data.rules.minLeads,
-        time: data.rules.calcTime,
+        days: values.quality_window_days ?? '—',
+        valid: values.quality_min_valid_percent ?? '—',
+        confirm: values.quality_min_confirm_percent ?? '—',
+        sale: sale ? `${String(sale)}%` : t('srt.admin.footSaleNone'),
+        min: values.quality_min_leads ?? '—',
+        time: RATING_CALC_TIME,
       })}
     </p>
   ) : null;
-  const filterCount = [sanction, date].filter(Boolean).length + (sort === 'level' ? 0 : 1);
+  const filterCount = [sanction, day].filter(Boolean).length + (sort === 'quality' ? 0 : 1);
 
   return (
     <div className={`${list.page} ${styles.page}`} data-layout={phone ? 'phone' : tablet ? 'tablet' : 'desktop'} data-testid="ratings-page">
@@ -233,7 +245,7 @@ export default function AdminSellerRatingPage() {
         <SellersSectionTabs current="rating" />
         {phone ? null : <span className={styles.topActions}>{limitsButton}</span>}
       </div>
-      {phone ? <div className={list.phoneTop}>{refresh}{limitsButton}</div> : null}
+      {phone ? <div className={list.phoneTop}>{missing ? null : refresh}{limitsButton}</div> : null}
       {missing ? null : countCards}
       {phone && !missing ? (
         <div className={list.phoneFilters} role="search" aria-label={t('sel.filters')}>
@@ -248,7 +260,7 @@ export default function AdminSellerRatingPage() {
       <section className={list.panel} aria-labelledby="ratings-title" data-testid="ratings-panel">
         <div className={list.panelHead}>
           <div className={list.panelTitle}>
-            <h2 id="ratings-title">{missing ? t('srt.admin.title') : title}</h2>
+            <h2 id="ratings-title">{missing ? t('srt.admin.listTitle') : title}</h2>
             {missing ? null : <p>{sub}</p>}
           </div>
           {phone || missing ? null : refresh}
@@ -265,6 +277,7 @@ export default function AdminSellerRatingPage() {
         {body()}
         {phone ? null : footnote}
       </section>
+      <RatingIncidents phone={phone} />
       {phone ? footnote : null}
       <Dialog
         open={filtersOpen}
@@ -279,11 +292,11 @@ export default function AdminSellerRatingPage() {
           </>
         )}
       >
-        <SheetSelect label={t('srt.admin.day')} value={date && date !== data?.latest ? date : ''} options={dayOptionsList} onChange={setDay} />
+        <SheetSelect label={t('srt.admin.day')} value={day && day !== data?.latest ? day : ''} options={dayOptionsList} onChange={setDay} />
         <SheetSelect label={t('srt.col.sanction')} value={sanction ?? ''} options={sanctionOptions} onChange={(value) => update({ tasir: value || null })} />
         <SheetSelect label={t('sel.filter.sort')} value={sort} options={sortOptions} onChange={(value) => setSort(value as RatingSort)} />
       </Dialog>
-      <ThresholdsDialog open={limitsOpen} editable={role === 'SUPERADMIN'} rules={data?.rules ?? null} onClose={() => setLimitsOpen(false)} />
+      <ThresholdsDialog open={limitsOpen} editable={role === 'SUPERADMIN'} onClose={() => setLimitsOpen(false)} />
     </div>
   );
 }

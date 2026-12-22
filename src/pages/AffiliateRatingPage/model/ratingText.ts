@@ -1,6 +1,6 @@
 import { Ban, CircleCheck, CircleDashed, Info, Lock, ShieldAlert, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { HeroState, RatingEffect, RatingMetric } from '../../../features/sellerRating/lib/ratingRules';
-import { RATING_METRICS, isLow, metricOf, thresholdOf } from '../../../features/sellerRating/lib/ratingRules';
+import { RATING_CALC_TIME, RATING_METRICS, isLow, metricOf, thresholdOf } from '../../../features/sellerRating/lib/ratingRules';
 import type { RatingDay, RatingRules } from '../../../features/sellerRating/model/ratingTypes';
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { formatCsvDate } from '../../../shared/lib/csv';
@@ -16,13 +16,15 @@ export const METRIC_LABEL: Record<RatingMetric, TranslationKey> = { valid: 'srt.
 export const pctText = (value: number | null) => (value === null ? '—' : `${String(value)}%`);
 /** «21.12.2026» — reyting kuni (Toshkent sanasi). */
 export const dayText = (date: string) => formatCsvDate(date);
-/** «22.12.2026, 01:04». */
+/** «22.12.2026, 00:42». */
 export const momentText = (iso: string) => tashkentDateTime(iso);
+/** «chegara 60%»; sotilish chegarasi sozlanmagan — «chegara yo‘q». */
+export const limitText = (t: Translate, limit: number | null) => (limit === null ? t('srt.kpi.noLimit') : t('srt.kpi.limit', { limit }));
 
-/** «yaroqli lid 55% (chegara 60%), sotilish 41% (chegara 50%)» — qaysi ko'rsatkich chegaradan past. */
+/** «yaroqli lid 55% (chegara 60%), tasdiq 21% (chegara 25%)» — qaysi ko'rsatkich chegaradan past (o'sha kun chegarasi). */
 export function lowMetricsText(t: Translate, day: RatingDay): string {
   return RATING_METRICS.filter((metric) => isLow(day, metric))
-    .map((metric) => t('srt.lowMetric', { metric: t(METRIC_LABEL[metric]).toLocaleLowerCase(), value: pctText(metricOf(day, metric)), limit: thresholdOf(day.rules, metric) }))
+    .map((metric) => t('srt.lowMetric', { metric: t(METRIC_LABEL[metric]).toLocaleLowerCase(), value: pctText(metricOf(day, metric)), limit: limitText(t, thresholdOf(day.rules, metric)) }))
     .join(', ');
 }
 
@@ -55,7 +57,7 @@ export function heroView(t: Translate, state: HeroState, context: HeroContext): 
         tone: 'neutral',
         icon: CircleDashed,
         title: t('srt.hero.notComputed.title'),
-        text: t('srt.hero.notComputed.text', { time: rules.calcTime, next: context.nextCalcAt ? momentText(context.nextCalcAt) : '—' }),
+        text: t('srt.hero.notComputed.text', { time: RATING_CALC_TIME, days: rules.windowDays, next: context.nextCalcAt ? momentText(context.nextCalcAt) : '—' }),
       };
     case 'notRated':
       return {
@@ -74,7 +76,7 @@ export function heroView(t: Translate, state: HeroState, context: HeroContext): 
         text: [
           t('srt.hero.lowBelow', { metrics: low }),
           effect.warning ? t('srt.hero.lowWarning.until', { date: tashkentDay(effect.warning.until) }) : null,
-          t('srt.hero.lowWarning.next', { days: context.holdDays }),
+          t('srt.hero.lowWarning.next'),
         ].filter(Boolean).join(' '),
       };
     case 'lowHold':

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { statsAxisPoint } from '../../../features/affiliate/lib/statsSummary';
-import { RATING_METRICS, historyDays, isLow, metricOf, thresholdOf, type RatingMetric } from '../../../features/sellerRating/lib/ratingRules';
+import { RATING_CALC_TIME, RATING_METRICS, historySlots, isLow, metricOf, thresholdOf, type RatingMetric } from '../../../features/sellerRating/lib/ratingRules';
 import type { RatingDay, RatingRules } from '../../../features/sellerRating/model/ratingTypes';
-import { RatingLevelBadge, RatingSanctionBadge } from '../../../features/sellerRating/ui/RatingBadges';
+import { RatingLevelBadge } from '../../../features/sellerRating/ui/RatingBadges';
 import { LEVEL_VIEW } from '../../../features/sellerRating/ui/ratingView';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { useMediaQuery } from '../../../shared/lib/useMediaQuery';
@@ -11,7 +11,7 @@ import { ChartSegment } from '../../../shared/ui/Chart/ChartSegment';
 import { ChartEmpty, ChartLoading } from '../../../shared/ui/Chart/ChartState';
 import { ChartViewToggle, type ChartView } from '../../../shared/ui/Chart/ChartViewToggle';
 import { formatMoney } from '../../../shared/ui/MoneyText/formatMoney';
-import { METRIC_LABEL, dayText, lowMetricsText, pctText } from '../model/ratingText';
+import { METRIC_LABEL, dayText, limitText, lowMetricsText, pctText } from '../model/ratingText';
 import q from '../../AffiliateQualityPage/AffiliateQualityPage.module.css';
 import styles from '../AffiliateRatingPage.module.css';
 import { CardMissing, RatingError } from './RatingStates';
@@ -21,8 +21,9 @@ interface RatingHistoryProps {
   loading: boolean;
   error: boolean;
   onRetry: () => void;
-  /** Server reyting bermaydi (404). */
+  /** Server kunlik reytingni bermaydi (404 yoki eski javob). */
   missing: boolean;
+  /** Server tarixi (yangisi birinchi, 30 kungacha; bo'shliq bo'lishi mumkin). */
   days: readonly RatingDay[];
   rules: RatingRules;
   today: string;
@@ -35,6 +36,7 @@ const TONE: Record<RatingMetric, ChartTone> = { valid: 'light', confirm: 'mid', 
 const PHONE_DAYS = 7;
 const PHONE_CHART = '(max-width: 767.98px)';
 const percent = (value: number) => `${String(value)}%`;
+const limitShort = (value: number | null) => (value === null ? '—' : percent(value));
 
 /** Foiz katagi: chegaradan past — qizil (sababi `lowReasons`da). */
 function RateCell({ day, metric }: { day: RatingDay; metric: RatingMetric }) {
@@ -48,8 +50,8 @@ function RateCell({ day, metric }: { day: RatingDay; metric: RatingMetric }) {
 
 /**
  * «Reyting tarixi» (sotuvchi-reyting «tarix» holati): har kun uch ustun — yaroqli lid, tasdiq, sotilish foizi
- * («Statistika» grafigi naqshi, 14 yoki 30 kun), ostida jadval (telefonda — kunlar ro'yxati). Har kun o'sha kunning
- * chegaralari bilan baholanadi.
+ * («Statistika» grafigi naqshi, oxirgi 14 yoki 30 kalendar kuni; yozuvsiz kun — bo'sh katak), ostida jadval (telefonda —
+ * kunlar ro'yxati). Har kun o'sha kunning chegaralari bilan baholanadi.
  */
 export function RatingHistory({ phone, loading, error, onRetry, missing, days, rules, today }: RatingHistoryProps) {
   const { t } = useTranslation();
@@ -57,27 +59,29 @@ export function RatingHistory({ phone, loading, error, onRetry, missing, days, r
   const [view, setView] = useState<ChartView>('chart');
   const [expanded, setExpanded] = useState(false);
   const singleChart = useMediaQuery(PHONE_CHART);
-  const shown = historyDays(days, Number(range));
-  const newestFirst = [...shown].reverse();
+  const slots = historySlots(days, Number(range));
+  const newestFirst = slots.flatMap((slot) => (slot.rating ? [slot.rating] : [])).reverse();
   const listed = expanded ? newestFirst : newestFirst.slice(0, PHONE_DAYS);
 
   const series = RATING_METRICS.map((metric) => ({ key: metric, tone: TONE[metric], label: t(METRIC_LABEL[metric]) }));
-  const points: ChartPoint[] = shown.map((day) => ({
-    ...statsAxisPoint(day.date, today, t),
-    values: { valid: day.validRate ?? 0, confirm: day.confirmRate ?? 0, sale: day.saleRate ?? 0 },
+  const points: ChartPoint[] = slots.map((slot) => ({
+    ...statsAxisPoint(slot.day, today, t),
+    values: { valid: slot.rating?.validRate ?? 0, confirm: slot.rating?.confirmRate ?? 0, sale: slot.rating?.saleRate ?? 0 },
   }));
-  const ariaValues = shown
-    .map((day) => `${dayText(day.date)}: ${RATING_METRICS.map((metric) => `${t(METRIC_LABEL[metric])} ${pctText(metricOf(day, metric))}`).join(', ')}`)
+  const ariaValues = slots
+    .map(({ day, rating }) => (rating
+      ? `${dayText(day)}: ${RATING_METRICS.map((metric) => `${t(METRIC_LABEL[metric])} ${pctText(metricOf(rating, metric))}`).join(', ')}`
+      : `${dayText(day)}: ${t('srt.history.noDay')}`))
     .join('; ');
   const tooltip = (point: ChartPoint) => {
-    const day = shown.find((item) => item.date === point.key);
-    if (!day) return null;
+    const day = days.find((item) => item.day === point.key);
+    if (!day) return <span className={styles.tip}><strong>{dayText(point.key)}</strong><span>{t('srt.history.noDay')}</span></span>;
     return (
       <span className={styles.tip}>
-        <strong>{dayText(day.date)} · {t(LEVEL_VIEW[day.level].key)}</strong>
+        <strong>{dayText(day.day)} · {t(LEVEL_VIEW[day.quality].key)}</strong>
         <span>{t('srt.kpi.leads')}: {formatMoney(day.leads)}</span>
         {RATING_METRICS.map((metric) => (
-          <span key={metric}>{t(METRIC_LABEL[metric])}: {pctText(metricOf(day, metric))} ({t('srt.kpi.limit', { limit: thresholdOf(day.rules, metric) })})</span>
+          <span key={metric}>{t(METRIC_LABEL[metric])}: {pctText(metricOf(day, metric))} ({limitText(t, thresholdOf(day.rules, metric))})</span>
         ))}
       </span>
     );
@@ -87,7 +91,7 @@ export function RatingHistory({ phone, loading, error, onRetry, missing, days, r
     <div className={styles.historyHead}>
       <div className={q.cardTitle}>
         <h2 id="rating-history">{t('srt.history.title')}</h2>
-        <span>{t('srt.history.caption', { time: rules.calcTime })}</span>
+        <span>{t('srt.history.caption', { time: RATING_CALC_TIME })}</span>
       </div>
       {days.length && !missing && !loading && !error ? (
         <div className={styles.historyControls}>
@@ -107,19 +111,19 @@ export function RatingHistory({ phone, loading, error, onRetry, missing, days, r
   if (loading) body = <ChartLoading />;
   else if (error) body = <RatingError onRetry={onRetry} testId="rating-history-error" />;
   else if (missing) body = <CardMissing text={t('srt.history.missing')} testId="rating-history-missing" />;
-  else if (!days.length) body = <ChartEmpty title={t('srt.history.empty.title')} text={t('srt.history.empty.text', { time: rules.calcTime })} />;
+  else if (!days.length) body = <ChartEmpty title={t('srt.history.empty.title')} text={t('srt.history.empty.text', { time: RATING_CALC_TIME })} />;
   else {
     body = (
       <>
         {view === 'chart' || phone ? (
-          <div className={styles.chart} data-testid="rating-chart" data-days={shown.length}>
+          <div className={styles.chart} data-testid="rating-chart" data-days={slots.length}>
             {singleChart ? null : (
               <ul className={styles.legend} data-testid="rating-legend">
                 {RATING_METRICS.map((metric) => (
                   <li key={metric}>
                     <span className={styles.swatch} data-tone={TONE[metric]} aria-hidden />
                     {t(METRIC_LABEL[metric])}
-                    <span className={styles.muted}>{t('srt.kpi.limit', { limit: thresholdOf(rules, metric) })}</span>
+                    <span className={styles.muted}>{limitText(t, thresholdOf(rules, metric))}</span>
                   </li>
                 ))}
               </ul>
@@ -132,7 +136,7 @@ export function RatingHistory({ phone, loading, error, onRetry, missing, days, r
               formatTick={percent}
               tooltip={tooltip}
               slotTestId="rating-chart-day"
-              ariaLabel={`${t('srt.history.chartLabel', { count: shown.length })}. ${ariaValues}`}
+              ariaLabel={`${t('srt.history.chartLabel', { count: slots.length })}. ${ariaValues}`}
             />
           </div>
         ) : null}
@@ -142,10 +146,10 @@ export function RatingHistory({ phone, loading, error, onRetry, missing, days, r
               {listed.map((day) => {
                 const low = lowMetricsText(t, day);
                 return (
-                  <li key={day.date} data-testid={`rating-day-${day.date}`} data-level={day.level}>
+                  <li key={day.day} data-testid={`rating-day-${day.day}`} data-level={day.quality}>
                     <div className={styles.dayTop}>
-                      <span className={styles.dayDate}>{dayText(day.date)}</span>
-                      <RatingLevelBadge level={day.level} />
+                      <span className={styles.dayDate}>{dayText(day.day)}</span>
+                      <RatingLevelBadge level={day.quality} />
                     </div>
                     <span className={styles.dayStats}>
                       {t('srt.history.dayLine', { leads: formatMoney(day.leads), valid: pctText(day.validRate), confirm: pctText(day.confirmRate), sale: pctText(day.saleRate) })}
@@ -166,27 +170,30 @@ export function RatingHistory({ phone, loading, error, onRetry, missing, days, r
         ) : (
           <div className={q.tableWrap}>
             <table className={q.table} data-testid="rating-table">
-              <caption>{t('srt.history.tableLabel', { count: shown.length })}</caption>
+              <caption>{t('srt.history.tableLabel', { count: slots.length })}</caption>
               <thead>
                 <tr>
                   <th scope="col">{t('srt.col.day')}</th>
                   <th scope="col">{t('srt.col.level')}</th>
                   <th scope="col" data-num>{t('srt.kpi.leads')}</th>
                   {RATING_METRICS.map((metric) => <th key={metric} scope="col" data-num>{t(METRIC_LABEL[metric])}</th>)}
-                  <th scope="col">{t('srt.col.sanction')}</th>
                   <th scope="col" className={styles.colRules}>{t('srt.col.rules')}</th>
                 </tr>
               </thead>
               <tbody>
                 {newestFirst.map((day) => (
-                  <tr key={day.date} data-testid={`rating-day-${day.date}`} data-level={day.level}>
-                    <td className={styles.dayCell}>{dayText(day.date)}</td>
-                    <td><RatingLevelBadge level={day.level} /></td>
+                  <tr key={day.day} data-testid={`rating-day-${day.day}`} data-level={day.quality}>
+                    <td className={styles.dayCell}>{dayText(day.day)}</td>
+                    <td><RatingLevelBadge level={day.quality} /></td>
                     <td data-num>{formatMoney(day.leads)}</td>
                     {RATING_METRICS.map((metric) => <RateCell key={metric} day={day} metric={metric} />)}
-                    <td><RatingSanctionBadge sanction={day.sanction} /></td>
                     <td className={`${styles.colRules} ${styles.muted}`}>
-                      {t('srt.col.rulesValue', { valid: day.rules.validPercent, confirm: day.rules.confirmPercent, sale: day.rules.salePercent, min: day.rules.minLeads })}
+                      {t('srt.col.rulesValue', {
+                        valid: limitShort(day.rules.validPercent),
+                        confirm: limitShort(day.rules.confirmPercent),
+                        sale: limitShort(day.rules.salePercent),
+                        min: day.rules.minLeads,
+                      })}
                     </td>
                   </tr>
                 ))}

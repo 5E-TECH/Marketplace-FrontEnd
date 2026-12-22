@@ -114,10 +114,10 @@ import type {
   SellerMeasure,
   SellerMeasuresPage,
   SellerOverview,
-  SellerQualitySummary,
   SellerSanction,
   SellerStreamQuality,
 } from '../../features/sellerQuality/model/sellerQualityTypes';
+import type { RatingDay, RatingRules, SellerQuality } from '../../features/sellerRating/model/ratingTypes';
 import type {
   FraudSettingCancelResult,
   FraudSettingKey,
@@ -567,9 +567,24 @@ type _SellerHeldFees = Check<ExpectNoDrift<SellerHeldFees, Schemas['AffiliateHel
 type _SellerStreamQuality = Check<ExpectNoDrift<SellerStreamQuality, Schemas['AffiliateStreamQualityDto']>>;
 // prettier-ignore
 type _QualityRules = Check<ExpectNoDrift<QualityRules, Schemas['AffiliateQualityRulesDto']>>;
-/** FE-58: «Reyting» yorlig'idagi jonli ko'rsatkich — BE-65 `GET /affiliate/quality`. */
+/** FE-58 (BE-83): sotuvchi kunlik reytingi — `GET /affiliate/quality` (`rating`, `ratingHistory`, `rules.salePercent`). */
 // prettier-ignore
-type _SellerQualitySummary = Check<ExpectNoDrift<SellerQualitySummary, Schemas['AffiliateQualityDto']>>;
+type _RatingRules = Check<ExpectNoDrift<RatingRules, Schemas['AffiliateQualityRulesDto']>>;
+// prettier-ignore
+type _RatingDay = Check<ExpectNoDrift<RatingDay, Schemas['AffiliateQualityDayDto']>>;
+// prettier-ignore
+type _SellerQuality = Check<ExpectNoDrift<SellerQuality, Schemas['AffiliateQualityDto']>>;
+// prettier-ignore
+type _RatingValues = Check<ExpectAssignable<
+  [Schemas['AffiliateQualityRulesDto']['salePercent'], Schemas['AffiliateQualityDayDto']['quality'], Schemas['AffiliateQualityDayDto']['lowReasons'],
+    Schemas['AffiliateQualityDayDto']['validRate'], Schemas['AffiliateQualityDayDto']['confirmRate'], Schemas['AffiliateQualityDayDto']['saleRate'],
+    Schemas['AffiliateQualityDto']['quality'], Schemas['AffiliateQualityDto']['rating'], Schemas['AffiliateQualityDto']['ratingHistory'],
+    Schemas['AffiliateQualityDto']['sanction'], Schemas['AffiliateQualityDto']['measures']],
+  [RatingRules['salePercent'], RatingDay['quality'], RatingDay['lowReasons'],
+    RatingDay['validRate'], RatingDay['confirmRate'], RatingDay['saleRate'],
+    SellerQuality['quality'], SellerQuality['rating'], SellerQuality['ratingHistory'],
+    SellerQuality['sanction'], SellerQuality['measures']]
+>>;
 // prettier-ignore
 type _SellerQualityValues = Check<ExpectAssignable<
   [Schemas['AffiliateMeasureDto']['action'], Schemas['AffiliateMeasureDto']['streamId'], Schemas['AffiliateMeasureDto']['leadId'], Schemas['AffiliateSanctionDto']['kind'],
@@ -957,7 +972,10 @@ export type ContractGuarded = [
   _SellerHeldFees,
   _SellerStreamQuality,
   _QualityRules,
-  _SellerQualitySummary,
+  _RatingRules,
+  _RatingDay,
+  _SellerQuality,
+  _RatingValues,
   _SellerQualityValues,
   _FraudSettingState,
   _FraudSettingValue,

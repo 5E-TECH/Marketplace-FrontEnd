@@ -17,27 +17,31 @@ import {
 } from '../model/ratingTypes';
 
 /**
- * Sifat reytingi qoidalari (FE-58): sahifa holati, ta'sir (BE-66 choralaridan), grafik nuqtalari va admin filtrlari.
- * Reyting serverda hisoblanadi — bu yerda faqat ko'rinish: qaysi holat, qaysi ko'rsatkich chegaradan past, muddat.
+ * Sifat reytingi qoidalari (FE-58): sahifa holati, ta'sir (BE-66 choralaridan), grafik kunlari va admin filtrlari.
+ * Reyting serverda hisoblanadi (BE-83) — bu yerda faqat ko'rinish: qaysi holat, qaysi ko'rsatkich past, muddat.
  */
 
 const DAY = 86_400_000;
 
-/** Server reyting bermasa (404) — chegaralar firibgarlik sozlamasidan (BE-65), sotilish chegarasi va hisob vaqti — taklif sukuti. */
+/**
+ * Kunlik hisob vaqti (Toshkent): backend jarayoni har kuni 00:40 da kechagi kunni hisoblaydi
+ * (`affiliate-quality-rating.scheduler.ts`). API bu vaqtni bermaydi — ekranda shu doimiy.
+ */
+export const RATING_CALC_TIME = '00:40';
+
+/** Server javobi kelmaguncha chegaralar — firibgarlik sozlamasi sukuti; sotilish chegarasi sukut bo'yicha yo'q. */
 export const DEFAULT_RATING_RULES: RatingRules = {
   windowDays: DEFAULT_THRESHOLDS.windowDays,
   minLeads: DEFAULT_THRESHOLDS.minLeads,
   validPercent: DEFAULT_THRESHOLDS.validPercent,
   confirmPercent: DEFAULT_THRESHOLDS.confirmPercent,
-  salePercent: 50,
-  minSaleOrders: 10,
-  calcTime: '01:00',
+  salePercent: null,
 };
 
-/** Ekrandagi chegaralar: reyting javobidagi qoidalar; bo'lmasa — mavjud sifat qoidalari (BE-65/66) va sukut. */
+/** Ekrandagi chegaralar: `GET /affiliate/quality` qoidalari; kelmasa — BE-66 qoidalari va sukut. */
 export function ratingRulesOf(rating: SellerRating | null | undefined, quality: QualityRules | null | undefined): RatingRules {
-  if (rating) return rating.rules;
-  return { ...DEFAULT_RATING_RULES, ...(quality ?? {}) };
+  if (rating) return rating.quality.rules;
+  return { ...DEFAULT_RATING_RULES, ...(quality ?? {}), salePercent: DEFAULT_RATING_RULES.salePercent };
 }
 
 export type RatingMetric = 'valid' | 'confirm' | 'sale';
@@ -45,12 +49,13 @@ export const RATING_METRICS: readonly RatingMetric[] = ['valid', 'confirm', 'sal
 
 const REASON_OF: Record<RatingMetric, RatingDay['lowReasons'][number]> = { valid: 'VALID', confirm: 'CONFIRM', sale: 'SALE' };
 
-/** Ko'rsatkich qiymati va shu kun chegarasi. */
+/** Ko'rsatkich qiymati. */
 export function metricOf(day: Pick<RatingDay, 'validRate' | 'confirmRate' | 'saleRate'>, metric: RatingMetric): number | null {
   return metric === 'valid' ? day.validRate : metric === 'confirm' ? day.confirmRate : day.saleRate;
 }
 
-export function thresholdOf(rules: RatingRules, metric: RatingMetric): number {
+/** Chegara; sotilish chegarasi sozlanmagan (0) — `null`. */
+export function thresholdOf(rules: RatingRules, metric: RatingMetric): number | null {
   return metric === 'valid' ? rules.validPercent : metric === 'confirm' ? rules.confirmPercent : rules.salePercent;
 }
 
@@ -147,9 +152,12 @@ export function effectOf(overview: SellerOverview | null, measures: readonly Sel
   return { warning, hold, stopped, block };
 }
 
-/** Joriy jazo — BE-66 dagi hozirgi holat; u noma'lum bo'lsa (`effect: null` — choralar kelmadi) — reyting hisobi paytidagisi. */
-export function currentSanction(effect: RatingEffect | null, day: RatingDay | null): RatingSanction | null {
-  if (!effect) return day?.sanction ?? null;
+/**
+ * Joriy jazo — BE-66 choralaridan; ular kelmasa (`effect: null`) — `GET /affiliate/quality` dagi `sanction`
+ * (admin «Sotuvchilar» bilan bir xil: HOLD yoki WARNING).
+ */
+export function currentSanction(effect: RatingEffect | null, fallback: RatingSanction | null): RatingSanction | null {
+  if (!effect) return fallback;
   if (effect.block) return 'BLOCKED';
   if (effect.hold) return 'HOLD';
   if (effect.warning) return 'WARNING';
@@ -162,22 +170,37 @@ export type HeroState = 'loading' | 'error' | 'missing' | 'notComputed' | 'notRa
 
 export function heroState(rating: Maybe<SellerRating> | undefined, failed: boolean, sanction: RatingSanction | null): HeroState {
   if (!rating) return failed ? 'error' : 'loading';
-  if (!rating.available) return 'missing';
-  const day = rating.data.latest;
+  if (!rating.available || !rating.data.ratingSupported) return 'missing';
+  const day = rating.data.quality.rating;
   if (!day) return 'notComputed';
   if (sanction === 'BLOCKED') return 'blocked';
-  if (day.level === 'NOT_RATED') return 'notRated';
-  if (day.level === 'OK') return 'ok';
+  if (day.quality === 'NOT_RATED') return 'notRated';
+  if (day.quality === 'OK') return 'ok';
   return sanction === 'HOLD' ? 'lowHold' : sanction === 'WARNING' ? 'lowWarning' : 'low';
 }
 
-/** Grafik: oxirgi `count` kun, eskisidan yangisiga (server tarixi — yangisi birinchi). */
-export function historyDays(days: readonly RatingDay[], count: number): RatingDay[] {
-  return [...days].sort((a, b) => a.date.localeCompare(b.date)).slice(-count);
+/** Grafik katagi: kalendar kuni va o'sha kun yozuvi (lid ham, yakunlangan buyurtma ham bo'lmagan kun — yozuvsiz). */
+export interface HistorySlot {
+  day: string;
+  rating: RatingDay | null;
 }
 
-/** Keyingi hisob: Toshkent bo'yicha `calcTime` (bugun o'tmagan bo'lsa — bugun, aks holda ertaga). */
-export function nextCalcAt(now: number, calcTime: string): string {
+/**
+ * Grafik: eng yangi yozuv kuni bilan tugaydigan oxirgi `count` kalendar kuni, eskisidan yangisiga. Server tarixida
+ * bo'shliq bo'lishi mumkin — o'sha kun bo'sh katak (soxta qiymat chizilmaydi).
+ */
+export function historySlots(days: readonly RatingDay[], count: number): HistorySlot[] {
+  if (!days.length) return [];
+  const byDay = new Map(days.map((item) => [item.day, item]));
+  const last = [...byDay.keys()].sort().at(-1) ?? days[0].day;
+  return Array.from({ length: count }, (_, index) => {
+    const day = addDays(last, index - count + 1);
+    return { day, rating: byDay.get(day) ?? null };
+  });
+}
+
+/** Keyingi hisob: Toshkent bo'yicha `calcTime` (bugungisi o'tmagan bo'lsa — bugun, aks holda ertaga). */
+export function nextCalcAt(now: number, calcTime = RATING_CALC_TIME): string {
   const today = tashkentDate(now);
   const at = (day: string) => Date.parse(`${day}T${calcTime}:00+05:00`);
   const time = at(today) > now ? at(today) : at(addDays(today, 1));
@@ -190,8 +213,8 @@ const pick = <T extends string>(values: readonly T[], value: string | null): T |
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface RatingParams {
-  date: string | undefined;
-  level: RatingLevel | undefined;
+  day: string | undefined;
+  quality: RatingLevel | undefined;
   sanction: RatingSanctionFilter | undefined;
   sort: RatingSort;
 }
@@ -200,10 +223,10 @@ export interface RatingParams {
 export function ratingParams(params: URLSearchParams): RatingParams {
   const day = params.get('kun');
   return {
-    date: day && DAY_RE.test(day) ? day : undefined,
-    level: pick(RATING_LEVELS, params.get('holat')),
+    day: day && DAY_RE.test(day) ? day : undefined,
+    quality: pick(RATING_LEVELS, params.get('holat')),
     sanction: pick(RATING_SANCTION_FILTERS, params.get('tasir')),
-    sort: pick(RATING_SORTS, params.get('saralash')) ?? 'level',
+    sort: pick(RATING_SORTS, params.get('saralash')) ?? 'quality',
   };
 }
 

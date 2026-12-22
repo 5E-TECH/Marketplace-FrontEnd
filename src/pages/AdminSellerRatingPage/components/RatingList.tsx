@@ -21,8 +21,8 @@ const REASON_KEY: Record<AdminRatingRow['lowReasons'][number], TranslationKey> =
 function useLevelSub() {
   const { t } = useTranslation();
   return (row: AdminRatingRow) => {
-    if (row.level === 'LOW') return t('srt.admin.lowBy', { reasons: row.lowReasons.map((reason) => t(REASON_KEY[reason])).join(', ') });
-    if (row.level === 'NOT_RATED') return t('srt.admin.fewLeads');
+    if (row.quality === 'LOW') return t('srt.admin.lowBy', { reasons: row.lowReasons.map((reason) => t(REASON_KEY[reason])).join(', ') });
+    if (row.quality === 'NOT_RATED') return t('srt.admin.fewLeads');
     return null;
   };
 }
@@ -45,7 +45,7 @@ export function RatingTable({ rows, sort, tablet, empty, onSort, onOpen }: Table
   const levelSub = useLevelSub();
   const sortHead = (column: RatingSort, key: TranslationKey) => (
     <th key={column} scope="col" data-num aria-sort={sort === column ? (column === 'leads' || column === 'lowDays' ? 'descending' : 'ascending') : undefined}>
-      <button type="button" className={list.sortButton} data-active={sort === column || undefined} onClick={() => onSort(sort === column ? 'level' : column)}>
+      <button type="button" className={list.sortButton} data-active={sort === column || undefined} onClick={() => onSort(sort === column ? 'quality' : column)}>
         {t(key)}
         {sort === column ? <ArrowDown aria-hidden /> : tablet ? null : <ArrowUpDown aria-hidden />}
       </button>
@@ -68,10 +68,10 @@ export function RatingTable({ rows, sort, tablet, empty, onSort, onOpen }: Table
         <thead>
           <tr>
             <th scope="col">{t('sel.col.seller')}</th>
-            <th scope="col" aria-sort={sort === 'level' ? 'ascending' : undefined}>
-              <button type="button" className={list.sortButton} data-active={sort === 'level' || undefined} onClick={() => onSort('level')}>
+            <th scope="col" aria-sort={sort === 'quality' ? 'ascending' : undefined}>
+              <button type="button" className={list.sortButton} data-active={sort === 'quality' || undefined} onClick={() => onSort('quality')}>
                 {t('srt.col.level')}
-                {sort === 'level' ? <ArrowDown aria-hidden /> : tablet ? null : <ArrowUpDown aria-hidden />}
+                {sort === 'quality' ? <ArrowDown aria-hidden /> : tablet ? null : <ArrowUpDown aria-hidden />}
               </button>
             </th>
             {sortHead('leads', 'srt.kpi.leads')}
@@ -84,7 +84,7 @@ export function RatingTable({ rows, sort, tablet, empty, onSort, onOpen }: Table
           {rows.map((row) => {
             const sub = levelSub(row);
             return (
-              <tr key={row.affiliateId} className={list.row} onClick={() => onOpen(row)} data-testid={`rating-row-${row.affiliateId}`} data-level={row.level}>
+              <tr key={row.affiliateId} className={list.row} onClick={() => onOpen(row)} data-testid={`rating-row-${row.affiliateId}`} data-level={row.quality}>
                 <td className={`${list.personCell} ${styles.sticky}`}>
                   <span className={list.person}>
                     <Avatar name={row.name} tone="dark" />
@@ -95,8 +95,8 @@ export function RatingTable({ rows, sort, tablet, empty, onSort, onOpen }: Table
                   </span>
                 </td>
                 <td className={list.stackCell}>
-                  <RatingLevelBadge level={row.level} />
-                  {sub ? <span className={list.since} data-low={row.level === 'LOW' || undefined}>{sub}</span> : null}
+                  <RatingLevelBadge level={row.quality} />
+                  {sub ? <span className={list.since} data-low={row.quality === 'LOW' || undefined}>{sub}</span> : null}
                 </td>
                 <td data-num>{num(row.leads)}</td>
                 {RATING_METRICS.map((metric) => rateCell(row, metric))}
@@ -127,10 +127,10 @@ export function RatingCards({ rows, empty }: { rows: AdminRatingRow[]; empty: Re
         const sub = levelSub(row);
         return (
           <li key={row.affiliateId}>
-            <Link to={sellerPath(row.affiliateId)} className={list.cardLink} data-testid={`rating-card-${row.affiliateId}`} data-level={row.level}>
+            <Link to={sellerPath(row.affiliateId)} className={list.cardLink} data-testid={`rating-card-${row.affiliateId}`} data-level={row.quality}>
               <span className={list.cardTop}>
                 <span className={list.cardName}>{shortPersonName(row.name)}</span>
-                <RatingLevelBadge level={row.level} />
+                <RatingLevelBadge level={row.quality} />
               </span>
               <span className={list.cardStats}>
                 <strong>{t('sel.card.leads', { count: row.leads })}</strong>

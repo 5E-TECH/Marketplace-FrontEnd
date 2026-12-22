@@ -4,7 +4,7 @@ import { httpClient } from '../../../shared/api/httpClient';
 import { readDto, readDtoPage } from '../../../shared/api/readDto';
 import { addDays, tashkentDate } from '../../../shared/lib/tashkentTime';
 import { getAffiliateStats, getAffiliateStreams } from '../../affiliate/api/affiliateApi';
-import type { Maybe, SellerMeasuresPage, SellerOverview, SellerQualitySummary } from '../model/sellerQualityTypes';
+import type { Maybe, SellerMeasuresPage, SellerOverview } from '../model/sellerQualityTypes';
 
 /**
  * Sotuvchi «Sifat va choralar» (FE-46) — backend BE-66 (`affiliate-measures.controller.ts`). Hammasi faqat
@@ -41,14 +41,6 @@ export function getSellerOverview(signal?: AbortSignal): Promise<Maybe<SellerOve
   });
 }
 
-/** `GET /affiliate/quality` (BE-65) — hamma sahifalar birga, oxirgi `windowDays` kun hozirgacha (jonli ko'rsatkich). */
-export function getSellerQualitySummary(signal?: AbortSignal): Promise<Maybe<SellerQualitySummary>> {
-  return optional(async () => {
-    const { data } = await httpClient.get<unknown>('/affiliate/quality', { signal });
-    return readDto<SellerQualitySummary>(data, ['from', 'to', 'rules', 'leads', 'validRate', 'confirmRate', 'quality']);
-  });
-}
-
 /** Sahifa ma'lumoti: mahsulot nomi va ochilgan vaqt (`/affiliate/streams`), sotilish uchun yakunlangan buyurtmalar (BE-28). */
 export interface StreamExtras {
   streams: Record<string, { productName: string; createdAt: string }>;
@@ -73,7 +65,6 @@ export const sellerQualityKeys = {
   all: ['affiliate', 'measures'] as const,
   measures: ['affiliate', 'measures', 'history'] as const,
   overview: ['affiliate', 'measures', 'overview'] as const,
-  summary: ['affiliate', 'measures', 'summary'] as const,
   extras: (windowDays: number) => ['affiliate', 'measures', 'extras', windowDays] as const,
 };
 
@@ -84,10 +75,6 @@ export function useSellerMeasuresQuery() {
 
 export function useSellerOverviewQuery() {
   return useQuery({ queryKey: sellerQualityKeys.overview, queryFn: ({ signal }) => getSellerOverview(signal), staleTime: 60_000, retry: 1 });
-}
-
-export function useSellerQualitySummaryQuery() {
-  return useQuery({ queryKey: sellerQualityKeys.summary, queryFn: ({ signal }) => getSellerQualitySummary(signal), staleTime: 60_000, retry: 1 });
 }
 
 /** Nom va sotilish — sifat jadvali uchun; kelmasa jadval nomsiz va «—» bilan chiziladi. */

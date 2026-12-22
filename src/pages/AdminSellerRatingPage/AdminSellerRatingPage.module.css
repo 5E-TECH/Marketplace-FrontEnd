@@ -1,7 +1,7 @@
 /*
  * Admin «Sotuvchi sifat reytingi» (admin-sifat-reytingi №188; taxta chizilmagan — «Sotuvchilar» №150 sahifasi naqshida:
  * tablar, holat kartalari, filtrlar, jadval, telefon kartalari). Umumiy sinflar — AdminSellersPage.module.css;
- * bu yerda faqat farqlari: 4 ta karta, chap ustun qotgan jadval, chegaralar oynasi.
+ * bu yerda faqat farqlari: 4 ta karta, chap ustun qotgan jadval, past reyting hodisalari, chegaralar oynasi.
  */
 /* «Sotuvchilar» kartalari 5 ta (planshetda 3 + 2) — bu yerda 4 ta: desktop va planshetda bir qator, telefonda «Jami» + 2 × 2. */
 .counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
@@ -22,11 +22,12 @@
 .rate[data-low] { color: var(--color-danger); }
 .table td > span[data-low] { color: var(--color-danger); font-weight: 600; }
 
-/* ── Server bermaydi / hisoblanmagan ── */
+/* ── Server bermaydi / hisoblanmagan / hodisa yo'q (telefonda panel chetidan ichkarida) ── */
 .note { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 14px 16px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); color: var(--color-text); font-size: 14px; line-height: 21px; }
 .note > svg { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--color-text-secondary); }
 .note p { margin: 0; }
 .note p + p { margin-top: 2px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.page[data-layout='phone'] .note { margin: 12px 16px 16px; }
 
 /* ── Chegaralar oynasi ── */
 .limits { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
