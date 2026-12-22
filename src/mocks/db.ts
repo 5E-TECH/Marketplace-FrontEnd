@@ -33,6 +33,7 @@ import { resetMockClock } from './mockClock';
 import { resetMockOperator } from './handlers/operator';
 import { resetMockPlatformSettings } from './handlers/platformSettings';
 import { resetMockSupervisor } from './handlers/supervisor';
+import { resetMockCallEvaluations } from './handlers/callEvaluations';
 import { resetMockOperatorProfile } from './handlers/operatorProfile';
 import { resetMockOperatorCalls } from './handlers/operatorCalls';
 import { resetMockLegal } from './legalStore';
@@ -200,6 +201,7 @@ export function resetMockDb(): void {
   resetMockProfiles();
   resetMockOperator();
   resetMockSupervisor();
+  resetMockCallEvaluations();
   resetMockOperatorProfile();
   resetMockOperatorCalls();
   resetMockOrders();

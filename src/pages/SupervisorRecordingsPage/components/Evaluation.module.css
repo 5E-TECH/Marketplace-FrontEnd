@@ -1,0 +1,196 @@
+/* «Sifat bahosi» va «Haftalik kvota» (FE-64): karta asosi — SupervisorRecordingsPage.module.css (.card, .cardHead). */
+.headText { display: flex; flex: 1 1 200px; flex-direction: column; gap: 2px; min-width: 0; }
+.quotaLine { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.quotaLine strong { color: var(--color-text); font-weight: 600; }
+.chip { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; box-sizing: border-box; border-radius: 999px; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; }
+.chip[data-state='met'] { background: var(--color-success-soft); color: var(--color-success); }
+.chip[data-state='behind'] { background: var(--color-warning-soft); color: var(--color-warning); }
+.chip[data-state='missed'] { background: var(--color-danger-soft); color: var(--color-danger); }
+
+/* Baholangan: katta ball, rang yorlig'i. */
+.result { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-width: 0; }
+.resultValue { font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.resultValue small { color: var(--color-text-secondary); font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0; }
+.tone { font-size: 13px; line-height: 18px; font-weight: 600; }
+.tone[data-tone='success'] { color: var(--color-success); }
+.tone[data-tone='warning'] { color: var(--color-warning); }
+.tone[data-tone='danger'] { color: var(--color-danger); }
+
+/* Server baholashni hali bermaydi — uzuq chiziqli izoh (pleyer va boshqa kartalar ishlayveradi). */
+.missing { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 12px 16px; box-sizing: border-box; border: 1.5px dashed var(--color-border-strong); border-radius: 12px; }
+.missingTitle { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; }
+.missingText { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+/* «Baholanmagan» + «Baholash». */
+.pending { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; min-width: 0; padding: 12px 14px; box-sizing: border-box; border: 1.5px dashed var(--color-border-strong); border-radius: 12px; }
+.pendingBody { flex: 1 1 220px; min-width: 0; }
+.pendingTitle { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; }
+.pendingText { margin: 2px 0 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+/* Baho formasi: mezon chapda, ball o'ngda (kiritish 64, «/ 25», «To‘liq»). */
+.form { display: flex; flex-direction: column; gap: 14px; min-width: 0; margin: 0; }
+.formTitle { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; }
+.criteria { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--color-border); }
+.criterion { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; padding: 10px 0; border-top: 1px solid var(--color-border); }
+.criterionText { min-width: 0; }
+.criterionTitle { display: block; font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.criterionDesc { display: block; margin-top: 2px; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+.scoreBox { display: flex; align-items: center; gap: 8px; }
+.scoreInput {
+  width: 64px;
+  height: 40px;
+  margin: 0;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-field-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+.scoreInput::-webkit-outer-spin-button,
+.scoreInput::-webkit-inner-spin-button { margin: 0; appearance: none; }
+.scoreInput:focus { outline: none; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.scoreInput[aria-invalid='true'] { border-color: var(--color-danger); }
+.scoreMax { min-width: 36px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fullButton {
+  height: 32px;
+  margin: 0;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fullButton:hover { background: var(--color-row-hover); }
+.fullButton:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.criterion .error { grid-column: 1 / -1; justify-self: end; margin: 0; }
+
+.totalRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 14px; border-radius: 12px; background: var(--color-sunken); font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.labelRow { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 6px; }
+.labelRow label { color: var(--color-text); font-size: 13px; line-height: 18px; font-weight: 600; }
+.required { color: var(--color-danger); }
+.textarea {
+  display: block;
+  width: 100%;
+  min-height: 84px;
+  margin: 0;
+  padding: 10px 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-field-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 21px;
+  resize: vertical;
+}
+.textarea::placeholder { color: var(--color-text-secondary); }
+.textarea:focus { outline: none; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.textarea[aria-invalid='true'] { border-color: var(--color-danger); }
+.hint { margin: 6px 0 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.error { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0; color: var(--color-danger); font-size: 12px; line-height: 16px; font-weight: 600; }
+.error > svg { width: 14px; height: 14px; flex: 0 0 14px; margin-top: 1px; }
+.alert { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--color-warning-soft); color: var(--color-text); font-size: 13px; line-height: 18px; }
+.alert > svg { display: block; flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--color-warning); }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.saving { opacity: .7; cursor: progress; }
+
+/* «Haftalik kvota»: hafta tanlash, xulosa, operatorlar (yetmaganlar tepada). */
+.weekBar { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.weekLabel { flex: 1 1 auto; min-width: 0; font-size: 14px; line-height: 20px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.iconButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+.iconButton > svg { display: block; width: 18px; height: 18px; }
+.iconButton:hover:not(:disabled) { background: var(--color-row-hover); }
+.iconButton:disabled { color: var(--color-text-faint); cursor: default; }
+.iconButton:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.summary { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.summary strong { color: var(--color-text); font-weight: 600; }
+.rows { margin: 0 -8px; padding: 0; list-style: none; }
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px 40px auto;
+  align-items: center;
+  gap: 4px 12px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 8px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+}
+.row:hover { background: var(--color-row-hover); }
+.row[aria-pressed='true'] { background: var(--color-action-soft); }
+.row:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.rowName { min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.rowName small { display: block; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 500; }
+.rowCount { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.progress { display: block; height: 8px; border-radius: 999px; background: var(--color-sunken); }
+.progress > span { display: block; height: 8px; border-radius: 999px; background: var(--color-warning); }
+.row[data-state='met'] .progress > span { background: var(--color-success); }
+.row[data-state='missed'] .progress > span { background: var(--color-danger); }
+.more {
+  align-self: flex-start;
+  height: 32px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-action);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.more:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+/* Telefon va tor ustun: mezon ostida ball, kvota qatorida chiziq yashirin. */
+@container content (max-width: 575.98px) {
+  .criterion { grid-template-columns: minmax(0, 1fr); }
+  .scoreBox { justify-content: flex-end; }
+  .criterion .error { justify-self: start; }
+  .row { grid-template-columns: minmax(0, 1fr) 40px auto; }
+  .progress { display: none; }
+  .actions { flex-direction: column-reverse; }
+  .actions > button { width: 100%; }
+}

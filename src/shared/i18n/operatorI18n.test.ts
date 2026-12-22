@@ -19,6 +19,7 @@ const ENTRIES = [
   'pages/OperatorCallsPage/OperatorCallsPage.tsx',
   'pages/OperatorOrdersPage/OperatorOrdersPage.tsx',
   'pages/OperatorStatsPage/OperatorStatsPage.tsx',
+  'pages/OperatorEvaluationsPage/OperatorEvaluationsPage.tsx',
   'pages/ProfilePage/ProfilePage.tsx',
   'pages/SettingsPage/SettingsPage.tsx',
   'layouts/AppShell/AppShell.tsx',
