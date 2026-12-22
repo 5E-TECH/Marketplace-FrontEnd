@@ -86,6 +86,7 @@ import { supervisorReportTranslations } from './supervisorReportTranslations';
 import { deliveryTestTranslations } from './deliveryTestTranslations';
 import { elchiForecastTranslations } from './elchiForecastTranslations';
 import { operatorMarketTranslations } from './operatorMarketTranslations';
+import { leadDistributionTranslations } from './leadDistributionTranslations';
 import { broadcastTranslations } from './broadcastTranslations';
 import { callEvaluationTranslations } from './callEvaluationTranslations';
 
@@ -199,6 +200,7 @@ export const translations = {
     ...deliveryTestTranslations.uz,
     ...elchiForecastTranslations.uz,
     ...operatorMarketTranslations.uz,
+    ...leadDistributionTranslations.uz,
     ...broadcastTranslations.uz,
     ...callEvaluationTranslations.uz,
     ...problemOrdersTranslations.uz,
@@ -313,6 +315,7 @@ export const translations = {
     ...deliveryTestTranslations.ru,
     ...elchiForecastTranslations.ru,
     ...operatorMarketTranslations.ru,
+    ...leadDistributionTranslations.ru,
     ...broadcastTranslations.ru,
     ...callEvaluationTranslations.ru,
     ...problemOrdersTranslations.ru,
@@ -427,6 +430,7 @@ export const translations = {
     ...deliveryTestTranslations.en,
     ...elchiForecastTranslations.en,
     ...operatorMarketTranslations.en,
+    ...leadDistributionTranslations.en,
     ...broadcastTranslations.en,
     ...callEvaluationTranslations.en,
     ...problemOrdersTranslations.en,

@@ -6,6 +6,8 @@ import { useAffiliateStreamsQuery } from '../../features/affiliate/api/affiliate
 import { useAffiliateOfferQuery, useAllAffiliateOffersQuery, useUpdateStreamMutation, type AffiliateStream } from '../../features/affiliate/api/offersApi';
 import { feeAt, priceIssue } from '../../features/affiliate/lib/offerMath';
 import { withoutFieldName } from '../../features/affiliateIntegrations/lib/integrations';
+import { modeKey } from '../../features/leadDistribution/ui/distributionView';
+import { useDistributionDraft, type DistributionDraftState } from '../../features/leadDistribution/ui/useDistributionDraft';
 import type { StreamTemplate } from '../../features/affiliate/model/offerTypes';
 import { AdRulesDialog } from '../../features/affiliate/ui/AdRules';
 import { CopyLinkButton, StreamLinkBox } from '../../features/affiliate/ui/StreamLink';
@@ -23,6 +25,7 @@ import { formatMoney, formatMoneyNbsp } from '../../shared/ui/MoneyText/formatMo
 import { PageActionBar } from '../../shared/ui/PageActionBar/PageActionBar';
 import { StatusBadge } from '../../shared/ui/StatusBadge/StatusBadge';
 import { ChangesCard } from './components/ChangesCard';
+import { DistributionCard } from './components/DistributionCard';
 import { PostbackPixelsCard } from './components/PostbackPixelsCard';
 import { PriceCard } from './components/PriceCard';
 import { pricedOffer, type PricedOffer } from './model/pricedOffer';
@@ -36,8 +39,8 @@ const TEMPLATES: readonly { value: StreamTemplate; icon: typeof ImageIcon; hint:
 
 /**
  * «Sahifani sozlash» (FE-05, SOT-3; sotuvchi-sahifa-sozlash): shablon, narx (+ustama chegarasigacha),
- * sub1–sub5 va «Postback va piksellar» (FE-28: postback manzili, siri, Meta / TikTok piksel va CAPI tokeni).
- * Platforma to'xtatgan sahifa — faqat o'qish uchun.
+ * sub1–sub5, «Postback va piksellar» (FE-28: postback manzili, siri, Meta / TikTok piksel va CAPI tokeni) va «Lid taqsimoti»
+ * (FE-56: kim qo'ng'iroq qiladi). Platforma to'xtatgan sahifa — faqat o'qish uchun.
  */
 export default function AffiliatePageSettingsPage() {
   const { t } = useTranslation();
@@ -71,12 +74,15 @@ function StreamSettings({ stream, offer }: { stream: AffiliateStream; offer: Pri
   const [replacing, setReplacing] = useState({ secret: false, token: false });
   const ids = useId();
   const readOnly = stream.status === 'STOPPED';
+  const distribution = useDistributionDraft(stream.id, stream.code, readOnly, phone);
   const patch = formPatch(stream, form);
-  const dirty = !readOnly && Object.keys(patch).length > 0;
+  const formDirty = !readOnly && Object.keys(patch).length > 0;
+  const dirty = formDirty || distribution.dirty;
+  const saving = update.isPending || distribution.saving;
   const pixels = pixelErrors(form);
   const urlFormatError = postbackUrlError(form);
   const priceBad = form.price === null || priceIssue(offer, form.price) !== null;
-  const invalid = priceBad || pixels.meta || pixels.tiktok || urlFormatError;
+  const invalid = priceBad || pixels.meta || pixels.tiktok || urlFormatError || distribution.invalid;
   const guard = useLeaveGuard(dirty);
   const sum = (value: number) => t('affiliateHome.sum', { amount: formatMoney(value) });
   const set = (next: Partial<StreamForm>) => {
@@ -84,7 +90,15 @@ function StreamSettings({ stream, offer }: { stream: AffiliateStream; offer: Pri
     setForm((current) => ({ ...current, ...next }));
   };
 
-  const save = (after?: () => void) =>
+  // Sahifa avval saqlanadi, keyin lid taqsimoti (alohida so'rov); faqat taqsimot o'zgargan bo'lsa — faqat u.
+  const save = (after?: () => void) => {
+    if (!formDirty) {
+      distribution.save(() => {
+        setSavedAt(Date.now());
+        after?.();
+      });
+      return;
+    }
     update.mutate(
       { id: stream.id, patch },
       {
@@ -98,7 +112,7 @@ function StreamSettings({ stream, offer }: { stream: AffiliateStream; offer: Pri
             placement: phone ? 'top' : 'bottomRight',
             duration: 4,
           });
-          after?.();
+          distribution.save(after);
         },
         // BE-14: ichki manzil — `message: ['postbackUrl Ichki/xususiy …']`; matn maydon ostida (karta TC2).
         onError: (error) => {
@@ -107,10 +121,12 @@ function StreamSettings({ stream, offer }: { stream: AffiliateStream; offer: Pri
         },
       },
     );
+  };
   const reset = () => {
     setForm(formOf(stream));
     setReplacing({ secret: false, token: false });
     setUrlServerError(null);
+    distribution.reset();
   };
 
   const subtitle = savedAt
@@ -236,6 +252,8 @@ function StreamSettings({ stream, offer }: { stream: AffiliateStream; offer: Pri
             replacing={replacing}
             onReplace={(what) => setReplacing((current) => ({ ...current, [what]: true }))}
           />
+
+          <DistributionCard state={distribution} readOnly={readOnly} />
         </div>
 
         <ChangesCard
@@ -244,7 +262,7 @@ function StreamSettings({ stream, offer }: { stream: AffiliateStream; offer: Pri
           price={form.price}
           dirty={dirty}
           invalid={invalid}
-          saving={update.isPending}
+          saving={saving}
           justSaved={savedAt !== null}
           readOnly={readOnly}
           onSave={() => save()}
@@ -253,11 +271,11 @@ function StreamSettings({ stream, offer }: { stream: AffiliateStream; offer: Pri
         />
       </div>
 
-      {dirty || update.isPending ? (
+      {dirty || saving ? (
         <PageActionBar>
-          <button type="button" className={styles.barReset} onClick={reset} disabled={update.isPending}>{t('offer.cancel')}</button>
-          <button type="button" className={styles.barSave} onClick={() => save()} disabled={invalid || update.isPending}>
-            {update.isPending ? t('settings.saving') : t('settings.save')}
+          <button type="button" className={styles.barReset} onClick={reset} disabled={saving}>{t('offer.cancel')}</button>
+          <button type="button" className={styles.barSave} onClick={() => save()} disabled={invalid || saving}>
+            {saving ? t('settings.saving') : t('settings.save')}
           </button>
         </PageActionBar>
       ) : null}
@@ -290,7 +308,7 @@ function StreamSettings({ stream, offer }: { stream: AffiliateStream; offer: Pri
           <>
             <button type="button" className={styles.leaveDanger} onClick={guard.leave}>{t('settings.leaveWithout')}</button>
             <DialogCancel onClick={guard.stay}>{t('settings.stay')}</DialogCancel>
-            <DialogPrimary shortcut={false} disabled={invalid} saving={update.isPending} savingLabel={t('settings.saving')} onClick={() => save(guard.leave)}>
+            <DialogPrimary shortcut={false} disabled={invalid} saving={saving} savingLabel={t('settings.saving')} onClick={() => save(guard.leave)}>
               {t('settings.saveAndLeave')}
             </DialogPrimary>
           </>
@@ -298,7 +316,7 @@ function StreamSettings({ stream, offer }: { stream: AffiliateStream; offer: Pri
       >
         <div className={styles.leaveBox}>
           <span>{t('settings.leaveUnsaved')}</span>
-          <span>{changeSummary(t, stream, form, offer)}</span>
+          <span>{changeSummary(t, stream, form, offer, distribution)}</span>
         </div>
         <p className={styles.leaveNote}>{t('settings.leaveKeep', { price: t('affiliateHome.sum', { amount: formatMoneyNbsp(stream.salePrice) }), fee: t('affiliateHome.sum', { amount: formatMoneyNbsp(feeAt(offer, stream.salePrice)) }) })}</p>
       </Dialog>
@@ -307,8 +325,8 @@ function StreamSettings({ stream, offer }: { stream: AffiliateStream; offer: Pri
   );
 }
 
-/** Saqlanmagan o'zgarishlar qisqacha: «Narx: 262 000 → 287 000 so‘m · haqingiz 65 000 → 86 250», shablon, sub, postback va piksellar. */
-function changeSummary(t: ReturnType<typeof useTranslation>['t'], stream: AffiliateStream, form: StreamForm, offer: PricedOffer): string {
+/** Saqlanmagan o'zgarishlar qisqacha: «Narx: 262 000 → 287 000 so‘m · haqingiz 65 000 → 86 250», shablon, sub, postback, piksellar va lid taqsimoti. */
+function changeSummary(t: ReturnType<typeof useTranslation>['t'], stream: AffiliateStream, form: StreamForm, offer: PricedOffer, distribution: DistributionDraftState): string {
   const patch = formPatch(stream, form);
   const parts: string[] = [];
   if (patch.salePrice !== undefined) {
@@ -322,5 +340,6 @@ function changeSummary(t: ReturnType<typeof useTranslation>['t'], stream: Affili
   if (patch.template) parts.push(t('settings.leaveTemplate', { template: t(`streams.template.${patch.template}` as TranslationKey) }));
   if (SUB_KEYS.some((key) => patch[key] !== undefined)) parts.push(t('settings.subs'));
   if (['metaPixelId', 'tiktokPixelId', 'postbackUrl', 'postbackSecret', 'capiToken'].some((key) => patch[key as keyof typeof patch] !== undefined)) parts.push(t('pb.settings.title'));
+  if (distribution.dirty && distribution.draft) parts.push(t('ld.card.changed', { mode: t(modeKey(distribution.draft.mode)) }));
   return parts.join(' · ');
 }
