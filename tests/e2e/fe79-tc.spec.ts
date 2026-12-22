@@ -1,8 +1,8 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { db } from '../../src/mocks/db';
-import { REGION_TREE } from '../../src/mocks/fixtures/regions';
 import { mockActiveStreamIds } from '../../src/mocks/handlers/adminSellers';
 import { DELIVERY_TEST_NOTE_MOCK } from '../../src/mocks/handlers/deliveryTests';
+import { computeMockForecast } from '../../src/mocks/handlers/elchiForecast';
 import { addDays, tashkentDate } from '../../src/shared/lib/tashkentTime';
 import { openStaffLogin } from './support/auth';
 import { fixClock } from './support/clock';
@@ -12,7 +12,7 @@ import { installMockApi } from './support/mockApi';
 /**
  * FE-79: «Yetkazish rejimi A/B testi» (NRX-11, №191 admin-ab-test — «Yetkazish ko‘rinishi» ichida) va «Elchi quvvat
  * prognozi» (ELC-7, №192 admin-elchi-prognoz — Integratsiyalar → «Elchi prognozi»). Taxtalar chizilmagan (DZ-17).
- * A/B — backend BE-102 (dev 5d1d54a) mocki; prognoz — taklif API (BE-101) mocki.
+ * A/B — backend BE-102 (dev 5d1d54a) mocki; prognoz — backend BE-101 (dev 1c296dd) mocki (qo'lda qayta yuborish — taklif).
  * Kartadagi TC: 1 — natija API bilan bir xil; 2 — to'xtatish tasdiq bilan; 3 — xato holati; 4 — test yoqildi →
  * oqimlar teng bo'lindi; 5 — prognoz kunlik yuborish jurnalida. Soat: 16.12.2026 12:00 (Toshkent).
  * Admin — Nodira K. (900000007), superadmin — Akmal S. (900000008).
@@ -276,78 +276,169 @@ test.describe('A/B sinovi', () => {
 });
 
 test.describe('Elchi prognozi', () => {
+  type ApiRegion = { regionSoato: string; regionName: string | null; pending: number; average: number; forecast: number };
+  type ApiForecast = { asOfDate: string; weeks: number; days: Array<{ date: string; total: number; regions: ApiRegion[] }> };
+  type ApiDispatch = { date: string; status: string; channel: string; attempts: number; nextDayTotal: number; forecast: ApiForecast };
+  const ddmm = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}`;
+  const full = (day: string) => `${ddmm(day)}.${day.slice(0, 4)}`;
+  const isForecast = (url: string) => /\/api\/v1\/admin\/elchi-forecast(\?|$)/.test(url);
+  const isDispatches = (url: string) => url.includes('/api/v1/admin/elchi-forecast/dispatches');
+
   async function openForecast(page: Page) {
     await page.goto('/admin/integrations/forecast');
     await expect(page.getByRole('link', { name: 'Elchi prognozi' })).toHaveAttribute('aria-current', 'page');
   }
 
-  test('ELC-7: viloyatlar bo‘yicha kunlik posilkalar = API; yuborish holati va jadval', async ({ page }) => {
+  test('ELC-7: viloyatlar bo‘yicha posilkalar = API (ertadan 3 kun, ertaga — tasdiqlanganlar bilan); holat va kanal o‘chiq izohi', async ({ page }) => {
     await signIn(page);
-    const response = page.waitForResponse((item) => item.url().includes('/admin/integration/elchi-forecast?'));
+    const response = page.waitForResponse((item) => isForecast(item.url()));
     await openForecast(page);
-    const api = ((await (await response).json()) as { data: { dates: string[]; totals: number[]; total: number; regions: Array<{ regionCode: string; parcels: number[]; total: number }> } }).data;
+    const api = ((await (await response).json()) as { data: ApiForecast }).data;
     await expect(forecast(page)).toBeVisible();
-    await expect(page.getByTestId('forecast-table').locator('tbody tr')).toHaveCount(REGION_TREE.length);
-    const first = api.regions[0];
-    await expect(page.getByTestId(`forecast-row-${first.regionCode}`).locator('td').last()).toHaveText(String(first.total));
-    await expect(page.getByTestId('forecast-totals').locator('td').last()).toHaveText(String(api.total));
-    await expect(page.getByTestId('forecast-totals').locator('td').nth(1)).toHaveText(String(api.totals[0]));
-    expect(api.dates[0]).toBe(addDays(tashkentDate(), 1));
-    await expect(page.getByTestId('forecast-kpi-tomorrow')).toContainText(String(api.totals[0]));
-    await expect(page.getByTestId('forecast-kpi-week')).toContainText(String(api.total));
-    // 12:00 — bugungi yuborish vaqti (18:00) hali kelmagan.
+    expect(api.days.map((day) => day.date)).toEqual([1, 2, 3].map((n) => addDays(tashkentDate(), n)));
+    const table = page.getByTestId('forecast-table');
+    await expect(table.locator('thead th')).toHaveText(['Viloyat', `Pa${ddmm(api.days[0].date)}`, `Ju${ddmm(api.days[1].date)}`, `Sh${ddmm(api.days[2].date)}`, 'Jami']);
+    await expect(table.locator('tbody tr')).toHaveCount(api.days[0].regions.length);
+    // Har viloyat: kunlar bo'yicha server `forecast` qiymatlari va jami; eng ko'p jami — birinchi qatorda.
+    const sums = api.days[0].regions.map((region) => ({ ...region, cells: api.days.map((day) => day.regions.find((item) => item.regionSoato === region.regionSoato)?.forecast ?? 0) }))
+      .map((region) => ({ ...region, total: region.cells.reduce((sum, value) => sum + value, 0) }))
+      .sort((a, b) => b.total - a.total || a.regionSoato.localeCompare(b.regionSoato));
+    for (const region of sums.slice(0, 4)) {
+      await expect(page.getByTestId(`forecast-row-${region.regionSoato}`).locator('th, td')).toHaveText([region.regionName ?? '', ...region.cells.map(String), String(region.total)]);
+    }
+    await expect(table.locator('tbody tr').first()).toHaveAttribute('data-testid', `forecast-row-${sums[0].regionSoato}`);
+    const grand = api.days.reduce((sum, day) => sum + day.total, 0);
+    await expect(page.getByTestId('forecast-totals').locator('td')).toHaveText(['Jami', ...api.days.map((day) => String(day.total)), String(grand)]);
+    const pending = api.days[0].regions.reduce((sum, region) => sum + region.pending, 0);
+    expect(pending).toBeGreaterThan(0);
+    await expect(page.getByTestId('forecast-kpi-tomorrow')).toContainText(String(api.days[0].total));
+    await expect(page.getByTestId('forecast-kpi-tomorrow')).toContainText(`Pa ${ddmm(api.days[0].date)} · tasdiqlangan ${String(pending)} ta`);
+    await expect(page.getByTestId('forecast-kpi-week')).toContainText('3 kun jami');
+    await expect(page.getByTestId('forecast-kpi-week')).toContainText(String(grand));
+    await expect(page.getByTestId('forecast-kpi-region')).toContainText(sums[0].regionName ?? '');
+    // 12:00 — bugungi qator hali yo'q (server 18:00 dan keyin yaratadi); oxirgisi — kecha, kanal o'chiq.
     await expect(page.getByTestId('forecast-kpi-send')).toHaveAttribute('data-state', 'waiting');
-    await expect(page.getByTestId('forecast-kpi-send')).toContainText('Bugun 18:00 da yuboriladi');
-    await expect(forecast(page)).toContainText('Prognoz har kuni 18:00 da Elchi jamoasiga avtomatik yuboriladi');
+    await expect(page.getByTestId('forecast-kpi-send')).toContainText(`Kutilmoqda`);
+    await expect(page.getByTestId('forecast-kpi-send')).toContainText(`Bugungisi hali yo‘q · oxirgisi ${ddmm(addDays(tashkentDate(), -1))}`);
+    await expect(page.getByTestId('forecast-method')).toContainText('oxirgi 4 hafta shu hafta kunidagi yangi buyurtmalar o‘rtachasi');
+    await expect(page.getByTestId('forecast-channel-off')).toContainText('Elchi’ga yuborish kanali hali ulanmagan');
     await expect(page.getByTestId('forecast-banner')).toHaveCount(0);
+    // Server bermaydigan amal yo'q: «Hozir yuborish» tugmasi olib tashlangan.
+    await expect(page.getByRole('button', { name: 'Hozir yuborish' })).toHaveCount(0);
     await expectNoInternalMarkers(page);
   });
 
-  test('TC5: prognoz kunlik yuborish jurnalida (har kun bitta, yangisi oldin)', async ({ page }) => {
+  test('TC5: prognoz kunlik yuborish tarixida (kunga bitta, yangisi tepada) — tarix = API', async ({ page, context }) => {
     await signIn(page);
+    // 1-sahifa sahifa ochilganda yuklanadi (holat KPI si uchun) — oyna shu javobni ko'rsatadi.
+    const response = page.waitForResponse((item) => isDispatches(item.url()) && item.url().includes('page=1'));
     await openForecast(page);
     await page.getByTestId('forecast-history-open').click();
     const history = page.getByTestId('forecast-history');
     await expect(history).toBeVisible();
+    const api = ((await (await response).json()) as { data: { items: ApiDispatch[]; total: number } }).data;
     const rows = history.getByTestId('forecast-history-rows').locator('tbody tr');
-    await expect(rows).toHaveCount(14);
+    await expect(rows).toHaveCount(api.items.length);
+    expect(api.total).toBe(14);
     const yesterday = addDays(tashkentDate(), -1);
-    const ddmm = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}`;
-    await expect(rows.first()).toContainText(`${ddmm(yesterday)}.${yesterday.slice(0, 4)}`);
+    const [latest] = api.items;
+    expect(latest.date).toBe(yesterday);
+    const copy = latest.forecast.days;
+    await expect(rows.first().locator('td')).toHaveText([
+      `${full(yesterday)}Se`,
+      `ertaga ${String(latest.nextDayTotal)} ta${ddmm(copy[0].date)} – ${ddmm(copy[2].date)}: ${copy.map((day) => day.total).join(' · ')}`,
+      'Kanal o‘chiq',
+      'O‘chiqurinish: 0',
+      `${full(yesterday)}, 18:00`,
+    ]);
+    await expect(rows.nth(1)).toContainText(full(addDays(yesterday, -1)));
+    await expectNoInternalMarkers(page);
+
+    // Kanal yoqilgan (sinov kanali) — har kun «Yuborildi», urinish 1.
+    await scenario(context, 'mockElchiForecast', 'sent');
+    await page.reload();
+    await page.getByTestId('forecast-history-open').click();
     await expect(rows.first()).toContainText('Yuborildi');
-    await expect(rows.first()).toContainText('Jadval bo‘yicha');
-    await expect(rows.nth(1)).toContainText(ddmm(addDays(yesterday, -1)));
+    await expect(rows.first()).toContainText('Sinovurinish: 1');
+    await expect(page.getByTestId('forecast-channel-off')).toHaveCount(0);
   });
 
-  test('TC3 (prognoz): yuborish xato — banner, qayta yuborish tasdiq bilan → jurnalda «Qo‘lda»', async ({ page, context }) => {
+  test('TC3 (prognoz): yuborilmadi — qizil banner, adminlarga xabar; qayta yuborish tasdiq bilan → «Yuborildi»', async ({ page, context }) => {
     await scenario(context, 'mockElchiForecast', 'failed');
     await signIn(page);
     await openForecast(page);
-    await expect(page.getByTestId('forecast-kpi-send')).toHaveAttribute('data-state', 'failed');
-    // Xato kechagi yuborishda — KPI da kun ham bor.
     const yesterday = addDays(tashkentDate(), -1);
-    await expect(page.getByTestId('forecast-kpi-send')).toContainText(`${yesterday.slice(8, 10)}.${yesterday.slice(5, 7)}, 18:00 dan beri`);
+    await expect(page.getByTestId('forecast-kpi-send')).toHaveAttribute('data-state', 'failed');
+    await expect(page.getByTestId('forecast-kpi-send')).toContainText(`Yuborilmadi${ddmm(yesterday)} · 4 urinish xato`);
     const banner = page.getByTestId('forecast-banner');
-    await expect(banner).toContainText('prognoz Elchi jamoasiga yuborilmadi');
-    await expect(page.getByTestId('forecast-banner-error')).toContainText('504 Gateway Timeout');
+    await expect(banner).toContainText(`${full(yesterday)} dagi prognoz Elchi’ga yuborilmadi`);
+    await expect(page.getByTestId('forecast-banner-error')).toHaveText('Oxirgi xato: Elchi javob bermadi (504 Gateway Timeout) · 4 urinish');
+    await expect(banner).toContainText(`Administratorlarga xabar yuborildi: ${full(yesterday)}, 18:45`);
     await banner.getByTestId('forecast-resend').click();
-    const dialog = page.getByTestId('forecast-send-dialog');
-    await expect(dialog).toBeVisible();
+    const dialog = page.getByTestId('forecast-retry-dialog');
+    await expect(dialog).toContainText(`${full(yesterday)} dagi prognoz Elchi’ga yana bir marta yuboriladi`);
+    await expect(dialog).toContainText('Sinov · urinish: 4');
+    const request = page.waitForRequest((item) => item.url().endsWith(`/admin/elchi-forecast/dispatches/${yesterday}/retry`) && item.method() === 'POST');
     await dialog.getByRole('button', { name: 'Yuborish' }).click();
+    expect((await request).postData()).toBeNull();
     await expect(dialog).toBeHidden();
     await expect(page.getByText('Prognoz yuborildi')).toBeVisible();
-    await expect(page.getByTestId('forecast-kpi-send')).toHaveAttribute('data-state', 'sent');
     await expect(page.getByTestId('forecast-banner')).toHaveCount(0);
+    await expect(page.getByTestId('forecast-kpi-send')).toHaveAttribute('data-state', 'waiting');
     await page.getByTestId('forecast-history-open').click();
     const rows = page.getByTestId('forecast-history').getByTestId('forecast-history-rows').locator('tbody tr');
-    await expect(rows.first()).toContainText('Qo‘lda · Nodira K.');
-    await expect(rows.nth(1)).toContainText('Xato');
+    await expect(rows.first()).toContainText('Yuborildi');
+    await expect(rows.first()).toContainText('urinish: 5');
   });
 
-  test('server hali bermaydi (404) va xato (500)', async ({ page, context }) => {
-    await scenario(context, 'mockElchiForecast', 'missing');
+  test('qayta yuborish: server bermasa (404 «Cannot POST») — oynada halol izoh, tugma yopiladi, xato oqimi yo‘q', async ({ page, context }) => {
+    await scenario(context, 'mockElchiForecast', 'failed');
+    await page.route('**/api/v1/admin/elchi-forecast/dispatches/*/retry', (route) => route.fulfill({
+      status: 404, contentType: 'application/json',
+      body: JSON.stringify({ statusCode: 404, message: `Cannot POST ${new URL(route.request().url()).pathname}`, errorCode: 'NOT_FOUND', requestId: 'e2e' }),
+    }));
     await signIn(page);
     await openForecast(page);
+    await page.getByTestId('forecast-resend').click();
+    const dialog = page.getByTestId('forecast-retry-dialog');
+    await dialog.getByRole('button', { name: 'Yuborish' }).click();
+    await expect(dialog.getByTestId('forecast-retry-error')).toContainText('Server qo‘lda qayta yuborishni hali bermaydi');
+    await expect(dialog.getByTestId('forecast-retry-error')).toHaveAttribute('data-missing', 'true');
+    await expect(dialog.getByRole('button', { name: 'Yuborish' })).toBeDisabled();
+    await expect(page.locator('.ant-notification-notice')).toHaveCount(0);
+    await expect(page.getByTestId('forecast-banner')).toBeVisible();
+  });
+
+  test('qayta urinish kutilmoqda — sariq banner (server o‘zi urinadi), qo‘lda yuborish tugmasi yo‘q', async ({ page, context }) => {
+    await scenario(context, 'mockElchiForecast', 'retry');
+    await signIn(page);
+    await openForecast(page);
+    await expect(page.getByTestId('forecast-kpi-send')).toHaveAttribute('data-state', 'pending');
+    await expect(page.getByTestId('forecast-kpi-send')).toContainText('2 urinish xato · keyingisi 18:30 da');
+    const banner = page.getByTestId('forecast-banner');
+    await expect(banner).toHaveAttribute('data-state', 'pending');
+    await expect(banner).toContainText('Prognoz Elchi’ga hali yetmadi — keyingi urinish 18:30 da');
+    await expect(banner).toContainText('Server o‘zi qayta urinadi');
+    await expect(banner.getByTestId('forecast-resend')).toHaveCount(0);
+  });
+
+  test('bo‘sh tarix, viloyat nomi kelmasa, server hali bermaydi (404) va xato (500)', async ({ page, context }) => {
+    await scenario(context, 'mockElchiForecast', 'empty');
+    await signIn(page);
+    await openForecast(page);
+    await expect(page.getByTestId('forecast-kpi-send')).toHaveAttribute('data-state', 'none');
+    await expect(page.getByTestId('forecast-kpi-send')).toContainText('Hali yo‘q');
+    await page.getByTestId('forecast-history-open').click();
+    await expect(page.getByTestId('forecast-history-empty')).toContainText('Hali yuborilmagan');
+    await page.keyboard.press('Escape');
+
+    // Elchi geo keshi javob bermadi — nom o'rniga SOATO kodi, prognoz baribir.
+    await scenario(context, 'mockElchiForecast', 'noNames');
+    await page.reload();
+    await expect(page.getByTestId('forecast-row-1726').locator('th')).toHaveText('Viloyat 1726');
+
+    await scenario(context, 'mockElchiForecast', 'missing');
+    await page.reload();
     await expect(page.getByTestId('forecast-missing')).toContainText('Prognoz hali mavjud emas');
     await expect(page.getByTestId('forecast-missing')).toContainText('Server Elchi prognozini hali bermaydi');
     await scenario(context, 'mockElchiForecast', 'error');
@@ -379,8 +470,11 @@ for (const viewport of [{ name: 'planshet 900', width: 900, height: 1100 }, { na
 
       await page.goto('/admin/integrations/forecast');
       await expect(forecast(page)).toBeVisible();
-      if (phone) await expect(page.getByTestId('forecast-table').getByRole('listitem')).toHaveCount(REGION_TREE.length);
+      if (phone) await expect(page.getByTestId('forecast-table').getByRole('listitem')).toHaveCount(computeMockForecast(Date.now()).days[0].regions.length);
       await expectNoHorizontalOverflow(page, ['[data-testid="forecast-card"]']);
+      await page.getByTestId('forecast-history-open').click();
+      await expect(page.getByTestId('forecast-history-rows')).toBeVisible();
+      await expectNoHorizontalOverflow(page, ['[data-testid="forecast-history"]']);
     });
   });
 }
