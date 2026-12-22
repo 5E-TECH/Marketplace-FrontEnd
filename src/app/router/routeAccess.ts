@@ -50,11 +50,15 @@ export interface NavGroup {
   routes: AppRoute[];
 }
 
-/** Rol menyusi — manifest tartibida, guruhlarga bo'lingan. */
-export function getNavGroups(role: UserRole): NavGroup[] {
+/**
+ * Rol menyusi — manifest tartibida, guruhlarga bo'lingan. Rol ichidagi bir guruhga tegishli bandlar (`useNavVisible`,
+ * masalan YaTT operator «Kabinetim») faqat karkas menyusida (`withAudience`) — rol menyusi (rol paneli, 404) ularsiz.
+ */
+export function getNavGroups(role: UserRole, { withAudience = false }: { withAudience?: boolean } = {}): NavGroup[] {
   const groups: NavGroup[] = [];
   for (const route of appRoutes) {
     if (!route.navIcon || !(route.navRoles ?? route.roles).includes(role)) continue;
+    if (route.useNavVisible && !withAudience) continue;
     const last = groups.at(-1);
     if (last && last.label === route.navGroup) last.routes.push(route);
     else groups.push({ label: route.navGroup, routes: [route] });

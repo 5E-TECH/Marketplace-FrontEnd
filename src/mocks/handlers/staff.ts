@@ -2,7 +2,7 @@ import { http } from 'msw';
 import { db } from '../db';
 import type { MockAuditEntry } from '../fixtures/staff';
 import { freshTwoFactorAccount } from '../fixtures/twoFactor';
-import { allMockAccounts, createMockStaff, digitsOf, findMockUser, findMockUserById, mockTokenFor, revokeMockSessions, type MockAccount } from '../fixtures/users';
+import { allMockAccounts, createMockStaff, digitsOf, findMockUser, findMockUserById, isIndependentMockOperator, mockTokenFor, revokeMockSessions, type MockAccount } from '../fixtures/users';
 import { MOCK_OPERATORS } from '../orderStore';
 import { deleteMockOperatorPhone, mockOperatorPhone, setMockOperatorPhone } from '../telephony';
 import { API, fail, ok, pageOf } from '../utils';
@@ -196,7 +196,8 @@ export const staffHandlers = [
     const sanction = url.searchParams.get('sanction');
     if (role && !KNOWN_ROLES.includes(role)) return invalid('role', `role must be one of the following values: ${KNOWN_ROLES.join(', ')}`);
     if (sanction !== null && !SANCTIONS.includes(sanction)) return invalid('sanction', `sanction must be one of the following values: ${SANCTIONS.join(', ')}`);
-    const accounts = allMockAccounts().filter((account) => !account.isDeleted)
+    // Taklif (fe-57 §10): YaTT operatorlar xodim emas — ro'yxatda yo'q, ular «Operator bozori» yorlig'ida.
+    const accounts = allMockAccounts().filter((account) => !account.isDeleted && !isIndependentMockOperator(account))
       .filter((account) => (unknownRole ? !KNOWN_ROLES.includes(account.role) : KNOWN_ROLES.includes(account.role)))
       .filter((account) => (role ? account.role === role : unknownRole || account.role !== 'SUPERADMIN'))
       .filter((account) => blocked === null || account.isBlocked === (blocked === 'true'))

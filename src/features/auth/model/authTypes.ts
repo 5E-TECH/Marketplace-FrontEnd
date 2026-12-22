@@ -55,6 +55,11 @@ export interface AuthUser {
    * Yo'q — backend maydonni bermadi (eski versiya): til faqat brauzerda saqlanadi va serverga yuborilmaydi.
    */
   language?: UserLanguage;
+  /**
+   * Taklif (fe-57 §1): operator turi — `INDEPENDENT` — YaTT operator (ariza va shartnoma bilan, «Kabinetim»);
+   * maydon yo'q yoki `STAFF` — shtatdagi operator (ish joyi darhol ochiq).
+   */
+  operatorKind?: 'STAFF' | 'INDEPENDENT';
 }
 
 /** BE-90: profil tillari (`identity.users.language`, sukut `uz`). Interfeysdagi `en` — faqat brauzerda. */
