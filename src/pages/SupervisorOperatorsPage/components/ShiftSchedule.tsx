@@ -1,13 +1,13 @@
-import { ChevronLeft, ChevronRight, CircleCheck, Copy } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CircleAlert, CircleCheck, Copy, MessageSquare } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { rangeText } from '../../../features/adminMetrics/lib/period';
 import { PendingNote } from '../../../features/adminMetrics/ui/MetricsParts';
 import shared from '../../../features/adminMetrics/ui/metrics.module.css';
 import { shiftMap, shiftSlot } from '../../../features/shifts/api/shiftsApi';
-import { useSaveShiftsMutation, useTeamShiftsQuery } from '../../../features/shifts/api/shiftsQueries';
-import { copyWeekInputs, ddmm, hoursText, mondayOf, parseWeek, shiftWorkMinutes, weekDates, weekdayIndex } from '../../../features/shifts/lib/shiftWeek';
-import type { Shift, ShiftSaveResult } from '../../../features/shifts/model/shiftTypes';
+import { useApplyShiftsMutation, useTeamShiftsQuery } from '../../../features/shifts/api/shiftsQueries';
+import { copyWeekOps, ddmm, hoursText, isOvernight, mondayOf, parseWeek, shiftLength, weekDates, weekdayIndex } from '../../../features/shifts/lib/shiftWeek';
+import type { Shift, ShiftPlanResult } from '../../../features/shifts/model/shiftTypes';
 import { displayName } from '../../../features/staff/lib/staffFormat';
 import { userCode } from '../../../features/staff/model/staffRules';
 import type { TeamMember } from '../../../features/staff/model/teamTypes';
@@ -22,9 +22,6 @@ import { ShiftDialog } from './ShiftDialog';
 import type { ShiftLayout } from './ShiftTab';
 import styles from './ShiftTab.module.css';
 
-/** Oldinga ko'pi bilan ~2 oy (backend: sana bugundan 62 kundan oshmaydi). */
-const AHEAD_DAYS = 62;
-
 interface ShiftScheduleProps {
   layout: ShiftLayout;
   members: readonly TeamMember[];
@@ -33,9 +30,10 @@ interface ShiftScheduleProps {
 }
 
 /**
- * «Haftalik jadval» (nazoratchi-smena «haftalik»): operatorlar × 7 kun, katakni bosish — smena oynasi; o'tgan kunlar
- * o'zgarmaydi. «O‘tgan haftadan nusxa» — o'tgan hafta shu haftaga. Hafta URL da (`?hafta=`). Telefonda — kun tanlanadi,
- * ostida operatorlar ro'yxati.
+ * «Haftalik jadval» (nazoratchi-smena «haftalik»): operatorlar × 7 kun, katakni bosish — smena oynasi (o'tgan kun ham —
+ * backend ruxsat beradi, o'zgarish hisobotga ta'sir qiladi). «O‘tgan haftadan nusxa» — o'tgan hafta shu haftaga
+ * (bugundan boshlab). Hafta URL da (`?hafta=`). Telefonda — kun tanlanadi, ostida operatorlar ro'yxati. Jadval — real
+ * `GET /supervisor/shifts`, saqlash — `POST` / `PATCH` / `DELETE /supervisor/shifts`.
  */
 export function ShiftSchedule({ layout, members, today, segment }: ShiftScheduleProps) {
   const { t } = useTranslation();
@@ -46,7 +44,7 @@ export function ShiftSchedule({ layout, members, today, segment }: ShiftSchedule
   const query = useTeamShiftsQuery(monday, sunday);
   const [editing, setEditing] = useState<{ member: TeamMember; date: string } | null>(null);
   const [copying, setCopying] = useState(false);
-  const [saved, setSaved] = useState<{ week: string; result: ShiftSaveResult } | null>(null);
+  const [saved, setSaved] = useState<{ week: string; result: ShiftPlanResult } | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
 
   const result = query.data;
@@ -55,11 +53,8 @@ export function ShiftSchedule({ layout, members, today, segment }: ShiftSchedule
   const available = !loading && result?.available === true;
   const unavailable = !loading && result?.available === false;
   const failed = query.isError && !result;
-  const items = result?.available && !loading ? result.data.items : null;
+  const items = result?.available && !loading ? result.data : null;
   const shifts = useMemo(() => shiftMap(items ?? []), [items]);
-  const grace = result?.available ? result.data.graceMinutes : null;
-  const savedItems = saved?.week === monday ? saved.result.items : null;
-  const savedKeys = new Set(savedItems?.map((item) => shiftSlot(item.operatorId, item.date)) ?? []);
 
   const setWeek = (next: string) => {
     const search = new URLSearchParams(window.location.search);
@@ -68,39 +63,40 @@ export function ShiftSchedule({ layout, members, today, segment }: ShiftSchedule
     setParams(search, { replace: true });
     setPicked(null);
   };
-  const nextMonday = addDays(monday, 7);
-  const canNext = nextMonday <= addDays(today, AHEAD_DAYS);
   const isCurrent = monday === mondayOf(today);
   const canCopy = available && sunday >= today && members.length > 0;
 
-  const shiftOf = (member: TeamMember, date: string): Shift | null => shifts.get(shiftSlot(member.user.id, date)) ?? null;
+  const shiftOf = (operatorId: string, date: string): Shift | null => shifts.get(shiftSlot(operatorId, date)) ?? null;
   const dayName = (date: string) => t(`smn.wd.${weekdayIndex(date)}` as TranslationKey);
   const weekMinutes = (member: TeamMember) => dates.reduce((sum, date) => {
-    const shift = shiftOf(member, date);
-    return sum + (shift ? shiftWorkMinutes(shift) : 0);
+    const shift = shiftOf(member.user.id, date);
+    return sum + (shift ? shiftLength(shift) : 0);
   }, 0);
   const totalMinutes = members.reduce((sum, member) => sum + weekMinutes(member), 0);
-  const dayCount = (date: string) => members.filter((member) => shiftOf(member, date)).length;
+  const dayCount = (date: string) => members.filter((member) => shiftOf(member.user.id, date)).length;
 
   const cell = (member: TeamMember, date: string) => {
     const name = displayName(member.user);
-    const shift = shiftOf(member, date);
-    const editable = available && date >= today;
-    const known = available;
-    const value = !known ? t('smn.cell.unknown') : shift ? t('smn.cell.shiftAria', { start: shift.start, end: shift.end, break: shift.breakMinutes }) : t('smn.cell.off');
+    const shift = shiftOf(member.user.id, date);
+    const value = !available ? t('smn.cell.unknown') : shift ? t('smn.cell.shiftAria', { start: shift.start, end: shift.end }) : t('smn.cell.off');
     return (
       <button
         type="button"
         className={styles.cell}
         data-kind={shift ? 'shift' : 'off'}
-        data-saved={savedKeys.has(shiftSlot(member.user.id, date)) || undefined}
-        disabled={!editable}
+        data-past={date < today || undefined}
+        disabled={!available}
         aria-label={t('smn.cell.aria', { name, day: `${dayName(date)} ${ddmm(date)}`, value })}
-        title={editable ? undefined : date < today && known ? t('smn.cell.past') : undefined}
+        title={shift?.comment ?? undefined}
         data-testid={`shift-cell-${member.user.id}-${date}`}
         onClick={() => setEditing({ member, date })}
       >
-        {!known ? '—' : shift ? <>{shift.start}–{shift.end}<small>{t('smn.cell.break', { m: shift.breakMinutes })}</small></> : t('smn.cell.off')}
+        {!available ? '—' : shift ? (
+          <>
+            {shift.start}–{shift.end}
+            <small>{isOvernight(shift) ? t('smn.cell.overnight') : hoursText(t, shiftLength(shift))}{shift.comment ? <MessageSquare aria-hidden /> : null}</small>
+          </>
+        ) : t('smn.cell.off')}
       </button>
     );
   };
@@ -119,19 +115,31 @@ export function ShiftSchedule({ layout, members, today, segment }: ShiftSchedule
     <div className={styles.week}>
       <button type="button" className={styles.iconButton} aria-label={t('smn.week.prev')} onClick={() => setWeek(addDays(monday, -7))} data-testid="shift-week-prev"><ChevronLeft aria-hidden /></button>
       <span className={styles.weekLabel} aria-live="polite" data-testid="shift-week">{rangeText(monday, sunday)}</span>
-      <button type="button" className={styles.iconButton} aria-label={t('smn.week.next')} disabled={!canNext} onClick={() => setWeek(nextMonday)} data-testid="shift-week-next"><ChevronRight aria-hidden /></button>
+      <button type="button" className={styles.iconButton} aria-label={t('smn.week.next')} onClick={() => setWeek(addDays(monday, 7))} data-testid="shift-week-next"><ChevronRight aria-hidden /></button>
     </div>
   );
 
+  const outcome = saved && saved.week === monday ? saved.result : null;
   const notices = (
     <>
       {unavailable ? <PendingNote testId="shift-schedule-pending">{t('smn.schedule.pending')}</PendingNote> : null}
       {failed ? <LoadError variant="row" error={query.error} onRetry={() => void query.refetch()} title={t('smn.schedule.error')} /> : null}
-      {saved && saved.week === monday ? (
+      {outcome && outcome.created + outcome.updated + outcome.removed > 0 ? (
         <p className={styles.notice} data-tone="success" role="status" data-testid="shift-saved">
           <CircleCheck aria-hidden />
-          <span>{t('smn.saved', { saved: saved.result.saved, removed: saved.result.removed })}</span>
+          <span>{t('smn.saved', { created: outcome.created, updated: outcome.updated, removed: outcome.removed })}</span>
         </p>
+      ) : null}
+      {outcome && outcome.failed.length > 0 ? (
+        <div className={styles.notice} data-tone="danger" role="alert" data-testid="shift-save-failed">
+          <CircleAlert aria-hidden />
+          <div>
+            <span>{t('smn.savedFailed', { count: outcome.failed.length })}</span>
+            <ul className={styles.failList}>
+              {outcome.failed.map((item) => <li key={`${item.date}-${item.message}`}>{ddmm(item.date)} — {item.message}</li>)}
+            </ul>
+          </div>
+        </div>
       ) : null}
       {loading && !failed ? <p className={shared.loadingLine} role="status"><span className={shared.spinner} aria-hidden />{t('smn.loading')}</p> : null}
     </>
@@ -156,10 +164,7 @@ export function ShiftSchedule({ layout, members, today, segment }: ShiftSchedule
         <div className={styles.cardHead}>
           <div className={styles.cardTitle}>
             <h2 id="shift-schedule-title">{t('smn.schedule.title')}</h2>
-            <p>
-              {t('smn.schedule.sub', { range: rangeText(monday, sunday), count: members.length })}
-              {grace !== null ? ` · ${t('smn.graceSub', { m: grace })}` : ''}
-            </p>
+            <p>{t('smn.schedule.sub', { range: rangeText(monday, sunday), count: members.length })}</p>
           </div>
           {phone ? <button type="button" className={styles.ghost} disabled={!canCopy} onClick={() => setCopying(true)} data-testid="shift-copy"><Copy aria-hidden />{t('smn.copyShort')}</button> : null}
         </div>
@@ -225,7 +230,8 @@ export function ShiftSchedule({ layout, members, today, segment }: ShiftSchedule
           operatorId={editing.member.user.id}
           date={editing.date}
           today={today}
-          shift={shiftOf(editing.member, editing.date)}
+          shift={shiftOf(editing.member.user.id, editing.date)}
+          existing={(date) => shiftOf(editing.member.user.id, date)}
           onClose={() => setEditing(null)}
           onSaved={(next) => {
             setSaved({ week: monday, result: next });
@@ -256,25 +262,31 @@ interface CopyWeekDialogProps {
   operatorIds: readonly string[];
   current: ReadonlyMap<string, Shift>;
   onClose: () => void;
-  onSaved: (result: ShiftSaveResult) => void;
+  onSaved: (result: ShiftPlanResult) => void;
 }
 
-/** «O‘tgan haftadan nusxa»: o'tgan hafta yuklanadi, nechta katak o'zgarishi aytiladi, keyin bitta so'rovda saqlanadi. */
+/** «O‘tgan haftadan nusxa»: o'tgan hafta yuklanadi, nechta katak o'zgarishi aytiladi, keyin ketma-ket saqlanadi. */
 function CopyWeekDialog({ monday, today, operatorIds, current, onClose, onSaved }: CopyWeekDialogProps) {
   const { t } = useTranslation();
   const from = addDays(monday, -7);
   const to = addDays(monday, -1);
   const previous = useTeamShiftsQuery(from, to);
-  const save = useSaveShiftsMutation();
+  const save = useApplyShiftsMutation();
   const [error, setError] = useState<string | null>(null);
   const data = previous.data;
-  const inputs = data?.available && !previous.isPlaceholderData
-    ? copyWeekInputs(shiftMap(data.data.items), current, operatorIds, monday, today, shiftSlot)
+  const ops = data?.available && !previous.isPlaceholderData
+    ? copyWeekOps(shiftMap(data.data), current, operatorIds, monday, today, shiftSlot)
     : null;
   const run = () => {
-    if (!inputs?.length) return;
+    if (!ops?.length) return;
     setError(null);
-    save.mutate(inputs, { onSuccess: onSaved, onError: (reason) => setError(getApiErrorMessage(reason)) });
+    save.mutate(ops, {
+      onSuccess: (result) => {
+        if (result.failed.length === ops.length) setError(result.failed.map((item) => `${ddmm(item.date)} — ${item.message}`).join(' · '));
+        else onSaved(result);
+      },
+      onError: (reason) => setError(getApiErrorMessage(reason)),
+    });
   };
   return (
     <Dialog
@@ -288,17 +300,17 @@ function CopyWeekDialog({ monday, today, operatorIds, current, onClose, onSaved 
       footer={(
         <>
           <DialogCancel onClick={onClose} disabled={save.isPending}>{t('smn.dialog.cancel')}</DialogCancel>
-          <DialogPrimary onClick={run} disabled={!inputs?.length} saving={save.isPending} savingLabel={t('smn.dialog.saving')} icon={<Copy />}>{t('smn.copy.run')}</DialogPrimary>
+          <DialogPrimary onClick={run} disabled={!ops?.length} saving={save.isPending} savingLabel={t('smn.dialog.saving')} icon={<Copy />}>{t('smn.copy.run')}</DialogPrimary>
         </>
       )}
     >
       <div className={styles.dialogBody}>
         {previous.isError && !data ? <LoadError variant="row" error={previous.error} onRetry={() => void previous.refetch()} title={t('smn.schedule.error')} /> : null}
         {data?.available === false ? <PendingNote>{t('smn.schedule.pending')}</PendingNote> : null}
-        {!inputs && !previous.isError && data?.available !== false ? <p className={shared.loadingLine} role="status"><span className={shared.spinner} aria-hidden />{t('smn.loading')}</p> : null}
-        {inputs ? (
+        {!ops && !previous.isError && data?.available !== false ? <p className={shared.loadingLine} role="status"><span className={shared.spinner} aria-hidden />{t('smn.loading')}</p> : null}
+        {ops ? (
           <p className={styles.summary} data-testid="shift-copy-count">
-            {inputs.length ? <>{t('smn.copy.count')} <strong>{inputs.length}</strong></> : t('smn.copy.none')}
+            {ops.length ? <>{t('smn.copy.count')} <strong>{ops.length}</strong></> : t('smn.copy.none')}
           </p>
         ) : null}
         <p className={styles.note}>{t('smn.copy.rules')}</p>

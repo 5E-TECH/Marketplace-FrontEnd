@@ -1,52 +1,54 @@
 import { CalendarClock, Save } from 'lucide-react';
 import { useId, useState } from 'react';
 import { ddmmyyyy } from '../../../features/adminMetrics/lib/period';
-import { useSaveShiftsMutation } from '../../../features/shifts/api/shiftsQueries';
-import { hoursText, sameShift, SHIFT_PRESETS, shiftInputs, shiftProblem, shiftWorkMinutes, weekdayIndex } from '../../../features/shifts/lib/shiftWeek';
-import type { ShiftSaveResult, ShiftTime } from '../../../features/shifts/model/shiftTypes';
+import { useApplyShiftsMutation } from '../../../features/shifts/api/shiftsQueries';
+import { hoursText, isOvernight, planShiftOps, sameShift, SHIFT_COMMENT_MAX, SHIFT_PRESETS, shiftLength, shiftProblem, weekdayIndex } from '../../../features/shifts/lib/shiftWeek';
+import type { Shift, ShiftPlanResult, ShiftTime } from '../../../features/shifts/model/shiftTypes';
 import { getApiErrorMessage } from '../../../shared/api/apiError';
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { tashkentClock, tashkentDate } from '../../../shared/lib/tashkentTime';
 import { Dialog, DialogCancel, DialogPrimary } from '../../../shared/ui/Dialog/Dialog';
 import { TimeSelect } from '../../../shared/ui/TimeSelect/TimeSelect';
 import styles from './ShiftTab.module.css';
-
-const BREAKS = [0, 15, 30, 45, 60, 90, 120];
 
 interface ShiftDialogProps {
   name: string;
   operatorId: string;
   date: string;
   today: string;
-  shift: ShiftTime | null;
+  shift: Shift | null;
+  /** Shu operatorning boshqa kunlaridagi smena (haftaning keyingi ish kunlari uchun). */
+  existing: (date: string) => Shift | null;
   onClose: () => void;
-  onSaved: (result: ShiftSaveResult) => void;
+  onSaved: (result: ShiftPlanResult) => void;
 }
 
 /**
- * Smena oynasi (katak bosilganda): tayyor smenalar, boshlanish va tugash (15 daqiqa qadam), ruxsat etilgan tanaffus,
- * «Dam olish»; ish kunida — «haftaning qolgan ish kunlariga ham». Qoidalar backend bilan bir xil: tugash keyin (tun
- * smenasi yo'q), 1–12 soat, tanaffus smenadan qisqa.
+ * Smena oynasi (katak bosilganda): tayyor smenalar, boshlanish va tugash (15 daqiqa qadam), izoh, «Dam olish»; ish
+ * kunida — «haftaning keyingi ish kunlariga ham». Qoidalar backend BE-88 bilan bir xil: tugash ≤ boshlanish — ertasi
+ * kuni (tungi smena), davomiyligi 1–16 soat; bir operatorga bir kunda bitta smena, vaqti kesishmaydi (409 — xabar shu
+ * yerda). Har kun alohida so'rov: smena yo'q — qo'shiladi, bor — o'zgartiriladi, dam olish — o'chiriladi.
  */
-export function ShiftDialog({ name, operatorId, date, today, shift, onClose, onSaved }: ShiftDialogProps) {
+export function ShiftDialog({ name, operatorId, date, today, shift, existing, onClose, onSaved }: ShiftDialogProps) {
   const { t } = useTranslation();
   const ids = useId();
-  const save = useSaveShiftsMutation();
-  const initial = shift ?? SHIFT_PRESETS[0];
+  const save = useApplyShiftsMutation();
+  const initial: ShiftTime = shift ?? SHIFT_PRESETS[0];
   const [off, setOff] = useState(false);
   const [start, setStart] = useState<string | null>(initial.start);
   const [end, setEnd] = useState<string | null>(initial.end);
-  const [breakMinutes, setBreakMinutes] = useState(initial.breakMinutes);
+  const [comment, setComment] = useState(shift?.comment ?? '');
   const [weekdays, setWeekdays] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const value: ShiftTime | null = start && end ? { start, end, breakMinutes } : null;
+  const value: ShiftTime | null = start && end ? { start, end } : null;
   const problem = off ? null : value ? shiftProblem(value) : 'required';
   // Payshanbagacha: shu haftada keyingi ish kunlari bor.
   const canRepeat = weekdayIndex(date) < 4;
   const repeat = canRepeat && weekdays;
-  const unchanged = !repeat && (off ? !shift : sameShift(shift, value));
-  const breaks = BREAKS.includes(breakMinutes) ? BREAKS : [...BREAKS, breakMinutes].sort((a, b) => a - b);
+  const ops = problem ? [] : planShiftOps({ operatorId, date, value: off ? null : value, comment, applyWeekdays: repeat, existing: (day) => (day === date ? shift : existing(day)) });
+  const unchanged = !problem && ops.length === 0;
   const day = `${t(`smn.wdLong.${weekdayIndex(date)}` as TranslationKey)}, ${ddmmyyyy(date)}`;
 
   const pick = (preset: ShiftTime | null) => {
@@ -58,14 +60,17 @@ export function ShiftDialog({ name, operatorId, date, today, shift, onClose, onS
     setOff(false);
     setStart(preset.start);
     setEnd(preset.end);
-    setBreakMinutes(preset.breakMinutes);
   };
 
   const submit = () => {
     if (problem || unchanged || save.isPending) return;
     setError(null);
-    save.mutate(shiftInputs(operatorId, date, off ? null : value, repeat, today), {
-      onSuccess: onSaved,
+    save.mutate(ops, {
+      onSuccess: (result) => {
+        // Hammasi rad etildi — oyna ochiq qoladi, server sababi shu yerda (masalan, 409 «shu kunga bor»).
+        if (result.failed.length === ops.length) setError(result.failed.map((item) => item.message).join(' · '));
+        else onSaved(result);
+      },
       onError: (reason) => setError(getApiErrorMessage(reason)),
     });
   };
@@ -97,7 +102,7 @@ export function ShiftDialog({ name, operatorId, date, today, shift, onClose, onS
           <button type="button" className={styles.preset} aria-pressed={off} onClick={() => pick(null)} data-testid="shift-dialog-off">{t('smn.cell.off')}</button>
         </div>
         {off ? (
-          <p className={styles.summary}>{t('smn.dialog.offText')}</p>
+          <p className={styles.summary}>{t(shift ? 'smn.dialog.offRemove' : 'smn.dialog.offText')}</p>
         ) : (
           <>
             <div className={styles.fields}>
@@ -109,19 +114,26 @@ export function ShiftDialog({ name, operatorId, date, today, shift, onClose, onS
                 <label htmlFor={`${ids}-end`}>{t('smn.dialog.end')}</label>
                 <TimeSelect id={`${ids}-end`} value={end} onChange={(next) => { setEnd(next); setError(null); }} />
               </div>
-              <div className={styles.field}>
-                <label htmlFor={`${ids}-break`}>{t('smn.dialog.break')}</label>
-                <select id={`${ids}-break`} value={breakMinutes} onChange={(event) => { setBreakMinutes(Number(event.target.value)); setError(null); }} data-testid="shift-dialog-break">
-                  {breaks.map((minutes) => <option key={minutes} value={minutes}>{minutes ? hoursText(t, minutes) : t('smn.dialog.noBreak')}</option>)}
-                </select>
+              <div className={`${styles.field} ${styles.fieldWide}`}>
+                <label htmlFor={`${ids}-comment`}>{t('smn.dialog.comment')}</label>
+                <input
+                  id={`${ids}-comment`}
+                  type="text"
+                  value={comment}
+                  maxLength={SHIFT_COMMENT_MAX}
+                  placeholder={t('smn.dialog.commentHint')}
+                  autoComplete="off"
+                  onChange={(event) => { setComment(event.target.value); setError(null); }}
+                  data-testid="shift-dialog-comment"
+                />
               </div>
             </div>
             {problem ? (
               <p className={styles.error} role="alert" data-testid="shift-dialog-problem">{t(`smn.problem.${problem}` as TranslationKey)}</p>
             ) : value ? (
               <p className={styles.summary} data-testid="shift-dialog-summary">
-                {t('smn.dialog.work')} <strong>{hoursText(t, shiftWorkMinutes(value))}</strong>
-                {value.breakMinutes ? <> · {t('smn.dialog.breakSummary', { break: hoursText(t, value.breakMinutes) })}</> : null}
+                {t('smn.dialog.length')} <strong>{hoursText(t, shiftLength(value))}</strong>
+                {isOvernight(value) ? <> · {t('smn.dialog.overnight', { end: value.end })}</> : null}
               </p>
             ) : null}
           </>
@@ -132,6 +144,8 @@ export function ShiftDialog({ name, operatorId, date, today, shift, onClose, onS
             <span>{t('smn.dialog.weekdays')}</span>
           </label>
         ) : null}
+        {date < today ? <p className={styles.note} data-testid="shift-dialog-past">{t('smn.dialog.past')}</p> : null}
+        {shift ? <p className={styles.note}>{t('smn.dialog.updated', { at: `${ddmmyyyy(tashkentDate(Date.parse(shift.updatedAt)))} ${tashkentClock(Date.parse(shift.updatedAt))}` })}</p> : null}
         {error ? <p className={styles.error} role="alert" data-testid="shift-dialog-error">{error}</p> : null}
       </div>
     </Dialog>

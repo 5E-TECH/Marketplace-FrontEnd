@@ -1,70 +1,66 @@
 import { describe, expect, it } from 'vitest';
-import type { ShiftTime } from '../features/shifts/model/shiftTypes';
-import { atClock, deriveDay, totalsOf, type StateEvent } from './attendanceRules';
+import { atClock, calcShift, shiftTimes, type StateEvent } from './attendanceRules';
 
 /**
- * FE-63 (OPR-9): davomat qoidalari — taklif (BE-88) mock backendi shu bilan hisoblaydi. Toshkent vaqti, chegara 5 daq.
+ * FE-63 (OPR-9): smena hisobi — mock «backend»i backend BE-88 `operator-shift-calc.ts` ko'chirmasi bilan hisoblaydi.
+ * Misollar backend `operator-shift-calc.spec.ts` dagidek (2026-12-23, Toshkent vaqti) — mock va server bir xil son beradi.
  */
-const DATE = '2026-12-16';
-const SHIFT: ShiftTime = { start: '09:00', end: '18:00', breakMinutes: 60 };
-const at = (clock: string, seconds = 0) => atClock(DATE, clock) + seconds * 1000;
-const ev = (clock: string, state: StateEvent['state'], seconds = 0): StateEvent => ({ at: at(clock, seconds), state });
-const day = (events: StateEvent[], now: number, shift: ShiftTime | null = SHIFT) =>
-  deriveDay({ operatorId: 'U-1', name: 'Dilnoza Rahimova', date: DATE, shift, events, now, graceMinutes: 5 });
+const at = (hour: number, minute = 0, day = 23) => atClock(`2026-12-${day}`, `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
+const window = { arrivalFrom: at(0), startsAt: at(9), endsAt: at(18) };
+const ev = (state: StateEvent['state'], hour: number, minute = 0, day = 23): StateEvent => ({ state, at: at(hour, minute, day) });
+const evening = at(20);
 
-describe('FE-63: davomat qoidalari (kechikish, tanaffus, ketish)', () => {
-  it('kechikish chegarasi: 09:05:30 — o‘z vaqtida (0), 09:06 — kechikdi 6 daq', () => {
-    expect(day([ev('09:05', 'ONLINE', 30)], at('12:00'))).toMatchObject({ status: 'ON_TIME', lateMinutes: 0, checkInAt: new Date(at('09:05', 30)).toISOString() });
-    expect(day([ev('09:06', 'ONLINE')], at('12:00'))).toMatchObject({ status: 'LATE', lateMinutes: 6 });
-    // Smenadan oldin kirgan — o'z vaqtida, ishlagan vaqt boshlanishdan sanaladi.
-    expect(day([ev('08:40', 'ONLINE')], at('10:00'))).toMatchObject({ status: 'ON_TIME', lateMinutes: 0, workedMinutes: 60 });
+describe('FE-63: smena hisobi (backend BE-88 bilan bir xil)', () => {
+  it('TC1: smena 09:00, onlayn 09:12, chegara 10 → kechikish 12 daqiqa', () => {
+    const r = calcShift(window, [ev('ONLINE', 9, 12)], 10, evening);
+    expect(r.arrivedAt).toBe(at(9, 12));
+    expect(r).toMatchObject({ late: true, lateMinutes: 12, absent: false, status: 'FINISHED' });
   });
 
-  it('kirmagan: chegaragacha kutilmoqda, keyin kechikmoqda (hozirgacha), smena tugasa — kelmadi', () => {
-    expect(day([], at('08:00'))).toMatchObject({ status: 'PENDING', lateMinutes: 0 });
-    expect(day([], at('09:05', 59))).toMatchObject({ status: 'PENDING', lateMinutes: 0 });
-    expect(day([], at('09:20'))).toMatchObject({ status: 'MISSING', lateMinutes: 20 });
-    expect(day([], at('18:00'))).toMatchObject({ status: 'ABSENT', lateMinutes: 0, workedMinutes: 0 });
-    // Smena tugagach kirgan — smenaga kirmagan hisoblanadi.
-    expect(day([ev('18:30', 'ONLINE')], at('19:00'))).toMatchObject({ status: 'ABSENT', checkInAt: null });
+  it('chegara ichida (09:10, chegara 10) — kechikish emas; 09:11 — 11; chegara 15 da 12 daqiqa — kechikish emas', () => {
+    expect(calcShift(window, [ev('ONLINE', 9, 10)], 10, evening)).toMatchObject({ late: false, lateMinutes: 0 });
+    expect(calcShift(window, [ev('ONLINE', 9, 11)], 10, evening)).toMatchObject({ late: true, lateMinutes: 11 });
+    expect(calcShift(window, [ev('ONLINE', 9, 12)], 15, evening).late).toBe(false);
   });
 
-  it('tanaffuslar smena ichida, ruxsatdan oshgani; ishlagan — faqat «Onlayn»; ketish — oxirgi «Oflayn»', () => {
-    const events = [ev('09:02', 'ONLINE'), ev('11:00', 'BREAK'), ev('11:15', 'ONLINE'), ev('13:00', 'BREAK'), ev('14:10', 'ONLINE'), ev('18:05', 'OFFLINE')];
-    const result = day(events, at('20:00'));
-    expect(result).toMatchObject({ status: 'ON_TIME', breakCount: 2, breakMinutes: 85, breakOverMinutes: 25, earlyLeaveMinutes: 0, workedMinutes: 9 * 60 - 2 - 85 });
-    expect(result.breaks).toEqual([
-      { from: new Date(at('11:00')).toISOString(), to: new Date(at('11:15')).toISOString(), minutes: 15 },
-      { from: new Date(at('13:00')).toISOString(), to: new Date(at('14:10')).toISOString(), minutes: 70 },
-    ]);
-    expect(result.checkOutAt).toBe(new Date(at('18:05')).toISOString());
+  it('TC2: ikki tanaffus 15 + 20 → jami 35 daqiqa, «Ishda» = smena − tanaffus', () => {
+    const r = calcShift(window, [ev('ONLINE', 8, 55), ev('BREAK', 11), ev('ONLINE', 11, 15), ev('BREAK', 14), ev('ONLINE', 14, 20), ev('OFFLINE', 18)], 10, evening);
+    expect(r).toMatchObject({ late: false, lateMinutes: 0, breakCount: 2, breakMinutes: 35, onlineMinutes: 9 * 60 - 35 });
   });
 
-  it('davom etayotgan tanaffus: oxiri yo‘q, daqiqasi hozirgacha; ishda yoki tanaffusda — ketish yo‘q', () => {
-    const result = day([ev('09:00', 'ONLINE'), ev('13:00', 'BREAK')], at('13:30', 40));
-    expect(result.breaks).toEqual([{ from: new Date(at('13:00')).toISOString(), to: null, minutes: 30 }]);
-    expect(result).toMatchObject({ breakMinutes: 30, breakOverMinutes: 0, checkOutAt: null, workedMinutes: 240 });
+  it('smenadan tashqari tanaffus kesiladi; tugamagan tanaffus — hozirgacha', () => {
+    const r = calcShift(window, [ev('ONLINE', 8), ev('BREAK', 8, 50), ev('ONLINE', 9, 5), ev('BREAK', 17, 50)], 10, at(18, 30));
+    expect(r).toMatchObject({ breakCount: 2, breakMinutes: 15, late: false });
+    expect(calcShift(window, [ev('ONLINE', 9), ev('BREAK', 12)], 10, at(12, 7))).toMatchObject({ status: 'ACTIVE', breakMinutes: 7, absent: false });
   });
 
-  it('erta ketish: 17:30 da oflayn — 30 daq; 17:57 — chegarada (0); qaytib kelsa — yo‘q', () => {
-    expect(day([ev('09:00', 'ONLINE'), ev('17:30', 'OFFLINE')], at('19:00'))).toMatchObject({ earlyLeaveMinutes: 30, checkOutAt: new Date(at('17:30')).toISOString() });
-    expect(day([ev('09:00', 'ONLINE'), ev('17:57', 'OFFLINE')], at('19:00'))).toMatchObject({ earlyLeaveMinutes: 0 });
-    expect(day([ev('09:00', 'ONLINE'), ev('17:00', 'OFFLINE'), ev('17:20', 'ONLINE'), ev('18:10', 'OFFLINE')], at('19:00')))
-      .toMatchObject({ earlyLeaveMinutes: 0, checkOutAt: new Date(at('18:10')).toISOString(), workedMinutes: 9 * 60 - 20 });
+  it('kelmadi: smena tugadi, «Onlayn» yo‘q; boshqa kungi «Onlayn» hisobga kirmaydi; boshlanmagan — PLANNED', () => {
+    const r = calcShift(window, [ev('ONLINE', 10, 0, 22), ev('OFFLINE', 18, 0, 22), ev('BREAK', 9, 30)], 10, evening);
+    expect(r).toMatchObject({ arrivedAt: null, absent: true, late: false, lateMinutes: 0 });
+    expect(calcShift(window, [], 10, at(8))).toMatchObject({ status: 'PLANNED', absent: false });
+    // Davom etayotgan smenada hali kelmagan — kechikish soni yo'q (faqat kelgandan keyin).
+    expect(calcShift(window, [], 10, at(9, 40))).toMatchObject({ status: 'ACTIVE', arrivedAt: null, late: false, lateMinutes: 0, absent: false });
   });
 
-  it('smenadan oldingi tanaffus kesiladi; dam olish kuni — holat DAY_OFF, kirgan bo‘lsa vaqti ko‘rinadi; kelajak — faqat jadval', () => {
-    const early = day([ev('08:30', 'ONLINE'), ev('08:50', 'BREAK'), ev('09:10', 'ONLINE')], at('10:00'));
-    expect(early).toMatchObject({ status: 'ON_TIME', breakMinutes: 10, workedMinutes: 50 });
-    expect(day([ev('10:00', 'ONLINE')], at('12:00'), null)).toMatchObject({ status: 'DAY_OFF', checkInAt: new Date(at('10:00')).toISOString(), workedMinutes: 0 });
-    expect(day([], atClock('2026-12-15', '12:00'))).toMatchObject({ status: 'PENDING', checkInAt: null, workedMinutes: 0 });
+  it('kun boshida allaqachon «Onlayn» — kelish kun boshi', () => {
+    const r = calcShift(window, [ev('ONLINE', 23, 0, 22)], 10, evening);
+    expect(r.arrivedAt).toBe(at(0));
+    expect(r.late).toBe(false);
   });
 
-  it('jami: kechikish faqat «Kechikdi» kunlaridan, reja — smena tanaffussiz', () => {
-    const late = day([ev('09:17', 'ONLINE'), ev('18:00', 'OFFLINE')], at('20:00'));
-    const missing = day([], at('09:40'));
-    const off = day([], at('20:00'), null);
-    const totals = totalsOf([late, missing, off]);
-    expect(totals).toMatchObject({ shifts: 2, present: 1, late: 1, lateMinutes: 17, missing: 1, absent: 0, plannedMinutes: 2 * 480, workedMinutes: late.workedMinutes });
+  it('ketma-ket tungi smenalar — oldingi smenadan qolgan «Onlayn» kelish emas (22:45 → 45 daqiqa)', () => {
+    const night = { arrivalFrom: at(6), startsAt: at(22), endsAt: at(6, 0, 24) };
+    const events = [ev('ONLINE', 22, 0, 22), ev('OFFLINE', 6), ev('ONLINE', 22, 45)];
+    const r = calcShift(night, events, 10, at(7, 0, 24));
+    expect(r.arrivedAt).toBe(at(22, 45));
+    expect(r).toMatchObject({ late: true, lateMinutes: 45 });
+    expect(calcShift({ ...night, arrivalFrom: at(0) }, events, 10, at(7, 0, 24)).late).toBe(false);
+  });
+
+  it('smena vaqtlari: tungi smena ertasi kunga; 1–16 soatdan tashqari — null (backend 400)', () => {
+    expect(shiftTimes('2026-12-23', '09:00', '18:00')).toEqual({ startsAt: at(9), endsAt: at(18) });
+    expect(shiftTimes('2026-12-23', '22:00', '06:00')).toEqual({ startsAt: at(22), endsAt: at(6, 0, 24) });
+    expect(shiftTimes('2026-12-23', '09:00', '09:30')).toBeNull();
+    expect(shiftTimes('2026-12-23', '06:00', '23:00')).toBeNull();
   });
 });

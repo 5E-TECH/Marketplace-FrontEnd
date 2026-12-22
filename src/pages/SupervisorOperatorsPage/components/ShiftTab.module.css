@@ -73,6 +73,9 @@
 .cell[data-kind='shift']:disabled { background: var(--color-sunken); }
 .cell:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
 .cell[data-saved] { border-color: var(--color-success); }
+.cell > small { display: inline-flex; align-items: center; gap: 3px; }
+.cell > small svg { width: 11px; height: 11px; flex: none; }
+.cell[data-past][data-kind='shift'] { background: var(--color-sunken); }
 
 /* Telefon: kun tanlagichi va kun ro'yxati. */
 .days { display: flex; gap: 6px; margin: 0 -16px; padding: 0 16px 2px; overflow-x: auto; scrollbar-width: none; }
@@ -136,16 +139,19 @@
 .preset { display: inline-flex; align-items: center; height: 36px; margin: 0; padding: 0 12px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 999px; background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer; }
 .preset[aria-pressed='true'] { border-color: var(--color-action); background: var(--color-action-soft); color: var(--color-action); }
 .preset:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
-.fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.fieldWide { grid-column: 1 / -1; }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field > label { font-size: 13px; line-height: 18px; font-weight: 600; }
-.field select { width: 100%; height: 40px; padding: 0 10px; box-sizing: border-box; border: 1px solid var(--color-field-border); border-radius: 10px; background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: 14px; }
-.field select:focus-visible { outline: none; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.field select, .field input { width: 100%; height: 40px; padding: 0 10px; box-sizing: border-box; border: 1px solid var(--color-field-border); border-radius: 10px; background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: 14px; }
+.field select:focus-visible, .field input:focus-visible { outline: none; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.field > small { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
 .summary { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--color-sunken); color: var(--color-text-secondary); font-size: 13px; line-height: 19px; font-variant-numeric: tabular-nums; }
 .summary strong { color: var(--color-text); font-weight: 600; }
 .check { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 20px; cursor: pointer; }
 .check input { width: 18px; height: 18px; margin: 1px 0 0; flex: none; accent-color: var(--color-action); }
 .error { margin: 0; color: var(--color-danger); font-size: 13px; line-height: 18px; font-weight: 600; }
+.failList { margin: 4px 0 0; padding-left: 18px; font-size: 13px; line-height: 18px; font-weight: 400; }
 .dialogBody { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
 /* Planshet: KPI 3 ustun. */

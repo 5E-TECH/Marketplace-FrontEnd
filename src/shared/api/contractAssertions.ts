@@ -50,6 +50,14 @@ import type {
 } from '../../features/selfEmployedReview/model/selfEmployedTypes';
 import type { LeadItem, LeadUpsellOffer } from '../../features/operator/model/operatorTypes';
 import type {
+  CreateShiftBody,
+  Shift,
+  ShiftDay,
+  ShiftReport,
+  ShiftSummary,
+  UpdateShiftBody,
+} from '../../features/shifts/model/shiftTypes';
+import type {
   AccountDiff,
   AccountTotals,
   AccountTypeTotal,
@@ -814,6 +822,32 @@ type _StaleLot = Check<ExpectNoDrift<StaleLot, Schemas['WholesalerStaleLotDto']>
 // prettier-ignore
 type _StaleLotReturnRequest = Check<ExpectNoDrift<StaleLotReturnRequest, Schemas['WholesalerStockLotReturnRequestDto']>>;
 
+/** FE-63: smena jadvali va davomat (BE-88 `/supervisor/shifts*`, `/operator/shifts*`). */
+// prettier-ignore
+type _Shift = Check<ExpectNoDrift<Shift, Schemas['OperatorShiftDto']>>;
+// prettier-ignore
+type _ShiftValues = Check<ExpectAssignable<Schemas['OperatorShiftDto'], Shift>>;
+// prettier-ignore
+type _ShiftDay = Check<ExpectNoDrift<ShiftDay, Schemas['OperatorShiftDayDto']>>;
+// prettier-ignore
+type _ShiftDayValues = Check<ExpectAssignable<Schemas['OperatorShiftDayDto'], ShiftDay>>;
+// prettier-ignore
+type _ShiftSummary = Check<ExpectNoDrift<ShiftSummary, Schemas['OperatorShiftSummaryDto']>>;
+// prettier-ignore
+type _ShiftSummaryValues = Check<ExpectAssignable<Schemas['OperatorShiftSummaryDto'], ShiftSummary>>;
+// prettier-ignore
+type _ShiftReport = Check<ExpectNoDrift<ShiftReport, Schemas['OperatorShiftReportDto']>>;
+// prettier-ignore
+type _ShiftReportValues = Check<ExpectAssignable<Schemas['OperatorShiftReportDto'], ShiftReport>>;
+// prettier-ignore
+type _CreateShiftBody = Check<ExpectNoDrift<CreateShiftBody, Schemas['CreateOperatorShiftDto']>>;
+// prettier-ignore
+type _CreateShiftValues = Check<ExpectAssignable<CreateShiftBody, Schemas['CreateOperatorShiftDto']>>;
+// prettier-ignore
+type _UpdateShiftBody = Check<ExpectNoDrift<UpdateShiftBody, Schemas['UpdateOperatorShiftDto']>>;
+// prettier-ignore
+type _UpdateShiftValues = Check<ExpectAssignable<UpdateShiftBody, Schemas['UpdateOperatorShiftDto']>>;
+
 /**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
  * "ishlatilmagan" deb hisoblanmasligi uchun. Union emas, tuple: hammasi
@@ -1049,4 +1083,16 @@ export type ContractGuarded = [
   _StaleLotsValues,
   _StaleLot,
   _StaleLotReturnRequest,
+  _Shift,
+  _ShiftValues,
+  _ShiftDay,
+  _ShiftDayValues,
+  _ShiftSummary,
+  _ShiftSummaryValues,
+  _ShiftReport,
+  _ShiftReportValues,
+  _CreateShiftBody,
+  _CreateShiftValues,
+  _UpdateShiftBody,
+  _UpdateShiftValues,
 ];
