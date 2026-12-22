@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react';
 import { ChevronRight, Link2, Package, PauseCircle, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { splitStreamLink } from '../../../features/affiliate/lib/streamLink';
 import { CopyLinkButton, OpenLinkButton, StreamLinkBox } from '../../../features/affiliate/ui/StreamLink';
 import { StreamStatusBadges } from '../../../features/affiliate/ui/StreamStatusBadges';
+import { DistributionSummaryText } from '../../../features/leadDistribution/ui/DistributionParts';
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { tashkentDay } from '../../../shared/lib/tashkentTime';
@@ -16,13 +18,14 @@ export function SelectedStream({ row, phone }: { row: StreamRow; phone: boolean 
   const { stream, offer } = row;
   const sum = (value: number) => t('affiliateHome.sum', { amount: formatMoney(value) });
   const delivery = offer?.centerDeliveryFee;
-  const settings: [TranslationKey, string][] = [
+  const settings: [TranslationKey, ReactNode][] = [
     ['pages.set.template', t(`streams.template.${stream.template}` as TranslationKey)],
     ['pages.set.price', delivery ? t('pages.priceDelivery', { price: formatMoney(stream.salePrice), delivery: formatMoney(delivery) }) : sum(stream.salePrice)],
     ['pages.set.fee', row.fee === null ? '—' : sum(row.fee)],
     ['pages.set.domain', splitStreamLink(stream.link).domain],
     ['pages.set.postback', t(stream.postbackUrl ? 'pages.configured' : 'pages.notConfigured')],
     ['pages.set.pixels', t(stream.metaPixelId || stream.tiktokPixelId || stream.hasCapiToken ? 'pages.configured' : 'pages.notConfigured')],
+    ['ld.summary.label', <DistributionSummaryText key="ld" streamId={stream.id} />],
     ['pages.set.created', tashkentDay(stream.createdAt)],
   ];
 
