@@ -1,6 +1,7 @@
 import { http } from 'msw';
 import type { components } from '../../generated/api-types';
 import { callResultOf } from '../../features/supervisor/lib/callResult';
+import { mockCallRetention } from '../callRetention';
 import type { CallRecord } from '../../features/supervisor/model/supervisorTypes';
 import type { LeadOutcome, LeadRejectReason } from '../../features/operator/model/operatorTypes';
 import { mockPercent, periodOf } from '../fixtures/operatorDays';
@@ -129,6 +130,7 @@ function callsFrom(moment: number, withLive = false): MockOperatorCall[] {
       suggestedOutcome: seed.answered ? null : seed.outcome,
       recording: seed.answered || seed.recorded ? 'READY' : 'NONE',
       attemptId: `A-${prefix}-${seed.leadId}-${(attempt.get(seed) ?? 1).toString()}`,
+      retention: mockCallRetention(seed.answered || seed.recorded ? 'READY' : 'NONE', new Date(endedAt).toISOString()),
       productId: seed.product.productId,
       productName: seed.product.productName,
       outcome: seed.outcome,
@@ -285,6 +287,7 @@ export function addMockOperatorConfirmations(count: number, upsell = 0): string[
       suggestedOutcome: null,
       recording: 'READY',
       attemptId: `A-${mockOperatorCallId(leadId)}`,
+      retention: mockCallRetention('READY', new Date(endedAt).toISOString()),
       productId: product.productId,
       productName: product.productName,
       outcome: 'CONFIRMED',

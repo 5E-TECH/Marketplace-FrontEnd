@@ -20,13 +20,15 @@ import { CallPlayer, type AdminPlayerActions } from './components/CallPlayer';
 import { CallsList } from './components/CallsList';
 import { DisputeDialog } from './components/DisputeDialog';
 import { DisputeFacts, DownloadDenied } from './components/DisputePanels';
+import { EvaluationCard } from './components/EvaluationCard';
 import { MiniPlayer } from './components/MiniPlayer';
 import { LeadHistoryCard, LeadOrderCard } from './components/LeadPanels';
 import type { OperatorOption } from './components/OperatorPill';
 import { PhoneCallsList } from './components/PhoneCallsList';
 import { ActionsSheet } from './components/PhoneSheets';
 import { PlaybackScope } from './components/PlaybackScope';
-import { MissingBanner, OperatorTodayCard, QualityCard } from './components/SideCards';
+import { QuotaCard } from './components/QuotaCard';
+import { MissingBanner, OperatorTodayCard } from './components/SideCards';
 import { callViewOf, type CallView } from './model/callView';
 import { CALLS_PAGE_SIZE, callsQueryOf, parseRecordingsParams, periodRange, recordingsSearch, type RecordingsParams } from './model/recordingsParams';
 import styles from './SupervisorRecordingsPage.module.css';
@@ -38,7 +40,7 @@ const MAX_PHONE_ROWS = 100;
 /**
  * Nazoratchining «Qo‘ng‘iroq yozuvlari» (nazoratchi-yozuvlar, FE-11): yozuvsiz qo'ng'iroq banneri, ro'yxat (tablar,
  * filtrlar, sahifalash), stereo pleyer (tinglash audit jurnaliga yoziladi — TEL-7; yuklab olish faqat admin), lid va
- * buyurtma, lid tarixi, operatorning bugungi ko'rsatkichlari va sifat bahosi (2-bosqich).
+ * buyurtma, lid tarixi, operatorning bugungi ko'rsatkichlari, sifat bahosi va haftalik kvota (FE-64, TEL-12).
  */
 export default function SupervisorRecordingsPage() {
   return <RecordingsScreen />;
@@ -47,7 +49,8 @@ export default function SupervisorRecordingsPage() {
 /**
  * Yozuvlar ekrani — nazoratchi va admin (admin-yozuvlar) uchun umumiy. Admin: operatorlar xodimlar ro'yxatidan
  * (`queue-summary` adminga yopiq), pleyerda «Yuklab olish» va «Nizoni yopish», operator va sifat kartalari o'rnida —
- * «Saqlash va ruxsat» hamda «Yozuv tarixi» (audit jurnalidan).
+ * «Saqlash va ruxsat» hamda «Yozuv tarixi» (audit jurnalidan). Haftalik kvota ikkalasida; baholaydi — faqat nazoratchi,
+ * varaqani (mezon va ballar) — admin.
  */
 export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
   const { t } = useTranslation();
@@ -222,7 +225,12 @@ export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
       {closing ? <CloseDisputeDialog view={closing} onClose={() => setClosing(null)} onClosed={onSaved} /> : null}
     </>
   );
-  const sideCard = admin ? null : <QualityCard />;
+  // FE-64: «Sifat bahosi» pleyer ostida (baholaydi faqat nazoratchi, admin ko'radi), «Haftalik kvota» — ro'yxat yonida.
+  const scorecardHref = `${area}/recordings/scorecard`;
+  const evaluationCard = <EvaluationCard key={view?.id ?? 'none'} view={view} now={now} scorecardHref={scorecardHref} readOnly={admin} />;
+  const quotaCard = (
+    <QuotaCard now={now} operatorId={params.operatorId} onOperator={(operatorId) => onChange({ operatorId, page: 1, callId: null })} scorecardHref={scorecardHref} />
+  );
 
   if (layout === 'phone') {
     return (
@@ -231,6 +239,7 @@ export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
           <PhonePlayerPage title={view.lead} backHref={listHref}>
             <CallPlayer view={view} phone onDispute={setDisputing} onMenu={setMenu} leadHref={leadHref} admin={adminActions} />
             {view.call.dispute ? <DisputeFacts view={view} dispute={view.call.dispute} card={card} leadHref={leadHref} /> : null}
+            {evaluationCard}
             <LeadOrderCard view={view} card={card} loading={leadQuery.isPending} failed={leadQuery.isError} leadHref={leadHref} phoneNote={phoneNote} />
             <LeadHistoryCard view={view} card={card} loading={leadQuery.isPending} failed={leadQuery.isError} />
             {historyCard}
@@ -240,7 +249,8 @@ export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
             {banner}
             {list}
             {operatorCard}
-            {admin ? <StorageCard phone /> : sideCard}
+            {quotaCard}
+            {admin ? <StorageCard phone /> : null}
             <MiniPlayer href={playerHref} />
           </div>
         )}
@@ -275,17 +285,19 @@ export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
         <div className={styles.page} data-layout={layout} data-testid="supervisor-recordings">
           {banner}
           {playerCard}
+          {evaluationCard}
           {list}
           {leadCards}
           {admin ? (
             <>
               {historyCard}
               <StorageCard />
+              {quotaCard}
             </>
           ) : (
             <div className={styles.pair}>
               {operatorCard ? <div className={styles.pairMain}>{operatorCard}</div> : null}
-              <div className={styles.pairMain}>{sideCard}</div>
+              <div className={styles.pairMain}>{quotaCard}</div>
             </div>
           )}
           {dialog}
@@ -302,12 +314,14 @@ export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
           <div className={styles.left}>
             {list}
             {operatorCard}
+            {quotaCard}
             {admin ? <StorageCard /> : null}
           </div>
           <div className={styles.right}>
             {playerCard}
+            {evaluationCard}
             {leadCards}
-            {admin ? historyCard : sideCard}
+            {historyCard}
           </div>
         </div>
         {dialog}

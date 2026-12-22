@@ -72,10 +72,13 @@ function parseAuthUser(value: unknown): AuthUser {
     : null;
   // BE-90: til faqat ma'lum qiymatda; maydon yo'q (eski backend) — `language` ham yo'q, til serverga yozilmaydi.
   const language = 'language' in value && isUserLanguage(value.language) ? value.language : undefined;
+  // Taklif (fe-57 §1): faqat operatorda; noma'lum qiymat — shtatdagi operator deb olinadi.
+  const operatorKind = value.role === 'OPERATOR_LEAD' && 'operatorKind' in value && (value.operatorKind === 'INDEPENDENT' || value.operatorKind === 'STAFF') ? value.operatorKind : undefined;
   return {
     ...(roleChange ? { roleChange } : {}),
     ...(team ? { team } : {}),
     ...(language ? { language } : {}),
+    ...(operatorKind ? { operatorKind } : {}),
     id: value.id as string,
     role: value.role as UserRole,
     name: value.name as string,

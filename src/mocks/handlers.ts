@@ -6,6 +6,7 @@ import { affiliateHandlers } from './handlers/affiliate';
 import { affiliateIntegrationHandlers } from './handlers/affiliateIntegrations';
 import { authHandlers } from './handlers/auth';
 import { broadcastHandlers } from './handlers/broadcasts';
+import { callEvaluationHandlers } from './handlers/callEvaluations';
 import { commonHandlers } from './handlers/common';
 import { deliveryTestsHandlers } from './handlers/deliveryTests';
 import { elchiForecastHandlers } from './handlers/elchiForecast';
@@ -22,6 +23,7 @@ import { legalDocumentsHandlers } from './handlers/legalDocuments';
 import { metricsHandlers } from './handlers/metrics';
 import { moderationListHandlers } from './handlers/moderationLists';
 import { operatorHandlers } from './handlers/operator';
+import { operatorMarketHandlers } from './handlers/operatorMarket';
 import { sellerAuthHandlers } from './handlers/sellerAuth';
 import { sellerFinanceHandlers } from './handlers/sellerFinance';
 import { sellerProfileHandlers } from './handlers/sellerProfile';
@@ -42,6 +44,7 @@ import { supervisorTeamHandlers } from './handlers/supervisorTeam';
 import { skuCellsHandlers } from './handlers/skuCells';
 import { warehouseHandlers } from './handlers/warehouse';
 import { wholesalerHandlers } from './handlers/wholesalers';
+import { wholesalerAnalyticsHandlers } from './handlers/wholesalerAnalytics';
 import { wholesalerCabinetHandlers } from './handlers/wholesalerCabinet';
 import { wholesalerPaymentHandlers } from './handlers/wholesalerPayments';
 import { wholesalerProfileHandlers } from './handlers/wholesalerProfile';
@@ -62,7 +65,11 @@ import { API, fail } from './utils';
 // Ommaviy xabarlar (FE-62, BE-87): `admin/broadcast/preview`, `admin/broadcast`, `admin/broadcasts`.
 // Sifat reytingi (FE-58, taklif BE-83): `affiliate/quality/rating`, `admin/seller-ratings` — sifat va admin yo'llaridan oldin.
 // Elchi prognozi va yetkazish rejimi A/B sinovi (FE-79) — o'z yo'llari, integratsiyalar yonida.
-export const handlers = [...authHandlers, ...sellerAuthHandlers, ...legalDocumentsHandlers, ...adminIntegrationHandlers, ...elchiForecastHandlers, ...deliveryTestsHandlers, ...warehouseHandlers, ...wholesalerHandlers, ...wholesalerStockHandlers, ...wholesalerProfileHandlers, ...wholesalerShipmentCardHandlers, ...wholesalerCabinetHandlers, ...wholesalerPaymentHandlers, ...wholesalerOrdersHandlers, ...skuCellsHandlers, ...returnsHandlers, ...fulfillmentHandlers, ...platformSettingsHandlers, ...financeReconciliationHandlers, ...financeAccountsHandlers, ...financeWithdrawalsHandlers, ...financeSettlementHandlers, ...financeBonusHandlers, ...financeReceiptHandlers, ...financeTaxHandlers, ...staffHandlers, ...supervisorTeamHandlers, ...problemOrdersHandlers, ...supervisorHandlers, ...operatorProfileHandlers, ...operatorCallsHandlers, ...metricsHandlers, ...adminSellersHandlers, ...moderationListHandlers, ...fraudHandlers, ...complaintHandlers, ...fraudSettingsHandlers, ...sellerRatingHandlers, ...sellerQualityHandlers, ...priceLevelsHandlers, ...broadcastHandlers, ...adminHandlers, ...commonHandlers, ...sellerFinanceHandlers, ...affiliateHandlers, ...affiliateIntegrationHandlers, ...sellerProfileHandlers, ...leadOrdersHandlers, ...operatorHandlers];
+// YaTT operator bozori (FE-57) huquqiy hujjatlardan va operator handlerlaridan oldin: `legal/documents/operator-contract`
+// shu yerda; tasdiqlanmagan YaTT operatorning `operator/*` so'rovi — 403, boshqalarniki keyingi handlerlarga o'tadi.
+// Optovik tahlili va sotilmayotgan partiyalar (FE-76) ombordan oldin: `admin/inventory/stale-lots/notify` umumiy ombor yo'llaridan ustun.
+// Qo'ng'iroq baholash (FE-64): `calls/:id/evaluation`, `operator/evaluations` — nazoratchi va operator yo'llaridan oldin.
+export const handlers = [...authHandlers, ...sellerAuthHandlers, ...operatorMarketHandlers, ...legalDocumentsHandlers, ...adminIntegrationHandlers, ...elchiForecastHandlers, ...deliveryTestsHandlers, ...wholesalerAnalyticsHandlers, ...warehouseHandlers, ...wholesalerHandlers, ...wholesalerStockHandlers, ...wholesalerProfileHandlers, ...wholesalerShipmentCardHandlers, ...wholesalerCabinetHandlers, ...wholesalerPaymentHandlers, ...wholesalerOrdersHandlers, ...skuCellsHandlers, ...returnsHandlers, ...fulfillmentHandlers, ...platformSettingsHandlers, ...financeReconciliationHandlers, ...financeAccountsHandlers, ...financeWithdrawalsHandlers, ...financeSettlementHandlers, ...financeBonusHandlers, ...financeReceiptHandlers, ...financeTaxHandlers, ...staffHandlers, ...supervisorTeamHandlers, ...problemOrdersHandlers, ...callEvaluationHandlers, ...supervisorHandlers, ...operatorProfileHandlers, ...operatorCallsHandlers, ...metricsHandlers, ...adminSellersHandlers, ...moderationListHandlers, ...fraudHandlers, ...complaintHandlers, ...fraudSettingsHandlers, ...sellerRatingHandlers, ...sellerQualityHandlers, ...priceLevelsHandlers, ...broadcastHandlers, ...adminHandlers, ...commonHandlers, ...sellerFinanceHandlers, ...affiliateHandlers, ...affiliateIntegrationHandlers, ...sellerProfileHandlers, ...leadOrdersHandlers, ...operatorHandlers];
 
 /**
  * Dev rejimida mock'i yo'q API so'rovi jimgina haqiqiy serverga ketmasin: aniq 501

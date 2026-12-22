@@ -80,6 +80,8 @@ function currentUserView(user: MockAccount) {
     // Taklif (fe-15 §15): oxirgi rol o'zgarishi va operator jamoasi — «Rolingiz o‘zgardi» sahifasi.
     roleChange: user.lastRoleChange ?? null,
     team: supervisorName ? { id: staff?.teamId, supervisorName } : null,
+    // Taklif (fe-57 §1): operator turi — shtatdagi yoki YaTT (o'z kabineti, ariza va shartnoma tekshiruvi).
+    ...(role === 'OPERATOR_LEAD' ? { operatorKind: user.operatorKind ?? 'STAFF' } : {}),
   };
 }
 

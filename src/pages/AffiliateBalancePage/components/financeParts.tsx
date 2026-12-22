@@ -19,7 +19,7 @@ import styles from '../AffiliateBalancePage.module.css';
 const STAGE_ICON: Record<string, LucideIcon> = { warning: Clock, info: CircleCheck, success: CircleCheck, danger: CircleX };
 
 /** So'rov holati belgisi (komponentlar-E §1): So'raldi, Ikkinchi tasdiq, Tasdiqlandi, To'landi, Rad etildi, To'lov o'tmadi. */
-export function StageBadge({ withdrawal }: { withdrawal: Withdrawal }) {
+export function StageBadge({ withdrawal }: { withdrawal: Pick<Withdrawal, 'status' | 'approvals' | 'requiredApprovals'> }) {
   const { t } = useTranslation();
   const stage = withdrawalStage(withdrawal);
   const tone = STAGE_TONE[stage];

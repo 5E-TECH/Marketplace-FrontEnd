@@ -42,6 +42,7 @@ import {
 } from 'lucide-react';
 import type { ComponentType, ReactNode } from 'react';
 import { USER_ROLES, type UserRole } from '../../features/auth/model/authTypes';
+import { useIndependentOperatorNav } from '../../features/operatorMarket/lib/useIndependentOperatorNav';
 import { useQueueNavCount } from '../../features/supervisor/api/supervisorQueries';
 import { SUPERVISOR_WORKSPACE } from '../../shared/config/features';
 import type { TranslationKey } from '../../shared/i18n/translations';
@@ -83,6 +84,11 @@ export interface AppRoute {
    * ikonkasi va yorlig'i bilan turadi. Router, sarlavha va rol tekshiruvi uni hisobga olmaydi.
    */
   navOnly?: boolean;
+  /**
+   * Menyu bandi rol ichida faqat bir guruhga (FE-57: YaTT operator «Kabinetim», shtatdagi operatorda yo'q) — hook
+   * `false` bersa band chiqmaydi. Bunday band rol menyusi rejasiga (`roleMenuKeys`, rol paneli) kirmaydi.
+   */
+  useNavVisible?: () => boolean;
 }
 
 /**
@@ -131,6 +137,8 @@ export const cabinetGateRoutes: readonly AppRoute[] = [
   { path: '/wholesaler/register', load: () => import('../../pages/WholesalerRegisterPage/WholesalerRegisterPage'), roles: ['WHOLESALER'], label: 'wc.reg.title' },
   { path: '/wholesaler/contract', load: () => import('../../pages/WholesalerContractPage/WholesalerContractPage'), roles: ['WHOLESALER'], label: 'wc.sign.title' },
   { path: '/wholesaler/status', load: () => import('../../pages/WholesalerStatusPage/WholesalerStatusPage'), roles: ['WHOLESALER'], label: 'wc.closed.pendingTitle' },
+  // YaTT operator (FE-57): ish joyi yopiq — ariza tekshiruvda, rad etilgan yoki shartnoma yangilangan (`OperatorGate`).
+  { path: '/operator/application', load: () => import('../../pages/OperatorApplicationPage/OperatorApplicationPage'), roles: ['OPERATOR_LEAD'], label: 'omk.app.title' },
 ];
 
 // Sahifasi hali qurilmagan bandlar: o'z kartasi kelganda shu yerda `load` almashtiriladi.
@@ -139,6 +147,7 @@ const wholesalerHandover = () => import('../../pages/WarehouseWholesalerPage/War
 const fraud = () => import('../../pages/AdminFraudPage/AdminFraudPage');
 const feeHolds = () => import('../../pages/AdminFeeHoldsPage/AdminFeeHoldsPage');
 const complaints = () => import('../../pages/AdminComplaintsPage/AdminComplaintsPage');
+const scorecard = () => import('../../pages/ScorecardPage/ScorecardPage');
 const settings = () => import('../../pages/AdminSettingsPage/AdminSettingsPage');
 const moderation = () => import('../../pages/AdminModerationPage/AdminModerationPage');
 const reports = () => import('../../pages/AdminReportsPage/AdminReportsPage');
@@ -157,6 +166,7 @@ const withdrawals = () => import('../../pages/FinanceWithdrawalsPage/FinanceWith
 const selfEmployed = () => import('../../pages/AdminSelfEmployedPage/AdminSelfEmployedPage');
 // Optovik «Buyurtmalar» va «Sotuv hisoboti» (FE-41).
 const wholesalerOrders = () => import('../../pages/WholesalerOrdersPage/WholesalerOrdersPage');
+const wholesalerStock = () => import('../../pages/WholesalerStockPage/WholesalerStockPage');
 // Operator ish joyi (FE-08) — nazoratchi ham shu sahifada lid oladi (FE-32; backend operator yo'llarini SUPERVISOR ga ochgan).
 // Nazoratchiga: ish joyi va undan ochiladigan «Rejalashtirilgan qo'ng'iroqlar» (nazoratchi-ish-joyi). «Mening buyurtmalarim»
 // — backend `GET /operator/orders` faqat OPERATOR_LEAD; qo'ng'iroqlar va statistika o'rnida nazoratchida «Qo'ng'iroq
@@ -199,6 +209,10 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/operator/calls', load: () => import('../../pages/OperatorCallsPage/OperatorCallsPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myCalls', navIcon: <AudioLines /> },
   { path: '/operator/orders', load: () => import('../../pages/OperatorOrdersPage/OperatorOrdersPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myOrders', navIcon: <ShoppingBag /> },
   { path: '/operator/stats', load: () => import('../../pages/OperatorStatsPage/OperatorStatsPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myStatistics', navIcon: <ChartColumn /> },
+  // «Sifat baholarim» (FE-64, karkas-E `operator-baholarim` №112): Statistikam ichidagi tab, menyu bandi yo'q.
+  { path: '/operator/stats/evaluations', load: () => import('../../pages/OperatorEvaluationsPage/OperatorEvaluationsPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myStatistics', section: '/operator/stats' },
+  // FE-57: YaTT operator kabineti (holat, shartnoma, haq balansi, pul yechish) — menyuda faqat YaTT operatorga.
+  { path: '/operator/cabinet', load: () => import('../../pages/OperatorCabinetPage/OperatorCabinetPage'), roles: ['OPERATOR_LEAD'], label: 'omk.nav.cabinet', navIcon: <Wallet />, useNavVisible: useIndependentOperatorNav },
 
   // ── Nazoratchi (2.3) ───────────────────────────────────────────────────────
   // Boshqaruv paneli (FE-22, nazoratchi-panel): menyuda birinchi; bosh sahifa o'zgarmaydi (Navbat).
@@ -215,6 +229,8 @@ export const appRoutes: readonly AppRoute[] = [
   // Operator profili (FE-21, nazoratchi-operator-profili): «Operatorlar» ichki sahifasi.
   { path: '/supervisor/operators/:operatorId', load: () => import('../../pages/SupervisorOperatorProfilePage/SupervisorOperatorProfilePage'), roles: ['SUPERVISOR'], label: 'nav.operators', section: '/supervisor/operators' },
   { path: '/supervisor/recordings', load: () => import('../../pages/SupervisorRecordingsPage/SupervisorRecordingsPage'), roles: ['SUPERVISOR'], label: 'nav.callRecordings', navIcon: <AudioLines /> },
+  // «Baholash varaqasi» (FE-64, karkas-E `nazoratchi-varaqa` №130): «‹ Qo‘ng‘iroq yozuvlari» ichki sahifasi; nazoratchi ko'radi.
+  { path: '/supervisor/recordings/scorecard', load: scorecard, roles: ['SUPERVISOR'], label: 'cev.scorecard.title', section: '/supervisor/recordings' },
   // Qizil ro'yxat va qayta taqsimlash (FE-21, nazoratchi-qizil).
   { path: '/supervisor/red-list', load: () => import('../../pages/SupervisorRedListPage/SupervisorRedListPage'), roles: ['SUPERVISOR'], label: 'staff.menuItem.redList', navIcon: <ClockAlert /> },
 
@@ -263,10 +279,14 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/wholesaler/shipments', load: () => import('../../pages/WholesalerShipmentsPage/WholesalerShipmentsPage'), roles: ['WHOLESALER'], label: 'staff.menuItem.supplies', navIcon: <PackagePlus /> },
   { path: '/wholesaler/shipments/new', load: () => import('../../pages/WholesalerShipmentFormPage/WholesalerShipmentFormPage'), roles: ['WHOLESALER'], label: 'wc.shipNew.title', section: '/wholesaler/shipments' },
   { path: '/wholesaler/shipments/:shipmentId', load: () => import('../../pages/WholesalerShipmentPage/WholesalerShipmentPage'), roles: ['WHOLESALER'], label: 'staff.menuItem.supplies', section: '/wholesaler/shipments' },
-  { path: '/wholesaler/stock', load: () => import('../../pages/WholesalerStockPage/WholesalerStockPage'), roles: ['WHOLESALER'], label: 'nav.stock', navIcon: <Warehouse /> },
-  // «Buyurtmalar» va «Sotuv hisoboti» (FE-41) — bitta sahifa, bo'lim tablari alohida manzil; telefonda buyurtma — sahifa (R8).
+  { path: '/wholesaler/stock', load: wholesalerStock, roles: ['WHOLESALER'], label: 'nav.stock', navIcon: <Warehouse /> },
+  // «Sekin sotilayotgan» (FE-76, optovik-sekin) — «Qoldiq» ichida tab; manzil backend haftalik xabaridagi `listPath`.
+  { path: '/wholesaler/stock/stale-lots', load: wholesalerStock, roles: ['WHOLESALER'], label: 'nav.stock', section: '/wholesaler/stock' },
+  // «Buyurtmalar», «Sotuv hisoboti» (FE-41) va «Tahlil» (FE-76) — bitta sahifa, bo'lim tablari alohida manzil; telefonda
+  // buyurtma — sahifa (R8).
   { path: '/wholesaler/orders', load: wholesalerOrders, roles: ['WHOLESALER'], label: 'nav.orders', navIcon: <ShoppingBag /> },
   { path: '/wholesaler/orders/report', load: wholesalerOrders, roles: ['WHOLESALER'], label: 'nav.orders', section: '/wholesaler/orders' },
+  { path: '/wholesaler/orders/analytics', load: wholesalerOrders, roles: ['WHOLESALER'], label: 'nav.orders', section: '/wholesaler/orders' },
   { path: '/wholesaler/orders/:orderId', load: () => import('../../pages/WholesalerOrderPage/WholesalerOrderPage'), roles: ['WHOLESALER'], label: 'nav.orders', section: '/wholesaler/orders' },
   { path: '/wholesaler/returns', load: () => import('../../pages/WholesalerReturnsPage/WholesalerReturnsPage'), roles: ['WHOLESALER'], label: 'staff.menuItem.returns', navIcon: <Undo2 /> },
   { path: '/wholesaler/payments', load: () => import('../../pages/WholesalerPaymentsPage/WholesalerPaymentsPage'), roles: ['WHOLESALER'], label: 'staff.menuItem.payments', navIcon: <ReceiptText /> },
@@ -330,6 +350,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/admin/fraud/fees', load: feeHolds, roles: ADMIN_ROLES, label: 'staff.menuItem.fraud', section: '/admin/fraud' },
   { path: '/admin/fraud/fees/:leadId', load: feeHolds, roles: ADMIN_ROLES, label: 'staff.menuItem.fraud', section: '/admin/fraud' },
   { path: '/admin/recordings', load: () => import('../../pages/AdminRecordingsPage/AdminRecordingsPage'), roles: ADMIN_ROLES, label: 'nav.callRecordings', navIcon: <AudioLines />, navGroup: 'navGroup.control' },
+  // «Baholash varaqasi» (FE-64): mezon va ballarni admin kiritadi va o'zgartiradi (ega qarori 2026-12-22).
+  { path: '/admin/recordings/scorecard', load: scorecard, roles: ADMIN_ROLES, label: 'cev.scorecard.title', section: '/admin/recordings' },
   // FE-47: «Murojaatlar» bandi (karkas-E «Nazorat · Murojaatlar») — mijoz shikoyatlari; telefonda shikoyat alohida sahifada.
   { path: '/admin/complaints', load: complaints, roles: ADMIN_ROLES, label: 'staff.menuItem.tickets', navIcon: <MessageSquareText />, navGroup: 'navGroup.control' },
   { path: '/admin/complaints/:complaintId', load: complaints, roles: ADMIN_ROLES, label: 'staff.menuItem.tickets', section: '/admin/complaints' },

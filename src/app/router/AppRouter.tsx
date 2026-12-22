@@ -6,6 +6,7 @@ import { PublicOnlyRoute } from '../../features/auth/ui/PublicOnlyRoute/PublicOn
 import { SeoManager } from '../../shared/seo/SeoManager';
 import { useAppSelector } from '../store/hooks';
 import { selectAuthUser } from '../../features/auth/model/authSlice';
+import { OperatorGate } from '../../features/operatorMarket/ui/OperatorGate';
 import { WholesalerGate } from '../../features/wholesalerCabinet/ui/CabinetGate';
 import { cabinetGateRoutes, documentRoutes } from './routeManifest';
 import { getRoleHome, pageRoutes } from './routeAccess';
@@ -17,6 +18,7 @@ const RegisterPage = lazy(() => import('../../pages/RegisterPage/RegisterPage'))
 const NotFoundPage = lazy(() => import('../../pages/NotFoundPage/NotFoundPage'));
 const AccountBlockedPage = lazy(() => import('../../pages/AccountBlockedPage/AccountBlockedPage'));
 const WholesalerSignUpPage = lazy(() => import('../../pages/WholesalerRegisterPage/WholesalerSignUpPage'));
+const OperatorRegisterPage = lazy(() => import('../../pages/OperatorRegisterPage/OperatorRegisterPage'));
 const SharedUiTestPage = import.meta.env.DEV
   ? lazy(() => import('../../pages/__test__/SharedUiTestPage'))
   : null;
@@ -45,6 +47,8 @@ export function AppRouter() {
           </Route>
           {/* Optovik arizasi (FE-23, optovik-royxat): SMS → rekvizitlar → shartnoma; sessiya ochilgach shu sahifada hujjatlar qadami. */}
           <Route path="register/wholesaler" element={<WholesalerSignUpPage />} />
+          {/* YaTT operator arizasi (FE-57): SMS → shaxs, YaTT va bank → shartnoma; sessiya ochilgach «Arizam» (Tekshiruvda). */}
+          <Route path="register/operator" element={<OperatorRegisterPage />} />
           {/* Hisob yopilgan (FE-15): sessiya yo'q, karkassiz — `ACCOUNT_BLOCKED_PATH`. */}
           <Route path="account-blocked" element={<AccountBlockedPage />} />
 
@@ -55,7 +59,8 @@ export function AppRouter() {
               return Page ? <Route key={route.path} path={route.path} element={<RequireRole route={route}><Page /></RequireRole>} /> : null;
             })}
             {/* Optovik: kabinet yopiq bo'lsa (ro'yxat, imzo, tekshiruv) karkassiz sahifaga (FE-23); boshqa rollarga ta'sirsiz. */}
-            <Route element={<WholesalerGate><AppShell /></WholesalerGate>}>
+            {/* YaTT operator (FE-57): tasdiqlanmaguncha yoki yangi shartnoma qabul qilinmaguncha — «Arizam» (shtatdagiga ta'sirsiz). */}
+            <Route element={<WholesalerGate><OperatorGate><AppShell /></OperatorGate></WholesalerGate>}>
               <Route index element={<RoleHomeRedirect />} />
               {pageRoutes.map((route) => {
                 const Page = pages.get(route.path);

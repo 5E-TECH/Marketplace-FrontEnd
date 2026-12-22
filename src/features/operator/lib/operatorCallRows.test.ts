@@ -9,7 +9,7 @@ const at = (minutes: number) => new Date(T0 + minutes * 60_000).toISOString();
 const call = (patch: Partial<OperatorCallRow> = {}): OperatorCallRow => ({
   id: '501', leadId: '1262', operatorId: '3', operatorName: 'Dilnoza R.', customerName: 'Murod', channel: 'OFFICE',
   status: 'ENDED', requestedAt: at(0), answeredAt: at(0.2), endedAt: at(3.4), durationSeconds: 192, endReason: 'ANSWERED',
-  suggestedOutcome: null, recording: 'READY', attemptId: '9001', ...patch,
+  suggestedOutcome: null, recording: 'READY', attemptId: '9001', retention: { keepUntil: null, dispute: null, copy: null }, ...patch,
 });
 
 const attempt = (patch: Partial<OperatorAttemptItem> = {}): OperatorAttemptItem => ({
