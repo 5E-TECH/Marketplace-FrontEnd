@@ -1,6 +1,7 @@
 /*
  * «Elchi prognozi» (FE-79, №192 admin-elchi-prognoz — taxtasi chizilmagan): «Elchi posilkalari» KPI kartalari,
- * banner va jadvali (admin-elchi-posilkalar) naqshida. Viloyatlar × 7 kun — ixcham ustunlar, telefonda ro'yxat.
+ * banner va jadvali (admin-elchi-posilkalar) naqshida. Viloyatlar × kunlar (server sozlamasi, sukut 3) — ixcham
+ * ustunlar, telefonda ro'yxat (kun ustunlari soni — inline `grid-template-columns`).
  */
 .stateValue { display: inline-flex; align-items: center; gap: 8px; color: var(--color-text); font-size: 20px; font-weight: 700; line-height: 36px; white-space: nowrap; }
 .stateValue > svg { flex: none; width: 20px; height: 20px; }
@@ -31,7 +32,7 @@
 .regionTop { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
 .regionTop strong { font-size: 15px; font-weight: 600; line-height: 22px; }
 .regionTop span { flex: none; font-size: 15px; font-weight: 700; line-height: 22px; font-variant-numeric: tabular-nums; }
-.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 0; }
+.days { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0; }
 .days > div { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 4px 0; border-radius: 8px; background: var(--color-sunken); }
 .days dt { color: var(--color-text-secondary); font-size: 11px; line-height: 14px; }
 .days dd { margin: 0; font-size: 13px; font-weight: 600; line-height: 18px; font-variant-numeric: tabular-nums; }
@@ -46,7 +47,8 @@
 .historyTable .right { text-align: right; }
 .sub { display: block; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
 .errorText { display: block; color: var(--color-danger); font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
-.historyList { display: flex; flex-direction: column; border-top: 1px solid var(--color-border); }
+/* Oyna ichida ham brauzer `ul` chekinishi qolmasin (telefonda qatorlar oyna chetidan boshlanadi). */
+.historyList { display: flex; flex-direction: column; margin: 0; padding: 0; border-top: 1px solid var(--color-border); list-style: none; }
 .historyItem { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--color-border); font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
 .historyTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .historyTop strong { font-weight: 600; }

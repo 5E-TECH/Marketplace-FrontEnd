@@ -170,6 +170,7 @@ import type {
   DeliveryTestDifference,
   DeliveryTestReport,
 } from '../../features/deliveryTests/model/deliveryTestTypes';
+import type { ElchiForecast, ForecastDay, ForecastDispatch, ForecastDispatchPage, ForecastRegion } from '../../features/elchiForecast/model/forecastTypes';
 
 type Schemas = components['schemas'];
 
@@ -728,6 +729,32 @@ type _CreateDeliveryTestBody = Check<ExpectNoDrift<CreateDeliveryTestInput, Sche
 type _CreateDeliveryTestValues = Check<ExpectAssignable<CreateDeliveryTestInput, Schemas['CreateDeliveryTestDto']>>;
 
 /**
+ * Elchi quvvat prognozi (FE-79, ELC-7): prognoz, kun, viloyat, kunlik yuborish qatori va tarix sahifasi — backend BE-101
+ * (`admin/elchi-forecast`, `…/dispatches`) DTO lari bilan bir xil maydon va tur (`regionName`, xato/vaqt maydonlari —
+ * null bo'lishi mumkin; holat — `PENDING | SENT | FAILED | SKIPPED`).
+ */
+// prettier-ignore
+type _ElchiForecastRegion = Check<ExpectNoDrift<ForecastRegion, Schemas['ElchiForecastRegionDto']>>;
+// prettier-ignore
+type _ElchiForecastRegionTypes = Check<ExpectAssignable<Schemas['ElchiForecastRegionDto'], ForecastRegion>>;
+// prettier-ignore
+type _ElchiForecastDay = Check<ExpectNoDrift<ForecastDay, Schemas['ElchiForecastDayDto']>>;
+// prettier-ignore
+type _ElchiForecastDayTypes = Check<ExpectAssignable<Schemas['ElchiForecastDayDto'], ForecastDay>>;
+// prettier-ignore
+type _ElchiForecast = Check<ExpectNoDrift<ElchiForecast, Schemas['ElchiForecastDto']>>;
+// prettier-ignore
+type _ElchiForecastTypes = Check<ExpectAssignable<Schemas['ElchiForecastDto'], ElchiForecast>>;
+// prettier-ignore
+type _ElchiForecastDispatch = Check<ExpectNoDrift<ForecastDispatch, Schemas['ElchiForecastDispatchDto']>>;
+// prettier-ignore
+type _ElchiForecastDispatchTypes = Check<ExpectAssignable<Schemas['ElchiForecastDispatchDto'], ForecastDispatch>>;
+// prettier-ignore
+type _ElchiForecastDispatchPage = Check<ExpectNoDrift<ForecastDispatchPage, Schemas['ElchiForecastDispatchPageDto']>>;
+// prettier-ignore
+type _ElchiForecastDispatchPageTypes = Check<ExpectAssignable<Schemas['ElchiForecastDispatchPageDto'], ForecastDispatchPage>>;
+
+/**
  * FE-74: nazoratchi «Muammoli buyurtmalar» (BE-96): ro'yxat, tab sonlari, «Hal qilindi» va tarix. So'rov tanasida
  * `orderId` — yo'lda (`/supervisor/problem-orders/{orderId}/resolve`), tanada emas.
  */
@@ -1002,6 +1029,16 @@ export type ContractGuarded = [
   _DeliveryTestReportTypes,
   _CreateDeliveryTestBody,
   _CreateDeliveryTestValues,
+  _ElchiForecastRegion,
+  _ElchiForecastRegionTypes,
+  _ElchiForecastDay,
+  _ElchiForecastDayTypes,
+  _ElchiForecast,
+  _ElchiForecastTypes,
+  _ElchiForecastDispatch,
+  _ElchiForecastDispatchTypes,
+  _ElchiForecastDispatchPage,
+  _ElchiForecastDispatchPageTypes,
   _ProblemSignal,
   _ProblemSignalValues,
   _ProblemCustomer,
