@@ -26,7 +26,7 @@ kodlari, xabarlar, `errorCode`, DTO). Frontend — `src/features/adminSellers/*`
 | `GET /admin/streams?affiliateId&productId&status&code&page&limit` | bor (BE-55) | «Sahifalar» bo'limi, holat kartalari (`limit=1` so'rovlari) |
 | `POST /admin/streams/{id}/stop`, `…/resume` | bor (BE-55) | «Sahifani to'xtatish», «Sahifani yoqish» (firibgarlik qarori — `overrideFraud`) |
 | `POST /admin/users/{id}/block` `{ reason? }`, `…/unblock` (tanasiz) | bor (BE-05, BE-55) | «Bloklash», «Blokdan chiqarish» |
-| `POST /admin/users/{id}/impersonate` | bor (faqat SUPERADMIN) | karta sarlavhasidagi «Nomidan ko'rish» |
+| `POST /admin/users/{id}/impersonate` | olib tashlandi (EQ-40, BE-138) | «Nomidan ko'rish» tugmasi yo'q |
 | `GET /admin/metrics?from&to&groupBy=AFFILIATE` | bor (BE-46) | kartadagi «Natija» — FE-22 «Hisobot: sotuvchi» bilan bir manba |
 | `GET /admin/finance/self-employed` | bor (BE-22) | navbat banneri |
 | `GET /admin/finance/withdrawals?affiliateId` | bor | kartadagi «Pul yechish» qatori |
