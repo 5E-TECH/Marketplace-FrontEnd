@@ -568,7 +568,7 @@ export const returnsHandlers = [
       else sku.defect = Math.max(0, sku.defect - line.quantity);
       recordMovement({
         variantId: sku.variantId, type: 'RETURN_TO_SUPPLIER', quantity: -line.quantity, onHandAfter: sku.onHand, reservedAfter: sku.reserved,
-        referenceType: 'WHOLESALER_RETURN_LINE', referenceId: line.id, reason: null, actorId: user.id, actorName: shortName(user.name),
+        referenceType: 'WHOLESALER_RETURN_LINE', referenceId: line.id, reason: null, actorId: user.id,
       });
     });
     Object.assign(act, {

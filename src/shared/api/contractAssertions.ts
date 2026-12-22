@@ -138,6 +138,7 @@ import type {
 import type { ProductBannedMark } from '../../features/moderationRules/lib/moderationRules';
 import type { BlacklistEntry, BlacklistPage, BlacklistQuery, BlacklistRelease, BlacklistReleaseBody } from '../../features/adminFraud/model/blacklistTypes';
 import type { LegalDocument } from '../../features/sellerAuth/api/sellerAuthApi';
+import type { CellCreateBody, CellUpdatePayload, MoveSkuPayload, SkuLabelSize } from '../../features/skuCells/model/skuCellsTypes';
 import type {
   ProblemCounts,
   ProblemCustomer,
@@ -750,6 +751,22 @@ type _ProblemOrderHistoryValues = Check<ExpectAssignable<Schemas['ProblemOrderHi
 type _ResolveProblemBody = Check<ExpectNoDrift<Omit<ResolveProblemInput, 'orderId'>, Schemas['ResolveProblemOrderDto']>>;
 // prettier-ignore
 type _ResolveProblemValues = Check<ExpectAssignable<Omit<ResolveProblemInput, 'orderId'>, Schemas['ResolveProblemOrderDto']>>;
+// FE-39 (BE-59): yacheyka yaratish va tahriri (`id` — yo'l parametri), SKU ko'chirish (`variantId` — yo'l parametri),
+// yorliq o'lchami.
+// prettier-ignore
+type _CellCreateBody = Check<ExpectNoDrift<CellCreateBody, Schemas['WarehouseCellCreateDto']>>;
+// prettier-ignore
+type _CellCreateValues = Check<ExpectAssignable<CellCreateBody, Schemas['WarehouseCellCreateDto']>>;
+// prettier-ignore
+type _CellUpdateBody = Check<ExpectNoDrift<CellUpdatePayload, Schemas['WarehouseCellUpdateDto'], 'id'>>;
+// prettier-ignore
+type _CellUpdateValues = Check<ExpectAssignable<Omit<CellUpdatePayload, 'id'>, Schemas['WarehouseCellUpdateDto']>>;
+// prettier-ignore
+type _MoveSkuBody = Check<ExpectNoDrift<MoveSkuPayload, Schemas['WarehouseSkuMoveDto'], 'variantId'>>;
+// prettier-ignore
+type _MoveSkuValues = Check<ExpectAssignable<Omit<MoveSkuPayload, 'variantId'>, Schemas['WarehouseSkuMoveDto']>>;
+// prettier-ignore
+type _SkuLabelSize = Check<ExpectNoDrift<SkuLabelSize, Schemas['SkuLabelSettingsDto']>>;
 
 /**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
@@ -965,4 +982,11 @@ export type ContractGuarded = [
   _ProblemOrderHistoryValues,
   _ResolveProblemBody,
   _ResolveProblemValues,
+  _CellCreateBody,
+  _CellCreateValues,
+  _CellUpdateBody,
+  _CellUpdateValues,
+  _MoveSkuBody,
+  _MoveSkuValues,
+  _SkuLabelSize,
 ];

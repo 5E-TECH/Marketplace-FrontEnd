@@ -198,6 +198,7 @@
 .levelNo { flex: 0 0 14px; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--color-text-secondary); text-align: right; font-variant-numeric: tabular-nums; }
 .tile { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 1px; flex: 1 1 auto; min-width: 0; min-height: 72px; margin: 0; padding: 8px 12px; box-sizing: border-box; border-radius: 10px; background: var(--color-surface); border: 1px solid var(--color-border-strong); font-family: inherit; text-align: left; cursor: pointer; color: var(--color-text); }
 .tile[data-free] { background: var(--color-sunken); border-style: dashed; }
+.tile[data-inactive] { opacity: 0.6; }
 .tile[data-selected] { border-color: var(--color-action); box-shadow: 0 0 0 2px var(--color-focus-ring); }
 .tileTop { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .tileCode { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }

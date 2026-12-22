@@ -1,11 +1,11 @@
-import type { InboundShipment, StockLot } from '../../inbound/model/inboundTypes';
+import type { InboundShipment } from '../../inbound/model/inboundTypes';
 import { normalizeBarcode } from '../../inbound/lib/scanRules';
-import type { CellsDirectory, MovementType, ScanResult, SkuBatch, SkuRow, StockMovement, WarehouseCell } from '../model/skuCellsTypes';
-import { compareCells, normalizeCell } from './cellAddress';
+import type { CellSku, CellsDirectory, CodeLookup, MovementType, ScanResult, SkuBatch, SkuDetail, SkuLot, SkuRow, StockMovement, WarehouseCell } from '../model/skuCellsTypes';
+import { compareCells, normalizeCell, parseCell } from './cellAddress';
 
 /**
  * «SKU va yacheykalar» hisob-kitobi (FE-39): skan natijasi, yacheykalar, partiyalar, kutilayotgan kirim, harakat
- * belgilari. Hamma son — serverdan (qoldiq, partiya, harakat); bu yerda faqat tanlash va guruhlash.
+ * belgilari. Hamma son — serverdan (qoldiq, yacheyka donasi, partiya, harakat); bu yerda faqat tanlash va guruhlash.
  */
 
 /** Skan qilinadigan kod: shtrix-kod, bo'lmasa SKU (yorliqda ham shu). */
@@ -19,50 +19,131 @@ export function findSkuByCode(rows: readonly SkuRow[], raw: string): SkuRow | nu
   return rows.find((row) => row.barcode === code) ?? rows.find((row) => row.sku?.toUpperCase() === upper) ?? null;
 }
 
+/** Qoldiqdagi asosiy yacheykasi shu kod bo'lgan, qoldig'i bor SKU lar (ma'lumotnomada SKU nomlari yo'q). */
+function stockSkusAt(rows: readonly SkuRow[], code: string) {
+  return rows
+    .filter((row) => row.cell && normalizeCell(row.cell) === code && row.onHand > 0)
+    .map((row) => ({ variantId: row.variantId, productName: row.name, barcode: row.barcode, sku: row.sku, onHand: row.onHand, batches: [] }));
+}
+
 /** Qoldiqdagi yacheykalar (ma'lumotnoma 404 bo'lsa): faqat tovar turgan yacheykalar, soxta bo'sh yacheykasiz. */
 export function cellsFromStock(rows: readonly SkuRow[]): WarehouseCell[] {
-  const byCode = new Map<string, WarehouseCell>();
-  rows.forEach((row) => {
-    if (!row.cell) return;
-    const code = normalizeCell(row.cell);
-    const cell = byCode.get(code) ?? { code, createdAt: null, labelPrintedAt: null, skus: [] };
-    // Qoldig'i 0 SKU yacheykani band qilmaydi (server ma'lumotnomasi kabi, §2): yacheyka bo'sh bo'lib ko'rinadi.
-    if (row.onHand > 0) cell.skus.push({ variantId: row.variantId, productName: row.name, barcode: row.barcode, sku: row.sku, onHand: row.onHand });
-    byCode.set(code, cell);
+  const codes = [...new Set(rows.filter((row) => row.cell).map((row) => normalizeCell(row.cell ?? '')))];
+  return codes.map((code) => {
+    // Qoldig'i 0 SKU yacheykani band qilmaydi (server ma'lumotnomasi kabi): yacheyka bo'sh bo'lib ko'rinadi.
+    const skus = stockSkusAt(rows, code);
+    const quantity = skus.reduce((sum, sku) => sum + sku.onHand, 0);
+    return { id: null, code, zone: parseCell(code)?.zone ?? null, isActive: true, quantity, skuCount: skus.length, createdAt: null, labelPrintedAt: null, skus };
+  }).sort((a, b) => compareCells(a.code, b.code));
+}
+
+/**
+ * Server ma'lumotnomasidagi (BE-59: faqat jami dona va SKU soni) yacheykaga tovar nomlari — qoldiqdagi asosiy yacheykadan,
+ * faqat SKU soni va jami dona to'liq mos kelsa. Mos kelmasa (tovar yacheykalar orasida ko'chirilgan) — bo'sh qoladi, nomlar
+ * yacheyka skanidan olinadi (`cellsNeedingItems` → `GET /warehouse/sku/{code}?type=cell`, `withCellItems`).
+ */
+export function withStockSkus(cells: readonly WarehouseCell[], rows: readonly SkuRow[] | undefined): WarehouseCell[] {
+  if (!rows) return [...cells];
+  return cells.map((cell) => {
+    if (cell.quantity <= 0) return cell;
+    const skus = stockSkusAt(rows, normalizeCell(cell.code));
+    const matches = skus.length === cell.skuCount && skus.reduce((sum, sku) => sum + sku.onHand, 0) === cell.quantity;
+    return matches ? { ...cell, skus } : cell;
   });
-  return [...byCode.values()].sort((a, b) => compareCells(a.code, b.code));
+}
+
+/** Tovar nomlari qoldiqdan chiqmagan, donasi bor yacheykalar (ko'pi bilan `limit` ta — har biriga bitta skan so'rovi). */
+export const cellsNeedingItems = (cells: readonly WarehouseCell[], limit = 50) =>
+  cells.filter((cell) => cell.id !== null && cell.quantity > 0 && cell.skus.length === 0).slice(0, limit).map((cell) => cell.code);
+
+/** Server yacheyka tovarlari (BE-59 `items`) — shtrix-kod yo'q, qoldiq qatoridan qo'shiladi. */
+export function withRowBarcodes(skus: readonly CellSku[], rows: readonly SkuRow[]): CellSku[] {
+  return skus.map((sku) => ({ ...sku, barcode: sku.barcode ?? rows.find((row) => row.variantId === sku.variantId)?.barcode ?? null }));
+}
+
+/** Yacheyka skanidan olingan tovarlar ma'lumotnoma qatorlariga. */
+export function withCellItems(cells: readonly WarehouseCell[], found: ReadonlyMap<string, readonly CellSku[]>, rows: readonly SkuRow[]): WarehouseCell[] {
+  if (!found.size) return [...cells];
+  return cells.map((cell) => {
+    const skus = found.get(cell.code);
+    return skus ? { ...cell, skus: withRowBarcodes(skus, rows) } : cell;
+  });
 }
 
 export function findCell(directory: CellsDirectory | undefined, raw: string): WarehouseCell | null {
   if (!directory) return null;
   const code = normalizeCell(raw);
-  return directory.items.find((cell) => cell.code === code) ?? null;
+  return directory.items.find((cell) => normalizeCell(cell.code) === code) ?? null;
 }
 
-/** Skan: avval tovar kodi, keyin yacheyka yorlig'i; topilmasa — noma'lum (ma'lumot o'zgarmaydi). */
+/** Skan (server bilan bir xil tartib, BE-59): avval yacheyka yorlig'i, keyin tovar kodi; topilmasa — noma'lum. */
 export function resolveScan(raw: string, rows: readonly SkuRow[], directory: CellsDirectory | undefined): ScanResult {
   const code = normalizeBarcode(raw);
-  const row = findSkuByCode(rows, code);
-  if (row) return { kind: 'sku', code, row };
   const cell = findCell(directory, code);
   if (cell) return { kind: 'cell', code: cell.code, cell };
+  const row = findSkuByCode(rows, code);
+  if (row) return { kind: 'sku', code, row };
   return { kind: 'unknown', code };
 }
 
-/** Yacheykadagi tovar soni (hamma SKU). */
-export const cellQuantity = (cell: WarehouseCell) => cell.skus.reduce((sum, sku) => sum + sku.onHand, 0);
-export const isCellOccupied = (cell: WarehouseCell) => cell.skus.length > 0;
-
-/** Ko'chirish uchun tanlanadigan bo'sh yacheykalar: yorlig'i chop etilganlari (yorliqsizini skaner topolmaydi). */
-export function freeLabelledCells(directory: CellsDirectory | undefined, except?: string | null): WarehouseCell[] {
-  if (!directory || directory.source !== 'server') return [];
-  return directory.items.filter((cell) => !isCellOccupied(cell) && cell.labelPrintedAt && cell.code !== except);
+/** Server topmagan qoldiqdagi SKU (qoldiq ro'yxatida yo'q, masalan, hali kelmagan) — kod skani javobidan qator. */
+export function rowFromDetail(detail: SkuDetail): SkuRow {
+  return {
+    variantId: detail.variantId, productId: detail.productId, name: detail.name, wholesalerId: null, wholesalerName: null, sku: detail.sku,
+    barcode: detail.barcode, cell: detail.cells.find((item) => item.primary)?.code ?? detail.cell, onHand: detail.onHand, reserved: detail.reserved, available: detail.available, blocked: detail.blocked,
+    defect: 0, reservedToday: 0, reservedTomorrow: 0, categoryName: null, weightKg: null, expiryTracked: null,
+  };
 }
 
-/** Muddatli partiyalar real `lots` dan (taklif endpointi bo'lmasa). */
-export function batchesFromLots(lots: readonly StockLot[], variantId: string): SkuBatch[] {
+/**
+ * Skan natijasi: server (BE-59 kod skani) bor bo'lsa — u; kutilayotganda — qoldiq va ma'lumotnomadan darhol topilgani
+ * (TC1: karta 1 s ichida); server bermasa (eski backend) yoki tarmoq xatosida — faqat mahalliy natija.
+ */
+export function mergeScan(local: ScanResult | null, server: CodeLookup | null | undefined, rows: readonly SkuRow[], directory: CellsDirectory | undefined): ScanResult | null {
+  if (server === undefined) return local && local.kind !== 'unknown' ? local : null;
+  if (server === null) return local;
+  if (server.kind === 'sku') return { kind: 'sku', code: server.code, row: rows.find((row) => row.variantId === server.sku.variantId) ?? rowFromDetail(server.sku) };
+  if (server.kind === 'cell') {
+    const known = findCell(directory, server.cell.code);
+    const skus = withRowBarcodes(server.cell.skus, rows);
+    return { kind: 'cell', code: server.cell.code, cell: { ...server.cell, labelPrintedAt: server.cell.labelPrintedAt ?? known?.labelPrintedAt ?? null, skus } };
+  }
+  return server;
+}
+
+/** Yacheykadagi tovar soni (hamma SKU, server). */
+export const cellQuantity = (cell: WarehouseCell) => cell.quantity;
+export const isCellOccupied = (cell: WarehouseCell) => cell.quantity > 0;
+
+/** Yorliq talab qilinadimi: server belgini bersa — faqat chop etilgani (yorliqsizini skaner topolmaydi). */
+const labelled = (directory: CellsDirectory, cell: WarehouseCell) => !directory.labels || Boolean(cell.labelPrintedAt);
+
+/** Ko'chirish uchun tanlanadigan bo'sh yacheykalar: faol, bo'sh, (belgi bo'lsa) yorlig'i chop etilgan. */
+export function freeLabelledCells(directory: CellsDirectory | undefined, except?: string | null): WarehouseCell[] {
+  if (!directory || directory.source !== 'server') return [];
+  return directory.items.filter((cell) => cell.isActive && !isCellOccupied(cell) && labelled(directory, cell) && cell.code !== except);
+}
+
+/** FE-16 qabul: yangi SKU uchun tavsiya — faol, bo'sh, (belgi bo'lsa) yorlig'i chop etilgan yacheykalar. */
+export function receivingCellOptions(directory: CellsDirectory | null | undefined): string[] {
+  if (!directory || directory.source !== 'server') return [];
+  return directory.items.filter((cell) => cell.isActive && !isCellOccupied(cell) && labelled(directory, cell)).map((cell) => cell.code);
+}
+
+/** SKU ning dona turgan yacheykalari: yig'ish ro'yxatidagi (asosiy) birinchi, keyin donasi ko'pi. */
+export function stockedCells(detail: SkuDetail | undefined, row: SkuRow): { code: string; quantity: number }[] {
+  if (detail) {
+    return detail.cells
+      .filter((cell) => cell.quantity > 0)
+      .sort((a, b) => Number(b.code === detail.cell) - Number(a.code === detail.cell) || b.quantity - a.quantity)
+      .map((cell) => ({ code: cell.code, quantity: cell.quantity }));
+  }
+  return row.cell && row.onHand > 0 ? [{ code: row.cell, quantity: row.onHand }] : [];
+}
+
+/** Muddatli partiyalar BE-59 kod skanidan (taklif partiyalar endpointi bo'lmasa). */
+export function batchesFromLots(lots: readonly SkuLot[]): SkuBatch[] {
   return lots
-    .filter((lot) => lot.variantId === variantId)
     .map((lot) => ({
       batch: lot.batch ?? '',
       receivedAt: null,
