@@ -7,11 +7,11 @@ import { mockTokenFor, mockUserByRole } from '../../../mocks/fixtures/users';
 import { getApiErrorMessage, getApiErrorStatus } from '../../../shared/api/apiError';
 import { httpClient } from '../../../shared/api/httpClient';
 import { addDays, tashkentDate } from '../../../shared/lib/tashkentTime';
-import { getElchiForecast, getForecastSends, sendElchiForecast } from './forecastApi';
+import { getElchiForecast, getForecastDispatches, retryForecastDispatch } from './forecastApi';
 
 /**
- * FE-79 (ELC-7): Elchi prognozi — taklif API (BE-101) mocki: viloyatlar × 7 kun, kunlik yuborish jurnali (TC5),
- * qo'lda yuborish, validatsiya (`days`, ortiqcha maydon) va 404 — «server hali bermaydi».
+ * FE-79 (ELC-7): Elchi prognozi — BE-101 mocki (mock = backend): ertadan 3 kun × viloyatlar, kunlik yuborish tarixi
+ * (TC5), class-validator xabarlari, rollar va 404 — «server hali bermaydi»; qo'lda qayta yuborish — taklif.
  */
 const as = (role: Parameters<typeof mockUserByRole>[0]) => {
   httpClient.defaults.headers.common.Authorization = `Bearer ${mockTokenFor(mockUserByRole(role))}`;
@@ -26,70 +26,105 @@ async function rejected(promise: Promise<unknown>) {
   throw new Error('So‘rov rad etilishi kerak edi');
 }
 
-describe('FE-79: Elchi prognozi + MSW', () => {
+/** Backend `ValidationPipe` javobi: `message` — massiv, `details` — har xato. */
+const validation = (error: unknown) => (error as { response?: { data?: { message?: unknown; errorCode?: string } } }).response?.data;
+
+describe('FE-79: Elchi prognozi + MSW (BE-101)', () => {
   beforeEach(() => {
     resetMockDb();
     as('ADMIN');
   });
   afterEach(() => {
     delete httpClient.defaults.headers.common.Authorization;
+    document.cookie = 'mockElchiForecast=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
   });
 
-  it('prognoz: ertadan 7 kun, viloyatlar ko‘pidan ozga, jami = kunlar yig‘indisi', async () => {
+  it('prognoz: ertadan 3 kun; har kunda bir xil viloyatlar (SOATO tartibida); prognoz = tasdiqlangan + ⌈o‘rtacha⌉, jami = yig‘indi', async () => {
     const result = await getElchiForecast();
     if (!result.available) throw new Error('prognoz kutilgan');
     const forecast = result.data;
-    expect(forecast.dates).toHaveLength(7);
-    expect(forecast.dates[0]).toBe(addDays(tashkentDate(), 1));
-    expect(forecast.regions.length).toBeGreaterThanOrEqual(14);
-    for (let index = 1; index < forecast.regions.length; index += 1) {
-      expect(forecast.regions[index - 1].total).toBeGreaterThanOrEqual(forecast.regions[index].total);
-    }
-    forecast.dates.forEach((_, day) => {
-      expect(forecast.totals[day]).toBe(forecast.regions.reduce((sum, region) => sum + region.parcels[day], 0));
+    const today = tashkentDate();
+    expect(forecast).toMatchObject({ key: `elchi-forecast:${today}`, asOfDate: today, method: 'PENDING_PLUS_WEEKDAY_AVG_4W', weeks: 4 });
+    expect(forecast.days.map((day) => day.date)).toEqual([1, 2, 3].map((n) => addDays(today, n)));
+    const codes = forecast.days[0].regions.map((region) => region.regionSoato);
+    expect(codes).toEqual([...codes].sort());
+    forecast.days.forEach((day, index) => {
+      expect(day.regions.map((region) => region.regionSoato)).toEqual(codes);
+      expect(day.total).toBe(day.regions.reduce((sum, region) => sum + region.forecast, 0));
+      for (const region of day.regions) {
+        expect(region.forecast).toBe(region.pending + Math.ceil(region.average));
+        if (index > 0) expect(region.pending).toBe(0);
+      }
     });
-    expect(forecast.total).toBe(forecast.totals.reduce((sum, value) => sum + value, 0));
-    expect(forecast.schedule.time).toBe('18:00');
+    expect(forecast.days[0].regions.some((region) => region.pending > 0)).toBe(true);
   });
 
-  it('TC5 + ELC-7: jurnalda har kun bitta jadval yuborishi (yangisi oldin)', async () => {
-    const result = await getForecastSends(1);
-    if (!result.available) throw new Error('jurnal kutilgan');
-    const days = result.data.items.map((send) => send.day);
-    expect(result.data.total).toBe(14);
-    expect(new Set(days).size).toBe(days.length);
-    days.slice(1).forEach((day, index) => expect(day).toBe(addDays(days[index], -1)));
-    expect(result.data.items.every((send) => send.trigger === 'SCHEDULE' && send.status === 'SENT')).toBe(true);
+  it('TC5 + ELC-7: tarixda kunga bitta qator, yangisi tepada; sukut kanal o‘chiq — SKIPPED, nusxa o‘sha kuni muzlatilgan', async () => {
+    const result = await getForecastDispatches(1);
+    if (!result.available) throw new Error('tarix kutilgan');
+    const { items, total, page, limit, totalPages } = result.data;
+    expect({ total, page, limit, totalPages }).toEqual({ total: 14, page: 1, limit: 20, totalPages: 1 });
+    items.slice(1).forEach((item, index) => expect(item.date).toBe(addDays(items[index].date, -1)));
+    for (const item of items) {
+      expect(item).toMatchObject({ status: 'SKIPPED', channel: 'off', attempts: 0, sentAt: null, lastError: null });
+      expect(item.forecast.asOfDate).toBe(item.date);
+      expect(item.forecast.days[0].date).toBe(addDays(item.date, 1));
+      expect(item.nextDayTotal).toBe(item.forecast.days[0].total);
+    }
   });
 
-  it('qo‘lda yuborish jurnalga «MANUAL» bo‘lib tushadi va oxirgi yuborish bo‘ladi', async () => {
-    const sent = await sendElchiForecast();
-    expect(sent).toMatchObject({ status: 'SENT', trigger: 'MANUAL', day: tashkentDate(), actorName: 'Nodira Karimova' });
-    const forecast = await getElchiForecast();
-    expect(forecast.available && forecast.data.lastSend?.id).toBe(sent.id);
-    const journal = await getForecastSends(1);
-    expect(journal.available && journal.data.items[0].id).toBe(sent.id);
+  it('tarix validatsiyasi = backend: limit > 100, page < 1, butun emas, takror, ortiqcha parametr — 400 (class-validator tartibida)', async () => {
+    const cases: Array<[string, string[]]> = [
+      ['limit=101', ['limit must not be greater than 100']],
+      ['page=0', ['page must not be less than 1']],
+      ['page=x&limit=2.5', ['page must not be less than 1', 'page must be an integer number', 'limit must be an integer number']],
+      ['limit=x', ['limit must not be greater than 100', 'limit must not be less than 1', 'limit must be an integer number']],
+      ['page=', ['page must not be less than 1']],
+      ['page=1&page=2', ['page must not be less than 1', 'page must be an integer number']],
+      ['foo=1', ['property foo should not exist']],
+    ];
+    for (const [query, messages] of cases) {
+      const body = validation(await rejected(httpClient.get('/admin/elchi-forecast/dispatches', { params: new URLSearchParams(query) })));
+      expect([query, body?.errorCode, body?.message]).toEqual([query, 'VALIDATION_ERROR', messages]);
+    }
+    // Katta sahifa — server 1 000 000 ga qisadi (bo'sh); prognozda query DTO yo'q — parametr e'tiborsiz.
+    const far = await httpClient.get<{ data: { page: number; items: unknown[] } }>('/admin/elchi-forecast/dispatches', { params: { page: 2_000_000 } });
+    expect([far.data.data.page, far.data.data.items.length]).toEqual([1_000_000, 0]);
+    expect((await httpClient.get('/admin/elchi-forecast', { params: { days: 7 } })).status).toBe(200);
   });
 
-  it('validatsiya: days 1..14, ortiqcha parametr va tana maydoni — 400', async () => {
-    const days = await rejected(httpClient.get('/admin/integration/elchi-forecast', { params: { days: 30 } }));
-    expect(getApiErrorStatus(days)).toBe(400);
-    const extra = await rejected(httpClient.get('/admin/integration/elchi-forecast', { params: { region: '1726' } }));
-    expect(getApiErrorMessage(extra)).toContain('property region should not exist');
-    const body = await rejected(httpClient.post('/admin/integration/elchi-forecast/send', { force: true }));
-    expect(getApiErrorMessage(body)).toContain('property force should not exist');
+  it('taklif: qayta yuborish faqat FAILED kunga (SKIPPED — 409, yo‘q kun — 404, tana maydoni — 400); FAILED → SENT', async () => {
+    const skipped = await rejected(retryForecastDispatch(addDays(tashkentDate(), -1)));
+    expect([getApiErrorStatus(skipped), validation(skipped)?.errorCode]).toEqual([409, 'ELCHI_FORECAST_NOT_FAILED']);
+    expect(getApiErrorStatus(await rejected(retryForecastDispatch('2020-01-01')))).toBe(404);
+    const extra = await rejected(httpClient.post(`/admin/elchi-forecast/dispatches/${addDays(tashkentDate(), -1)}/retry`, { force: true }));
+    expect(getApiErrorMessage(extra)).toContain('property force should not exist');
+
+    document.cookie = 'mockElchiForecast=failed; path=/';
+    const journal = await getForecastDispatches(1);
+    if (!journal.available) throw new Error('tarix kutilgan');
+    const failed = journal.data.items[0];
+    expect(failed).toMatchObject({ status: 'FAILED', attempts: 4, channel: 'stub' });
+    expect(failed.alertedAt).not.toBeNull();
+    const sent = await retryForecastDispatch(failed.date);
+    expect(sent).toMatchObject({ date: failed.date, status: 'SENT', attempts: 5 });
+    const after = await getForecastDispatches(1);
+    expect(after.available && after.data.items[0].status).toBe('SENT');
   });
 
-  it('backendda yo‘q (404) — `available: false`; FINANCE — 403', async () => {
-    // Backend hali qo'shmagan holat (mockdagi `mockElchiForecast=missing` ssenariysi bilan bir xil javob).
+  it('server hali bermaydi (404) — `available: false`; FINANCE — 403; tokensiz — 401', async () => {
+    // Eski backend (yo'l yo'q) — mockdagi `mockElchiForecast=missing` ssenariysi bilan bir xil javob.
     server.use(
-      http.get(`${API}/admin/integration/elchi-forecast`, () => fail(404, 'NOT_FOUND', 'Cannot GET')),
-      http.get(`${API}/admin/integration/elchi-forecast/sends`, () => fail(404, 'NOT_FOUND', 'Cannot GET')),
+      http.get(`${API}/admin/elchi-forecast`, () => fail(404, 'NOT_FOUND', 'Cannot GET /api/v1/admin/elchi-forecast')),
+      http.get(`${API}/admin/elchi-forecast/dispatches`, () => fail(404, 'NOT_FOUND', 'Cannot GET /api/v1/admin/elchi-forecast/dispatches')),
     );
     expect(await getElchiForecast()).toEqual({ available: false });
-    expect(await getForecastSends(1)).toEqual({ available: false });
+    expect(await getForecastDispatches(1)).toEqual({ available: false });
     server.resetHandlers();
     as('FINANCE');
     expect(getApiErrorStatus(await rejected(getElchiForecast()))).toBe(403);
+    expect(getApiErrorStatus(await rejected(getForecastDispatches(1)))).toBe(403);
+    delete httpClient.defaults.headers.common.Authorization;
+    expect(getApiErrorStatus(await rejected(getElchiForecast()))).toBe(401);
   });
 });
