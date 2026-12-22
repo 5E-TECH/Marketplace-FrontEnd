@@ -7,6 +7,7 @@ import type { MockMovement } from '../fixtures/skuCells';
 import { samplePdf } from '../samplePdf';
 import { API, fail, ok, pageOf, tashkentDate } from '../utils';
 import { currentMockUser } from './auth';
+import { findCell, receiveIntoCell } from './cellPlacements';
 
 /**
  * Ombor: postavka e'loni va qabuli (FE-16) — BE-17 (PR #132) qoidalari: e'lonni omborchi, admin yoki superadmin
@@ -79,10 +80,9 @@ export function warehouseStockRows(shopId?: string | null) {
 }
 
 /** Harakatlar jurnali (BE-16 `stock_movement`): qabul, tuzatish va ko'chirish yozadi (FE-39 «Harakatlar»). */
-export function recordMovement(entry: Omit<MockMovement, 'id' | 'createdAt' | 'orderId' | 'fromCell' | 'toCell'> & Partial<Pick<MockMovement, 'orderId' | 'fromCell' | 'toCell'>>) {
+export function recordMovement(entry: Omit<MockMovement, 'id' | 'createdAt'>) {
   const movement: MockMovement = {
-    orderId: null, fromCell: null, toCell: null, ...entry,
-    id: String(Math.max(0, ...inbound().movements.map((item) => Number(item.id))) + 1), createdAt: new Date().toISOString(),
+    ...entry, id: String(Math.max(0, ...inbound().movements.map((item) => Number(item.id))) + 1), createdAt: new Date().toISOString(),
   };
   inbound().movements.push(movement);
   return movement;
@@ -183,6 +183,9 @@ export const warehouseHandlers = [
       if (line.expiryDate !== undefined && !DAY.test(text(line.expiryDate))) return fail(400, 'VALIDATION_ERROR', 'expiryDate YYYY-MM-DD bo‘lishi kerak');
     }
     if (seen.size !== shipment.items.length) return fail(400, 'VALIDATION_ERROR', 'Postavkaning hamma qatori qabul qilinishi kerak');
+    // BE-59: yacheyka ma'lumotnomadan — nofaol yacheykaga qabul yo'q (tranzaksiya: hech narsa yozilmaydi).
+    const inactive = lines.map((line) => findCell(text(line.cell))).find((cell) => cell && !cell.isActive);
+    if (inactive) return fail(400, 'VALIDATION_ERROR', `Yacheyka ${inactive.code} faol emas — boshqa yacheyka tanlang`);
     let discrepancy = false;
     for (const line of lines) {
       const item = shipment.items.find((row) => row.id === text(line.itemId));
@@ -197,19 +200,23 @@ export const warehouseHandlers = [
         expiryDate: typeof line.expiryDate === 'string' ? line.expiryDate : null,
       });
       const stock = skuOf(item.productId);
+      // BE-59: yacheyka ma'lumotnomaga bog'lanadi, eski asosiy yacheykadagi dona o'sha joyida qoladi.
+      if (stock && item.cell) receiveIntoCell(stock, item.cell);
+      const cellId = item.cell ? findCell(item.cell)?.id ?? null : null;
       if (stock) {
         stock.onHand += good;
         stock.defect += defect;
-        stock.cell = item.cell;
         if (good > 0) {
           recordMovement({
             variantId: stock.variantId, type: 'INBOUND', quantity: good, onHandAfter: stock.onHand, reservedAfter: stock.reserved,
-            referenceType: 'INBOUND_SHIPMENT', referenceId: shipment.id, reason: `Postavka ${shipment.number}`, actorId: user.id, actorName: user.name,
+            referenceType: 'INBOUND_SHIPMENT', referenceId: shipment.id, reason: `Postavka ${shipment.number}`, actorId: user.id,
           });
         }
       }
       if (good > 0 && item.expiryDate) {
-        inbound().lots.push({ id: `${item.id}0`, variantId: item.variantId, sku: item.sku, productName: item.productName, batch: item.batch, expiryDate: item.expiryDate, quantity: good });
+        inbound().lots.push({
+          id: `${item.id}0`, variantId: item.variantId, sku: item.sku, productName: item.productName, batch: item.batch, expiryDate: item.expiryDate, quantity: good, cellId,
+        });
       }
     }
     Object.assign(shipment, {
@@ -264,7 +271,7 @@ export const warehouseHandlers = [
     if (lot) lot.quantity += delta;
     recordMovement({
       variantId: stock.variantId, type: lot && delta < 0 ? 'WRITE_OFF' : 'ADJUST', quantity: delta, onHandAfter: stock.onHand, reservedAfter: stock.reserved,
-      referenceType: 'ADJUSTMENT', referenceId: null, reason: String(body.reason).trim(), actorId: null, actorName: null,
+      referenceType: 'ADJUSTMENT', referenceId: null, reason: String(body.reason).trim(), actorId: null,
     });
     const result = { variantId: stock.variantId, warehouseId: '1', onHand: stock.onHand, reserved: stock.reserved, available: Math.max(0, stock.onHand - stock.reserved - blockedOf(stock.variantId)) };
     if (key) inbound().replies.set(key, result);

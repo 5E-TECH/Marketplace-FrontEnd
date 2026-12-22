@@ -3,8 +3,8 @@ import { Plus, RefreshCw, Search, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAwaitingShipments } from '../../features/inbound/api/inboundQueries';
-import { useCellsDirectory, useSkuRowsQuery } from '../../features/skuCells/api/skuCellsQueries';
-import { findCell, incomingFor, nextIncomingByVariant, resolveScan } from '../../features/skuCells/lib/skuView';
+import { useCellsDirectory, useCodeLookup, useSkuRowsQuery } from '../../features/skuCells/api/skuCellsQueries';
+import { findCell, incomingFor, mergeScan, nextIncomingByVariant, resolveScan } from '../../features/skuCells/lib/skuView';
 import type { SkuRow, WarehouseCell } from '../../features/skuCells/model/skuCellsTypes';
 import { ScanField } from '../../features/warehouse/ui/ScanField';
 import { ScannerStatus } from '../../features/warehouse/ui/WarehouseTopStatus';
@@ -13,12 +13,12 @@ import { tashkentClock, tashkentDate } from '../../shared/lib/tashkentTime';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
 import { PageActionBar } from '../../shared/ui/PageActionBar/PageActionBar';
 import { CellCard } from './components/CellCard';
-import { AddCellDialog, CellActionsSheet, CellLabelsDialog, DeleteCellDialog, EditCellDialog } from './components/CellDialogs';
+import { AddCellDialog, CellActionsSheet, CellActiveDialog, CellLabelsDialog, EditCellDialog } from './components/CellDialogs';
 import { CellsTab } from './components/CellsTab';
 import type { CellAction } from './components/hooks';
 import { MovementsCard } from './components/MovementsCard';
 import { SkuCard } from './components/SkuCard';
-import { AdjustDialog, MoveDialog, SkuLabelDialog } from './components/SkuDialogs';
+import { AdjustDialog, MoveDialog, SkuLabelDialog, SkuThermalLabelDialog } from './components/SkuDialogs';
 import { SkuList } from './components/SkuList';
 import { Skeleton } from './components/common';
 import styles from './WarehouseSkuPage.module.css';
@@ -27,8 +27,9 @@ type Tab = 'sku' | 'cells';
 
 type DialogState =
   | { kind: 'move' | 'label' | 'adjust'; row: SkuRow }
+  | { kind: 'thermalLabel'; row: SkuRow; copies: number }
   | { kind: 'addCell' }
-  | { kind: 'editCell' | 'deleteCell' | 'cellActions'; cell: WarehouseCell }
+  | { kind: 'editCell' | 'deactivateCell' | 'activateCell' | 'cellActions'; cell: WarehouseCell }
   | { kind: 'cellLabels'; codes: string[] };
 
 interface LastScan {
@@ -61,8 +62,9 @@ function saveLastScan(code: string): LastScan {
 /**
  * «SKU va yacheykalar» (omborchi; ombor-sku №210 + ombor-yacheykalar №211). Bitta sahifa, ikki tab: SKU
  * (skan, SKU kartasi, partiyalar, harakatlar, Hamma SKU) va Yacheykalar (xarita, ma'lumotnoma, yorliqlar). Skan
- * qoldiq ro'yxatidan darhol topiladi (TC1: karta 1 s ichida); hamma son serverdan. Tanlov URL da: `?code=` — oxirgi
- * skan (ma'lumot yuklangach topiladi), `?sku=` / `?cell=` — ro'yxat yoki xaritadan tanlangan.
+ * qoldiq va ma'lumotnomadan darhol topiladi (TC1: karta 1 s ichida), BE-59 kod skani (`GET /warehouse/sku/{code}`)
+ * uni tasdiqlaydi yoki aniqlaydi (noma'lum kod, katalogdagi qoldiqsiz SKU, bir nechta tovardagi shtrix-kod); hamma son
+ * serverdan. Tanlov URL da: `?code=` — oxirgi skan, `?sku=` / `?cell=` — ro'yxat yoki xaritadan tanlangan.
  */
 export default function WarehouseSkuPage() {
   const { t } = useTranslation();
@@ -92,8 +94,12 @@ export default function WarehouseSkuPage() {
   // Yacheykalar ma'lumotnomasi xato bersa ham SKU skani ishlaydi (yacheyka kodi tanilmaydi, xato blokda ko'rinadi).
   const ready = Boolean(skus.data) && (cells.data !== undefined || cells.isError);
   const resolveCode = (value: string) => resolveScan(value, skus.data ?? [], cells.data);
-  const scan = code && ready ? resolveCode(code) : null;
-  const unknown = scan?.kind === 'unknown' ? scan.code : null;
+  const lookup = useCodeLookup(code);
+  // Server javobi kelguncha — mahalliy natija; server xatosi (tarmoq) bo'lsa ham mahalliy natija qoladi.
+  const server = lookup.isError ? null : lookup.data;
+  const scan = code && ready ? mergeScan(resolveCode(code), server, skus.data ?? [], cells.data) : null;
+  const unknown = scan?.kind === 'unknown' || scan?.kind === 'ambiguous' ? scan.code : null;
+  const ambiguous = scan?.kind === 'ambiguous' ? scan.message : null;
 
   const onScan = (value: string) => {
     setLast(saveLastScan(value));
@@ -106,7 +112,7 @@ export default function WarehouseSkuPage() {
 
   let lastLabel: string | null = null;
   if (last && ready) {
-    const found = resolveCode(last.code);
+    const found = last.code === code && scan ? scan : resolveCode(last.code);
     lastLabel = found.kind === 'sku' ? found.row.name : t(found.kind === 'cell' ? 'skc.scan.lastCell' : 'skc.scan.lastUnknown');
   }
 
@@ -127,7 +133,8 @@ export default function WarehouseSkuPage() {
     if (action === 'print') setDialog({ kind: 'cellLabels', codes: [target.code] });
     else if (action === 'openSku' && target.skus[0]) selectSku(target.skus[0].variantId);
     else if (action === 'edit') setDialog({ kind: 'editCell', cell: target });
-    else if (action === 'delete') setDialog({ kind: 'deleteCell', cell: target });
+    else if (action === 'deactivate') setDialog({ kind: 'deactivateCell', cell: target });
+    else if (action === 'activate') setDialog({ kind: 'activateCell', cell: target });
   };
 
   const tabs = (
@@ -158,7 +165,7 @@ export default function WarehouseSkuPage() {
         disabled={dialog !== null}
         testId="sku-scan"
       />
-      {unknown ? <UnknownCode code={unknown} rows={skus.data ?? []} fromStock={fromStock} phone={phone} onSelect={selectSku} /> : null}
+      {unknown ? <UnknownCode code={unknown} ambiguous={ambiguous} rows={skus.data ?? []} fromStock={fromStock} phone={phone} onSelect={selectSku} /> : null}
       <p className={styles.scanFoot}>
         <span>{t('skc.scan.hint')}</span>
         {last ? <span data-testid="sku-last-scan">{t('skc.scan.last', { time: tashkentClock(last.at) })} <strong>{last.code}</strong>{lastLabel ? ` → ${lastLabel}` : ''}</span> : null}
@@ -169,7 +176,7 @@ export default function WarehouseSkuPage() {
   let result = null;
   if (!unknown) {
     if (cell) {
-      result = <CellCard cell={cell} fromStock={fromStock} phone={phone} onOpenSku={selectSku} onPrint={(code) => setDialog({ kind: 'cellLabels', codes: [code] })} onActions={(target) => setDialog({ kind: 'cellActions', cell: target })} />;
+      result = <CellCard cell={cell} fromStock={fromStock} labels={cells.data?.labels ?? false} phone={phone} onOpenSku={selectSku} onPrint={(code) => setDialog({ kind: 'cellLabels', codes: [code] })} onActions={(target) => setDialog({ kind: 'cellActions', cell: target })} />;
     } else if (row && (tab === 'sku' || scan?.kind === 'sku')) {
       result = (
         <>
@@ -242,19 +249,23 @@ export default function WarehouseSkuPage() {
       ) : null}
 
       {dialog?.kind === 'move' ? <MoveDialog row={dialog.row} directory={cells.data} onClose={() => setDialog(null)} /> : null}
-      {dialog?.kind === 'label' ? <SkuLabelDialog row={dialog.row} onClose={() => setDialog(null)} /> : null}
+      {dialog?.kind === 'label' ? <SkuLabelDialog row={dialog.row} onClose={() => setDialog(null)} onThermal={(copies) => setDialog({ kind: 'thermalLabel', row: dialog.row, copies })} /> : null}
+      {dialog?.kind === 'thermalLabel' ? <SkuThermalLabelDialog row={dialog.row} copies={dialog.copies} onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === 'adjust' ? <AdjustDialog row={dialog.row} onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === 'addCell' ? <AddCellDialog directory={cells.data} onClose={() => setDialog(null)} onPrint={(codes) => setDialog({ kind: 'cellLabels', codes })} /> : null}
       {dialog?.kind === 'editCell' ? <EditCellDialog cell={dialog.cell} directory={cells.data} onClose={() => setDialog(null)} /> : null}
-      {dialog?.kind === 'deleteCell' ? <DeleteCellDialog cell={dialog.cell} onClose={() => setDialog(null)} /> : null}
+      {dialog?.kind === 'deactivateCell' || dialog?.kind === 'activateCell' ? <CellActiveDialog cell={dialog.cell} active={dialog.kind === 'activateCell'} onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === 'cellLabels' ? <CellLabelsDialog codes={dialog.codes} directory={cells.data} onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === 'cellActions' ? <CellActionsSheet cell={dialog.cell} fromStock={fromStock} onAction={(action) => onCellAction(action, dialog.cell)} onClose={() => setDialog(null)} /> : null}
     </div>
   );
 }
 
-/** Noma'lum kod (ombor-sku 1-bo'lim): ogohlantirish va nom bo'yicha qidiruv (kod o'qilmasa). */
-function UnknownCode({ code, rows, fromStock, phone, onSelect }: { code: string; rows: SkuRow[]; fromStock: boolean; phone: boolean; onSelect: (variantId: string) => void }) {
+/**
+ * Noma'lum kod (ombor-sku 1-bo'lim): ogohlantirish va nom bo'yicha qidiruv (kod o'qilmasa). `ambiguous` — shtrix-kod
+ * bir nechta tovarda (BE-59 409 `AMBIGUOUS_CODE`): server xabari, SKU ni skanerlash yoki nom bo'yicha tanlash.
+ */
+function UnknownCode({ code, ambiguous, rows, fromStock, phone, onSelect }: { code: string; ambiguous: string | null; rows: SkuRow[]; fromStock: boolean; phone: boolean; onSelect: (variantId: string) => void }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const needle = query.trim().toLowerCase();
@@ -264,8 +275,8 @@ function UnknownCode({ code, rows, fromStock, phone, onSelect }: { code: string;
       <div className={styles.alert} id="skc-unknown" role="alert" data-testid="sku-unknown">
         <TriangleAlert aria-hidden />
         <div className={styles.alertBody}>
-          <p className={styles.alertTitle}>{t('skc.unknown.title')}</p>
-          <p>{t('skc.unknown.text', { code })}</p>
+          <p className={styles.alertTitle}>{t(ambiguous ? 'skc.unknown.ambiguousTitle' : 'skc.unknown.title')}</p>
+          <p>{ambiguous ?? t('skc.unknown.text', { code })}</p>
           {fromStock ? <p>{t('skc.unknown.cellsMissing')}</p> : null}
         </div>
       </div>

@@ -4,6 +4,7 @@ import type { MockTask } from '../fixtures/fulfillment';
 import { samplePdf } from '../samplePdf';
 import { API, fail, ok, tashkentDate } from '../utils';
 import { currentMockUser } from './auth';
+import { mainCellOf } from './cellPlacements';
 
 /**
  * Ombor: yig'ish, qadoq, yorliq va Elchi'ga topshirish (FE-17) — BE-19 qoidalari: ro'yxat `pick_date <= date`,
@@ -27,7 +28,11 @@ const findTask = (id: unknown) => data().tasks.find((item) => item.taskId === St
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const codeOf = (line: { barcode: string; sku: string }) => line.barcode || line.sku;
 /** BE-25: varaqdagi yacheyka — qoldiqdagi joriy yacheyka (FE-39 da ko'chirilsa, varaqda yangisi). */
-const stockCellOf = (sku: string) => db.inbound.skus.find((item) => `SKU-${item.productId}` === sku)?.cell ?? null;
+/** Yig'ish ro'yxatidagi yacheyka — BE-59 qoidasi: asosiy yacheykada dona bo'lsa — u, bo'lmasa eng ko'p dona turgan yacheyka. */
+const stockCellOf = (sku: string) => {
+  const stock = db.inbound.skus.find((item) => `SKU-${item.productId}` === sku);
+  return stock ? mainCellOf(stock) : null;
+};
 
 function taskView(task: MockTask, day: string) {
   const quantity = task.lines.reduce((sum, line) => sum + line.quantity, 0);
