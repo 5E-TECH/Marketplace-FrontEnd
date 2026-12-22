@@ -62,6 +62,11 @@ describe('bildirishnoma bosilsa ochiladigan sahifa (umumiy-bildirishnomalar §4)
     expect(getNotificationPath(item('fraud_fee_overdue', { mode: 'REMIND', maxDays: 30, leadIds: ['1242'] }), 'ADMIN')).toBe('/admin/fraud/fees');
     expect(getNotificationPath(item('fraud_fee_overdue', { mode: 'RELEASED', maxDays: 30, leadIds: ['1242'] }), 'SUPERADMIN')).toBe('/admin/fraud/fees');
     expect(getNotificationPath(item('fraud_fee_overdue', { mode: 'REMIND' }), 'AFFILIATE')).toBeNull();
+    // BE-101: Elchi prognozi yuborilmadi → admin va superadminga «Elchi prognozi» (backend `path` boshqa yo'l)
+    const forecastFailed = item('elchi_forecast_failed', { date: '2026-12-22', channel: 'stub', path: '/admin/elchi-forecast' });
+    expect(getNotificationPath(forecastFailed, 'ADMIN')).toBe('/admin/integrations/forecast');
+    expect(getNotificationPath(forecastFailed, 'SUPERADMIN')).toBe('/admin/integrations/forecast');
+    expect(getNotificationPath(forecastFailed, 'FINANCE')).toBeNull();
     // BE-58: partiya sotuvdan chiqdi → admin va superadminga «Qoldiq»
     expect(getNotificationPath(item('lot_blocked', { lots: ['31'] }), 'ADMIN')).toBe('/admin/inventory');
     expect(getNotificationPath(item('lot_blocked', { lots: ['31'] }), 'SUPERADMIN')).toBe('/admin/inventory');
