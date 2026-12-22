@@ -49,7 +49,10 @@ const types =
         }
       },
     }),
-  );
+  )
+    // `oneOf` ning hamma varianti turisiz (faqat `example`) bo'lsa generator `unknown | unknown` yozadi —
+    // bitta `unknown` qoldiramiz (aks holda ESLint no-duplicate/no-redundant-type-constituents yiqiladi).
+    .replace(/\bunknown(?: \| unknown)+(?=[;,)\]>\s])/g, 'unknown');
 
 if (check) {
   const current = await readFile(destination, 'utf8').catch(() => '');
