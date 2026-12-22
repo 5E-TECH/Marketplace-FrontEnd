@@ -1,6 +1,6 @@
 /**
  * Firibgarlik qoidalari sozlamasi (FE-21, backend BE-65 `lead.fraud_setting`): har kalitning amaldagi qiymati,
- * rejalashtirilganlari va tarixi (BE-27 moliya sozlamalari naqshi). Backend `FraudSettingKey` dagi 21 kalit — hammasi
+ * rejalashtirilganlari va tarixi (BE-27 moliya sozlamalari naqshi). Backend `FraudSettingKey` dagi 22 kalit — hammasi
  * ekran katalogida (`FRAUD_GROUPS`), tartib backenddagidek.
  */
 export type FraudSettingKey =
@@ -8,6 +8,7 @@ export type FraudSettingKey =
   | 'quality_min_confirm_percent'
   | 'quality_min_leads'
   | 'quality_window_days'
+  | 'quality_min_sale_percent'
   | 'check_interval_hours'
   | 'self_order_lookback_hours'
   | 'same_address_min_leads'

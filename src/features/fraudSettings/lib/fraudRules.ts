@@ -3,7 +3,7 @@ import type { FraudSettingKey, FraudSettingState, FraudSettingValue, FraudSettin
 
 /**
  * Firibgarlik qoidalari katalogi (superadmin-sozlama-firibgarlik): guruhlar, qatorlar, birliklar va chegaralar.
- * Backend BE-65 `FRAUD_SETTINGS` dagi 21 kalitning hammasi: `codeDefault`, `min`, `max` — backend `defaultValue`,
+ * Backend BE-65 `FRAUD_SETTINGS` dagi 22 kalitning hammasi (BE-83 `quality_min_sale_percent` — sotilish % chegarasi, 0 = chegara yo'q): `codeDefault`, `min`, `max` — backend `defaultValue`,
  * `min`, `max` bilan bir xil; amaldagi qiymat serverdan (`value`). Raqam butun; `flag` — 0 yoki 1.
  */
 export type FraudUnit = 'percent' | 'points' | 'leads' | 'days' | 'hours' | 'count' | 'minutes' | 'times' | 'flag';
@@ -56,6 +56,7 @@ export const FRAUD_GROUPS: readonly FraudGroup[] = [
       rule({ key: 'quality_min_confirm_percent', label: 'fs.rule.confirmPercent', desc: 'fs.rule.confirmPercentDesc', unit: 'percent', extra: 'fs.extra.perPage', min: 0, max: 100, codeDefault: 25 }),
       rule({ key: 'quality_min_leads', label: 'fs.rule.minLeads', desc: 'fs.rule.minLeadsDesc', unit: 'leads', extra: 'fs.extra.atLeast', min: 1, max: 10_000, codeDefault: 50 }),
       rule({ key: 'quality_window_days', label: 'fs.rule.windowDays', desc: 'fs.rule.windowDaysDesc', unit: 'days', min: 1, max: 90, codeDefault: 7 }),
+      rule({ key: 'quality_min_sale_percent', label: 'fs.rule.salePercent', desc: 'fs.rule.salePercentDesc', unit: 'percent', extra: 'fs.extra.perSeller', min: 0, max: 100, codeDefault: 0 }),
       rule({ key: 'check_interval_hours', label: 'fs.rule.interval', desc: 'fs.rule.intervalDesc', unit: 'hours', min: 1, max: 24, codeDefault: 1 }),
     ],
   },
