@@ -180,6 +180,9 @@ export function resetMockSupervisor(): void {
   store = null;
 }
 
+/** FE-64 (baholash mocki): «Qo‘ng‘iroq yozuvlari» ro'yxatidagi qo'ng'iroqlar — baho shu qo'ng'iroqlarga qo'yiladi. */
+export const mockSupervisorCalls = (): readonly CallRecord[] => current().calls;
+
 /** TC1: admin arizani tekshiruvdan navbatga qo'ydi — navbat 14 → 15 (e2e shu yordamchini chaqiradi). */
 export function addMockSupervisorQueueLead(seed: SupervisorQueueSeed = SUPERVISOR_REVIEW_LEAD): void {
   current().leads.push(leadFrom(seed, Date.now()));

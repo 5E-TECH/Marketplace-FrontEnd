@@ -82,7 +82,7 @@ function productView(product: MockAdminProduct) {
   return { ...view, listPrice, maxSalePrice: product.fixedMaxSalePrice };
 }
 
-function ownProduct(wholesaler: MockInboundWholesaler, id: unknown) {
+export function ownProduct(wholesaler: MockInboundWholesaler, id: unknown) {
   const product = db.adminProducts.find((item) => item.id === String(id));
   if (!product) return { error: fail(404, 'NOT_FOUND', 'Mahsulot topilmadi'), product: null };
   if (product.shopId !== wholesaler.id) return { error: fail(403, 'FORBIDDEN', 'Boshqa optovikning mahsuloti'), product: null };

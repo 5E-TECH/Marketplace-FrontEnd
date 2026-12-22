@@ -1,5 +1,5 @@
 import { Tooltip } from 'antd';
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from '../../i18n/useTranslation';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { formatMoney } from '../MoneyText/formatMoney';
@@ -45,6 +45,10 @@ interface BarChartProps {
   /** Kunga olib borilsa (telefonda bosilsa) — tafsilot. */
   tooltip?: (point: ChartPoint) => ReactNode;
   slotTestId?: string;
+  /** Telefondagi jami sarlavhasi; berilmasa «Jami, N kun» (nuqta kun emas — masalan hafta — bo'lsa beriladi). */
+  totalsTitle?: string;
+  /** Grafik yonga surilsa — oxirgi (eng yangi) nuqtalar ko'rinib ochiladi. */
+  startAtEnd?: boolean;
 }
 
 /** 14 kundan ko'pida ustun ustidagi son va hafta kuni sig'maydi — qiymat jadvalda. */
@@ -72,6 +76,8 @@ export function BarChart({
   note,
   tooltip,
   slotTestId,
+  totalsTitle,
+  startAtEnd = false,
 }: BarChartProps) {
   const { t } = useTranslation();
   const phone = useMediaQuery(PHONE);
@@ -87,6 +93,12 @@ export function BarChart({
   const ticks = chartTicks(max);
   const y = (value: number) => (value / ticks[ticks.length - 1]) * (plotHeight - headroom);
   const legend = series.every((item) => item.total !== undefined);
+  const mainRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const main = mainRef.current;
+    if (startAtEnd && minWidth && main) main.scrollLeft = main.scrollWidth;
+  }, [startAtEnd, minWidth, points.length, single]);
 
   const slot = (point: ChartPoint) => {
     const slotProps = { className: styles.slot, 'data-testid': slotTestId, tabIndex: tooltip ? -1 : undefined };
@@ -137,7 +149,7 @@ export function BarChart({
         <ChartSegment label={t('chart.metric')} value={chosen.key} onChange={setMetric} options={series.map((item) => ({ value: item.key, label: item.label }))} />
       ) : null}
       <div className={styles.layout}>
-        <div className={styles.main} data-scroll={minWidth ? true : undefined}>
+        <div ref={mainRef} className={styles.main} data-scroll={minWidth ? true : undefined}>
           <ChartFrame
             ariaLabel={ariaLabel}
             ticks={ticks}
@@ -162,7 +174,7 @@ export function BarChart({
       </div>
       {legend && single ? (
         <div className={styles.totals}>
-          <p className={styles.totalsTitle}>{t('chart.totalDays', { count: points.length })}</p>
+          <p className={styles.totalsTitle}>{totalsTitle ?? t('chart.totalDays', { count: points.length })}</p>
           {legendRows(false)}
           {note ? <p className={styles.note}>{note}</p> : null}
         </div>

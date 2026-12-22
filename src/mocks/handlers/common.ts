@@ -52,6 +52,13 @@ export function pushMockFraudMeasureNotification(event: FraudMeasureEvent): Mock
   return item;
 }
 
+/** Tayyor kabinet xabari (shablon matni chaqiruvchida) — masalan BE-98 `lot_stale_weekly` (FE-76). */
+export function pushMockNotification(item: Omit<MockNotification, 'id'>): MockNotification {
+  const created = { ...item, id: String((notificationSeq += 1)) };
+  db.notifications.push(created);
+  return created;
+}
+
 /**
  * Backend `finance.wholesaler.paid` → optovikka «Pul o‘tkazildi» (FE-51, BE-47): `dedupeKey` `settlement:<id>:PAID` —
  * «To‘landi» takror bosilsa ham bitta xabar (bor bo'lsa — o'sha qaytadi).
