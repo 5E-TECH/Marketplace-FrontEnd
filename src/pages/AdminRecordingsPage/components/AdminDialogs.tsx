@@ -2,22 +2,25 @@ import { App } from 'antd';
 import { isAxiosError } from 'axios';
 import { CircleX, Download, FlagOff, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useId, useState } from 'react';
-import { useCloseDisputeMutation, useDownloadRecordingMutation } from '../../../features/adminRecordings/api/adminRecordingsQueries';
-import { getApiErrorMessage, getApiRequestId } from '../../../shared/api/apiError';
+import {
+  useClearDisputeMutation,
+  useDisputeSetterName,
+  useDownloadRecordingMutation,
+  useRecordingRetentionQuery,
+} from '../../../features/adminRecordings/api/adminRecordingsQueries';
+import { getApiErrorCode, getApiErrorMessage, getApiRequestId } from '../../../shared/api/apiError';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
-import { shortPersonName } from '../../../shared/lib/personName';
 import { tashkentClock, tashkentDateTime, tashkentDay } from '../../../shared/lib/tashkentTime';
 import { useMediaQuery } from '../../../shared/lib/useMediaQuery';
-import { useNow } from '../../../shared/lib/useNow';
 import { formatAudioTime } from '../../../shared/ui/AudioPlayer/audioTime';
 import { Dialog, DialogCancel, DialogPrimary } from '../../../shared/ui/Dialog/Dialog';
 import type { CallRecord } from '../../../features/supervisor/model/supervisorTypes';
 import { KEEP_DAYS, type CallView } from '../../SupervisorRecordingsPage/model/callView';
 import dialog from '../../SupervisorRecordingsPage/components/DisputeDialog.module.css';
 import styles from '../AdminRecordingsPage.module.css';
+import { callAfterClear } from '../model/callAfterClear';
 
 const TEXT_MAX = 500;
-const DAY = 24 * 60 * 60 * 1000;
 
 type Translate = ReturnType<typeof useTranslation>['t'];
 
@@ -26,13 +29,15 @@ function recordText(t: Translate, view: CallView): string {
   return [view.title, view.call.attemptNumber ? t('nrec.p.attempt', { number: view.call.attemptNumber }) : null].filter(Boolean).join(' · ');
 }
 
-/** «14.04.2027 gacha (90 kun)» yoki nizoli — «10.01.2028 gacha (1 yil, nizoli)». */
+/** «14.04.2027 gacha (90 kun)» yoki nizoli — «10.01.2028 gacha (1 yil, nizoli)» (BE-52 `retention.keepUntil`). */
 function keptText(t: Translate, view: CallView): string {
   if (view.keptUntil === null) return '—';
-  return t(view.disputed ? 'arec.dl.keptDisputed' : 'arec.dl.keptValue', { date: tashkentDay(view.keptUntil) });
+  const date = tashkentDay(view.keptUntil);
+  if (view.keptByDispute) return t('arec.dl.keptDisputed', { date });
+  return view.keepDays === null ? t('arec.dl.keptPlain', { date }) : t('arec.dl.keptValue', { date, days: view.keepDays });
 }
 
-/** Xato matni: 403 — ruxsat yo'q (urinish auditda), 404 — yozuv yo'q yoki taklif endpoint serverda hali yo'q. */
+/** Xato matni: 403 — ruxsat yo'q (urinish auditda), 404 — yozuv yo'q, muddati tugagan yoki qo'ng'iroq topilmadi. */
 function ErrorBox({ title, text, code }: { title: string; text: string; code: string | null }) {
   const { t } = useTranslation();
   return (
@@ -62,6 +67,8 @@ export function DownloadDialog({ view, onClose }: { view: CallView; onClose: () 
   const invalid = touched && !reason.trim();
   const error = mutation.error;
   const status = isAxiosError(error) ? error.response?.status : undefined;
+  // BE-52: muddati tugagan yozuv — 404 `RECORDING_EXPIRED` («Yozuvning saqlash muddati tugagan»).
+  const expired = getApiErrorCode(error) === 'RECORDING_EXPIRED';
 
   const submit = () => {
     setTouched(true);
@@ -128,7 +135,9 @@ export function DownloadDialog({ view, onClose }: { view: CallView; onClose: () 
       {error ? (
         <ErrorBox
           title={status === 403 ? t('arec.dl.denied') : status === 404 ? t('arec.dl.notReady') : t('arec.dl.failed')}
-          text={status === 403 ? t('arec.dl.deniedText') : status === 404 ? t('arec.dl.notReadyText') : getApiErrorMessage(error)}
+          text={status === 403
+            ? t('arec.dl.deniedText')
+            : expired ? getApiErrorMessage(error) : status === 404 ? t('arec.dl.notReadyText') : getApiErrorMessage(error)}
           code={status === 403 || status === 404 ? null : getApiRequestId(error)}
         />
       ) : null}
@@ -137,36 +146,39 @@ export function DownloadDialog({ view, onClose }: { view: CallView; onClose: () 
 }
 
 /**
- * «Nizoni yopish» [taklif] (admin-yozuvlar.holatlar «Oynalar»): qanday hal bo'lgani majburiy; belgi olib tashlanadi,
- * saqlash muddati qo'ng'iroqdan 90 kunga qaytadi. Taklif `POST /calls/{id}/dispute/close` — 404/405 da «serverda hali yo'q».
+ * «Nizoni yopish» (admin-yozuvlar.holatlar «Oynalar»; BE-52 `DELETE /calls/{id}/dispute`, faqat ADMIN, SUPERADMIN):
+ * belgi olib tashlanadi, yozuv odatdagi muddat bilan saqlanadi (yozuv kelgan paytdan; aniq sana server javobidan —
+ * toastda). Qanday hal bo'lganini backend qabul qilmaydi — maydon yo'q; nizo tarixi audit jurnalida qoladi.
  */
 export function CloseDisputeDialog({ view, onClose, onClosed }: { view: CallView; onClose: () => void; onClosed?: (call: CallRecord) => void }) {
   const { t } = useTranslation();
   const { notification } = App.useApp();
   const phone = useMediaQuery('(max-width: 767.98px)');
-  const mutation = useCloseDisputeMutation();
-  const now = useNow();
-  const [resolution, setResolution] = useState('');
-  const [touched, setTouched] = useState(false);
-  const fieldId = `${useId()}-resolution`;
+  const mutation = useClearDisputeMutation();
+  const setting = useRecordingRetentionQuery();
   const { call } = view;
-  const dispute = call.dispute ?? null;
-  const invalid = touched && !resolution.trim();
-  const date = tashkentDay(view.at + KEEP_DAYS * DAY);
+  const dispute = call.retention?.dispute ?? null;
+  const setter = useDisputeSetterName(dispute?.reason === 'ADMIN' ? call.id : null);
+  const days = setting.data?.retentionDays ?? KEEP_DAYS;
   const error = mutation.error;
-  const status = isAxiosError(error) ? error.response?.status : undefined;
   const disputeAt = dispute ? Date.parse(dispute.at) : Number.NaN;
+  const who = dispute?.reason === 'ADMIN' ? setter ?? t('nrec.p.d.admin') : t('nrec.p.d.system');
   const by = dispute
-    ? [shortPersonName(dispute.by) || dispute.by, Number.isNaN(disputeAt) ? null : `${tashkentDay(disputeAt).slice(0, 5)}, ${tashkentClock(disputeAt)}`].filter(Boolean).join(' · ')
+    ? [who, Number.isNaN(disputeAt) ? null : `${tashkentDay(disputeAt).slice(0, 5)}, ${tashkentClock(disputeAt)}`].filter(Boolean).join(' · ')
     : '—';
 
   const submit = () => {
-    setTouched(true);
-    if (!resolution.trim() || mutation.isPending) return;
-    mutation.mutate({ callId: call.id, resolution: resolution.trim() }, {
-      onSuccess: (saved) => {
+    if (mutation.isPending) return;
+    mutation.mutate(call.id, {
+      onSuccess: (retention) => {
+        const saved = callAfterClear(call, retention);
         onClosed?.(saved);
-        notification.success({ title: t('arec.c.toast'), description: t('arec.c.toastText', { lead: view.lead, date }), placement: phone ? 'top' : 'bottomRight', duration: 5 });
+        const keep = retention.keepUntil ? Date.parse(retention.keepUntil) : Number.NaN;
+        let description: string;
+        if (Number.isNaN(keep)) description = t('arec.c.toastNone', { lead: view.lead });
+        else if (saved.recording === 'EXPIRED') description = t('arec.c.toastPast', { lead: view.lead });
+        else description = t('arec.c.toastText', { lead: view.lead, date: tashkentDay(keep) });
+        notification.success({ title: t('arec.c.toast'), description, placement: phone ? 'top' : 'bottomRight', duration: 5 });
         onClose();
       },
     });
@@ -195,40 +207,20 @@ export function CloseDisputeDialog({ view, onClose, onClosed }: { view: CallView
         <dl className={dialog.facts}>
           <div><dt>{t('nrec.d.record')}</dt><dd>{[view.title, call.operatorName].filter(Boolean).join(' · ')}</dd></div>
           <div><dt>{t('nrec.p.disputed')}</dt><dd>{by}</dd></div>
+          {dispute?.note ? <div><dt>{t('nrec.p.d.reason')}</dt><dd>{dispute.note}</dd></div> : null}
         </dl>
-      </div>
-
-      <div>
-        <div className={dialog.labelRow}><label htmlFor={fieldId}>{t('arec.c.resolution')} <span className={dialog.required} aria-hidden>*</span></label></div>
-        <textarea
-          id={fieldId}
-          className={dialog.textarea}
-          value={resolution}
-          maxLength={TEXT_MAX}
-          required
-          placeholder={t('arec.c.placeholder')}
-          aria-invalid={invalid || undefined}
-          aria-describedby={invalid ? `${fieldId}-error` : undefined}
-          onChange={(event) => setResolution(event.target.value)}
-          data-testid="close-dispute-resolution"
-        />
-        {invalid ? <p id={`${fieldId}-error`} className={dialog.error}><CircleX aria-hidden /><span>{t('arec.c.error')}</span></p> : null}
       </div>
 
       <div className={styles.warnBox} role="note">
         <TriangleAlert aria-hidden />
         <div>
           <p className={styles.warnTitle}>{t('arec.c.keptTitle')}</p>
-          <p className={styles.warnText}>{t(view.at + KEEP_DAYS * DAY < now ? 'arec.c.keptPast' : 'arec.c.keptText', { date })}</p>
+          <p className={styles.warnText} data-testid="close-dispute-kept">{t(dispute && dispute.reason !== 'ADMIN' ? 'arec.c.keptAuto' : 'arec.c.keptText', { days })}</p>
         </div>
       </div>
 
       {error ? (
-        <ErrorBox
-          title={t('arec.c.failed')}
-          text={status === 404 || status === 405 ? t('arec.c.notReady') : getApiErrorMessage(error)}
-          code={status === 404 || status === 405 ? null : getApiRequestId(error)}
-        />
+        <ErrorBox title={t('arec.c.failed')} text={getApiErrorMessage(error)} code={getApiErrorCode(error) ? null : getApiRequestId(error)} />
       ) : null}
     </Dialog>
   );

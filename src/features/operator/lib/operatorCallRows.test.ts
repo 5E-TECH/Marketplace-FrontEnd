@@ -64,7 +64,8 @@ describe('Mening qo‘ng‘iroqlarim — qator (operator-qongiroqlarim)', () => 
     expect(resultDetailOf(call({ outcome: null, suggestedOutcome: 'NO_ANSWER', nextAttemptAt: at(15) }), null)).toEqual({ kind: 'NEXT', at: Date.parse(at(15)) });
     expect(resultDetailOf(call({ outcome: 'INVALID' }), null)).toEqual({ kind: 'OUTCOME', outcome: 'INVALID' });
     const until = Date.parse('2028-01-14T09:21:00Z');
-    expect(resultDetailOf(call({ outcome: 'CONFIRMED', dispute: { at: at(10), by: 'Nodira K.', reason: 'e’tiroz' } }), until)).toEqual({ kind: 'DISPUTED', until });
+    const dispute = { reason: 'ORDER_DISPUTE' as const, note: null, at: at(10), until: '2028-01-14T09:21:00Z' };
+    expect(resultDetailOf(call({ outcome: 'CONFIRMED', retention: { keepUntil: dispute.until, dispute, copy: 'STORED' } }), until)).toEqual({ kind: 'DISPUTED', until });
     // Natija hali kiritilmagan (yozuv tayyorlanmoqda) — izoh yo'q.
     expect(resultDetailOf(call({ outcome: null }), null)).toBeNull();
   });

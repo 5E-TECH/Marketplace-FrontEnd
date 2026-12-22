@@ -15,7 +15,7 @@ const call: CallRecord = {
   endReason: 'ANSWERED', suggestedOutcome: null, recording: 'READY', attemptId: '7011',
   retention: { keepUntil: null, dispute: null, copy: null },
 };
-const entry = (id: string, at: string, action: string, actorId: string | null, actorName: string | null, role: string | null, reason: string | null = null, mode: string | null = null): CallAuditEntry => ({ id, at, action, actorId, actorName, role, reason, mode });
+const entry = (id: string, at: string, action: string, actorId: string | null, actorName: string | null, role: string | null, reason: string | null = null, mode: string | null = null, note: string | null = null): CallAuditEntry => ({ id, at, action, actorId, actorName, role, reason, note, mode });
 
 describe('admin «Yozuv tarixi»', () => {
   const view = callViewOf(call, NOW);
@@ -45,6 +45,23 @@ describe('admin «Yozuv tarixi»', () => {
       entry('7', '2027-01-15T09:30:00.000Z', 'call.recording.play', 'U-0004', 'Rustam Qodirov', null, null, 'LISTEN'),
     ], 'U-0007', false);
     expect(rows.map((row) => row.title)).toEqual(['Yozuv saqlandi — ikki kanal, 03:24, shifrlangan', 'Yuklab oldi', 'Tingladi']);
+  });
+
+  it('BE-52: admin nizo belgisi (izoh bilan) va olinishi, tizim belgisi manbasi bilan, muddat tugashi', () => {
+    const rows = historyRowsOf(t, view, [
+      entry('10', '2027-01-14T10:00:00.000Z', 'call.recording.dispute.set', 'U-0007', 'Nodira Karimova', null, null, null, 'Mijoz e’tirozi — narx'),
+      entry('11', '2027-01-14T10:05:00.000Z', 'call.recording.dispute.clear', 'U-0007', 'Nodira Karimova', null),
+      entry('12', '2027-01-14T10:10:00.000Z', 'call.recording.dispute', null, null, null, 'FRAUD'),
+      entry('13', '2027-01-14T10:15:00.000Z', 'call.recording.dispute', null, null, null, 'NEW_SOURCE'),
+      entry('14', '2027-04-15T22:20:00.000Z', 'call.recording.expired', null, null, null),
+    ], null, false);
+    expect(rows.slice(1).map((row) => [row.title, row.sub])).toEqual([
+      ['Nizoli deb belgiladi', 'Nodira K. · «Mijoz e’tirozi — narx»'],
+      ['Nizoni yopdi', 'Nodira K.'],
+      ['Nizoli deb belgilandi — Firibgarlik hodisasi', 'Tizim'],
+      ['Nizoli deb belgilandi', 'Tizim'],
+      ['Yozuv o‘chirildi — muddat tugadi', 'Tizim'],
+    ]);
   });
 
   it('yozuvsiz qo‘ng‘iroqda «saqlandi» qatori yo‘q; noma’lum amal — kod emas, «Audit yozuvi»', () => {

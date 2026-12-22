@@ -18,8 +18,6 @@ import { useNow } from '../../shared/lib/useNow';
 import { usePageTitle } from '../../shared/ui/PageHeader/pageTitle';
 import { StateDialog } from '../SupervisorOperatorsPage/components/StateDialog';
 import { stateLine } from '../SupervisorOperatorsPage/model/operatorText';
-import { DisputeDialog } from '../SupervisorRecordingsPage/components/DisputeDialog';
-import type { CallView } from '../SupervisorRecordingsPage/model/callView';
 import { BonusRequestDialog } from './components/BonusRequestDialog';
 import { CallsSection } from './components/CallsSection';
 import { ListenDialog } from './components/ListenDialog';
@@ -39,8 +37,7 @@ const MAX_BOOKINGS = 5;
 type OpenDialog =
   | { kind: 'state' }
   | { kind: 'bonus' }
-  | { kind: 'listen'; call: CallRecord }
-  | { kind: 'dispute'; view: CallView };
+  | { kind: 'listen'; call: CallRecord };
 
 const recordingsHref = (id: string) => `/supervisor/recordings?operator=${encodeURIComponent(id)}`;
 
@@ -224,9 +221,8 @@ export default function SupervisorOperatorProfilePage() {
       {dialog?.kind === 'state' ? <StateDialog row={{ id: operatorId, name, operator, stats: null }} onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === 'bonus' && incident ? <BonusRequestDialog operatorId={operatorId} name={name} code={code} incident={incident} onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === 'listen' ? (
-        <ListenDialog call={dialog.call} operatorName={name} onClose={() => setDialog(null)} onDispute={(view) => setDialog({ kind: 'dispute', view })} />
+        <ListenDialog call={dialog.call} operatorName={name} onClose={() => setDialog(null)} />
       ) : null}
-      {dialog?.kind === 'dispute' ? <DisputeDialog view={dialog.view} card={null} onClose={() => setDialog(null)} /> : null}
     </div>
   );
 }

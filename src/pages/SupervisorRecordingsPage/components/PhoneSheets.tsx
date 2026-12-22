@@ -102,43 +102,49 @@ export function FiltersSheet({ open, params, onChange, operators, operatorsTotal
 
 interface ActionsSheetProps {
   view: CallView;
-  onDispute: () => void;
   onClose: () => void;
-  /** Admin (admin-yozuvlar.holatlar R1, R9): «Yuklab olish» va nizoli yozuvda «Nizoni yopish». */
-  admin?: { onDownload: () => void; onCloseDispute: () => void };
+  /** «Yuklab olish» — tayyor yozuvda. */
+  onDownload: () => void;
+  /** «Nizoli deb belgilash» — tayyor, nizosiz yozuvda. */
+  onDispute: () => void;
+  /** «Nizoni yopish» — nizo belgisi bor yozuvda. */
+  onCloseDispute: () => void;
 }
 
 /**
- * «⋯» — yozuv amallari varag'i (holatlar 18): nazoratchiga faqat «Nizoli deb belgilash» — yuklab olish yo'q (TEL-7);
- * adminga — «Yuklab olish» ham.
+ * «⋯» — yozuv amallari varag'i (admin-yozuvlar.holatlar R1, R9; faqat admin — BE-52 da nizo belgisini nazoratchi
+ * qo'ya olmaydi, yuklab olish ham yo'q — TEL-7): «Yuklab olish», «Nizoli deb belgilash» yoki «Nizoni yopish».
  */
-export function ActionsSheet({ view, onDispute, onClose, admin }: ActionsSheetProps) {
+export function ActionsSheet({ view, onClose, onDownload, onDispute, onCloseDispute }: ActionsSheetProps) {
   const { t } = useTranslation();
   const { call } = view;
   const sub = [call.customerName, call.operatorName, tashkentClock(view.at), view.seconds === null ? null : formatAudioTime(view.seconds)].filter(Boolean).join(' · ');
+  const ready = view.state === 'READY';
   return (
     <Dialog open title={t('nrec.m.actions', { lead: view.lead })} description={sub} icon={<Flag />} onClose={onClose} testId="call-actions-sheet">
       <ul className={styles.menu} role="menu">
-        {admin ? (
+        {ready ? (
           <li role="none">
-            <button type="button" role="menuitem" className={styles.menuItem} onClick={admin.onDownload} data-testid="call-actions-download">
+            <button type="button" role="menuitem" className={styles.menuItem} onClick={onDownload} data-testid="call-actions-download">
               <Download aria-hidden />{t('arec.p.download')}
             </button>
           </li>
         ) : null}
-        <li role="none">
-          {admin && view.disputed ? (
-            <button type="button" role="menuitem" className={styles.menuItem} onClick={admin.onCloseDispute} data-testid="call-actions-close">
+        {view.disputed ? (
+          <li role="none">
+            <button type="button" role="menuitem" className={styles.menuItem} onClick={onCloseDispute} data-testid="call-actions-close">
               <FlagOff aria-hidden />{t('arec.p.closeDispute')}
             </button>
-          ) : (
+          </li>
+        ) : ready ? (
+          <li role="none">
             <button type="button" role="menuitem" className={styles.menuItem} onClick={onDispute} data-testid="call-actions-dispute">
               <Flag aria-hidden />{t('nrec.p.dispute')}
             </button>
-          )}
-        </li>
+          </li>
+        ) : null}
       </ul>
-      <p className={styles.note}><Lock aria-hidden /><span>{admin ? t('arec.m.note') : t('nrec.m.note')}</span></p>
+      <p className={styles.note}><Lock aria-hidden /><span>{t('arec.m.note')}</span></p>
     </Dialog>
   );
 }
