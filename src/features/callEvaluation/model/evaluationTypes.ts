@@ -1,135 +1,62 @@
+import type { components } from '../../../generated/api-types';
+
+type Schemas = components['schemas'];
+
 /**
- * Qo'ng'iroq sifatini baholash (FE-64, TEL-12): baholash varaqasi (mezon va ball), qo'ng'iroq bahosi, haftalik kvota
- * va operatorning o'z baholari. Backendda hali yo'q (BE-89) — taklif: docs/api-taklif/fe-64-baholash.md.
- * Mezon va ballarni admin kiritadi (ega qarori 2026-12-22), baholaydi — nazoratchi, kvota — haftasiga kamida 5 ta.
+ * Qo'ng'iroq sifatini baholash (FE-64, TEL-12) — backend BE-89 (`docs/BE-89-BAHOLASH-VARAQASI.md`): varaqa shabloni
+ * (mezon kaliti, nomi, og'irligi va eng yuqori bali; har saqlash — yangi versiya), qo'ng'iroq bahosi, haftalik kvota
+ * (Toshkent haftasi, har operatorga kamida 5 baho) va operatorning o'z baholari. Tiplar — backend DTO lari (generatsiya).
  */
 
-/** TEL-12: har operatordan haftasiga kamida shuncha qo'ng'iroq baholanadi (server `weeklyQuota`/`target` bermasa). */
+/** TEL-12: har operatorga haftasiga kamida shuncha baho (backend `CALL_REVIEW_WEEKLY_QUOTA`; kvota javobida `required`). */
 export const WEEKLY_QUOTA = 5;
 
-/** Varaqa cheklovlari (taklif DTO bilan bir xil — mock va forma shu qiymatlarni tekshiradi). */
+/** Varaqa cheklovlari — backend `SetCallReviewTemplateDto` va `normalizeCriteria` bilan bir xil. */
 export const TEMPLATE_LIMITS = {
   minCriteria: 1,
-  maxCriteria: 15,
+  maxCriteria: 20,
+  keyMax: 40,
   titleMin: 2,
-  titleMax: 80,
-  descriptionMax: 300,
-  scoreMin: 1,
-  scoreMax: 100,
-  /** Mezon ballari yig'indisi — baho 100 ballik shkalada (foiz bilan bir xil). */
-  total: 100,
+  titleMax: 120,
+  weightMin: 1,
+  weightMax: 100,
+  maxScoreMin: 1,
+  maxScoreMax: 10,
 } as const;
 
-/** Izoh (operator ko'radi) — majburiy. */
-export const COMMENT_LIMITS = { min: 3, max: 1000 } as const;
+/** Izoh ixtiyoriy, ko'pi bilan 1000 belgi (`CreateCallReviewDto.comment`); operator ko'radi. */
+export const COMMENT_MAX = 1000;
 
-export interface EvaluationCriterion {
-  id: string;
-  title: string;
-  description: string | null;
-  /** Mezonning eng katta bali — og'irligi (hamma mezon yig'indisi 100). */
-  maxScore: number;
-}
+/** Varaqa mezoni: kalit (versiyalar orasida bir xil), nom, og'irlik (1–100) va eng yuqori ball (1–10). */
+export type ReviewCriterion = Schemas['CallReviewCriterionDto'];
+/** `GET /call-reviews/template`, `PUT /admin/call-review-template`, `GET /admin/call-review-template/versions`. */
+export type ReviewTemplate = Schemas['CallReviewTemplateDto'];
+export type SaveTemplateBody = Schemas['SetCallReviewTemplateDto'];
+/** Bahodagi mezon: baho yozilgan versiyaning nomi, og'irligi va eng yuqori bali nusxasi + qo'yilgan ball. */
+export type ReviewScore = Schemas['CallReviewScoreDto'];
+/** `POST /calls/{id}/review`, `GET /call-reviews`, `GET /operator/call-reviews`. */
+export type CallReview = Schemas['CallReviewDto'];
+export type CallReviewPage = Schemas['CallReviewPageDto'];
+export type CreateReviewBody = Schemas['CreateCallReviewDto'];
+/** `GET /call-reviews/quota`: hafta va operatorlar (shu haftada suhbat bo'lgan qo'ng'irog'i yoki bahosi borlar). */
+export type ReviewQuota = Schemas['CallReviewQuotaDto'];
+export type QuotaRow = Schemas['CallReviewQuotaRowDto'];
 
-/** `GET /call-evaluations/template` — joriy varaqa. */
-export interface EvaluationTemplate {
-  /** Har saqlashda +1; baho shu versiya bilan yuboriladi (eskirgan bo'lsa — 409). */
-  version: number;
-  criteria: EvaluationCriterion[];
-  maxTotal: number;
-  weeklyQuota: number;
-  updatedAt: string | null;
-  updatedByName: string | null;
-}
+/**
+ * Operator reytingidagi sifat qismi: `GET /operator/stats` → davrda yozilgan baholar o'rtachasi (0–100, baho yo'q — null)
+ * va soni. DTO da ixtiyoriy (eski server bermaydi) — API qatlami yo'qni null / 0 qiladi.
+ */
+export type QualityStats = Required<Pick<Schemas['OperatorStatsDto'], 'qualityScore' | 'qualityReviews'>>;
 
-/** `PUT /call-evaluations/template` tanasi: varaqa to'liq yuboriladi (yangi mezonda `id` yo'q). */
+/** Varaqa muharriri qatori. `key` — saqlangan mezon kaliti; yangi mezonda null (saqlashda nomdan yasaladi). */
 export interface TemplateDraftCriterion {
-  /** Mahalliy kalit (React); yangi mezonda serverga yuborilmaydi. */
-  key: string;
-  id: string | null;
+  /** React kaliti (mahalliy). */
+  uid: string;
+  key: string | null;
   title: string;
-  description: string;
+  weight: number | null;
   maxScore: number | null;
 }
 
-export interface SaveTemplateBody {
-  version: number;
-  criteria: Array<{ id?: string; title: string; description?: string; maxScore: number }>;
-}
-
-/** Bahodagi bitta mezon (baho paytidagi varaqa nusxasi — varaqa keyin o'zgarsa ham saqlanadi). */
-export interface EvaluationScore {
-  criterionId: string;
-  title: string;
-  maxScore: number;
-  score: number;
-}
-
-/** `CallEvaluationDto`: `POST/GET /calls/{id}/evaluation`, `GET /operator/evaluations`. */
-export interface CallEvaluation {
-  id: string;
-  callId: string;
-  leadId: string;
-  operatorId: string;
-  operatorName: string;
-  evaluatorId: string;
-  evaluatorName: string;
-  createdAt: string;
-  /** Qo'ng'iroq vaqti (`LeadCallDto.requestedAt`) va davomiyligi. */
-  callAt: string;
-  durationSeconds: number | null;
-  productName: string | null;
-  templateVersion: number;
-  total: number;
-  maxTotal: number;
-  /** 0–100, butun. */
-  percent: number;
-  scores: EvaluationScore[];
-  comment: string;
-  /** Kvota haftasi — dushanba (Toshkent), YYYY-MM-DD. */
-  week: string;
-}
-
-export interface CreateEvaluationBody {
-  templateVersion: number;
-  scores: Array<{ criterionId: string; score: number }>;
-  comment: string;
-}
-
-/** Kvota qatori: operator, shu haftada baholangan qo'ng'iroqlari va o'rtacha foiz. */
-export interface QuotaRow {
-  operatorId: string;
-  operatorName: string;
-  evaluated: number;
-  averagePercent: number | null;
-  lastEvaluatedAt: string | null;
-}
-
-/** `GET /call-evaluations/quota?week=` — hafta (dushanba–yakshanba) va operatorlar. */
-export interface EvaluationQuota {
-  week: string;
-  weekEnd: string;
-  target: number;
-  operators: QuotaRow[];
-}
-
-/** `GET /operator/evaluations` — operatorning o'z baholari (yangisi oldin) va qisqa xulosa. */
-export interface MyEvaluationsSummary {
-  week: string;
-  weekEvaluated: number;
-  target: number;
-  /** Oxirgi 30 kun o'rtachasi; baho yo'q — null. */
-  averagePercent: number | null;
-  count30: number;
-}
-
-export interface MyEvaluationsPage {
-  items: CallEvaluation[];
-  total: number;
-  page: number;
-  limit: number;
-  summary: MyEvaluationsSummary;
-}
-
-/** Taklif endpointi backendda yo'q (404 «Cannot …») — sahifa «server hali bermaydi» holatini ko'rsatadi. */
+/** Yo'l backendda yo'q (eski server: 404 «Cannot …») — sahifa «server hali bermaydi» holatini ko'rsatadi. */
 export type Maybe<T> = { available: true; data: T } | { available: false };

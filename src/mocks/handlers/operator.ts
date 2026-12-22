@@ -37,6 +37,7 @@ import { closeMockRemotePending, mockRemoteSeen, mockRemoteWork, remoteDeviceOf,
 import { deliveryView, elchiTariffFor } from '../pricingCalculator';
 import { API, fail, ok, seeded } from '../utils';
 import { currentMockUser } from './auth';
+import { mockQualityStats } from './callEvaluations';
 
 type Schemas = components['schemas'];
 type LeadStatus = LeadCard['status'];
@@ -1376,12 +1377,15 @@ export const operatorHandlers = [
     if (denied) return denied;
     // FE-32: o'z ish joyidagi nazoratchi — backend `operatorStats` kabi faqat o'z urinishlari (operator_id = o'zi).
     const desk = deskOf(user);
-    if (desk !== sharedDesk) return ok(deskStats(desk));
+    // BE-89: sifat balli (davrda yozilgan baholar o'rtachasi va soni).
+    const query = new URL(request.url).searchParams;
+    const quality = mockQualityStats(cookies, user?.id ?? '', query.get('from'), query.get('to'));
+    if (desk !== sharedDesk) return ok({ ...deskStats(desk), ...quality });
     // Foizlar backenddagidek 0–100 (lead-service offer-math.ts; OpenAPI misoli approveRate 41). BE-45: `upsellRate` — qo'shimcha tovarli tasdiqlar / tasdiqlar;
     // `upsellBonus*` — upsell bonusi (so'm, soni, qaytarish sababli bekor qilingani), OpenAPI misolidagidek.
     const stats: Schemas['OperatorStatsDto'] = { attempts: 38, confirmed: 9, approveRate: 41, saleRate: 72, firstCallMedianMinutes: 4, upsellRate: 15, upsellBonus: 20_000, upsellBonusCount: 2, upsellBonusCancelled: 0,
       // BE-51: sotuv bonusi (so'm, soni, bekor qilingani) va bekor qilingan bonuslar ro'yxati — bu mockda yozilmagan.
-      salesBonus: 0, salesBonusCount: 0, salesBonusCancelled: 0, bonusCancellations: [] };
+      salesBonus: 0, salesBonusCount: 0, salesBonusCancelled: 0, bonusCancellations: [], ...quality };
     return ok(stats);
   }),
   // BE-15 (OPR-6, T6): server qo'ng'irog'i — lid shu operatorning bronida bo'lishi shart; raqam javobda yo'q.

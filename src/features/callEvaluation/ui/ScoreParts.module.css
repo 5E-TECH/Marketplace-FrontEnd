@@ -7,7 +7,8 @@
 .breakdown { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .rows { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--color-border); }
 .rows > li { display: grid; grid-template-columns: minmax(0, 1fr) 120px 64px; align-items: center; gap: 12px; min-height: 40px; padding: 6px 0; box-sizing: border-box; border-top: 1px solid var(--color-border); font-size: 14px; line-height: 20px; }
-.rowTitle { min-width: 0; overflow-wrap: anywhere; }
+.rowTitle { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.rowTitle small { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
 .rowScore { font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bar { display: block; height: 8px; border-radius: 999px; background: var(--color-sunken); }
 .bar > span { display: block; height: 8px; border-radius: 999px; background: var(--color-nav); }
@@ -17,6 +18,7 @@
 .comment { min-width: 0; padding: 12px 14px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); }
 .commentLabel { margin: 0 0 4px; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; }
 .commentText { margin: 0; font-size: 14px; line-height: 21px; white-space: pre-line; overflow-wrap: anywhere; }
+.commentEmpty { margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
 .commentMeta { margin: 6px 0 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
 
 /* Tor joy (telefon, planshetdagi juft karta): chiziq yashirinadi — nom va ball qoladi. */
