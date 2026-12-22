@@ -151,6 +151,17 @@ import type {
 } from '../../features/problemOrders/model/problemOrderTypes';
 import type { PublishLegalInput } from '../../features/legalDocuments/model/legalTypes';
 import type {
+  AnalyticsRegion,
+  AnalyticsRejectReason,
+  AnalyticsRejects,
+  AnalyticsTotal,
+  AnalyticsWeek,
+  StaleLot,
+  StaleLotReturnRequest,
+  StaleLots,
+  WholesalerAnalytics,
+} from '../../features/wholesalerCabinet/model/analyticsTypes';
+import type {
   CreateDeliveryTestInput,
   DeliveryTest,
   DeliveryTestArm,
@@ -779,6 +790,30 @@ type _ResolveProblemBody = Check<ExpectNoDrift<Omit<ResolveProblemInput, 'orderI
 // prettier-ignore
 type _ResolveProblemValues = Check<ExpectAssignable<Omit<ResolveProblemInput, 'orderId'>, Schemas['ResolveProblemOrderDto']>>;
 
+/** FE-76: optovik «Tahlil» (BE-99 `GET /wholesaler/analytics`) va «Sekin sotilayotgan» (BE-98 `GET /wholesaler/stock/stale-lots`). */
+// prettier-ignore
+type _WholesalerAnalytics = Check<ExpectNoDrift<WholesalerAnalytics, Schemas['WholesalerAnalyticsDto']>>;
+// prettier-ignore
+type _WholesalerAnalyticsValues = Check<ExpectAssignable<Schemas['WholesalerAnalyticsDto'], WholesalerAnalytics>>;
+// prettier-ignore
+type _AnalyticsTotal = Check<ExpectNoDrift<AnalyticsTotal, Schemas['WholesalerAnalyticsTotalDto']>>;
+// prettier-ignore
+type _AnalyticsRegion = Check<ExpectNoDrift<AnalyticsRegion, Schemas['WholesalerAnalyticsRegionDto']>>;
+// prettier-ignore
+type _AnalyticsRejects = Check<ExpectNoDrift<AnalyticsRejects, Schemas['WholesalerAnalyticsRejectsDto']>>;
+// prettier-ignore
+type _AnalyticsRejectReason = Check<ExpectNoDrift<AnalyticsRejectReason, Schemas['WholesalerAnalyticsRejectReasonDto']>>;
+// prettier-ignore
+type _AnalyticsWeek = Check<ExpectNoDrift<AnalyticsWeek, Schemas['WholesalerAnalyticsWeekDto']>>;
+// prettier-ignore
+type _StaleLots = Check<ExpectNoDrift<StaleLots, Schemas['WholesalerStaleLotsDto']>>;
+// prettier-ignore
+type _StaleLotsValues = Check<ExpectAssignable<Schemas['WholesalerStaleLotsDto'], StaleLots>>;
+// prettier-ignore
+type _StaleLot = Check<ExpectNoDrift<StaleLot, Schemas['WholesalerStaleLotDto']>>;
+// prettier-ignore
+type _StaleLotReturnRequest = Check<ExpectNoDrift<StaleLotReturnRequest, Schemas['WholesalerStockLotReturnRequestDto']>>;
+
 /**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
  * "ishlatilmagan" deb hisoblanmasligi uchun. Union emas, tuple: hammasi
@@ -1003,4 +1038,15 @@ export type ContractGuarded = [
   _ProblemOrderHistoryValues,
   _ResolveProblemBody,
   _ResolveProblemValues,
+  _WholesalerAnalytics,
+  _WholesalerAnalyticsValues,
+  _AnalyticsTotal,
+  _AnalyticsRegion,
+  _AnalyticsRejects,
+  _AnalyticsRejectReason,
+  _AnalyticsWeek,
+  _StaleLots,
+  _StaleLotsValues,
+  _StaleLot,
+  _StaleLotReturnRequest,
 ];

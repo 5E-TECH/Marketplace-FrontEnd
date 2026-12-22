@@ -21,14 +21,33 @@ export const paymentSectionOf = (pathname: string): PaymentSection =>
 
 export const settlementPath = (id: string) => `${PAYMENT_SECTIONS.acts}/${encodeURIComponent(id)}`;
 
-/** «Buyurtmalar» (FE-41): ro'yxat va «Sotuv hisoboti» — alohida manzil; telefonda buyurtma — `orders/:id`. */
+/**
+ * «Buyurtmalar» (FE-41): ro'yxat, «Sotuv hisoboti» va «Tahlil» (FE-76, karkas-E: tab «Tahlil») — alohida manzil;
+ * telefonda buyurtma — `orders/:id`.
+ */
 export const ORDER_SECTIONS = {
   orders: '/wholesaler/orders',
   report: '/wholesaler/orders/report',
+  analytics: '/wholesaler/orders/analytics',
 } as const;
 export type OrderSection = keyof typeof ORDER_SECTIONS;
 
-export const orderSectionOf = (pathname: string): OrderSection => (pathname.replace(/\/+$/, '') === ORDER_SECTIONS.report ? 'report' : 'orders');
+export const orderSectionOf = (pathname: string): OrderSection => {
+  const path = pathname.replace(/\/+$/, '');
+  return path === ORDER_SECTIONS.report ? 'report' : path === ORDER_SECTIONS.analytics ? 'analytics' : 'orders';
+};
+
+/**
+ * «Qoldiq»: umumiy ko'rinish va «Sekin sotilayotgan» (karkas-E: tab «Sekin sotilayotgan») — alohida manzil. Manzil
+ * backend haftalik xabaridagi `listPath` bilan bir xil (`/wholesaler/stock/stale-lots`).
+ */
+export const STOCK_SECTIONS = {
+  stock: '/wholesaler/stock',
+  slow: '/wholesaler/stock/stale-lots',
+} as const;
+export type StockSection = keyof typeof STOCK_SECTIONS;
+
+export const stockSectionOf = (pathname: string): StockSection => (pathname.replace(/\/+$/, '') === STOCK_SECTIONS.slow ? 'slow' : 'stock');
 
 export const orderPath = (id: string) => `${ORDER_SECTIONS.orders}/${encodeURIComponent(id)}`;
 

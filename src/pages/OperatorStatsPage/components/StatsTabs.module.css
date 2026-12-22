@@ -1,0 +1,25 @@
+/* «Statistikam» bo'limlari (FE-64, karkas-E `operator-baholarim`): pill tablar — firibgarlik markazi tablari naqshida. */
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.tab {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.tab:hover:not([aria-current='page']) { border-color: var(--color-border-hover); color: var(--color-text); }
+.tab[aria-current='page'] { border-color: var(--color-action-soft); background: var(--color-action-soft); color: var(--color-action); }
+.tab:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+@container content (max-width: 919.98px) {
+  .tab { height: 44px; }
+}
