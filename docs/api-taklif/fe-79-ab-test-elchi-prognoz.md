@@ -4,9 +4,12 @@
 
 - **A/B sinovi (NRX-11, №191 `admin-ab-test`)** — backend BE-102 (dev `5d1d54a`, `AdminDeliveryTestsController`)
   to'liq ishlatiladi; taklif yo'q, faqat ochiq savollar (4-bo'lim).
-- **Elchi prognozi (ELC-7, №192 `admin-elchi-prognoz`)** — backendda yo'q (BE-101 kartasi). Ekran quyidagi taklif
-  API ga qurilgan; endpoint 404 qaytarsa ekran «Server Elchi prognozini hali bermaydi» holatini ko'rsatadi (soxta raqam
-  yo'q). Mock taklifni to'liq bajaradi (`src/mocks/handlers/elchiForecast.ts`).
+- **Elchi prognozi (ELC-7, №192 `admin-elchi-prognoz`)** — backend BE-101 (dev `1c296dd`,
+  `AdminElchiForecastController`, `checkout-service/elchi-forecast.service.ts`, `docs/BE-101-ELCHI-PROGNOZ.md`)
+  ishlatiladi: `GET /admin/elchi-forecast` va `GET /admin/elchi-forecast/dispatches` (2-bo'lim). Avvalgi taklif
+  yo'llari (`/admin/integration/elchi-forecast`, `…/sends`, `…/send`) olib tashlandi. Hali taklif — faqat
+  yuborilmagan kunni qo'lda qayta yuborish (§2.3). Endpoint 404 qaytarsa (eski backend) ekran «Server Elchi prognozini
+  hali bermaydi» holatini ko'rsatadi (soxta raqam yo'q).
 
 Dizayn: ikkala taxta ham chizilmagan (DZ-17). Ekranlar E naqshlarida qurilgan: A/B — «Yetkazish ko‘rinishi»
 (`admin-yetkazish`) kartalari ichida va hisobot «S1 va S3 sinovi» (`admin-hisobot-offerlar`) naqshida; prognoz —
@@ -50,79 +53,99 @@ Hisobot ko'rsatkichlari (hammasi serverdan, ekran hisoblamaydi): tasdiq % = tasd
 yetkazilgan / (yetkazilgan + rad); platforma natijasi va natija/lid; farq A − B (ulushda foiz punkti, natijada so'm),
 95% oraliq, p-qiymat va hukm `SIGNIFICANT` (p < 0,05) yoki `INSUFFICIENT` («yetarli emas»).
 
-## 2. Elchi quvvat prognozi — taklif (BE-101)
+## 2. Elchi quvvat prognozi — backend BE-101 (real backendda tekshirilgan) va qolgan taklif
 
-Mavjud Elchi endpointlari (`/admin/integration/summary`, `…/shipments`, `…/geo/sync`) prognoz bermaydi; viloyatlar
-ro'yxati `/regions` (SOATO) bilan bir xil kodda bo'lishi taklif qilinadi.
+### 2.1. `GET /admin/elchi-forecast` (ADMIN, SUPERADMIN) — bor
 
-### 2.1. `GET /admin/integration/elchi-forecast?days=7` (ADMIN, SUPERADMIN)
-
-`days` — 1..14 butun (sukut 7); boshqa parametr — 400 (`forbidNonWhitelisted`), noto'g'ri `days` — 400
-`VALIDATION_ERROR` (`details[{field:'days'}]`).
+Query DTO yo'q (parametrlar e'tiborsiz). Hozirgi holatdan hisoblanadi — saqlanmaydi, yuborilmaydi.
 
 ```ts
 interface ElchiForecastDto {
-  generatedAt: string;            // ISO, prognoz hisoblangan vaqt
-  dates: string[];                // 'YYYY-MM-DD' (Toshkent), ertadan boshlab, `days` ta
-  regions: Array<{
-    regionCode: string;           // SOATO (`/regions` dagi viloyat)
-    name: string;
-    parcels: number[];            // `dates` tartibida — kutilayotgan posilkalar
+  key: string;            // 'elchi-forecast:<YYYY-MM-DD>' — idempotent kalit (ekranda yo'q)
+  asOfDate: string;       // prognoz tuzilgan kun (Toshkent)
+  generatedAt: string;
+  method: string;         // 'PENDING_PLUS_WEEKDAY_AVG_4W' (ekranda yo'q)
+  weeks: number;          // o'rtacha uchun haftalar (4) — ekrandagi usul izohida
+  days: Array<{           // ertadan boshlab ELCHI_FORECAST_DAYS kun (sukut 3, 1–6)
+    date: string;
     total: number;
-  }>;                             // ko'pidan ozga (total bo'yicha)
-  totals: number[];               // har kun jami
-  total: number;
-  schedule: { time: string; recipients: number };  // kunlik yuborish vaqti (Toshkent, 'HH:MM') va qabul qiluvchilar soni
-  lastSend: ElchiForecastSendDto | null;
+    regions: Array<{      // har kunda bir xil ro'yxat, SOATO tartibida
+      regionSoato: string;
+      regionName: string | null;  // Elchi geo keshidan; olinmasa — null (ekranda «Viloyat 1726»)
+      pending: number;    // tasdiqlangan, hali Elchi'ga topshirilmagan (CONFIRMED, PICKING, PACKED) — faqat ertangi kunda
+      average: number;    // oxirgi 4 hafta haftaning shu kunidagi yangi buyurtmalar o'rtachasi (2 xona)
+      forecast: number;   // pending + ceil(o'rtacha)
+    }>;
+  }>;
 }
 ```
 
-### 2.2. `GET /admin/integration/elchi-forecast/sends?page=1&limit=20` (ADMIN, SUPERADMIN)
+Ekranda: KPI «Ertaga» (`days[0].total`, shundan tasdiqlangan — `pending` yig'indisi), «3 kun jami», «Eng band
+viloyat»; jadval viloyat × kun (`forecast`; katakning `title` ida tasdiqlangan va o'rtacha), jami qatori (`day.total`),
+usul izohi (`weeks`). Ekran sonlarni qayta hisoblamaydi; faqat qatorlarni ko'pidan ozga tartiblaydi.
 
-Kunlik yuborish jurnali (TC5, ELC-7 «har kuni yuboriladi»): yangisi oldin; `limit` ≤ 100; javob
-`{ items: ElchiForecastSendDto[], total, page, limit }`.
+### 2.2. `GET /admin/elchi-forecast/dispatches?page&limit` (ADMIN, SUPERADMIN) — bor
+
+Kunlik yuborish tarixi (TC5, ELC-7): kunga bitta qator (`forecast_date` PK), yangisi tepada. `page`, `limit` —
+`@Type(() => Number) @IsInt @Min(1)`, `limit @Max(100)`, ortiqcha parametr — 400 `property X should not exist`
+(xabarlar class-validator tartibida: Max, Min, IsInt). `page` 1 000 000 ga qisiladi; `totalPages = ceil(total/limit)`
+(bo'sh tarixda 0).
 
 ```ts
-interface ElchiForecastSendDto {
-  id: string;
-  day: string;                    // 'YYYY-MM-DD' — qaysi kun uchun yuborilgan (Toshkent)
-  forecastFrom: string;           // prognozning birinchi kuni
-  days: number;
-  status: 'SENT' | 'FAILED' | 'PENDING';
-  trigger: 'SCHEDULE' | 'MANUAL';
-  createdAt: string;
-  sentAt: string | null;
+interface ElchiForecastDispatchDto {
+  date: string;                  // yuborish kuni (Toshkent)
+  status: 'PENDING' | 'SENT' | 'FAILED' | 'SKIPPED';
+  channel: string;               // 'off' | 'stub' | (EQ-06 dan keyin) haqiqiy kanal
   attempts: number;
-  total: number;                  // yuborilgan prognozdagi jami posilka
-  regions: number;
-  error: string | null;           // oxirgi urinish xatosi (FAILED)
-  actorName: string | null;       // MANUAL — kim bosgan
+  lastError: string | null;
+  lastAttemptAt: string | null;
+  nextAttemptAt: string | null;  // PENDING da keyingi urinish
+  sentAt: string | null;
+  reference: string | null;      // kanal javobidagi ID
+  alertedAt: string | null;      // FAILED — adminlarga xabar vaqti
+  nextDayTotal: number;          // yuborilgan nusxadagi ertangi kun jami
+  forecast: ElchiForecastDto;    // muzlatilgan nusxa
+  createdAt: string;
 }
 ```
 
-### 2.3. `POST /admin/integration/elchi-forecast/send` (ADMIN, SUPERADMIN)
+Server ishi: cron har 5 daqiqada; Toshkent vaqti `ELCHI_FORECAST_TIME` (sukut 18:00) dan o'tgan bo'lsa kunning qatori
+yaratiladi (prognoz muzlatiladi) va kanal orqali yuboriladi; xato — 15 daqiqadan keyin qayta, jami 4 urinish, keyin
+`FAILED` va har faol ADMIN/SUPERADMIN ga `elchi_forecast_failed` xabari (frontendda bosilsa — shu sahifa).
+`ELCHI_FORECAST_CHANNEL=off` (sukut, EQ-06 gacha) — qator `SKIPPED`: prognoz saqlanadi, Elchi'ga yuborilmaydi; ekran
+buni ochiq aytadi («Elchi’ga yuborish kanali hali ulanmagan»).
 
-Tana bo'sh (`{}`; boshqa maydon — 400). Bugungi prognozni jadvaldan tashqari hozir yuboradi (xato bo'lgan, kechikkan
-yoki qo'shimcha). Javob — 200 (`@HttpCode(HttpStatus.OK)`, BE-102 `stop` kabi buyruq) va `ElchiForecastSendDto`
-(`trigger: 'MANUAL'`; yuborish navbatga tushsa `PENDING`).
-Navbatda yoki yuborilayotgan yuborish bor — 409 `FORECAST_SEND_PENDING`. Audit: `elchi.forecast.send`.
+Ekrandagi holat (eng yangi qator va bugungi kun): yuborildi / saqlandi (kanal o'chiq) — bugungi qator; yuborilmoqda
+yoki qayta urinish (`PENDING`, sariq banner); yuborilmadi (`FAILED`, qizil banner, adminlarga xabar vaqti); kutilmoqda
+— bugungi qator hali yo'q; hali yo'q — tarix bo'sh.
 
-### 2.4. Kunlik yuborish (server ishi)
+### 2.3. Taklif (backendda yo'q): `POST /admin/elchi-forecast/dispatches/{date}/retry` (ADMIN, SUPERADMIN)
 
-Har kuni `schedule.time` da (taklif 18:00 Toshkent) server prognozni hisoblaydi va Elchi jamoasiga yuboradi; natija
-jurnalga `SCHEDULE` bo'lib yoziladi. Xato bo'lsa — qayta urinishlar (taklif: 3 marta, 5 daqiqa oraliq), keyin `FAILED`
-va ichki xabarnoma (FE-30 qo'ng'iroqcha) — ekranda qizil banner va «Qayta yuborish».
+BE-101 hujjati: «`FAILED` kunini qo'lda qayta yuborish tugmasi hozir yo'q». Ekran uni faqat qizil banner (oxirgi qator
+`FAILED`) ichida taklif qiladi. Taklif shakli BE-101 modeliga mos (kunga bitta qator, yangi qator yaratilmaydi):
 
-Ekran holatlari (`sendState`): yuborildi (bugun), xato, navbatda, kutilmoqda (vaqt hali kelmagan), kechikdi (vaqt
-o'tgan, bugun yuborilmagan), hali yuborilmagan.
+- tana yo'q (boshqa maydon — 400 `property X should not exist`); `{date}` — `YYYY-MM-DD`, aks holda 400;
+- shu kun qatori yo'q — 404 `Bu kun uchun yuborish yo‘q`; holat `FAILED` emas — 409 `ELCHI_FORECAST_NOT_FAILED`;
+- muzlatilgan nusxa bilan bitta qo'shimcha urinish (`attempts + 1`); muvaffaqiyat — `SENT`, `sentAt`; xato — `FAILED`
+  qoladi, `lastError` yangilanadi; javob — 200 `ElchiForecastDispatchDto`; audit `elchi.forecast.retry`.
+
+Server yo'lni bilmasa (404 `Cannot POST …`) — oynada «Server qo‘lda qayta yuborishni hali bermaydi…» izohi, tugma
+yopiladi, xato toasti yo'q (real backendda tekshirilgan).
+
+Hali ochiq (ekranga kerak bo'lsa): prognoz javobida yuborish vaqti (`ELCHI_FORECAST_TIME`) va kanal holati yo'q — ekran
+«bugun 18:00 da yuboriladi» yoki «kechikdi» deb ayta olmaydi, faqat «bugungisi hali yo'q» deydi. `GET /admin/elchi-forecast`
+javobiga `schedule: { time, channel, enabled }` qo'shilishi taklif qilinadi.
 
 ## 3. Mock
 
 - `src/mocks/handlers/deliveryTests.ts` — BE-102 nusxasi (validatsiya xabarlari, 400/404/409, bo'linish, statistik
   hisob `src/mocks/deliveryTestStats.ts` — backend `stats.ts` ning aynan ko'chirmasi). Ssenariy cookie
   `mockDeliveryTests`: `error` (ro'yxat 500), `reportError` (hisobot 500), `forbidden` (403).
-- `src/mocks/handlers/elchiForecast.ts` — 2-bo'lim taklifi. Ssenariy cookie `mockElchiForecast`: `failed` (oxirgi
-  jadval yuborishi xato), `missing` (hamma yo'l 404 — backendda hali yo'q), `error` (prognoz 500).
+- `src/mocks/handlers/elchiForecast.ts` — BE-101 nusxasi (hisob usuli, 3 kun, SOATO tartibi, class-validator xabarlari,
+  sahifa qisish, `totalPages`, 401/403) + §2.3 taklifi. Sukut — backend sukuti kabi kanal `off` (`SKIPPED`). Ssenariy
+  cookie `mockElchiForecast`: `sent` (kanal `stub`), `failed` (oxirgi kun 4 urinishda xato, adminlarga xabar), `retry`
+  (2 urinish xato, keyingisi 15 daqiqada), `empty` (tarix bo'sh), `noNames` (geo kesh javob bermadi), `missing` (hamma
+  yo'l 404 — eski backend), `error` (prognoz 500).
 
 ## 4. Ochiq savollar (ega / backend)
 
@@ -136,9 +159,10 @@ A/B sinovi:
 3. **Platforma natijasi** — `lead.platform_income` yig'indisi; moliya ledgeri bilan solishtirish kerakmi?
 4. **Hisobot izohi** (`note`) — ichki belgi bilan; foydalanuvchiga ko'rsatiladigan matn bo'lsa, toza matn kerak.
 
-Elchi prognozi:
+Elchi prognozi (BE-101 dan keyin qolgani):
 
-5. **Kanal va qabul qiluvchilar** — Elchi jamoasiga qanday yuboriladi (e-mail, Telegram, Elchi API)? Kimlar?
-6. **Vaqt** — kunlik yuborish vaqti (taklif 18:00) va ufq (7 kun) tasdiqlansin; sozlamaga chiqarilsinmi?
-7. **Hisoblash usuli** — oxirgi 4 hafta buyurtmalari, tasdiq va yig'ish navbati asosidami? Bayram kunlari?
-8. **Qayta urinish** — soni va oralig'i; `FAILED` dan keyin kim xabardor qilinadi?
+5. **Kanal (EQ-06)** — Elchi'ga haqiqiy yuborish kanali (partner API, e-pochta yoki Telegram) va payload formati.
+   Shungacha real backendda har kun `SKIPPED` — ELC-7 «Elchi jamoasiga yuboriladi» to'liq bajarilishi shu qarorga
+   bog'liq.
+6. **Qo'lda qayta yuborish** — §2.3 taklifi kerakmi (BE-101: «kerak bo'lsa — alohida karta»)?
+7. **Yuborish vaqti ekranda** — §2.3 oxiridagi `schedule` maydoni.

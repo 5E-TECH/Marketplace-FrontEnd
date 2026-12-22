@@ -1,63 +1,83 @@
 /**
- * Elchi quvvat prognozi (FE-79, ELC-7) — taklif API (backendda yo'q, BE-101 kartasi; docs/api-taklif/fe-79-ab-test-elchi-prognoz.md).
- * Alohida faylda: mock (`src/mocks`) ham ishlatadi, u esa `httpClient` ni import qilmasligi kerak.
+ * Elchi quvvat prognozi (FE-79, ELC-7) — backend BE-101 (`admin/elchi-forecast`, dev 1c296dd) DTO lari bilan bir xil
+ * (contractAssertions: `ElchiForecastDto`, `ElchiForecastDispatchDto` …). Qo'lda qayta yuborish — taklif
+ * (docs/api-taklif/fe-79-ab-test-elchi-prognoz.md §2.3). Alohida faylda: mock (`src/mocks`) ham ishlatadi, u esa
+ * `httpClient` ni import qilmasligi kerak.
  */
 
-/** Yuborish holati: `SENT` — Elchi jamoasi qabul qildi; `FAILED` — urinishlar tugadi; `PENDING` — navbatda yoki yuborilmoqda. */
-export type ForecastSendStatus = 'SENT' | 'FAILED' | 'PENDING';
-/** `SCHEDULE` — kunlik jadval bo'yicha; `MANUAL` — admin «Qayta yuborish» bosgan. */
-export type ForecastSendTrigger = 'SCHEDULE' | 'MANUAL';
-
-export interface ForecastSend {
-  id: string;
-  /** Yuborilgan (yuborilishi kerak bo'lgan) Toshkent kuni, `YYYY-MM-DD`. */
-  day: string;
-  /** Prognozning birinchi kuni (odatda ertasi), `YYYY-MM-DD`. */
-  forecastFrom: string;
-  /** Prognoz necha kunga. */
-  days: number;
-  status: ForecastSendStatus;
-  trigger: ForecastSendTrigger;
-  createdAt: string;
-  sentAt: string | null;
-  attempts: number;
-  /** Yuborilgan prognozdagi jami posilka va viloyatlar soni. */
-  total: number;
-  regions: number;
-  /** Oxirgi xato matni (Elchi javobi yoki aloqa xatosi); muvaffaqiyatda — null. */
-  error: string | null;
-  actorName: string | null;
-}
+/**
+ * Kunlik yuborish holati (kunga bitta qator):
+ * - `SENT` — kanal qabul qildi; `PENDING` — hali yuborilmagan yoki qayta urinish kutilmoqda (`nextAttemptAt`);
+ * - `FAILED` — urinishlar tugadi, adminlarga xabar berildi (`alertedAt`), shu kun qayta yuborilmaydi;
+ * - `SKIPPED` — kanal o'chiq: prognoz hisoblanib saqlandi, Elchi'ga yuborilmadi.
+ */
+export type ForecastDispatchStatus = 'PENDING' | 'SENT' | 'FAILED' | 'SKIPPED';
 
 export interface ForecastRegion {
-  /** SOATO kodi (`/regions` dagi viloyat). */
-  regionCode: string;
-  name: string;
-  /** `dates` bilan bir xil tartibda — har kun kutilayotgan posilka. */
-  parcels: number[];
+  /** Viloyat SOATO kodi. */
+  regionSoato: string;
+  /** Elchi geo keshidan; olinmasa — null (prognoz baribir chiqadi). */
+  regionName: string | null;
+  /** Tasdiqlangan, hali Elchi'ga topshirilmagan buyurtmalar — faqat ertangi kunda, boshqa kunlarda 0. */
+  pending: number;
+  /** Oxirgi `weeks` hafta haftaning shu kunidagi yangi buyurtmalar o'rtachasi (2 xona). */
+  average: number;
+  /** Prognoz: `pending` + o'rtacha (yuqoriga yaxlitlangan). */
+  forecast: number;
+}
+
+export interface ForecastDay {
+  /** `YYYY-MM-DD` (Toshkent). */
+  date: string;
+  /** Barcha viloyatlar yig'indisi. */
   total: number;
+  regions: ForecastRegion[];
 }
 
 export interface ElchiForecast {
+  /** Idempotent kalit (`elchi-forecast:<kun>`) — ekranda ko'rsatilmaydi. */
+  key: string;
+  /** Prognoz tuzilgan kun (Toshkent). */
+  asOfDate: string;
   generatedAt: string;
-  /** Prognoz kunlari, `YYYY-MM-DD` (Toshkent), ertadan boshlab. */
-  dates: string[];
-  /** Ko'pidan ozga (7 kun jami bo'yicha). */
-  regions: ForecastRegion[];
-  /** Har kun jami — `dates` tartibida. */
-  totals: number[];
-  total: number;
-  /** Kunlik yuborish jadvali: Toshkent vaqti («18:00») va qabul qiluvchilar soni. */
-  schedule: { time: string; recipients: number };
-  lastSend: ForecastSend | null;
+  /** Usul nomi (`PENDING_PLUS_WEEKDAY_AVG_4W`) — xizmat qiymati, ekranda ko'rsatilmaydi. */
+  method: string;
+  /** O'rtacha uchun haftalar soni. */
+  weeks: number;
+  /** Ertadan boshlab (sukut 3 kun, server sozlamasi). */
+  days: ForecastDay[];
 }
 
-export interface ForecastSendsPage {
-  items: ForecastSend[];
+export interface ForecastDispatch {
+  /** Yuborish kuni (Toshkent), `YYYY-MM-DD` — kunga bitta. */
+  date: string;
+  status: ForecastDispatchStatus;
+  /** Kanal adapteri: `off` (o'chiq), `stub` (sinov), keyin — haqiqiy kanal nomi. */
+  channel: string;
+  attempts: number;
+  lastError: string | null;
+  lastAttemptAt: string | null;
+  /** Keyingi urinish (`PENDING` da). */
+  nextAttemptAt: string | null;
+  sentAt: string | null;
+  /** Kanal javobidagi havola/ID. */
+  reference: string | null;
+  /** Adminlarga xabar yozilgan vaqt (`FAILED`). */
+  alertedAt: string | null;
+  /** Ertangi kun jami (yuborilgan nusxadan). */
+  nextDayTotal: number;
+  /** Yuborilgan (yoki yuboriladigan) — muzlatilgan nusxa. */
+  forecast: ElchiForecast;
+  createdAt: string;
+}
+
+export interface ForecastDispatchPage {
+  items: ForecastDispatch[];
   total: number;
   page: number;
   limit: number;
+  totalPages: number;
 }
 
-/** Taklif endpointi 404 — backendda hali yo'q: ekran soxta qator ko'rsatmaydi. */
+/** Endpoint 404 — server hali bermaydi (eski backend): ekran soxta qator ko'rsatmaydi. */
 export type Maybe<T> = { available: true; data: T } | { available: false };
