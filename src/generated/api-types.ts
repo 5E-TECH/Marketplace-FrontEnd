@@ -36259,7 +36259,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown | unknown;
+                    "application/json": unknown;
                 };
             };
             /** @description Rol ruxsat etilmagan */
