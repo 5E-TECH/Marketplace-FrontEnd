@@ -2,7 +2,7 @@ import type { ShipmentAuthorRole, ShipmentStatus } from '../../features/inbound/
 import type { components } from '../../generated/api-types';
 import type { WholesalerAct } from '../../features/wholesalers/model/wholesalerTypes';
 import { addDays, tashkentDate } from '../utils';
-import { mockCells, mockMovements, type MockAdjustRequest, type MockCell, type MockMovement } from './skuCells';
+import { mockCells, mockMovements, type MockAdjustRequest, type MockCell, type MockMovement, type MockPlacement } from './skuCells';
 import { mockWholesalerActs } from './wholesalerFinance';
 
 /**
@@ -144,6 +144,8 @@ export interface MockLot {
   batch: string | null;
   expiryDate: string;
   quantity: number;
+  /** BE-59 partiya yacheykasi (`stock_lot.cell_id`); `null`/yo'q — SKU ning asosiy yacheykasida. */
+  cellId?: string | null;
 }
 
 export interface MockInbound {
@@ -153,8 +155,9 @@ export interface MockInbound {
   lots: MockLot[];
   /** idempotencyKey → javob (`adjust`). */
   replies: Map<string, unknown>;
-  /** FE-39: yacheykalar ma'lumotnomasi, harakatlar jurnali, tuzatish so'rovlari. */
+  /** FE-39: yacheykalar ma'lumotnomasi, boshqa yacheykalardagi dona (BE-59), harakatlar jurnali, tuzatish so'rovlari. */
   cells: MockCell[];
+  placements: MockPlacement[];
   movements: MockMovement[];
   adjustRequests: MockAdjustRequest[];
 }
@@ -289,6 +292,6 @@ export function mockInbound(): MockInbound {
   const list = wholesalers(today);
   return {
     wholesalers: list, skus: all, shipments: shipments(all, list, today), lots: [], replies: new Map(),
-    cells: mockCells(today), movements: mockMovements(today), adjustRequests: [],
+    cells: mockCells(today), placements: [], movements: mockMovements(today), adjustRequests: [],
   };
 }

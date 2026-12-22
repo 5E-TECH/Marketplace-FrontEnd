@@ -1,9 +1,9 @@
 import { App } from 'antd';
-import { CircleX, Ellipsis, MapPin, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
+import { Ban, CircleCheck, CircleX, Ellipsis, MapPin, Pencil, Plus, Printer } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useCurrentUserQuery } from '../../../features/auth/api/useCurrentUserQuery';
 import { isMissingRoute } from '../../../features/skuCells/api/skuCellsApi';
-import { useCreateCellsMutation, useDeleteCellMutation, useMarkCellLabelsMutation, useRenameCellMutation } from '../../../features/skuCells/api/skuCellsQueries';
+import { useCreateCellsMutation, useMarkCellLabelsMutation, useUpdateCellMutation } from '../../../features/skuCells/api/skuCellsQueries';
 import { cellRange, compareCells, parseCell } from '../../../features/skuCells/lib/cellAddress';
 import { cellLabelDocument, CELL_LABELS_PER_PAGE } from '../../../features/skuCells/lib/labelDocument';
 import { cellQuantity, findCell, isCellOccupied } from '../../../features/skuCells/lib/skuView';
@@ -26,14 +26,14 @@ function useAddressCheck(directory: CellsDirectory | undefined, codes: string[],
   const { t } = useTranslation();
   return useMemo(() => {
     const items = directory?.items ?? [];
-    const taken = codes.map((code) => items.find((cell) => cell.code === code && cell.code !== except)).find(Boolean) ?? null;
+    const taken = codes.map((code) => items.find((cell) => cell.code.toUpperCase() === code && cell.code !== except)).find(Boolean) ?? null;
     if (taken) {
       const quantity = cellQuantity(taken);
       return {
         field: 'level' as const,
         title: t('skc.add.takenHead'),
         text: isCellOccupied(taken)
-          ? t('skc.add.takenOccupied', { code: taken.code, name: taken.skus.map((sku) => sku.productName).join(', '), count: quantity })
+          ? t('skc.add.takenOccupied', { code: taken.code, name: taken.skus.map((sku) => sku.productName).join(', ') || t('skc.cells.moreSkus', { count: taken.skuCount }), count: quantity })
           : t('skc.add.takenFree', { code: taken.code }),
       };
     }
@@ -53,7 +53,10 @@ interface AddCellDialogProps {
   onPrint: (codes: string[]) => void;
 }
 
-/** «Yacheyka qo'shish» (ombor-yacheykalar 3-bo'lim): bitta yoki bir nechta (qavatlar oralig'i); band manzil — xato. */
+/**
+ * «Yacheyka qo'shish» (ombor-yacheykalar 3-bo'lim): bitta yoki bir nechta (qavatlar oralig'i); band manzil — xato.
+ * BE-59: har manzil — alohida `POST /warehouse/cells {code, zone}`; takror kod — 409 `CELL_EXISTS` (server xabari).
+ */
 export function AddCellDialog({ directory, onClose, onPrint }: AddCellDialogProps) {
   const { t } = useTranslation();
   const { notification } = App.useApp();
@@ -85,7 +88,7 @@ export function AddCellDialog({ directory, onClose, onPrint }: AddCellDialogProp
   const submit = () => {
     if (invalid || conflict) return;
     setServerError(null);
-    create.mutate({ zone, rack: rackNo, levelFrom, levelTo }, {
+    create.mutate({ zone, codes }, {
       onSuccess: (created) => {
         notification.success({ title: t('skc.add.done', { count: created.length }), placement: phone ? 'top' : 'bottomRight', duration: 4 });
         onClose();
@@ -182,14 +185,14 @@ export function AddCellDialog({ directory, onClose, onPrint }: AddCellDialogProp
   );
 }
 
-/** «Manzilni tahrirlash» — faqat bo'sh yacheyka; eski yorliq endi o'qilmaydi. */
+/** «Manzilni tahrirlash» — faqat bo'sh yacheyka (BE-59 `PATCH /warehouse/cells/{id} {code, zone}`); eski yorliq endi o'qilmaydi. */
 export function EditCellDialog({ cell, directory, onClose }: { cell: WarehouseCell; directory: CellsDirectory | undefined; onClose: () => void }) {
   const { t } = useTranslation();
   const { notification } = App.useApp();
   const phone = useMediaQuery('(max-width: 767.98px)');
   const describe = useCellDescription();
   const actionError = useActionError();
-  const rename = useRenameCellMutation();
+  const rename = useUpdateCellMutation();
   const parts = parseCell(cell.code);
   const [zone, setZone] = useState(parts?.zone ?? 'A');
   const [rack, setRack] = useState(String(parts?.rack ?? 1).padStart(2, '0'));
@@ -203,9 +206,9 @@ export function EditCellDialog({ cell, directory, onClose }: { cell: WarehouseCe
   const same = next === cell.code;
 
   const submit = () => {
-    if (!next || same || conflict) return;
+    if (!next || same || conflict || !cell.id) return;
     setServerError(null);
-    rename.mutate({ code: cell.code, zone, rack: rackNo, level: levelNo }, {
+    rename.mutate({ id: cell.id, code: next, zone }, {
       onSuccess: () => {
         notification.success({ title: t('skc.edit.done', { code: next }), placement: phone ? 'top' : 'bottomRight', duration: 4 });
         onClose();
@@ -266,18 +269,23 @@ export function EditCellDialog({ cell, directory, onClose }: { cell: WarehouseCe
   );
 }
 
-export function DeleteCellDialog({ cell, onClose }: { cell: WarehouseCell; onClose: () => void }) {
+/**
+ * Yacheykani nofaol qilish yoki qayta faollashtirish (BE-59 `PATCH /warehouse/cells/{id} {isActive}`): yacheyka
+ * o'chirilmaydi — tarix va partiya havolalari saqlanadi; nofaol yacheykaga ko'chirish va qabul bo'lmaydi.
+ */
+export function CellActiveDialog({ cell, active, onClose }: { cell: WarehouseCell; active: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const { notification } = App.useApp();
   const phone = useMediaQuery('(max-width: 767.98px)');
   const actionError = useActionError();
-  const remove = useDeleteCellMutation();
+  const update = useUpdateCellMutation();
   const [serverError, setServerError] = useState<string | null>(null);
   const submit = () => {
+    if (!cell.id) return;
     setServerError(null);
-    remove.mutate(cell.code, {
+    update.mutate({ id: cell.id, isActive: active }, {
       onSuccess: () => {
-        notification.success({ title: t('skc.delete.done', { code: cell.code }), placement: phone ? 'top' : 'bottomRight', duration: 4 });
+        notification.success({ title: t(active ? 'skc.active.doneOn' : 'skc.active.doneOff', { code: cell.code }), placement: phone ? 'top' : 'bottomRight', duration: 4 });
         onClose();
       },
       onError: (error) => setServerError(actionError(error)),
@@ -286,21 +294,23 @@ export function DeleteCellDialog({ cell, onClose }: { cell: WarehouseCell; onClo
   return (
     <Dialog
       open
-      title={t('skc.delete.title', { code: cell.code })}
-      icon={<Trash2 />}
-      tone="danger"
-      locked={remove.isPending}
+      title={t(active ? 'skc.active.titleOn' : 'skc.active.titleOff', { code: cell.code })}
+      icon={active ? <CircleCheck /> : <Ban />}
+      tone={active ? 'action' : 'danger'}
+      locked={update.isPending}
       onClose={onClose}
-      testId="delete-cell-dialog"
+      testId="cell-active-dialog"
       footer={(
         <>
-          <DialogCancel onClick={onClose} disabled={remove.isPending}>{t('skc.cancel')}</DialogCancel>
-          <DialogPrimary onClick={submit} danger saving={remove.isPending} savingLabel={t('skc.delete.saving')} shortcut={false}>{t('skc.delete.submit')}</DialogPrimary>
+          <DialogCancel onClick={onClose} disabled={update.isPending}>{t('skc.cancel')}</DialogCancel>
+          <DialogPrimary onClick={submit} danger={!active} saving={update.isPending} savingLabel={t('skc.edit.saving')} shortcut={false}>
+            {t(active ? 'skc.active.submitOn' : 'skc.active.submitOff')}
+          </DialogPrimary>
         </>
       )}
     >
       <div className={styles.form}>
-        <p className={styles.note}>{t('skc.delete.text')}</p>
+        <p className={styles.note}>{t(active ? 'skc.active.textOn' : 'skc.active.textOff')}</p>
         {serverError ? <p className={styles.error} role="alert">{serverError}</p> : null}
       </div>
     </Dialog>
@@ -321,8 +331,10 @@ export function CellLabelsDialog({ codes, directory, onClose }: { codes: string[
   const mark = useMarkCellLabelsMutation();
   const today = tashkentDate();
   const all = useMemo(() => [...(directory?.items ?? [])].sort((a, b) => compareCells(a.code, b.code)), [directory]);
-  const list = codes.length ? codes.map((code) => findCell(directory, code) ?? { code, createdAt: null, labelPrintedAt: null, skus: [] }) : all;
-  const unlabelledOnly = codes.length > 0 && list.every((cell) => !cell.labelPrintedAt);
+  const list = codes.length
+    ? codes.map((code): WarehouseCell => findCell(directory, code) ?? { id: null, code, zone: null, isActive: true, quantity: 0, skuCount: 0, createdAt: null, labelPrintedAt: null, skus: [] })
+    : all;
+  const unlabelledOnly = Boolean(directory?.labels) && codes.length > 0 && list.every((cell) => !cell.labelPrintedAt);
   const [checked, setChecked] = useState<Set<string>>(() => new Set(codes));
   const selected = list.filter((cell) => checked.has(cell.code));
   const preview = selected[0] ?? null;
