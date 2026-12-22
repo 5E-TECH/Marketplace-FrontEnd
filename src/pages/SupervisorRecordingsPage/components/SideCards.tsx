@@ -1,4 +1,4 @@
-import { ChevronRight, CircleX, Info } from 'lucide-react';
+import { ChevronRight, CircleX } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { OperatorStatsRow } from '../../../features/staff/model/operatorTypes';
 import type { CallRecord, QueueOperator } from '../../../features/supervisor/model/supervisorTypes';
@@ -74,22 +74,6 @@ export function OperatorTodayCard({ operatorId, name, live, stats, missing, now 
       </dl>
       {/* Telefon (mobil): havola kartaning pastida, to'liq kenglikda. */}
       <Link to={operatorsHref} className={styles.footLink}>{t('nrec.op.link')}<ChevronRight aria-hidden /></Link>
-    </section>
-  );
-}
-
-/** «Sifat bahosi» — 2-bosqich: M1 da baho yo'q, shubhali suhbat «Nizoli» bilan saqlanadi. */
-export function QualityCard() {
-  const { t } = useTranslation();
-  return (
-    <section className={styles.card} aria-labelledby="call-quality-title">
-      <div className={styles.cardHead}>
-        <h2 id="call-quality-title" className={styles.cardTitle}>{t('nrec.q.title')}</h2>
-        <span className={styles.stageTag}>{t('nrec.p.stage2')}</span>
-      </div>
-      <p className={styles.text}>{t('nrec.q.text')}</p>
-      <div className={styles.dashed}>{t('nrec.q.placeholder')}</div>
-      <p className={styles.note}><Info aria-hidden /><span>{t('nrec.q.note')}</span></p>
     </section>
   );
 }

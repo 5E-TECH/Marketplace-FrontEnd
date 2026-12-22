@@ -19,6 +19,7 @@ const ENTRIES = [
   'pages/OperatorCallsPage/OperatorCallsPage.tsx',
   'pages/OperatorOrdersPage/OperatorOrdersPage.tsx',
   'pages/OperatorStatsPage/OperatorStatsPage.tsx',
+  'pages/OperatorEvaluationsPage/OperatorEvaluationsPage.tsx',
   // FE-57: YaTT operator kabineti, arizasi (darvoza) va ro'yxati.
   'pages/OperatorCabinetPage/OperatorCabinetPage.tsx',
   'pages/OperatorApplicationPage/OperatorApplicationPage.tsx',
