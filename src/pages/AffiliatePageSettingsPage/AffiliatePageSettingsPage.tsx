@@ -253,7 +253,7 @@ function StreamSettings({ stream, offer }: { stream: AffiliateStream; offer: Pri
             onReplace={(what) => setReplacing((current) => ({ ...current, [what]: true }))}
           />
 
-          <DistributionCard state={distribution} readOnly={readOnly} fallbackMinutes={distribution.query.data?.fallbackMinutes ?? null} />
+          <DistributionCard state={distribution} readOnly={readOnly} />
         </div>
 
         <ChangesCard

@@ -248,5 +248,4 @@ Qoidalar sotuvchi so'rovi bilan bir xil (kuniga 1 ta, kamida 50 000 so'm, ko'pi 
 2. **Ushlab turish muddati** — sotuvchi bilan bir xil (Elchi pulni o'tkazguncha)mi yoki qaytarish muddati (14 kun)mi?
 3. **Jamoa** — YaTT operator nazoratchi jamoasiga biriktiriladimi (qo'ng'iroq sifati nazorati, qizil ro'yxat)?
 4. **JShShIR va guvohnoma tekshiruvi** — my.soliq / reyestr API bilan avtomatikmi yoki admin qo'lda (hozirgi ekran)?
-5. **Lid taqsimlash rejimlari** (№190 «sotuvchi rejimlari», BE-82) — bu kartada qurilmadi; FE-56 da taklif qilindi:
-   `docs/api-taklif/fe-56-lid-taqsimoti.md` (katalog, sahifa taqsimoti, o'z operatori, nazoratchi guruhlari).
+5. **Lid taqsimlash rejimlari** (№190 «sotuvchi rejimlari», BE-82) — bu kartada qurilmadi.

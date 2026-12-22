@@ -272,7 +272,7 @@ test.describe('FE-57 qabul mezonlari', () => {
     await page.getByTestId('market-card-APPROVED').click();
     await expect(page).toHaveURL(/holat=APPROVED/);
     const approved = page.getByTestId('market-table-APPROVED').locator('tbody tr');
-    await expect(approved).toHaveCount(8);
+    await expect(approved).toHaveCount(2);
     await expect(approved.first()).toContainText('Aliyev S.');
     await expect(approved.first()).toContainText('Nodira Karimova');
 

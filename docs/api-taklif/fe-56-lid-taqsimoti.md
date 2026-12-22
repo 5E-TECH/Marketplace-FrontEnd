@@ -1,18 +1,19 @@
-# FE-56: Sotuvchi «Lid taqsimoti» va nazoratchi taqsimot rejimlari — API taklifi
+# FE-56: Sotuvchi «Lid taqsimoti» va nazoratchi taqsimot rejimlari — API (BE-82) va qolgan taklif
 
-**Holat:** backend dev (`1c296dd`) da bu endpointlarning hech biri yo'q (BE-82 — taqsimot rejimlari, o'z operatori,
-nazoratchi ko'rinishi; BE-80 — bozor operatorlari katalogi). Ekranlar quyidagi taklif API ga qurilgan. O'qish so'rovi
-yo'li serverda bo'lmasa (NestJS 404 `Cannot GET /api/v1/…`), o'sha blok «… hali mavjud emas — server hali bermaydi»
-holatini ko'rsatadi (soxta ma'lumot yo'q), sahifaning qolgani (sahifa sozlamalari, sahifalar ro'yxati, navbat)
-ishlayveradi. Mock taklifni to'liq bajaradi (`src/mocks/handlers/leadDistribution.ts`, holat —
-`src/mocks/leadDistributionStore.ts`, namunalar — `src/mocks/fixtures/leadDistribution.ts`), mock = backend tekshiruvi —
-`src/mocks/handlers/leadDistribution.test.ts`. Operatorlar — FE-57 YaTT operatorlari (`fixtures/operatorMarket.ts`).
+**Holat (backend dev `9de4b39`, BE-82 — PR #199):** sotuvchi qismi backendda bor va frontend shu haqiqiy API ga
+ulangan (§2–§3, §5). Nazoratchi «Taqsimot» (rejimlar sonlari, cheklangan sahifalar, operator guruhlari) BE-82 ga
+kirmagan — taklif bo'lib qoladi (§6–§7, `contract/pending-endpoints.json`). O'qish so'rovi yo'li serverda bo'lmasa
+(NestJS 404 `Cannot GET /api/v1/…`) o'sha blok «… hali mavjud emas — server hali bermaydi» holatini ko'rsatadi (soxta
+ma'lumot yo'q), sahifaning qolgani ishlaydi. Biznes 404 («Sahifa topilmadi») — oddiy xato.
+
+Mock (`src/mocks/handlers/leadDistribution.ts`, holat — `src/mocks/leadDistributionStore.ts`, namunalar —
+`src/mocks/fixtures/leadDistribution.ts`) sotuvchi yo'llarida backend javoblari, matnlari va tekshiruv tartibini
+takrorlaydi; mock = backend tekshiruvi — `src/mocks/handlers/leadDistribution.test.ts`. Real tekshiruv —
+`/home/hucker/elchi-wt/real/fe56-check.mjs` (UI = API = DB).
 
 Manba: TZ 5-bo'lim 16-qoida («Lid operatorga uch usulda beriladi»: umumiy navbat — sukut, tanlangan operatorlar,
-o'z operatori); sahifalar-royxati №93 `sotuvchi-lid-taqsimoti` (holatlar: umumiy, tanlangan, o'z operatori, bo'sh ·
-oynalar: operator tanlash, operator qo'shish), №132 `nazoratchi-taqsimot` (uch rejim va guruhlar · oyna: guruh
-yaratish). Karkas-E: sotuvchi menyusida «Postback va API» dan keyin (2.9); nazoratchida — «Navbat» ichidagi «Taqsimot»
-yorlig'i.
+o'z operatori); sahifalar-royxati №93 `sotuvchi-lid-taqsimoti`, №132 `nazoratchi-taqsimot`. Karkas-E: sotuvchi
+menyusida «Postback va API» dan keyin (2.9); nazoratchida — «Navbat» ichidagi «Taqsimot» yorlig'i.
 
 Dizayn: taxtalar chizilmagan. Ekranlar E naqshlarida mavjud sahifalardan:
 
@@ -20,107 +21,92 @@ Dizayn: taxtalar chizilmagan. Ekranlar E naqshlarida mavjud sahifalardan:
 | --- | --- | --- | --- |
 | «Lid taqsimoti» kartasi (rejim, operatorlar, ogohlantirish) | `/affiliate/pages/:id#lid-taqsimoti` | AFFILIATE | Shu sahifadagi «Shablon» kartalari (radio karta) |
 | Operator tanlash (oyna) | o'sha | AFFILIATE | FE-57 «Operator bozori» qatorlari, `Dialog` |
-| Operator qo'shish (oyna) | o'sha va `/affiliate/distribution?tab=own` | AFFILIATE | `Dialog` + `PhoneInput` |
 | Sahifalar ro'yxatidagi qator | `/affiliate/pages` | AFFILIATE | «Holat» ustuni, «Sozlamalar» ro'yxati |
 | Lid taqsimoti (sahifalarim, o'z operatorlarim, katalog) | `/affiliate/distribution` | AFFILIATE | Yorliqlar — admin «Buyurtmalar» bo'limlari; sonlar — «JShShIR tekshiruvi» kartalari; jadval — FE-57 |
-| Lid taqsimlash rejimlari (sonlar, cheklangan sahifalar, guruhlar) | `/supervisor/distribution` | SUPERVISOR | «Navbat | Taqsimot» bo'limlari; sonlar va jadval — yuqoridagidek |
+| Lid taqsimlash rejimlari (sonlar, cheklangan sahifalar, guruhlar) | `/supervisor/distribution` | SUPERVISOR | «Navbat \| Taqsimot» bo'limlari; sonlar va jadval — yuqoridagidek |
 
-## 1. `AffiliateStreamDto.distribution` (sahifalar ro'yxati, `GET /affiliate/streams`, `PATCH /affiliate/streams/{id}`)
+## Qisqacha: nima haqiqiy, nima farq qildi, nima yo'q
 
-```ts
-distribution?: {
-  mode: 'ALL' | 'SELECTED' | 'OWN';   // ALL — umumiy navbat (sukut)
-  operatorCount: number;
-  operatorNames: string[];            // «Sardor Aliyev» … — qisqa ro'yxat uchun
-  unavailable: number;                // lid ololmaydigan biriktirilgan operatorlar (bozordan chiqqan, bloklangan…)
-}
-```
+| Taklif (1-tur) | Backend BE-82 | Frontend |
+| --- | --- | --- |
+| `GET /affiliate/operators` — katalog (reyting, tasdiq %, qo'ng'iroqlar, tillar, liniyada, sahifalash) | `GET /affiliate/distribution-operators` → `[{id, name, own}]` — faol operatorlar, ≤ 100, statistikasiz | Katalog va tanlash oynasi — ism, «O‘z operatori» belgisi, ism bo'yicha qidiruv; reyting va saralash olib tashlandi |
+| `GET\|PUT /affiliate/streams/{id}/distribution`, `operators[].availability`, 1–10 | Bor: `{streamId, mode, operators[{id,name,own}], fallbackMinutes, ownModeEnabled}`, SELECTED 1–20 | Haqiqiy; «lid ololmaydi» — tanlangan, lekin faol ro'yxatda yo'q operator |
+| `AffiliateStreamDto.distribution` (ro'yxatda) | Yo'q | Har sahifa uchun `GET …/distribution` (keshi sahifa sozlamasi bilan bitta) — taklif §1 qoladi |
+| `GET\|POST /affiliate/own-operators`, `DELETE …/{id}` (sotuvchi telefon bilan qo'shadi) | Yo'q: o'z operatorini **superadmin** biriktiradi (`/admin/lead-distribution/own-operators`) | «O‘z operatorlarim» — faqat ko'rish (`own: true` lar); qo'shish oynasi olib tashlandi |
+| Kutish muddati 15 daq, faqat SELECTED | `selectedFallbackMinutes` (sukut 10, 1–1440), superadmin sozlamasi; OWN uchun ham | Matnlarda serverdagi qiymat |
+| OWN darhol ishlaydi | `ownModeEnabled` (sukut o'chiq); o'chiq bo'lsa OWN sahifa ALL kabi | OWN faqat yoqilganda ko'rinadi; o'chiq yoki o'z operatori yo'q — halol izoh |
+| To'xtatilgan sahifa — 409 | Backend rad etmaydi | Interfeys to'xtatilgan sahifada kartani faqat ko'rsatadi |
+| Nazoratchi §6–§7 | Yo'q | Taklif; real backendda «hali mavjud emas» |
 
-Maydon yo'q — frontend «Umumiy navbat» deb ko'rsatadi (bu rost: hozirgi backend lidni faqat umumiy navbatga beradi).
-Sahifani `PATCH` qilish taqsimotni o'zgartirmaydi — alohida yo'l (§3): `forbidNonWhitelisted` sahifa formasini
-notanish maydon bilan rad etmasin.
+## 1. Sahifalar ro'yxatida rejim (taklif, qoladi)
 
-## 2. `GET /affiliate/operators` (AFFILIATE) — operatorlar katalogi
+Backend `GET /affiliate/streams` qatorida taqsimot yo'q, shuning uchun ro'yxat («Mening sahifalarim», «Lid taqsimoti»)
+har sahifa uchun §3 ni so'raydi. Taklif: ro'yxat qatoriga `distributionMode: 'ALL' | 'SELECTED' | 'OWN'` va
+`distributionOperatorCount: number` — N ta so'rov kerak bo'lmaydi (ismlar baribir sahifa sozlamasida).
 
-`?search=&sort=RATING|CONFIRM_RATE|CALLS&page=1&limit=20` (limit ≤ 100; ortiqcha parametr — 400 `VALIDATION_ERROR`).
-Faqat **bozorda faol** YaTT operatorlar: ariza tasdiqlangan, shartnomaning amaldagi versiyasi qabul qilingan, bloklanmagan,
-bozordan chiqmagan va **hech kimning o'z operatori emas**. Shtatdagi operatorlar katalogda yo'q.
+## 2. `GET /affiliate/distribution-operators` (AFFILIATE) — haqiqiy
 
-```ts
-{ items: Array<{
-    id: string; name: string;
-    rating: number | null;       // sifat baholari o'rtachasi 0–100 (FE-64), oxirgi 30 kun; baho yo'q — null
-    confirmRate: number | null;  // tasdiqlangan / ishlangan lidlar, %, oxirgi 30 kun; lid kam — null
-    calls30d: number;
-    languages: Array<'uz' | 'ru'>;
-    online: boolean;
-    marketSince: string;         // ariza tasdiqlangan vaqt
-  }>; total; page; limit; totalPages }
-```
+→ `Array<{ id: string; name: string | null; own: boolean }>`: faol `OPERATOR_LEAD` (faol, bloklanmagan, o'chirilmagan,
+ko'pi bilan 100), boshqa sotuvchining o'z operatori yo'q; `own` — shu sotuvchiga biriktirilgan. Telefon va boshqa
+shaxsiy ma'lumot yo'q. Tanlangan operator bu ro'yxatda bo'lmasa (bloklandi, o'chirildi, boshqaga biriktirildi) —
+interfeys ogohlantiradi (TC2).
 
-Telefon, JShShIR, bank ma'lumoti — **yo'q**. Saralash: `RATING` (sukut, null oxirida), `CONFIRM_RATE`, `CALLS`; teng
-bo'lsa — ism.
+Taklif (qoladi): katalog uchun statistika — reyting (FE-64 baholari), tasdiq %, 30 kunlik qo'ng'iroqlar, tillar,
+liniyada; 100 dan ko'p operator bo'lsa — `?search&page&limit`.
 
-## 3. Sahifa taqsimoti (AFFILIATE, faqat o'z sahifasi)
+## 3. Sahifa taqsimoti (AFFILIATE, faqat o'z sahifasi) — haqiqiy
 
-### 3.1. `GET /affiliate/streams/{id}/distribution`
+- `GET /affiliate/streams/{id}/distribution` → `{ streamId; mode: 'ALL'|'SELECTED'|'OWN'; operators: Array<{id; name; own}>
+  /* faqat SELECTED, bloklangani ham */; fallbackMinutes: number; ownModeEnabled: boolean }`.
+- `PUT /affiliate/streams/{id}/distribution {mode, operatorIds?}` → o'sha javob. `operatorIds` faqat SELECTED da.
 
-```ts
-{
-  streamId: string;
-  mode: 'ALL' | 'SELECTED' | 'OWN';
-  operators: Array<{ id; name; rating: number | null; confirmRate: number | null;
-                     availability: 'ACTIVE' | 'LEFT_MARKET' | 'CONTRACT_OUTDATED' | 'NOT_APPROVED' | 'BLOCKED' }>;
-  fallbackMinutes: number | null;   // SELECTED: shu daqiqada olinmasa lid umumiy navbatga o'tadi (taklif — 15)
-  updatedAt: string | null;         // ALL va hech qachon o'zgartirilmagan — null
-}
-```
+Xatolar (hammasi 400 `VALIDATION_ERROR`, `message: [..]`, `details: [{field, error}]`), backend tartibida:
 
-Boshqa sotuvchining sahifasi — 404 `NOT_FOUND` («Sahifa bu sotuvchiniki emas»; yo'l yo'qligidan farqi — xabar matni).
+| Holat | `field` | Matn |
+| --- | --- | --- |
+| Ortiqcha maydon | (nomi) | `property X should not exist` |
+| Noto'g'ri rejim | `mode` | `mode must be one of the following values: ALL, SELECTED, OWN` |
+| > 20, takror | `operatorIds` | class-validator matnlari |
+| Son emas | `operatorIds` | `operatorIds musbat son bo‘lishi kerak` |
+| Begona sahifa | — | 404 `Sahifa topilmadi` |
+| ALL/OWN + ID | `operatorIds` | `operatorIds faqat SELECTED rejimida beriladi (…)` |
+| SELECTED bo'sh | `operatorIds` | `operatorIds SELECTED rejimida 1–20 ta operator tanlanadi` |
+| Boshqa sotuvchining o'z operatori | `operatorIds` | `operatorIds boshqa sotuvchining operatori tanlanmaydi: …` |
+| Faol emas | `operatorIds` | `operatorIds faqat faol operator tanlanadi: …` |
+| OWN o'chiq | `mode` | `mode OWN (…) hali yoqilmagan (…)` |
+| OWN, o'z operatori yo'q | `mode` | `mode OWN uchun sotuvchining o‘z operatori kerak — hali biriktirilmagan` |
 
-### 3.2. `PUT /affiliate/streams/{id}/distribution {mode, operatorIds}` → §3.1 javobi
+Server matnida ichki belgilar bor, shuning uchun interfeys `details[].field` bo'yicha o'z matnini ko'rsatadi
+(`operatorIds` — «operatorlardan biri endi lid ololmaydi…», `mode` — «O‘z operatorim rejimi hozir mavjud emas…»,
+404 — «Sahifa topilmadi»). `operatorIds` rad etilsa faol operatorlar ro'yxati yangilanadi va ogohlantirish chiqadi.
 
-- `mode` — `ALL | SELECTED | OWN`; `operatorIds` — string massiv, takrorsiz; boshqa maydon — 400.
-- `ALL` — `operatorIds` bo'sh; `SELECTED` — 1…10; `OWN` — ≥ 1 (ko'pi bilan o'z operatorlari soni). Xato — 400
-  `VALIDATION_ERROR`, `details[{field:'operatorIds'}]`.
-- `SELECTED` — har operator katalogda bo'lishi kerak (§2), aks holda 400 `OPERATOR_NOT_AVAILABLE` (`details` — kim).
-- `OWN` — faqat shu sotuvchining o'z operatori; boshqa sotuvchiniki yoki begona — 400 `OPERATOR_NOT_OWN`; o'ziniki,
-  lekin lid ololmaydi (tasdiqlanmagan, bloklangan…) — 400 `OPERATOR_NOT_AVAILABLE`.
-- To'xtatilgan sahifa (`status: STOPPED`) — 409 `STREAM_STOPPED`.
-- Boshqaning sahifasi — 404 `NOT_FOUND`.
+Mock farqi: mock ID lari `U-0003` ko'rinishida, shuning uchun mock `operatorIds` da `U-` prefiksini ham qabul qiladi.
 
-## 4. O'z operatorlari (AFFILIATE)
+## 4. O'z operatori — admin API (BE-82), sotuvchi qismi taklif
 
-**Ta'rif (taklif):** o'z operatori — Elchi'da ro'yxatdan o'tgan YaTT operator (FE-57), sotuvchi uni telefon raqami bilan
-qo'shadi. U **faqat bitta sotuvchiga** biriktiriladi, katalogda (§2) ko'rinmaydi va faqat shu sotuvchining `OWN`
-rejimidagi sahifalari lidini oladi. Ariza hali tasdiqlanmagan operatorni qo'shsa bo'ladi, lekin u tasdiqlanguncha lid
-olmaydi (`availability: NOT_APPROVED`).
+Haqiqiy (frontend hozircha ishlatmaydi — administrator ekrani bu kartada yo'q):
+`GET|PUT /admin/settings/lead-distribution` (`selectedFallbackMinutes` 1–1440, `ownModeEnabled`; o'qish ADMIN,
+yozish SUPERADMIN), `GET /admin/lead-distribution/own-operators?affiliateId=`, `PUT …/own-operators/{operatorId}
+{affiliateId}` (boshqaga biriktirilgan — 409; boshqa sotuvchilarning SELECTED idan chiqariladi), `DELETE …/{operatorId}`.
 
-- `GET /affiliate/own-operators` → `{ items: Array<{ id; name; phoneLast4; availability; rating; confirmRate; addedAt;
-  streams /* shu operatorga OWN bilan biriktirilgan sahifalar */ }> }`. To'liq telefon raqami — yo'q.
-- `POST /affiliate/own-operators {phone: '+998XXXXXXXXX'}` → 201 (yuqoridagi element). Xatolar:
-  400 `VALIDATION_ERROR` (raqam noto'g'ri, ortiqcha maydon); 404 `OPERATOR_NOT_FOUND` (bu raqam bilan operator yo'q);
-  409 `OPERATOR_IS_STAFF` (shtatdagi operator), `OPERATOR_ALREADY_ADDED`, `OPERATOR_TAKEN` (boshqa sotuvchiniki),
-  `OWN_OPERATOR_LIMIT` (ko'pi bilan 5 ta — taklif).
-- `DELETE /affiliate/own-operators/{id}` → `{ removed: true, streamsReset: number }`: operator shu sotuvchining `OWN`
-  sahifalaridan chiqariladi; operatori qolmagan sahifa `ALL` ga qaytadi (`streamsReset` — shunday sahifalar soni).
-  Ro'yxatda yo'q — 404 `NOT_FOUND`.
+Taklif (qoladi): sotuvchi o'z operatorini o'zi qo'shishi/olib tashlashi (`/affiliate/own-operators`) yoki ariza
+berishi; superadmin uchun «Lid taqsimoti sozlamalari» ekrani (alohida karta).
 
-## 5. Navbat qoidasi (backend, `POST /operator/leads/next`)
+## 5. Navbat qoidasi (backend `lead-distribution.ts`, `POST /operator/leads/next`)
 
-Mock shu qoidani bajaradi (`mockMayTakeLead`, `src/mocks/leadDistributionStore.ts`):
+- Qayta qo'ng'iroq egasi lidni har doim oladi.
+- O'z operatori (OWN yoqilgan va biriktirilgan): faqat o'z sotuvchisi sahifalaridan; SELECTED sahifada — tanlangan
+  bo'lsa. Sahifasiz lid — yo'q.
+- Platforma operatori: ALL — ha; SELECTED — tanlangan yoki lid `selectedFallbackMinutes` kutdi; OWN — OWN o'chiq,
+  kutdi yoki sotuvchida o'z operatori yo'q. «Kutdi» = `GREATEST(created_at, COALESCE(next_attempt_at, created_at))`
+  dan beri muddat o'tdi.
+- Tanlangan operator bloklansa ham tanlovda qoladi — lid muddatdan keyin umumiy navbatga o'tadi (yo'qolmaydi).
 
-1. Sahifa `ALL` (yoki taqsimot yo'q) — lidni har qanday operator oladi (hozirgidek).
-2. `SELECTED` / `OWN` — lidni faqat biriktirilgan **faol** operator oladi.
-3. Biriktirilganlarning hech biri lid ololmasa (bozordan chiqqan, bloklangan, shartnoma eskirgan) — lid darhol umumiy
-   navbatga o'tadi. **Lid yo'qolmaydi.**
-4. `SELECTED` — tanlanganlar lidni `fallbackMinutes` ichida olmasa (lid navbatga tushgan yoki rejim o'zgargan vaqtdan),
-   lid umumiy navbatga o'tadi. `OWN` — vaqt bo'yicha o'tish yo'q (sotuvchi shuni tanlagan); faqat 3-band.
-5. Nazoratchining ko'chirishi va qizil ro'yxat har qanday rejimda ishlaydi (BE-82).
+Mock `mockMayTakeLead` shu qoidani takrorlaydi (operator «Keyingi lid» mocki).
 
-## 6. `GET /supervisor/distribution` (SUPERVISOR; ADMIN, SUPERADMIN — o'qish)
+## 6. `GET /supervisor/distribution` (taklif; SUPERVISOR, ADMIN, SUPERADMIN — o'qish)
 
-`?mode=SELECTED|OWN&page=1&limit=20` (`ALL` — 400: umumiy navbat sahifalari bu ro'yxatda emas).
+`?mode=SELECTED|OWN&page=1&limit=20` (`ALL` — 400).
 
 ```ts
 {
@@ -128,7 +114,7 @@ Mock shu qoidani bajaradi (`mockMayTakeLead`, `src/mocks/leadDistributionStore.t
   modes: Array<{ mode: 'ALL' | 'SELECTED' | 'OWN'; pages: number; waitingLeads: number; operators: number | null /* ALL — null */ }>;
   items: Array<{                       // cheklangan sahifalar, kutayotgan lid ko'pi oldin
     streamId; code; productName; sellerName; mode: 'SELECTED' | 'OWN';
-    operators: Array<{ id; name; kind: 'STAFF' | 'INDEPENDENT'; availability; online: boolean }>;
+    operators: Array<{ id; name; availability: 'ACTIVE' | 'INACTIVE'; online: boolean }>; // OWN — sotuvchining o'z operatorlari
     waitingLeads: number; oldestWaitingAt: string | null; updatedAt: string;
   }>;
   total; page; limit; totalPages;
@@ -137,42 +123,34 @@ Mock shu qoidani bajaradi (`mockMayTakeLead`, `src/mocks/leadDistributionStore.t
 
 Mijoz ismi, raqami, manzili — **yo'q** (faqat sonlar).
 
-## 7. Operator guruhlari (SUPERVISOR; o'qish — ADMIN, SUPERADMIN ham)
+## 7. Operator guruhlari (taklif; SUPERVISOR, o'qish — ADMIN, SUPERADMIN ham)
 
-- `GET /supervisor/distribution/operators` → `{ items: Array<{ id; name; kind; availability; online }> }` — guruhga
-  qo'shsa bo'ladigan operatorlar: shtatdagilar va bozorda faol YaTT operatorlar.
-- `GET /supervisor/operator-groups` → `{ items: Array<{ id; name; note: string | null; operators: …; createdAt; createdBy }> }`
-  (yangisi oldin).
-- `POST /supervisor/operator-groups {name, note, operatorIds}` → 201 (faqat SUPERVISOR): `name` 2–60 belgi (trim),
-  `note` ≤ 200 yoki `null` (bo'sh satr → `null`), `operatorIds` 1–50, takrorsiz, har biri §7 ro'yxatida. Xato — 400
-  `VALIDATION_ERROR` + `details`; nom band — 409 `GROUP_NAME_TAKEN`. `createdBy` — nazoratchi ismi.
-- `DELETE /supervisor/operator-groups/{id}` (faqat SUPERVISOR) — guruh o'chadi, operatorlar o'zgarmaydi; yo'q — 404.
+- `GET /supervisor/distribution/operators` → `{ items: Array<{ id; name; availability; online }> }` — faol operatorlar.
+- `GET /supervisor/operator-groups` → `{ items: Array<{ id; name; note: string | null; operators: …; createdAt; createdBy }> }`.
+- `POST /supervisor/operator-groups {name, note, operatorIds}` → 201 (faqat SUPERVISOR): `name` 2–60 (trim), `note`
+  ≤ 200 yoki `null`, `operatorIds` 1–50, takrorsiz, faol. Xato — 400 `VALIDATION_ERROR` + `details`; nom band — 409
+  `GROUP_NAME_TAKEN`.
+- `DELETE /supervisor/operator-groups/{id}` (faqat SUPERVISOR) — guruh o'chadi; yo'q — 404.
 
-Bu kartada guruh — **kuzatish uchun** (kim liniyada, kim lid ololmaydi). Guruhning navbatga ta'siri — ochiq savol 4.
+Guruh — kuzatish uchun; navbatga ta'siri — ochiq savol 3.
 
 ## 8. Rollar
 
-| Yo'l | AFFILIATE | SUPERVISOR | ADMIN / SUPERADMIN | Boshqa |
+| Yo'l | AFFILIATE | SUPERVISOR | ADMIN | SUPERADMIN |
 | --- | --- | --- | --- | --- |
-| `/affiliate/operators`, `/affiliate/streams/{id}/distribution`, `/affiliate/own-operators*` | ✓ | 403 | 403 | 403 |
-| `GET /supervisor/distribution*`, `GET /supervisor/operator-groups` | 403 | ✓ | ✓ (o'qish) | 403 |
-| `POST|DELETE /supervisor/operator-groups*` | 403 | ✓ | 403 | 403 |
+| `/affiliate/distribution-operators`, `/affiliate/streams/{id}/distribution` | ✓ | 403 | 403 | 403 |
+| `GET /admin/settings/lead-distribution`, `GET /admin/lead-distribution/own-operators` | 403 | 403 | ✓ | ✓ |
+| `PUT /admin/settings/lead-distribution`, `PUT\|DELETE /admin/lead-distribution/own-operators/{id}` | 403 | 403 | 403 | ✓ |
+| `GET /supervisor/distribution*`, `GET /supervisor/operator-groups` (taklif) | 403 | ✓ | ✓ | ✓ |
+| `POST\|DELETE /supervisor/operator-groups*` (taklif) | 403 | ✓ | 403 | 403 |
 
 Kirmagan — 401.
 
 ## 9. Ochiq savollar (ega / backend)
 
-1. **Kutish muddati** — tanlangan operatorlar lidni necha daqiqada olmasa umumiy navbatga o'tadi (taklif — 15; EQ-23
-   ochiq)? `OWN` uchun ham muddat kerakmi?
-2. **O'z operatori ta'rifi** (TZ 10-savol) — Elchi'da ro'yxatdan o'tgan YaTT operatormi (taklif) yoki sotuvchining
-   o'z xodimi (Elchi hisobisiz)? Bir operator bir nechta sotuvchiga biriktirilsa bo'ladimi? Uning haqi kimdan (sotuvchi
-   to'laydimi, platforma)?
-3. **Operator bozordan chiqdi** — navbatdagi va bronlangan lidlari nima bo'ladi: bron darhol umumiy navbatga qaytadimi
-   (taklif — ha, lid yo'qolmaydi), sotuvchiga xabar boradimi (taklif — sozlamada ogohlantirish, FE-30 bildirishnoma)?
-4. **Nazoratchi guruhlari va sotuvchi tanlovi** — guruh lidni taqsimlashga ta'sir qiladimi (masalan, rus tilli lidlar —
-   faqat shu guruhga)? Ta'sir qilsa — qaysi ustun: sotuvchi tanlovi yoki nazoratchi guruhi? Hozir (taklif) — sotuvchi
-   tanlovi, guruh faqat kuzatish uchun.
-5. **Katalog** — shtatdagi operatorlar ham tanlansa bo'ladimi (taklif — yo'q, faqat bozor operatorlari)? Reyting manbai —
-   FE-64 baholari o'rtachasi (taklif) yoki tasdiq % / qaytish?
-6. **Rejim darajasi** (TZ 9-savol) — har sahifa uchun (BE-82, taklif) yoki butun sotuvchi uchun bitta?
-7. **Chegaralar** — bitta sahifaga 10 tagacha tanlangan operator, 5 tagacha o'z operatori (taklif).
+1. **Sahifalar ro'yxati** — `GET /affiliate/streams` qatoriga rejim (§1) qo'shiladimi? Hozir har sahifa alohida so'raladi.
+2. **O'z operatorini kim qo'shadi** — faqat superadmin (BE-82) yoki sotuvchi ham (ariza / telefon bilan)? Superadmin
+   ekrani qaysi kartada?
+3. **Nazoratchi ko'rinishi va guruhlar** (§6–§7) — qaysi backend kartasida? Guruh navbatga ta'sir qiladimi?
+4. **Katalog statistikasi** (§2) — reyting manbai va 100 dan ko'p operator bo'lsa sahifalash.
+5. **To'xtatilgan sahifa** — taqsimotni o'zgartirish backendda ruxsat; interfeys faqat ko'rsatadi. Shunday qoladimi?

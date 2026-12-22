@@ -116,7 +116,7 @@ export function StreamsTable({ rows, selectedId, onSelect, totals }: StreamsTabl
               <span className={styles.stack}>
                 <StreamStatusBadges stream={row.stream} status={row.status} />
                 {row.status !== 'ACTIVE' ? <span className={styles.sub}>{t(`pages.reason.${row.status}` as TranslationKey)}</span> : null}
-                <DistributionSummaryLine stream={row.stream} />
+                <DistributionSummaryLine streamId={row.stream.id} />
               </span>
             </td>
             <td className={styles.num}>

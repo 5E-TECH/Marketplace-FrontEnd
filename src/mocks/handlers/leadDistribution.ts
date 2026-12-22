@@ -5,44 +5,49 @@ import {
   GROUP_NAME_MAX,
   GROUP_NAME_MIN,
   GROUP_NOTE_MAX,
-  OWN_OPERATOR_MAX,
   SELECTED_MAX,
-  type DistributionMode,
   type DistributionModeStats,
-  type DistributionOperator,
-  type MarketOperator,
   type OperatorGroup,
-  type OwnOperator,
   type StreamDistribution,
   type SupervisorDistributionOperator,
   type SupervisorDistributionPage,
 } from '../../features/leadDistribution/model/distributionTypes';
-import { isUzMobileNumber } from '../../shared/lib/phone';
 import { db } from '../db';
-import { EMPTY_STATS, MOCK_FALLBACK_MINUTES, MOCK_OPERATOR_STATS } from '../fixtures/leadDistribution';
-import { digitsOf, findMockUser, findMockUserById, isIndependentMockOperator } from '../fixtures/users';
-import { mockDistribution, mockOperatorAvailability, mockOwnerOf, nextMockSequence, type MockDistributionRow } from '../leadDistributionStore';
+import { allMockAccounts, findMockUserById, type MockAccount } from '../fixtures/users';
+import {
+  isActiveMockOperator,
+  mockDistribution,
+  mockDistributionCandidates,
+  mockOperatorName,
+  mockOwnerOf,
+  nextMockSequence,
+  type MockDistributionRow,
+} from '../leadDistributionStore';
 import { mockNow } from '../mockClock';
-import { MOCK_AFFILIATES, MOCK_OPERATORS } from '../orderStore';
+import { MOCK_AFFILIATES } from '../orderStore';
 import { API, fail, ok } from '../utils';
 import { streamsOf } from './affiliate';
 import { mockOperatorState, mockQueueByStream } from './operator';
-import { mockIndependentOperatorIds, mockMarketSince } from './operatorMarket';
 import { extraFields, guard, rejected } from './staff';
 
 /**
- * Lid taqsimoti (FE-56) — taklif docs/api-taklif/fe-56-lid-taqsimoti.md bo'yicha (backendda hali yo'q, BE-82 / BE-80):
- * - sotuvchi: `GET /affiliate/operators` (katalog), `GET|PUT /affiliate/streams/:id/distribution`,
- *   `GET|POST /affiliate/own-operators`, `DELETE /affiliate/own-operators/:id`;
- * - nazoratchi: `GET /supervisor/distribution`, `GET /supervisor/distribution/operators`,
- *   `GET|POST /supervisor/operator-groups`, `DELETE /supervisor/operator-groups/:id`.
- * Tekshiruvlar backend uslubida: `forbidNonWhitelisted` (ortiqcha maydon — 400), maydon xatolari `details` da, noto'g'ri
- * rol — 403. Mijoz raqami va manzili hech bir javobda yo'q (mezon 2).
+ * Lid taqsimoti (FE-56).
+ * - Sotuvchi — backend BE-82 (`lead-distribution`) javoblari va xatolari: `GET /affiliate/distribution-operators`,
+ *   `GET|PUT /affiliate/streams/:id/distribution`. Rol — faqat AFFILIATE (boshqasi 403), begona sahifa — 404
+ *   «Sahifa topilmadi», `ValidationPipe` (`forbidNonWhitelisted`) va servis xatolari — 400 `VALIDATION_ERROR`
+ *   (`message` massiv, `details[].field`). Farq: mock ID lari `U-0003` ko'rinishida (backendda — son), shuning uchun
+ *   `operatorIds` tekshiruvi `U-` prefiksini ham qabul qiladi.
+ * - Nazoratchi — taklif (backendda yo'q, docs/api-taklif/fe-56-lid-taqsimoti.md §6–§7): `GET /supervisor/distribution`,
+ *   `GET /supervisor/distribution/operators`, `GET|POST /supervisor/operator-groups`, `DELETE /supervisor/operator-groups/:id`.
+ * Mijoz raqami va manzili hech bir javobda yo'q (mezon 2).
  */
 
 const SELLER = ['AFFILIATE'];
 const SUPERVISORS = ['SUPERVISOR', 'ADMIN', 'SUPERADMIN'];
 const iso = (time: number) => new Date(time).toISOString();
+const MODE_ERROR = `mode must be one of the following values: ${DISTRIBUTION_MODES.join(', ')}`;
+const ID_ERROR = 'id musbat son bo‘lishi kerak';
+const MOCK_ID = /^(U-\d+|[1-9]\d*)$/;
 
 async function bodyOf(request: Request): Promise<Record<string, unknown>> {
   const body: unknown = await request.json().catch(() => ({}));
@@ -66,71 +71,72 @@ function paged<T>(items: readonly T[], { page, limit }: { page: number; limit: n
   return { items: items.slice((page - 1) * limit, page * limit), total: items.length, page, limit, totalPages: Math.max(1, Math.ceil(items.length / limit)) };
 }
 
-const statsOf = (id: string) => MOCK_OPERATOR_STATS[id] ?? EMPTY_STATS;
-const nameOf = (id: string) => findMockUserById(id)?.name ?? id;
-
-/** Katalogga kiradi: YaTT operator, bozorda faol (tasdiqlangan, shartnoma amaldagi, chiqmagan) va hech kimning o'z operatori emas. */
-const isMarketOperator = (id: string) => isIndependentMockOperator(findMockUserById(id) ?? {});
-const inCatalogue = (id: string) => isMarketOperator(id) && mockOperatorAvailability(id) === 'ACTIVE' && mockOwnerOf(id) === null;
-
-function marketView(id: string): MarketOperator {
-  const stats = statsOf(id);
-  return {
-    id, name: nameOf(id), rating: stats.rating, confirmRate: stats.confirmRate, calls30d: stats.calls30d, languages: [...stats.languages], online: stats.online,
-    marketSince: mockMarketSince(id) ?? iso(mockNow()),
-  };
-}
-
-function distributionOperator(id: string): DistributionOperator {
-  const stats = statsOf(id);
-  return { id, name: nameOf(id), rating: stats.rating, confirmRate: stats.confirmRate, availability: mockOperatorAvailability(id) };
-}
-
-function distributionView(streamId: string): StreamDistribution {
-  const row = mockDistribution().rows.get(streamId);
+/** `StreamDistributionDto`: SELECTED — tanlanganlar (bloklangani ham), boshqa rejimda — bo'sh. */
+function distributionView(streamId: string, sellerId: string): StreamDistribution {
+  const { rows, settings } = mockDistribution();
+  const row = rows.get(streamId);
   return {
     streamId,
     mode: row?.mode ?? 'ALL',
-    operators: (row?.operatorIds ?? []).map(distributionOperator),
-    fallbackMinutes: MOCK_FALLBACK_MINUTES,
-    updatedAt: row?.updatedAt ?? null,
+    operators: row?.mode === 'SELECTED' ? row.operatorIds.map((id) => ({ id, name: mockOperatorName(id), own: mockOwnerOf(id) === sellerId })) : [],
+    fallbackMinutes: settings.selectedFallbackMinutes,
+    ownModeEnabled: settings.ownModeEnabled,
   };
 }
 
-const ownLinksOf = (sellerId: string) => mockDistribution().own.filter((link) => link.sellerId === sellerId);
+const sellerStream = (actor: MockAccount, id: string) => streamsOf(actor).find((item) => item.id === id) ?? null;
+const notFound = () => fail(404, 'NOT_FOUND', 'Sahifa topilmadi');
 
-function ownView(sellerId: string, operatorId: string, addedAt: string): OwnOperator {
-  const stats = statsOf(operatorId);
-  const account = findMockUserById(operatorId);
-  const sellerStreams = new Set(streamsOfSeller(sellerId));
-  const streams = [...mockDistribution().rows.values()].filter((row) => row.mode === 'OWN' && sellerStreams.has(row.streamId) && row.operatorIds.includes(operatorId)).length;
-  return {
-    id: operatorId, name: account?.name ?? operatorId, phoneLast4: digitsOf(account?.phone ?? '').slice(-4), availability: mockOperatorAvailability(operatorId),
-    rating: stats.rating, confirmRate: stats.confirmRate, addedAt, streams,
-  };
+/** `UpdateStreamDistributionDto` (class-validator): rejim, massiv, 20 dan ko'p emas, takrorsiz, musbat son ID lar. */
+function dtoProblems(body: Record<string, unknown>): Array<{ field: string; error: string }> {
+  const problems = [...extraFields(Object.keys(body), ['mode', 'operatorIds'])];
+  if (!(DISTRIBUTION_MODES as readonly unknown[]).includes(body.mode)) problems.push({ field: 'mode', error: MODE_ERROR });
+  const ids = body.operatorIds;
+  if (ids === undefined || ids === null) return problems;
+  if (!Array.isArray(ids)) return [...problems, { field: 'operatorIds', error: 'operatorIds must be an array' }];
+  if (ids.length > SELECTED_MAX) problems.push({ field: 'operatorIds', error: `operatorIds must contain no more than ${SELECTED_MAX.toString()} elements` });
+  if (new Set(ids).size !== ids.length) problems.push({ field: 'operatorIds', error: "All operatorIds's elements must be unique" });
+  if (ids.some((id) => typeof id !== 'string' || !MOCK_ID.test(id))) problems.push({ field: 'operatorIds', error: 'operatorIds musbat son bo‘lishi kerak' });
+  return problems;
 }
 
-/** Sotuvchi sahifalari ID lari (`db.streams` — Jasur T., `db.otherStreams` — Sevara Y.; namuna sahifalar — o'z egasi). */
-function streamsOfSeller(sellerId: string): string[] {
-  const account = findMockUserById(sellerId);
-  const own = account?.role === 'AFFILIATE' ? streamsOf(account).map((stream) => stream.id) : [];
-  const extra = [...mockDistribution().rows.values()].filter((row) => row.extra?.sellerId === sellerId).map((row) => row.streamId);
-  return [...own, ...extra];
+/** Servis tekshiruvlari (backend matnlari). */
+function ruleProblem(actor: MockAccount, mode: string, ids: string[]): { field: string; error: string } | null {
+  const { settings, own } = mockDistribution();
+  if (mode === 'SELECTED') {
+    if (!ids.length) return { field: 'operatorIds', error: 'operatorIds SELECTED rejimida 1–20 ta operator tanlanadi' };
+    // Backend tartibi: avval boshqa sotuvchining o'z operatori, keyin faol emaslar.
+    const foreign = ids.filter((id) => {
+      const owner = mockOwnerOf(id);
+      return owner !== null && owner !== actor.id;
+    });
+    if (foreign.length) return { field: 'operatorIds', error: `operatorIds boshqa sotuvchining operatori tanlanmaydi: ${foreign.join(', ')}` };
+    const inactive = ids.filter((id) => !isActiveMockOperator(findMockUserById(id)));
+    if (inactive.length) return { field: 'operatorIds', error: `operatorIds faqat faol operator tanlanadi: ${inactive.join(', ')}` };
+    return null;
+  }
+  if (ids.length) return { field: 'operatorIds', error: 'operatorIds faqat SELECTED rejimida beriladi (ALL — hamma operator, OWN — sotuvchining o‘z operatorlari)' };
+  if (mode === 'OWN') {
+    if (!settings.ownModeEnabled) return { field: 'mode', error: 'mode OWN (sotuvchining o‘z operatori) hali yoqilmagan (EQ-23)' };
+    if (!own.some((link) => link.sellerId === actor.id)) return { field: 'mode', error: 'mode OWN uchun sotuvchining o‘z operatori kerak — hali biriktirilmagan' };
+  }
+  return null;
 }
 
-// ── Nazoratchi ──
+// ── Nazoratchi (taklif) ──
 
 function supervisorOperator(id: string): SupervisorDistributionOperator {
-  const staff = MOCK_OPERATORS.find((item) => item.id === id);
-  const independent = isMarketOperator(id);
   return {
     id,
-    name: findMockUserById(id)?.name ?? staff?.name ?? id,
-    kind: independent ? 'INDEPENDENT' : 'STAFF',
-    availability: mockOperatorAvailability(id),
-    online: independent ? statsOf(id).online : mockOperatorState(id) === 'ONLINE',
+    name: mockOperatorName(id) ?? id,
+    availability: isActiveMockOperator(findMockUserById(id)) ? 'ACTIVE' : 'INACTIVE',
+    online: mockOperatorState(id) === 'ONLINE',
   };
 }
+
+/** Sahifa operatorlari: SELECTED — tanlanganlar, OWN — sotuvchining o'z operatorlari. */
+const rowOperatorIds = (row: MockDistributionRow) =>
+  row.mode === 'SELECTED' ? row.operatorIds : mockDistribution().own.filter((link) => link.sellerId === row.sellerId).map((link) => link.operatorId);
 
 interface MockPage {
   streamId: string;
@@ -160,137 +166,50 @@ function waitingOf(page: MockPage, row: MockDistributionRow | undefined, queue: 
   return { waiting: entry?.waiting ?? 0, oldestAt: entry?.oldestAt ?? null };
 }
 
-function candidates(): SupervisorDistributionOperator[] {
-  const staff = MOCK_OPERATORS.map((item) => item.id);
-  const market = mockIndependentOperatorIds().filter((id) => mockOperatorAvailability(id) === 'ACTIVE');
-  return [...new Set([...staff, ...market])].map(supervisorOperator).sort((a, b) => a.name.localeCompare(b.name));
-}
+/** Guruhga qo'shiladigan operatorlar: hamma faol operator. */
+const candidates = (): SupervisorDistributionOperator[] =>
+  allMockAccounts().filter(isActiveMockOperator).map((account) => supervisorOperator(account.id)).sort((a, b) => a.name.localeCompare(b.name));
 
 function groupView(row: { id: string; name: string; note: string | null; operatorIds: string[]; createdAt: string; createdBy: string }): OperatorGroup {
   return { id: row.id, name: row.name, note: row.note, operators: row.operatorIds.map(supervisorOperator), createdAt: row.createdAt, createdBy: row.createdBy };
 }
 
-const MODE_SORT: readonly string[] = ['RATING', 'CONFIRM_RATE', 'CALLS'];
-const byNullDesc = (a: number | null, b: number | null) => (b ?? -1) - (a ?? -1);
-
 export const leadDistributionHandlers = [
-  // ── Sotuvchi: operatorlar katalogi (taklif §2) ──
-  http.get(`${API}/affiliate/operators`, ({ request, cookies }) => {
-    const { denied } = guard(request, cookies, SELLER);
+  // ── Sotuvchi (BE-82) ──
+  http.get(`${API}/affiliate/distribution-operators`, ({ request, cookies }) => {
+    const { denied, actor } = guard(request, cookies, SELLER);
     if (denied) return denied;
-    const url = new URL(request.url);
-    const query = pageQuery(url, ['search', 'sort', 'page', 'limit']);
-    if (query instanceof Response) return query;
-    const sort = url.searchParams.get('sort') ?? 'RATING';
-    if (!MODE_SORT.includes(sort)) return rejected([{ field: 'sort', error: `sort must be one of the following values: ${MODE_SORT.join(', ')}` }]);
-    const search = (url.searchParams.get('search') ?? '').trim().toLocaleLowerCase();
-    const items = mockIndependentOperatorIds()
-      .filter(inCatalogue)
-      .map(marketView)
-      .filter((item) => !search || item.name.toLocaleLowerCase().includes(search))
-      .sort((a, b) => (sort === 'CALLS' ? b.calls30d - a.calls30d : sort === 'CONFIRM_RATE' ? byNullDesc(a.confirmRate, b.confirmRate) : byNullDesc(a.rating, b.rating)) || a.name.localeCompare(b.name));
-    return ok(paged(items, query));
+    return ok(mockDistributionCandidates(actor.id));
   }),
 
-  // ── Sahifa taqsimoti (taklif §3) ──
   http.get(`${API}/affiliate/streams/:id/distribution`, ({ request, cookies, params }) => {
     const { denied, actor } = guard(request, cookies, SELLER);
     if (denied) return denied;
-    const stream = streamsOf(actor).find((item) => item.id === params.id);
-    if (!stream) return fail(404, 'NOT_FOUND', 'Sahifa bu sotuvchiniki emas');
-    return ok(distributionView(stream.id));
+    const id = String(params.id);
+    if (!/^[1-9]\d*$/.test(id)) return rejected([{ field: 'id', error: ID_ERROR }]);
+    const stream = sellerStream(actor, id);
+    if (!stream) return notFound();
+    return ok(distributionView(stream.id, actor.id));
   }),
 
   http.put(`${API}/affiliate/streams/:id/distribution`, async ({ request, cookies, params }) => {
     const { denied, actor } = guard(request, cookies, SELLER);
     if (denied) return denied;
+    const id = String(params.id);
+    if (!/^[1-9]\d*$/.test(id)) return rejected([{ field: 'id', error: ID_ERROR }]);
     const body = await bodyOf(request);
-    const mode = body.mode;
-    const ids = body.operatorIds;
-    const problems = [
-      ...((DISTRIBUTION_MODES as readonly unknown[]).includes(mode) ? [] : [{ field: 'mode', error: `mode must be one of the following values: ${DISTRIBUTION_MODES.join(', ')}` }]),
-      ...(Array.isArray(ids) && ids.every((id) => typeof id === 'string') ? [] : [{ field: 'operatorIds', error: 'each value in operatorIds must be a string' }]),
-      ...(Array.isArray(ids) && new Set(ids).size !== ids.length ? [{ field: 'operatorIds', error: "All operatorIds's elements must be unique" }] : []),
-      ...extraFields(Object.keys(body), ['mode', 'operatorIds']),
-    ];
-    if (!problems.length) {
-      const list = ids as string[];
-      if (mode === 'ALL' && list.length) problems.push({ field: 'operatorIds', error: 'operatorIds must be empty when mode is ALL' });
-      if (mode !== 'ALL' && !list.length) problems.push({ field: 'operatorIds', error: 'operatorIds must contain at least 1 elements' });
-      if (mode === 'SELECTED' && list.length > SELECTED_MAX) problems.push({ field: 'operatorIds', error: `operatorIds must contain no more than ${SELECTED_MAX.toString()} elements` });
-    }
+    const problems = dtoProblems(body);
     if (problems.length) return rejected(problems);
-    const stream = streamsOf(actor).find((item) => item.id === params.id);
-    if (!stream) return fail(404, 'NOT_FOUND', 'Sahifa bu sotuvchiniki emas');
-    if (stream.status === 'STOPPED') return fail(409, 'STREAM_STOPPED', 'Sahifa to‘xtatilgan — taqsimotni o‘zgartirib bo‘lmaydi');
-    const list = ids as string[];
-    const chosen = mode as DistributionMode;
-    if (chosen === 'OWN') {
-      const own = new Set(ownLinksOf(actor.id).map((link) => link.operatorId));
-      const foreign = list.filter((id) => !own.has(id));
-      if (foreign.length) {
-        return fail(400, 'OPERATOR_NOT_OWN', 'Faqat o‘z operatoringizni tanlash mumkin', undefined, { details: foreign.map((id) => ({ field: 'operatorIds', error: `${id} sizning operatoringiz emas` })) });
-      }
-    }
-    const idle = list.filter((id) => (chosen === 'SELECTED' ? !inCatalogue(id) : mockOperatorAvailability(id) !== 'ACTIVE'));
-    if (idle.length) {
-      return fail(400, 'OPERATOR_NOT_AVAILABLE', 'Tanlangan operator bozorda faol emas', undefined, { details: idle.map((id) => ({ field: 'operatorIds', error: `${nameOf(id)} lid ololmaydi` })) });
-    }
+    const stream = sellerStream(actor, id);
+    if (!stream) return notFound();
+    const mode = body.mode as MockDistributionRow['mode'] | 'ALL';
+    const ids = Array.isArray(body.operatorIds) ? (body.operatorIds as string[]) : [];
+    const problem = ruleProblem(actor, mode, ids);
+    if (problem) return rejected([problem]);
     const rows = mockDistribution().rows;
-    if (chosen === 'ALL') rows.delete(stream.id);
-    else rows.set(stream.id, { streamId: stream.id, code: stream.code, mode: chosen, operatorIds: [...list], updatedAt: iso(mockNow()), extra: null });
-    return ok(distributionView(stream.id));
-  }),
-
-  // ── O'z operatorlari (taklif §4) ──
-  http.get(`${API}/affiliate/own-operators`, ({ request, cookies }) => {
-    const { denied, actor } = guard(request, cookies, SELLER);
-    if (denied) return denied;
-    return ok({ items: ownLinksOf(actor.id).map((link) => ownView(actor.id, link.operatorId, link.addedAt)) });
-  }),
-
-  http.post(`${API}/affiliate/own-operators`, async ({ request, cookies }) => {
-    const { denied, actor } = guard(request, cookies, SELLER);
-    if (denied) return denied;
-    const body = await bodyOf(request);
-    const phone = typeof body.phone === 'string' ? body.phone.replace(/[\s-]/g, '') : '';
-    const problems = [
-      ...(/^\+998\d{9}$/.test(phone) && isUzMobileNumber(phone.slice(4)) ? [] : [{ field: 'phone', error: 'phone must be a valid phone number' }]),
-      ...extraFields(Object.keys(body), ['phone']),
-    ];
-    if (problems.length) return rejected(problems);
-    const account = findMockUser(phone);
-    if (!account || account.role !== 'OPERATOR_LEAD') return fail(404, 'OPERATOR_NOT_FOUND', 'Bu raqam bilan operator ro‘yxatdan o‘tmagan');
-    if (!isIndependentMockOperator(account)) return fail(409, 'OPERATOR_IS_STAFF', 'Platforma shtatidagi operatorni o‘z operatoringiz qilib bo‘lmaydi');
-    const owner = mockOwnerOf(account.id);
-    if (owner === actor.id) return fail(409, 'OPERATOR_ALREADY_ADDED', 'Bu operator ro‘yxatingizda bor');
-    if (owner) return fail(409, 'OPERATOR_TAKEN', 'Bu operator boshqa sotuvchiga biriktirilgan');
-    if (ownLinksOf(actor.id).length >= OWN_OPERATOR_MAX) return fail(409, 'OWN_OPERATOR_LIMIT', `Ko‘pi bilan ${OWN_OPERATOR_MAX.toString()} ta o‘z operatori`);
-    const link = { sellerId: actor.id, operatorId: account.id, addedAt: iso(mockNow()) };
-    mockDistribution().own.push(link);
-    return ok(ownView(actor.id, account.id, link.addedAt), 201);
-  }),
-
-  http.delete(`${API}/affiliate/own-operators/:id`, ({ request, cookies, params }) => {
-    const { denied, actor } = guard(request, cookies, SELLER);
-    if (denied) return denied;
-    const store = mockDistribution();
-    const index = store.own.findIndex((link) => link.sellerId === actor.id && link.operatorId === params.id);
-    if (index < 0) return fail(404, 'NOT_FOUND', 'Operator ro‘yxatingizda yo‘q');
-    store.own.splice(index, 1);
-    // O'z operatori rejimidagi sahifalardan chiqariladi; operator qolmasa — sahifa umumiy navbatga qaytadi.
-    let streamsReset = 0;
-    for (const streamId of streamsOfSeller(actor.id)) {
-      const row = store.rows.get(streamId);
-      if (!row || row.mode !== 'OWN' || !row.operatorIds.includes(String(params.id))) continue;
-      row.operatorIds = row.operatorIds.filter((id) => id !== params.id);
-      row.updatedAt = iso(mockNow());
-      if (!row.operatorIds.length) {
-        store.rows.delete(streamId);
-        streamsReset += 1;
-      }
-    }
-    return ok({ removed: true, streamsReset });
+    if (mode === 'ALL') rows.delete(stream.id);
+    else rows.set(stream.id, { streamId: stream.id, code: stream.code, sellerId: actor.id, mode, operatorIds: mode === 'SELECTED' ? [...ids] : [], updatedAt: iso(mockNow()), extra: null });
+    return ok(distributionView(stream.id, actor.id));
   }),
 
   // ── Nazoratchi (taklif §6–§7) ──
@@ -309,7 +228,7 @@ export const leadDistributionHandlers = [
     const mode = url.searchParams.get('mode');
     if (mode !== null && mode !== 'SELECTED' && mode !== 'OWN') return rejected([{ field: 'mode', error: 'mode must be one of the following values: SELECTED, OWN' }]);
     const queue = mockQueueByStream();
-    const rows = mockDistribution().rows;
+    const { rows, settings } = mockDistribution();
     const pages = allPages().map((page) => ({ page, row: rows.get(page.streamId) ?? [...rows.values()].find((row) => row.code === page.code) }));
     const modes: DistributionModeStats[] = DISTRIBUTION_MODES.map((item) => {
       const inMode = pages.filter(({ row }) => (row?.mode ?? 'ALL') === item);
@@ -317,7 +236,7 @@ export const leadDistributionHandlers = [
         mode: item,
         pages: inMode.length,
         waitingLeads: inMode.reduce((total, { page, row }) => total + waitingOf(page, row, queue).waiting, 0),
-        operators: item === 'ALL' ? null : new Set(inMode.flatMap(({ row }) => row?.operatorIds ?? [])).size,
+        operators: item === 'ALL' ? null : new Set(inMode.flatMap(({ row }) => (row ? rowOperatorIds(row) : []))).size,
       };
     });
     const items: SupervisorDistributionPage[] = pages
@@ -326,11 +245,11 @@ export const leadDistributionHandlers = [
         const waiting = waitingOf(page, row, queue);
         return {
           streamId: row.streamId, code: row.code, productName: page.productName, sellerName: page.sellerName, mode: row.mode,
-          operators: row.operatorIds.map(supervisorOperator), waitingLeads: waiting.waiting, oldestWaitingAt: waiting.oldestAt, updatedAt: row.updatedAt,
+          operators: rowOperatorIds(row).map(supervisorOperator), waitingLeads: waiting.waiting, oldestWaitingAt: waiting.oldestAt, updatedAt: row.updatedAt,
         };
       })
       .sort((a, b) => b.waitingLeads - a.waitingLeads || Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
-    return ok({ fallbackMinutes: MOCK_FALLBACK_MINUTES, modes, ...paged(items, query) });
+    return ok({ fallbackMinutes: settings.selectedFallbackMinutes, modes, ...paged(items, query) });
   }),
 
   http.get(`${API}/supervisor/operator-groups`, ({ request, cookies }) => {

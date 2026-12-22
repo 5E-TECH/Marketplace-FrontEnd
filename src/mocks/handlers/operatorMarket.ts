@@ -140,24 +140,6 @@ function current(): MockMarketState {
 
 const applicationOf = (userId: string) => current().applications.find((item) => item.userId === userId) ?? null;
 
-/**
- * Lid taqsimoti (FE-56) uchun: YaTT operator bozorda lid ola oladimi — ariza tasdiqlangan, shartnoma amaldagi, hisob
- * bloklanmagan. YaTT operator bo'lmasa (shtatdagi) — `null`. Bozordan chiqish — taqsimot mockida (`leaveMockMarket`).
- */
-export function mockMarketAvailability(userId: string): 'ACTIVE' | 'NOT_APPROVED' | 'CONTRACT_OUTDATED' | 'BLOCKED' | null {
-  const row = applicationOf(userId);
-  if (!row) return null;
-  if (findMockUserById(userId)?.isBlocked) return 'BLOCKED';
-  if (row.status !== 'APPROVED') return 'NOT_APPROVED';
-  return row.contractVersion === MOCK_OPERATOR_CONTRACT_VERSION ? 'ACTIVE' : 'CONTRACT_OUTDATED';
-}
-
-/** YaTT operatorlar ro'yxati (ID va ism) — taqsimot mocki katalog va o'z operatorini shu yerdan oladi. */
-export const mockIndependentOperatorIds = (): string[] => current().applications.map((item) => item.userId);
-
-/** Bozorga qabul qilingan sana (ariza tasdiqlangan vaqt) — operatorlar katalogi uchun. */
-export const mockMarketSince = (userId: string): string | null => applicationOf(userId)?.decidedAt ?? null;
-
 function meView(account: MockAccount, row: MockApplicationRow): IndependentOperator {
   return {
     id: account.id, name: account.name, phone: account.phone, status: row.status, details: { ...row.details },

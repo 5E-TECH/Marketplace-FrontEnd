@@ -5,7 +5,7 @@ import { FraudErrorBlock, FraudSpinner } from '../../features/adminFraud/ui/Frau
 import ui from '../../features/adminFraud/ui/fraudUi.module.css';
 import { useCreateGroupMutation, useGroupCandidatesQuery } from '../../features/leadDistribution/api/distributionQueries';
 import { GROUP_MEMBERS_MAX, GROUP_NAME_MAX, GROUP_NAME_MIN, GROUP_NOTE_MAX } from '../../features/leadDistribution/model/distributionTypes';
-import { AvailabilityBadge, Avatar, MissingNote } from '../../features/leadDistribution/ui/DistributionParts';
+import { Avatar, InactiveBadge, MissingNote } from '../../features/leadDistribution/ui/DistributionParts';
 import ld from '../../features/leadDistribution/ui/leadDistribution.module.css';
 import { getApiErrorMessage } from '../../shared/api/apiError';
 import { useTranslation } from '../../shared/i18n/useTranslation';
@@ -110,9 +110,8 @@ export function GroupDialog({ onClose }: { onClose: () => void }) {
                       <CheckBox checked={picked.includes(item.id)} onChange={() => toggle(item.id)} aria-label={t('ld.picker.choose', { name: item.name })} />
                       <Avatar name={item.name} online={item.online} />
                       <span className={ld.rowMain}>
-                        <span className={ld.rowName}>{item.name}<AvailabilityBadge availability={item.availability} /></span>
+                        <span className={ld.rowName}>{item.name}{item.availability === 'ACTIVE' ? null : <InactiveBadge />}</span>
                         <span className={ld.rowSub}>
-                          <span>{t(`ld.sv.kind.${item.kind}`)}</span>
                           <span>{item.online ? t('ld.online') : t('ld.offline')}</span>
                         </span>
                       </span>

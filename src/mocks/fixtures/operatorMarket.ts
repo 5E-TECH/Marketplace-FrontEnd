@@ -55,38 +55,6 @@ export const INDEPENDENT_OPERATOR_SEEDS: readonly MockIndependentSeed[] = [
     rejectReason: null, rejectComment: null, contractVersion: '0.9',
     details: { pinfl: '30909985210052', tin: '556789012', certificateNumber: '8901235', certificateDate: '2024-11-11', bankName: 'Xalq banki', bankMfo: '00873', bankAccount: '20218000100567890105' },
   },
-  // FE-56 (lid taqsimoti): katalogdagi faol bozor operatorlari va sotuvchilarning o'z operatorlari — hammasi tasdiqlangan.
-  // Reyting va tasdiq % — `fixtures/leadDistribution.ts`; kimning o'z operatori ekani — shu yerda emas, taqsimot mockida.
-  {
-    digits: '900005706', id: 'U-5706', firstName: 'Ulug‘bek', lastName: 'Nazarov', status: 'APPROVED', submittedHoursAgo: 24 * 52, decidedHoursAgo: 24 * 51,
-    rejectReason: null, rejectComment: null, contractVersion: MOCK_OPERATOR_CONTRACT_VERSION,
-    details: { pinfl: '31504985470061', tin: '567890134', certificateNumber: '9012357', certificateDate: '2025-06-02', bankName: 'Kapitalbank', bankMfo: '01158', bankAccount: '20218000900678901206' },
-  },
-  {
-    digits: '900005707', id: 'U-5707', firstName: 'Dildora', lastName: 'Yusupova', status: 'APPROVED', submittedHoursAgo: 24 * 47, decidedHoursAgo: 24 * 46,
-    rejectReason: null, rejectComment: null, contractVersion: MOCK_OPERATOR_CONTRACT_VERSION,
-    details: { pinfl: '42207995310078', tin: '578901245', certificateNumber: '0123468', certificateDate: '2025-08-19', bankName: 'Hamkorbank', bankMfo: '00083', bankAccount: '20218000500789012307' },
-  },
-  {
-    digits: '900005708', id: 'U-5708', firstName: 'Farrux', lastName: 'Islomov', status: 'APPROVED', submittedHoursAgo: 24 * 75, decidedHoursAgo: 24 * 74,
-    rejectReason: null, rejectComment: null, contractVersion: MOCK_OPERATOR_CONTRACT_VERSION,
-    details: { pinfl: '30811984420083', tin: '589012356', certificateNumber: '1234579', certificateDate: '2024-09-05', bankName: 'Ipak Yo‘li banki', bankMfo: '00444', bankAccount: '20218000700890123408' },
-  },
-  {
-    digits: '900005709', id: 'U-5709', firstName: 'Nigora', lastName: 'Rasulova', status: 'APPROVED', submittedHoursAgo: 24 * 66, decidedHoursAgo: 24 * 65,
-    rejectReason: null, rejectComment: null, contractVersion: MOCK_OPERATOR_CONTRACT_VERSION,
-    details: { pinfl: '41902996630094', tin: '590123467', certificateNumber: '2345680', certificateDate: '2025-01-27', bankName: 'Agrobank', bankMfo: '00394', bankAccount: '20218000300901234509' },
-  },
-  {
-    digits: '900005710', id: 'U-5710', firstName: 'Aziz', lastName: 'Rahmonov', status: 'APPROVED', submittedHoursAgo: 24 * 80, decidedHoursAgo: 24 * 79,
-    rejectReason: null, rejectComment: null, contractVersion: MOCK_OPERATOR_CONTRACT_VERSION,
-    details: { pinfl: '30603987740105', tin: '501234578', certificateNumber: '3456791', certificateDate: '2024-07-12', bankName: 'Xalq banki', bankMfo: '00873', bankAccount: '20218000100012345610' },
-  },
-  {
-    digits: '900005711', id: 'U-5711', firstName: 'Mohira', lastName: 'Saidova', status: 'APPROVED', submittedHoursAgo: 24 * 44, decidedHoursAgo: 24 * 43,
-    rejectReason: null, rejectComment: null, contractVersion: MOCK_OPERATOR_CONTRACT_VERSION,
-    details: { pinfl: '42509997850116', tin: '512345689', certificateNumber: '4567802', certificateDate: '2026-02-03', bankName: 'Kapitalbank', bankMfo: '01158', bankAccount: '20218000900123456711' },
-  },
 ];
 
 /** Operator xizmat shartnomasi (`GET /legal/documents/operator-contract`) — namuna; matn yurist tayyorlaydi. */

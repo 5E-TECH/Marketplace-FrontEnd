@@ -8,7 +8,7 @@ import { useDeleteGroupMutation, useOperatorGroupsQuery, useSupervisorDistributi
 import { waitingMinutes } from '../../features/leadDistribution/lib/distributionRules';
 import type { OperatorGroup, SupervisorDistributionOperator, SupervisorDistributionPage as RestrictedPage } from '../../features/leadDistribution/model/distributionTypes';
 import { MissingNote } from '../../features/leadDistribution/ui/DistributionParts';
-import { availabilityKey, MODE_ICONS, modeKey } from '../../features/leadDistribution/ui/distributionView';
+import { MODE_ICONS, modeKey } from '../../features/leadDistribution/ui/distributionView';
 import ld from '../../features/leadDistribution/ui/leadDistribution.module.css';
 import { QueueSectionTabs } from '../../features/leadDistribution/ui/QueueSectionTabs';
 import { getApiErrorMessage } from '../../shared/api/apiError';
@@ -133,10 +133,10 @@ function OperatorTags({ operators }: { operators: readonly SupervisorDistributio
       {operators.map((operator) => {
         const off = operator.availability !== 'ACTIVE';
         return (
-          <span key={operator.id} className={ld.opTag} data-off={off || undefined} title={off ? t(availabilityKey(operator.availability)) : operator.online ? t('ld.online') : t('ld.offline')}>
+          <span key={operator.id} className={ld.opTag} data-off={off || undefined} title={off ? t('ld.availability.INACTIVE') : operator.online ? t('ld.online') : t('ld.offline')}>
             <span className={ld.dot} data-online={(!off && operator.online) || undefined} aria-hidden />
             {shortPersonName(operator.name)}
-            {off ? <span className={ld.visuallyHidden}> — {t(availabilityKey(operator.availability))}</span> : null}
+            {off ? <span className={ld.visuallyHidden}> — {t('ld.availability.INACTIVE')}</span> : null}
           </span>
         );
       })}

@@ -10,7 +10,6 @@ import { SECOND_SELLER_ID } from '../fixtures/integrations';
 import { EMPTY_ZIP, offerDetail, offerListItem, type MockOffer } from '../fixtures/offers';
 import { scenarioStatsByDay, sellerFinanceScenarioOf } from '../fixtures/sellerFinance';
 import { isNewMockAccount, type MockAccount } from '../fixtures/users';
-import { mockDistributionSummary } from '../leadDistributionStore';
 import { currentMockUser } from './auth';
 import { mockSellerRegisteredAt } from './sellerProfile';
 
@@ -415,8 +414,6 @@ function withSecretDates(stream: Schemas['AffiliateStreamDto']) {
     ...stream,
     postbackSecretSetAt: stream.hasPostbackSecret ? secrets?.postbackSecretSetAt ?? null : null,
     capiTokenSetAt: stream.hasCapiToken ? secrets?.capiTokenSetAt ?? null : null,
-    // Lid taqsimoti (FE-56, taklif docs/api-taklif/fe-56-lid-taqsimoti.md §1): backendda hali yo'q.
-    distribution: mockDistributionSummary(stream.id),
   };
 }
 

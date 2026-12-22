@@ -1,67 +1,97 @@
 import { shortPersonName } from '../../../shared/lib/personName';
 import {
-  DISTRIBUTION_MODES,
   SELECTED_MAX,
   type DistributionMode,
   type DistributionOperator,
+  type StreamDistribution,
   type StreamDistributionInput,
-  type StreamDistributionSummary,
 } from '../model/distributionTypes';
 
-/** Rejim tanlanmagan sahifa (yoki server taqsimotni hali bermaydi) — lid umumiy navbatda (16-qoida, sukut). */
-export const DEFAULT_SUMMARY: StreamDistributionSummary = { mode: 'ALL', operatorCount: 0, operatorNames: [], unavailable: 0 };
+/** Kiritilayotgan tanlov: rejim va SELECTED operatorlari (OWN da lidni sotuvchining hamma o'z operatori oladi). */
+export interface DistributionDraftValue {
+  mode: DistributionMode;
+  selected: DistributionOperator[];
+}
 
-const isMode = (value: unknown): value is DistributionMode => (DISTRIBUTION_MODES as readonly unknown[]).includes(value);
+/** Server ismni bermasa (identity da yo'q) — ID bilan. */
+export const operatorName = (operator: Pick<DistributionOperator, 'id' | 'name'>) => operator.name?.trim() || `ID ${operator.id}`;
+
+/** Faol operatorlar to'plami (`GET /affiliate/distribution-operators`); ro'yxat hali yo'q — `null` (ogohlantirish chiqmaydi). */
+export const activeIdsOf = (operators: readonly DistributionOperator[] | null | undefined): ReadonlySet<string> | null =>
+  operators ? new Set(operators.map((item) => item.id)) : null;
 
 /**
- * Sahifa ro'yxatidagi `distribution` (taklif §1). Server bermasa yoki shakli noto'g'ri bo'lsa — umumiy navbat:
- * bu holatda lid haqiqatan ham umumiy navbatga tushadi (backend hali boshqa rejimni bilmaydi).
+ * TC2: tanlangan, lekin faol operatorlar ro'yxatida yo'q (bloklangan, o'chirilgan) — lid ololmaydi. Backend uni tanlovda
+ * qoldiradi; muddat o'tgach lid umumiy navbatga o'tadi (lid yo'qolmaydi).
  */
-export function summaryOf(stream: object): StreamDistributionSummary {
-  const raw = (stream as { distribution?: unknown }).distribution;
-  if (typeof raw !== 'object' || raw === null) return DEFAULT_SUMMARY;
-  const value = raw as Partial<Record<keyof StreamDistributionSummary, unknown>>;
-  if (!isMode(value.mode)) return DEFAULT_SUMMARY;
-  const names = Array.isArray(value.operatorNames) ? value.operatorNames.filter((name): name is string => typeof name === 'string') : [];
-  return {
-    mode: value.mode,
-    operatorCount: typeof value.operatorCount === 'number' ? value.operatorCount : names.length,
-    operatorNames: names,
-    unavailable: typeof value.unavailable === 'number' ? value.unavailable : 0,
-  };
+export const inactiveOperators = (selected: readonly DistributionOperator[], activeIds: ReadonlySet<string> | null) =>
+  activeIds ? selected.filter((item) => !activeIds.has(item.id)) : [];
+
+/** Hamma tanlangan operator lid ololmaydi — lidlar muddatdan keyin umumiy navbatga tushadi. */
+export const allInactive = (selected: readonly DistributionOperator[], activeIds: ReadonlySet<string> | null) =>
+  selected.length > 0 && inactiveOperators(selected, activeIds).length === selected.length;
+
+/** Saqlab bo'lmaydigan tanlov (backend ham 400 qaytaradi): operatorsiz, chegaradan ko'p, faol bo'lmagan operator bilan. */
+export type DraftProblem = 'NO_OPERATOR' | 'TOO_MANY' | 'INACTIVE' | null;
+
+export function draftProblem(draft: DistributionDraftValue, activeIds: ReadonlySet<string> | null): DraftProblem {
+  if (draft.mode !== 'SELECTED') return null;
+  if (!draft.selected.length) return 'NO_OPERATOR';
+  if (draft.selected.length > SELECTED_MAX) return 'TOO_MANY';
+  return inactiveOperators(draft.selected, activeIds).length ? 'INACTIVE' : null;
 }
 
-/** Saqlab bo'lmaydigan tanlov: tanlangan yoki o'z operatori rejimida operator yo'q, chegaradan ko'p. */
-export type DraftProblem = 'NO_OPERATOR' | 'TOO_MANY' | null;
-
-export function draftProblem(draft: StreamDistributionInput): DraftProblem {
-  if (draft.mode === 'ALL') return null;
-  if (!draft.operatorIds.length) return 'NO_OPERATOR';
-  if (draft.mode === 'SELECTED' && draft.operatorIds.length > SELECTED_MAX) return 'TOO_MANY';
-  return null;
+/** Yuboriladigan tana: `operatorIds` faqat SELECTED da (ALL va OWN da backend 400), takrorlar olib tashlanadi. */
+export function distributionBody(draft: DistributionDraftValue): StreamDistributionInput {
+  return draft.mode === 'SELECTED' ? { mode: 'SELECTED', operatorIds: [...new Set(draft.selected.map((item) => item.id))] } : { mode: draft.mode };
 }
 
-/** Yuboriladigan tana: umumiy navbatda operator ro'yxati bo'sh, takrorlar olib tashlanadi. */
-export function distributionBody(draft: StreamDistributionInput): StreamDistributionInput {
-  return { mode: draft.mode, operatorIds: draft.mode === 'ALL' ? [] : [...new Set(draft.operatorIds)] };
-}
-
-export function sameDraft(a: StreamDistributionInput, b: StreamDistributionInput): boolean {
+export function sameDraft(a: DistributionDraftValue, b: DistributionDraftValue): boolean {
   if (a.mode !== b.mode) return false;
-  if (a.mode === 'ALL') return true;
-  const left = [...new Set(a.operatorIds)].sort();
-  const right = [...new Set(b.operatorIds)].sort();
+  if (a.mode !== 'SELECTED') return true;
+  const left = [...new Set(a.selected.map((item) => item.id))].sort();
+  const right = [...new Set(b.selected.map((item) => item.id))].sort();
   return left.length === right.length && left.every((id, index) => id === right[index]);
 }
 
-/** Lid ololmaydigan operatorlar (TC2: «Operator bozordan chiqdi → sozlamada ogohlantirish»). */
-export const unavailableOperators = (operators: readonly DistributionOperator[]) => operators.filter((item) => item.availability !== 'ACTIVE');
+export const draftOf = (server: StreamDistribution): DistributionDraftValue => ({
+  mode: server.mode,
+  selected: server.mode === 'SELECTED' ? server.operators : [],
+});
+
+/** Sahifalar ro'yxatidagi qisqa holat (mezon 1). */
+export interface DistributionSummary {
+  mode: DistributionMode;
+  /** SELECTED — tanlanganlar, OWN — sotuvchining o'z operatorlari. */
+  names: string[];
+  /** Tanlangan, lekin lid ololmaydigan operatorlar soni (TC2). */
+  inactive: number;
+  /** OWN, lekin amalda umumiy navbat: rejim sozlamada o'chiq yoki o'z operatori yo'q (backend shunday beradi). */
+  ownOff: boolean;
+}
+
+export const DEFAULT_SUMMARY: DistributionSummary = { mode: 'ALL', names: [], inactive: 0, ownOff: false };
 
 /**
- * Hamma biriktirilgan operator lid ololmaydi — lidlar umumiy navbatga tushadi (lid yo'qolmaydi). Umumiy navbatda — `false`.
+ * Server taqsimotni bermasa (`null` — BE-82 gacha bo'lgan backend) — umumiy navbat: lid haqiqatan ham shu yerga tushadi
+ * (mezon 3).
  */
-export const fallsBackToQueue = (mode: DistributionMode, operators: readonly DistributionOperator[]) =>
-  mode !== 'ALL' && operators.length > 0 && operators.every((item) => item.availability !== 'ACTIVE');
+export function summaryOf(distribution: StreamDistribution | null | undefined, operators: readonly DistributionOperator[] | null | undefined): DistributionSummary {
+  if (!distribution) return DEFAULT_SUMMARY;
+  if (distribution.mode === 'SELECTED') {
+    return {
+      mode: 'SELECTED',
+      names: distribution.operators.map(operatorName),
+      inactive: inactiveOperators(distribution.operators, activeIdsOf(operators)).length,
+      ownOff: false,
+    };
+  }
+  if (distribution.mode === 'OWN') {
+    const own = operators ? operators.filter((item) => item.own) : null;
+    return { mode: 'OWN', names: (own ?? []).map(operatorName), inactive: 0, ownOff: !distribution.ownModeEnabled || own?.length === 0 };
+  }
+  return DEFAULT_SUMMARY;
+}
 
 /** Ismlar ro'yxati (karkas-E 1.6 qisqa ism): «Sardor A., Dildora Y.» va ko'p bo'lsa «+2». */
 export function namesLine(names: readonly string[], max = 2): string {

@@ -237,7 +237,7 @@ function PhoneCards({ rows, onSelect, asOf }: { rows: readonly StreamRow[]; onSe
             {row.fee !== null ? ` · ${t('pages.feeShort', { amount: formatMoney(row.fee) })}` : ''}
           </span>
           <StreamStatusBadges stream={row.stream} status={row.status} />
-          <DistributionSummaryLine stream={row.stream} />
+          <DistributionSummaryLine streamId={row.stream.id} />
           <div className={styles.cardStats}>
             <div><span>{t('offers.col.clicks')}</span><span>{formatMoney(row.stream.clicks)}</span></div>
             <div><span>{t('offers.col.leads')}</span><span>{formatMoney(row.stream.leads)}</span></div>

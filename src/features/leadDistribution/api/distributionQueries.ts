@@ -1,48 +1,49 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { OperatorGroupInput, StreamDistributionInput } from '../model/distributionTypes';
 import {
-  addOwnOperator,
   createOperatorGroup,
   deleteOperatorGroup,
+  getDistributionOperators,
   getGroupCandidates,
-  getMarketOperators,
   getOperatorGroups,
-  getOwnOperators,
   getStreamDistribution,
   getSupervisorDistribution,
-  removeOwnOperator,
   saveStreamDistribution,
-  type MarketOperatorQuery,
   type SupervisorDistributionQuery,
 } from './distributionApi';
 
 export const distributionKeys = {
   all: ['leadDistribution'] as const,
-  catalogue: (query: MarketOperatorQuery) => [...distributionKeys.all, 'catalogue', query] as const,
   stream: (streamId: string) => [...distributionKeys.all, 'stream', streamId] as const,
-  own: () => [...distributionKeys.all, 'own'] as const,
+  operators: () => [...distributionKeys.all, 'operators'] as const,
   supervisor: () => [...distributionKeys.all, 'supervisor'] as const,
   supervisorPage: (query: SupervisorDistributionQuery) => [...distributionKeys.supervisor(), 'pages', query] as const,
   groups: () => [...distributionKeys.supervisor(), 'groups'] as const,
   candidates: () => [...distributionKeys.supervisor(), 'candidates'] as const,
 };
 
-/** Sahifalar ro'yxati (`GET /affiliate/streams`) — rejim qisqachasi shu yerda (mezon 1). */
-const STREAMS_KEY = ['affiliate', 'streams'] as const;
+const STREAM_STALE = 30_000;
 
-/** Katalog: qidiruv va saralash serverda; yangi sahifa kelguncha eskisi turadi. Yo'l yo'q (404) — `null`, qayta so'ralmaydi. */
-export const useMarketOperatorsQuery = (query: MarketOperatorQuery, enabled = true) => useQuery({
-  queryKey: distributionKeys.catalogue(query),
-  queryFn: ({ signal }) => getMarketOperators(query, signal),
-  enabled,
-  placeholderData: keepPreviousData,
-  staleTime: 60_000,
+const streamQuery = (streamId: string) => ({
+  queryKey: distributionKeys.stream(streamId),
+  queryFn: ({ signal }: { signal: AbortSignal }) => getStreamDistribution(streamId, signal),
+  staleTime: STREAM_STALE,
 });
 
-export const useStreamDistributionQuery = (streamId: string, enabled = true) => useQuery({
-  queryKey: distributionKeys.stream(streamId),
-  queryFn: ({ signal }) => getStreamDistribution(streamId, signal),
+export const useStreamDistributionQuery = (streamId: string, enabled = true) => useQuery({ ...streamQuery(streamId), enabled });
+
+/**
+ * Sahifalar ro'yxati (mezon 1): backend `GET /affiliate/streams` da rejim bermaydi — har sahifa uchun
+ * `GET …/distribution` (keshi sahifa sozlamasi bilan bitta). Taklif: ro'yxat qatoriga `distributionMode` (fe-56 §1).
+ */
+export const useStreamDistributionsQueries = (streamIds: readonly string[]) => useQueries({ queries: streamIds.map(streamQuery) });
+
+/** Tanlash ro'yxati: faol operatorlar (ro'yxatda yo'q tanlangan operator — lid ololmaydi, TC2). */
+export const useDistributionOperatorsQuery = (enabled = true) => useQuery({
+  queryKey: distributionKeys.operators(),
+  queryFn: ({ signal }) => getDistributionOperators(signal),
   enabled,
+  staleTime: 60_000,
 });
 
 export function useSaveDistributionMutation(streamId: string) {
@@ -51,38 +52,10 @@ export function useSaveDistributionMutation(streamId: string) {
     mutationFn: (input: StreamDistributionInput) => saveStreamDistribution(streamId, input),
     onSuccess: (saved) => {
       queryClient.setQueryData(distributionKeys.stream(streamId), saved);
-      // Ro'yxatdagi qisqacha va o'z operatorlari sonlari — fonda (karta yopilmaydi, kutilmaydi).
-      void queryClient.invalidateQueries({ queryKey: STREAMS_KEY });
-      void queryClient.invalidateQueries({ queryKey: distributionKeys.own() });
     },
-  });
-}
-
-export const useOwnOperatorsQuery = (enabled = true) => useQuery({
-  queryKey: distributionKeys.own(),
-  queryFn: ({ signal }) => getOwnOperators(signal),
-  enabled,
-});
-
-export function useAddOwnOperatorMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (phone: string) => addOwnOperator(phone),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: distributionKeys.own() });
-      // O'z operatori katalogdan chiqadi (taklif §4).
-      void queryClient.invalidateQueries({ queryKey: [...distributionKeys.all, 'catalogue'] });
-    },
-  });
-}
-
-export function useRemoveOwnOperatorMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (operatorId: string) => removeOwnOperator(operatorId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: distributionKeys.all });
-      void queryClient.invalidateQueries({ queryKey: STREAMS_KEY });
+    // Rad etilsa (operator endi faol emas yoki boshqa sotuvchiga biriktirildi) — ro'yxat yangilanadi, ogohlantirish chiqadi.
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: distributionKeys.operators() });
     },
   });
 }

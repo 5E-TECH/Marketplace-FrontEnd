@@ -1,13 +1,11 @@
 import axios from 'axios';
 import { httpClient } from '../../../shared/api/httpClient';
-import { readDto } from '../../../shared/api/readDto';
+import { readDto, readDtoList } from '../../../shared/api/readDto';
 import { REQUEST_TIMEOUT } from '../../../shared/api/requestOptions';
 import type {
-  MarketOperatorPage,
-  MarketOperatorSort,
+  DistributionOperator,
   OperatorGroup,
   OperatorGroupInput,
-  OwnOperator,
   StreamDistribution,
   StreamDistributionInput,
   SupervisorDistribution,
@@ -15,10 +13,11 @@ import type {
 } from '../model/distributionTypes';
 
 /**
- * Lid taqsimoti (FE-56). Backendda hali yo'q — taklif: docs/api-taklif/fe-56-lid-taqsimoti.md; endpointlar
- * `contract/pending-endpoints.json` da. O'qish so'rovi yo'li serverda bo'lmasa (NestJS 404 «Cannot GET …») — `null`:
- * ekran o'sha blokda «server hali bermaydi» holatini ko'rsatadi, sahifaning qolgani (sahifa sozlamalari, navbat) ishlaydi.
- * Biznes 404 (masalan, sahifa bu sotuvchiniki emas) — oddiy xato.
+ * Lid taqsimoti (FE-56). Sotuvchi qismi — backend BE-82 (haqiqiy API). Nazoratchi qismi — taklif
+ * (docs/api-taklif/fe-56-lid-taqsimoti.md §6–§7; `contract/pending-endpoints.json`). O'qish so'rovi yo'li serverda
+ * bo'lmasa (NestJS 404 «Cannot GET …», masalan BE-82 gacha bo'lgan backend) — `null`: ekran o'sha blokda «server hali
+ * bermaydi» holatini ko'rsatadi, sahifaning qolgani (sahifa sozlamalari, navbat) ishlaydi. Biznes 404 (masalan,
+ * «Sahifa topilmadi») — oddiy xato.
  */
 
 /** Yo'l serverda yo'q: 404 va NestJS matni «Cannot GET /api/v1/…» (biznes 404 dan farqi — xabar matni). */
@@ -37,66 +36,46 @@ async function orMissing<T>(request: () => Promise<T>): Promise<T | null> {
   }
 }
 
+const STREAM_KEYS = ['streamId', 'mode', 'operators', 'fallbackMinutes', 'ownModeEnabled'] as const;
+
+// ── Sotuvchi (BE-82) ──
+
+/** `GET /affiliate/streams/{id}/distribution` — rejim, SELECTED operatorlari, umumiy navbat muddati, OWN yoqilganmi. */
+export function getStreamDistribution(streamId: string, signal?: AbortSignal): Promise<StreamDistribution | null> {
+  return orMissing(async () => {
+    const { data } = await httpClient.get<unknown>(`/affiliate/streams/${encodeURIComponent(streamId)}/distribution`, { signal });
+    return readDto<StreamDistribution>(data, [...STREAM_KEYS]);
+  });
+}
+
+/**
+ * `PUT /affiliate/streams/{id}/distribution` (TC1): SELECTED — 1–20 faol operator; ALL va OWN da `operatorIds` berilmaydi
+ * (backend 400). Faol bo'lmagan, boshqa sotuvchining operatori, OWN yoqilmagan yoki o'z operatori yo'q — 400
+ * (`details[].field`: `operatorIds` yoki `mode`).
+ */
+export async function saveStreamDistribution(streamId: string, input: StreamDistributionInput): Promise<StreamDistribution> {
+  const { data } = await httpClient.put<unknown>(`/affiliate/streams/${encodeURIComponent(streamId)}/distribution`, input, { timeout: REQUEST_TIMEOUT.action });
+  return readDto<StreamDistribution>(data, [...STREAM_KEYS]);
+}
+
+/**
+ * `GET /affiliate/distribution-operators` — tanlash mumkin bo'lgan faol operatorlar (platforma operatorlari va
+ * sotuvchining o'z operatorlari, `own: true`). Faqat ID va ism — telefon qaytmaydi. Ro'yxatda yo'q operator — faol emas.
+ */
+export function getDistributionOperators(signal?: AbortSignal): Promise<DistributionOperator[] | null> {
+  return orMissing(async () => {
+    const { data } = await httpClient.get<unknown>('/affiliate/distribution-operators', { signal });
+    return readDtoList<DistributionOperator>(data, ['id', 'name', 'own']);
+  });
+}
+
+// ── Nazoratchi (taklif §6–§7) ──
+
 const listOf = <T extends object>(value: unknown, keys: readonly (keyof T & string)[]): T[] => {
   const data = readDto<{ items: unknown }>(value, ['items']);
   if (!Array.isArray(data.items)) throw new Error('items');
   return data.items.map((item) => readDto<T>(item, keys));
 };
-
-// ── Sotuvchi (taklif §1–§5) ──
-
-export interface MarketOperatorQuery {
-  search: string;
-  sort: MarketOperatorSort;
-  page: number;
-  limit: number;
-}
-
-/** `GET /affiliate/operators` — operatorlar katalogi: faqat bozordagi faol operatorlar, reyting va tasdiq %. */
-export function getMarketOperators(query: MarketOperatorQuery, signal?: AbortSignal): Promise<MarketOperatorPage | null> {
-  return orMissing(async () => {
-    const params = { sort: query.sort, page: query.page, limit: query.limit, ...(query.search.trim() ? { search: query.search.trim() } : {}) };
-    const { data } = await httpClient.get<unknown>('/affiliate/operators', { params, signal });
-    const page = readDto<MarketOperatorPage>(data, ['items', 'total']);
-    return { ...page, page: page.page ?? 1, limit: page.limit ?? page.items.length, totalPages: page.totalPages ?? 1 };
-  });
-}
-
-/** `GET /affiliate/streams/{id}/distribution` — sahifa rejimi va operatorlari (holati bilan). */
-export function getStreamDistribution(streamId: string, signal?: AbortSignal): Promise<StreamDistribution | null> {
-  return orMissing(async () => {
-    const { data } = await httpClient.get<unknown>(`/affiliate/streams/${encodeURIComponent(streamId)}/distribution`, { signal });
-    return readDto<StreamDistribution>(data, ['streamId', 'mode', 'operators']);
-  });
-}
-
-/** `PUT /affiliate/streams/{id}/distribution {mode, operatorIds}` — tanlov saqlanadi (TC1). */
-export async function saveStreamDistribution(streamId: string, input: StreamDistributionInput): Promise<StreamDistribution> {
-  const { data } = await httpClient.put<unknown>(`/affiliate/streams/${encodeURIComponent(streamId)}/distribution`, input, { timeout: REQUEST_TIMEOUT.action });
-  return readDto<StreamDistribution>(data, ['streamId', 'mode', 'operators']);
-}
-
-/** `GET /affiliate/own-operators` — sotuvchining o'z operatorlari. */
-export function getOwnOperators(signal?: AbortSignal): Promise<OwnOperator[] | null> {
-  return orMissing(async () => {
-    const { data } = await httpClient.get<unknown>('/affiliate/own-operators', { signal });
-    return listOf<OwnOperator>(data, ['id', 'name', 'availability']);
-  });
-}
-
-/** `POST /affiliate/own-operators {phone}` — ro'yxatdan o'tgan operatorni telefon raqami bilan qo'shish. */
-export async function addOwnOperator(phone: string): Promise<OwnOperator> {
-  const { data } = await httpClient.post<unknown>('/affiliate/own-operators', { phone }, { timeout: REQUEST_TIMEOUT.action });
-  return readDto<OwnOperator>(data, ['id', 'name', 'availability']);
-}
-
-/** `DELETE /affiliate/own-operators/{id}` — shu operatorga biriktirilgan sahifalar umumiy navbatga qaytadi. */
-export async function removeOwnOperator(operatorId: string): Promise<{ streamsReset: number }> {
-  const { data } = await httpClient.delete<unknown>(`/affiliate/own-operators/${encodeURIComponent(operatorId)}`, { timeout: REQUEST_TIMEOUT.action });
-  return readDto<{ streamsReset: number }>(data, ['streamsReset']);
-}
-
-// ── Nazoratchi (taklif §6–§7) ──
 
 export interface SupervisorDistributionQuery {
   mode: 'SELECTED' | 'OWN' | null;
@@ -122,11 +101,11 @@ export function getOperatorGroups(signal?: AbortSignal): Promise<OperatorGroup[]
   });
 }
 
-/** `GET /supervisor/distribution/operators` — guruhga qo'shsa bo'ladigan operatorlar (shtatdagi va bozor operatorlari). */
+/** `GET /supervisor/distribution/operators` — guruhga qo'shsa bo'ladigan faol operatorlar. */
 export function getGroupCandidates(signal?: AbortSignal): Promise<SupervisorDistributionOperator[] | null> {
   return orMissing(async () => {
     const { data } = await httpClient.get<unknown>('/supervisor/distribution/operators', { signal });
-    return listOf<SupervisorDistributionOperator>(data, ['id', 'name', 'kind', 'availability']);
+    return listOf<SupervisorDistributionOperator>(data, ['id', 'name', 'availability']);
   });
 }
 

@@ -1,73 +1,68 @@
 import { App } from 'antd';
 import { useState } from 'react';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
-import { useSaveDistributionMutation, useStreamDistributionQuery } from '../api/distributionQueries';
-import { distributionBody, draftProblem, sameDraft, unavailableOperators, type DraftProblem } from '../lib/distributionRules';
-import type { DistributionMode, DistributionOperator, StreamDistribution, StreamDistributionInput } from '../model/distributionTypes';
+import { useDistributionOperatorsQuery, useSaveDistributionMutation, useStreamDistributionQuery } from '../api/distributionQueries';
+import {
+  activeIdsOf,
+  distributionBody,
+  draftOf,
+  draftProblem,
+  inactiveOperators,
+  sameDraft,
+  type DistributionDraftValue,
+  type DraftProblem,
+} from '../lib/distributionRules';
 import { modeKey } from './distributionView';
 
-/** Kiritilayotgan tanlov: rejim almashsa, boshqa rejim operatorlari esda qoladi (qaytsa — yo'qolmaydi). */
-export interface DistributionDraft {
-  mode: DistributionMode;
-  selected: DistributionOperator[];
-  own: DistributionOperator[];
-}
-
-const draftOf = (server: StreamDistribution): DistributionDraft => ({
-  mode: server.mode,
-  selected: server.mode === 'SELECTED' ? server.operators : [],
-  own: server.mode === 'OWN' ? server.operators : [],
-});
-
-export const draftOperators = (draft: DistributionDraft): DistributionOperator[] => (draft.mode === 'SELECTED' ? draft.selected : draft.mode === 'OWN' ? draft.own : []);
-const inputOf = (draft: DistributionDraft): StreamDistributionInput => ({ mode: draft.mode, operatorIds: draftOperators(draft).map((item) => item.id) });
-
 /**
- * Sahifa sozlamasidagi «Lid taqsimoti» holati (FE-56): server qiymati, kiritilgan tanlov, o'zgarganmi va saqlash.
- * Sahifa formasi (narx, shablon, sub, postback) bilan bitta «Saqlash» — sahifa avval o'zi saqlanadi, keyin taqsimot
- * (`PUT …/distribution`, alohida yo'l: backend `forbidNonWhitelisted` sahifa PATCH ini notanish maydon bilan rad etadi).
- * Server yo'lni hali bermasa (`data === null`) — o'zgarish yo'q, sahifaning qolgani saqlanadi.
+ * Sahifa sozlamasidagi «Lid taqsimoti» holati (FE-56, BE-82): server qiymati, kiritilgan tanlov, o'zgarganmi va saqlash.
+ * Rejim almashsa SELECTED tanlovi esda qoladi (qaytsa — yo'qolmaydi). Sahifa formasi (narx, shablon, sub, postback) bilan
+ * bitta «Saqlash» — sahifa avval o'zi saqlanadi, keyin taqsimot (`PUT …/distribution`, alohida yo'l). Server yo'lni bermasa
+ * (`data === null`, BE-82 gacha bo'lgan backend) — o'zgarish yo'q, sahifaning qolgani saqlanadi.
  */
 export function useDistributionDraft(streamId: string, streamCode: string, readOnly: boolean, phone: boolean) {
   const { t } = useTranslation();
   const { notification } = App.useApp();
   const query = useStreamDistributionQuery(streamId);
+  const operators = useDistributionOperatorsQuery(query.data !== null);
   const save = useSaveDistributionMutation(streamId);
-  const [edited, setEdited] = useState<DistributionDraft | null>(null);
+  const [edited, setEdited] = useState<DistributionDraftValue | null>(null);
   const server = query.data ?? null;
   const base = server ? draftOf(server) : null;
   const draft = edited ?? base;
-  const input = draft ? inputOf(draft) : null;
-  const dirty = !readOnly && draft !== null && base !== null && input !== null && !sameDraft(input, inputOf(base));
-  const problem: DraftProblem = dirty && input ? draftProblem(input) : null;
-  const unavailable = draft ? unavailableOperators(draftOperators(draft)) : [];
-  // Lid ololmaydigan operator bilan saqlab bo'lmaydi (server ham rad etadi) — ogohlantirishdagi «olib tashlash».
-  const invalid = dirty && (problem !== null || unavailable.length > 0);
+  const activeIds = activeIdsOf(operators.data);
+  const dirty = !readOnly && draft !== null && base !== null && !sameDraft(draft, base);
+  const problem: DraftProblem = dirty && draft ? draftProblem(draft, activeIds) : null;
+  // TC2: tanlangan, lekin lid ololmaydigan operator — ogohlantirish (saqlangan tanlovda ham).
+  const inactive = draft?.mode === 'SELECTED' ? inactiveOperators(draft.selected, activeIds) : [];
 
   return {
     query,
+    operators,
+    activeIds,
     missing: query.data === null,
+    server,
     draft,
     dirty,
     problem,
-    invalid,
-    unavailable,
+    invalid: dirty && problem !== null,
+    inactive,
     saving: save.isPending,
     saveError: save.isError ? save.error : null,
-    set: (next: Partial<DistributionDraft>) => {
+    set: (next: Partial<DistributionDraftValue>) => {
       save.reset();
-      setEdited((current) => ({ ...(current ?? base ?? { mode: 'ALL', selected: [], own: [] }), ...next }));
+      setEdited((current) => ({ ...(current ?? base ?? { mode: 'ALL', selected: [] }), ...next }));
     },
     reset: () => {
       save.reset();
       setEdited(null);
     },
     save: (after?: () => void) => {
-      if (!dirty || !input) {
+      if (!dirty || !draft) {
         after?.();
         return;
       }
-      save.mutate(distributionBody(input), {
+      save.mutate(distributionBody(draft), {
         onSuccess: (saved) => {
           setEdited(null);
           notification.success({
