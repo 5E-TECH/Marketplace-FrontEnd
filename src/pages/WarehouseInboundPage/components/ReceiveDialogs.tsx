@@ -76,7 +76,7 @@ interface FinishProps {
   note: string;
   onNoteChange: (note: string) => void;
   onCellChange: (itemId: string, cell: string) => void;
-  /** Bo'sh, yorlig'i chop etilgan yacheykalar (ma'lumotnoma, FE-39) — yangi SKU uchun tavsiya; server bermasa bo'sh. */
+  /** Faol, bo'sh yacheykalar (BE-59 ma'lumotnomasi, FE-39) — yangi SKU uchun tavsiya; server bermasa bo'sh. */
   cellOptions?: readonly string[];
   saving: boolean;
   onClose: () => void;

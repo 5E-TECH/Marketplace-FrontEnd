@@ -1,7 +1,7 @@
 import { Dropdown } from 'antd';
-import { ChevronDown, CircleMinus, Ellipsis, Package, Plus, Printer, Search, Tag, TriangleAlert, Warehouse } from 'lucide-react';
+import { Ban, ChevronDown, CircleMinus, Ellipsis, Package, Plus, Printer, Search, Tag, TriangleAlert, Warehouse } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
-import { compareCells, groupByRack, parseCell, zonesOf, type RackGroup } from '../../../features/skuCells/lib/cellAddress';
+import { compareCells, groupByRack, parseCell, type RackGroup } from '../../../features/skuCells/lib/cellAddress';
 import { cellQuantity, isCellOccupied } from '../../../features/skuCells/lib/skuView';
 import type { CellsDirectory, WarehouseCell } from '../../../features/skuCells/model/skuCellsTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
@@ -43,8 +43,8 @@ function CellRowMenu({ cell, fromStock, onAction }: { cell: WarehouseCell; fromS
       onOpenChange={setOpen}
       menu={{
         items: actions.flatMap((action) => [
-          // O'chirish — ajratuvchi chiziqdan keyin (dizayn: xavfli amal alohida).
-          ...(action.key === 'delete' ? [{ type: 'divider' as const }] : []),
+          // Nofaol qilish (dizaynda «O'chirish») — ajratuvchi chiziqdan keyin (xavfli amal alohida).
+          ...(action.key === 'deactivate' || action.key === 'activate' ? [{ type: 'divider' as const }] : []),
           {
             key: action.key,
             icon: action.icon,
@@ -67,30 +67,49 @@ function CellRowMenu({ cell, fromStock, onAction }: { cell: WarehouseCell; fromS
   );
 }
 
-/** «Yacheykalar» (ombor-yacheykalar): ombor xaritasi va yacheykalar ro'yxati (filtr, zona, qidiruv, amallar). */
+/** Zona: server (BE-59 `zone`), bo'lmasa manzildan. */
+const zoneOf = (cell: WarehouseCell) => cell.zone ?? parseCell(cell.code)?.zone ?? null;
+
+/** Tovar nomlari (qoldiqdan ma'lum) va qolgan SKU soni: «Simsiz quloqchinlar +1 SKU». */
+function useProductLine() {
+  const { t } = useTranslation();
+  return (cell: WarehouseCell) => {
+    const names = cell.skus.map((sku) => sku.productName).join(', ');
+    const more = cell.skuCount - cell.skus.length;
+    return more > 0 ? [names, t('skc.cells.moreSkus', { count: more })].filter(Boolean).join(' ') : names;
+  };
+}
+
+/**
+ * «Yacheykalar» (ombor-yacheykalar): ombor xaritasi va yacheykalar ro'yxati (filtr, zona, qidiruv, amallar). Dona va
+ * SKU soni — BE-59 ma'lumotnomasidan; tovar nomlari — qoldiqdagi asosiy yacheykadan. Nofaol yacheyka «Nofaol» bilan.
+ */
 export function CellsTab({ directory, isPending, error, lastSuccessAt, onRetry, phone, selected, onSelect, onAction, onAdd, onPrintLabels }: CellsTabProps) {
   const { t } = useTranslation();
   const describe = useCellDescription();
+  const productLine = useProductLine();
   const [filter, setFilter] = useState<Filter>('all');
   const [zone, setZone] = useState('');
   const [query, setQuery] = useState('');
   const cells = useMemo(() => [...(directory?.items ?? [])].sort((a, b) => compareCells(a.code, b.code)), [directory]);
   const fromStock = directory?.source === 'stock';
-  const zones = useMemo(() => zonesOf(cells.map((cell) => cell.code)), [cells]);
+  // Yorliq belgisi (taklif §5) — server bersagina; bermasa yorliq holati «—», «Yorliqsiz» filtri yo'q.
+  const labels = Boolean(directory?.labels);
+  const zones = useMemo(() => [...new Set(cells.map(zoneOf).filter((item): item is string => Boolean(item)))].sort(), [cells]);
   const counts = {
     all: cells.length,
     occupied: cells.filter(isCellOccupied).length,
     free: cells.filter((cell) => !isCellOccupied(cell)).length,
-    noLabel: fromStock ? 0 : cells.filter((cell) => !cell.labelPrintedAt).length,
+    noLabel: labels ? cells.filter((cell) => !cell.labelPrintedAt).length : 0,
   };
-  const unlabelled = fromStock ? [] : cells.filter((cell) => !cell.labelPrintedAt).map((cell) => cell.code);
+  const unlabelled = labels ? cells.filter((cell) => !cell.labelPrintedAt).map((cell) => cell.code) : [];
   const visible = useMemo(() => {
     const needle = query.trim().toUpperCase();
     return cells.filter((cell) => {
       if (filter === 'occupied' && !isCellOccupied(cell)) return false;
       if (filter === 'free' && isCellOccupied(cell)) return false;
       if (filter === 'noLabel' && cell.labelPrintedAt) return false;
-      if (zone && parseCell(cell.code)?.zone !== zone) return false;
+      if (zone && zoneOf(cell) !== zone) return false;
       return !needle || cell.code.includes(needle);
     });
   }, [cells, filter, zone, query]);
@@ -116,13 +135,17 @@ export function CellsTab({ directory, isPending, error, lastSuccessAt, onRetry, 
     </button>
   );
   const labelCell = (cell: WarehouseCell, short = false): ReactNode => {
-    if (fromStock) return <span className={styles.muted}>—</span>;
+    if (!labels) return <span className={styles.muted}>—</span>;
     if (!cell.labelPrintedAt) return <span className={styles.badge} data-tone="warning"><Tag aria-hidden />{t(short ? 'skc.cells.notPrintedShort' : 'skc.cells.notPrinted')}</span>;
     return <span className={styles.stack}><span>{t('skc.cells.printed')}</span><span className={styles.small}>{dayOf(cell.labelPrintedAt)}</span></span>;
   };
-  const stateBadge = (cell: WarehouseCell) => (isCellOccupied(cell)
-    ? <span className={styles.badge} data-tone="info"><Package aria-hidden />{t('skc.cell.occupied')}</span>
-    : <span className={styles.badge}><CircleMinus aria-hidden />{t('skc.cell.free')}</span>);
+  const stateBadge = (cell: WarehouseCell) => {
+    const inactive = cell.isActive ? null : <span className={styles.badge} data-tone="warning"><Ban aria-hidden />{t('skc.cell.inactive')}</span>;
+    const state = isCellOccupied(cell)
+      ? <span className={styles.badge} data-tone="info"><Package aria-hidden />{t('skc.cell.occupied')}</span>
+      : <span className={styles.badge}><CircleMinus aria-hidden />{t('skc.cell.free')}</span>;
+    return inactive && !isCellOccupied(cell) ? inactive : <>{state}{inactive}</>;
+  };
 
   return (
     <>
@@ -132,11 +155,11 @@ export function CellsTab({ directory, isPending, error, lastSuccessAt, onRetry, 
             <h2 id="skc-map-title">{t('skc.map.title')}</h2>
             <span className={styles.sub}>{t(phone ? 'skc.map.subPhone' : 'skc.map.sub', { count: cells.length })}</span>
           </div>
-          <WarehouseMap cells={cells} phone={phone} selected={selected} fromStock={fromStock} onSelect={onSelect} />
+          <WarehouseMap cells={cells} phone={phone} selected={selected} labels={labels} onSelect={onSelect} />
           <div className={styles.mapLegend}>
             <span><span className={`${styles.swatch} ${styles.availableColor}`} aria-hidden />{t('skc.map.legendOccupied')} <strong>{counts.occupied}</strong></span>
             <span><span className={`${styles.swatch} ${styles.freeColor}`} aria-hidden />{t('skc.map.legendFree')} <strong>{counts.free}</strong></span>
-            {!fromStock ? <span><Tag aria-hidden />{t('skc.map.legendNoLabel')} <strong>{counts.noLabel}</strong></span> : null}
+            {labels ? <span><Tag aria-hidden />{t('skc.map.legendNoLabel')} <strong>{counts.noLabel}</strong></span> : null}
           </div>
           <p className={styles.footnote}>{t(phone ? 'skc.map.notePhone' : 'skc.map.note')}</p>
           {cells.some((cell) => !parseCell(cell.code)) ? (
@@ -171,7 +194,7 @@ export function CellsTab({ directory, isPending, error, lastSuccessAt, onRetry, 
         {cells.length ? (
           <div className={styles.filters}>
             <div className={styles.chips} role="group" aria-label={t('skc.cells.filterAria')}>
-              {([['all', 'skc.cells.all'], ['occupied', 'skc.cells.occupied'], ['free', 'skc.cells.free'], ...(fromStock ? [] : [['noLabel', 'skc.cells.noLabel']])] as [Filter, 'skc.cells.all'][]).map(([key, label]) => (
+              {([['all', 'skc.cells.all'], ['occupied', 'skc.cells.occupied'], ['free', 'skc.cells.free'], ...(labels ? [['noLabel', 'skc.cells.noLabel']] : [])] as [Filter, 'skc.cells.all'][]).map(([key, label]) => (
                 <button key={key} type="button" className={styles.chip} aria-pressed={filter === key} onClick={() => setFilter(key)}>
                   {t(label)}<span className={styles.count}>{counts[key]}</span>
                 </button>
@@ -211,12 +234,12 @@ export function CellsTab({ directory, isPending, error, lastSuccessAt, onRetry, 
                   <span className={styles.line}><span className={styles.strong}>{cell.code}</span>{stateBadge(cell)}</span>
                   <span className={styles.line}>
                     {isCellOccupied(cell)
-                      ? <span><strong>{cell.skus.map((sku) => sku.productName).join(', ')}</strong><span className={styles.muted}> · {t('skc.pcs', { count: cellQuantity(cell) })}</span></span>
+                      ? <span><strong>{productLine(cell)}</strong><span className={styles.muted}> · {t('skc.pcs', { count: cellQuantity(cell) })}</span></span>
                       : <span className={styles.muted}>{t('skc.cell.freeLower')}</span>}
                   </span>
                   <span className={styles.line}>
                     <span className={styles.small}>{describe(cell.code) ?? ''}</span>
-                    {fromStock ? null : cell.labelPrintedAt ? <span className={styles.small}>{t('skc.cells.labelOn', { date: dayOf(cell.labelPrintedAt) })}</span> : labelCell(cell)}
+                    {!labels ? null : cell.labelPrintedAt ? <span className={styles.small}>{t('skc.cells.labelOn', { date: dayOf(cell.labelPrintedAt) })}</span> : labelCell(cell)}
                   </span>
                 </button>
               </li>
@@ -250,7 +273,8 @@ export function CellsTab({ directory, isPending, error, lastSuccessAt, onRetry, 
                       {isCellOccupied(cell) ? (
                         <span className={styles.stack}>
                           {cell.skus.map((sku) => <span key={sku.variantId} className={styles.strong}>{sku.productName}</span>)}
-                          <span className={styles.small}>{cell.skus.map((sku) => sku.barcode ?? sku.sku ?? '—').join(', ')}</span>
+                          {cell.skuCount > cell.skus.length ? <span className={styles.strong}>{t('skc.cells.moreSkus', { count: cell.skuCount - cell.skus.length })}</span> : null}
+                          {cell.skus.length ? <span className={styles.small}>{cell.skus.map((sku) => sku.barcode ?? sku.sku ?? '—').join(', ')}</span> : null}
                         </span>
                       ) : <span className={styles.muted}>—</span>}
                     </td>
@@ -269,18 +293,20 @@ export function CellsTab({ directory, isPending, error, lastSuccessAt, onRetry, 
   );
 }
 
-function Tile({ cell, compact, selected, fromStock, onSelect }: { cell: WarehouseCell; compact: boolean; selected: boolean; fromStock: boolean; onSelect: (code: string) => void }) {
+function Tile({ cell, compact, selected, labels, onSelect }: { cell: WarehouseCell; compact: boolean; selected: boolean; labels: boolean; onSelect: (code: string) => void }) {
   const { t } = useTranslation();
+  const productLine = useProductLine();
   const occupied = isCellOccupied(cell);
   const quantity = cellQuantity(cell);
-  const noLabel = !fromStock && !cell.labelPrintedAt;
-  const aria = (occupied ? t('skc.map.tileOccupied', { code: cell.code, name: cell.skus.map((sku) => sku.productName).join(', '), count: quantity }) : t('skc.map.tileFree', { code: cell.code }))
-    + (noLabel ? t('skc.map.tileNoLabel') : '');
+  const noLabel = labels && !cell.labelPrintedAt;
+  const aria = (occupied ? t('skc.map.tileOccupied', { code: cell.code, name: productLine(cell), count: quantity }) : t('skc.map.tileFree', { code: cell.code }))
+    + (noLabel ? t('skc.map.tileNoLabel') : '') + (cell.isActive ? '' : t('skc.map.tileInactive'));
   return (
     <button
       type="button"
       className={`${styles.tile} ${compact ? styles.compactTile : ''}`}
       data-free={occupied ? undefined : ''}
+      data-inactive={cell.isActive ? undefined : ''}
       data-selected={selected ? '' : undefined}
       data-cell={cell.code}
       aria-label={aria}
@@ -293,7 +319,7 @@ function Tile({ cell, compact, selected, fromStock, onSelect }: { cell: Warehous
       </span>
       {occupied ? (
         <>
-          {compact ? null : <span className={styles.tileName}>{cell.skus[0]?.productName}{cell.skus.length > 1 ? ` ${t('skc.map.more', { count: cell.skus.length - 1 })}` : ''}</span>}
+          {compact ? null : <span className={styles.tileName}>{cell.skus[0]?.productName ?? t('skc.cells.moreSkus', { count: cell.skuCount })}{cell.skus.length && cell.skuCount > 1 ? ` ${t('skc.map.more', { count: cell.skuCount - 1 })}` : ''}</span>}
           <span className={styles.tileQty}>{t('skc.pcs', { count: quantity })}</span>
         </>
       ) : <span className={styles.tileFree}>{t('skc.cell.freeLower')}</span>}
@@ -302,7 +328,7 @@ function Tile({ cell, compact, selected, fromStock, onSelect }: { cell: Warehous
 }
 
 /** Xarita: har javon — ustun, qavatlar pastdan yuqoriga (yuqori qavat tepada). Telefonda — ixcham setka, 3 ustundan. */
-function WarehouseMap({ cells, phone, selected, fromStock, onSelect }: { cells: WarehouseCell[]; phone: boolean; selected: string | null; fromStock: boolean; onSelect: (code: string) => void }) {
+function WarehouseMap({ cells, phone, selected, labels, onSelect }: { cells: WarehouseCell[]; phone: boolean; selected: string | null; labels: boolean; onSelect: (code: string) => void }) {
   const { t } = useTranslation();
   const racks = groupByRack(cells);
   if (!phone) {
@@ -314,7 +340,7 @@ function WarehouseMap({ cells, phone, selected, fromStock, onSelect }: { cells: 
             {rack.cells.map((cell) => (
               <div key={cell.code} className={styles.level}>
                 <span className={styles.levelNo} aria-hidden>{parseCell(cell.code)?.level}</span>
-                <Tile cell={cell} compact={false} selected={cell.code === selected} fromStock={fromStock} onSelect={onSelect} />
+                <Tile cell={cell} compact={false} selected={cell.code === selected} labels={labels} onSelect={onSelect} />
               </div>
             ))}
             <div className={styles.base} aria-hidden />
@@ -339,7 +365,7 @@ function WarehouseMap({ cells, phone, selected, fromStock, onSelect }: { cells: 
               <FragmentRow key={level} level={level}>
                 {chunk.map((rack) => {
                   const cell = rack.cells.find((item) => parseCell(item.code)?.level === level);
-                  return cell ? <Tile key={cell.code} cell={cell} compact selected={cell.code === selected} fromStock={fromStock} onSelect={onSelect} /> : <span key={`${rack.zone}-${rack.rack}-${level}`} />;
+                  return cell ? <Tile key={cell.code} cell={cell} compact selected={cell.code === selected} labels={labels} onSelect={onSelect} /> : <span key={`${rack.zone}-${rack.rack}-${level}`} />;
                 })}
               </FragmentRow>
             ))}
