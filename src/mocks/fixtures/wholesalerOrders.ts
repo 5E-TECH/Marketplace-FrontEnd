@@ -245,6 +245,31 @@ export function resetMockWholesalerOrders(): void {
 const dayOf = (iso: string) => tashkentDate(Date.parse(iso));
 const refusedPath = (order: MockWholesalerOrder) => order.history.some((step) => step.status === 'REFUSED');
 
+/** Buyurtmaning hozirgi holati bo'yicha guruhi (`/sales` va tahlil — BE-99 bitta ta'rif); boshqa holat — hech biri. */
+export type MockOrderOutcome = 'delivered' | 'refused' | 'warehouse' | 'transit' | 'cancelled';
+
+export function mockOrderOutcome(order: MockWholesalerOrder): MockOrderOutcome | null {
+  switch (order.status) {
+    case 'DELIVERED': case 'REMITTED': case 'SETTLED': case 'RETURN_REQUESTED': return 'delivered';
+    case 'RETURNING': case 'RETURNED_GRADED': return refusedPath(order) ? 'refused' : 'delivered';
+    case 'REFUSED': return 'refused';
+    case 'CONFIRMED': case 'PICKING': case 'PACKED': return 'warehouse';
+    case 'HANDED_TO_ELCHI': case 'IN_TRANSIT': return 'transit';
+    case 'CANCELLED': return 'cancelled';
+    default: return null;
+  }
+}
+
+/** Mahsulotning oxirgi sotuvi — Elchi'ga topshirilgan eng so'nggi vaqt (backend: SKU ning oxirgi `COMMIT` harakati). */
+export function mockLastSaleAt(orders: readonly MockWholesalerOrder[], productId: string): string | null {
+  let last: string | null = null;
+  for (const order of orders) {
+    if (order.productId !== productId) continue;
+    for (const step of order.history) if (step.status === 'HANDED_TO_ELCHI' && (!last || step.at > last)) last = step.at;
+  }
+  return last;
+}
+
 /**
  * Backend `WholesalerProductSalesDto` hisobi: davrda tasdiqlangan buyurtmalar hozirgi holati bo'yicha (yetkazilgan —
  * qaytarish so'ralgani ham, mijoz olmadi — qaytayotgan/saralangani ham); yozilgan — davrda yetkazilgan, keyin
@@ -256,17 +281,16 @@ export function mockOrderSales(orders: readonly MockWholesalerOrder[], productId
     const day = dayOf(order.confirmedAt);
     return day >= from && day <= to;
   });
-  const has = (statuses: readonly WholesalerOrderStatus[]) => cohort.filter((order) => statuses.includes(order.status)).length;
-  const returnPath = cohort.filter((order) => order.status === 'RETURNING' || order.status === 'RETURNED_GRADED');
-  const delivered = has(['DELIVERED', 'REMITTED', 'SETTLED', 'RETURN_REQUESTED']) + returnPath.filter((order) => !refusedPath(order)).length;
-  const refused = has(['REFUSED']) + returnPath.filter(refusedPath).length;
+  const has = (outcome: MockOrderOutcome) => cohort.filter((order) => mockOrderOutcome(order) === outcome).length;
+  const delivered = has('delivered');
+  const refused = has('refused');
   const inPeriod = own.filter((order) => order.deliveredAt && dayOf(order.deliveredAt) >= from && dayOf(order.deliveredAt) <= to);
   const units = inPeriod.filter((order) => !order.reversedAt).reduce((sum, order) => sum + order.quantity, 0);
   const lifetime = own.filter((order) => order.deliveredAt && !order.reversedAt).reduce((sum, order) => sum + order.quantity, 0);
   const decided = delivered + refused;
   return {
     from, to, orders: cohort.length, delivered, refused, saleRate: decided ? Math.round((delivered * 100) / decided) : null,
-    inProgress: { warehouse: has(['CONFIRMED', 'PICKING', 'PACKED']), transit: has(['HANDED_TO_ELCHI', 'IN_TRANSIT']) }, cancelled: has(['CANCELLED']),
+    inProgress: { warehouse: has('warehouse'), transit: has('transit') }, cancelled: has('cancelled'),
     credited: { amount: units * price, units, unitPrice: price, reversedOrders: inPeriod.filter((order) => order.reversedAt).map((order) => order.number) },
     lifetime: { units: lifetime, amount: lifetime * price },
   };

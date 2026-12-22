@@ -1,0 +1,154 @@
+/*
+ * «Baholash varaqasi» (nazoratchi-varaqa №130, FE-64): chapda mezonlar va ballar (ro'yxat; adminda tahrir), o'ngda
+ * qoidalar. Taxta chizilmagan — «Taqiqlangan tovarlar» ro'yxat kartalari naqshida (karta, sarlavha, qatorlar, oyna).
+ */
+.page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.columns { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; min-width: 0; }
+.main { flex: 1 1 560px; min-width: 0; }
+.side { flex: 1 1 300px; max-width: 420px; min-width: 0; }
+
+/* ── Karta ── */
+.card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.cardHead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 20px; padding: 20px 20px 16px; }
+.cardTitle { flex: 1 1 320px; min-width: 0; }
+.cardTitle h2 { margin: 0; font-size: 18px; line-height: 26px; font-weight: 700; }
+.cardTitle p { margin: 2px 0 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; font-variant-numeric: tabular-nums; }
+.lock { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 600; }
+.lock > svg { flex: none; width: 16px; height: 16px; }
+
+/* ── Tugmalar ── */
+.primary, .outline, .ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  margin: 0;
+  padding: 0 18px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.primary { border: 1px solid var(--color-action); background: var(--color-action); color: #fff; }
+.primary:hover:not(:disabled) { border-color: var(--color-action-hover); background: var(--color-action-hover); }
+.outline { border: 1px solid var(--color-action); background: var(--color-surface); color: var(--color-action); }
+.ghost { border: 1px solid transparent; background: transparent; color: var(--color-text-secondary); }
+.ghost:hover:not(:disabled) { background: var(--color-row-hover); color: var(--color-text); }
+.primary > svg, .outline > svg, .ghost > svg { flex: none; width: 18px; height: 18px; }
+.primary:disabled, .outline:disabled, .ghost:disabled { opacity: .5; cursor: not-allowed; }
+.primary:focus-visible, .outline:focus-visible, .ghost:focus-visible, .icon:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0; padding: 0; box-sizing: border-box; border: 0; border-radius: 10px; background: transparent; color: var(--color-text); cursor: pointer; }
+.icon > svg { width: 18px; height: 18px; }
+.icon[data-danger] { color: var(--color-danger); }
+.icon:hover:not(:disabled) { background: var(--color-sunken); }
+.icon:disabled { opacity: .35; cursor: not-allowed; }
+
+/* ── Mezonlar: sarlavha qatori, qatorlar (№ · mezon · ball), «Jami» ── */
+.listHead, .row, .totalRow { display: grid; grid-template-columns: 44px minmax(0, 1fr) 96px; align-items: start; gap: 4px 12px; padding: 0 20px; }
+.listHead { align-items: center; height: 44px; border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); background: var(--color-sunken); color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.listHead > span:last-child { text-align: right; }
+.rows { margin: 0; padding: 0; list-style: none; }
+.row { padding-top: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--color-border); font-size: 14px; line-height: 21px; }
+.num { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.criterion { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.criterion strong { font-weight: 600; }
+.criterion span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.points { font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.totalRow { align-items: center; min-height: 52px; background: var(--color-sunken); border-radius: 0 0 16px 16px; font-size: 14px; line-height: 21px; font-weight: 700; }
+.totalRow > span:nth-child(2) { grid-column: 2; }
+
+/* ── Tahrir: qator ichida nom, izoh, ball va ↑ ↓ o'chirish ── */
+.editRows { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--color-border); }
+.editRow { display: grid; grid-template-columns: 32px minmax(0, 1fr) 96px auto; align-items: start; gap: 8px 12px; padding: 14px 20px; border-bottom: 1px solid var(--color-border); }
+.editRow[data-invalid] { background: var(--color-danger-soft); }
+.editRow .num { padding-top: 11px; }
+.fields { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rowButtons { display: flex; gap: 2px; padding-top: 4px; }
+.rowError { grid-column: 2 / -1; display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--color-danger); font-size: 12px; line-height: 16px; font-weight: 600; }
+.rowError > svg { flex: none; width: 14px; height: 14px; margin-top: 1px; }
+.input {
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-field-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+}
+.input[data-score] { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.input::placeholder { color: var(--color-text-faint); }
+.input:focus { outline: 0; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.input[aria-invalid='true'] { border-color: var(--color-danger); }
+.editFoot { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 20px; }
+.sum { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 14px; border-radius: 12px; background: var(--color-sunken); font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sumState { font-size: 13px; line-height: 18px; }
+.sum[data-state='ok'] .sumState { color: var(--color-success); }
+.sum[data-state='left'] .sumState { color: var(--color-warning); }
+.sum[data-state='over'] .sumState { color: var(--color-danger); }
+.note { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.note > svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.formError { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--color-danger-soft); color: var(--color-danger); font-size: 13px; line-height: 18px; font-weight: 600; }
+.formError > svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.alert { display: flex; align-items: flex-start; gap: 10px; margin: 0 20px 16px; padding: 12px 16px; border-radius: 12px; background: var(--color-warning-soft); font-size: 13px; line-height: 19px; }
+.alert > svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--color-warning); }
+.footActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.footRight { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+.saving { opacity: .7; cursor: progress; }
+
+/* ── Oyna maydonlari ── */
+.dialogBody { display: flex; flex-direction: column; gap: 14px; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.labelRow { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.labelRow label { font-size: 13px; line-height: 18px; font-weight: 600; }
+.optional { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.dialogInput { height: 44px; padding: 0 14px; border-radius: 12px; }
+.fieldError { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--color-danger); font-size: 12px; line-height: 16px; font-weight: 600; }
+.fieldError > svg { flex: none; width: 14px; height: 14px; margin-top: 1px; }
+
+/* ── Holatlar ── */
+.state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 36px 24px 40px; border-top: 1px solid var(--color-border); text-align: center; }
+.stateIcon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); }
+.stateIcon > svg { width: 22px; height: 22px; }
+.state h3 { margin: 4px 0 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.state p { max-width: 380px; margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.loading { display: flex; flex-direction: column; gap: 10px; padding: 20px; border-top: 1px solid var(--color-border); }
+.bar { display: block; height: 12px; border-radius: 6px; background: var(--color-sunken); }
+.errorBox { padding: 0 20px 20px; }
+
+/* ── Qoidalar ── */
+.rules { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0 20px 20px; list-style: none; }
+.rules > li { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 21px; }
+.rules > li > svg { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--color-text-secondary); }
+
+/* Planshet va telefon: qoidalar pastda to'liq kenglikda; telefonda tahrir maydonlari ustma-ust. */
+@container content (max-width: 919.98px) {
+  .side { max-width: none; }
+}
+
+@container content (max-width: 575.98px) {
+  .page { gap: 16px; }
+  .cardHead { padding: 16px 16px 12px; }
+  .cardHead > button { width: 100%; }
+  .listHead, .row, .totalRow { grid-template-columns: 28px minmax(0, 1fr) 72px; padding: 0 16px; }
+  .row { padding-top: 12px; padding-bottom: 12px; }
+  .editRow { grid-template-columns: 24px minmax(0, 1fr); padding: 12px 16px; }
+  .editRow > .input[data-score], .editRow > .scoreCell { grid-column: 2; }
+  .rowButtons { grid-column: 2; justify-content: flex-end; padding-top: 0; }
+  .rowError { grid-column: 2; }
+  .editFoot { padding: 12px 16px 16px; }
+  .footActions, .footRight { flex-direction: column; align-items: stretch; width: 100%; }
+  .footActions button { width: 100%; }
+  .alert { margin: 0 16px 12px; }
+  .rules { padding: 0 16px 16px; }
+}
