@@ -109,7 +109,7 @@ export function nextRequestDay(createdAt: string): string {
 }
 
 /** Bugun (Toshkent kuni) yuborilgan va kunni band qilgan so'rov. */
-export function todaysRequest(items: readonly Withdrawal[], now: number): Withdrawal | null {
+export function todaysRequest<T extends Pick<Withdrawal, 'status' | 'createdAt'>>(items: readonly T[], now: number): T | null {
   const today = tashkentDate(now);
   return items.find((item) => item.status !== 'REJECTED' && item.status !== 'FAILED' && tashkentDate(Date.parse(item.createdAt)) === today) ?? null;
 }

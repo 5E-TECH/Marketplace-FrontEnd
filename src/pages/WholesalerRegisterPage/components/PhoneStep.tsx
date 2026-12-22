@@ -8,6 +8,7 @@ import { useCountdown } from '../../../features/sellerAuth/lib/useCountdown';
 import { useOtpFlow } from '../../../features/sellerAuth/lib/useOtpFlow';
 import { OtpBlockedPanel } from '../../../features/sellerAuth/ui/OtpBlockedPanel';
 import { OtpCodeField } from '../../../features/sellerAuth/ui/OtpCodeField';
+import type { TranslationKey } from '../../../shared/i18n/translations';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { formatUzPhone } from '../../../shared/lib/phone';
 import { uzPhoneRules } from '../../../shared/lib/phoneRules';
@@ -25,17 +26,28 @@ interface OtpValues {
 const PHONE_ID = 'wc-register-phone';
 const CODE_ID = 'wc-register-code';
 
+/** Sarlavha, izoh va «raqam ro'yxatda» matni — YaTT operator ro'yxati (FE-57) o'z matnlarini beradi. */
+export interface PhoneStepCopy {
+  title: TranslationKey;
+  lead: TranslationKey;
+  hint: TranslationKey;
+  exists: TranslationKey;
+}
+
+const WHOLESALER_COPY: PhoneStepCopy = { title: 'wc.reg.phoneTitle', lead: 'wc.reg.phoneLead', hint: 'wc.reg.phoneHint', exists: 'wc.reg.existsText' };
+
 interface PhoneStepProps {
   /** Qoralamadagi yoki eskirgan tasdiqdagi raqam (`+998` siz). */
   initialPhone: string | null;
   onVerified: (registration: { token: string; phone: string }) => void;
+  copy?: PhoneStepCopy;
 }
 
 /**
  * 1-qadam «Telefon» (optovik-royxat §1, BE-06): raqam → SMS kod (5 daqiqa) → bir martalik ro'yxat tokeni.
  * Raqam ro'yxatda bo'lsa — kirishga yo'naltiriladi. Oqim sotuvchi ro'yxati bilan bir xil (`useOtpFlow`).
  */
-export function PhoneStep({ initialPhone, onVerified }: PhoneStepProps) {
+export function PhoneStep({ initialPhone, onVerified, copy = WHOLESALER_COPY }: PhoneStepProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [form] = Form.useForm<OtpValues>();
@@ -102,8 +114,8 @@ export function PhoneStep({ initialPhone, onVerified }: PhoneStepProps) {
         ) : state.phase === 'phone' ? (
           <>
             <div className={formStyles.lead}>
-              <h1 id="wc-register-title" className={formStyles.title}>{t('wc.reg.phoneTitle')}</h1>
-              <p>{t('wc.reg.phoneLead')}</p>
+              <h1 id="wc-register-title" className={formStyles.title}>{t(copy.title)}</h1>
+              <p>{t(copy.lead)}</p>
             </div>
             <div>
               <div className={formStyles.fieldHead}>
@@ -116,7 +128,7 @@ export function PhoneStep({ initialPhone, onVerified }: PhoneStepProps) {
                 validateTrigger={['onBlur', 'onSubmit']}
                 validateStatus={state.phoneError ? 'error' : undefined}
                 help={state.phoneError ? t('phone.operator') : undefined}
-                extra={state.notice?.kind === 'exists' || state.notice?.kind === 'sendFailed' ? undefined : t('wc.reg.phoneHint')}
+                extra={state.notice?.kind === 'exists' || state.notice?.kind === 'sendFailed' ? undefined : t(copy.hint)}
               >
                 <PhoneInput size="large" id={PHONE_ID} autoFocus />
               </Form.Item>
@@ -124,7 +136,7 @@ export function PhoneStep({ initialPhone, onVerified }: PhoneStepProps) {
 
             {state.notice?.kind === 'exists' ? (
               <>
-                <AuthNotice tone="info" title={t('register.existsTitle')} text={t('wc.reg.existsText', { phone: formatUzPhone(state.notice.phone) })} />
+                <AuthNotice tone="info" title={t('register.existsTitle')} text={t(copy.exists, { phone: formatUzPhone(state.notice.phone) })} />
                 <div className={formStyles.actions}>
                   <Button className={formStyles.submit} type="primary" block onClick={() => void navigate('/login', { state: { phone: state.phone } })}>
                     {t('register.toLogin')}
