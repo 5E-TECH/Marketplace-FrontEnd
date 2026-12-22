@@ -12,23 +12,32 @@ import type { LotReturnRequestResult } from '../model/stockTypes';
 import cabinet from './cabinet.module.css';
 import styles from './lotReturn.module.css';
 
+/**
+ * Oynaga kerak partiya maydonlari: kabinet partiyasi (`StockLot`) yoki «Sekin sotilayotgan» qatori — u yerda
+ * qo'shimcha «Sotuvsiz N kun» qatori chiqadi.
+ */
+export type ReturnRequestLot = Pick<StockLot, 'id' | 'number' | 'productName' | 'onHand' | 'expiryDate'> & {
+  daysWithoutSale?: number;
+  lastSaleAt?: string | null;
+};
+
 interface LotReturnRequestDialogProps {
   /** Ochiq — partiya berilganda; `null` — yopiq. */
-  lot: StockLot | null;
+  lot: ReturnRequestLot | null;
   onClose: () => void;
   onSent?: (result: LotReturnRequestResult) => void;
 }
 
 /**
- * «Qaytarib olish so‘rovi» (optovik-qoldiq 1.3 / 1.4, OMB-3): muddati sabab sotuvdan chiqarilgan yoki muddati yaqin
- * partiyani optovik qaytarib olishni so'raydi — miqdor (standart: partiyadagi hammasi) va ixtiyoriy izoh. Taklif §9
+ * «Qaytarib olish so‘rovi» (optovik-qoldiq 1.3 / 1.4, OMB-3; OMB-8 sotilmayotgan partiya): muddati sabab sotuvdan
+ * chiqarilgan, muddati yaqin yoki 90 kundan beri sotilmagan partiyani optovik qaytarib olishni so'raydi — miqdor (standart: partiyadagi hammasi) va ixtiyoriy izoh. Taklif §9
  * `POST /wholesaler/stock/lots/{id}/return-request`; admin olib ketish kunini va aktni kelishadi.
  */
 export function LotReturnRequestDialog({ lot, onClose, onSent }: LotReturnRequestDialogProps) {
   return lot ? <RequestDialog key={lot.id} lot={lot} onClose={onClose} onSent={onSent} /> : null;
 }
 
-function RequestDialog({ lot, onClose, onSent }: { lot: StockLot; onClose: () => void; onSent?: (result: LotReturnRequestResult) => void }) {
+function RequestDialog({ lot, onClose, onSent }: { lot: ReturnRequestLot; onClose: () => void; onSent?: (result: LotReturnRequestResult) => void }) {
   const { t } = useTranslation();
   const { notification } = App.useApp();
   const phone = useMediaQuery('(max-width: 767.98px)');
@@ -95,6 +104,16 @@ function RequestDialog({ lot, onClose, onSent }: { lot: StockLot; onClose: () =>
               {lot.expiryDate ? <span>{t('wc.stock.request.expiry', { date: tashkentDay(`${lot.expiryDate}T12:00:00+05:00`) })}</span> : null}
             </dd>
           </div>
+          {lot.daysWithoutSale === undefined ? null : (
+            <div>
+              <dt>{t('ws.dialog.days')}</dt>
+              <dd data-testid="lot-return-days">
+                {lot.lastSaleAt
+                  ? t('ws.dialog.daysValue', { count: lot.daysWithoutSale, date: tashkentDay(lot.lastSaleAt) })
+                  : t('ws.dialog.daysNever', { count: lot.daysWithoutSale })}
+              </dd>
+            </div>
+          )}
         </dl>
         <div>
           <label className={styles.label} htmlFor={ids.qty}>{t('wc.stock.request.quantity')}<span aria-hidden>*</span></label>

@@ -1,6 +1,6 @@
 import { Download, PackagePlus, RefreshCw, Warehouse } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { inheritedFlag } from '../../features/adminProducts/model/productForm';
 import { usePublicCategoriesQuery } from '../../features/categories/api/categoryQueries';
 import type { Category } from '../../features/categories/model/categoryTypes';
@@ -15,6 +15,7 @@ import {
   useStockDefectsQuery, useStockInProgressQuery, useStockMovementsQuery,
 } from '../../features/wholesalerCabinet/api/stockQueries';
 import { canDeclareShipments } from '../../features/wholesalerCabinet/lib/cabinetGate';
+import { stockSectionOf } from '../../features/wholesalerCabinet/lib/cabinetPaths';
 import { httpStatus } from '../../features/wholesalerCabinet/lib/httpStatus';
 import { EMPTY_TOTALS } from '../../features/wholesalerCabinet/lib/panelStats';
 import type { StockLotView, StockMovement } from '../../features/wholesalerCabinet/model/stockTypes';
@@ -25,13 +26,16 @@ import { tashkentClock, tashkentDate } from '../../shared/lib/tashkentTime';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
 import { LoadError } from '../../shared/ui/LoadError/LoadError';
 import { PageActionBar } from '../../shared/ui/PageActionBar/PageActionBar';
+import { usePageBack } from '../../shared/ui/PageHeader/pageTitle';
 import { DefectsSection } from './components/DefectsSection';
 import { LotsSection } from './components/LotsSection';
 import { MovementsSection, type MovementFilters } from './components/MovementsSection';
 import { SkuSection } from './components/SkuSection';
 import { StockBanners } from './components/StockBanners';
+import { SlowStock } from './components/SlowStock';
 import { CsvDialog, LotDialog, SourceDialog } from './components/StockDialogs';
 import { Kpis, SectionHead, type KpiView } from './components/StockParts';
+import { StockSections } from './components/StockSections';
 import {
   barcodeOf, incomingSummary, isEmptyStock, lotRows, movementRange, returningSummary, skuRows, type LotRow, type SkuChip,
 } from './model/stockView';
@@ -44,11 +48,30 @@ const missing = (query: { isError: boolean; error: unknown }) => query.isError &
 const flatCategories = (items: readonly Category[]): Category[] => items.flatMap((item) => [item, ...flatCategories(item.children)]);
 
 /**
+ * «Qoldiq» sahifasi: ikki bo'lim — umumiy ko'rinish (`/wholesaler/stock`) va «Sekin sotilayotgan»
+ * (`/wholesaler/stock/stale-lots`, optovik-sekin №253); tepada bo'lim tablari.
+ */
+export default function WholesalerStockPage() {
+  const section = stockSectionOf(useLocation().pathname);
+  // Tab — ichki sahifa emas: sarlavhada «‹ Qoldiq» chiqmaydi (FE-41 bo'lim tablari kabi).
+  usePageBack(section === 'stock' ? null : 'none');
+  if (section === 'slow') {
+    return (
+      <div className={cabinet.page} data-testid="stock-slow-page">
+        <StockSections section="slow" />
+        <SlowStock />
+      </div>
+    );
+  }
+  return <StockOverview />;
+}
+
+/**
  * Optovik qoldig'i (optovik-qoldiq, sahifalar-royxati №241, BE-30 TC2 «panel = ombor»): `GET /wholesaler/dashboard`
  * (SKU qoldig'i), postavkalar (omborga kelmoqda), taklif §8 partiyalar va §9 harakatlar jurnali, brak, jarayondagi
  * qaytish/qabul. Taklif endpointlari 404 bo'lsa — tegishli blok yashiriladi yoki «—».
  */
-export default function WholesalerStockPage() {
+function StockOverview() {
   const { t } = useTranslation();
   const phone = useMediaQuery('(max-width: 767.98px)');
   const dashboard = useCabinetDashboardQuery();
@@ -126,6 +149,7 @@ export default function WholesalerStockPage() {
   if (dashboard.isPending) {
     return (
       <div className={cabinet.page} aria-busy data-testid="stock-loading">
+        <StockSections section="stock" />
         {topRow}
         <Kpis items={null} />
         <LoadingSection
@@ -152,6 +176,7 @@ export default function WholesalerStockPage() {
   if (dashboard.isError && !dashboard.data) {
     return (
       <div className={cabinet.page} data-testid="stock-error">
+        <StockSections section="stock" />
         {topRow}
         <div className={styles.stateCard}>
           <LoadError error={dashboard.error} onRetry={retry} heading={t('wc.stock.error.title')} body={t('wc.stock.error.text')} />
@@ -190,6 +215,7 @@ export default function WholesalerStockPage() {
   if (isEmptyStock(totals, rows)) {
     return (
       <div className={cabinet.page} data-testid="stock-empty">
+        <StockSections section="stock" />
         {phone ? null : <Kpis items={kpis} />}
         <div className={styles.stateCard}>
           <div className={styles.emptyState}>
@@ -213,6 +239,7 @@ export default function WholesalerStockPage() {
 
   return (
     <div className={cabinet.page} data-testid="stock-page">
+      <StockSections section="stock" />
       {topRow}
       <Kpis items={kpis} />
       <StockBanners rows={rows} shipments={shipmentList} inProgress={progress} lots={lotList} onReturnRequest={setRequestLot} />
