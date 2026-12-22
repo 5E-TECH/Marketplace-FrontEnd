@@ -7,6 +7,7 @@ import { filterQueueView, isFreeOperator, splitQueue } from '../../features/supe
 import { QUEUE_TABS, type QueueLead, type QueueOperator, type QueueTab } from '../../features/supervisor/model/supervisorTypes';
 import { fromQueueLead } from '../../features/supervisor/model/transferView';
 import { QueueTransferDialog } from '../../features/supervisor/ui/transfer/QueueTransferDialog';
+import { QueueSectionTabs } from '../../features/leadDistribution/ui/QueueSectionTabs';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { leadNumber } from '../../shared/lib/leadNumber';
 import { tashkentClock, tashkentDate } from '../../shared/lib/tashkentTime';
@@ -218,6 +219,8 @@ export default function SupervisorQueuePage() {
 
   return (
     <div className={styles.page}>
+      {/* «Navbat | Taqsimot» (FE-56, karkas-E: taqsimot rejimlari — Navbat ichidagi yorliq). */}
+      <QueueSectionTabs current="queue" />
       {tablet && updatedAt ? (
         <p className={styles.liveLine} role="status"><RefreshCw aria-hidden />{t('nq.live')} · <strong>{updatedAt}</strong></p>
       ) : null}

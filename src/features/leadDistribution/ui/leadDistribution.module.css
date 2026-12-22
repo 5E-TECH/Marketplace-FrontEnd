@@ -1,0 +1,268 @@
+/*
+ * Lid taqsimoti (FE-56). Dizayn taxtasi yo'q — mavjud E sahifalardan nusxa: rejim kartalari — «Sahifani sozlash»
+ * shablon kartalari, sonlar — «JShShIR tekshiruvi» hisob kartalari, bo'lim tugmalari — «Buyurtmalar» bo'limlari,
+ * jadval, tugma va xabarlar — `fraudUi.module.css` (FE-57 «Operator bozori» ham shunday).
+ */
+.page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.btnLink { text-decoration: none; }
+.visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ── Rejim kartalari (sotuvchi-sahifa-sozlash shablon kartasi) ── */
+.modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+
+.mode {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 14px;
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.mode[data-checked] { padding: 13px 15px; border: 2px solid var(--color-action); background: var(--color-action-soft); }
+.mode[data-disabled] { cursor: default; }
+.mode[data-disabled][data-checked] { border-color: var(--color-text-faint); background: var(--color-sunken); }
+.mode:focus-within { box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+.radio {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  box-sizing: border-box;
+  border: 2px solid var(--color-text-faint);
+  border-radius: 999px;
+  background: var(--color-surface);
+}
+
+.mode[data-checked] .radio { border-color: var(--color-action); }
+.mode[data-checked] .radio::after { content: ''; width: 10px; height: 10px; border-radius: 999px; background: var(--color-action); }
+.mode[data-disabled][data-checked] .radio { border-color: var(--color-text-faint); }
+.mode[data-disabled][data-checked] .radio::after { background: var(--color-text-faint); }
+.modeText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.modeName { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; line-height: 22px; }
+.modeName > svg { flex: none; width: 18px; height: 18px; color: var(--color-text-secondary); }
+.mode[data-checked] .modeName > svg { color: var(--color-action); }
+.modeHint { color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+
+/* ── Biriktirilgan operatorlar ── */
+.block { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.blockHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.blockHead > span { font-size: 14px; font-weight: 700; line-height: 20px; }
+.blockActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--color-border); border-radius: 12px; }
+.list > li + li { border-top: 1px solid var(--color-border); }
+
+.row { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 12px 10px 14px; }
+.row[data-off] .rowName { color: var(--color-text-secondary); }
+.rowMain { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+.rowName { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; font-weight: 600; line-height: 20px; }
+.rowSub { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.rowSub strong { color: var(--color-text); font-weight: 600; }
+
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--color-sunken);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.avatar[data-online] { box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-success); }
+
+.iconBtn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.iconBtn:hover:not(:disabled) { background: var(--color-sunken); color: var(--color-danger); }
+.iconBtn:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.iconBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+.iconBtn > svg { width: 18px; height: 18px; }
+
+.missing { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-radius: 12px; background: var(--color-sunken); box-shadow: inset 0 0 0 1px var(--color-border); }
+.missing > svg { flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--color-text-secondary); }
+.missing p { margin: 0; font-size: 14px; line-height: 21px; }
+.missing p:first-child { font-weight: 700; }
+.missing p + p { color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
+
+.warnActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.fieldError { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--color-danger); font-size: 12px; font-weight: 600; line-height: 16px; }
+.fieldError > svg { flex: 0 0 14px; width: 14px; height: 14px; margin-top: 1px; }
+.hint { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
+
+/* ── Tanlash oynasi ── */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.toolbar > :first-child { flex: 1 1 220px; min-width: 0; }
+
+.select {
+  height: 40px;
+  min-width: 0;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-field-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.select:focus { outline: 0; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.pickList { display: flex; flex-direction: column; max-height: min(420px, 52vh); margin: 0; padding: 0; overflow-y: auto; list-style: none; border: 1px solid var(--color-border); border-radius: 12px; }
+.pickList > li + li { border-top: 1px solid var(--color-border); }
+.pick { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 14px; cursor: pointer; }
+.pick:hover { background: var(--color-row-hover); }
+.pick[data-disabled] { cursor: not-allowed; opacity: 0.55; }
+.pickCount { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.pickCount strong { color: var(--color-text); }
+.dlgBody { display: flex; flex-direction: column; gap: 14px; }
+.input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-field-border);
+  border-radius: 12px;
+  outline: 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 15px;
+}
+
+.input:focus { border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.input[aria-invalid='true'] { border-color: var(--color-danger); }
+.label { display: block; margin: 0 0 6px; font-size: 13px; font-weight: 600; line-height: 18px; }
+.label > span { color: var(--color-text-secondary); font-weight: 400; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field > .label { margin: 0; }
+
+/* ── Katalog kartalari ── */
+.catalog { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.opCard { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface); }
+.opHead { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.opHead > div { display: flex; flex-direction: column; min-width: 0; }
+.opHead strong { overflow: hidden; font-size: 15px; line-height: 22px; text-overflow: ellipsis; white-space: nowrap; }
+.opHead span { color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.facts > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 8px 10px; border-radius: 10px; background: var(--color-sunken); }
+.facts dt { overflow: hidden; color: var(--color-text-secondary); font-size: 11px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.facts dd { margin: 0; font-size: 15px; font-weight: 700; line-height: 22px; font-variant-numeric: tabular-nums; }
+.langs { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ── Bo'lim tugmalari (admin «Buyurtmalar» bo'limlari) ── */
+.sections { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+
+.sectionTab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  margin: 0;
+  padding: 0 16px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.sectionTab:hover:not([aria-selected='true']) { border-color: var(--color-border-strong); }
+.sectionTab:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.sectionTab[aria-selected='true'] { border-color: var(--color-action-soft); background: var(--color-action-soft); color: var(--color-action); cursor: default; }
+
+/* ── Rejim sonlari («JShShIR tekshiruvi» hisob kartalari) ── */
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 14px 18px 16px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.tileLabel { display: flex; align-items: center; gap: 8px; color: var(--color-text-secondary); font-size: 13px; font-weight: 600; line-height: 18px; }
+.tileLabel > svg { flex: none; width: 16px; height: 16px; }
+.tileValue { font-size: 28px; font-weight: 700; line-height: 36px; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.tileValue > span { margin-left: 6px; color: var(--color-text-secondary); font-size: 14px; font-weight: 600; letter-spacing: 0; }
+.tileSub { color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+/* ── Jadval katakchalari ── */
+.ops { display: flex; flex-wrap: wrap; gap: 4px 6px; max-width: 360px; }
+.opTag { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; box-sizing: border-box; border-radius: 999px; background: var(--color-sunken); font-size: 12px; font-weight: 600; line-height: 16px; white-space: nowrap; }
+.opTag[data-off] { background: var(--color-danger-soft); color: var(--color-danger); }
+.dot { display: block; flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--color-text-faint); }
+.dot[data-online] { background: var(--color-success); }
+.late { color: var(--color-danger); font-weight: 700; }
+.codeLink { color: var(--color-action); font-weight: 700; text-decoration: none; font-variant-numeric: tabular-nums; }
+.codeLink:hover { text-decoration: underline; }
+
+/* Sotuvchi sahifalar ro'yxatidagi qisqa qator. */
+.summary { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
+.summary > svg { flex: none; width: 14px; height: 14px; }
+.summary[data-mode='SELECTED'],
+.summary[data-mode='OWN'] { color: var(--color-action); font-weight: 600; }
+.summaryOff { color: var(--color-danger); font-weight: 600; }
+
+/* ── Guruhlar ── */
+.groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.group { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 14px; }
+.groupHead { display: flex; align-items: flex-start; gap: 8px; }
+.groupHead > div { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+.groupHead strong { font-size: 15px; line-height: 22px; }
+.groupHead span { color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.groupNote { margin: 0; font-size: 13px; line-height: 19px; }
+
+/* ── Telefon kartalari ── */
+.cards { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.cards > li + li { border-top: 1px solid var(--color-border); }
+.card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px 0; }
+.cardTop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.cardTop strong { font-size: 15px; line-height: 22px; }
+.cardLine { color: var(--color-text-secondary); font-size: 13px; line-height: 19px; font-variant-numeric: tabular-nums; }
+
+/* Planshet: rejimlar bir ustunda, sonlar ikki ustunda. */
+@container content (max-width: 919.98px) {
+  .modes { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Telefon (R11): sonlar — 1 ustun, katalog — 1 ustun, bo'lim tugmalari suriladi. */
+@container content (max-width: 575px) {
+  .tiles { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .tileValue { font-size: 24px; line-height: 32px; }
+  .catalog,
+  .groups { grid-template-columns: minmax(0, 1fr); }
+  .sections { flex-wrap: nowrap; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+  .row { padding: 10px 6px 10px 12px; }
+  .facts dd { font-size: 14px; }
+}
