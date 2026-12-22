@@ -18,6 +18,7 @@ import { tashkentClock } from '../../shared/lib/tashkentTime';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
 import { usePageBack, usePageTitle } from '../../shared/ui/PageHeader/pageTitle';
 import { NewStaffPanel } from './components/NewStaffPanel';
+import { OperatorMarketTab } from './components/OperatorMarketTab';
 import { OperatorsTab } from './components/OperatorsTab';
 import { RolePanel } from './components/RolePanel';
 import { RolesTab } from './components/RolesTab';
@@ -35,7 +36,7 @@ const COUNT_PAGE = { page: 1, limit: 1 } as const;
 
 /**
  * «Foydalanuvchilar» (FE-15, admin va superadmin; admin-foydalanuvchilar, admin-foydalanuvchi-karta): yorliqlar —
- * «Xodimlar» (sukut), «Sotuvchilar», «Optoviklar», «Operatorlar jamoasi», «Rollar va ruxsatlar». Xodim kartasi
+ * «Xodimlar» (sukut), «Sotuvchilar», «Optoviklar», «Operator bozori» (FE-57), «Operatorlar jamoasi», «Rollar va ruxsatlar». Xodim kartasi
  * (`/admin/users/:userId`) va «Yangi xodim» (`/admin/users/new`): desktopda ro'yxat yonida panel, planshetda drawer,
  * telefonda ichki sahifa («‹» — ro'yxat).
  */
@@ -75,13 +76,15 @@ export default function AdminUsersPage() {
   const roleParam = params.get('role');
   const selectedRole = tab === 'roles' && isUserRole(roleParam) ? roleParam : null;
   const rolePage = phone && selectedRole !== null && !panelOpen;
+  // «Operator bozori» (FE-57): telefonda ariza — ichki sahifa («‹ Operator bozori»).
+  const marketPage = phone && tab === 'market' && Boolean(params.get('ariza')) && !panelOpen;
   // Telefonda yuqori qatorda — xodim ismi (yoki «Yangi xodim») va «‹ Foydalanuvchilar»; desktop/planshetda karta
   // ro'yxat yonida — «orqaga» havolasi yo'q.
   const card = useUserAccountQuery(phone && userId ? userId : undefined, initial);
-  usePageTitle(rolePage ? t(roleInfo(selectedRole).label) : phone && panelOpen ? (isNew ? t('staff.form.title') : card.data ? displayName(card.data) : null) : null);
-  usePageBack(rolePage ? { path: ROLES_PATH, label: t('staff.tab.roles') } : phone ? null : 'none');
+  usePageTitle(rolePage ? t(roleInfo(selectedRole).label) : marketPage ? t('omk.adm.applicationTitle') : phone && panelOpen ? (isNew ? t('staff.form.title') : card.data ? displayName(card.data) : null) : null);
+  usePageBack(rolePage ? { path: ROLES_PATH, label: t('staff.tab.roles') } : marketPage ? { path: '/admin/users?tab=market', label: t('omk.adm.tab') } : phone ? null : 'none');
   // Telefonda ichki sahifa (rol sahifasi, xodim kartasi) shu komponentda ochiladi — ro'yxatdagi joydan emas, tepadan.
-  const innerPage = rolePage ? `role:${selectedRole}` : phone && panelOpen ? `card:${userId ?? 'new'}` : null;
+  const innerPage = rolePage ? `role:${selectedRole}` : marketPage ? `market:${params.get('ariza')}` : phone && panelOpen ? `card:${userId ?? 'new'}` : null;
   useEffect(() => {
     if (innerPage) window.scrollTo(0, 0);
   }, [innerPage]);
@@ -97,6 +100,8 @@ export default function AdminUsersPage() {
     ['staff', t('staff.tab.staff'), staff.data?.length],
     ['affiliates', t('staff.tab.affiliates'), affiliates.data?.total],
     ['wholesalers', t('staff.tab.wholesalers'), wholesalers.data?.total],
+    // Arizalar soni yorliq ochilganda yuklanadi: server bermasa (404) boshqa yorliqlar so'rovsiz qoladi.
+    ['market', t('omk.adm.tab'), undefined],
     ['teams', t('staff.tab.teams'), staff.data ? operators : undefined],
     ['roles', t('staff.tab.roles'), undefined],
   ];
@@ -145,6 +150,14 @@ export default function AdminUsersPage() {
     );
   }
 
+  if (marketPage) {
+    return (
+      <div className={styles.page} data-testid="admin-users" data-layout="phone">
+        <OperatorMarketTab phone />
+      </div>
+    );
+  }
+
   if (phone && panelOpen) {
     return (
       <div className={styles.page} data-testid="admin-users" data-layout="phone">
@@ -165,7 +178,7 @@ export default function AdminUsersPage() {
           {tabs.map(([key, label, count], index) => (
             <Fragment key={key}>
               {/* Hisoblar (xodim, sotuvchi, optovik) va jamoa/rollar orasida ajratgich. */}
-              {index === 3 ? <span className={styles.divider} aria-hidden /> : null}
+              {index === 4 ? <span className={styles.divider} aria-hidden /> : null}
               <button type="button" role="tab" ref={tab === key ? selectedTabRef : undefined} className={styles.tab} aria-selected={tab === key} data-count={count === undefined ? undefined : true} onClick={() => goTab(key)}>
                 {label}
                 {count === undefined ? null : <span className={styles.count}>{count}</span>}
@@ -190,6 +203,7 @@ export default function AdminUsersPage() {
       {tab === 'affiliates' ? (
         <SellersTab viewer={viewer} phone={phone} onDialog={setDialog} onImpersonate={(user) => setImpersonate({ id: user.id, name: displayName(user) })} />
       ) : tab === 'wholesalers' ? <WholesalerAccountsTab viewer={viewer} phone={phone} onImpersonate={setImpersonate} />
+        : tab === 'market' ? <OperatorMarketTab phone={phone} />
         : tab === 'roles' ? (
           <RolesTab
             layout={phone ? 'phone' : narrow ? 'tablet' : 'desktop'}

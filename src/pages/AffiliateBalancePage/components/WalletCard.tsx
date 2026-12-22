@@ -14,7 +14,13 @@ export interface IncomeTotals {
  * «Jami» — «Statistika» (FE-06) bilan bir manba va bir ta'rif: `/affiliate/stats` ning hamma vaqt (INCOME_FROM dan, backend
  * birinchi sahifa kunidan sanaydi) jami daromadi. Tenglik: jami = mavjud + ushlab turilgan + kartaga yechilgan (to'langan so'rovlar).
  */
-export function WalletCard({ balance, totals, paid }: { balance: SellerBalance | undefined; totals: IncomeTotals | undefined; paid: number | undefined }) {
+export function WalletCard({ balance, totals, paid, paidLabel }: {
+  balance: Pick<SellerBalance, 'available' | 'hold' | 'reserved'> | undefined;
+  totals: IncomeTotals | undefined;
+  paid: number | undefined;
+  /** Tenglikdagi «kartaga yechilgan» o'rniga (YaTT operator — «hisobga o‘tkazilgan», FE-57). */
+  paidLabel?: string;
+}) {
   const { t } = useTranslation();
   const som = (value: number) => t('sfin.money', { amount: money(value) });
   const skeleton = (size: 'main' | 'side') => <span className={styles.skeleton} data-size={size} aria-label={t('sfin.loading')} />;
@@ -62,7 +68,7 @@ export function WalletCard({ balance, totals, paid }: { balance: SellerBalance |
       <div className={styles.walletNotes}>
         {balance && totals && paid !== undefined ? (
           <p className={styles.equation} data-testid="wallet-equation">
-            {t('sfin.eq.total')} <strong>{money(totals.income)}</strong> = {t('sfin.eq.available')} {money(balance.available)} + {t('sfin.eq.hold')} {money(balance.hold)} + {t('sfin.eq.paid')} {money(paid)}
+            {t('sfin.eq.total')} <strong>{money(totals.income)}</strong> = {t('sfin.eq.available')} {money(balance.available)} + {t('sfin.eq.hold')} {money(balance.hold)} + {paidLabel ?? t('sfin.eq.paid')} {money(paid)}
           </p>
         ) : null}
         <p className={styles.equation}>{t('sfin.rule')}</p>

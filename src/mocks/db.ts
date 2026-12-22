@@ -31,6 +31,7 @@ import { resetMockPayments } from './fixtures/wholesalerPayments';
 import { resetMockWholesalerOrders } from './fixtures/wholesalerOrders';
 import { resetMockClock } from './mockClock';
 import { resetMockOperator } from './handlers/operator';
+import { resetMockOperatorMarket } from './handlers/operatorMarket';
 import { resetMockPlatformSettings } from './handlers/platformSettings';
 import { resetMockSupervisor } from './handlers/supervisor';
 import { resetMockOperatorProfile } from './handlers/operatorProfile';
@@ -199,6 +200,7 @@ export function resetMockDb(): void {
   resetMockOtp();
   resetMockProfiles();
   resetMockOperator();
+  resetMockOperatorMarket();
   resetMockSupervisor();
   resetMockOperatorProfile();
   resetMockOperatorCalls();

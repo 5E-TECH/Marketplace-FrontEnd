@@ -2,7 +2,7 @@ import { http, type HttpHandler } from 'msw';
 import { db } from '../db';
 import { periodOf } from '../fixtures/operatorDays';
 import { mockOperatorStats } from '../fixtures/staff';
-import { allMockAccounts, findMockUserById, type MockAccount } from '../fixtures/users';
+import { allMockAccounts, findMockUserById, isIndependentMockOperator, type MockAccount } from '../fixtures/users';
 import { addDays, API, fail, ok, tashkentDate } from '../utils';
 import { guard, invalid } from './staff';
 
@@ -56,7 +56,8 @@ function operatorFor(actor: MockAccount, id: unknown): MockAccount | null {
 }
 
 const notFound = () => fail(404, 'NOT_FOUND', 'Operator jamoangizda topilmadi');
-const teamOperators = () => allMockAccounts().filter((account) => account.role === 'OPERATOR_LEAD' && !account.isDeleted);
+/** Shtatdagi operatorlar; YaTT operatorlar (FE-57) jamoaga kirmaydi. */
+const teamOperators = () => allMockAccounts().filter((account) => account.role === 'OPERATOR_LEAD' && !account.isDeleted && !isIndependentMockOperator(account));
 
 function todayOf(account: MockAccount) {
   const stats = mockOperatorStats(account.id, false);
