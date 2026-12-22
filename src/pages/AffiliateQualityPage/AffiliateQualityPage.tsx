@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useSellerMeasuresQuery, useSellerOverviewQuery, useStreamExtrasQuery } from '../../features/sellerQuality/api/sellerQualityApi';
 import { bannerState, currentStage, ladderDone, measureViews, thresholdsOf, type MeasureView } from '../../features/sellerQuality/lib/sellerQualityLogic';
+import { QualityTabs } from '../../features/sellerQuality/ui/QualityTabs';
 import { useShellLayout } from '../../layouts/AppShell/useShellLayout';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { useNow } from '../../shared/lib/useNow';
@@ -19,6 +20,7 @@ import styles from './AffiliateQualityPage.module.css';
  * tokendan oladi. Manba — BE-66: `GET /affiliate/measures` (tarix) va `GET /affiliate/measures/overview` (joriy jazo,
  * ushlangan haq, sahifalar sifati, qoidalar); mahsulot nomi va sotilish — `/affiliate/streams`, BE-28 statistikasi.
  * Eski backendda (404) — ochiq matn, soxta qator yo'q. `?measure=<id>` — chora oynasi ochiq («Tafsilot»).
+ * Yuqorida «Choralar · Reyting» yorliqlari (FE-58: reyting — shu bo'lim ichidagi tab).
  */
 export default function AffiliateQualityPage() {
   const { t } = useTranslation();
@@ -59,6 +61,7 @@ export default function AffiliateQualityPage() {
   const measuresMissing = measures.data?.available === false;
   return (
     <div className={styles.page} data-layout={phone ? 'phone' : undefined} data-testid="sq-page">
+      <QualityTabs current="measures" />
       <StatusBanner
         phone={phone}
         loading={measures.isPending}

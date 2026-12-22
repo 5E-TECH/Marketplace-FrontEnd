@@ -114,6 +114,7 @@ import type {
   SellerMeasure,
   SellerMeasuresPage,
   SellerOverview,
+  SellerQualitySummary,
   SellerSanction,
   SellerStreamQuality,
 } from '../../features/sellerQuality/model/sellerQualityTypes';
@@ -552,6 +553,9 @@ type _SellerHeldFees = Check<ExpectNoDrift<SellerHeldFees, Schemas['AffiliateHel
 type _SellerStreamQuality = Check<ExpectNoDrift<SellerStreamQuality, Schemas['AffiliateStreamQualityDto']>>;
 // prettier-ignore
 type _QualityRules = Check<ExpectNoDrift<QualityRules, Schemas['AffiliateQualityRulesDto']>>;
+/** FE-58: «Reyting» yorlig'idagi jonli ko'rsatkich — BE-65 `GET /affiliate/quality`. */
+// prettier-ignore
+type _SellerQualitySummary = Check<ExpectNoDrift<SellerQualitySummary, Schemas['AffiliateQualityDto']>>;
 // prettier-ignore
 type _SellerQualityValues = Check<ExpectAssignable<
   [Schemas['AffiliateMeasureDto']['action'], Schemas['AffiliateMeasureDto']['streamId'], Schemas['AffiliateMeasureDto']['leadId'], Schemas['AffiliateSanctionDto']['kind'],
@@ -873,6 +877,7 @@ export type ContractGuarded = [
   _SellerHeldFees,
   _SellerStreamQuality,
   _QualityRules,
+  _SellerQualitySummary,
   _SellerQualityValues,
   _FraudSettingState,
   _FraudSettingValue,

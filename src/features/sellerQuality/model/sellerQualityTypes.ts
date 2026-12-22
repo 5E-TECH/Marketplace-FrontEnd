@@ -89,6 +89,27 @@ export interface SellerOverview {
   rules: QualityRules;
 }
 
+/**
+ * BE-65 `GET /affiliate/quality` (`AffiliateQualityDto`): hamma sahifalar birga, oxirgi `rules.windowDays` kun (hozirgacha) —
+ * jonli ko'rsatkich. FE-58 «Reyting» yorlig'ida kunlik reyting yonida «hozir» qatori sifatida.
+ */
+export interface SellerQualitySummary {
+  from: string;
+  to: string;
+  rules: QualityRules;
+  leads: number;
+  validLeads: number;
+  confirmed: number;
+  validRate: number | null;
+  confirmRate: number | null;
+  quality: StreamQuality;
+  warnings: { total: number; inPeriod: number; lastAt: string | null };
+  sanction: SellerSanction | null;
+  heldFees: { count: number; amount: number };
+  measures: SellerMeasure[];
+  measuresTotal: number;
+}
+
 /** Ekrandagi chegaralar: server qoidalari va haqni ushlash muddati (sotuvchiga berilmaydi — kod qiymati, 30 kun). */
 export interface QualityThresholds extends QualityRules {
   feeHoldMaxDays: number;
