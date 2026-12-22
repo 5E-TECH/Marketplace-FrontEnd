@@ -70,11 +70,13 @@ describe('bildirishnoma bosilsa ochiladigan sahifa (umumiy-bildirishnomalar §4)
     expect(getNotificationPath(item('base_price_rejected', { requestId: '8', productId: 89, decision: 'REJECTED' }), 'WHOLESALER')).toBe('/wholesaler/products/89');
     expect(getNotificationPath(item('base_price_rejected', { requestId: '8' }), 'WHOLESALER')).toBe('/wholesaler/products');
     expect(getNotificationPath(item('base_price_approved', { productId: '88' }), 'ADMIN')).toBeNull();
-    // BE-58/BE-98/BE-57: optovik partiyasi → «Qoldiq» (§4: «Qoldiq → «Muddat»; partiya»); backend `listPath` (sahifasi
-    // yo'q yo'l) ishlatilmaydi
-    for (const type of ['lot_expiry_warning', 'lot_blocked_wholesaler', 'lot_stale_weekly', 'lot_return_scheduled', 'lot_return_rejected']) {
-      expect(getNotificationPath(item(type, { lotId: '12', listPath: '/wholesaler/stock/stale-lots' }), 'WHOLESALER')).toBe('/wholesaler/stock');
+    // BE-58/BE-57: optovik partiyasi → «Qoldiq» (§4: «Qoldiq → «Muddat»; partiya»)
+    for (const type of ['lot_expiry_warning', 'lot_blocked_wholesaler', 'lot_return_scheduled', 'lot_return_rejected']) {
+      expect(getNotificationPath(item(type, { lotId: '12' }), 'WHOLESALER')).toBe('/wholesaler/stock');
     }
+    // BE-98: haftalik sotilmayotgan partiyalar → «Qoldiq» → «Sekin sotilayotgan» (backend `listPath` bilan bir xil)
+    expect(getNotificationPath(item('lot_stale_weekly', { lotCount: 2, listPath: '/wholesaler/stock/stale-lots' }), 'WHOLESALER')).toBe('/wholesaler/stock/stale-lots');
+    expect(getNotificationPath(item('lot_stale_weekly', {}), 'WHOLESALER')).toBe('/wholesaler/stock/stale-lots');
     // BE-57: optovikka topshirish akti → «Qaytgan tovar va brak» (OT-aktlar)
     for (const type of ['wholesaler_return_ready', 'wholesaler_return_handed', 'wholesaler_return_cancelled']) {
       expect(getNotificationPath(item(type, { actId: 'OT-000012' }), 'WHOLESALER')).toBe('/wholesaler/returns');
