@@ -1,0 +1,103 @@
+/*
+ * «Sifat va choralar · Reyting» (sotuvchi-reyting №88; taxta chizilmagan — «Sifat va choralar» №87 kartalari, banneri va
+ * jadvali hamda «Statistika» grafigi naqshida). Umumiy karta, banner, jadval va holat sinflari —
+ * AffiliateQualityPage.module.css; bu yerda faqat reytingga xoslari: ko'rsatkich kartalari, grafik, ta'sir ro'yxati.
+ */
+.page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.page[data-layout='phone'] { gap: 16px; }
+
+/* ── Banner: sana va keyingi hisob ── */
+.meta { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; margin-left: auto; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; text-align: right; font-variant-numeric: tabular-nums; }
+.meta strong { color: var(--color-text); font-weight: 600; }
+
+/* ── Ko'rsatkich kartalari (sotuvchi-bosh «Bugun» kpi naqshi) ── */
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 14px 16px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: var(--color-sunken);
+}
+
+.kpiLabel { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 600; }
+.kpiValue { color: var(--color-text); font-size: 24px; line-height: 32px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpiSub { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.kpi[data-low] { background: var(--color-danger-soft); }
+.kpi[data-low] .kpiValue, .kpi[data-low] .kpiSub { color: var(--color-danger); }
+.kpi[data-low] .kpiSub { font-weight: 600; }
+
+/* Jonli ko'rsatkich va keyingi hisob — banner pastida, chiziq bilan. */
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding-top: 14px; border-top: 1px solid var(--color-border); color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.foot strong { color: var(--color-text); font-weight: 600; }
+.footItem { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.footItem > svg { flex: none; width: 16px; height: 16px; }
+
+/* ── Tarix ── */
+.historyHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-width: 0; }
+.historyControls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; color: var(--color-text); font-size: 13px; line-height: 18px; }
+.legend li { display: inline-flex; align-items: center; gap: 8px; }
+.chart { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.swatch { flex: none; width: 12px; height: 12px; border-radius: 3px; }
+.swatch[data-tone='light'] { background: #c9d1e0; }
+.swatch[data-tone='mid'] { background: #7c859f; }
+.swatch[data-tone='dark'] { background: #1f2853; }
+.tip { display: flex; flex-direction: column; gap: 2px; font-variant-numeric: tabular-nums; }
+.tip strong { font-weight: 600; }
+
+.dayCell { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.daySub { display: block; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.low { color: var(--color-danger); font-weight: 600; }
+.muted { color: var(--color-text-secondary); }
+
+.dayList { margin: 0; padding: 0; list-style: none; }
+.dayList > li { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+.dayList > li:first-child { padding-top: 0; }
+.dayList > li:last-child { padding-bottom: 0; border-bottom: 0; }
+.dayTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.dayDate { font-size: 15px; line-height: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dayStats { color: var(--color-text-secondary); font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+
+.moreRow { display: flex; justify-content: center; }
+
+/* ── Ta'sir ── */
+.effects { display: flex; flex-direction: column; margin: -12px 0 0; padding: 0; list-style: none; }
+.effects > li { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+.effects > li:last-child { padding-bottom: 0; border-bottom: 0; }
+.effectIcon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 999px; }
+.effectIcon > svg { width: 18px; height: 18px; }
+.effectIcon[data-tone='warning'] { background: var(--color-warning-soft); color: var(--color-warning); }
+.effectIcon[data-tone='danger'] { background: var(--color-danger-soft); color: var(--color-danger); }
+.effectIcon[data-tone='success'] { background: var(--color-success-soft); color: var(--color-success); }
+.effectBody { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+.effectTitle { margin: 0; color: var(--color-text); font-size: 14px; line-height: 20px; font-weight: 700; }
+.effectText { margin: 0; color: var(--color-text); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.effectTerm { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.effectTerm strong { color: var(--color-text); font-weight: 600; }
+.effectLink { align-self: flex-start; margin-top: 2px; }
+
+/* ── Joylashuv: ≥ 1200 — o'ngda 360 px ustun; < 900 — ko'rsatkichlar 2 × 2 ── */
+.body { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.aside { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 24px; min-width: 0; }
+.page[data-layout='phone'] .body, .page[data-layout='phone'] .main { gap: 16px; }
+.page[data-layout='phone'] .aside { display: flex; flex-direction: column; gap: 16px; }
+.page[data-layout='phone'] .meta { align-items: flex-start; margin-left: 0; text-align: left; }
+.page[data-layout='phone'] .kpi { padding: 12px 14px; }
+.page[data-layout='phone'] .kpiValue { font-size: 20px; line-height: 28px; }
+
+@container content (min-width: 1200px) {
+  .body { flex-direction: row; align-items: flex-start; gap: 24px; }
+  .main { flex: 1 1 560px; gap: 24px; }
+  .aside { display: flex; flex: 0 1 360px; flex-direction: column; gap: 24px; }
+}
+
+@container content (max-width: 899.98px) {
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .colRules { display: none; }
+}

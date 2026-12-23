@@ -181,6 +181,35 @@ export function openMockComplaintIncident(input: {
   return incident.id;
 }
 
+/**
+ * FE-58 (backend BE-83 `rateDay` → BE-35 `upsertOpen`): kunlik reyting past — sotuvchi bo'yicha QUALITY hodisasi
+ * (`affiliate:<id>`, sahifasiz). Admin shu davr boshidan keyin qaror qilgan bo'lsa (`closedAt ≥ from`) — hech narsa
+ * qilinmaydi; ochiq hodisa bo'lsa — xulosa, dalil va taklif yangilanadi (ochilgan vaqt o'zgarmaydi); aks holda yangisi.
+ * Taklif: sotuvchi avval sifat bo'yicha ogohlantirilgan bo'lsa — bloklash, aks holda — ogohlantirish.
+ * Qaytadi — hodisa ID si yoki `null`.
+ */
+export function upsertMockRatingIncident(input: {
+  affiliateId: string; affiliateName: string | null; from: string; summary: string; evidence: Record<string, unknown>; detectedAt: string;
+}): string | null {
+  const subject = `affiliate:${input.affiliateId}`;
+  const own = store.incidents.filter((incident) => incident.rule === 'QUALITY' && incidentSubject(incident) === subject);
+  if (own.some((incident) => incident.status !== 'OPEN' && incident.closedAt && incident.closedAt >= input.from)) return null;
+  const warned = store.actions.some((action) => action.action === 'WARN' && action.targetType === 'AFFILIATE' && action.target === input.affiliateId && action.rule === 'QUALITY');
+  const proposedAction = warned ? 'BLOCK_AFFILIATE' : 'WARN';
+  const open = own.find((incident) => incident.status === 'OPEN');
+  if (open) {
+    Object.assign(open, { summary: input.summary, evidence: input.evidence, proposedAction });
+    return open.id;
+  }
+  nextId += 1;
+  store.incidents.unshift({
+    id: String(nextId), rule: 'QUALITY', status: 'OPEN', summary: input.summary, affiliateId: input.affiliateId, affiliateName: input.affiliateName,
+    streamId: null, streamCode: null, productName: null, leadId: null, operatorId: null, operatorName: null, evidence: input.evidence, proposedAction,
+    detectedBy: null, detectedByName: null, detectedAt: input.detectedAt, closedAt: null, closedBy: null, closedByName: null, decision: null, feeHeld: false,
+  });
+  return String(nextId);
+}
+
 const NOT_APPLICABLE = 'FRAUD_ACTION_NOT_APPLICABLE';
 const DECISIONS: readonly FraudDecisionAction[] = ['WARN', 'STOP_STREAM', 'HOLD_FEE', 'RELEASE_FEE', 'BLOCK_AFFILIATE', 'REVOKE_BONUS', 'DISMISS'];
 

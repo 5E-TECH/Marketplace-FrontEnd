@@ -173,7 +173,8 @@ test.describe('FE-46 test holatlari', () => {
     const seller = await secondPage(browser);
     await loginSeller(seller, '930000107');
     await openQuality(seller);
-    expect((await api<OverviewDto>(seller, OVERVIEW)).body.rules).toEqual({ windowDays: 7, minLeads: 50, validPercent: 65, confirmPercent: 25 });
+    // BE-83: qoidalarda sotilish chegarasi ham (`quality_min_sale_percent` 0 — `null`).
+    expect((await api<OverviewDto>(seller, OVERVIEW)).body.rules).toEqual({ windowDays: 7, minLeads: 50, validPercent: 65, confirmPercent: 25, salePercent: null });
     await expect(seller.getByTestId('sq-rules')).toContainText('50+ lidda yaroqli < 65% yoki tasdiq < 25%');
     await expect(seller.getByTestId('sq-meters-m5t8kd')).toContainText('chegara 65%');
     await seller.context().close();
