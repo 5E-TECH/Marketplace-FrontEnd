@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useAdminLeadQuery } from '../../features/adminLeads/api/adminLeadsQueries';
 import { adminRecordingsKeys, useDisputeSetterName } from '../../features/adminRecordings/api/adminRecordingsQueries';
 import { useOperatorNamesQuery } from '../../features/adminMetrics/api/metricsQueries';
+import { RecordingsSectionTabs } from '../../features/liveCalls/ui/RecordingsSectionTabs';
 import { useOperatorsStatsQuery } from '../../features/staff/api/staffQueries';
 import { useCallDownloadAttemptQuery, useCallsQuery, useQueueOperatorsQuery } from '../../features/supervisor/api/supervisorQueries';
 import type { CallRecord } from '../../features/supervisor/model/supervisorTypes';
@@ -238,6 +239,8 @@ export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
       {closing ? <CloseDisputeDialog view={closing} onClose={() => setClosing(null)} onClosed={onSaved} /> : null}
     </>
   );
+  // FE-67: «Yozuvlar | Jonli» — faqat nazoratchiga (admin jonli tinglash ekrani — taklif savoli).
+  const sections = admin ? null : <RecordingsSectionTabs current="recordings" />;
   // FE-64 (BE-89): «Sifat bahosi» pleyer ostida (nazoratchi, admin va superadmin baholaydi), «Haftalik kvota» — ro'yxat yonida.
   const scorecardHref = `${area}/recordings/scorecard`;
   const evaluationCard = <EvaluationCard key={view?.id ?? 'none'} view={view} now={now} scorecardHref={scorecardHref} admin={admin} />;
@@ -259,6 +262,7 @@ export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
           </PhonePlayerPage>
         ) : (
           <div className={styles.page} data-layout={layout} data-testid="supervisor-recordings">
+            {sections}
             {banner}
             {list}
             {operatorCard}
@@ -294,6 +298,7 @@ export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
     return (
       <PlaybackScope key={view?.id ?? 'none'} view={view} open={Boolean(params.callId)}>
         <div className={styles.page} data-layout={layout} data-testid="supervisor-recordings">
+          {sections}
           {banner}
           {playerCard}
           {evaluationCard}
@@ -320,6 +325,7 @@ export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
   return (
     <PlaybackScope key={view?.id ?? 'none'} view={view} open={Boolean(params.callId)}>
       <div className={styles.page} data-layout={layout} data-testid="supervisor-recordings">
+        {sections}
         {banner}
         <div className={styles.columns}>
           <div className={styles.left}>

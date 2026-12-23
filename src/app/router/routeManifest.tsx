@@ -243,6 +243,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/supervisor/operators/:operatorId', load: () => import('../../pages/SupervisorOperatorProfilePage/SupervisorOperatorProfilePage'), roles: ['SUPERVISOR'], label: 'nav.operators', section: '/supervisor/operators' },
   { path: '/supervisor/recordings', load: () => import('../../pages/SupervisorRecordingsPage/SupervisorRecordingsPage'), roles: ['SUPERVISOR'], label: 'nav.callRecordings', navIcon: <AudioLines /> },
   // «Baholash varaqasi» (FE-64, karkas-E `nazoratchi-varaqa` №130): «‹ Qo‘ng‘iroq yozuvlari» ichki sahifasi; nazoratchi ko'radi.
+  // «Jonli» (FE-67, karkas-E `nazoratchi-jonli` №128): «Qo‘ng‘iroq yozuvlari» ichidagi yorliq — faol qo'ng'iroqlar, tinglash.
+  { path: '/supervisor/recordings/live', load: () => import('../../pages/SupervisorLiveCallsPage/SupervisorLiveCallsPage'), roles: ['SUPERVISOR'], label: 'nav.callRecordings', section: '/supervisor/recordings' },
   { path: '/supervisor/recordings/scorecard', load: scorecard, roles: ['SUPERVISOR'], label: 'cev.scorecard.title', section: '/supervisor/recordings' },
   // Qizil ro'yxat va qayta taqsimlash (FE-21, nazoratchi-qizil).
   { path: '/supervisor/red-list', load: () => import('../../pages/SupervisorRedListPage/SupervisorRedListPage'), roles: ['SUPERVISOR'], label: 'staff.menuItem.redList', navIcon: <ClockAlert /> },
