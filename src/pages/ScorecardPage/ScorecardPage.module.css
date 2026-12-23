@@ -1,11 +1,11 @@
 /*
- * «Baholash varaqasi» (nazoratchi-varaqa №130, FE-64): chapda mezonlar va ballar (ro'yxat; adminda tahrir), o'ngda
- * qoidalar. Taxta chizilmagan — «Taqiqlangan tovarlar» ro'yxat kartalari naqshida (karta, sarlavha, qatorlar, oyna).
+ * «Baholash varaqasi» (nazoratchi-varaqa №130, FE-64): chapda mezonlar, og'irliklar va ballar (ro'yxat; adminda tahrir),
+ * o'ngda qoidalar va (adminda) versiyalar. Taxta chizilmagan — «Taqiqlangan tovarlar» ro'yxat kartalari naqshida.
  */
 .page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .columns { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; min-width: 0; }
 .main { flex: 1 1 560px; min-width: 0; }
-.side { flex: 1 1 300px; max-width: 420px; min-width: 0; }
+.side { display: flex; flex: 1 1 300px; flex-direction: column; gap: 20px; max-width: 420px; min-width: 0; }
 
 /* ── Karta ── */
 .card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
@@ -48,26 +48,31 @@
 .icon:hover:not(:disabled) { background: var(--color-sunken); }
 .icon:disabled { opacity: .35; cursor: not-allowed; }
 
-/* ── Mezonlar: sarlavha qatori, qatorlar (№ · mezon · ball), «Jami» ── */
-.listHead, .row, .totalRow { display: grid; grid-template-columns: 44px minmax(0, 1fr) 96px; align-items: start; gap: 4px 12px; padding: 0 20px; }
+/* ── Mezonlar: sarlavha qatori, qatorlar (№ · mezon · og'irlik · ball), «Jami» ── */
+.listHead, .row, .totalRow { display: grid; grid-template-columns: 44px minmax(0, 1fr) 96px 72px; align-items: start; gap: 4px 12px; padding: 0 20px; }
 .listHead { align-items: center; height: 44px; border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); background: var(--color-sunken); color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
-.listHead > span:last-child { text-align: right; }
+.listHead > span:nth-child(n + 3) { text-align: right; }
 .rows { margin: 0; padding: 0; list-style: none; }
 .row { padding-top: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--color-border); font-size: 14px; line-height: 21px; }
 .num { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
 .criterion { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .criterion strong { font-weight: 600; }
 .criterion span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
-.points { font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.points { display: flex; flex-direction: column; align-items: flex-end; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.points small { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 500; }
 .totalRow { align-items: center; min-height: 52px; background: var(--color-sunken); border-radius: 0 0 16px 16px; font-size: 14px; line-height: 21px; font-weight: 700; }
 .totalRow > span:nth-child(2) { grid-column: 2; }
 
-/* ── Tahrir: qator ichida nom, izoh, ball va ↑ ↓ o'chirish ── */
+/* ── Tahrir: qator ichida nom, og'irlik (ulushi), eng yuqori ball va ↑ ↓ o'chirish ── */
+.editHead, .editRow { display: grid; grid-template-columns: 32px minmax(0, 1fr) 96px 96px 118px; gap: 8px 12px; padding: 0 20px; }
+.editHead { align-items: center; height: 40px; border-top: 1px solid var(--color-border); background: var(--color-sunken); color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; }
+.editHead > span:nth-child(3), .editHead > span:nth-child(4) { text-align: right; }
 .editRows { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--color-border); }
-.editRow { display: grid; grid-template-columns: 32px minmax(0, 1fr) 96px auto; align-items: start; gap: 8px 12px; padding: 14px 20px; border-bottom: 1px solid var(--color-border); }
+.editRow { align-items: start; padding-top: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--color-border); }
 .editRow[data-invalid] { background: var(--color-danger-soft); }
 .editRow .num { padding-top: 11px; }
-.fields { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.numberCell { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 0; }
+.numberCell small { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
 .rowButtons { display: flex; gap: 2px; padding-top: 4px; }
 .rowError { grid-column: 2 / -1; display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--color-danger); font-size: 12px; line-height: 16px; font-weight: 600; }
 .rowError > svg { flex: none; width: 14px; height: 14px; margin-top: 1px; }
@@ -113,6 +118,8 @@
 .labelRow label { font-size: 13px; line-height: 18px; font-weight: 600; }
 .optional { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
 .dialogInput { height: 44px; padding: 0 14px; border-radius: 12px; }
+.fieldPair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.dialogHint { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
 .fieldError { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--color-danger); font-size: 12px; line-height: 16px; font-weight: 600; }
 .fieldError > svg { flex: none; width: 14px; height: 14px; margin-top: 1px; }
 
@@ -125,6 +132,37 @@
 .loading { display: flex; flex-direction: column; gap: 10px; padding: 20px; border-top: 1px solid var(--color-border); }
 .bar { display: block; height: 12px; border-radius: 6px; background: var(--color-sunken); }
 .errorBox { padding: 0 20px 20px; }
+
+/* ── Versiyalar (admin) ── */
+.versions { margin: 0; padding: 0 12px 12px; list-style: none; }
+.versionRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 8px;
+  width: 100%;
+  margin: 0;
+  padding: 8px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.versionRow:hover { background: var(--color-row-hover); }
+.versionRow:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.versionRow > svg { grid-column: 2; grid-row: 1 / span 2; width: 18px; height: 18px; color: var(--color-text-secondary); transition: transform .15s; }
+.versionRow > svg[data-open] { transform: rotate(180deg); }
+.versionName { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 600; }
+.versionMeta { grid-column: 1; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.currentTag { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--color-success-soft); color: var(--color-success); font-size: 12px; line-height: 16px; font-weight: 600; }
+.versionCriteria { display: flex; flex-direction: column; gap: 6px; margin: 0 0 8px; padding: 4px 8px 4px 28px; font-size: 13px; line-height: 18px; }
+.versionCriteria > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.versionCriteria > li > span:last-child { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.versionsEmpty { margin: 0; padding: 0 20px 20px; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
 
 /* ── Qoidalar ── */
 .rules { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0 20px 20px; list-style: none; }
@@ -140,12 +178,14 @@
   .page { gap: 16px; }
   .cardHead { padding: 16px 16px 12px; }
   .cardHead > button { width: 100%; }
-  .listHead, .row, .totalRow { grid-template-columns: 28px minmax(0, 1fr) 72px; padding: 0 16px; }
+  .listHead, .row, .totalRow { grid-template-columns: 24px minmax(0, 1fr) 64px 48px; gap: 4px 8px; padding: 0 16px; }
   .row { padding-top: 12px; padding-bottom: 12px; }
-  .editRow { grid-template-columns: 24px minmax(0, 1fr); padding: 12px 16px; }
-  .editRow > .input[data-score], .editRow > .scoreCell { grid-column: 2; }
-  .rowButtons { grid-column: 2; justify-content: flex-end; padding-top: 0; }
-  .rowError { grid-column: 2; }
+  .editHead { display: none; }
+  .editRow { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr); padding: 12px 16px; }
+  .editRow > .input:not([data-score]) { grid-column: 2 / -1; }
+  .editRow > .numberCell { grid-column: 2; align-items: stretch; }
+  .rowButtons { grid-column: 2 / -1; justify-content: flex-end; padding-top: 0; }
+  .rowError { grid-column: 2 / -1; }
   .editFoot { padding: 12px 16px 16px; }
   .footActions, .footRight { flex-direction: column; align-items: stretch; width: 100%; }
   .footActions button { width: 100%; }

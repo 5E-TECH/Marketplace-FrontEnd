@@ -1,0 +1,347 @@
+/*
+ * «Akademiya» (sotuvchi-akademiya №89) va kurs sahifasi (sotuvchi-dars №90). Dizayn taxtasi hali chizilmagan — E uslubi
+ * «Sifat va choralar» (sotuvchi-sifat-choralar) sahifasidan aynan olingan: karta 16 / 20, sarlavha 16/700, banner
+ * ikonkasi 44, tugma 44, qoidalar ro'yxati, skelet va xato bloki; progress — «Birinchi qadamlar» (sotuvchi-bosh) dagidek.
+ * Kontent ≥ 1200 (container `content`) — o'ngda 360 px ustun; undan tor — kartalar ketma-ket; telefon
+ * (`data-layout='phone'`) — karta 16, tugmalar to'liq kenglikda.
+ */
+.page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.page[data-layout='phone'] { gap: 16px; }
+
+/* ── Karta ── */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+}
+
+.page[data-layout='phone'] .card { padding: 16px; }
+
+.cardHead { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 6px; min-width: 0; }
+.cardTitle { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 2px; min-width: 0; }
+.cardTitle h2 { margin: 0; color: var(--color-text); font-size: 16px; line-height: 24px; font-weight: 700; overflow-wrap: anywhere; }
+.cardTitle span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.cardHead > :last-child:not(:first-child) { margin-left: auto; }
+
+.headLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 24px;
+  color: var(--color-action);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.headLink > svg { flex: none; width: 16px; height: 16px; }
+.headLink:hover { text-decoration: underline; }
+.headLink:focus-visible { outline: 0; border-radius: 4px; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.page[data-layout='phone'] .headLink { min-height: 44px; margin-top: -10px; margin-bottom: -10px; font-size: 14px; line-height: 20px; }
+
+.muted { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.text { margin: 0; color: var(--color-text); font-size: 14px; line-height: 21px; overflow-wrap: anywhere; }
+
+.info { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.info > svg { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.info[data-tone='success'] { color: var(--color-success); font-weight: 600; }
+.info[data-tone='danger'] { color: var(--color-danger); }
+
+/* ── Tugmalar ── */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  margin: 0;
+  padding: 0 18px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button > svg { flex: none; width: 18px; height: 18px; }
+.button:hover:not(:disabled) { border-color: var(--color-border-hover, var(--color-text-faint)); color: var(--color-text); }
+.button:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.button:disabled { opacity: 0.45; cursor: not-allowed; }
+.button[aria-busy='true'] { opacity: 1; cursor: progress; }
+.primary { border-color: var(--color-action); background: var(--color-action); color: #fff; }
+.primary:hover:not(:disabled) { border-color: var(--color-action-hover); background: var(--color-action-hover); color: #fff; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.actions > .end { margin-left: auto; }
+.page[data-layout='phone'] .actions { flex-direction: column; align-items: stretch; }
+.page[data-layout='phone'] .actions > .button { width: 100%; }
+.page[data-layout='phone'] .actions > .end { margin-left: 0; }
+
+/* ── Banner (sotuvchi-sifat-choralar «Hozirgi holat») ── */
+.bannerHead { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 24px; }
+.bannerMain { display: flex; flex: 1 1 420px; align-items: flex-start; gap: 14px; min-width: 0; }
+
+.toneIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+}
+
+.toneIcon > svg { width: 20px; height: 20px; }
+.toneIcon[data-tone='action'] { background: var(--color-action-soft); color: var(--color-action); }
+.toneIcon[data-tone='warning'] { background: var(--color-warning-soft); color: var(--color-warning); }
+.toneIcon[data-tone='danger'] { background: var(--color-danger-soft); color: var(--color-danger); }
+.toneIcon[data-tone='success'] { background: var(--color-success-soft); color: var(--color-success); }
+.toneIcon[data-tone='neutral'] { background: var(--color-sunken); color: var(--color-text-secondary); }
+
+.bannerText { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.bannerText h2 { margin: 0; color: var(--color-text); font-size: 18px; line-height: 26px; font-weight: 700; }
+.bannerText p { margin: 0; color: var(--color-text); font-size: 14px; line-height: 21px; }
+.page[data-layout='phone'] .bannerMain { gap: 12px; }
+.page[data-layout='phone'] .toneIcon { width: 40px; height: 40px; }
+.page[data-layout='phone'] .bannerText h2 { font-size: 17px; line-height: 24px; }
+
+/* Kurslar soni: 4 ta qiymat, chiziq bilan ajratilgan; telefonda 2 × 2. */
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 24px; margin: 0; padding-top: 16px; border-top: 1px solid var(--color-border); }
+.stats > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stats dt { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.stats dd { margin: 0; color: var(--color-text); font-size: 22px; line-height: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.page[data-layout='phone'] .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* ── Progress (sotuvchi-bosh «Birinchi qadamlar») ── */
+.progress { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: var(--color-text); font-size: 13px; line-height: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.progress progress {
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-sunken);
+  appearance: none;
+}
+
+.progress progress::-webkit-progress-bar { background: var(--color-sunken); }
+.progress progress::-webkit-progress-value { border-radius: 999px; background: var(--color-action); }
+.progress progress::-moz-progress-bar { border-radius: 999px; background: var(--color-action); }
+.progress[data-done] progress::-webkit-progress-value { background: var(--color-success); }
+.progress[data-done] progress::-moz-progress-bar { background: var(--color-success); }
+
+/* ── Kurslar ro'yxati ── */
+.courses { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.course { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; min-width: 0; padding: 16px 0; border-top: 1px solid var(--color-border); }
+.course:first-child { padding-top: 0; border-top: 0; }
+.course:last-child { padding-bottom: 0; }
+.courseMain { display: flex; flex: 1 1 380px; flex-direction: column; gap: 8px; min-width: 0; }
+.courseHead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.courseTitle { margin: 0; min-width: 0; color: var(--color-text); font-size: 15px; line-height: 22px; font-weight: 700; overflow-wrap: anywhere; }
+.courseText { display: -webkit-box; margin: 0; overflow: hidden; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.courseFacts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.courseFacts b { color: var(--color-text); font-weight: 600; }
+.courseSide { display: flex; flex: 0 1 240px; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; }
+.page[data-layout='phone'] .courseSide { flex-basis: 100%; }
+
+/* ── Bo'sh holat ── */
+.empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 16px; text-align: center; }
+.emptyIcon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-bottom: 4px; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); }
+.emptyIcon > svg { width: 22px; height: 22px; }
+.empty h3 { margin: 0; color: var(--color-text); font-size: 16px; line-height: 24px; font-weight: 700; }
+.empty p { max-width: 420px; margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+
+/* ── Belgilar ── */
+.badges { display: flex; flex-direction: column; margin: -10px 0 0; padding: 0; list-style: none; }
+.badges li { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.badges li:last-child { border-bottom: 0; }
+.badgeIcon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 999px; background: var(--color-success-soft); color: var(--color-success); }
+.badgeIcon > svg { width: 18px; height: 18px; }
+.badgeText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.badgeText b { color: var(--color-text); font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.badgeText span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+/* ── Qoidalar (sotuvchi-sifat-choralar «Qoidalar») ── */
+.rules { margin: -10px 0 0; padding: 0; list-style: none; }
+.rules li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.rules li:last-child { border-bottom: 0; }
+.rules b { font-size: 14px; line-height: 20px; font-weight: 600; }
+.rules span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+/* ── Kurs tarkibi ── */
+.outline { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--color-text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.step:hover { background: var(--color-sunken); }
+.step:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px var(--color-focus-ring); }
+.step[aria-current='step'] { background: var(--color-action-soft); }
+
+.stepMark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border: 2px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+}
+
+.stepMark > svg { width: 14px; height: 14px; }
+.step[data-done] .stepMark { border: 0; background: var(--color-success); color: #fff; }
+.stepText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stepText b { font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.stepText span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+.need { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); }
+.need p { margin: 0; color: var(--color-text); font-size: 13px; line-height: 19px; }
+.need p:first-child { font-weight: 700; }
+.need[data-tone='success'] { background: var(--color-success-soft); }
+.need > .button { align-self: flex-start; margin-top: 6px; }
+.need[data-tone='success'] p:first-child { color: var(--color-success); }
+
+/* ── Dars ── */
+.lessonDescription { margin: 0; color: var(--color-text); font-size: 14px; line-height: 21px; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* ── Test ── */
+.questions { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.question { margin: 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--color-border); min-width: 0; }
+.questions > li:first-child .question { padding-top: 0; border-top: 0; }
+.question legend { display: flex; gap: 8px; margin: 0 0 10px; padding: 0; color: var(--color-text); font-size: 15px; line-height: 22px; font-weight: 700; overflow-wrap: anywhere; }
+.question legend > span:first-child { flex: none; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.options { display: flex; flex-direction: column; gap: 8px; }
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 11px 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.option:hover { border-color: var(--color-border-strong); }
+.option:has(input:checked) { border-color: var(--color-action); background: var(--color-action-soft); }
+.option:has(input:focus-visible) { box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.option input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--color-action); }
+.option:has(input:disabled) { cursor: not-allowed; opacity: 0.6; }
+
+.attempts { display: inline-flex; align-items: center; gap: 4px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.attempts > svg { flex: none; width: 14px; height: 14px; }
+.formActions { margin-top: 20px; }
+
+/* ── Natija ── */
+.score { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; }
+.score strong { color: var(--color-text); font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.score span { color: var(--color-text-secondary); font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+
+.award { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; box-sizing: border-box; border-radius: 12px; background: var(--color-success-soft); }
+.award > svg { flex: none; width: 22px; height: 22px; margin-top: 1px; color: var(--color-success); }
+.award div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.award p { margin: 0; color: var(--color-text); font-size: 14px; line-height: 21px; overflow-wrap: anywhere; }
+.award p:first-child { color: var(--color-success); font-weight: 700; }
+.award a { align-self: flex-start; margin-top: 4px; }
+
+/* ── Yuklanish, xato, server bermaydi ── */
+.skeleton { display: flex; flex-direction: column; gap: 10px; }
+.bar { display: block; flex: none; height: 12px; border-radius: 6px; background: var(--color-border); }
+.status { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+.spinner {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 2px solid var(--color-border-strong);
+  border-top-color: var(--color-nav);
+  border-radius: 999px;
+  animation: acad-spin 0.9s linear infinite;
+}
+
+@keyframes acad-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation-duration: 2.4s; }
+}
+
+.alert { display: flex; align-items: flex-start; gap: 14px; min-width: 0; padding: 16px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); }
+.alertIcon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 999px; background: var(--color-danger-soft); color: var(--color-danger); }
+.alertIcon > svg { width: 20px; height: 20px; }
+.alert[data-tone='warning'] .alertIcon { background: var(--color-warning-soft); color: var(--color-warning); }
+.alertBody { display: flex; flex: 1 1 auto; flex-direction: column; gap: 4px; min-width: 0; }
+.alertBody p { margin: 0; color: var(--color-text); font-size: 14px; line-height: 21px; overflow-wrap: anywhere; }
+.alertBody p:first-child { color: var(--color-danger); font-size: 15px; line-height: 22px; font-weight: 700; }
+.alert[data-tone='warning'] .alertBody p:first-child { color: var(--color-text); }
+.alertActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+
+/* ── Joylashuv ── */
+.body { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.aside { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 24px; min-width: 0; }
+.page[data-layout='phone'] .body, .page[data-layout='phone'] .main { gap: 16px; }
+.page[data-layout='phone'] .aside { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
+
+@container content (min-width: 1200px) {
+  .body { flex-direction: row; align-items: flex-start; gap: 24px; }
+  .main { flex: 1 1 560px; gap: 24px; }
+  .aside { display: flex; flex: 0 1 360px; flex-direction: column; align-items: stretch; gap: 24px; }
+}
+
+/* Kurs sahifasi (pleyer + tarkib): tarkib 1000 px dan yonda — video ekranni to'ldirib, tarkib pastga tushib ketmasin. */
+@container content (min-width: 1000px) {
+  .coursePage .body { flex-direction: row; align-items: flex-start; gap: 24px; }
+  .coursePage .main { flex: 1 1 560px; gap: 24px; }
+  .coursePage .aside { display: flex; flex: 0 0 340px; flex-direction: column; align-items: stretch; gap: 24px; }
+}
+
+@container content (max-width: 899.98px) {
+  .bannerHead { flex-direction: column; }
+  .bannerMain { flex-basis: auto; }
+  .aside { display: flex; flex-direction: column; align-items: stretch; gap: 20px; }
+}

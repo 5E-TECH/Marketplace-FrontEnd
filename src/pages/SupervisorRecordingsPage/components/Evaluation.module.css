@@ -12,6 +12,7 @@
 .result { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-width: 0; }
 .resultValue { font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .resultValue small { color: var(--color-text-secondary); font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0; }
+.version { margin-left: auto; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; }
 .tone { font-size: 13px; line-height: 18px; font-weight: 600; }
 .tone[data-tone='success'] { color: var(--color-success); }
 .tone[data-tone='warning'] { color: var(--color-warning); }
@@ -84,7 +85,7 @@
 
 .labelRow { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 6px; }
 .labelRow label { color: var(--color-text); font-size: 13px; line-height: 18px; font-weight: 600; }
-.required { color: var(--color-danger); }
+.optional { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
 .textarea {
   display: block;
   width: 100%;

@@ -8,6 +8,7 @@ import { mockPercent, periodOf } from '../fixtures/operatorDays';
 import { findMockUserById } from '../fixtures/users';
 import { API, ok, tashkentDate } from '../utils';
 import { guard, invalid } from './staff';
+import { mockQualityStats } from './callEvaluations';
 
 /**
  * «Mening qo‘ng‘iroqlarim» (operator-qongiroqlarim): BE-15 `GET /operator/calls` — faqat o'z qo'ng'iroqlari (TEL-7).
@@ -390,16 +391,18 @@ export const operatorCallsHandlers = [
     if (!DATE.test(from)) return invalid('from', 'from YYYY-MM-DD bo‘lishi kerak');
     if (!DATE.test(to)) return invalid('to', 'to YYYY-MM-DD bo‘lishi kerak');
     const today = tashkentDate();
+    // BE-89: sifat balli (davrda yozilgan baholar o'rtachasi va soni).
+    const quality = mockQualityStats(cookies, actor.id, from, to);
     // Bugungi bonuslar — bugunni o'z ichiga olgan har davrga (backend: davrda yozilgan / bekor qilingan).
     const bonus = from <= today && today <= to ? current().bonus : null;
     // Urinishsiz operator: bonus faqat yetkazish / qaytarish / firibgarlik qarorida yoziladi — urinishsiz kunda ham.
-    if (current().fresh) return ok({ ...ZERO_STATS, ...bonusFields({ upsellBonus: 0, upsellBonusCount: 0 }, bonus), leads: 0, validLeads: 0, delivered: 0, refused: 0 });
+    if (current().fresh) return ok({ ...ZERO_STATS, ...bonusFields({ upsellBonus: 0, upsellBonusCount: 0 }, bonus), leads: 0, validLeads: 0, delivered: 0, refused: 0, ...quality });
     const account = findMockUserById(actor.id);
     if (!account) return undefined;
     const added = actor.id === FIXTURE_OPERATOR && from <= today && today <= to ? current().added : { confirmed: 0, upsold: 0 };
     if (from === today && to === today) {
       if (actor.id !== FIXTURE_OPERATOR) return undefined;
-      if (!added.confirmed) return ok({ ...TODAY_STATS, ...bonusFields(TODAY_STATS, bonus), leads: TODAY_COUNTS.leads, validLeads: TODAY_COUNTS.validLeads, delivered: 0, refused: 0 });
+      if (!added.confirmed) return ok({ ...TODAY_STATS, ...bonusFields(TODAY_STATS, bonus), leads: TODAY_COUNTS.leads, validLeads: TODAY_COUNTS.validLeads, delivered: 0, refused: 0, ...quality });
       // Yangi tasdiqlar (TC1/TC3): backend formulasi — tasdiq / yaroqli lid, qo'shimcha tovarli / tasdiq.
       const confirmed = TODAY_STATS.confirmed + added.confirmed;
       const validLeads = TODAY_COUNTS.validLeads + added.confirmed;
@@ -414,6 +417,7 @@ export const operatorCallsHandlers = [
         validLeads,
         delivered: 0,
         refused: 0,
+        ...quality,
       });
     }
     const period = periodOf(account, from, to, today);
@@ -431,6 +435,7 @@ export const operatorCallsHandlers = [
       validLeads: total.valid,
       delivered: total.received,
       refused: total.refused,
+      ...quality,
     });
   }),
 

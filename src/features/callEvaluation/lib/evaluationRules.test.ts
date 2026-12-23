@@ -1,129 +1,153 @@
 import { describe, expect, it } from 'vitest';
-import type { EvaluationTemplate, QuotaRow, TemplateDraftCriterion } from '../model/evaluationTypes';
+import type { QuotaRow, ReviewTemplate, TemplateDraftCriterion } from '../model/evaluationTypes';
 import {
   commentValid,
   criterionError,
+  criterionKey,
   currentWeek,
-  draftChanged,
   draftFromTemplate,
-  formTotal,
-  isMonday,
-  percentOf,
-  quotaState,
+  emptyQuotaRow,
+  operatorLabel,
+  quotaStateOf,
+  reviewBody,
+  reviewTotal,
   scoreErrors,
+  scoreText,
   scoreTone,
   sortQuotaRows,
   templateBody,
   templateError,
   weekEndOf,
   weekStart,
+  weightShare,
 } from './evaluationRules';
 
-/** FE-64 (TEL-12): kvota haftasi, ball va foiz, kvota holati, baho formasi va varaqa tekshiruvi. */
+/** FE-64 (TEL-12): kvota haftasi, umumiy ball (backend BE-89 formulasi), kvota holati, baho formasi va varaqa tekshiruvi. */
 
-const template: EvaluationTemplate = {
-  version: 3,
+const template: ReviewTemplate = {
+  id: '7',
+  version: 2,
   criteria: [
-    { id: 'c1', title: 'Salomlashish', description: null, maxScore: 40 },
-    { id: 'c2', title: 'Tasdiqlash', description: 'Narx va manzil', maxScore: 60 },
+    { key: 'greeting', title: 'Salomlashish', weight: 20, maxScore: 5 },
+    { key: 'confirm', title: 'Tasdiqlash', weight: 50, maxScore: 10 },
+    { key: 'address', title: 'Manzil', weight: 30, maxScore: 5 },
   ],
-  maxTotal: 100,
-  weeklyQuota: 5,
-  updatedAt: null,
-  updatedByName: null,
+  totalWeight: 100,
+  current: true,
+  createdBy: '18',
+  createdAt: '2026-12-10T09:00:00.000Z',
 };
 
-const row = (operatorId: string, operatorName: string, evaluated: number): QuotaRow => ({ operatorId, operatorName, evaluated, averagePercent: null, lastEvaluatedAt: null });
-const item = (title: string, maxScore: number | null, id: string | null = null): TemplateDraftCriterion => ({ key: title, id, title, description: '', maxScore });
+const row = (operatorId: string, reviews: number, done = reviews >= 5, warning = false): QuotaRow => ({
+  operatorId, reviews, required: 5, done, missing: Math.max(0, 5 - reviews), averageScore: null, answeredCalls: 10, warning,
+});
 
-describe('FE-64: kvota haftasi (dushanba–yakshanba, Toshkent)', () => {
-  it('hafta dushanbasi va oxiri', () => {
+const draft = (title: string, weight: number | null = 10, maxScore: number | null = 5, key: string | null = null): TemplateDraftCriterion => ({ uid: title, key, title, weight, maxScore });
+
+describe('FE-64: kvota haftasi (Toshkent, dushanba–yakshanba)', () => {
+  it('istalgan kun — o‘sha haftaning dushanbasi; yakshanba oldingi haftada', () => {
     expect(weekStart('2026-12-16')).toBe('2026-12-14');
     expect(weekStart('2026-12-14')).toBe('2026-12-14');
     expect(weekStart('2026-12-20')).toBe('2026-12-14');
-    expect(weekStart('2027-01-01')).toBe('2026-12-28');
-    expect(weekEndOf('2026-12-28')).toBe('2027-01-03');
-    expect(isMonday('2026-12-14')).toBe(true);
-    expect(isMonday('2026-12-15')).toBe(false);
-    expect(isMonday('14.12.2026')).toBe(false);
+    expect(weekEndOf('2026-12-14')).toBe('2026-12-20');
   });
 
-  it('joriy hafta Toshkent vaqti bo‘yicha: yakshanba 23:30 — o‘sha hafta, dushanba 00:10 — yangisi', () => {
-    expect(currentWeek(Date.parse('2026-12-20T23:30:00+05:00'))).toBe('2026-12-14');
-    expect(currentWeek(Date.parse('2026-12-21T00:10:00+05:00'))).toBe('2026-12-21');
-  });
-
-  it('TC4: kvota holati — bajarildi, yana N ta (joriy hafta), bajarilmadi (o‘tgan hafta)', () => {
-    const now = Date.parse('2026-12-16T12:00:00+05:00');
-    expect(quotaState(5, 5, '2026-12-14', now)).toBe('met');
-    expect(quotaState(6, 5, '2026-12-07', now)).toBe('met');
-    expect(quotaState(4, 5, '2026-12-14', now)).toBe('behind');
-    expect(quotaState(4, 5, '2026-12-07', now)).toBe('missed');
-  });
-
-  it('kvota ro‘yxati: yetmaganlar tepada (kami oldin), keyin bajarganlar; teng — ism bo‘yicha', () => {
-    const sorted = sortQuotaRows([row('1', 'Sabina X.', 6), row('2', 'Umida S.', 1), row('3', 'Lola A.', 0), row('4', 'Dilnoza R.', 2), row('5', 'Azamat B.', 5), row('6', 'Feruza Y.', 0)], 5);
-    expect(sorted.map((entry) => entry.operatorName)).toEqual(['Feruza Y.', 'Lola A.', 'Umida S.', 'Dilnoza R.', 'Azamat B.', 'Sabina X.']);
+  it('joriy hafta Toshkent vaqtida: yakshanba 23:30 (UTC 18:30) va dushanba 00:10 (UTC yakshanba 19:10)', () => {
+    expect(currentWeek(Date.parse('2026-12-20T18:30:00Z'))).toBe('2026-12-14');
+    expect(currentWeek(Date.parse('2026-12-20T19:10:00Z'))).toBe('2026-12-21');
   });
 });
 
-describe('FE-64: ball, foiz va baho formasi', () => {
-  it('foiz va rang: 85+ yaxshi, 60–84 o‘rtacha, past', () => {
-    expect(percentOf(86, 100)).toBe(86);
-    expect(percentOf(17, 20)).toBe(85);
-    expect(percentOf(5, 0)).toBe(0);
+describe('FE-64: umumiy ball — Σ(ball / max × og‘irlik) / Σ og‘irlik × 100', () => {
+  it('backend misoli: 4/5·20 + 7/10·50 + 5/5·30 = 81; bo‘sh — 0 deb hisoblanadi', () => {
+    expect(reviewTotal(template.criteria, { greeting: 4, confirm: 7, address: 5 })).toBe(81);
+    expect(reviewTotal(template.criteria, { greeting: 5, confirm: 10, address: 5 })).toBe(100);
+    expect(reviewTotal(template.criteria, { greeting: null, confirm: 10, address: 5 })).toBe(80);
+  });
+
+  it('og‘irliklar yig‘indisi 100 emas — ulush bo‘yicha, 2 xonagacha', () => {
+    const criteria = [{ key: 'a', title: 'A', weight: 1, maxScore: 3 }, { key: 'b', title: 'B', weight: 2, maxScore: 3 }];
+    expect(reviewTotal(criteria, { a: 1, b: 3 })).toBe(77.78);
+    expect(weightShare(1, 3)).toBe(33.3);
+    expect(weightShare(25, 100)).toBe(25);
+    expect(scoreText(85.5)).toBe('85.5');
+    expect(scoreText(66.666)).toBe('66.67');
+  });
+
+  it('rang: 85+ yaxshi, 60–84 o‘rtacha, < 60 past', () => {
     expect(scoreTone(85)).toBe('success');
-    expect(scoreTone(84)).toBe('warning');
+    expect(scoreTone(84.99)).toBe('warning');
     expect(scoreTone(60)).toBe('warning');
-    expect(scoreTone(59)).toBe('danger');
+    expect(scoreTone(59.5)).toBe('danger');
+  });
+});
+
+describe('FE-64: kvota holati va tartib (TC4)', () => {
+  it('bajarildi / yetmaydi / hafta tugadi — «Bajarilmadi»', () => {
+    expect(quotaStateOf(row('1', 5))).toBe('met');
+    expect(quotaStateOf(row('1', 3))).toBe('behind');
+    expect(quotaStateOf(row('1', 3, false, true))).toBe('missed');
+    expect(emptyQuotaRow('9', 5, true)).toMatchObject({ reviews: 0, missing: 5, done: false, warning: true });
   });
 
-  it('har mezonga ball: kiritilmagan, kasr, manfiy va maksimumdan katta — xato', () => {
-    expect(scoreErrors(template.criteria, { c1: null, c2: 30 })).toEqual({ c1: 'required' });
-    expect(scoreErrors(template.criteria, { c1: 41, c2: 2.5 })).toEqual({ c1: 'range', c2: 'range' });
-    expect(scoreErrors(template.criteria, { c1: -1, c2: 60 })).toEqual({ c1: 'range' });
-    expect(scoreErrors(template.criteria, { c1: 0, c2: 60 })).toEqual({});
-    expect(formTotal(template.criteria, { c1: 35, c2: null })).toBe(35);
+  it('yetmaganlar tepada (kam baholangan oldin), keyin bajarganlar; teng — ism bo‘yicha; ismsiz — #ID', () => {
+    const names = new Map([['1', 'Shohruh M.'], ['2', 'Dilnoza R.'], ['3', 'Temur K.'], ['4', 'Aziz B.']]);
+    const sorted = sortQuotaRows([row('1', 6), row('2', 2), row('3', 4), row('4', 2)], (id) => operatorLabel(names, id));
+    expect(sorted.map((item) => item.operatorId)).toEqual(['4', '2', '3', '1']);
+    expect(operatorLabel(names, '99')).toBe('#99');
   });
+});
 
-  it('izoh majburiy: 3–1000 belgi (bo‘shliqsiz)', () => {
-    expect(commentValid('  ok ')).toBe(false);
-    expect(commentValid('Yaxshi')).toBe(true);
+describe('FE-64: baho formasi', () => {
+  it('har mezonga 0–max butun son; izoh ixtiyoriy, ≤ 1000', () => {
+    expect(scoreErrors(template.criteria, { greeting: null, confirm: 11, address: 2.5 })).toEqual({ greeting: 'required', confirm: 'range', address: 'range' });
+    expect(scoreErrors(template.criteria, { greeting: 0, confirm: 10, address: 5 })).toEqual({});
+    expect(commentValid('')).toBe(true);
+    expect(commentValid('x'.repeat(1000))).toBe(true);
     expect(commentValid('x'.repeat(1001))).toBe(false);
   });
+
+  it('tana: varaqa id si, ballar varaqa tartibida; bo‘sh izoh yuborilmaydi', () => {
+    expect(reviewBody(template, { address: 5, greeting: 4, confirm: 7 }, '  ')).toEqual({
+      templateId: '7', scores: [{ key: 'greeting', score: 4 }, { key: 'confirm', score: 7 }, { key: 'address', score: 5 }],
+    });
+    expect(reviewBody(template, { greeting: 4, confirm: 7, address: 5 }, ' Yaxshi ').comment).toBe('Yaxshi');
+  });
 });
 
-describe('FE-64: varaqa muharriri', () => {
-  it('mezon xatolari: nom bo‘sh, qisqa, takror (katta-kichik harfsiz), ball 1–100 butun', () => {
-    expect(criterionError([item('', 10)], 0)).toBe('titleRequired');
-    expect(criterionError([item('A', 10)], 0)).toBe('titleLength');
-    expect(criterionError([item('Manzil', 10), item('manzil ', 10)], 1)).toBe('titleDuplicate');
-    expect(criterionError([item('Manzil', 10), item('manzil', 10)], 0)).toBeNull();
-    expect(criterionError([item('Manzil', 0)], 0)).toBe('scoreRange');
-    expect(criterionError([item('Manzil', 12.5)], 0)).toBe('scoreRange');
-    expect(criterionError([item('Manzil', null)], 0)).toBe('scoreRange');
+describe('FE-64: varaqa muharriri (admin)', () => {
+  it('mezon xatolari: nom 2–120, takror nom, og‘irlik 1–100, eng yuqori ball 1–10', () => {
+    expect(criterionError([draft(' ')], 0)).toBe('titleRequired');
+    expect(criterionError([draft('A')], 0)).toBe('titleLength');
+    expect(criterionError([draft('Salom'), draft('salom ')], 1)).toBe('titleDuplicate');
+    expect(criterionError([draft('Salom', 0)], 0)).toBe('weightRange');
+    expect(criterionError([draft('Salom', 101)], 0)).toBe('weightRange');
+    expect(criterionError([draft('Salom', 10, 11)], 0)).toBe('maxScoreRange');
+    expect(criterionError([draft('Salom', 10, null)], 0)).toBe('maxScoreRange');
+    expect(criterionError([draft('Salom', 100, 10)], 0)).toBeNull();
   });
 
-  it('varaqa: 1–15 mezon, yig‘indi 100', () => {
+  it('varaqa: 1–20 mezon; og‘irliklar yig‘indisi istalgan', () => {
     expect(templateError([])).toBe('count');
-    expect(templateError([item('Salomlashish', 40), item('Tasdiqlash', 55)])).toBe('total');
-    expect(templateError([item('Salomlashish', 40), item('', 60)])).toBe('criteria');
-    expect(templateError([item('Salomlashish', 40), item('Tasdiqlash', 60)])).toBeNull();
-    expect(templateError(Array.from({ length: 16 }, (_, index) => item(`Mezon ${index.toString()}`, 5)))).toBe('count');
+    expect(templateError(Array.from({ length: 21 }, (_, index) => draft(`Mezon ${index.toString()}`)))).toBe('count');
+    expect(templateError([draft('Salom', 7, 3), draft('Manzil', 1, 1)])).toBeNull();
+    expect(templateError([draft('Salom'), draft('M')])).toBe('criteria');
   });
 
-  it('PUT tanasi: yangi mezonda id yo‘q, bo‘sh izoh yuborilmaydi; o‘zgarish tartibni ham sezadi', () => {
-    const draft = draftFromTemplate(template);
-    expect(draftChanged(template, draft)).toBe(false);
-    expect(draftChanged(template, [draft[1], draft[0]])).toBe(true);
-    const body = templateBody(3, [{ ...draft[0], maxScore: 30 }, draft[1], item('  Yangi mezon ', 10)]);
-    expect(body).toEqual({
-      version: 3,
-      criteria: [
-        { id: 'c1', title: 'Salomlashish', maxScore: 30 },
-        { id: 'c2', title: 'Tasdiqlash', description: 'Narx va manzil', maxScore: 60 },
-        { title: 'Yangi mezon', maxScore: 10 },
-      ],
-    });
+  it('kalit nomdan: lotin, apostrofsiz, kirill → lotin, takror — _2; mavjud kalit saqlanadi', () => {
+    expect(criterionKey('Manzil va telefonni tekshirish', new Set())).toBe('manzil_va_telefonni_tekshirish');
+    expect(criterionKey('Qo‘shimcha tovar taklifi', new Set())).toBe('qoshimcha_tovar_taklifi');
+    expect(criterionKey('Приветствие клиента', new Set())).toBe('privetstvie_klienta');
+    expect(criterionKey('5 daqiqada javob', new Set())).toBe('m_5_daqiqada_javob');
+    expect(criterionKey('!!!', new Set())).toBe('mezon');
+    expect(criterionKey('Salom', new Set(['salom', 'salom_2']))).toBe('salom_3');
+    const long = criterionKey('a'.repeat(60), new Set(['a'.repeat(40)]));
+    expect(long).toHaveLength(40);
+    expect(long.endsWith('_2')).toBe(true);
+    expect(/^[a-z][a-z0-9_]{0,39}$/.test(criterionKey('Ёлка ўйин', new Set()))).toBe(true);
+
+    const body = templateBody([...draftFromTemplate(template), draft(' Salomlashish va xayrlashish ', 15, 5)]);
+    expect(body.criteria.map((item) => item.key)).toEqual(['greeting', 'confirm', 'address', 'salomlashish_va_xayrlashish']);
+    expect(body.criteria[3]).toEqual({ key: 'salomlashish_va_xayrlashish', title: 'Salomlashish va xayrlashish', weight: 15, maxScore: 5 });
   });
 });

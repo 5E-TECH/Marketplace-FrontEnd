@@ -322,7 +322,7 @@ test('rollar: menyuda «Postback va API» dan keyin; boshqa rol sahifasi — 403
   await loginSeller(page);
   // Faqat menyu bandlari (pastdagi balans kartasining «Balans» havolasi emas).
   await expect(mainNav(page).getByRole('listitem').getByRole('link')).toHaveText([
-    'Bosh sahifa', 'Offerlar', 'Mening sahifalarim', 'Statistika', 'Lidlar', 'Balans', 'Postback va API', 'Lid taqsimoti', 'Sifat va choralar', 'Profil',
+    'Bosh sahifa', 'Offerlar', 'Mening sahifalarim', 'Statistika', 'Lidlar', 'Balans', 'Postback va API', 'Lid taqsimoti', 'Sifat va choralar', 'Akademiya', 'Profil',
   ]);
   await page.goto('/supervisor/distribution');
   await expect(pageTitle(page)).toHaveText('Ruxsat yo‘q');

@@ -357,7 +357,8 @@ export default function AffiliateRulesPage() {
             <Link to="/affiliate/offers" className={styles.asideLink}>{t('sr.creatives.link')}<ChevronRight aria-hidden /></Link>
           </section>
           <DocumentsCard onRead={() => setReading(true)} />
-          <p className={styles.academy}><BookOpen aria-hidden /><span><strong>{t('sr.academy.title')}</strong> — {t('sr.academy.text')}</span></p>
+          {/* FE-60: akademiya ochildi — izoh bo'limga olib boradi. */}
+          <p className={styles.academy}><BookOpen aria-hidden /><span><strong>{t('sr.academy.title')}</strong> — <Link to="/affiliate/academy" className={styles.academyLink}>{t('sr.academy.text')}</Link></span></p>
         </aside>
       </div>
       {reading ? <LegalDocumentModal document={privacy.data ?? null} onClose={() => setReading(false)} /> : null}
