@@ -12,7 +12,7 @@ import { mainNav, pageTitle } from './support/shell';
  * 900005703 Bekzod — rad etilgan; 900005705 Javohir — shartnomaning yangi versiyasi. Soat — 14.01.2027, 14:37 (Toshkent).
  */
 const NOW = Date.parse('2027-01-14T09:37:00Z');
-const STAFF_OPERATOR_MENU = ['Ish joyi', 'Rejalashtirilgan qo‘ng‘iroqlar', 'Mening qo‘ng‘iroqlarim', 'Mening buyurtmalarim', 'Statistikam'];
+const STAFF_OPERATOR_MENU = ['Ish joyi', 'Rejalashtirilgan qo‘ng‘iroqlar', 'Mening qo‘ng‘iroqlarim', 'Mening buyurtmalarim', 'Smenam', 'Statistikam'];
 
 test.use({ viewport: { width: 1440, height: 1000 } });
 

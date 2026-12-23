@@ -367,7 +367,7 @@ export default function AdminSellersPage() {
         </div>
         <SheetSelect label={t('sel.filter.sort')} value={sort} options={sortOptions} onChange={(value) => update({ saralash: value === 'leads' ? null : value })} />
       </Dialog>
-      <SellerDialogs state={dialog} onClose={() => setDialog(null)} returnTo="/admin/sellers" />
+      <SellerDialogs state={dialog} onClose={() => setDialog(null)} />
     </div>
   );
 }

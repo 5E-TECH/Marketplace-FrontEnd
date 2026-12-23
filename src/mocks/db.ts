@@ -19,6 +19,7 @@ import { resetMockComplaints } from './handlers/complaints';
 import { resetMockAdminSellers } from './handlers/adminSellers';
 import { resetMockDeliveryTests } from './handlers/deliveryTests';
 import { resetMockElchiForecast } from './handlers/elchiForecast';
+import { resetMockShifts } from './shiftStore';
 import { resetMockBroadcasts } from './handlers/broadcasts';
 import { resetMockIntegrations } from './handlers/affiliateIntegrations';
 import { resetMockWithdrawals } from './handlers/financeWithdrawals';
@@ -86,6 +87,8 @@ function streams(): Schemas['AffiliateStreamDto'][] {
     hasCapiToken: index === 0,
     postbackSecretSetAt: null,
     capiTokenSetAt: null,
+    hasTiktokToken: false,
+    tiktokTokenSetAt: null,
     clicks: stream.clicks,
     leads: stream.leads,
     sales: stream.sales,
@@ -223,6 +226,7 @@ export function resetMockDb(): void {
   resetMockAdminSellers();
   resetMockDeliveryTests();
   resetMockElchiForecast();
+  resetMockShifts();
   resetMockBroadcasts();
   resetMockModerationLists();
   resetMockIntegrations();

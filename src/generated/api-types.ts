@@ -642,23 +642,6 @@ export interface paths {
         patch: operations["NotificationsController_markRead"];
         trace?: never;
     };
-    "/api/v1/admin/dashboard": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Platforma statistikasi (do‘kon/user/buyurtma + GMV/daromad) */
-        get: operations["AdminDashboardController_dashboard"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/admin/users": {
         parameters: {
             query?: never;
@@ -725,23 +708,6 @@ export interface paths {
         head?: never;
         /** Foydalanuvchi profil tilini almashtirish (uz | ru) */
         patch: operations["AdminUsersController_updateLanguage"];
-        trace?: never;
-    };
-    "/api/v1/admin/users/{id}/impersonate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Foydalanuvchi nomidan 15 daqiqalik vaqtinchalik kirish */
-        post: operations["AdminUsersController_impersonate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/v1/admin/users/{id}/block": {
@@ -2406,23 +2372,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/integration/markets/sync-tariffs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Mavjud Elchi marketlari tariflarini catalog bilan sinxronlash */
-        post: operations["AdminIntegrationController_syncMarketTariffs"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/admin/integration/shipments": {
         parameters: {
             query?: never;
@@ -2454,23 +2403,6 @@ export interface paths {
         get: operations["AdminIntegrationController_webhooks"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/integration/shops/{id}/reprovision": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Do‘konni Elchi marketida idempotent qayta provision */
-        post: operations["AdminIntegrationController_reprovision"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3409,6 +3341,46 @@ export interface paths {
          * @description Urinishlar (vaqt, javob kodi, xato), yuborilgan so‘rov (token yo‘q, telefon faqat xeshlangan, mijoz IP si yashirilgan) va Meta javobi (1 KB gacha). Faqat o‘z sahifasining qatori.
          */
         get: operations["AffiliateStreamsController_capiDelivery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/affiliate/tiktok-deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * TikTok Events API yuborish jurnali: Lead va Purchase, holat va xato sababi (BE-111)
+         * @description Filtrlar va `summary` — `GET /affiliate/capi-deliveries` niki bilan bir xil.
+         */
+        get: operations["AffiliateStreamsController_tiktokDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/affiliate/tiktok-deliveries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * TikTok Events API qatori tafsiloti (BE-111)
+         * @description Urinishlar (vaqt, javob kodi, xato), yuborilgan so‘rov (token yo‘q, mijoz IP si va telefon xeshi yashirilgan) va TikTok javobi (1 KB gacha). Faqat o‘z sahifasining qatori.
+         */
+        get: operations["AffiliateStreamsController_tiktokDelivery"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5390,7 +5362,7 @@ export interface paths {
         put?: never;
         /**
          * Qabul aktiga e’tiroz (FE-23 §6.5)
-         * @description Faqat `RECEIVED` yoki `DISCREPANCY` (akt bor), bitta aktga bitta e’tiroz, akt tuzilganidan 14 kun ichida (kartada `disputeUntil`) [taklif]. Optovik holati tekshirilmaydi (to‘xtatilgan ham yuboradi). Tekshiruv tartibi: postavka (boshqa optovikniki ham — 404) → akt (409) → takror (409) → muddat (409) → matn (1…1000, bo‘shliqlar qirqiladi — 400 `details[text]`) → fayllar: yuklangan tartibda, tur fayl tarkibidan (nom va MIME emas) — bo‘sh `FILE_REQUIRED`, 10 MB dan katta `FILE_TOO_LARGE`, boshqa tur `FILE_TYPE_INVALID` (hammasi 400, nom `message` da). Fayllar yopiq saqlanadi. Superadmin «nomidan kirish» — 403. Javobni admin beradi — kartada `dispute.answer`. Audit `inventory.inbound.dispute`. Bir daqiqada 10 tadan ortiq — 429.
+         * @description Faqat `RECEIVED` yoki `DISCREPANCY` (akt bor), bitta aktga bitta e’tiroz, akt tuzilganidan 14 kun ichida (kartada `disputeUntil`) [taklif]. Optovik holati tekshirilmaydi (to‘xtatilgan ham yuboradi). Tekshiruv tartibi: postavka (boshqa optovikniki ham — 404) → akt (409) → takror (409) → muddat (409) → matn (1…1000, bo‘shliqlar qirqiladi — 400 `details[text]`) → fayllar: yuklangan tartibda, tur fayl tarkibidan (nom va MIME emas) — bo‘sh `FILE_REQUIRED`, 10 MB dan katta `FILE_TOO_LARGE`, boshqa tur `FILE_TYPE_INVALID` (hammasi 400, nom `message` da). Fayllar yopiq saqlanadi. Javobni admin beradi — kartada `dispute.answer`. Audit `inventory.inbound.dispute`. Bir daqiqada 10 tadan ortiq — 429.
          */
         post: operations["WholesalerShipmentsController_dispute"];
         delete?: never;
@@ -5410,7 +5382,7 @@ export interface paths {
         put?: never;
         /**
          * E’tiroz faylini ochish — 10 daqiqalik imzolangan havola (FE-23 §6.5)
-         * @description O‘z postavkasidagi e’tirozning fayli — o‘zi yuborgani ham, admin javobiniki ham (`dispute.attachments[].id`, `dispute.answer.attachments[].id`). Boshqa optovikning postavkasi, boshqa postavkaning fayli yoki yo‘q fayl — 404 «Fayl topilmadi». Optovik holati tekshirilmaydi; superadmin «nomidan kirish» rejimida ham ochiladi (o‘qish). Havola `GET /signed-files/{token}` — kirishsiz, keshlanmaydi.
+         * @description O‘z postavkasidagi e’tirozning fayli — o‘zi yuborgani ham, admin javobiniki ham (`dispute.attachments[].id`, `dispute.answer.attachments[].id`). Boshqa optovikning postavkasi, boshqa postavkaning fayli yoki yo‘q fayl — 404 «Fayl topilmadi». Optovik holati tekshirilmaydi. Havola `GET /signed-files/{token}` — kirishsiz, keshlanmaydi.
          */
         post: operations["WholesalerShipmentsController_disputeFileLink"];
         delete?: never;
@@ -5627,7 +5599,7 @@ export interface paths {
         put?: never;
         /**
          * Rekvizit o‘zgarishi so‘rovi: nom, rahbar, manzil, asos hujjat (FE-23 §10)
-         * @description Faqat faol optovik. `WHOLESALER_REQUISITES_CHANGE_ENABLED` o‘chiq (sukut) — 501 (admin panelida ko‘rib chiqish oynasi chiqquncha) [taklif]. STIR o‘zgarmaydi: tanada `tin` — 400. `address` berilmasa yoki bo‘sh — manzil o‘zgarmaydi (javobda null). `documentId` — oldin `POST /wholesaler/documents` (KYC) bilan yuklangan o‘z yopiq hujjati; boshqasi — 400 `details[documentId]`. Qiymatlar hozirgisi bilan bir xil va hujjatsiz — 400; bir xil + hujjat — so‘rov bo‘ladi. Ochiq (`PENDING`) so‘rov bor — 409 `CHANGE_REQUEST_PENDING`; bir soatda 5 tadan ortiq — 429. Yangi so‘rov rad etilgan eski so‘rovni kabinetdan yopadi. Superadmin «nomidan kirish» — 403. Audit `wholesaler.requisites-change.request` (o‘zgargan maydon nomlari).
+         * @description Faqat faol optovik. `WHOLESALER_REQUISITES_CHANGE_ENABLED` o‘chiq (sukut) — 501 (admin panelida ko‘rib chiqish oynasi chiqquncha) [taklif]. STIR o‘zgarmaydi: tanada `tin` — 400. `address` berilmasa yoki bo‘sh — manzil o‘zgarmaydi (javobda null). `documentId` — oldin `POST /wholesaler/documents` (KYC) bilan yuklangan o‘z yopiq hujjati; boshqasi — 400 `details[documentId]`. Qiymatlar hozirgisi bilan bir xil va hujjatsiz — 400; bir xil + hujjat — so‘rov bo‘ladi. Ochiq (`PENDING`) so‘rov bor — 409 `CHANGE_REQUEST_PENDING`; bir soatda 5 tadan ortiq — 429. Yangi so‘rov rad etilgan eski so‘rovni kabinetdan yopadi. Audit `wholesaler.requisites-change.request` (o‘zgargan maydon nomlari).
          */
         post: operations["WholesalerProfileChangesController_requestRequisitesChange"];
         delete?: never;
@@ -5667,7 +5639,7 @@ export interface paths {
         put?: never;
         /**
          * Bank hisobini o‘zgartirish, 1-qadam: yangi hisob va bank xati — kirish raqamiga SMS kod (FE-23 §10)
-         * @description Faqat faol optovik. Avval so‘rov tekshiriladi (SMS sarflanmasin): MFO 5 raqam, hisob 20 raqam, hozirgi hisob bilan bir xil — 400 `details[bankAccount]`; `documentId` — oldin `POST /wholesaler/documents` (KYC) bilan yuklangan o‘z yopiq hujjati, yo‘q yoki boshqasi — 400 `details[documentId]`; tekshiruvdagi (`PENDING`) bank so‘rovi bor — 409 `CHANGE_REQUEST_PENDING`; bir soatda 5 tadan ortiq — 429. Keyin 6 raqamli kod optovikning o‘z kirish raqamiga (5 daqiqa, `sentTo` — o‘sha raqam to‘liq). Kod kutayotgan eski so‘rov (va uning kodi) almashtiriladi — «Qayta yuborish» va «Orqaga → Davom» shu yo‘lni qayta chaqiradi (409 emas). Kod yuborilmasa (identity xatosi) so‘rov bekor bo‘ladi va xato o‘zgarmay qaytadi. [taklif] Kirish raqami oxirgi 72 soatda almashtirilgan — 409 `RECENT_PHONE_CHANGE`. Shu raqamga 3 marta xato kod — 15 daqiqa 423. Superadmin «nomidan kirish» — 403. Hisob hali o‘zgarmaydi: tasdiqlangan kod bilan so‘rov admin tekshiruviga tushadi, to‘lovlar admin tasdiqlaguncha eski hisobga.
+         * @description Faqat faol optovik. Avval so‘rov tekshiriladi (SMS sarflanmasin): MFO 5 raqam, hisob 20 raqam, hozirgi hisob bilan bir xil — 400 `details[bankAccount]`; `documentId` — oldin `POST /wholesaler/documents` (KYC) bilan yuklangan o‘z yopiq hujjati, yo‘q yoki boshqasi — 400 `details[documentId]`; tekshiruvdagi (`PENDING`) bank so‘rovi bor — 409 `CHANGE_REQUEST_PENDING`; bir soatda 5 tadan ortiq — 429. Keyin 6 raqamli kod optovikning o‘z kirish raqamiga (5 daqiqa, `sentTo` — o‘sha raqam to‘liq). Kod kutayotgan eski so‘rov (va uning kodi) almashtiriladi — «Qayta yuborish» va «Orqaga → Davom» shu yo‘lni qayta chaqiradi (409 emas). Kod yuborilmasa (identity xatosi) so‘rov bekor bo‘ladi va xato o‘zgarmay qaytadi. [taklif] Kirish raqami oxirgi 72 soatda almashtirilgan — 409 `RECENT_PHONE_CHANGE`. Shu raqamga 3 marta xato kod — 15 daqiqa 423. Hisob hali o‘zgarmaydi: tasdiqlangan kod bilan so‘rov admin tekshiruviga tushadi, to‘lovlar admin tasdiqlaguncha eski hisobga.
          */
         post: operations["WholesalerProfileChangesController_requestBankChange"];
         delete?: never;
@@ -5687,7 +5659,7 @@ export interface paths {
         put?: never;
         /**
          * Bank hisobini o‘zgartirish, 2-qadam: SMS kod — so‘rov admin tekshiruviga (PENDING)
-         * @description Kod to‘g‘ri — so‘rov admin tekshiruviga tushadi (`PENDING`), adminlarga kabinet xabari; javob — profil `bankChangeRequest` shakli. Hisob admin tasdiqlaguncha o‘zgarmaydi (to‘lovlar eski hisobga). Kod tekshirilishidan oldin so‘rov tekshiriladi (kod behuda sarflanmasin): boshqa optovikniki, noma’lum yoki noto‘g‘ri ID — 404; bekor qilingan yoki yangi kod so‘ralgan — 410; ko‘rib chiqilgan — 409. Allaqachon `PENDING` (javob yo‘qolib, tasdiq qayta yuborilgan) — o‘sha so‘rov, kod qayta tekshirilmaydi. Kod noto‘g‘ri — 400 `OTP_INVALID` (`attemptsLeft`); muddati o‘tgan — 410 `OTP_EXPIRED`; 3-xato — 423. Faqat faol optovik; «nomidan kirish» — 403. Audit `wholesaler.bank-change.request` (hisobning faqat oxirgi 4 raqami).
+         * @description Kod to‘g‘ri — so‘rov admin tekshiruviga tushadi (`PENDING`), adminlarga kabinet xabari; javob — profil `bankChangeRequest` shakli. Hisob admin tasdiqlaguncha o‘zgarmaydi (to‘lovlar eski hisobga). Kod tekshirilishidan oldin so‘rov tekshiriladi (kod behuda sarflanmasin): boshqa optovikniki, noma’lum yoki noto‘g‘ri ID — 404; bekor qilingan yoki yangi kod so‘ralgan — 410; ko‘rib chiqilgan — 409. Allaqachon `PENDING` (javob yo‘qolib, tasdiq qayta yuborilgan) — o‘sha so‘rov, kod qayta tekshirilmaydi. Kod noto‘g‘ri — 400 `OTP_INVALID` (`attemptsLeft`); muddati o‘tgan — 410 `OTP_EXPIRED`; 3-xato — 423. Faqat faol optovik. Audit `wholesaler.bank-change.request` (hisobning faqat oxirgi 4 raqami).
          */
         post: operations["WholesalerProfileChangesController_confirmBankChange"];
         delete?: never;
@@ -5727,7 +5699,7 @@ export interface paths {
         put?: never;
         /**
          * Kirish raqamini almashtirish, 1-qadam: yangi raqamga SMS kod (FE-23 §10)
-         * @description Kod YANGI raqamga (5 daqiqa), `sentTo` — o‘sha raqam. Optovikning har qanday holatida (hisob xavfsizligi), lekin superadmin «nomidan kirish» rejimida — 403. Raqam `+998` va 9 raqam; operator ro‘yxatda bo‘lmasa — 400 `PHONE_OPERATOR_INVALID`; hozirgi raqam — 400; boshqa hisobniki — 409 `PHONE_ALREADY_REGISTERED`. Kutayotgan eski so‘rov (va uning kodi) bekor bo‘ladi — «Qayta yuborish» shu yo‘lni qayta chaqiradi. Shu raqamga 3 marta xato kod — 15 daqiqa 423. Bir soatda 5 tadan ortiq so‘rov — 429. Kod faqat shu foydalanuvchiniki: boshqa hisob shu raqamni so‘rasa ham kodi va xato hisobi alohida. [taklif, 99-savol] Eski raqamga kod so‘ralmaydi (frontendda bitta kod oynasi).
+         * @description Kod YANGI raqamga (5 daqiqa), `sentTo` — o‘sha raqam. Optovikning har qanday holatida (hisob xavfsizligi). Raqam `+998` va 9 raqam; operator ro‘yxatda bo‘lmasa — 400 `PHONE_OPERATOR_INVALID`; hozirgi raqam — 400; boshqa hisobniki — 409 `PHONE_ALREADY_REGISTERED`. Kutayotgan eski so‘rov (va uning kodi) bekor bo‘ladi — «Qayta yuborish» shu yo‘lni qayta chaqiradi. Shu raqamga 3 marta xato kod — 15 daqiqa 423. Bir soatda 5 tadan ortiq so‘rov — 429. Kod faqat shu foydalanuvchiniki: boshqa hisob shu raqamni so‘rasa ham kodi va xato hisobi alohida. [taklif, 99-savol] Eski raqamga kod so‘ralmaydi (frontendda bitta kod oynasi).
          */
         post: operations["WholesalerProfileChangesController_requestPhoneChange"];
         delete?: never;
@@ -5747,7 +5719,7 @@ export interface paths {
         put?: never;
         /**
          * Kirish raqamini almashtirish, 2-qadam: SMS kod — raqam almashadi, hamma sessiyalar yopiladi
-         * @description Kod to‘g‘ri — kirish raqami almashadi, eski raqam bilan kirib bo‘lmaydi; `auth_version` +1 (hamma access token, shu so‘rovniki ham, darhol yaroqsiz) va hamma refresh sessiyalar (shu qurilma ham) yopiladi. Javobdan keyin frontend `POST /auth/logout` (eskirgan token bilan ham ishlaydi) va `/login`. Javob yo‘qolib, tasdiq qayta yuborilsa — 401 (token o‘lgan): bu kutilgan holat, raqam almashgan — yangi raqam bilan kiring. Optovik yozuvidagi aloqa raqami (`phone`) eski kirish raqamiga teng bo‘lsa, u ham yangilanadi [taklif]. Xatolar: boshqaning, noma’lum yoki noto‘g‘ri ID — 404; kod noto‘g‘ri — 400 `OTP_INVALID` (`attemptsLeft`); muddati o‘tgan yoki yangi kod so‘ralgan — 410 `OTP_EXPIRED`; 3-xato — 423; raqam shu orada boshqa hisobga biriktirilgan — 409 `PHONE_ALREADY_REGISTERED` (kod ishlatilmaydi). «Nomidan kirish» — 403. Audit `wholesaler.phone.change` (raqamlarning faqat oxirgi 4 raqami).
+         * @description Kod to‘g‘ri — kirish raqami almashadi, eski raqam bilan kirib bo‘lmaydi; `auth_version` +1 (hamma access token, shu so‘rovniki ham, darhol yaroqsiz) va hamma refresh sessiyalar (shu qurilma ham) yopiladi. Javobdan keyin frontend `POST /auth/logout` (eskirgan token bilan ham ishlaydi) va `/login`. Javob yo‘qolib, tasdiq qayta yuborilsa — 401 (token o‘lgan): bu kutilgan holat, raqam almashgan — yangi raqam bilan kiring. Optovik yozuvidagi aloqa raqami (`phone`) eski kirish raqamiga teng bo‘lsa, u ham yangilanadi [taklif]. Xatolar: boshqaning, noma’lum yoki noto‘g‘ri ID — 404; kod noto‘g‘ri — 400 `OTP_INVALID` (`attemptsLeft`); muddati o‘tgan yoki yangi kod so‘ralgan — 410 `OTP_EXPIRED`; 3-xato — 423; raqam shu orada boshqa hisobga biriktirilgan — 409 `PHONE_ALREADY_REGISTERED` (kod ishlatilmaydi). Audit `wholesaler.phone.change` (raqamlarning faqat oxirgi 4 raqami).
          */
         post: operations["WholesalerProfileChangesController_confirmPhoneChange"];
         delete?: never;
@@ -6330,6 +6302,92 @@ export interface paths {
          * @description `upsellBonus` va `saleBonus` dan kamida bittasi; yuborilmagani o‘zgarmaydi. Yangi summa keyin yetkazilgan buyurtmalarga qo‘llanadi; avval yozilgan bonuslar o‘z summasi bilan qoladi. Izoh majburiy (BE-27, ADM-6). Audit: `operator-bonus.settings` (`entityType=OperatorBonusSetting`) — yuborilgan har summa uchun bitta yozuv: `field` (`upsellBonus` yoki `saleBonus`), eski va yangi summa, izoh.
          */
         put: operations["AdminOperatorBonusController_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calls/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Telefoniya hisoboti: qo‘ng‘iroqlar soni, javob foizi, o‘rtacha davomiylik (TEL-15)
+         * @description Davr — Toshkent kunlari (sukut — oxirgi 7 kun, ko‘pi bilan 366). `groupBy`: NUMBER (har raqam bo‘yicha javob foizi, sukut), DAY, OPERATOR, CHANNEL. `totals.calls` — shu davr va operator bo‘yicha `GET /calls` dagi `total`.
+         */
+        get: operations["CallReportController_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/phone-numbers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Raqamlar to‘plami: holat, spam belgisi, javob foizi
+         * @description Ishlatiladigan raqamlar (`usable`) qo‘ng‘iroqlarda navbat bilan tanlanadi. `replacementEnabled: false` — provayderda almashtirish hali ulanmagan (EQ-02): past raqam faqat spam deb belgilanadi.
+         */
+        get: operations["AdminPhoneNumbersController_list"];
+        put?: never;
+        /** Raqam qo‘shish (darhol navbatga kiradi) */
+        post: operations["AdminPhoneNumbersController_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/phone-numbers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Raqamni to‘plamdan olib tashlash
+         * @description Eski qo‘ng‘iroqlar hisobotda qoladi; raqamni keyin qayta qo‘shish mumkin. O‘chirilgan raqam `TELEPHONY_CALLER_ID` da yozilgan bo‘lsa ham qo‘ng‘iroqlarda ishlatilmaydi.
+         */
+        delete: operations["AdminPhoneNumbersController_remove"];
+        options?: never;
+        head?: never;
+        /**
+         * Holat (ACTIVE, INACTIVE) va spam belgisi
+         * @description Kamida bitta maydon. `spam: false` — belgi olinadi va javob foizi shu paytdan qaytadan hisoblanadi.
+         */
+        patch: operations["AdminPhoneNumbersController_update"];
+        trace?: never;
+    };
+    "/api/v1/admin/settings/phone-numbers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Raqamlar tekshiruvi: javob foizi chegarasi va davri */
+        get: operations["AdminPhoneNumberSettingsController_get"];
+        /**
+         * Chegara va davrni o‘zgartirish (superadmin)
+         * @description Keyingi kunlik tekshiruvdan qo‘llanadi; mavjud spam belgilari o‘zgarmaydi. Auditda avvalgi va yangi qiymat.
+         */
+        put: operations["AdminPhoneNumberSettingsController_set"];
         post?: never;
         delete?: never;
         options?: never;
@@ -8642,6 +8700,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customer/auth/otp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mijoz kabineti: SMS kod yuborish (kod 5 daqiqa)
+         * @description Har raqamga kod yuboriladi va javob bir xil — raqamning buyurtmasi bor-yo‘qligi bilinmaydi. Bitta raqamga daqiqasiga 1 ta, sutkasiga 10 ta kod.
+         */
+        post: operations["CustomerAuthController_sendOtp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer/auth/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mijoz kabineti: SMS kodni tekshirish → mijoz tokeni (1 soat) */
+        post: operations["CustomerAuthController_verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buyurtmalarim: holat, trek va summa (yangisi tepada)
+         * @description Shu telefondagi sotuvchi sahifasi va sayt buyurtmalari, hali tasdiqlanmagan arizalar ham (`PENDING`).
+         */
+        get: operations["CustomerOrdersController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bitta buyurtma */
+        get: operations["CustomerOrdersController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer/orders/{id}/repeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * «Qayta buyurtma»: o‘sha tovarlar bilan yangi sayt buyurtmasi
+         * @description Joriy sayt narxida, `POST /storefront/orders` qoidalari bilan (dublikat, qora ro‘yxat, SMS yoki qo‘ng‘iroq). `contact` berilmasa o‘sha buyurtmadagi manzil olinadi va operator qo‘ng‘iroq qilib tekshiradi.
+         */
+        post: operations["CustomerOrdersController_repeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/marketing-consent": {
         parameters: {
             query?: never;
@@ -8740,6 +8892,27 @@ export interface paths {
          * @description Raqam keyingi kampaniyalarga kirmaydi. Roziligi yo‘q yoki allaqachon bekor qilingan raqam — o‘zgarishsiz holat.
          */
         post: operations["AdminMarketingConsentsController_revoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/settings/pii-retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shaxsiy ma’lumotni saqlash muddati va niqoblash holati */
+        get: operations["AdminPiiRetentionController_get"];
+        /**
+         * Niqoblashni yoqish/o‘chirish va muddatlar (superadmin)
+         * @description DIQQAT: niqoblangan ism, telefon va manzil tiklanmaydi. Yoqilgandan keyin jarayon har kecha (Toshkent 03:40 va 04:10) muddati o‘tgan yozuvlarni niqoblaydi; nizoli buyurtma muddati uzayadi, summa va statistika o‘zgarmaydi. O‘chirilsa — keyingi partiyadan oldin to‘xtaydi. To‘rttala maydon ham yuboriladi; asos (`comment`) auditga yoziladi.
+         */
+        put: operations["AdminPiiRetentionController_set"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9505,69 +9678,6 @@ export interface components {
             /** @example 20 */
             limit: number;
         };
-        AdminDashboardShopsDto: {
-            /** @example 12 */
-            total: number;
-            /** @example 3 */
-            pending: number;
-            /** @example 8 */
-            active: number;
-            /** @example 1 */
-            suspended: number;
-            /** @example 0 */
-            rejected: number;
-        };
-        AdminDashboardUsersDto: {
-            /** @example 40 */
-            total: number;
-            /**
-             * @description Sotuvchilar (AFFILIATE)
-             * @example 25
-             */
-            sellers: number;
-            /**
-             * @description Optoviklar (WHOLESALER)
-             * @example 3
-             */
-            wholesalers: number;
-            /**
-             * @description Operatorlar (OPERATOR_LEAD)
-             * @example 6
-             */
-            operators: number;
-            /**
-             * @description Nazoratchilar (SUPERVISOR)
-             * @example 1
-             */
-            supervisors: number;
-            /**
-             * @description Omborchilar (WAREHOUSE)
-             * @example 2
-             */
-            warehouse: number;
-            /**
-             * @description Moliya xodimlari (FINANCE)
-             * @example 1
-             */
-            finance: number;
-            /** @example 2 */
-            admins: number;
-        };
-        AdminDashboardOrdersDto: {
-            /** @example 320 */
-            total: number;
-            /** @example 7 */
-            today: number;
-        };
-        AdminDashboardDto: {
-            shops: components["schemas"]["AdminDashboardShopsDto"];
-            users: components["schemas"]["AdminDashboardUsersDto"];
-            orders: components["schemas"]["AdminDashboardOrdersDto"];
-            /** @example 54000000 */
-            gmv: number;
-            /** @example 2700000 */
-            revenue: number;
-        };
         SupervisorTeamRefDto: {
             /** @example 3 */
             id: string;
@@ -9666,26 +9776,6 @@ export interface components {
              * @enum {string}
              */
             language: "uz" | "ru";
-        };
-        ImpersonatedUserDto: {
-            /** @example 42 */
-            id: string;
-            /** @example Ali Valiyev */
-            name: string;
-            /**
-             * @example AFFILIATE
-             * @enum {string}
-             */
-            role: "AFFILIATE" | "WHOLESALER" | "OPERATOR_LEAD" | "SUPERVISOR" | "WAREHOUSE" | "FINANCE" | "ADMIN" | "SUPERADMIN";
-        };
-        ImpersonationResultDto: {
-            /** @description 15 daqiqalik, refresh qilib bo‘lmaydigan token */
-            impersonationToken: string;
-            /** @example 900 */
-            expiresIn: number;
-            /** Format: date-time */
-            expiresAt: string;
-            user: components["schemas"]["ImpersonatedUserDto"];
         };
         AdminUserBlockDto: {
             /** @example Aldovli reklama */
@@ -12784,14 +12874,6 @@ export interface components {
             /** @example 1 */
             deleted: number;
         };
-        MarketTariffSyncResultDto: {
-            /** @example 7 */
-            total: number;
-            /** @example 7 */
-            updated: number;
-            /** @example 0 */
-            failed: number;
-        };
         BannerDto: {
             /** @example 3 */
             id: string;
@@ -14383,6 +14465,10 @@ export interface components {
             fbp?: string;
             /** @description Meta `_fbc` cookie */
             fbc?: string;
+            /** @description TikTok klik ID si: sahifa havolasidagi `ttclid` parametri (BE-111) */
+            ttclid?: string;
+            /** @description TikTok `_ttp` cookie (BE-111) */
+            ttp?: string;
         };
         LandingClickCreatedDto: {
             /** @example 90311 */
@@ -14708,6 +14794,16 @@ export interface components {
              * @example null
              */
             capiTokenSetAt: string | null;
+            /**
+             * @description TikTok Events API tokeni saqlanganmi (BE-111)
+             * @example false
+             */
+            hasTiktokToken: boolean;
+            /**
+             * @description TikTok tokeni saqlangan vaqt (BE-111). Bo‘sh — token yo‘q
+             * @example null
+             */
+            tiktokTokenSetAt: string | null;
             /** @example 1240 */
             clicks: number;
             /** @example 37 */
@@ -14760,6 +14856,8 @@ export interface components {
             postbackSecret?: string;
             /** @description Meta CAPI tokeni: faqat yoziladi (yuborish BE-31 da) */
             capiToken?: string;
+            /** @description TikTok Events API access tokeni (BE-111): faqat yoziladi, javobda qaytmaydi; bo‘sh satr — o‘chirish. Chetdagi bo‘shliqlar olinadi */
+            tiktokToken?: string;
         };
         AffiliateStatsRowDto: {
             /**
@@ -14972,6 +15070,65 @@ export interface components {
             request: components["schemas"]["AffiliateDeliveryRequestDto"] | null;
             /** @description Oxirgi urinish javobi; urinish bo‘lmasa bo‘sh */
             response: components["schemas"]["AffiliateDeliveryResponseDto"] | null;
+        };
+        AffiliateTiktokDeliveryDto: {
+            /** @example 601 */
+            id: string;
+            /** @example k7Qm2x */
+            streamCode: string;
+            /**
+             * @example LEAD
+             * @enum {string}
+             */
+            event: "LEAD" | "PURCHASE";
+            /**
+             * @example SENT
+             * @enum {string}
+             */
+            status: "PENDING" | "SENT" | "FAILED";
+            /** @example 1 */
+            attempts: number;
+            /**
+             * @description Purchase summasi, so‘m (UZS)
+             * @example 292000
+             */
+            value: number | null;
+            /** @example 2027-01-14T09:33:00.000Z */
+            deliveredAt: string | null;
+            /** @example null */
+            nextAttemptAt: string | null;
+            /**
+             * Format: date-time
+             * @example 2027-01-14T09:32:00.000Z
+             */
+            createdAt: string;
+            /**
+             * @description Lid ID — TikTok event_id
+             * @example 7001
+             */
+            leadId: string;
+            /**
+             * @description HTTP kodi. TikTok xatoni ham 200 bilan qaytaradi — natija `status` da, TikTok kodi `lastError` da
+             * @example 200
+             */
+            responseCode: number | null;
+            /**
+             * @description TikTok xatosi yoki sabab (masalan, «40105: Access token is incorrect or has been revoked»)
+             * @example null
+             */
+            lastError: string | null;
+        };
+        AffiliateTiktokDeliveriesPageDto: {
+            /** @example 12 */
+            total: number;
+            /** @example 1 */
+            page: number;
+            /** @example 20 */
+            limit: number;
+            /** @example 1 */
+            totalPages: number;
+            summary: components["schemas"]["AffiliateDeliverySummaryDto"];
+            items: components["schemas"]["AffiliateTiktokDeliveryDto"][];
         };
         AffiliatePostbackDto: {
             /** @example 501 */
@@ -20028,6 +20185,255 @@ export interface components {
              */
             comment: string;
         };
+        CallStatsDto: {
+            /**
+             * @description Hamma qo‘ng‘iroqlar (`GET /calls` dagi `total` bilan bir xil)
+             * @example 100
+             */
+            calls: number;
+            /**
+             * @description Mijozgacha yetgan: javob berdi, javob bermadi, band, o‘chiq — javob foizi maxraji [taklif]
+             * @example 100
+             */
+            reached: number;
+            /**
+             * @description Mijoz javob bergan
+             * @example 60
+             */
+            answered: number;
+            /** @example 30 */
+            noAnswer: number;
+            /** @example 6 */
+            busy: number;
+            /**
+             * @description Telefoni o‘chiq
+             * @example 4
+             */
+            unreachable: number;
+            /**
+             * @description Mijozgacha yetmagan: operator olmadi, operator to‘xtatdi yoki provayder boshlamadi
+             * @example 0
+             */
+            notReached: number;
+            /**
+             * @description Hali tugamagan (javobsiz) yoki tugash hodisasi kelmagan
+             * @example 0
+             */
+            open: number;
+            /**
+             * @description Javob foizi: answered / reached × 100, 0,1 gacha pastga yaxlitlanadi; reached = 0 — null
+             * @example 60
+             */
+            answerRate: number | null;
+            /**
+             * @description Suhbatning o‘rtacha davomiyligi, soniya; suhbat yo‘q — null
+             * @example 118
+             */
+            averageDurationSeconds: number | null;
+        };
+        CallReportRowDto: {
+            /**
+             * @description Hamma qo‘ng‘iroqlar (`GET /calls` dagi `total` bilan bir xil)
+             * @example 100
+             */
+            calls: number;
+            /**
+             * @description Mijozgacha yetgan: javob berdi, javob bermadi, band, o‘chiq — javob foizi maxraji [taklif]
+             * @example 100
+             */
+            reached: number;
+            /**
+             * @description Mijoz javob bergan
+             * @example 60
+             */
+            answered: number;
+            /** @example 30 */
+            noAnswer: number;
+            /** @example 6 */
+            busy: number;
+            /**
+             * @description Telefoni o‘chiq
+             * @example 4
+             */
+            unreachable: number;
+            /**
+             * @description Mijozgacha yetmagan: operator olmadi, operator to‘xtatdi yoki provayder boshlamadi
+             * @example 0
+             */
+            notReached: number;
+            /**
+             * @description Hali tugamagan (javobsiz) yoki tugash hodisasi kelmagan
+             * @example 0
+             */
+            open: number;
+            /**
+             * @description Javob foizi: answered / reached × 100, 0,1 gacha pastga yaxlitlanadi; reached = 0 — null
+             * @example 60
+             */
+            answerRate: number | null;
+            /**
+             * @description Suhbatning o‘rtacha davomiyligi, soniya; suhbat yo‘q — null
+             * @example 118
+             */
+            averageDurationSeconds: number | null;
+            /**
+             * @description NUMBER — raqam (null — raqamni provayder tanlagan); DAY — YYYY-MM-DD; OPERATOR — ID; CHANNEL — kanal
+             * @example +998712000000
+             */
+            key: string | null;
+            /**
+             * @description Ko‘rsatish uchun nom (operator ismi, raqam, kun)
+             * @example +998712000000
+             */
+            label: string;
+        };
+        CallReportDto: {
+            /** @example 2027-01-08 */
+            from: string;
+            /** @example 2027-01-14 */
+            to: string;
+            /**
+             * @example NUMBER
+             * @enum {string}
+             */
+            groupBy: "NUMBER" | "DAY" | "OPERATOR" | "CHANNEL";
+            /** @description Davr bo‘yicha jami */
+            totals: components["schemas"]["CallStatsDto"];
+            /** @description DAY — kun tartibida (qo‘ng‘iroqsiz kun yo‘q); boshqalari — ko‘p qo‘ng‘iroqdan kamiga */
+            rows: components["schemas"]["CallReportRowDto"][];
+        };
+        PhoneNumberSpamDto: {
+            /** @example 2027-01-14T23:40:00.000Z */
+            at: string;
+            /**
+             * @example AUTO
+             * @enum {string}
+             */
+            source: "AUTO" | "ADMIN";
+            /** @example Javob foizi 18% (chegara 30%), oxirgi 7 kunda 120 qo‘ng‘iroq */
+            reason: string | null;
+        };
+        PhoneNumberCheckDto: {
+            /** @example 2027-01-14T23:40:00.000Z */
+            at: string;
+            /**
+             * @description Mijozgacha yetgan qo‘ng‘iroqlar
+             * @example 120
+             */
+            reached: number;
+            /** @example 18.3 */
+            answerRate: number | null;
+        };
+        PhoneNumberDto: {
+            /** @example 12 */
+            id: string;
+            /** @example +998712000000 */
+            number: string;
+            /**
+             * @description Provayder nomi (EQ-02 da tanlanadi); noma’lum — null
+             * @example provider-name
+             */
+            provider: string | null;
+            /**
+             * @example ACTIVE
+             * @enum {string}
+             */
+            status: "ACTIVE" | "INACTIVE" | "REPLACED";
+            /**
+             * @description Yangi qo‘ng‘iroqlarda ishlatiladi: ACTIVE va spam emas
+             * @example true
+             */
+            usable: boolean;
+            spam: components["schemas"]["PhoneNumberSpamDto"] | null;
+            /** @description Hozirgi ko‘rsatkichlar: sozlamadagi davr (`windowDays`), lekin raqam qo‘shilgan yoki spam olingan paytdan */
+            stats: components["schemas"]["CallStatsDto"];
+            lastCheck: components["schemas"]["PhoneNumberCheckDto"] | null;
+            /**
+             * @description Oxirgi chiquvchi qo‘ng‘iroqqa tanlangan vaqt
+             * @example null
+             */
+            lastUsedAt: string | null;
+            /**
+             * @description Almashtirilgan yangi raqam (REPLACED)
+             * @example null
+             */
+            replacedBy: string | null;
+            /**
+             * @description Provayder oxirgi marta almashtira olmagan sabab; keyingi kunlik tekshiruvda qayta uriniladi
+             * @example null
+             */
+            replaceError: string | null;
+            /** @example 2027-01-10T06:00:00.000Z */
+            createdAt: string;
+        };
+        PhoneNumberListDto: {
+            items: components["schemas"]["PhoneNumberDto"][];
+            /**
+             * @description Ishlatiladigan raqamlar soni; 0 — `TELEPHONY_CALLER_ID` yoki provayder tanlagan raqam
+             * @example 3
+             */
+            usable: number;
+            /**
+             * @description Provayderda avtomatik almashtirish ulanganmi (EQ-02 gacha false: faqat spam belgisi va xabar)
+             * @example false
+             */
+            replacementEnabled: boolean;
+        };
+        AddPhoneNumberDto: {
+            /**
+             * @description Mahalliy raqam (TEL-1): +998XXXXXXXXX
+             * @example +998712000000
+             */
+            number: string;
+            /** @example provider-name */
+            provider?: string;
+        };
+        UpdatePhoneNumberDto: {
+            /** @enum {string} */
+            status?: "ACTIVE" | "INACTIVE";
+            /**
+             * @description true — spam deb belgilash; false — belgini olish (javob foizi shu paytdan qaytadan hisoblanadi)
+             * @example false
+             */
+            spam?: boolean;
+            /**
+             * @description Sabab — spam belgisida ko‘rinadi va auditga yoziladi
+             * @example Mijozlar spam ilovasida ko‘rgan
+             */
+            reason?: string;
+        };
+        PhoneNumberSettingDto: {
+            /** @example 30 */
+            minAnswerPercent: number;
+            /** @example 7 */
+            windowDays: number;
+            /** @example 50 */
+            minCalls: number;
+            /**
+             * @description null — boshlang‘ich [taklif] qiymat
+             * @example 1
+             */
+            updatedBy: string | null;
+            /** @example 2026-12-22T09:00:00.000Z */
+            updatedAt: string;
+        };
+        UpdatePhoneNumberSettingDto: {
+            /**
+             * @description Javob foizi shundan past bo‘lsa — spam; 0 — avtomatik belgi o‘chiq
+             * @example 30
+             */
+            minAnswerPercent: number;
+            /**
+             * @description Javob foizi hisoblanadigan davr, kun
+             * @example 7
+             */
+            windowDays: number;
+            /**
+             * @description Davrda mijozgacha yetgan qo‘ng‘iroq shundan kam bo‘lsa — raqam baholanmaydi
+             * @example 50
+             */
+            minCalls: number;
+        };
         CallRecordingDisputeDto: {
             /** @enum {string} */
             reason: "RETURN_REQUESTED" | "ORDER_DISPUTE" | "ELCHI_CONFLICT" | "FRAUD" | "ADMIN";
@@ -23617,6 +24023,164 @@ export interface components {
             limit: number;
             totalPages: number;
         };
+        CustomerOtpSendDto: {
+            /** @example +998901234567 */
+            phone: string;
+        };
+        CustomerOtpVerifyDto: {
+            /** @example +998901234567 */
+            phone: string;
+            /** @example 305918 */
+            code: string;
+        };
+        CustomerSessionDto: {
+            /** @description Mijoz tokeni — faqat `/customer/*` yo‘llarida (`Authorization: Bearer`). Boshqa yo‘llarda 401 */
+            accessToken: string;
+            /**
+             * @description Token necha soniya amal qiladi. Yangilash yo‘q — muddat tugasa SMS kod bilan qayta kiriladi
+             * @example 3600
+             */
+            expiresIn: number;
+        };
+        CustomerOrderItemDto: {
+            /** @example 12 */
+            productId: string;
+            /**
+             * @description null — nom hozir olinmadi (faqat `orderNumber` null bo‘lganda)
+             * @example Simsiz quloqchin X1
+             */
+            name: string | null;
+            /** @example 1 */
+            quantity: number;
+            /**
+             * @description Bir dona narxi, so‘m
+             * @example 249000
+             */
+            unitPrice: number;
+            /** @example 249000 */
+            lineTotal: number;
+        };
+        CustomerOrderParcelDto: {
+            /**
+             * @description Elchi trek raqami (SMS dagi bilan bir xil); null — posilka hali ochilmagan
+             * @example 880145
+             */
+            trackingNumber: string | null;
+            /** @example https://elchi.uz/track/880145 */
+            trackingUrl: string | null;
+        };
+        CustomerOrderDto: {
+            /**
+             * @description Ariza raqami — `POST /storefront/orders` javobidagi `leadId` bilan bir xil; `:id` shu
+             * @example 7001
+             */
+            id: string;
+            /**
+             * @description Buyurtma raqami (SMS dagi); null — buyurtma hali ochilmagan
+             * @example L-1284
+             */
+            orderNumber: string | null;
+            /**
+             * Format: date-time
+             * @example 2026-12-22T10:00:00.000Z
+             */
+            createdAt: string;
+            /**
+             * @example IN_TRANSIT
+             * @enum {string}
+             */
+            status: "PENDING" | "CONFIRMED" | "PREPARING" | "IN_TRANSIT" | "DELIVERED" | "RETURN_REQUESTED" | "RETURNED" | "CANCELLED" | "NO_CONTACT";
+            items: components["schemas"]["CustomerOrderItemDto"][];
+            /**
+             * @description Tovarlar jami, so‘m (yetkazishsiz)
+             * @example 249000
+             */
+            itemsAmount: number;
+            /**
+             * @description Yetkazish, so‘m; null — buyurtma hali ochilmagan
+             * @example 30000
+             */
+            deliveryFee: number | null;
+            /**
+             * @description Jami to‘lanadigan summa, so‘m; null — buyurtma hali ochilmagan
+             * @example 279000
+             */
+            totalAmount: number | null;
+            /** @description Posilkalar (og‘ir buyurtmada ikkita bo‘lishi mumkin); buyurtma ochilmagan bo‘lsa bo‘sh */
+            parcels: components["schemas"]["CustomerOrderParcelDto"][];
+        };
+        CustomerOrdersPageDto: {
+            items: components["schemas"]["CustomerOrderDto"][];
+            /** @example 2 */
+            total: number;
+            /** @example 1 */
+            page: number;
+            /** @example 20 */
+            limit: number;
+            /** @example 1 */
+            totalPages: number;
+        };
+        CustomerRepeatContactDto: {
+            /** @example Aziza */
+            name: string;
+            /**
+             * @description Viloyat SOATO kodi
+             * @example 1726
+             */
+            regionSoato: string;
+            /**
+             * @description Tuman yoki shahar SOATO kodi
+             * @example 1726266
+             */
+            districtSoato: string;
+            /**
+             * @description Ko‘cha, uy; faqat bo‘shliq — bo‘sh hisoblanadi (TC2: 400, maydon nomi bilan)
+             * @example Turkiston ko‘chasi, 27-uy
+             */
+            addressLine: string;
+            /**
+             * @example ADDRESS
+             * @enum {string}
+             */
+            whereDeliver: "ADDRESS" | "CENTER";
+        };
+        RepeatCustomerOrderDto: {
+            /**
+             * @description CALL — operator qo‘ng‘iroq qiladi; SMS — havola bosilgach buyurtma operatorsiz. Qora ro‘yxat yoki dublikat bo‘lsa server CALL qiladi
+             * @example CALL
+             * @enum {string}
+             */
+            confirmMode: "CALL" | "SMS";
+            /**
+             * @description Oferta va maxfiylik matni versiyasi
+             * @example 2026-11-16
+             */
+            consentVersion: string;
+            /**
+             * @description Mijoz qurilmasi identifikatori (BE-53, LID-5): brauzerda bir marta yaratiladi va saqlanadi. 8–64 belgi — lotin harfi, raqam, `-`, `_`. Bir qurilmadan qisqa vaqtda ko‘p ariza (sukut: 10 daqiqada 5 tadan ortiq) — ariza tekshiruvga tushadi (`DEVICE_RATE`), yo‘qolmaydi. Bo‘sh yoki yuborilmasa — qurilma qoidasi qo‘llanmaydi
+             * @example 3f9c2b7e-8d41-4c6a-9e0f-52a1d7b4c3e8
+             */
+            deviceId?: string;
+            /** @description Ism va manzil. Berilmasa — o‘sha buyurtmadagi manzil olinadi va tasdiqlash doim CALL: operator manzilni mijoz bilan tekshiradi */
+            contact?: components["schemas"]["CustomerRepeatContactDto"];
+        };
+        CustomerOrderRepeatedDto: {
+            /**
+             * @description Ariza raqami — `GET /customer/orders/:id` uchun
+             * @example 7050
+             */
+            id: string;
+            /**
+             * @description Haqiqiy tasdiqlash usuli (BE-34 qoidalari)
+             * @enum {string}
+             */
+            confirmMode: "CALL" | "SMS";
+            /**
+             * @description true — ochiq ariza yoki buyurtma bor: yangisi ochilmadi, `id` — o‘shaniki; yuborilgan `contact` unga qo‘llanmaydi
+             * @example false
+             */
+            merged: boolean;
+        };
         MarketingConsentTextDto: {
             /** @example marketing-2026-12-22-taklif */
             version: string;
@@ -23699,6 +24263,48 @@ export interface components {
              * @example Mijoz qo‘ng‘iroq qilib so‘radi
              */
             note?: string;
+        };
+        PiiRetentionSettingDto: {
+            /**
+             * @description Sukut: o‘chiq
+             * @example false
+             */
+            enabled: boolean;
+            /** @example null */
+            leadRetentionDays: number | null;
+            /** @example null */
+            orderRetentionDays: number | null;
+            /** @example null */
+            comment: string | null;
+            /**
+             * @description Kim o‘zgartirgan; hech qachon o‘zgartirilmagan — null
+             * @example null
+             */
+            updatedBy: string | null;
+            /** @example null */
+            updatedAt: string | null;
+        };
+        UpdatePiiRetentionDto: {
+            /**
+             * @description Kunlik jarayon yoqilganmi. `true` uchun kamida bitta muddat berilishi shart. DIQQAT: niqoblash qaytarilmaydi
+             * @example false
+             */
+            enabled: boolean;
+            /**
+             * @description Buyurtmasiz yopilgan lid muddati, kun (oxirgi harakatdan). `null` — bu lidlar niqoblanmaydi
+             * @example null
+             */
+            leadRetentionDays: number | null;
+            /**
+             * @description Yakunlangan buyurtma va uning lidi muddati, kun (oxirgi holatdan). `null` — buyurtmalar niqoblanmaydi
+             * @example null
+             */
+            orderRetentionDays: number | null;
+            /**
+             * @description Asos majburiy: kim va qaysi qaror bilan (auditga)
+             * @example EQ-35: yurist xulosasi, 2027-01-10
+             */
+            comment: string;
         };
     };
     responses: never;
@@ -24358,7 +24964,7 @@ export interface operations {
                     "application/json": components["schemas"]["CurrentUserDto"];
                 };
             };
-            /** @description Impersonation rejimida parol yoki telefon; optovik (WHOLESALER) `phone` yuborsa — kirish raqami faqat `POST /wholesaler/profile/phone-change` (SMS kod) bilan almashtiriladi */
+            /** @description Optovik (WHOLESALER) `phone` yuborsa — kirish raqami faqat `POST /wholesaler/profile/phone-change` (SMS kod) bilan almashtiriladi */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -24963,41 +25569,6 @@ export interface operations {
             };
         };
     };
-    AdminDashboardController_dashboard: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminDashboardDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthErrorResponseDto"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthErrorResponseDto"];
-                };
-            };
-        };
-    };
     AdminUsersController_list: {
         parameters: {
             query?: {
@@ -25133,35 +25704,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthErrorResponseDto"];
-                };
-            };
-        };
-    };
-    AdminUsersController_impersonate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImpersonationResultDto"];
                 };
             };
             403: {
@@ -28792,41 +29334,6 @@ export interface operations {
             };
         };
     };
-    AdminIntegrationController_syncMarketTariffs: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MarketTariffSyncResultDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthErrorResponseDto"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthErrorResponseDto"];
-                };
-            };
-        };
-    };
     AdminIntegrationController_shipments: {
         parameters: {
             query?: {
@@ -28885,26 +29392,6 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                 };
-            };
-        };
-    };
-    AdminIntegrationController_reprovision: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description { shopId, elchiMarketId, status, reprovisioned, error } */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -31003,6 +31490,67 @@ export interface operations {
         };
     };
     AffiliateStreamsController_capiDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AffiliateDeliveryDetailDto"];
+                };
+            };
+            /** @description Yozuv yo‘q yoki boshqa sotuvchiniki */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AffiliateStreamsController_tiktokDeliveries: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                streamId?: string;
+                /** @description FE-28 §5: SKIPPED — «O‘tkazib yuborildi» (FAILED, urinish 0); FAILED — urinib, yetib bormagan */
+                status?: "PENDING" | "SENT" | "FAILED" | "SKIPPED";
+                /** @description FE-28 §5: yozuv yaratilgan Toshkent kuni, shu kundan */
+                from?: string;
+                /** @description FE-28 §5: yozuv yaratilgan Toshkent kuni, shu kun bilan */
+                to?: string;
+                /** @description FE-28 §5: lid raqami («L-1284» qidiruvi) */
+                leadId?: string;
+                /** @description FE-28 §5: hodisa */
+                event?: "LEAD" | "PURCHASE";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AffiliateTiktokDeliveriesPageDto"];
+                };
+            };
+        };
+    };
+    AffiliateStreamsController_tiktokDelivery: {
         parameters: {
             query?: never;
             header?: never;
@@ -34275,7 +34823,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Optovik rad etilgan yoki to‘xtatilgan (`REJECTED`, `SUSPENDED`); superadmin «nomidan kirish» rejimi */
+            /** @description Optovik rad etilgan yoki to‘xtatilgan (`REJECTED`, `SUSPENDED`) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -35043,7 +35591,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Optovik yozuvi yo‘q; superadmin «nomidan kirish» rejimi */
+            /** @description Optovik yozuvi yo‘q */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -35924,7 +36472,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Optovik yozuvi yo‘q yoki faol emas; «nomidan kirish» rejimi */
+            /** @description Optovik yozuvi yo‘q yoki faol emas */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -35979,7 +36527,7 @@ export interface operations {
                     "application/json": components["schemas"]["WholesalerChangeCancelResultDto"];
                 };
             };
-            /** @description Optovik yozuvi yo‘q; «nomidan kirish» rejimi */
+            /** @description Optovik yozuvi yo‘q */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -36037,7 +36585,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Optovik yozuvi yo‘q yoki faol emas; «nomidan kirish» rejimi */
+            /** @description Optovik yozuvi yo‘q yoki faol emas */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -36114,7 +36662,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Optovik yozuvi yo‘q yoki faol emas; «nomidan kirish» rejimi */
+            /** @description Optovik yozuvi yo‘q yoki faol emas */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -36183,7 +36731,7 @@ export interface operations {
                     "application/json": components["schemas"]["WholesalerChangeCancelResultDto"];
                 };
             };
-            /** @description Optovik yozuvi yo‘q; «nomidan kirish» rejimi */
+            /** @description Optovik yozuvi yo‘q */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -36241,7 +36789,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Optovik yozuvi yo‘q; «nomidan kirish» rejimi */
+            /** @description Optovik yozuvi yo‘q */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -36306,7 +36854,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Optovik yozuvi yo‘q; «nomidan kirish» rejimi */
+            /** @description Optovik yozuvi yo‘q */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -37352,6 +37900,231 @@ export interface operations {
                 };
             };
             /** @description Summa noto‘g‘ri, ikkala summa ham yo‘q yoki izoh yo‘q */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CallReportController_report: {
+        parameters: {
+            query?: {
+                /** @description Toshkent kuni; berilmasa — `to` dan 6 kun oldin */
+                from?: string;
+                /** @description Toshkent kuni (shu kun ham); berilmasa — bugun. Davr ko‘pi bilan 366 kun */
+                to?: string;
+                /** @description Kesim */
+                groupBy?: "NUMBER" | "DAY" | "OPERATOR" | "CHANNEL";
+                operatorId?: string;
+                /** @description Chiquvchi raqam; `+` siz ham bo‘ladi */
+                number?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallReportDto"];
+                };
+            };
+            /** @description Davr yoki kesim noto‘g‘ri */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminPhoneNumbersController_list: {
+        parameters: {
+            query?: {
+                /** @description Almashtirilgan (REPLACED) raqamlar ham */
+                replaced?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneNumberListDto"];
+                };
+            };
+        };
+    };
+    AdminPhoneNumbersController_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddPhoneNumberDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneNumberDto"];
+                };
+            };
+            /** @description Raqam +998XXXXXXXXX emas */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PHONE_NUMBER_EXISTS — raqam to‘plamda bor */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminPhoneNumbersController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Raqam yo‘q */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PHONE_NUMBER_REPLACED yoki PHONE_NUMBER_REPLACING */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminPhoneNumbersController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePhoneNumberDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneNumberDto"];
+                };
+            };
+            /** @description O‘zgarish berilmagan yoki noto‘g‘ri */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Raqam yo‘q */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PHONE_NUMBER_REPLACED — almashtirilgan raqam o‘zgartirilmaydi; PHONE_NUMBER_REPLACING — hozir almashtirilmoqda */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminPhoneNumberSettingsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneNumberSettingDto"];
+                };
+            };
+        };
+    };
+    AdminPhoneNumberSettingsController_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePhoneNumberSettingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneNumberSettingDto"];
+                };
+            };
+            /** @description Qiymat chegaradan tashqari */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -43004,6 +43777,220 @@ export interface operations {
             };
         };
     };
+    CustomerAuthController_sendOtp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerOtpSendDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OtpSendResultDto"];
+                };
+            };
+            /** @description Raqam formati noto‘g‘ri yoki O‘zbekiston mobil operatoriniki emas (PHONE_OPERATOR_INVALID) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description OTP_BLOCKED — 3 xatodan keyin 15 daqiqa; `retryAfterSeconds`, `Retry-After` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RATE_LIMITED — raqam yoki IP chegarasi; raqam chegarasida `retryAfterSeconds`, `Retry-After` */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CustomerAuthController_verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerOtpVerifyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerSessionDto"];
+                };
+            };
+            /** @description OTP_INVALID — kod noto‘g‘ri; `attemptsLeft` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description OTP_EXPIRED — kod muddati o‘tgan yoki so‘ralmagan */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description OTP_BLOCKED — 3 xato, 15 daqiqa; `retryAfterSeconds`, `Retry-After` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RATE_LIMITED — IP chegarasi */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CustomerOrdersController_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOrdersPageDto"];
+                };
+            };
+            /** @description Mijoz tokeni yo‘q, noto‘g‘ri yoki muddati tugagan (yoki boshqa rol tokeni) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CustomerOrdersController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOrderDto"];
+                };
+            };
+            /** @description Mijoz tokeni yo‘q, noto‘g‘ri yoki muddati tugagan (yoki boshqa rol tokeni) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Buyurtma yo‘q yoki boshqa telefonniki (javob bir xil) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CustomerOrdersController_repeat: {
+        parameters: {
+            query?: never;
+            header?: {
+                "user-agent"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepeatCustomerOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerOrderRepeatedDto"];
+                };
+            };
+            /** @description Maydon noto‘g‘ri yoki avvalgi buyurtma manzilini ishlatib bo‘lmaydi (`details[].field` = `contact`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Mijoz tokeni yo‘q, noto‘g‘ri yoki muddati tugagan (yoki boshqa rol tokeni) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Buyurtma yo‘q yoki boshqa telefonniki */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tovar saytda sotuvda emas (SITE_PRODUCT_UNAVAILABLE) yoki shu tovar bo‘yicha ariza 3 kun ichida rad etilgan (ORDER_RECENTLY_REJECTED) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     MarketingConsentController_text: {
         parameters: {
             query?: never;
@@ -43166,6 +44153,87 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    AdminPiiRetentionController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PiiRetentionSettingDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminPiiRetentionController_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePiiRetentionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PiiRetentionSettingDto"];
+                };
+            };
+            /** @description Muddat chegaradan tashqari, yoqish uchun muddat yo‘q yoki asos yo‘q */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
             };
         };
     };

@@ -555,8 +555,8 @@ export const affiliateHandlers = [
       id: String(3400 + db.streams.length + 1), code, link: `https://elchi.example/${code}`,
       productId: offer.productId, productName: offer.name, template: 'STANDART', salePrice: offer.approvedPrice, status: 'ACTIVE',
       sub1: null, sub2: null, sub3: null, sub4: null, sub5: null, metaPixelId: null, tiktokPixelId: null, postbackUrl: null,
-      hasPostbackSecret: false, hasCapiToken: false, postbackSecretSetAt: null, capiTokenSetAt: null, clicks: 0, leads: 0, sales: null,
-      createdAt: new Date().toISOString(),
+      hasPostbackSecret: false, hasCapiToken: false, postbackSecretSetAt: null, capiTokenSetAt: null, hasTiktokToken: false, tiktokTokenSetAt: null,
+      clicks: 0, leads: 0, sales: null, createdAt: new Date().toISOString(),
     };
     (streamsOf(currentMockUser(request, cookies)) === db.otherStreams ? db.otherStreams : db.streams).unshift(stream);
     return ok(stream, 201);

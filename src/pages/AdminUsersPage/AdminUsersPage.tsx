@@ -10,7 +10,6 @@ import { displayName } from '../../features/staff/lib/staffFormat';
 import { roleInfo } from '../../features/staff/model/roleCatalog';
 import { STAFF_ROLES, type CreateStaffResult, type UserAccount } from '../../features/staff/model/staffTypes';
 import { AddOperatorDialog } from '../../features/staff/ui/AddOperatorDialog';
-import { ImpersonateDialog } from '../../features/staff/ui/ImpersonateDialog';
 import { StaffDialogs, type StaffDialogState } from '../../features/staff/ui/StaffDialogs';
 import { TemporaryPasswordDialog } from '../../features/staff/ui/TemporaryPasswordDialog';
 import { useTranslation } from '../../shared/i18n/useTranslation';
@@ -58,7 +57,6 @@ export default function AdminUsersPage() {
   const wholesalers = useAccountsQuery({ role: 'WHOLESALER', ...COUNT_PAGE });
   const [dialog, setDialog] = useState<StaffDialogState | null>(null);
   const [created, setCreated] = useState<{ name: string; code: string; password: string } | null>(null);
-  const [impersonate, setImpersonate] = useState<{ id: string; name: string } | null>(null);
   // «Operator qo‘shish» (Operatorlar jamoasi): qaysi jamoaga — sukut bo'yicha birinchi jamoa.
   const [addOperator, setAddOperator] = useState<{ teamId: string | null } | null>(null);
   const teams = useTeamsQuery(tab === 'teams' || addOperator !== null);
@@ -136,9 +134,6 @@ export default function AdminUsersPage() {
       {addOperator ? (
         <AddOperatorDialog teams={teams.data ?? []} defaultTeamId={addOperator.teamId} onClose={() => setAddOperator(null)} onPassword={(value) => setCreated(value)} />
       ) : null}
-      {impersonate ? (
-        <ImpersonateDialog userId={impersonate.id} name={impersonate.name} returnTo={`/admin/users${search}`} onClose={() => setImpersonate(null)} />
-      ) : null}
     </>
   );
 
@@ -201,8 +196,8 @@ export default function AdminUsersPage() {
       </div>
 
       {tab === 'affiliates' ? (
-        <SellersTab viewer={viewer} phone={phone} onDialog={setDialog} onImpersonate={(user) => setImpersonate({ id: user.id, name: displayName(user) })} />
-      ) : tab === 'wholesalers' ? <WholesalerAccountsTab viewer={viewer} phone={phone} onImpersonate={setImpersonate} />
+        <SellersTab phone={phone} onDialog={setDialog} />
+      ) : tab === 'wholesalers' ? <WholesalerAccountsTab phone={phone} />
         : tab === 'market' ? <OperatorMarketTab phone={phone} />
         : tab === 'roles' ? (
           <RolesTab

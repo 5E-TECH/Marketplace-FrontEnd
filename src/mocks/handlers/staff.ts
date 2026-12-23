@@ -2,7 +2,7 @@ import { http } from 'msw';
 import { db } from '../db';
 import type { MockAuditEntry } from '../fixtures/staff';
 import { freshTwoFactorAccount } from '../fixtures/twoFactor';
-import { allMockAccounts, createMockStaff, digitsOf, findMockUser, findMockUserById, isIndependentMockOperator, mockTokenFor, revokeMockSessions, type MockAccount } from '../fixtures/users';
+import { allMockAccounts, createMockStaff, digitsOf, findMockUser, findMockUserById, isIndependentMockOperator, revokeMockSessions, type MockAccount } from '../fixtures/users';
 import { MOCK_OPERATORS } from '../orderStore';
 import { deleteMockOperatorPhone, mockOperatorPhone, setMockOperatorPhone } from '../telephony';
 import { API, fail, ok, pageOf } from '../utils';
@@ -25,8 +25,6 @@ const SANCTIONS = ['NONE', 'WARNING', 'HOLD'];
 /** Oxirgi kirish bo'yicha kamayish; hali kirmaganlar oxirida. */
 const byLastLogin = (a: { lastLoginAt?: string | null; createdAt: string }, b: { lastLoginAt?: string | null; createdAt: string }) => (b.lastLoginAt ?? '').localeCompare(a.lastLoginAt ?? '') || b.createdAt.localeCompare(a.createdAt);
 const MOCK_IP = '127.0.0.1';
-const IMPERSONATABLE = ['AFFILIATE', 'WHOLESALER'];
-const IMPERSONATION_TTL = 900;
 
 type Actor = { actor: MockAccount; denied?: undefined } | { actor?: undefined; denied: Response };
 
@@ -360,21 +358,6 @@ export const staffHandlers = [
     }
     return ok(view(target), 201);
   })),
-
-  // Backend (BE-05): faqat SUPERADMIN, faqat sotuvchi va optovik; o'zi — 409, faol bo'lmagan yoki bloklangan — 409;
-  // 15 daqiqalik, refresh qilinmaydigan token; audit `user.impersonate`.
-  http.post(`${API}/admin/users/:id/impersonate`, ({ request, cookies, params }) => {
-    const { actor, denied } = guard(request, cookies, ['SUPERADMIN']);
-    if (denied) return denied;
-    const target = targetOf(params.id);
-    if (!target) return fail(404, 'NOT_FOUND', 'Foydalanuvchi topilmadi');
-    if (target.id === actor.id) return fail(409, 'CONFLICT', 'O‘zingizning nomingizdan kirib bo‘lmaydi');
-    if (!IMPERSONATABLE.includes(target.role)) return fail(403, 'FORBIDDEN', 'Faqat sotuvchi yoki optovik nomidan kirish mumkin');
-    if (!target.isActive || target.isBlocked) return fail(409, 'CONFLICT', 'Faol bo‘lmagan hisob nomidan kirib bo‘lmaydi');
-    const expiresAt = new Date(Date.now() + IMPERSONATION_TTL * 1000).toISOString();
-    audit(actor, 'user.impersonate', target, { targetRole: target.role, durationSeconds: IMPERSONATION_TTL, expiresAt });
-    return ok({ impersonationToken: mockTokenFor(target), expiresIn: IMPERSONATION_TTL, expiresAt, user: { id: target.id, name: target.name, role: target.role } });
-  }),
 
   // BE-26: faqat superadmin; sir va zaxira kodlar o'chadi, hamma sessiya tugaydi. Taklif: `reason` auditga.
   http.post(`${API}/admin/users/:id/2fa/reset`, async ({ request, cookies, params }) => {

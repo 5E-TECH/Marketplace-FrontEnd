@@ -211,6 +211,21 @@ test.describe('360 px', () => {
   });
 });
 
+test('EQ-40: superadmin kartasida «Nomidan ko‘rish» yo‘q (sarlavha va ⋯ varag‘i) — boshqa amallar joyida', async ({ page }) => {
+  await signIn(page, '900000008');
+  await page.goto('/admin/sellers/U-0001');
+  const header = page.getByTestId('seller-header');
+  await expect(header).toBeVisible();
+  for (const key of ['warn', 'hold', 'block']) await expect(page.getByTestId(`seller-action-${key}`)).toBeVisible();
+  await expect(header.getByRole('button', { name: 'Nomidan ko‘rish' })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.getByTestId('seller-actions-sheet').click();
+  const actions = page.getByRole('dialog', { name: 'Jasur T. — amallar' });
+  await expect(actions.getByRole('button')).toContainText(['Ogohlantirish', 'Haqni ushlab turish', 'Bloklash']);
+  await expect(actions.getByRole('button', { name: 'Nomidan ko‘rish' })).toHaveCount(0);
+});
+
 test('TC4 holat tabi: «Bloklangan» va «Ogohlantirilgan» — faqat shu holatdagilar, son kartadagiga teng', async ({ page }) => {
   await signIn(page);
   // Backend holat sonini bermaydi: 100 tagacha sotuvchi bitta `limit=100` so'rovida — son shu javobdan.
