@@ -15,6 +15,7 @@ import { resetRegisteredMockAccounts } from './fixtures/users';
 import { resetMockNotifications } from './handlers/common';
 import { resetMockFraud } from './handlers/fraud';
 import { resetMockAcademy } from './handlers/sellerAcademy';
+import { resetMockAdminAcademy } from './handlers/adminAcademy';
 import { resetMockSellerRating } from './handlers/sellerRating';
 import { resetMockComplaints } from './handlers/complaints';
 import { resetMockAdminSellers } from './handlers/adminSellers';
@@ -228,6 +229,7 @@ export function resetMockDb(): void {
   resetMockPlatformSettings();
   resetMockFraud();
   resetMockAcademy();
+  resetMockAdminAcademy();
   resetMockSellerRating();
   resetMockComplaints();
   resetMockAdminSellers();

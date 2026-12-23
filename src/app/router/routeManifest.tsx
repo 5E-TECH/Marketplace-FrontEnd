@@ -168,6 +168,7 @@ const users = () => import('../../pages/AdminUsersPage/AdminUsersPage');
 // Pul yechish so'rovlari va JShShIR tekshiruvi (FE-20).
 const withdrawals = () => import('../../pages/FinanceWithdrawalsPage/FinanceWithdrawalsPage');
 const selfEmployed = () => import('../../pages/AdminSelfEmployedPage/AdminSelfEmployedPage');
+const academyAdmin = () => import('../../pages/AdminAcademyPage/AdminAcademyPage');
 // Optovik «Buyurtmalar» va «Sotuv hisoboti» (FE-41).
 const wholesalerOrders = () => import('../../pages/WholesalerOrdersPage/WholesalerOrdersPage');
 const wholesalerStock = () => import('../../pages/WholesalerStockPage/WholesalerStockPage');
@@ -353,6 +354,9 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/admin/sellers/pages', load: () => import('../../pages/AdminSellerPagesPage/AdminSellerPagesPage'), roles: ADMIN_ROLES, label: 'jsh.tab.pages', section: '/admin/sellers' },
   // «Ommaviy xabarlar» (FE-62, admin-ommaviy-xabarlar; karkas-E: «Sotuvchilar» tabi): tarix — admin va superadmin, yuborish — superadmin.
   { path: '/admin/sellers/broadcasts', load: () => import('../../pages/AdminBroadcastsPage/AdminBroadcastsPage'), roles: ADMIN_ROLES, label: 'sel.tab.broadcasts', section: '/admin/sellers' },
+  // «Akademiya» (FE-61, admin-akademiya №187; karkas-E: «Sotuvchilar» tabi): kurslar, darslar (video), test, e’lon.
+  { path: '/admin/sellers/academy', load: academyAdmin, roles: ADMIN_ROLES, label: 'sel.tab.academy', section: '/admin/sellers' },
+  { path: '/admin/sellers/academy/:courseId', load: () => import('../../pages/AdminAcademyPage/AdminAcademyCoursePage'), roles: ADMIN_ROLES, label: 'sel.tab.academy', section: '/admin/sellers' },
   // «Sotuvchi sifat reytingi» (FE-58, admin-sifat-reytingi; karkas-E: «Sotuvchilar» tabi): kunlik reyting ro'yxati va chegaralar.
   { path: '/admin/sellers/rating', load: () => import('../../pages/AdminSellerRatingPage/AdminSellerRatingPage'), roles: ADMIN_ROLES, label: 'srt.admin.title', section: '/admin/sellers' },
   { path: '/admin/sellers/:sellerId', load: () => import('../../pages/AdminSellerPage/AdminSellerPage'), roles: ADMIN_ROLES, label: 'sel.card.title', section: '/admin/sellers' },
