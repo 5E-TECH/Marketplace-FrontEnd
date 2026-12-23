@@ -1,0 +1,49 @@
+/* «Moliya paneli» (FE-82): admin «Boshqaruv paneli» o'lchamlari — ustun 20 oraliq, bloklar qatori 24. */
+.page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.topRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; min-width: 0; }
+.topLeft { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0; }
+.basisNote { max-width: 520px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 24px; min-width: 0; }
+/* Pul oqimi — butun kenglikda (legenda grafik o'ngida); ostida qoldiqlar (keng) va Elchi bloki (tor). */
+.flowSlot { min-width: 0; }
+.balancesSlot { flex: 999 1 600px; min-width: 0; }
+.elchiSlot { flex: 1 1 360px; min-width: 0; }
+.kpis { min-width: 0; }
+
+/* Pul oqimi grafigi: tor ekranda grafik karta ichida yonga suriladi (sahifa emas). */
+.chartSlot { min-width: 0; overflow: hidden; }
+.tip { display: flex; flex-direction: column; gap: 2px; font-variant-numeric: tabular-nums; }
+
+/* Elchi bloki */
+.elchiHead { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bigValue { font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dtHint { display: block; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.links { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.elchiSlot dd[data-tone='danger'], .balanceCard dd[data-tone='danger'] { color: var(--color-danger); font-weight: 600; }
+
+/* Qoldiqlar: kartalar to'ri, har kartada ushlab turilgan / mavjud chizig'i (admin-panel «Sotuvchilardagi pul»). */
+.balanceGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; min-width: 0; }
+.balanceCard { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 16px 18px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.balanceValue { font-size: 22px; line-height: 30px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.moneyBar { display: flex; gap: 3px; height: 10px; border-radius: 4px; background: var(--color-sunken); }
+.moneyBar > span { flex-basis: 0; flex-shrink: 1; border-radius: 4px; }
+.moneyBar > [data-tone='held'], .legend[data-tone='held'] { background: var(--color-warning); }
+.moneyBar > [data-tone='available'], .legend[data-tone='available'] { background: var(--color-success); }
+.moneyList { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.moneyList > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; min-width: 0; }
+.moneyList dt { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text-secondary); font-size: 13px; line-height: 20px; }
+.moneyList dd { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.legend { display: block; width: 10px; height: 10px; flex: none; border-radius: 3px; }
+
+@container content (max-width: 600px) {
+  .page { gap: 16px; }
+  .row { gap: 16px; }
+  .balancesSlot, .elchiSlot { flex-basis: 100%; }
+  .bigValue { font-size: 24px; line-height: 32px; }
+  .balanceGrid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}
+
+/* 360 px: KPI bitta ustunda (katta summa va «so‘m» bir qatorga sig'sin). */
+@container content (max-width: 480px) {
+  .kpis { grid-template-columns: minmax(0, 1fr); }
+}

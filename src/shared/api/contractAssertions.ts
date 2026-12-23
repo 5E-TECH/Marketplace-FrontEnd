@@ -192,6 +192,23 @@ import type {
   AcademyQuestion,
   SubmitAcademyTestBody,
 } from '../../features/sellerAcademy/model/academyTypes';
+import type { TelegramConnection, TelegramLink, TelegramTopic, TelegramTopicKey, UpdateTelegramTopicBody } from '../../features/telegramBot/model/telegramTypes';
+import type {
+  AcademyDeleted,
+  AcademyVideoUploadBody,
+  AcademyVideoUploadPolicy,
+  AdminAcademyCourse,
+  AdminAcademyCourseSummary,
+  AdminAcademyLesson,
+  AdminAcademyQuestion,
+  CreateAcademyCourseBody,
+  CreateAcademyLessonBody,
+  CreateAcademyQuestionBody,
+  SetAcademyCourseStatusBody,
+  UpdateAcademyCourseBody,
+  UpdateAcademyLessonBody,
+  UpdateAcademyQuestionBody,
+} from '../../features/adminAcademy/model/adminAcademyTypes';
 
 type Schemas = components['schemas'];
 
@@ -901,6 +918,32 @@ type _UpdateShiftBody = Check<ExpectNoDrift<UpdateShiftBody, Schemas['UpdateOper
 // prettier-ignore
 type _UpdateShiftValues = Check<ExpectAssignable<UpdateShiftBody, Schemas['UpdateOperatorShiftDto']>>;
 
+/** FE-59: Telegram bot (BE-84 `/notifications/telegram*`) — holat, turlar, havola, tur belgisi. */
+// prettier-ignore
+type _TelegramConnection = Check<ExpectNoDrift<TelegramConnection, Schemas['TelegramConnectionDto']>>;
+// prettier-ignore
+type _TelegramConnectionValues = Check<ExpectAssignable<
+  [Schemas['TelegramConnectionDto']['available'], Schemas['TelegramConnectionDto']['status'], Schemas['TelegramConnectionDto']['username'],
+    Schemas['TelegramConnectionDto']['linkedAt'], Schemas['TelegramConnectionDto']['disconnectedAt'], Schemas['TelegramConnectionDto']['disconnectReason']],
+  [TelegramConnection['available'], TelegramConnection['status'], TelegramConnection['username'],
+    TelegramConnection['linkedAt'], TelegramConnection['disconnectedAt'], TelegramConnection['disconnectReason']]
+>>;
+// prettier-ignore
+type _TelegramTopic = Check<ExpectNoDrift<TelegramTopic, Schemas['TelegramTopicDto']>>;
+// prettier-ignore
+type _TelegramTopicValues = Check<ExpectAssignable<Schemas['TelegramTopicDto'], TelegramTopic>>;
+/** Backend turlari tarjima ro'yxatida bor (yangi tur qo'shilsa — tarjimasi bilan qo'shiladi). */
+// prettier-ignore
+type _TelegramTopicKey = Check<ExpectAssignable<Schemas['TelegramTopicDto']['key'], TelegramTopicKey>>;
+// prettier-ignore
+type _TelegramLink = Check<ExpectNoDrift<TelegramLink, Schemas['TelegramLinkDto']>>;
+// prettier-ignore
+type _TelegramLinkValues = Check<ExpectAssignable<Schemas['TelegramLinkDto'], TelegramLink>>;
+// prettier-ignore
+type _UpdateTelegramTopicBody = Check<ExpectNoDrift<UpdateTelegramTopicBody, Schemas['UpdateTelegramTopicDto']>>;
+// prettier-ignore
+type _UpdateTelegramTopicValues = Check<ExpectAssignable<UpdateTelegramTopicBody, Schemas['UpdateTelegramTopicDto']>>;
+
 /**
  * Sotuvchi akademiyasi (FE-60, SOT-11): kurslar, progress, dars, savol (to'g'ri javobsiz), test natijasi va belgi —
  * backend BE-85 (`affiliate/academy/*`) DTO lari bilan bir xil maydon va tur. Test tanasi — `SubmitAcademyTestDto`.
@@ -945,6 +988,65 @@ type _AcademyAnswerValues = Check<ExpectAssignable<AcademyAnswer, Schemas['Acade
 type _SubmitAcademyTestBody = Check<ExpectNoDrift<SubmitAcademyTestBody, Schemas['SubmitAcademyTestDto']>>;
 // prettier-ignore
 type _SubmitAcademyTestValues = Check<ExpectAssignable<SubmitAcademyTestBody, Schemas['SubmitAcademyTestDto']>>;
+
+/**
+ * Admin akademiyasi (FE-61, SOT-11): kurslar, dars (video), test savollari (to'g'ri javob bilan), e’lon — backend BE-85
+ * (`admin/academy/*`) javob DTO lari va so'rov tanalari bilan bir xil maydon va tur. Video yuklash — BE-08 policy.
+ */
+// prettier-ignore
+type _AdminAcademySummary = Check<ExpectNoDrift<AdminAcademyCourseSummary, Schemas['AcademyCourseAdminSummaryDto']>>;
+// prettier-ignore
+type _AdminAcademySummaryTypes = Check<ExpectAssignable<Schemas['AcademyCourseAdminSummaryDto'], AdminAcademyCourseSummary>>;
+// prettier-ignore
+type _AdminAcademyCourse = Check<ExpectNoDrift<AdminAcademyCourse, Schemas['AcademyCourseAdminDto']>>;
+// prettier-ignore
+type _AdminAcademyCourseTypes = Check<ExpectAssignable<Schemas['AcademyCourseAdminDto'], AdminAcademyCourse>>;
+// prettier-ignore
+type _AdminAcademyLesson = Check<ExpectNoDrift<AdminAcademyLesson, Schemas['AcademyLessonAdminDto']>>;
+// prettier-ignore
+type _AdminAcademyLessonTypes = Check<ExpectAssignable<Schemas['AcademyLessonAdminDto'], AdminAcademyLesson>>;
+// prettier-ignore
+type _AdminAcademyQuestion = Check<ExpectNoDrift<AdminAcademyQuestion, Schemas['AcademyQuestionAdminDto']>>;
+// prettier-ignore
+type _AdminAcademyQuestionTypes = Check<ExpectAssignable<Schemas['AcademyQuestionAdminDto'], AdminAcademyQuestion>>;
+// prettier-ignore
+type _AcademyVideoPolicy = Check<ExpectNoDrift<AcademyVideoUploadPolicy, Schemas['CreativeUploadPolicyDto']>>;
+// prettier-ignore
+type _AcademyVideoPolicyTypes = Check<ExpectAssignable<Schemas['CreativeUploadPolicyDto'], AcademyVideoUploadPolicy>>;
+// prettier-ignore
+type _AcademyDeleted = Check<ExpectNoDrift<AcademyDeleted, Schemas['AcademyDeletedDto']>>;
+// prettier-ignore
+type _CreateAcademyCourse = Check<ExpectNoDrift<CreateAcademyCourseBody, Schemas['CreateAcademyCourseDto']>>;
+// prettier-ignore
+type _CreateAcademyCourseValues = Check<ExpectAssignable<CreateAcademyCourseBody, Schemas['CreateAcademyCourseDto']>>;
+// prettier-ignore
+type _UpdateAcademyCourse = Check<ExpectNoDrift<UpdateAcademyCourseBody, Schemas['UpdateAcademyCourseDto']>>;
+// prettier-ignore
+type _UpdateAcademyCourseValues = Check<ExpectAssignable<UpdateAcademyCourseBody, Schemas['UpdateAcademyCourseDto']>>;
+// prettier-ignore
+type _SetAcademyStatus = Check<ExpectNoDrift<SetAcademyCourseStatusBody, Schemas['SetAcademyCourseStatusDto']>>;
+// prettier-ignore
+type _SetAcademyStatusValues = Check<ExpectAssignable<SetAcademyCourseStatusBody, Schemas['SetAcademyCourseStatusDto']>>;
+// prettier-ignore
+type _AcademyVideoUpload = Check<ExpectNoDrift<AcademyVideoUploadBody, Schemas['AcademyVideoUploadRequestDto']>>;
+// prettier-ignore
+type _AcademyVideoUploadValues = Check<ExpectAssignable<AcademyVideoUploadBody, Schemas['AcademyVideoUploadRequestDto']>>;
+// prettier-ignore
+type _CreateAcademyLesson = Check<ExpectNoDrift<CreateAcademyLessonBody, Schemas['CreateAcademyLessonDto']>>;
+// prettier-ignore
+type _CreateAcademyLessonValues = Check<ExpectAssignable<CreateAcademyLessonBody, Schemas['CreateAcademyLessonDto']>>;
+// prettier-ignore
+type _UpdateAcademyLesson = Check<ExpectNoDrift<UpdateAcademyLessonBody, Schemas['UpdateAcademyLessonDto']>>;
+// prettier-ignore
+type _UpdateAcademyLessonValues = Check<ExpectAssignable<UpdateAcademyLessonBody, Schemas['UpdateAcademyLessonDto']>>;
+// prettier-ignore
+type _CreateAcademyQuestion = Check<ExpectNoDrift<CreateAcademyQuestionBody, Schemas['CreateAcademyQuestionDto']>>;
+// prettier-ignore
+type _CreateAcademyQuestionValues = Check<ExpectAssignable<CreateAcademyQuestionBody, Schemas['CreateAcademyQuestionDto']>>;
+// prettier-ignore
+type _UpdateAcademyQuestion = Check<ExpectNoDrift<UpdateAcademyQuestionBody, Schemas['UpdateAcademyQuestionDto']>>;
+// prettier-ignore
+type _UpdateAcademyQuestionValues = Check<ExpectAssignable<UpdateAcademyQuestionBody, Schemas['UpdateAcademyQuestionDto']>>;
 
 /**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
@@ -1214,6 +1316,33 @@ export type ContractGuarded = [
   _AcademyAnswerValues,
   _SubmitAcademyTestBody,
   _SubmitAcademyTestValues,
+  _AdminAcademySummary,
+  _AdminAcademySummaryTypes,
+  _AdminAcademyCourse,
+  _AdminAcademyCourseTypes,
+  _AdminAcademyLesson,
+  _AdminAcademyLessonTypes,
+  _AdminAcademyQuestion,
+  _AdminAcademyQuestionTypes,
+  _AcademyVideoPolicy,
+  _AcademyVideoPolicyTypes,
+  _AcademyDeleted,
+  _CreateAcademyCourse,
+  _CreateAcademyCourseValues,
+  _UpdateAcademyCourse,
+  _UpdateAcademyCourseValues,
+  _SetAcademyStatus,
+  _SetAcademyStatusValues,
+  _AcademyVideoUpload,
+  _AcademyVideoUploadValues,
+  _CreateAcademyLesson,
+  _CreateAcademyLessonValues,
+  _UpdateAcademyLesson,
+  _UpdateAcademyLessonValues,
+  _CreateAcademyQuestion,
+  _CreateAcademyQuestionValues,
+  _UpdateAcademyQuestion,
+  _UpdateAcademyQuestionValues,
   _Shift,
   _ShiftValues,
   _ShiftDay,
@@ -1226,4 +1355,13 @@ export type ContractGuarded = [
   _CreateShiftValues,
   _UpdateShiftBody,
   _UpdateShiftValues,
+  _TelegramConnection,
+  _TelegramConnectionValues,
+  _TelegramTopic,
+  _TelegramTopicValues,
+  _TelegramTopicKey,
+  _TelegramLink,
+  _TelegramLinkValues,
+  _UpdateTelegramTopicBody,
+  _UpdateTelegramTopicValues,
 ];

@@ -53,10 +53,12 @@ import { financeSettlementsTranslations } from './financeSettlementsTranslations
 import { financeBonusReceiptsTranslations } from './financeBonusReceiptsTranslations';
 import { selfEmployedReviewTranslations } from './selfEmployedReviewTranslations';
 import { financeTaxTranslations } from './financeTaxTranslations';
+import { financePanelTranslations } from './financePanelTranslations';
 import { supervisorTranslations } from './supervisorTranslations';
 import { redListTranslations } from './redListTranslations';
 import { problemOrdersTranslations } from './problemOrdersTranslations';
 import { sellerRatingTranslations } from './sellerRatingTranslations';
+import { telegramTranslations } from './telegramTranslations';
 import { supervisorWorkspaceTranslations } from './supervisorWorkspaceTranslations';
 import { operatorProfileTranslations } from './operatorProfileTranslations';
 import { callsPagesTranslations } from './callsPagesTranslations';
@@ -92,6 +94,7 @@ import { broadcastTranslations } from './broadcastTranslations';
 import { callEvaluationTranslations } from './callEvaluationTranslations';
 import { inventoryCountTranslations } from './inventoryCountTranslations';
 import { sellerAcademyTranslations } from './sellerAcademyTranslations';
+import { adminAcademyTranslations } from './adminAcademyTranslations';
 import { telephonyTranslations } from './telephonyTranslations';
 import { liveCallsTranslations } from './liveCallsTranslations';
 
@@ -174,6 +177,7 @@ export const translations = {
     ...financeBonusReceiptsTranslations.uz,
     ...selfEmployedReviewTranslations.uz,
     ...financeTaxTranslations.uz,
+    ...financePanelTranslations.uz,
     ...supervisorTranslations.uz,
     ...redListTranslations.uz,
     ...supervisorWorkspaceTranslations.uz,
@@ -213,7 +217,9 @@ export const translations = {
     ...inventoryCountTranslations.uz,
     ...problemOrdersTranslations.uz,
     ...sellerAcademyTranslations.uz,
+    ...adminAcademyTranslations.uz,
     ...sellerRatingTranslations.uz,
+    ...telegramTranslations.uz,
     ...liveCallsTranslations.uz,
   },
   ru: {
@@ -294,6 +300,7 @@ export const translations = {
     ...financeBonusReceiptsTranslations.ru,
     ...selfEmployedReviewTranslations.ru,
     ...financeTaxTranslations.ru,
+    ...financePanelTranslations.ru,
     ...supervisorTranslations.ru,
     ...redListTranslations.ru,
     ...supervisorWorkspaceTranslations.ru,
@@ -333,7 +340,9 @@ export const translations = {
     ...inventoryCountTranslations.ru,
     ...problemOrdersTranslations.ru,
     ...sellerAcademyTranslations.ru,
+    ...adminAcademyTranslations.ru,
     ...sellerRatingTranslations.ru,
+    ...telegramTranslations.ru,
     ...liveCallsTranslations.ru,
   },
   en: {
@@ -414,6 +423,7 @@ export const translations = {
     ...financeBonusReceiptsTranslations.en,
     ...selfEmployedReviewTranslations.en,
     ...financeTaxTranslations.en,
+    ...financePanelTranslations.en,
     ...supervisorTranslations.en,
     ...redListTranslations.en,
     ...supervisorWorkspaceTranslations.en,
@@ -453,7 +463,9 @@ export const translations = {
     ...inventoryCountTranslations.en,
     ...problemOrdersTranslations.en,
     ...sellerAcademyTranslations.en,
+    ...adminAcademyTranslations.en,
     ...sellerRatingTranslations.en,
+    ...telegramTranslations.en,
     ...liveCallsTranslations.en,
   },
 } as const satisfies Record<Language, Record<string, string>>;

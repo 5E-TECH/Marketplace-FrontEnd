@@ -1,3 +1,4 @@
+import { TelegramCard } from '../../features/telegramBot/ui/TelegramCard';
 import { useProfileViewQuery } from '../../features/wholesalerCabinet/api/profileQueries';
 import type { CabinetProfileView } from '../../features/wholesalerCabinet/model/profileTypes';
 import { useTranslation } from '../../shared/i18n/useTranslation';
@@ -63,6 +64,8 @@ export default function WholesalerProfilePage() {
           <ContractSection profile={data} />
           <AccessSection profile={data} />
           <SessionsSection />
+          {/* Telegram xabarlari (FE-59, SOT-10): ulash, holat, uzish; xabar turlari — alohida sahifa. */}
+          <TelegramCard variant="profile" settingsPath="/wholesaler/profile/notifications" />
         </div>
       </div>
     </div>

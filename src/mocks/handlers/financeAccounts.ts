@@ -18,6 +18,8 @@ import {
   type MockLedgerEntry,
   type MockLedgerOrder,
 } from '../fixtures/financeAccounts';
+import { db } from '../db';
+import type { MockRemittance } from '../fixtures/financeReconciliation';
 import { samplePdf } from '../samplePdf';
 import { addDays, API, fail, ok, tashkentDate } from '../utils';
 import { currentMockUser } from './auth';
@@ -89,7 +91,17 @@ async function proposalGate(request: Request, cookies: Record<string, string>): 
   return null;
 }
 
-const ledgerOf = (cookies: Record<string, string>) => mockLedger(SCENARIOS.find((item) => item === cookies.mockAccountsScenario) ?? null);
+/** e2e (FE-82): Elchi puli kelgan posilkalar (buyurtma ID → o'tkazma vaqti) — mock bazaga bog'langan, `resetMockDb` dan keyin bo'sh. */
+const remitted = new WeakMap<object, Map<string, string>>();
+
+function ledgerOf(cookies: Record<string, string>): MockLedger {
+  const ledger = mockLedger(SCENARIOS.find((item) => item === cookies.mockAccountsScenario) ?? null);
+  const overlay = remitted.get(db.reconciliation);
+  if (overlay) {
+    for (const order of ledger.orders) order.remittedAt = overlay.get(order.id) ?? order.remittedAt;
+  }
+  return ledger;
+}
 
 // ── So'rov tekshiruvi (gateway ValidationPipe: whitelist + forbidNonWhitelisted) ──
 
@@ -603,3 +615,27 @@ export const financeAccountsHandlers: HttpHandler[] = [
     return ok(elchiAccount(ledger, cookies, window[0], window[1]));
   }),
 ];
+
+/**
+ * e2e (FE-82 TC4): Elchi hozir eng eski kutilayotgan posilka pulini to'liq o'tkazdi — sverka kuniga (bugun) mos
+ * (MATCHED) qator qo'shiladi, posilka «kutilmoqda» dan chiqadi (`elchi-account.awaiting`, `transfers.days`, panel kirimi).
+ */
+export function addMockElchiTransfer(): { orderId: string; amount: number; day: string; receivedAt: string } {
+  const ledger = ledgerOf({});
+  const row = parcels(ledger)[0];
+  if (!row) throw new Error('Kutilayotgan posilka yo‘q');
+  const store = db.reconciliation;
+  const receivedAt = new Date(ledger.now).toISOString();
+  const product = PRODUCTS[row.order.product];
+  const remittance: MockRemittance = {
+    id: String(Math.max(0, ...store.remittances.map((item) => Number(item.id) || 0)) + 1), day: ledger.today, receivedAt, orderId: row.order.id,
+    shipmentId: `EL-${row.order.id}`, productName: product.name, deliveryMode: row.order.point, weightGrams: product.weight, kind: 'DELIVERED',
+    finishedAt: row.finishedAt, elchiStatus: 'paid', collected: row.collected, elchiFee: row.fee, refusalFee: null, marketPaid: row.remaining,
+    sysCollected: row.collected, sysFee: row.fee, sysRefusal: null, expected: row.remaining, match: 'MATCHED', resolution: null,
+  };
+  store.remittances.push(remittance);
+  const overlay = remitted.get(store) ?? new Map<string, string>();
+  overlay.set(row.order.id, receivedAt);
+  remitted.set(store, overlay);
+  return { orderId: row.order.id, amount: row.remaining, day: ledger.today, receivedAt };
+}
