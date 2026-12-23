@@ -1,3 +1,4 @@
+import { deviceTitle, parseDeviceInfo } from '../../auth/lib/boundDevice';
 import { isUserRole } from '../../auth/model/authTypes';
 import { ROLE_LABEL_KEYS } from '../../auth/lib/roleLabels';
 import { asRecord, readText } from '../../../shared/api/responseFields';
@@ -51,11 +52,21 @@ const ACTION_KEYS: Record<string, TranslationKey> = {
   'stream.stop': 'sel.auditAction.streamPause',
   'stream.resume': 'sel.auditAction.streamResume',
   'seller.api-key.revoke': 'sel.auditAction.keyRevoke',
+  // FE-69 (taklif BE-94): qurilma ajratildi va boshqa qurilmadan kirildi (meta `device: {client, model, browser, os}`).
+  'user.device.unbind': 'dvb.audit.unbind',
+  'user.device.replace': 'dvb.audit.replace',
   // FE-67 (taklif): jonli tinglash — `entityType: 'Call'`, meta `{ leadId, before|after: { mode } }`.
   'call.monitor.start': 'lc.audit.start',
   'call.monitor.mode': 'lc.audit.mode',
   'call.monitor.stop': 'lc.audit.stop',
 };
+
+/** Qurilma amali (FE-69): meta `device` — «Samsung Galaxy A54 · Android ilova» yoki «Chrome · Windows». */
+function deviceText(entry: AuditEntry, t: T): string {
+  if (!entry.action.startsWith('user.device.')) return '';
+  const device = asRecord(entry.meta.device);
+  return Object.keys(device).length ? deviceTitle(parseDeviceInfo(device), t) : '';
+}
 
 /** BE-78 masofadan ishlash ruxsati: meta `{from, to, sessionsEnded}` — «o‘chiq → yoqilgan» yoki aksincha. */
 const REMOTE_ACCESS_ACTION = 'user.remote-access.update';
@@ -124,10 +135,11 @@ export function auditText(entry: AuditEntry, t: T): { title: string; detail: str
   const after = valueText(meta.after, t, stream);
   const amount = typeof meta.amount === 'number' ? t('staff.money', { amount: formatMoney(meta.amount) }) : '';
   const reason = readText(meta, 'reason');
+  const device = deviceText(entry, t);
   // Olib tashlashda faqat oldingi qiymat bor («201 → —» o'rniga «201»).
   const change = before && after ? `${before} → ${after}` : after || (entry.action === 'operator.phone.delete' ? before : '');
   return {
     title: who ? `${action} · ${who}` : action,
-    detail: remote ? remote.detail : [amount, change, reason].filter(Boolean).join(' · '),
+    detail: remote ? remote.detail : [amount, change, device, reason].filter(Boolean).join(' · '),
   };
 }

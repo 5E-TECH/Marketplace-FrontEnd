@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { CLIENT_PLATFORM_HEADER, currentClientDevice, REMOTE_PLATFORM } from '../lib/clientDevice';
+import { currentDeviceId, DEVICE_ID_HEADER } from '../lib/deviceId';
 
 const DEFAULT_API_URL = '/api';
 
@@ -50,5 +51,8 @@ const REMOTE_EXEMPT_PATHS = ['/operator/independent/', '/operator/earnings', '/o
 const isRemoteChecked = (url: string | undefined) => Boolean(url?.startsWith('/operator/') && !REMOTE_EXEMPT_PATHS.some((path) => url.startsWith(path)));
 httpClient.interceptors.request.use((config) => {
   if (isRemoteChecked(config.url) && currentClientDevice() !== 'DESKTOP') config.headers.set(CLIENT_PLATFORM_HEADER, REMOTE_PLATFORM);
+  // FE-69 (TEL-10, taklif BE-94): shu brauzerning qurilma ID si — har so'rovda (kirish va refresh ham). Server operatorni
+  // bitta qurilmaga bog'laydi; sarlavhani bilmagan server uni e'tiborsiz qoldiradi.
+  config.headers.set(DEVICE_ID_HEADER, currentDeviceId());
   return config;
 });
