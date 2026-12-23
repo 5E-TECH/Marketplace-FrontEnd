@@ -68,6 +68,7 @@ import { blacklistTranslations } from './blacklistTranslations';
 import { sellerRulesTranslations } from './sellerRulesTranslations';
 import { operatorPhoneTranslations } from './operatorPhoneTranslations';
 import { remoteWorkTranslations } from './remoteWorkTranslations';
+import { deviceBindingTranslations } from './deviceBindingTranslations';
 import { fraudSettingsTranslations } from './fraudSettingsTranslations';
 import { sellerQualityTranslations } from './sellerQualityTranslations';
 import { integrationTranslations } from './integrationTranslations';
@@ -184,6 +185,7 @@ export const translations = {
     ...sellerRulesTranslations.uz,
     ...operatorPhoneTranslations.uz,
     ...remoteWorkTranslations.uz,
+    ...deviceBindingTranslations.uz,
     ...fraudSettingsTranslations.uz,
     ...sellerQualityTranslations.uz,
     ...integrationTranslations.uz,
@@ -301,6 +303,7 @@ export const translations = {
     ...sellerRulesTranslations.ru,
     ...operatorPhoneTranslations.ru,
     ...remoteWorkTranslations.ru,
+    ...deviceBindingTranslations.ru,
     ...fraudSettingsTranslations.ru,
     ...sellerQualityTranslations.ru,
     ...integrationTranslations.ru,
@@ -418,6 +421,7 @@ export const translations = {
     ...sellerRulesTranslations.en,
     ...operatorPhoneTranslations.en,
     ...remoteWorkTranslations.en,
+    ...deviceBindingTranslations.en,
     ...fraudSettingsTranslations.en,
     ...sellerQualityTranslations.en,
     ...integrationTranslations.en,

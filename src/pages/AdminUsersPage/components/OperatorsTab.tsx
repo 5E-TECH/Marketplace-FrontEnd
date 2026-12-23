@@ -1,16 +1,19 @@
 import { Dropdown } from 'antd';
-import { ArrowDown, ChevronDown, ChevronsUpDown, EllipsisVertical, FolderPlus, Info, ListFilter, Search, SearchX, UserCog, UserPlus, X } from 'lucide-react';
+import { ArrowDown, ChevronDown, ChevronsUpDown, EllipsisVertical, FolderPlus, Info, Link2Off, ListFilter, Monitor, Search, SearchX, Smartphone, UserCog, UserPlus, X } from 'lucide-react';
 import { Fragment, useId, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useOperatorPhonesQuery, useOperatorsLiveQuery, useOperatorsStatsQuery, useTeamsQuery } from '../../../features/staff/api/staffQueries';
+import { deviceTitle } from '../../../features/auth/lib/boundDevice';
+import { useOperatorDevicesQuery, useOperatorPhonesQuery, useOperatorsLiveQuery, useOperatorsStatsQuery, useTeamsQuery } from '../../../features/staff/api/staffQueries';
 import { presenceLine, supervisorPresence } from '../../../features/staff/lib/operatorFormat';
 import { phonePlace, phoneText } from '../../../features/staff/model/operatorPhone';
-import { displayName, lastLoginText } from '../../../features/staff/lib/staffFormat';
+import { dayText, displayName, lastLoginText } from '../../../features/staff/lib/staffFormat';
+import type { OperatorDevice } from '../../../features/staff/model/operatorDevice';
 import type { Team, UserAccount } from '../../../features/staff/model/staffTypes';
 import { AssignTeamDialog } from '../../../features/staff/ui/AssignTeamDialog';
 import { Avatar } from '../../../features/staff/ui/StaffBadges';
 import type { StaffDialogState } from '../../../features/staff/ui/StaffDialogs';
 import { TeamSupervisorDialog } from '../../../features/staff/ui/TeamSupervisorDialog';
+import { UnbindDeviceDialog } from '../../../features/staff/ui/UnbindDeviceDialog';
 import { useUnblockUser } from '../../../features/staff/ui/useUnblockUser';
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
@@ -31,7 +34,8 @@ export type OperatorsLayout = 'desktop' | 'tablet' | 'phone';
 
 type LocalDialog =
   | { kind: 'assign'; user: UserAccount }
-  | { kind: 'team'; mode: 'create' | 'change'; team?: Team };
+  | { kind: 'team'; mode: 'create' | 'change'; team?: Team }
+  | { kind: 'device'; user: UserAccount; device: OperatorDevice };
 
 interface OperatorsTabProps {
   layout: OperatorsLayout;
@@ -51,7 +55,8 @@ const BAR_TONES = ['ONLINE', 'BREAK', 'OFFLINE', 'BLOCKED'] as const;
  * holat chizig'i), operatorlar — hozirgi holat, qo'ng'iroq telefoni va ish joyi (dizayndagi «Softfon hisobi» o'rnida —
  * BE-15 telefoni, FE-105), davr ko'rsatkichlari, bronlar. Jamoa bo'lmasa — «Hali jamoa yo‘q» va jamoasiz operatorlar.
  * Jonli holat — `queue-summary` (har 15 s); telefon — har operatorga `GET /admin/operators/{id}/phone`; ko'rsatkichlar
- * va jamoa — taklif (fe-15 §13).
+ * va jamoa — taklif (fe-15 §13). Qurilmaga bog'langan operatorlar (TEL-10) — jadval ostida qator va «Qurilmani ajratish»,
+ * `GET /admin/operators/devices` (taklif fe-69); server bermasa (404) — halol izoh.
  */
 export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onOpenCard, onAdd }: OperatorsTabProps) {
   const { t } = useTranslation();
@@ -66,6 +71,7 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
   // Telefonlar (BE-15): backendda ro'yxat yo'q — har operatorga alohida so'rov, kesh 5 daqiqa.
   const operatorIds = (staff ?? []).filter((user) => user.role === 'OPERATOR_LEAD').map((user) => user.id);
   const phones = useOperatorPhonesQuery(operatorIds);
+  const devices = useOperatorDevicesQuery();
   const unblock = useUnblockUser((user) => onDialog({ kind: 'password', user }));
   const phone = layout === 'phone';
 
@@ -257,6 +263,43 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
     <OperatorRowMenu label={t('staff.rowActions', { name: displayName(row.user) })} blocked={row.user.isBlocked} onAction={(action) => act(row, action)} />
   );
 
+  /* ── Qurilmaga bog'langan operatorlar (admin-operatorlar-jamoasi.holatlar «Qurilma bog‘langan») ── */
+  const deviceOf = new Map((devices.data ?? []).map((device) => [device.operatorId, device]));
+  const deviceStrips = (list: readonly OperatorRow[]) => {
+    const bound = list.flatMap((row) => {
+      const device = deviceOf.get(row.user.id);
+      return device ? [{ row, device }] : [];
+    });
+    if (!bound.length) return null;
+    return (
+      <ul className={styles.devices} aria-label={t('dvb.strip.listAria')}>
+        {bound.map(({ row, device }) => {
+          const name = displayName(row.user);
+          return (
+            <li key={row.user.id} className={styles.device} data-testid={`operator-device-${row.user.code}`}>
+              <span className={styles.deviceIcon} aria-hidden>{device.client === 'APP' ? <Smartphone /> : <Monitor />}</span>
+              <span className={styles.deviceText}>
+                <span className={styles.deviceTitle}>{t('dvb.strip.title', { name, device: deviceTitle(device, t) })}</span>
+                <span className={styles.deviceSub}>
+                  {t('dvb.strip.sub', { date: device.boundAt ? dayText(device.boundAt, t) : '—', time: device.lastSeenAt ? lastLoginText(device.lastSeenAt, t) : '—' })}
+                </span>
+              </span>
+              <button
+                type="button"
+                className={styles.outline}
+                aria-haspopup="dialog"
+                aria-label={t('dvb.strip.unbindAria', { name })}
+                onClick={() => setDialog({ kind: 'device', user: row.user, device })}
+              >
+                <Link2Off aria-hidden />{t('dvb.strip.unbind')}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  };
+
   const teamTable = (caption: string, all: readonly OperatorRow[], summary: TeamSummary) => {
     const shown = sortRows(all.filter((row) => matchesRow(row, filters)), filters.sort);
     const desktop = layout === 'desktop';
@@ -418,6 +461,7 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
             </table>
           </div>
         )}
+        {deviceStrips(sortRows(unassigned, 'name'))}
       </section>
     );
   };
@@ -443,11 +487,13 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
           <>
             {index === 0 ? filterBar : null}
             {teamTable(caption, all, summary)}
+            {deviceStrips(sortRows(all.filter((row) => matchesRow(row, filters)), filters.sort))}
           </>
         ) : (
           <div className={styles.panel}>
             {index === 0 ? filterBar : null}
             {teamTable(caption, all, summary)}
+            {deviceStrips(sortRows(all.filter((row) => matchesRow(row, filters)), filters.sort))}
             {filters.presence === 'BLOCKED' ? (
               <p className={styles.note}><Info aria-hidden /><span>{t('staff.ops.blockedNote')}</span></p>
             ) : null}
@@ -475,6 +521,15 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
       {noTeam}
       {body}
       {unassignedSection()}
+      {devices.data === null ? (
+        <p className={styles.note} role="note" data-testid="operator-devices-missing"><Info aria-hidden /><span>{t('dvb.missing')}</span></p>
+      ) : null}
+      {devices.isError ? (
+        <p className={styles.note} role="alert" data-testid="operator-devices-error">
+          <Info aria-hidden />
+          <span>{t('dvb.loadError')} <button type="button" className={styles.linkButton} onClick={() => void devices.refetch()}>{t('dvb.retry')}</button></span>
+        </p>
+      ) : null}
       {!phone && teamList.length ? <p className={styles.legendNote}>{t('oph.legendNote')}</p> : null}
       {phone ? <PageActionBar><button type="button" className={styles.primaryWide} onClick={() => onAdd(teamList[0]?.id ?? null)}><UserPlus aria-hidden />{t('staff.ops.add')}</button></PageActionBar> : null}
 
@@ -499,6 +554,9 @@ export function OperatorsTab({ layout, staff, staffError, onRetry, onDialog, onO
       ) : null}
       {dialog?.kind === 'team' ? (
         <TeamSupervisorDialog mode={dialog.mode} team={dialog.team} candidates={candidates} onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog?.kind === 'device' ? (
+        <UnbindDeviceDialog user={dialog.user} device={dialog.device} onClose={() => setDialog(null)} />
       ) : null}
     </div>
   );
