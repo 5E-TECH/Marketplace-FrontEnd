@@ -55,6 +55,10 @@ const ACTION_KEYS: Record<string, TranslationKey> = {
   // FE-69 (taklif BE-94): qurilma ajratildi va boshqa qurilmadan kirildi (meta `device: {client, model, browser, os}`).
   'user.device.unbind': 'dvb.audit.unbind',
   'user.device.replace': 'dvb.audit.replace',
+  // FE-67 (taklif): jonli tinglash — `entityType: 'Call'`, meta `{ leadId, before|after: { mode } }`.
+  'call.monitor.start': 'lc.audit.start',
+  'call.monitor.mode': 'lc.audit.mode',
+  'call.monitor.stop': 'lc.audit.stop',
 };
 
 /** Qurilma amali (FE-69): meta `device` — «Samsung Galaxy A54 · Android ilova» yoki «Chrome · Windows». */
@@ -85,6 +89,13 @@ const STREAM_STATUS_KEYS: Record<string, TranslationKey> = {
   STOPPED: 'sel.stream.STOPPED',
 };
 
+/** Jonli tinglash rejimi (FE-67 `call.monitor.*` meta `before/after.mode`). */
+const MONITOR_MODE_KEYS: Record<string, TranslationKey> = {
+  LISTEN: 'lc.action.LISTEN',
+  WHISPER: 'lc.action.WHISPER',
+  BARGE: 'lc.action.BARGE',
+};
+
 const STATUS_KEYS: Record<string, TranslationKey> = {
   REQUESTED: 'staff.auditStatus.REQUESTED',
   APPROVED: 'staff.auditStatus.APPROVED',
@@ -95,9 +106,10 @@ const STATUS_KEYS: Record<string, TranslationKey> = {
 /** O'zgarish qiymati: holat, rol, telefon raqami yoki xom qiymat. */
 function valueText(value: unknown, t: T, stream = false): string {
   const record = asRecord(value);
-  const raw = readText(record, 'status', 'role', 'value') || (typeof value === 'string' ? value : '');
+  const raw = readText(record, 'status', 'role', 'value', 'mode') || (typeof value === 'string' ? value : '');
   if (!raw) return '';
   if (stream && STREAM_STATUS_KEYS[raw]) return t(STREAM_STATUS_KEYS[raw]);
+  if (MONITOR_MODE_KEYS[raw]) return t(MONITOR_MODE_KEYS[raw]);
   if (STATUS_KEYS[raw]) return t(STATUS_KEYS[raw]);
   if (WORK_STATE_KEYS[raw]) return t(WORK_STATE_KEYS[raw]);
   return isUserRole(raw) ? t(ROLE_LABEL_KEYS[raw]) : raw;
