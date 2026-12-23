@@ -1,8 +1,9 @@
 import axios from 'axios';
-import { http, HttpResponse } from 'msw';
+import { getResponse, http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
 import { db } from '../../../mocks/db';
 import { findMockUserById, mockTokenFor, mockUserByRole } from '../../../mocks/fixtures/users';
+import { handlers } from '../../../mocks/handlers';
 import { server } from '../../../mocks/node';
 import { httpClient } from '../../../shared/api/httpClient';
 import { STAFF_ROLES } from '../model/staffTypes';
@@ -17,7 +18,6 @@ import {
   getStaff,
   getTeams,
   getUserSessions,
-  impersonateUser,
   resetUserTwoFactor,
   unblockUser,
 } from './staffApi';
@@ -170,7 +170,7 @@ describe('taklif endpointlari', () => {
   });
 });
 
-describe('«Sotuvchilar» yorlig‘i va nomidan kirish', () => {
+describe('«Sotuvchilar» yorlig‘i', () => {
   it('holat filtri: «Bloklangan» — `blocked=true`, jazolar — taklif `sanction`; sahifa kodi bo‘yicha qidiruv', async () => {
     as('ADMIN');
     const first = await getAccountsPage({ role: 'AFFILIATE', page: 1, limit: 10 });
@@ -202,16 +202,11 @@ describe('«Sotuvchilar» yorlig‘i va nomidan kirish', () => {
     expect(page).toMatchObject({ total: 1, totalPages: 1 });
   });
 
-  it('nomidan kirish: faqat superadmin, faqat faol sotuvchi yoki optovik; javobda 15 daqiqalik token', async () => {
-    as('ADMIN');
-    expect(await statusOf(impersonateUser('U-0001'))).toBe(403);
-    as('SUPERADMIN');
-    const grant = await impersonateUser('U-0001');
-    expect(grant.user).toEqual({ id: 'U-0001', name: 'Jasur Toshmatov', role: 'AFFILIATE' });
-    expect(Date.parse(grant.expiresAt) - Date.now()).toBeGreaterThan(14 * 60_000);
-    expect(await meWith(grant.token)).toBe('ok');
-    expect(db.userAudit[0]).toMatchObject({ action: 'user.impersonate', entityId: 'U-0001' });
-    expect(await statusOf(impersonateUser('U-0110'))).toBe(409);
-    expect(await statusOf(impersonateUser('U-0006'))).toBe(403);
+  it('«Nomidan kirish» yo‘q (EQ-40, BE-138): mockda ham yo‘l yo‘q — backend kabi 200 qaytmaydi', async () => {
+    const request = new Request('http://localhost/api/v1/admin/users/U-0001/impersonate', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${mockTokenFor(mockUserByRole('SUPERADMIN'))}` },
+    });
+    expect(await getResponse(handlers, request)).toBeUndefined();
   });
 });

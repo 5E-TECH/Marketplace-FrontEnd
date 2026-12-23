@@ -205,7 +205,8 @@ export function secondSellerStreams(now = Date.now()): Schemas['AffiliateStreamD
   return [{
     id: '3391', code: 's4n8yd', link: 'https://elchi.example/s4n8yd', productId: '502', productName: 'Oshxona tarozisi', template: 'STANDART',
     salePrice: 189_000, status: 'ACTIVE', sub1: null, sub2: null, sub3: null, sub4: null, sub5: null, metaPixelId: null, tiktokPixelId: null,
-    postbackUrl: SECOND_STREAM_URL, hasPostbackSecret: true, hasCapiToken: false, postbackSecretSetAt: null, capiTokenSetAt: null, clicks: 120, leads: 9, sales: 2,
+    postbackUrl: SECOND_STREAM_URL, hasPostbackSecret: true, hasCapiToken: false, postbackSecretSetAt: null, capiTokenSetAt: null,
+    hasTiktokToken: false, tiktokTokenSetAt: null, clicks: 120, leads: 9, sales: 2,
     createdAt: iso(now - 9 * DAY),
   }];
 }

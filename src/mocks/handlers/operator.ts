@@ -35,8 +35,10 @@ import { createOrderFromLead, MOCK_OPERATORS, mockOperatorLoad, mockOperatorOver
 import { checkMockCallResult, getMockCall, hangupMockCall, mockAttemptCall, mockCallEnabled, mockLiveCall, mockOperatorPhone, mockTelephony, resetMockTelephony, startMockCall } from '../telephony';
 import { mobileMissing, remoteMobileChecked, resetMockRemoteWork } from '../remoteWork';
 import { deliveryView, elchiTariffFor } from '../pricingCalculator';
+import { recordMockStateEvent } from '../shiftStore';
 import { API, fail, ok, seeded } from '../utils';
 import { currentMockUser } from './auth';
+import { mockMayTakeLead } from '../leadDistributionStore';
 
 type Schemas = components['schemas'];
 type LeadStatus = LeadCard['status'];
@@ -549,6 +551,21 @@ const STREAM_OF: Record<string, string> = { 'L-1284': 'k7m2qa', 'L-1287': 'd2h6v
 export const mockStreamOf = (leadId: string) => STREAM_OF[leadId] ?? STREAMS[seeded(leadId, 0, STREAMS.length - 1)];
 
 export const mockOperatorLeads = (): LeadCard[] => all();
+
+/**
+ * Nazoratchi «Taqsimot» (FE-56): sahifa kodi bo'yicha navbatda kutayotgan lidlar (bronlanmagan, ochiq) va eng eskisi.
+ */
+export function mockQueueByStream(): Map<string, { waiting: number; oldestAt: string }> {
+  const result = new Map<string, { waiting: number; oldestAt: string }>();
+  for (const lead of all().filter((item) => !taken(item.id) && isOpen(item))) {
+    const code = mockStreamOf(lead.id);
+    const since = lead.nextAttemptAt ?? lead.createdAt;
+    const entry = result.get(code);
+    if (!entry) result.set(code, { waiting: 1, oldestAt: since });
+    else result.set(code, { waiting: entry.waiting + 1, oldestAt: Date.parse(since) < Date.parse(entry.oldestAt) ? since : entry.oldestAt });
+  }
+  return result;
+}
 /** Dilnoza R. — operator ish joyidagi holat; qolganlar — `MOCK_OPERATORS` dagi doimiy holat. */
 export const mockOperatorState = (id: string) => (id === 'U-0003' ? db.operator.state : mockOperatorOverride(id)?.state ?? MOCK_OPERATORS.find((item) => item.id === id)?.state ?? 'OFFLINE');
 
@@ -557,7 +574,11 @@ export const mockOperatorState = (id: string) => (id === 'U-0003' ? db.operator.
  * Tanaffus va oflaynda bronlar navbatga qaytadi — operatorning o'zi o'zgartirgandagidek.
  */
 export function setMockOwnOperatorState(state: 'ONLINE' | 'BREAK' | 'OFFLINE', reason = 'Nazoratchi holatni o‘zgartirdi — navbatga qaytdi'): void {
-  if (state !== db.operator.state) current().stateSince = new Date().toISOString();
+  if (state !== db.operator.state) {
+    current().stateSince = new Date().toISOString();
+    // FE-63: davomat holat hodisalaridan hisoblanadi (smena jadvali taklifi).
+    recordMockStateEvent(OWN_OPERATOR, state);
+  }
   db.operator.state = state;
   if (state !== 'ONLINE') for (const lead of mine().filter((item) => item.status === 'BOOKED')) release(lead, reason);
 }
@@ -782,14 +803,16 @@ function sweep(): void {
  * Navbat boshidagi lid: o'zimning vaqti kelgan qo'ng'irog'im → navbatga qaytgan bronlar →
  * umumiy vaqti kelgan qayta qo'ng'iroqlar → eng yangi lid.
  */
-function pickNext(desk: Desk): LeadCard | null {
+function pickNext(desk: Desk, operatorId?: string): LeadCard | null {
   const now = Date.now();
+  // Lid taqsimoti (FE-56, taklif BE-82): cheklangan sahifa lidi — faqat biriktirilgan operatorga (muddat o'tsa — hammaga).
+  const allowed = (lead: LeadCard) => mockMayTakeLead(mockStreamOf(lead.id), lead.nextAttemptAt ?? lead.createdAt, operatorId, now);
   const returned = current().returned
     .map((id) => current().leads.get(id))
-    .find((lead): lead is LeadCard => Boolean(lead) && !taken(lead?.id ?? '') && isOpen(lead as LeadCard));
+    .find((lead): lead is LeadCard => Boolean(lead) && !taken(lead?.id ?? '') && isOpen(lead as LeadCard) && allowed(lead as LeadCard));
   const byTime = (a: LeadCard, b: LeadCard) => Date.parse(a.nextAttemptAt ?? a.createdAt) - Date.parse(b.nextAttemptAt ?? b.createdAt);
   const ownDue = mine(desk).filter((lead) => isDue(lead, now)).sort(byTime);
-  const pool = all().filter((lead) => !taken(lead.id) && isOpen(lead));
+  const pool = all().filter((lead) => !taken(lead.id) && isOpen(lead) && allowed(lead));
   const due = pool.filter((lead) => isDue(lead, now)).sort(byTime);
   const fresh = pool.filter((lead) => lead.status === 'NEW').sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   return ownDue[0] ?? returned ?? due[0] ?? fresh[0] ?? null;
@@ -959,7 +982,11 @@ export const operatorHandlers = [
       return fail(400, 'VALIDATION_ERROR', 'state: ONLINE, BREAK yoki OFFLINE');
     }
     const desk = deskOf(user);
-    if (body.state !== desk.state) desk.stateSince = new Date().toISOString();
+    if (body.state !== desk.state) {
+      desk.stateSince = new Date().toISOString();
+      // FE-63: operator holati — davomat hodisasi (kirish, tanaffus, ketish).
+      if (user?.role === 'OPERATOR_LEAD') recordMockStateEvent(user.id, body.state);
+    }
     desk.state = body.state;
     if ('touched' in desk) desk.touched = true;
     // Tanaffus va oflayn — bronlar navbatga qaytadi; rejalashtirilganlar operatorda qoladi (operator-karkas 3).
@@ -1006,7 +1033,7 @@ export const operatorHandlers = [
     if (desk.state === 'BREAK') return fail(409, 'OPERATOR_ON_BREAK', 'Operator tanaffusda');
     if (desk.state === 'OFFLINE') return fail(409, 'OPERATOR_OFFLINE', 'Operator oflayn');
     if (activeBookings(desk) >= db.operator.maxBookings) return fail(409, 'BOOKING_LIMIT_REACHED', 'Bronlar to‘la');
-    const lead = pickNext(desk);
+    const lead = pickNext(desk, user?.id);
     if (!lead) return fail(404, 'LEAD_QUEUE_EMPTY', 'Navbat bo‘sh');
     const booked: LeadCard = { ...withStatus(lead, 'BOOKED', shortName(user?.name), null), bookedUntil: ahead(BOOKING_MINUTES) };
     current().leads.set(lead.id, booked);

@@ -5,6 +5,7 @@ import {
   Banknote,
   Building2,
   CalendarClock,
+  CalendarRange,
   ChartColumn,
   ClockAlert,
   FolderTree,
@@ -30,6 +31,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   ShoppingBag,
+  Split,
   Store,
   Tag,
   Truck,
@@ -195,6 +197,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/affiliate/postback/log', load: () => import('../../pages/AffiliateDeliveryLogPage/AffiliateDeliveryLogPage'), roles: ['AFFILIATE'], label: 'nav.postbackApi', section: '/affiliate/postback' },
   { path: '/affiliate/postback/keys', load: () => import('../../pages/AffiliateApiKeysPage/AffiliateApiKeysPage'), roles: ['AFFILIATE'], label: 'nav.postbackApi', section: '/affiliate/postback' },
   { path: '/affiliate/postback/docs', load: () => import('../../pages/AffiliateApiDocsPage/AffiliateApiDocsPage'), roles: ['AFFILIATE'], label: 'pb.docs.title', section: '/affiliate/postback' },
+  // FE-56: «Lid taqsimoti» — sahifa lidiga kim qo'ng'iroq qiladi, o'z operatorlari, operatorlar katalogi (№93 `sotuvchi-lid-taqsimoti`).
+  { path: '/affiliate/distribution', load: () => import('../../pages/AffiliateDistributionPage/AffiliateDistributionPage'), roles: ['AFFILIATE'], label: 'ld.nav', navIcon: <Split /> },
   // FE-46: «Sifat va choralar» — sifat tekshiruvi, choralar va ushlab turilgan haq (sotuvchi-sifat-choralar №87).
   { path: '/affiliate/quality', load: () => import('../../pages/AffiliateQualityPage/AffiliateQualityPage'), roles: ['AFFILIATE'], label: 'staff.menuItem.quality', navIcon: <ShieldCheck /> },
   { path: '/profile', load: profile, roles: USER_ROLES, label: 'nav.profileShort', navIcon: <UserRound />, navRoles: ['AFFILIATE'] },
@@ -206,6 +210,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/operator/callbacks', load: () => import('../../pages/OperatorCallbacksPage/OperatorCallbacksPage'), roles: WORKSPACE_ROLES, navRoles: ['OPERATOR_LEAD'], label: 'nav.scheduledCalls', navIcon: <CalendarClock /> },
   { path: '/operator/calls', load: () => import('../../pages/OperatorCallsPage/OperatorCallsPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myCalls', navIcon: <AudioLines /> },
   { path: '/operator/orders', load: () => import('../../pages/OperatorOrdersPage/OperatorOrdersPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myOrders', navIcon: <ShoppingBag /> },
+  // FE-63 (karkas-E: «Smenam» — «Statistikam» dan oldin): smena jadvali, kechikish va tanaffus hisobi.
+  { path: '/operator/shift', load: () => import('../../pages/OperatorShiftPage/OperatorShiftPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myShift', navIcon: <CalendarRange /> },
   { path: '/operator/stats', load: () => import('../../pages/OperatorStatsPage/OperatorStatsPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myStatistics', navIcon: <ChartColumn /> },
   // «Sifat baholarim» (FE-64, karkas-E `operator-baholarim` №112): Statistikam ichidagi tab, menyu bandi yo'q.
   { path: '/operator/stats/evaluations', load: () => import('../../pages/OperatorEvaluationsPage/OperatorEvaluationsPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myStatistics', section: '/operator/stats' },
@@ -217,6 +223,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/supervisor/dashboard', load: () => import('../../pages/SupervisorDashboardPage/SupervisorDashboardPage'), roles: ['SUPERVISOR'], label: 'staff.menuItem.dashboard', navIcon: <Gauge /> },
   ...supervisorWorkspaceNav,
   { path: '/supervisor', load: () => import('../../pages/SupervisorQueuePage/SupervisorQueuePage'), roles: ['SUPERVISOR'], label: 'nav.queue', navIcon: <ListOrdered />, useNavCount: useQueueNavCount },
+  // «Taqsimot» (FE-56, karkas-E `nazoratchi-taqsimot` №132): «Navbat» ichidagi yorliq — lid taqsimlash rejimlari va guruhlar.
+  { path: '/supervisor/distribution', load: () => import('../../pages/SupervisorDistributionPage/SupervisorDistributionPage'), roles: ['SUPERVISOR'], label: 'ld.svTitle', section: '/supervisor' },
   { path: '/supervisor/leads', load: leads, roles: ['SUPERVISOR'], label: 'nav.leads', navIcon: <Inbox /> },
   { path: '/supervisor/leads/:leadId', load: lead, roles: ['SUPERVISOR'], label: 'nav.leads', section: '/supervisor/leads' },
   { path: '/supervisor/orders', load: orders, roles: ['SUPERVISOR'], label: 'nav.orders', navIcon: <ShoppingBag /> },

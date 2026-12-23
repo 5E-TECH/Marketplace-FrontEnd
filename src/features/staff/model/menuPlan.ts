@@ -33,14 +33,15 @@ const ADMIN_TAIL: readonly MenuPlanItem[] = [
 export const MENU_PLAN: Record<UserRole, readonly MenuPlanItem[]> = {
   AFFILIATE: [
     m1('nav.home'), m1('nav.offers'), m1('nav.myPages'), m1('nav.statistics'), m1('nav.leads'), m1('nav.balance'),
-    m1('nav.postbackApi'), m1('staff.menuItem.quality'), m1('nav.profileShort'),
+    m1('nav.postbackApi'), m1('ld.nav'), m1('staff.menuItem.quality'), m1('nav.profileShort'),
   ],
   // FE-23: kabinet ochildi — hamma band menyuda; «To‘lovlar va aktlar» — FE-24, «Buyurtmalar» va «Qaytganlar va brak» — FE-41.
   WHOLESALER: [
     m1('nav.home'), m1('nav.products'), m1('staff.menuItem.supplies'), m1('nav.stock'), m1('nav.orders'), m1('staff.menuItem.returns'),
     m1('staff.menuItem.payments'), m1('nav.profileShort'),
   ],
-  OPERATOR_LEAD: [m1('nav.operatorWorkspace'), m1('nav.scheduledCalls'), m1('nav.myCalls'), m1('nav.myOrders'), m1('nav.myStatistics')],
+  // FE-63: «Smenam» — «Statistikam» dan oldin (karkas-E).
+  OPERATOR_LEAD: [m1('nav.operatorWorkspace'), m1('nav.scheduledCalls'), m1('nav.myCalls'), m1('nav.myOrders'), m1('nav.myShift'), m1('nav.myStatistics')],
   SUPERVISOR: [
     m1('staff.menuItem.dashboard'),
     // «Ish joyi» (FE-32): 14-qaror «ha» bo'lsa menyuda; «yo'q» bo'lsa (`VITE_SUPERVISOR_WORKSPACE=false`) — qaror kutilmoqda.

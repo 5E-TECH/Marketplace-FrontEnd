@@ -234,7 +234,7 @@ test('qurilma: nazoratchi telefonda «Faqat kompyuterda» (ruxsat qatorisiz), se
 test('mezon 2: operator menyusi va ish joyi o‘zgarmaydi', async ({ page }) => {
   await signIn(page, '900000003');
   await expect(page).toHaveURL(/\/operator$/);
-  await expect(mainNav(page).getByRole('link')).toHaveText(['Ish joyi', 'Rejalashtirilgan qo‘ng‘iroqlar', 'Mening qo‘ng‘iroqlarim', 'Mening buyurtmalarim', 'Statistikam']);
+  await expect(mainNav(page).getByRole('link')).toHaveText(['Ish joyi', 'Rejalashtirilgan qo‘ng‘iroqlar', 'Mening qo‘ng‘iroqlarim', 'Mening buyurtmalarim', 'Smenam', 'Statistikam']);
   await expect(strip(page)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Ish kunini boshlang' })).toBeVisible();
   await expect(page.getByTestId('next-reason')).toHaveText('Oflaynsiz — lid berilmaydi');

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { AccountLock } from '../lib/accountLock';
 import { accountLocked, authReducer, authenticated, currentUserLoaded, loggedOut, roleChangeSeen, sessionExpired, unknownRoleSeen } from './authSlice';
 import type { AuthUser } from './authTypes';
@@ -41,5 +41,24 @@ describe('authSlice: rol o‘zgarishi va hisob yopilishi', () => {
     state = authReducer(state, loggedOut({ manual: true }));
     expect(state.accountLock).toBeNull();
     expect(authReducer(authReducer(start(), accountLocked(lock)), authenticated({ accessToken: 'x' })).accountLock).toBeNull();
+  });
+});
+
+describe('authSlice: eski «Nomidan kirish» yozuvi (EQ-40)', () => {
+  it('ishga tushishda o‘qilmaydi va o‘chiriladi — tab adminning o‘z sessiyasi bilan ochiladi', async () => {
+    try {
+      sessionStorage.setItem('elchi_access_token', 'admin-token');
+      sessionStorage.setItem('elchi_impersonation', JSON.stringify({
+        token: 'impersonation-token', expiresAt: '2099-01-01T00:00:00.000Z', returnTo: '/admin/users?tab=affiliates',
+        user: { id: 'U-0001', name: 'Jasur Toshmatov', role: 'AFFILIATE' },
+      }));
+      vi.resetModules();
+      const fresh = await import('./authSlice');
+      expect(fresh.authReducer(undefined, { type: 'init' })).toMatchObject({ accessToken: 'admin-token', cookieSession: false, user: null });
+      expect(sessionStorage.getItem('elchi_impersonation')).toBeNull();
+      expect(sessionStorage.getItem('elchi_access_token')).toBe('admin-token');
+    } finally {
+      sessionStorage.clear();
+    }
   });
 });

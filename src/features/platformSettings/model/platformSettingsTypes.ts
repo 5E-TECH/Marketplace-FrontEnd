@@ -123,7 +123,8 @@ export interface ElchiTariffInput {
  * daqiqa (540 = 09:00); `finished_order_new_lead` — 0/1 (BE-50, 9-qoida); qolgani — nomidagi birlikda (1-qoida:
  * 15 daq → 1 soat → 3 soat, dizayndagidek). `duplicate_window_days`, `rejected_reopen_days`, `no_answer_sms_attempt`
  * backendda hali kalit emas (EQ-04 javobini kutadi) — kod qiymati faqat ko'rish uchun. Qo'shimcha taklif oynasi kaliti
- * yo'q — 12-qoida qo'llanmaydi (ega qarori 2026-11-28).
+ * yo'q — 12-qoida qo'llanmaydi (ega qarori 2026-11-28). `late_threshold_minutes` — smenaga kechikish chegarasi, daqiqa
+ * (BE-88 smena davomati).
  */
 export type LeadSettingKey =
   | 'retry_1_minutes'
@@ -141,7 +142,8 @@ export type LeadSettingKey =
   | 'rejected_reopen_days'
   | 'no_answer_sms_attempt'
   | 'call_window_start'
-  | 'call_window_end';
+  | 'call_window_end'
+  | 'late_threshold_minutes';
 
 /**
  * `GET /admin/settings/leads` qatori (`LeadRuleSettingStateDto`): amaldagi qiymat — `value` (`current` sozlama qatori

@@ -11,7 +11,6 @@ import {
   accessTokenRefreshed,
   accountLocked,
   authenticated,
-  impersonationEnded,
   loggedOut,
   sessionExpired,
 } from './features/auth/model/authSlice';
@@ -27,12 +26,6 @@ const ejectHttpInterceptors = setupHttpInterceptors({
   // Access token muddati tuganda (odatda 1 soat) sessiyani uzmaymiz:
   // HttpOnly refresh cookie orqali yangi token olinadi va so'rov qaytariladi.
   refreshAccessToken: async () => {
-    // "Nomidan kirish" token'i refresh qilinmaydi, refresh cookie esa adminniki:
-    // 401 — muddat tugagan, jimgina admin bo'lib qolmay, ochiq qaytamiz.
-    if (store.getState().auth.impersonation) {
-      store.dispatch(impersonationEnded('expired'));
-      throw new CanceledError('Nomidan kirish muddati tugadi');
-    }
     const sessionVersion = store.getState().auth.sessionVersion;
     // Refresh token har safar almashadi: tablar navbat bilan yangilaydi (sessionSync).
     const { accessToken } = await withRefreshLock(() => refreshAccessToken());
@@ -43,11 +36,7 @@ const ejectHttpInterceptors = setupHttpInterceptors({
     return accessToken;
   },
   onUnauthorized: (error) => {
-    const { accessToken, cookieSession, impersonation, user } = store.getState().auth;
-    if (impersonation) {
-      store.dispatch(impersonationEnded('expired'));
-      return;
-    }
+    const { accessToken, cookieSession, user } = store.getState().auth;
     if (!accessToken && !cookieSession) {
       return;
     }
@@ -72,9 +61,8 @@ const ejectHttpInterceptors = setupHttpInterceptors({
 // Boshqa tab sessiya so'rasa — beramiz; u yerda «Chiqish» bosilsa — bu tab ham chiqadi.
 const stopListeningToPeers = listenToPeers({
   getSession: () => {
-    const { accessToken, cookieSession, impersonation, sessionExpired: expired } = store.getState().auth;
-    // «Nomidan kirish» token'i ulashilmaydi: yangi tab admin refresh cookie'si bilan o'zi tiklanadi.
-    if (impersonation || expired || (!accessToken && !cookieSession)) return null;
+    const { accessToken, cookieSession, sessionExpired: expired } = store.getState().auth;
+    if (expired || (!accessToken && !cookieSession)) return null;
     return { accessToken: cookieSession ? null : accessToken };
   },
   onPeerLogout: () => {
@@ -91,8 +79,8 @@ const stopListeningToPeers = listenToPeers({
  * Bo'lmasa login sahifasi odatdagidek ochiladi.
  */
 async function restoreSessionInNewTab(): Promise<void> {
-  const { accessToken, cookieSession, impersonation } = store.getState().auth;
-  if (accessToken || cookieSession || impersonation || !sessionHint.has()) return;
+  const { accessToken, cookieSession } = store.getState().auth;
+  if (accessToken || cookieSession || !sessionHint.has()) return;
   const shared = await requestSessionFromPeers();
   if (shared) {
     store.dispatch(authenticated(shared));

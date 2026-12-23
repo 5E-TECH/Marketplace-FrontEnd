@@ -214,7 +214,7 @@ export default function AdminSellerPagesPage() {
           </div>
         </Dialog>
       ) : null}
-      <SellerDialogs state={dialog} onClose={() => setDialog(null)} returnTo="/admin/sellers/pages" />
+      <SellerDialogs state={dialog} onClose={() => setDialog(null)} />
     </div>
   );
 }

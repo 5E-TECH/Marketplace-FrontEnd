@@ -6,7 +6,6 @@ import {
 import { useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useBlockUserMutation } from '../../staff/api/staffQueries';
-import { ImpersonateDialog } from '../../staff/ui/ImpersonateDialog';
 import { PersonSummary } from '../../staff/ui/StaffBadges';
 import staffUi from '../../staff/ui/staffUi.module.css';
 import type { FraudRule } from '../../adminFraud/model/fraudTypes';
@@ -49,7 +48,7 @@ export interface SellerSubject {
 }
 
 export type SellerDialogState =
-  | { kind: 'warn' | 'hold' | 'release' | 'block' | 'unblock' | 'impersonate'; seller: SellerSubject }
+  | { kind: 'warn' | 'hold' | 'release' | 'block' | 'unblock'; seller: SellerSubject }
   | { kind: 'pause' | 'resume'; stream: SellerStream }
   | { kind: 'revoke'; seller: SellerSubject; apiKey: SellerApiKey };
 
@@ -478,7 +477,7 @@ function RevokeDialog({ seller, apiKey, onClose }: { seller: SellerSubject; apiK
 }
 
 /** Bitta joydan hamma oyna: ro'yxat, karta va «Sahifalar» bir xil holat bilan ochadi. */
-export function SellerDialogs({ state, onClose, returnTo }: { state: SellerDialogState | null; onClose: () => void; returnTo: string }) {
+export function SellerDialogs({ state, onClose }: { state: SellerDialogState | null; onClose: () => void }) {
   if (!state) return null;
   switch (state.kind) {
     case 'warn': return <WarnDialog seller={state.seller} onClose={onClose} />;
@@ -486,7 +485,6 @@ export function SellerDialogs({ state, onClose, returnTo }: { state: SellerDialo
     case 'release': return <ReleaseDialog seller={state.seller} onClose={onClose} />;
     case 'block': return <BlockDialog seller={state.seller} onClose={onClose} />;
     case 'unblock': return <UnblockDialog seller={state.seller} onClose={onClose} />;
-    case 'impersonate': return <ImpersonateDialog userId={state.seller.id} name={shortPersonName(state.seller.name)} returnTo={returnTo} onClose={onClose} />;
     case 'pause': return <StreamDialog stream={state.stream} resume={false} onClose={onClose} />;
     case 'resume': return <StreamDialog stream={state.stream} resume onClose={onClose} />;
     case 'revoke': return <RevokeDialog seller={state.seller} apiKey={state.apiKey} onClose={onClose} />;
