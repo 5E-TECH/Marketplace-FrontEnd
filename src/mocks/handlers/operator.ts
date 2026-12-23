@@ -758,8 +758,8 @@ export function seedMockLinkedLeads({ booked = false }: { booked?: boolean } = {
   ];
   const [first, second] = MOCK_LINKED_LEADS;
   const leads = [
-    makeLead({ id: first, name: 'Nodira', product: 0, address: 0, createdMinutesAgo: 4, last4: '3021', previousLeads }),
-    makeLead({ id: second, name: 'Nodira', product: 0, address: 0, createdMinutesAgo: 1, last4: '3021', previousLeads }),
+    makeLead({ id: first, name: 'Nodira', product: 0, address: 1, createdMinutesAgo: 4, last4: '3021', previousLeads }),
+    makeLead({ id: second, name: 'Nodira', product: 0, address: 1, createdMinutesAgo: 1, last4: '3021', previousLeads }),
   ];
   for (const lead of leads) {
     current().leads.set(lead.id, lead);
