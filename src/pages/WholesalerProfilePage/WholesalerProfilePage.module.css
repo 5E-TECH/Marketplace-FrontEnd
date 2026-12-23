@@ -1,7 +1,7 @@
 /*
  * Optovik profili (optovik-profil, FE-23): bosh karta, ikki ustun — chapda rekvizit, bank, hujjatlar; o'ngda shartnoma,
- * kabinetga kirish, sessiyalar. Planshetda ustunlar ketma-ket; telefonda tartib: rekvizit, bank, shartnoma, hujjatlar,
- * kirish, sessiyalar (optovik-profil.mobil).
+ * kabinetga kirish, sessiyalar, Telegram (FE-59). Planshetda ustunlar ketma-ket; telefonda tartib: rekvizit, bank, shartnoma,
+ * hujjatlar, kirish, sessiyalar (optovik-profil.mobil), Telegram.
  */
 .page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 
@@ -197,6 +197,7 @@
   .columns [data-order='documents'] { order: 4; }
   .columns [data-order='access'] { order: 5; }
   .columns [data-order='sessions'] { order: 6; }
+  .columns [data-order='telegram'] { order: 7; }
   .bankGrid { grid-template-columns: minmax(0, 1fr); }
 }
 

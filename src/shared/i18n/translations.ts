@@ -53,11 +53,13 @@ import { financeSettlementsTranslations } from './financeSettlementsTranslations
 import { financeBonusReceiptsTranslations } from './financeBonusReceiptsTranslations';
 import { selfEmployedReviewTranslations } from './selfEmployedReviewTranslations';
 import { financeTaxTranslations } from './financeTaxTranslations';
+import { financePanelTranslations } from './financePanelTranslations';
 import { supervisorTranslations } from './supervisorTranslations';
 import { redListTranslations } from './redListTranslations';
 import { problemOrdersTranslations } from './problemOrdersTranslations';
 import { sellerRatingTranslations } from './sellerRatingTranslations';
 import { repeatPurchaseTranslations } from './repeatPurchaseTranslations';
+import { telegramTranslations } from './telegramTranslations';
 import { supervisorWorkspaceTranslations } from './supervisorWorkspaceTranslations';
 import { operatorProfileTranslations } from './operatorProfileTranslations';
 import { callsPagesTranslations } from './callsPagesTranslations';
@@ -69,6 +71,7 @@ import { blacklistTranslations } from './blacklistTranslations';
 import { sellerRulesTranslations } from './sellerRulesTranslations';
 import { operatorPhoneTranslations } from './operatorPhoneTranslations';
 import { remoteWorkTranslations } from './remoteWorkTranslations';
+import { deviceBindingTranslations } from './deviceBindingTranslations';
 import { fraudSettingsTranslations } from './fraudSettingsTranslations';
 import { sellerQualityTranslations } from './sellerQualityTranslations';
 import { integrationTranslations } from './integrationTranslations';
@@ -93,6 +96,7 @@ import { broadcastTranslations } from './broadcastTranslations';
 import { callEvaluationTranslations } from './callEvaluationTranslations';
 import { inventoryCountTranslations } from './inventoryCountTranslations';
 import { sellerAcademyTranslations } from './sellerAcademyTranslations';
+import { adminAcademyTranslations } from './adminAcademyTranslations';
 import { telephonyTranslations } from './telephonyTranslations';
 import { liveCallsTranslations } from './liveCallsTranslations';
 
@@ -175,6 +179,7 @@ export const translations = {
     ...financeBonusReceiptsTranslations.uz,
     ...selfEmployedReviewTranslations.uz,
     ...financeTaxTranslations.uz,
+    ...financePanelTranslations.uz,
     ...supervisorTranslations.uz,
     ...redListTranslations.uz,
     ...supervisorWorkspaceTranslations.uz,
@@ -188,6 +193,7 @@ export const translations = {
     ...sellerRulesTranslations.uz,
     ...operatorPhoneTranslations.uz,
     ...remoteWorkTranslations.uz,
+    ...deviceBindingTranslations.uz,
     ...fraudSettingsTranslations.uz,
     ...sellerQualityTranslations.uz,
     ...integrationTranslations.uz,
@@ -214,7 +220,9 @@ export const translations = {
     ...inventoryCountTranslations.uz,
     ...problemOrdersTranslations.uz,
     ...sellerAcademyTranslations.uz,
+    ...adminAcademyTranslations.uz,
     ...sellerRatingTranslations.uz,
+    ...telegramTranslations.uz,
     ...liveCallsTranslations.uz,
     ...repeatPurchaseTranslations.uz,
   },
@@ -296,6 +304,7 @@ export const translations = {
     ...financeBonusReceiptsTranslations.ru,
     ...selfEmployedReviewTranslations.ru,
     ...financeTaxTranslations.ru,
+    ...financePanelTranslations.ru,
     ...supervisorTranslations.ru,
     ...redListTranslations.ru,
     ...supervisorWorkspaceTranslations.ru,
@@ -309,6 +318,7 @@ export const translations = {
     ...sellerRulesTranslations.ru,
     ...operatorPhoneTranslations.ru,
     ...remoteWorkTranslations.ru,
+    ...deviceBindingTranslations.ru,
     ...fraudSettingsTranslations.ru,
     ...sellerQualityTranslations.ru,
     ...integrationTranslations.ru,
@@ -335,7 +345,9 @@ export const translations = {
     ...inventoryCountTranslations.ru,
     ...problemOrdersTranslations.ru,
     ...sellerAcademyTranslations.ru,
+    ...adminAcademyTranslations.ru,
     ...sellerRatingTranslations.ru,
+    ...telegramTranslations.ru,
     ...liveCallsTranslations.ru,
     ...repeatPurchaseTranslations.ru,
   },
@@ -417,6 +429,7 @@ export const translations = {
     ...financeBonusReceiptsTranslations.en,
     ...selfEmployedReviewTranslations.en,
     ...financeTaxTranslations.en,
+    ...financePanelTranslations.en,
     ...supervisorTranslations.en,
     ...redListTranslations.en,
     ...supervisorWorkspaceTranslations.en,
@@ -430,6 +443,7 @@ export const translations = {
     ...sellerRulesTranslations.en,
     ...operatorPhoneTranslations.en,
     ...remoteWorkTranslations.en,
+    ...deviceBindingTranslations.en,
     ...fraudSettingsTranslations.en,
     ...sellerQualityTranslations.en,
     ...integrationTranslations.en,
@@ -456,7 +470,9 @@ export const translations = {
     ...inventoryCountTranslations.en,
     ...problemOrdersTranslations.en,
     ...sellerAcademyTranslations.en,
+    ...adminAcademyTranslations.en,
     ...sellerRatingTranslations.en,
+    ...telegramTranslations.en,
     ...liveCallsTranslations.en,
     ...repeatPurchaseTranslations.en,
   },

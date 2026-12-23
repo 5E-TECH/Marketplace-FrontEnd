@@ -6,6 +6,7 @@ import { AppRouter } from './app/router/AppRouter';
 import { store } from './app/store/store';
 import { refreshAccessToken } from './features/auth/api/authApi';
 import { lockAccountOf, readAccountLock } from './features/auth/lib/accountLock';
+import { readSessionReplaced } from './features/auth/lib/boundDevice';
 import { listenToPeers, requestSessionFromPeers, sessionHint, withRefreshLock } from './features/auth/lib/sessionSync';
 import {
   accessTokenRefreshed,
@@ -13,6 +14,7 @@ import {
   authenticated,
   loggedOut,
   sessionExpired,
+  sessionReplacedOnDevice,
 } from './features/auth/model/authSlice';
 import { queryClient } from './shared/api/queryClient';
 import { setupHttpInterceptors } from './shared/api/setupHttpInterceptors';
@@ -38,6 +40,13 @@ const ejectHttpInterceptors = setupHttpInterceptors({
   onUnauthorized: (error) => {
     const { accessToken, cookieSession, user } = store.getState().auth;
     if (!accessToken && !cookieSession) {
+      return;
+    }
+
+    // Boshqa qurilmadan kirildi (FE-69, taklif BE-94 `SESSION_REPLACED`): «Sessiya tugadi» o'rniga tushuntirish sahifasi.
+    const replaced = readSessionReplaced(error);
+    if (replaced) {
+      store.dispatch(sessionReplacedOnDevice(replaced));
       return;
     }
 

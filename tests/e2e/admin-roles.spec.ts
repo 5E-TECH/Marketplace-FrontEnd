@@ -145,7 +145,8 @@ test.describe('planshet', () => {
     await expect(panel).toContainText('Ruxsatlar · 1');
     await expect(panel).toContainText('Gulnora S.');
     await expect(panel).toContainText('Ozoda B.');
-    await expect(panel).toContainText('Menyu · 8 band');
+    // FE-82: «Moliya paneli» qo'shildi — 9 band.
+    await expect(panel).toContainText('Menyu · 9 band');
     await panel.getByRole('button', { name: 'Yopish' }).click();
     await expect(panel).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

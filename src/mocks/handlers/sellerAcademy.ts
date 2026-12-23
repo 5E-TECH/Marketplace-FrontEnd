@@ -22,7 +22,8 @@ import { currentMockUser } from './auth';
  * Kunlik urinishlar — Toshkent kuni (`mockNow`).
  *
  * Namuna: Jasur (U-0001) — 1-kurs tugatilgan (belgi), 2-kurs jarayonda (1/2 dars, test 50%), 3-kurs boshlanmagan;
- * boshqa sotuvchilar — hech narsa boshlanmagan. 4-kurs — qoralama (sotuvchiga ko'rinmaydi).
+ * boshqa sotuvchilar — hech narsa boshlanmagan. 4-kurs — qoralama (sotuvchiga ko'rinmaydi). Admin akademiyasi (FE-61,
+ * `adminAcademy.ts`) shu holatni o'zgartiradi — kurs e’lon qilinsa yoki qoralamaga qaytsa, sotuvchi darhol ko'radi.
  * Cookie `mockAcademy`: `missing` — hamma yo'l 404 «Cannot GET» (eski backend), `empty` — e’lon qilingan kurs yo'q,
  * `slow` — javob kelmaydi, `error` — 500.
  */
@@ -35,16 +36,19 @@ const DEFAULT_DAILY = 5;
 
 type Cookies = Record<string, string>;
 
-interface MockCourse {
+export interface MockCourse {
   id: string;
   title: string;
   description: string;
   status: 'PUBLISHED' | 'DRAFT';
   position: number;
   deleted: boolean;
+  /** Admin akademiyasi (FE-61): oxirgi e’lon va o'zgarish vaqti. */
+  publishedAt: string | null;
+  updatedAt: string;
 }
 
-interface MockLesson {
+export interface MockLesson {
   id: string;
   courseId: string;
   title: string;
@@ -52,15 +56,21 @@ interface MockLesson {
   durationSec: number | null;
   position: number;
   deleted: boolean;
+  /** Ochiq `academy/<kurs>/<uuid>.mp4` kaliti va havolasi (admin yuklagan video — o'zi). */
+  videoKey: string;
+  videoUrl: string;
+  mimeType: string;
+  size: number;
 }
 
-interface MockQuestion {
+export interface MockQuestion {
   id: string;
   courseId: string;
   text: string;
   options: string[];
   correctIndex: number;
   deleted: boolean;
+  position: number;
 }
 
 interface MockAttempt {
@@ -83,7 +93,7 @@ interface MockBadge {
   awardedAt: string;
 }
 
-interface AcademyState {
+export interface AcademyState {
   courses: MockCourse[];
   lessons: MockLesson[];
   questions: MockQuestion[];
@@ -94,27 +104,33 @@ interface AcademyState {
   passPercent: number;
   dailyAttempts: number;
   nextAttemptId: number;
+  /** Admin yaratgan kurs, dars va savollar ID si (FE-61). */
+  nextId: number;
 }
 
 /** Ochiq havola (kreativlar kabi): `<MINIO_PUBLIC_URL>/<bucket>/academy/<kurs>/<uuid>.mp4`. */
 export const mockAcademyVideoUrl = (courseId: string, lessonId: string) =>
   `https://media.elchi.test/marketplace-media/academy/${courseId}/0b5f6c1e-6a2d-4f7e-9d1a-${lessonId.padStart(12, '0')}.mp4`;
 
-const lesson = (id: string, courseId: string, position: number, title: string, description: string, durationSec: number | null): MockLesson => ({
-  id, courseId, title, description, durationSec, position, deleted: false,
-});
+const lesson = (id: string, courseId: string, position: number, title: string, description: string, durationSec: number | null): MockLesson => {
+  const videoUrl = mockAcademyVideoUrl(courseId, id);
+  return {
+    id, courseId, title, description, durationSec, position, deleted: false,
+    videoKey: videoUrl.slice(videoUrl.indexOf('academy/')), videoUrl, mimeType: 'video/mp4', size: (durationSec ?? 240) * 112_000,
+  };
+};
 
 const question = (id: string, courseId: string, text: string, options: string[], correctIndex: number): MockQuestion => ({
-  id, courseId, text, options, correctIndex, deleted: false,
+  id, courseId, text, options, correctIndex, deleted: false, position: Number(id) % 100,
 });
 
 function seed(): AcademyState {
   return {
     courses: [
-      { id: '1', title: 'Elchi’da birinchi savdo', description: 'Offer tanlash, sahifa ochish, lid holatlari va balans — sotuvni boshlash uchun asosiy narsalar.', status: 'PUBLISHED', position: 0, deleted: false },
-      { id: '2', title: 'Reklama qoidalari va kreativlar', description: 'Reklamada nima mumkin va nima taqiqlangan, tayyor kreativlardan qanday foydalanish.', status: 'PUBLISHED', position: 1, deleted: false },
-      { id: '3', title: 'Pul yechish va soliq', description: 'O‘zini o‘zi band qilganlar uchun: JShShIR tekshiruvi, kunlik pul yechish va 1% soliq.', status: 'PUBLISHED', position: 2, deleted: false },
-      { id: '4', title: 'Telegram bot bilan ishlash', description: 'Tayyorlanmoqda.', status: 'DRAFT', position: 3, deleted: false },
+      { id: '1', title: 'Elchi’da birinchi savdo', description: 'Offer tanlash, sahifa ochish, lid holatlari va balans — sotuvni boshlash uchun asosiy narsalar.', status: 'PUBLISHED', position: 0, deleted: false, publishedAt: '2026-12-01T06:00:00.000Z', updatedAt: '2026-12-01T06:00:00.000Z' },
+      { id: '2', title: 'Reklama qoidalari va kreativlar', description: 'Reklamada nima mumkin va nima taqiqlangan, tayyor kreativlardan qanday foydalanish.', status: 'PUBLISHED', position: 1, deleted: false, publishedAt: '2026-12-02T07:30:00.000Z', updatedAt: '2026-12-02T07:30:00.000Z' },
+      { id: '3', title: 'Pul yechish va soliq', description: 'O‘zini o‘zi band qilganlar uchun: JShShIR tekshiruvi, kunlik pul yechish va 1% soliq.', status: 'PUBLISHED', position: 2, deleted: false, publishedAt: '2026-12-05T09:00:00.000Z', updatedAt: '2026-12-08T11:20:00.000Z' },
+      { id: '4', title: 'Telegram bot bilan ishlash', description: 'Tayyorlanmoqda.', status: 'DRAFT', position: 3, deleted: false, publishedAt: null, updatedAt: '2026-12-12T10:45:00.000Z' },
     ],
     lessons: [
       lesson('11', '1', 0, '1-dars. Offer tanlash va sahifa ochish', 'Offerlar ro‘yxatidan mahsulot tanlang, narxni belgilang va sahifa havolasini oling.', 440),
@@ -150,6 +166,7 @@ function seed(): AcademyState {
     passPercent: DEFAULT_PASS,
     dailyAttempts: DEFAULT_DAILY,
     nextAttemptId: 504,
+    nextId: 600,
   };
 }
 
@@ -159,16 +176,23 @@ export function resetMockAcademy(): void {
   state = seed();
 }
 
+/** Admin akademiyasi (FE-61) shu bitta holat bilan ishlaydi: admin o'zgartirgani sotuvchida darhol ko'rinadi. */
+export function mockAcademyState(): AcademyState {
+  return state;
+}
+
 /** Platforma sozlamasi (`PUT /admin/settings`: `academyPassPercent` 1–100, `academyDailyAttempts` 0–100, 0 — cheksiz). */
 export function setMockAcademySettings(settings: { passPercent?: number; dailyAttempts?: number }): void {
   if (settings.passPercent !== undefined) state.passPercent = settings.passPercent;
   if (settings.dailyAttempts !== undefined) state.dailyAttempts = settings.dailyAttempts;
 }
 
-/** Kursni e’lon qilish / qoralamaga o'tkazish (admin akademiyasi — alohida karta). */
+/** Test uchun: kursni e’lon qilish / qoralamaga o'tkazish (admin sahifasi orqali — `adminAcademy.ts`). */
 export function setMockAcademyCourseStatus(courseId: string, status: MockCourse['status']): void {
   const course = state.courses.find((item) => item.id === courseId);
-  if (course) course.status = status;
+  if (!course) return;
+  if (status === 'PUBLISHED' && course.status !== 'PUBLISHED') course.publishedAt = new Date(mockNow()).toISOString();
+  course.status = status;
 }
 
 /** Test uchun: sotuvchining urinishlari (eng yangisi oxirida) va belgilari. */
@@ -233,7 +257,7 @@ export function academyBodyErrors(body: unknown): string[] {
 
 const published = (courseId: string) => state.courses.find((course) => course.id === courseId && !course.deleted && course.status === 'PUBLISHED') ?? null;
 const lessonsOf = (courseId: string) => state.lessons.filter((item) => item.courseId === courseId && !item.deleted).sort((a, b) => a.position - b.position || Number(a.id) - Number(b.id));
-const questionsOf = (courseId: string) => state.questions.filter((item) => item.courseId === courseId && !item.deleted).sort((a, b) => Number(a.id) - Number(b.id));
+const questionsOf = (courseId: string) => state.questions.filter((item) => item.courseId === courseId && !item.deleted).sort((a, b) => a.position - b.position || Number(a.id) - Number(b.id));
 
 /** Toshkent kunining boshi (UTC ms). */
 const dayStart = (now: number) => Date.parse(`${tashkentDate(now)}T00:00:00+05:00`);
@@ -305,7 +329,7 @@ export const sellerAcademyHandlers: HttpHandler[] = [
     const body: AcademyCourse = {
       ...summaryOf(user.id, course),
       lessons: lessonsOf(id).map((item) => ({
-        id: item.id, title: item.title, description: item.description, videoUrl: mockAcademyVideoUrl(id, item.id), mimeType: 'video/mp4',
+        id: item.id, title: item.title, description: item.description, videoUrl: item.videoUrl, mimeType: item.mimeType,
         durationSec: item.durationSec, position: item.position, viewed: state.views.has(`${user.id}:${item.id}`),
       })),
       // to'g'ri javob sotuvchiga yuborilmaydi

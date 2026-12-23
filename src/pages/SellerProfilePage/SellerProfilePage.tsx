@@ -14,6 +14,7 @@ import { selfEmployedStatusKey } from '../../features/sellerProfile/lib/selfEmpl
 import { useWithdrawalsQuery } from '../../features/sellerFinance/api/sellerFinanceQueries';
 import { cardLabel } from '../../features/sellerFinance/lib/withdrawalMath';
 import { PayoutCardBlock } from '../../features/sellerFinance/ui/PayoutCardFlow';
+import { TelegramCard } from '../../features/telegramBot/ui/TelegramCard';
 import { usePayoutCardFlow } from '../../features/sellerFinance/ui/usePayoutCardFlow';
 import { getApiErrorMessage } from '../../shared/api/apiError';
 import { useTranslation } from '../../shared/i18n/useTranslation';
@@ -30,7 +31,7 @@ const dateOnly = (iso: string) => tashkentDateTime(iso).slice(0, 10);
 
 /**
  * Sotuvchi «Profil» (sotuvchi-profil): hisob, pul yechishga tayyorlik, shaxsiy ma'lumot,
- * JShShIR, kirish va sessiyalar, karta, oferta. Ism ro'yxatda so'ralmaydi — shu yerda kiritiladi.
+ * JShShIR, kirish va sessiyalar, karta, oferta, Telegram xabarlari (FE-59). Ism ro'yxatda so'ralmaydi — shu yerda kiritiladi.
  */
 export default function SellerProfilePage() {
   const { t } = useTranslation();
@@ -234,6 +235,8 @@ export default function SellerProfilePage() {
 
           {/* FE-60: kursni tugatgan sotuvchining belgilari (SOT-11). */}
           <AcademyBadges />
+          {/* Telegram xabarlari (FE-59, SOT-10): ulash, holat, uzish; xabar turlari — alohida sahifa. */}
+          <TelegramCard variant="profile" settingsPath="/profile/notifications" />
         </div>
       </div>
 

@@ -158,6 +158,8 @@ const moderation = () => import('../../pages/AdminModerationPage/AdminModeration
 const reports = () => import('../../pages/AdminReportsPage/AdminReportsPage');
 const categories = () => import('../../pages/AdminCategoriesPage/AdminCategoriesPage');
 const profile = () => import('../../pages/ProfilePage/ProfilePage');
+// Bildirishnoma sozlamalari va Telegram ulash (FE-59, umumiy-bildirishnoma-sozlama №51): sotuvchi va optovik profili ichida.
+const notificationSettings = () => import('../../pages/NotificationSettingsPage/NotificationSettingsPage');
 const integrations = () => import('../../pages/AdminIntegrationsPage/AdminIntegrationsPage');
 // Admin va nazoratchi «Lidlar» — bitta sahifa, rolga qarab (FE-26).
 const leads = () => import('../../pages/AdminLeadsPage/AdminLeadsPage');
@@ -171,6 +173,7 @@ const withdrawals = () => import('../../pages/FinanceWithdrawalsPage/FinanceWith
 const selfEmployed = () => import('../../pages/AdminSelfEmployedPage/AdminSelfEmployedPage');
 // «Sayt kontenti · Takroriy xarid» (FE-83) — bo'lim manzili va tab manzili bitta sahifa.
 const repeatCampaigns = () => import('../../pages/AdminRepeatCampaignsPage/AdminRepeatCampaignsPage');
+const academyAdmin = () => import('../../pages/AdminAcademyPage/AdminAcademyPage');
 // Optovik «Buyurtmalar» va «Sotuv hisoboti» (FE-41).
 const wholesalerOrders = () => import('../../pages/WholesalerOrdersPage/WholesalerOrdersPage');
 const wholesalerStock = () => import('../../pages/WholesalerStockPage/WholesalerStockPage');
@@ -217,6 +220,7 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/profile', load: profile, roles: USER_ROLES, label: 'nav.profileShort', navIcon: <UserRound />, navRoles: ['AFFILIATE'] },
   { path: '/profile/self-employed', load: () => import('../../pages/SellerProfilePage/SelfEmployedPage'), roles: ['AFFILIATE'], label: 'selfEmployed.title', section: '/profile' },
   { path: '/profile/offer', load: () => import('../../pages/SellerProfilePage/AgreementsPage'), roles: ['AFFILIATE'], label: 'sellerProfile.agreementsTitle', section: '/profile' },
+  { path: '/profile/notifications', load: notificationSettings, roles: ['AFFILIATE'], label: 'tg.page.title', section: '/profile' },
 
   // ── Operator (2.2) ─────────────────────────────────────────────────────────
   { path: '/operator', load: workspace, roles: WORKSPACE_ROLES, navRoles: ['OPERATOR_LEAD'], label: 'nav.operatorWorkspace', navIcon: <Headset /> },
@@ -273,6 +277,10 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/warehouse/wholesaler-handover', load: wholesalerHandover, roles: ['WAREHOUSE'], label: 'nav.toWholesaler', navIcon: <Building2 />, railLabel: 'rail.toWholesaler' },
 
   // ── Moliya (2.7) ───────────────────────────────────────────────────────────
+  // Moliya paneli (FE-82, sahifa №230, karkas-E: moliya menyusining birinchi bandi): kunlik pul oqimi, qoldiqlar, Elchi
+  // bilan hisob. Bosh sahifa o'zgarmaydi (Elchi sverkasi); superadmin ham ochadi (qoldiqlar va Elchi hisobi API si —
+  // FINANCE va SUPERADMIN), menyuda faqat moliya.
+  { path: '/finance/panel', load: () => import('../../pages/FinancePanelPage/FinancePanelPage'), roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'nav.financePanel', navIcon: <Gauge /> },
   // Elchi sverkasi (FE-19): superadmin ham — TZ 3: superadmin hamma amalni bajaradi (backend: ko'rish va farqni yopish
   // FINANCE va SUPERADMIN); menyuda faqat moliya (pul yechish sahifasi kabi).
   { path: '/finance', load: () => import('../../pages/FinanceReconciliationPage/FinanceReconciliationPage'), roles: ['FINANCE', 'SUPERADMIN'], navRoles: ['FINANCE'], label: 'nav.elchiReconciliation', navIcon: <ArrowLeftRight /> },
@@ -319,6 +327,7 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/wholesaler/payments/transfers', load: () => import('../../pages/WholesalerPaymentsPage/WholesalerPaymentsPage'), roles: ['WHOLESALER'], label: 'staff.menuItem.payments', section: '/wholesaler/payments' },
   { path: '/wholesaler/payments/acts/:settlementId', load: () => import('../../pages/WholesalerSettlementPage/WholesalerSettlementPage'), roles: ['WHOLESALER'], label: 'wp.tab.acts', section: '/wholesaler/payments' },
   { path: '/wholesaler/profile', load: () => import('../../pages/WholesalerProfilePage/WholesalerProfilePage'), roles: ['WHOLESALER'], label: 'nav.profileShort', navIcon: <UserRound /> },
+  { path: '/wholesaler/profile/notifications', load: notificationSettings, roles: ['WHOLESALER'], label: 'tg.page.title', section: '/wholesaler/profile' },
 
   // ── Admin va superadmin (2.4, 2.5) ─────────────────────────────────────────
   // Boshqaruv paneli va hisobotlar (FE-22; admin-panel, admin-hisobot-*): «Ish» guruhida birinchi; bosh sahifa o'zgarmaydi.
@@ -362,6 +371,9 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/admin/sellers/pages', load: () => import('../../pages/AdminSellerPagesPage/AdminSellerPagesPage'), roles: ADMIN_ROLES, label: 'jsh.tab.pages', section: '/admin/sellers' },
   // «Ommaviy xabarlar» (FE-62, admin-ommaviy-xabarlar; karkas-E: «Sotuvchilar» tabi): tarix — admin va superadmin, yuborish — superadmin.
   { path: '/admin/sellers/broadcasts', load: () => import('../../pages/AdminBroadcastsPage/AdminBroadcastsPage'), roles: ADMIN_ROLES, label: 'sel.tab.broadcasts', section: '/admin/sellers' },
+  // «Akademiya» (FE-61, admin-akademiya №187; karkas-E: «Sotuvchilar» tabi): kurslar, darslar (video), test, e’lon.
+  { path: '/admin/sellers/academy', load: academyAdmin, roles: ADMIN_ROLES, label: 'sel.tab.academy', section: '/admin/sellers' },
+  { path: '/admin/sellers/academy/:courseId', load: () => import('../../pages/AdminAcademyPage/AdminAcademyCoursePage'), roles: ADMIN_ROLES, label: 'sel.tab.academy', section: '/admin/sellers' },
   // «Sotuvchi sifat reytingi» (FE-58, admin-sifat-reytingi; karkas-E: «Sotuvchilar» tabi): kunlik reyting ro'yxati va chegaralar.
   { path: '/admin/sellers/rating', load: () => import('../../pages/AdminSellerRatingPage/AdminSellerRatingPage'), roles: ADMIN_ROLES, label: 'srt.admin.title', section: '/admin/sellers' },
   { path: '/admin/sellers/:sellerId', load: () => import('../../pages/AdminSellerPage/AdminSellerPage'), roles: ADMIN_ROLES, label: 'sel.card.title', section: '/admin/sellers' },

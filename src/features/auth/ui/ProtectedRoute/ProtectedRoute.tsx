@@ -1,6 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { useAppSelector } from '../../../../app/store/hooks';
-import { selectAccountLock, selectAuthUser, selectIsAuthenticated, selectManualLogout, selectRoleChange, selectSessionExpired } from '../../model/authSlice';
+import { useAppDispatch, useAppSelector } from '../../../../app/store/hooks';
+import {
+  continuedOnThisDevice, loggedOut, selectAccountLock, selectAuthUser, selectIsAuthenticated, selectManualLogout, selectRoleChange, selectSessionExpired,
+  selectSessionReplaced,
+} from '../../model/authSlice';
 import { useCurrentUserQuery } from '../../api/useCurrentUserQuery';
 import { PageLoader } from '../../../../shared/ui/PageLoader/PageLoader';
 import { ContentState } from '../../../../shared/ui/ContentState/ContentState';
@@ -10,6 +14,7 @@ import { canAccessCabinet } from '../../lib/cabinetAccess';
 import { UnknownRoleError } from '../../lib/unknownRoleError';
 import { useLogoutMutation } from '../../api/useLogoutMutation';
 import { RoleChangedScreen } from '../RoleChanged/RoleChangedScreen';
+import { SessionReplacedScreen } from '../SessionReplaced/SessionReplacedScreen';
 
 export function ProtectedRoute() {
   const { t } = useTranslation();
@@ -20,12 +25,31 @@ export function ProtectedRoute() {
   // Hisob yopildi (FE-15): sahifa ochiq bo'lsa — ustida oyna (AppShell), profil hali yo'q bo'lsa — karkassiz sahifa.
   const accountLock = useAppSelector(selectAccountLock);
   const roleChange = useAppSelector(selectRoleChange);
+  // Boshqa qurilmadan kirildi (FE-69): sahifa o'rniga karkassiz tushuntirish.
+  const sessionReplaced = useAppSelector(selectSessionReplaced);
   const user = useAppSelector(selectAuthUser);
+  const dispatch = useAppDispatch();
+  const queryClient = useQueryClient();
   const location = useLocation();
   const currentUserQuery = useCurrentUserQuery();
   const logoutMutation = useLogoutMutation();
 
   if (accountLock && !user) return <Navigate to={ACCOUNT_BLOCKED_PATH} replace />;
+
+  if (sessionReplaced) {
+    return (
+      <SessionReplacedScreen
+        info={sessionReplaced}
+        user={user}
+        onSignOut={() => {
+          queryClient.clear();
+          dispatch(loggedOut({ manual: true }));
+        }}
+        // Sahifa va kesh joyida — ustida qayta kirish oynasi (umumiy-sessiya 2); foydalanuvchi noma'lum — kirish sahifasi.
+        onContinue={() => dispatch(continuedOnThisDevice())}
+      />
+    );
+  }
 
   if (!isAuthenticated && !sessionExpired && !accountLock) {
     // Qo'lda chiqishda qaytish manzili saqlanmaydi (keyingi kirgan boshqa odam bo'lishi mumkin).
