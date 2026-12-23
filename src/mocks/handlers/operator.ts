@@ -34,6 +34,7 @@ import { layerOf } from '../policyLayers';
 import { REGION_TREE } from '../fixtures/regions';
 import { createOrderFromLead, MOCK_OPERATORS, mockOperatorLoad, mockOperatorOverride, type MockOrderExtraItem } from '../orderStore';
 import { checkMockCallResult, getMockCall, hangupMockCall, mockAttemptCall, mockCallEnabled, mockLiveCall, mockOperatorPhone, mockPhoneRevealed, mockTelephony, resetMockTelephony, startMockCall } from '../telephony';
+import { resetMockDeviceBinding } from '../deviceBinding';
 import { mobileMissing, remoteMobileChecked, resetMockRemoteWork } from '../remoteWork';
 import { deliveryView, elchiTariffFor } from '../pricingCalculator';
 import { recordMockStateEvent } from '../shiftStore';
@@ -606,6 +607,7 @@ export function resetMockOperator(): void {
   store = null;
   resetMockTelephony();
   resetMockRemoteWork();
+  resetMockDeviceBinding();
 }
 
 // ── FE-26: admin/nazoratchi lidlar va buyurtmalar shu store'dan o'qiydi ──

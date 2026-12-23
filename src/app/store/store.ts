@@ -8,6 +8,7 @@ import {
   authReducer,
   loggedOut,
   sessionExpired,
+  sessionReplacedOnDevice,
   sessionRestored,
 } from '../../features/auth/model/authSlice';
 import { preferencesReducer } from '../../features/preferences/model/preferencesSlice';
@@ -53,8 +54,8 @@ authPersistence.startListening({
   },
 });
 
-// Sessiya tugadi yoki hisob yopildi (FE-15): token tozalanadi, sahifa va kesh joyida (ustida oyna).
-for (const actionCreator of [sessionExpired, accountLocked]) {
+// Sessiya tugadi, hisob yopildi (FE-15) yoki boshqa qurilmadan kirildi (FE-69): token tozalanadi, kesh joyida.
+for (const actionCreator of [sessionExpired, accountLocked, sessionReplacedOnDevice]) {
   authPersistence.startListening({
     actionCreator,
     effect: () => {

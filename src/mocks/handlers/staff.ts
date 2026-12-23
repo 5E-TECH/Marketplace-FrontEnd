@@ -9,6 +9,7 @@ import { API, fail, ok, pageOf } from '../utils';
 import { currentMockUser } from './auth';
 import { mockQueueOperator, releaseMockRemoteOperator } from './operator';
 import { mockRemoteAllowed, setMockRemoteAllowed } from '../remoteWork';
+import { clearMockDevice, mockDeviceBindings, unbindMockDevice } from '../deviceBinding';
 
 /**
  * Foydalanuvchilar va xodimlar (FE-15): backend `/admin/users`, `/admin/team` (BE-05, BE-26, BE-27) va taklif
@@ -243,10 +244,43 @@ export const staffHandlers = [
       if (!allowed) {
         bumpAuth(target);
         revokeMockSessions(target);
+        // Taklif (fe-69 §5): ruxsat olinganda qurilma bog'lashi ham o'chadi.
+        clearMockDevice(target.id);
       }
       audit(actor, 'user.remote-access.update', target, { from: before, to: allowed, sessionsEnded: !allowed });
     }
     return ok(remoteAccessView(target, allowed ? 0 : releaseMockRemoteOperator(target.id)));
+  }),
+
+  // Taklif (fe-69 §3, BE-94): qurilmaga bog'langan operatorlar — ADMIN, SUPERADMIN. `{items}` emas, massiv (BE-13 kabi).
+  http.get(`${API}/admin/operators/devices`, ({ request, cookies }) => {
+    const { denied } = guard(request, cookies);
+    if (denied) return denied;
+    return ok(mockDeviceBindings());
+  }),
+
+  // Taklif (fe-69 §4): «Qurilmani ajratish». Tartib (NestJS): `UnbindOperatorDeviceDto` (forbidNonWhitelisted, `reason`
+  // trim → 3–500) → foydalanuvchi (404) → faqat operator (400). Bog'lanmagan — 200 `{unbound: false}`, audit yo'q.
+  // Bog'langan — shu qurilma sessiyalari tugaydi (keyingi so'rov 401), audit `user.device.unbind` `{device, reason, sessionsEnded}`.
+  http.delete(`${API}/admin/operators/:id/device`, async ({ request, cookies, params }) => {
+    const { actor, denied } = guard(request, cookies);
+    if (denied) return denied;
+    const body = asRecord(await request.json().catch(() => ({})));
+    const errors = extraFields(Object.keys(body), ['reason']);
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : body.reason;
+    if (typeof reason !== 'string') errors.push({ field: 'reason', error: 'reason must be a string' });
+    if (typeof reason !== 'string' || reason.length < 3) errors.push({ field: 'reason', error: 'reason must be longer than or equal to 3 characters' });
+    if (typeof reason !== 'string' || reason.length > 500) errors.push({ field: 'reason', error: 'reason must be shorter than or equal to 500 characters' });
+    if (errors.length) return rejected(errors);
+    const target = targetOf(params.id);
+    if (!target) return fail(404, 'NOT_FOUND', 'Foydalanuvchi topilmadi');
+    if (target.role !== 'OPERATOR_LEAD') return fail(400, 'VALIDATION_ERROR', 'Qurilmaga faqat operator bog‘lanadi');
+    const sessionsEnded = target.staff?.sessions.filter((item) => item.live).length ?? 0;
+    const device = unbindMockDevice(target);
+    if (!device) return ok({ operatorId: target.id, unbound: false, sessionsEnded: 0 });
+    revokeMockSessions(target);
+    audit(actor, 'user.device.unbind', target, { device, reason, sessionsEnded });
+    return ok({ operatorId: target.id, unbound: true, sessionsEnded });
   }),
 
   // Backend: faqat SUPERADMIN; `{name, phone, role, password?}` → 201 + `temporaryPassword` (SMS yo'q).
@@ -300,6 +334,8 @@ export const staffHandlers = [
       revokeMockSessions(target);
       // BE-78 (`admin-user-access`): rol o'zgarsa masofadan ishlash ruxsati o'chadi.
       setMockRemoteAllowed(target.id, false);
+      // Taklif (fe-69 §5): qurilma bog'lashi ham.
+      clearMockDevice(target.id);
       audit(actor, 'user.role.update', target, { before: { role: before }, after: { role: body.role } });
     }
     return ok(shortView(target));
