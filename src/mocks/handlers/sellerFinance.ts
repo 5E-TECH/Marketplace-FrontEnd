@@ -18,7 +18,8 @@ import {
 import type { MockAccount } from '../fixtures/users';
 import { addDays, API, fail, ok, pageOf, seeded, tashkentDate } from '../utils';
 import { currentMockUser } from './auth';
-import { sellerStatsDaily, statsTotals } from './affiliate';
+import { baseSellerStatsDaily, sellerStatsDaily, statsTotals } from './affiliate';
+import { mockRepeatShareMovements } from './repeatPurchase';
 import { mockSellerRegisteredAt, mockSellerSelfEmployed } from './sellerProfile';
 
 /**
@@ -100,7 +101,7 @@ function feeMovements(user: MockAccount, cookies: Record<string, string>, state:
   const today = tashkentDate(mockNow());
   const start = tashkentDate(new Date(mockSellerRegisteredAt(user)));
   const items: BalanceMovement[] = [];
-  for (const row of sellerStatsDaily(user, cookies, start, today)) {
+  for (const row of baseSellerStatsDaily(user, cookies, start, today)) {
     for (let index = 0; index < row.delivered; index += 1) {
       const lead = `L-${1000 + seeded(`${row.key}:lead:${index}`, 0, 8999)}`;
       const at = new Date(Date.parse(`${row.key}T${String(9 + index * 2).padStart(2, '0')}:${String(seeded(`${row.key}:m:${index}`, 0, 59)).padStart(2, '0')}:00+05:00`)).toISOString();
@@ -109,7 +110,10 @@ function feeMovements(user: MockAccount, cookies: Record<string, string>, state:
       items.push({ ...feeMovement(lead, at, 'k7m2qa', released), id: `mv-${row.key}-${index}` });
     }
   }
-  return items.reverse();
+  // FE-83: takroriy xarid ulushi — o'sha hisobdagi haq yozuvi (vaqti bo'yicha qo'shiladi)
+  const repeat = mockRepeatShareMovements(user, cookies);
+  const own = items.reverse();
+  return repeat.length ? [...own, ...repeat].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) : own;
 }
 
 const isActive = (item: Withdrawal) => item.status === 'REQUESTED' || item.status === 'APPROVED' || item.status === 'PAYING';

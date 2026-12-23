@@ -16,6 +16,7 @@ import { cardLabel, paidTotal } from '../../features/sellerFinance/lib/withdrawa
 import { PayoutCardDialog } from '../../features/sellerFinance/ui/PayoutCardFlow';
 import { usePayoutCardFlow } from '../../features/sellerFinance/ui/usePayoutCardFlow';
 import { useSellerProfileQuery } from '../../features/sellerProfile/api/sellerProfileApi';
+import { BalanceTabs } from '../../features/repeatPurchase/ui/BalanceTabs';
 import { getApiErrorMessage } from '../../shared/api/apiError';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { tashkentDate } from '../../shared/lib/tashkentTime';
@@ -42,7 +43,8 @@ export const INCOME_FROM = '2026-01-01';
 /**
  * Sotuvchi «Balans» (FE-07; sotuvchi-balans, sotuvchi-pul-yechish, sotuvchi-yechish-tarixi): hamyon (mavjud, ushlab
  * turilgan, jami — FE-06 daromadi bilan teng), oxirgi so'rov holati, pul yechish bloki (kuniga 1 ta, kamida 50 000 so'm,
- * 1% soliq — UI da ham tekshiriladi), tarix. Telefonda blok — pastki panel tugmasi ochadigan varaq.
+ * 1% soliq — UI da ham tekshiriladi), tarix. Telefonda blok — pastki panel tugmasi ochadigan varaq. Yuqorida —
+ * «Balans · Takroriy xarid» yorliqlari (FE-83).
  */
 export default function AffiliateBalancePage() {
   const { t } = useTranslation();
@@ -213,6 +215,8 @@ export default function AffiliateBalancePage() {
 
   return (
     <div className={styles.page} data-layout={phone ? 'phone' : 'wide'}>
+      {/* «Balans · Takroriy xarid» (FE-83, karkas-E: «Balans» ichidagi tab). */}
+      <BalanceTabs current="balance" />
       {negative}
       {top}
       <HistoryCard

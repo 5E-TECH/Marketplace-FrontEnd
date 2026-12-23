@@ -1,0 +1,107 @@
+/*
+ * Admin «Sayt kontenti · Takroriy xarid» (admin-takroriy-xarid №189 — taxta chizilmagan; «Ommaviy xabarlar»
+ * (admin-ommaviy-xabarlar) forma, oyna va tarix jadvali hamda «Sotuvchilar» paneli naqshida). Umumiy sinflar —
+ * AdminSellersPage.module.css (panel, jadval, kartalar, bo'sh holat) va AdminBroadcastsPage.module.css (karta, maydon,
+ * tugma, kanal, xulosa); bu yerda faqat shu sahifaga xoslari.
+ */
+.top { flex-wrap: wrap; }
+
+/* ── Sozlama kartasi ── */
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.fact { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 14px 16px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); }
+.fact dt { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 600; }
+.fact dd { margin: 0; min-width: 0; color: var(--color-text); font-size: 16px; line-height: 24px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.fact[data-main] dd { font-size: 24px; line-height: 32px; }
+.fact[data-off] dd { color: var(--color-warning); }
+.factSub { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 500; }
+.meta { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+/* ── Holat filtri ── */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.page[data-layout='phone'] .filters { padding: 12px 16px; border-bottom: 1px solid var(--color-border); }
+
+/* ── Holat belgisi ── */
+.status { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 8px; box-sizing: border-box; border-radius: 999px; font-size: 12px; line-height: 18px; font-weight: 600; white-space: nowrap; }
+.status > svg { width: 14px; height: 14px; flex: none; }
+.status[data-status='SCHEDULED'] { background: var(--color-info-soft); color: var(--color-info); }
+.status[data-status='SENDING'] { background: var(--color-info-soft); color: var(--color-info); }
+.status[data-status='SENT'] { background: var(--color-success-soft); color: var(--color-success); }
+.status[data-status='CANCELLED'] { background: var(--color-sunken); color: var(--color-text-secondary); box-shadow: inset 0 0 0 1px var(--color-border); }
+.status[data-status='FAILED'] { background: var(--color-danger-soft); color: var(--color-danger); }
+
+/* ── Jadval ── */
+.nameCell { max-width: 300px; white-space: normal !important; }
+.nameTitle { display: block; overflow: hidden; color: var(--color-text); font-size: 14px; line-height: 20px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.nameSub { display: block; overflow: hidden; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.when { display: block; margin-top: 4px; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.numMain { display: block; font-weight: 600; font-variant-numeric: tabular-nums; }
+.numSub { display: block; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+
+/* ── Natijalar oynasi ── */
+.dialogBody { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.funnel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.funnel > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); }
+.funnel dt { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; }
+.funnel dd { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; color: var(--color-text); font-size: 18px; line-height: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.funnel dd small { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; }
+.funnel > div[data-wide] { grid-column: 1 / -1; }
+.sectionTitle { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; }
+.cancelBox { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; box-sizing: border-box; border-radius: 12px; background: var(--color-danger-soft); font-size: 14px; line-height: 21px; }
+
+/* ── Yangi kampaniya oynasi ── */
+.form { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+.row2 :global(.ant-input-affix-wrapper) { width: 100%; }
+.idleRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.idleInput { position: relative; flex: 0 0 120px; min-width: 0; }
+.idleInput input { padding-right: 44px; font-variant-numeric: tabular-nums; }
+.idleSuffix { position: absolute; top: 50%; right: 14px; transform: translateY(-50%); color: var(--color-text-secondary); font-size: 14px; line-height: 20px; pointer-events: none; }
+.lock { display: flex; align-items: flex-start; gap: 10px; padding: 12px; box-sizing: border-box; border: 1px solid var(--color-action); border-radius: 12px; background: var(--color-action-soft); }
+.lock input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--color-action); }
+.lockText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lockTitle { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; line-height: 20px; font-weight: 600; }
+.lockTitle > svg { width: 14px; height: 14px; flex: none; color: var(--color-action); }
+.preview { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; }
+.previewHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.excluded { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.sms { margin: 0; padding: 10px 12px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); font-size: 13px; line-height: 19px; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* ── Mijoz roziligi ── */
+.consentForm { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; min-width: 0; }
+.consentPhone { flex: 0 1 260px; min-width: 0; }
+.consentResult { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 16px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; }
+.consentHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-width: 0; }
+.consentPhoneText { font-size: 16px; line-height: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.consentStatus { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px 0 10px; box-sizing: border-box; border-radius: 999px; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; }
+.consentStatus > svg { width: 16px; height: 16px; flex: none; }
+.consentStatus[data-status='GRANTED'] { background: var(--color-success-soft); color: var(--color-success); }
+.consentStatus[data-status='REVOKED'] { background: var(--color-danger-soft); color: var(--color-danger); }
+.consentStatus[data-status='NONE'] { background: var(--color-sunken); color: var(--color-text-secondary); box-shadow: inset 0 0 0 1px var(--color-border); }
+.history { margin: 0; padding: 0; list-style: none; }
+.history > li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.history > li:first-child { padding-top: 0; }
+.history > li:last-child { padding-bottom: 0; border-bottom: 0; }
+.historyTop { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; font-size: 14px; line-height: 20px; font-weight: 600; }
+.historyTop time { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.historySub { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+
+/* ── Tor kontent ── */
+@container content (max-width: 1059.98px) {
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hideNarrow { display: none; }
+}
+
+/* Oynalar portalda (kontent konteyneridan tashqarida) — ular uchun ekran kengligi. */
+@media (max-width: 559.98px) {
+  .row2 { grid-template-columns: minmax(0, 1fr); }
+  .funnel { grid-template-columns: minmax(0, 1fr); }
+}
+
+@container content (max-width: 699.98px) {
+  .consentPhone { flex: 1 1 100%; }
+  .consentForm > button { width: 100%; height: 44px; }
+}
+
+.page[data-layout='phone'] .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.page[data-layout='phone'] .fact { padding: 12px; }
+.page[data-layout='phone'] .top > button { width: 100%; height: 44px; }

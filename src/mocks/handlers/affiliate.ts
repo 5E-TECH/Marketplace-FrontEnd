@@ -11,6 +11,7 @@ import { EMPTY_ZIP, offerDetail, offerListItem, type MockOffer } from '../fixtur
 import { scenarioStatsByDay, sellerFinanceScenarioOf } from '../fixtures/sellerFinance';
 import { isNewMockAccount, type MockAccount } from '../fixtures/users';
 import { currentMockUser } from './auth';
+import { mockRepeatShareIncome } from './repeatPurchase';
 import { mockSellerRegisteredAt } from './sellerProfile';
 
 type Schemas = components['schemas'];
@@ -443,6 +444,20 @@ const emptyCounts = { clicks: 0, leads: 0, validLeads: 0, confirmed: 0, delivere
  * Balans mocki (`sellerFinance.ts`) ham shundan hisoblaydi — «Statistika» daromadi va balans bir manbadan (FE-07 mezon 2).
  */
 export function sellerStatsDaily(user: MockAccount, cookies: Record<string, string>, from: string, to: string): Schemas['AffiliateStatsRowDto'][] {
+  const rows = baseSellerStatsDaily(user, cookies, from, to);
+  if (sellerFinanceScenarioOf(cookies)) return rows;
+  // FE-83 (BE-110): takroriy xarid ulushi — sotuvchi hisobidagi haq (BE-28 daromadi ledgerdan: ulush ham kiradi);
+  // yetkazilgan son o'zgarmaydi (lid — asosiy sayt lidi).
+  const repeat = mockRepeatShareIncome(user, cookies);
+  if (!repeat.size) return rows;
+  return rows.map((row) => {
+    const share = repeat.get(row.key);
+    return share ? { ...row, incomeHold: row.incomeHold + share.hold, incomeAvailable: row.incomeAvailable + share.available } : row;
+  });
+}
+
+/** Sotuvchining o'z sahifalari haqi (takroriy ulushsiz) — «Balans» mocki haq yozuvlarini shundan quradi. */
+export function baseSellerStatsDaily(user: MockAccount, cookies: Record<string, string>, from: string, to: string): Schemas['AffiliateStatsRowDto'][] {
   const scenario = sellerFinanceScenarioOf(cookies);
   if (scenario) {
     const days = scenarioStatsByDay(scenario);

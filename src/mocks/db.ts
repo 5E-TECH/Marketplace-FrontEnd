@@ -24,6 +24,7 @@ import { resetMockElchiForecast } from './handlers/elchiForecast';
 import { resetMockShifts } from './shiftStore';
 import { resetMockInventoryCounts } from './handlers/inventoryCounts';
 import { resetMockBroadcasts } from './handlers/broadcasts';
+import { resetMockRepeatPurchase } from './handlers/repeatPurchase';
 import { resetMockTelegram } from './handlers/telegramBot';
 import { resetMockIntegrations } from './handlers/affiliateIntegrations';
 import { resetMockWithdrawals } from './handlers/financeWithdrawals';
@@ -239,6 +240,7 @@ export function resetMockDb(): void {
   resetMockShifts();
   resetMockInventoryCounts();
   resetMockBroadcasts();
+  resetMockRepeatPurchase();
   resetMockTelegram();
   resetMockModerationLists();
   resetMockIntegrations();
