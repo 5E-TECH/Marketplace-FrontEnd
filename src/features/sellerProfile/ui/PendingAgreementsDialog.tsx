@@ -1,6 +1,6 @@
 import { App } from 'antd';
 import { ArrowRight, CircleX, FileText, ScrollText } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { downloadLegalDocumentPdf } from '../../sellerAuth/api/sellerAuthApi';
 import { useLegalDocumentQuery } from '../../sellerAuth/api/useLegalDocumentQuery';
 import { LegalDocumentModal } from '../../sellerAuth/ui/LegalDocumentModal';
@@ -20,11 +20,15 @@ import styles from './PendingAgreementsDialog.module.css';
  * sotuvchi kabinetga kirganda chiqadi — backend profilidagi `pendingAgreements` (joriy matnli versiya qabul
  * qilinmagan). «Qabul qilish» — `POST /affiliate/agreements`; «Keyinroq» — shu kirishda yopiladi, keyingi kirishda
  * yana chiqadi. Kabinetni cheklash va rad etish backendda yo'q — oyna buni va'da qilmaydi.
+ *
+ * FE-107: superadmin ochgan hisob birinchi kirishda ofertani shu oynada qabul qiladi; `fallback` (yangi parol oynasi)
+ * qabul qilinadigan hujjat qolmagach (yoki profil yuklanmasa) chiqadi — ikki oyna bir-birining ustiga tushmaydi.
  */
-export function PendingAgreementsDialog() {
+export function PendingAgreementsDialog({ fallback = null }: { fallback?: ReactNode }) {
   const profile = useSellerProfileQuery();
   const [later, setLater] = useState<readonly string[]>([]);
   const pending = profile.data?.pendingAgreements.find((item) => !later.includes(pendingKey(item))) ?? null;
+  if (profile.isError || (profile.data && !pending)) return fallback;
   if (!profile.data || !pending) return null;
   return (
     <PendingAgreementView

@@ -66,7 +66,9 @@ type ApiErrorCode =
   | 'MONITOR_BUSY'
   | 'MONITOR_ACTIVE'
   | 'MONITOR_NOT_FOUND'
-  | 'MONITOR_UNSUPPORTED';
+  | 'MONITOR_UNSUPPORTED'
+  // SMS kod bilan kirish o'chiq (FE-107 taklifi, BE-140): SMS kod va SMS ro'yxat yo'llari yopiq — 403.
+  | 'SMS_LOGIN_DISABLED';
 
 const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'VALIDATION_ERROR',
@@ -118,6 +120,7 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'MONITOR_ACTIVE',
   'MONITOR_NOT_FOUND',
   'MONITOR_UNSUPPORTED',
+  'SMS_LOGIN_DISABLED',
 ];
 
 const MAX_MESSAGE_LENGTH = 160;

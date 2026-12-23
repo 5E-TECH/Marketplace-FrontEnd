@@ -60,6 +60,11 @@ export interface AuthUser {
    * maydon yo'q yoki `STAFF` — shtatdagi operator (ish joyi darhol ochiq).
    */
   operatorKind?: 'STAFF' | 'INDEPENDENT';
+  /**
+   * Taklif (fe-107 §3): hisobni superadmin vaqtinchalik parol bilan ochdi — birinchi kirishda parolni almashtirish
+   * so'raladi. Backend maydonni bermasa — yo'q, qadam o'tkazib yuboriladi.
+   */
+  mustChangePassword?: true;
 }
 
 /** BE-90: profil tillari (`identity.users.language`, sukut `uz`). Interfeysdagi `en` — faqat brauzerda. */

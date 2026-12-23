@@ -1,6 +1,7 @@
 import { ChevronRight, ExternalLink, Info } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useSmsLogin } from '../../../features/auth/api/loginOptions';
 import { lastLoginText } from '../../../features/staff/lib/staffFormat';
 import { useWholesalersQuery } from '../../../features/wholesalers/api/wholesalersQueries';
 import type { Wholesaler } from '../../../features/wholesalers/model/wholesalerTypes';
@@ -30,6 +31,8 @@ interface WholesalerAccountsTabProps {
  */
 export function WholesalerAccountsTab({ phone }: WholesalerAccountsTabProps) {
   const { t } = useTranslation();
+  // FE-107: SMS kod bilan kirish o'chiq — optovik telefon va parol bilan kiradi.
+  const loginLabel = t(useSmsLogin() ? 'staff.login.sms' : 'staff.login.password');
   const navigate = useNavigate();
   const query = useWholesalersQuery();
   const rows = (query.data ?? []).filter(hasAccount);
@@ -61,7 +64,7 @@ export function WholesalerAccountsTab({ phone }: WholesalerAccountsTabProps) {
                         <span className={styles.cardName}>{item.name}</span>
                         <StatusBadge family="wholesaler" code={item.status} />
                       </span>
-                      <span className={styles.cardLine}>{[tin(item), t('staff.login.sms')].filter(Boolean).join(' · ')}</span>
+                      <span className={styles.cardLine}>{[tin(item), loginLabel].filter(Boolean).join(' · ')}</span>
                       <span className={styles.cardLine}>{t('staff.wh.ownerLine', { name: owner(item).name })}</span>
                       <span className={styles.cardLine}>{t('staff.wh.cabinetLine', { opened: opened(item), active: active(item) })}</span>
                     </span>
@@ -108,7 +111,7 @@ export function WholesalerAccountsTab({ phone }: WholesalerAccountsTabProps) {
                   </span>
                 </td>
                 <td><StatusBadge family="wholesaler" code={item.status} /></td>
-                <td className={styles.loginCol}>{t('staff.login.sms')}</td>
+                <td className={styles.loginCol}>{loginLabel}</td>
                 <td className={styles.numeric}>{opened(item)}</td>
                 <td className={styles.numeric}>{active(item)}</td>
                 <td className={styles.endCol}>

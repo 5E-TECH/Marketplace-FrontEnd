@@ -188,6 +188,8 @@ function createMockDb() {
     fulfillment: mockFulfillment(),
     // Xodim 2FA (FE-27, BE-26): `ADMIN_2FA` bayrog'i va ulangan ilovalar.
     twoFactor: mockTwoFactor(),
+    // Kirish sozlamalari (FE-107 taklifi, BE-140 `SMS_LOGIN`): sukut — yoqiq (backend kabi); e2e o'chiradi.
+    loginOptions: { smsLogin: true },
     // Xodimlar (FE-15): operatorlar jamoasi (taklif) va foydalanuvchi audit jurnali (BE-27).
     teams: mockTeams(),
     userAudit: mockStaffAudit(),

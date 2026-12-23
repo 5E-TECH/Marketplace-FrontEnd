@@ -1,11 +1,12 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { PageLoader } from '../../shared/ui/PageLoader/PageLoader';
 import { ProtectedRoute } from '../../features/auth/ui/ProtectedRoute/ProtectedRoute';
 import { PublicOnlyRoute } from '../../features/auth/ui/PublicOnlyRoute/PublicOnlyRoute';
 import { SeoManager } from '../../shared/seo/SeoManager';
 import { useAppSelector } from '../store/hooks';
-import { selectAuthUser } from '../../features/auth/model/authSlice';
+import { selectAuthUser, selectIsAuthenticated } from '../../features/auth/model/authSlice';
+import { useSmsLogin } from '../../features/auth/api/loginOptions';
 import { OperatorGate } from '../../features/operatorMarket/ui/OperatorGate';
 import { WholesalerGate } from '../../features/wholesalerCabinet/ui/CabinetGate';
 import { cabinetGateRoutes, documentRoutes } from './routeManifest';
@@ -19,6 +20,7 @@ const NotFoundPage = lazy(() => import('../../pages/NotFoundPage/NotFoundPage'))
 const AccountBlockedPage = lazy(() => import('../../pages/AccountBlockedPage/AccountBlockedPage'));
 const WholesalerSignUpPage = lazy(() => import('../../pages/WholesalerRegisterPage/WholesalerSignUpPage'));
 const OperatorRegisterPage = lazy(() => import('../../pages/OperatorRegisterPage/OperatorRegisterPage'));
+const RegistrationClosedPage = lazy(() => import('../../pages/RegistrationClosedPage/RegistrationClosedPage'));
 const SharedUiTestPage = import.meta.env.DEV
   ? lazy(() => import('../../pages/__test__/SharedUiTestPage'))
   : null;
@@ -32,6 +34,16 @@ function RoleHomeRedirect() {
   return <Navigate to={role ? getRoleHome(role) : '/login'} replace />;
 }
 
+/**
+ * SMS kod bilan kirish o'chiq (FE-107): SMS bilan ro'yxat sahifalari yopiq — kirmagan foydalanuvchiga sabab va kirish
+ * sahifasiga yo'l. Ro'yxatdan keyin sessiya ochilgan (optovik hujjatlari, YaTT «Arizam») — sahifa ochiq qoladi.
+ */
+function SmsRegistrationGate({ children }: { children: ReactNode }) {
+  const smsLogin = useSmsLogin();
+  const authenticated = useAppSelector(selectIsAuthenticated);
+  return smsLogin || authenticated ? children : <RegistrationClosedPage />;
+}
+
 export function AppRouter() {
   return (
     <BrowserRouter>
@@ -43,12 +55,12 @@ export function AppRouter() {
           ) : null}
           <Route element={<PublicOnlyRoute />}>
             <Route path="login" element={<LoginPage />} />
-            <Route path="register" element={<RegisterPage />} />
+            <Route path="register" element={<SmsRegistrationGate><RegisterPage /></SmsRegistrationGate>} />
           </Route>
           {/* Optovik arizasi (FE-23, optovik-royxat): SMS → rekvizitlar → shartnoma; sessiya ochilgach shu sahifada hujjatlar qadami. */}
-          <Route path="register/wholesaler" element={<WholesalerSignUpPage />} />
+          <Route path="register/wholesaler" element={<SmsRegistrationGate><WholesalerSignUpPage /></SmsRegistrationGate>} />
           {/* YaTT operator arizasi (FE-57): SMS → shaxs, YaTT va bank → shartnoma; sessiya ochilgach «Arizam» (Tekshiruvda). */}
-          <Route path="register/operator" element={<OperatorRegisterPage />} />
+          <Route path="register/operator" element={<SmsRegistrationGate><OperatorRegisterPage /></SmsRegistrationGate>} />
           {/* Hisob yopilgan (FE-15): sessiya yo'q, karkassiz — `ACCOUNT_BLOCKED_PATH`. */}
           <Route path="account-blocked" element={<AccountBlockedPage />} />
 

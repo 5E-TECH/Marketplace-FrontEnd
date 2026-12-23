@@ -106,17 +106,23 @@ export const useTeamsQuery = (enabled = true) => useQuery({
   enabled,
 });
 
-/** Har amal xodimlar ro'yxati, kartasi va audit yozuvlarini yangilaydi. */
-function useStaffMutation<TVariables, TResult>(mutationFn: (variables: TVariables) => Promise<TResult>) {
+/**
+ * Har amal xodimlar ro'yxati, kartasi va audit yozuvlarini yangilaydi. `gcTime` — natija mutatsiya keshida qancha
+ * qoladi (vaqtinchalik parol — 0: oynaga berilgach keshda saqlanmaydi).
+ */
+function useStaffMutation<TVariables, TResult>(mutationFn: (variables: TVariables) => Promise<TResult>, gcTime?: number) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
+    ...(gcTime === undefined ? {} : { gcTime }),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: staffKeys.all }),
         queryClient.invalidateQueries({ queryKey: ['admin-audit'] }),
         // «Sotuvchilar» bo'limi (FE-35): bloklash va blokdan chiqarish holat va sahifalarni o'zgartiradi.
         queryClient.invalidateQueries({ queryKey: ['admin-sellers'] }),
+        // FE-107: optovik hisobi katalogdagi optovikka kabinet egasi bo'lib bog'lanadi.
+        queryClient.invalidateQueries({ queryKey: ['wholesalers'] }),
       ]);
     },
   });
@@ -200,7 +206,8 @@ export const useRequestBlockMutation = () => useStaffMutation(requestMemberBlock
 export const useRequestUnblockMutation = () => useStaffMutation(requestMemberUnblock);
 export const useResendMemberSmsMutation = () => useStaffMutation(resendMemberSms);
 
-export const useCreateStaffMutation = () => useStaffMutation(createStaff);
+// Javobda vaqtinchalik parol bor (FE-107): mutatsiya keshida qolmaydi.
+export const useCreateStaffMutation = () => useStaffMutation(createStaff, 0);
 export const useAssignTeamMutation = () => useStaffMutation(assignTeam);
 export const useCreateTeamMutation = () => useStaffMutation(createTeam);
 export const useChangeSupervisorMutation = () => useStaffMutation(changeTeamSupervisor);

@@ -421,6 +421,24 @@ export const wholesalerHandlers = [
 ];
 
 /** Mahsulot qo'shish (BE-07 `createForShop`): shartnomasiz optovikka — 409. */
+/**
+ * Superadmin ochgan optovik hisobi (FE-107 taklifi §2): katalogdagi optovikka kabinet egasi bo'lib bog'lanadi —
+ * `POST /admin/wholesalers/:id/owner` bilan bir xil yozuv va audit. Topilmadi yoki egasi bor — sabab.
+ */
+export function mockWholesalerOwnerSlot(id: unknown): 'NOT_FOUND' | 'TAKEN' | null {
+  const item = find(id);
+  if (!item || item.status === 'REJECTED') return 'NOT_FOUND';
+  return item.ownerUserId ? 'TAKEN' : null;
+}
+
+export function linkMockWholesalerOwner(id: string, owner: { id: string; phone: string }, actorName: string): void {
+  const item = find(id);
+  if (!item) return;
+  item.ownerUserId = owner.id;
+  item.cabinet = { phone: owner.phone, invitedAt: new Date().toISOString(), openedAt: null, lastActiveAt: null };
+  log(item, actorName, 'wholesaler.owner.link', { phone: owner.phone });
+}
+
 export function mockWholesalerHasContract(id: string): boolean {
   const item = find(id);
   return Boolean(item && hasContract(item));

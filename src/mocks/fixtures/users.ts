@@ -63,6 +63,12 @@ export interface MockAccount {
   lastRoleChange?: { before: string; after: string; at: string; by: { name: string; role: string } };
   /** YaTT operator (FE-57, taklif fe-57 §1: `/auth/me` `operatorKind`); shtatdagi operatorda yo'q. */
   operatorKind?: 'INDEPENDENT';
+  /**
+   * Superadmin ochgan sotuvchi yoki optovik (FE-107): parol aniq tekshiriladi (boshqa mock hisoblar istalgan parol bilan
+   * kiradi) va birinchi kirishda almashtirish so'raladi (taklif fe-107 §3: `/auth/me` `mustChangePassword`).
+   */
+  password?: string;
+  mustChangePassword?: boolean;
 }
 
 /** Ishlab turgan hisoblar (telefonning 9 raqami → hisob); `resetMockDb()` boshlang'ich holatga qaytaradi. */
@@ -132,6 +138,15 @@ export function registerMockAffiliate(phoneOrDigits: string, role: 'AFFILIATE' |
   registered.add(digits);
   accounts.set(digits, account);
   return account;
+}
+
+/**
+ * Superadmin ochgan sotuvchi yoki optovik hisobi (FE-107 taklifi, SMS kod bilan kirish o'chiq): yangi hisob (sahifasi va
+ * statistikasi yo'q), vaqtinchalik parol bilan; birinchi kirishda oferta va parolni almashtirish.
+ */
+export function createMockSellerAccount(input: { phone: string; role: 'AFFILIATE' | 'WHOLESALER'; name: string; password: string }): MockAccount {
+  const account = registerMockAffiliate(input.phone, input.role, input.name);
+  return Object.assign(account, { password: input.password, mustChangePassword: true });
 }
 
 /** YaTT operator (FE-57, taklif `POST /auth/register/operator`): xodim emas — jamoasiz, SMS kod bilan kiradi. */

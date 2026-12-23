@@ -1,6 +1,7 @@
 import { ArrowDown, Ban, ChevronDown, ChevronRight, CircleCheck, ExternalLink, Info, ListFilter, Lock, Search, SearchX, TriangleAlert, X } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useSmsLogin } from '../../../features/auth/api/loginOptions';
 import { useAccountsQuery } from '../../../features/staff/api/staffQueries';
 import { displayName, lastLoginText } from '../../../features/staff/lib/staffFormat';
 import type { SellerStatus, UserAccount } from '../../../features/staff/model/staffTypes';
@@ -52,6 +53,8 @@ interface SellersTabProps {
  */
 export function SellersTab({ phone, onDialog }: SellersTabProps) {
   const { t } = useTranslation();
+  // FE-107: SMS kod bilan kirish o'chiq — sotuvchi telefon va parol bilan kiradi.
+  const loginLabel = t(useSmsLogin() ? 'staff.login.sms' : 'staff.login.password');
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -191,7 +194,7 @@ export function SellersTab({ phone, onDialog }: SellersTabProps) {
                       </span>
                     </td>
                     <td className={styles.tfaCell}>{statusCell(user)}</td>
-                    <td className={styles.loginCol}>{t('staff.login.sms')}</td>
+                    <td className={styles.loginCol}>{loginLabel}</td>
                     <td className={styles.numeric}>{user.lastLoginAt ? lastLoginText(user.lastLoginAt, t) : '—'}</td>
                     <td className={styles.endCol}>
                       <span className={styles.rowEnd}>

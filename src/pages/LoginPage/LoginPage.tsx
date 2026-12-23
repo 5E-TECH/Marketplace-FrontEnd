@@ -1,14 +1,16 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { App, Form } from 'antd';
 import axios from 'axios';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { markSmsLoginDisabled, useSmsLogin } from '../../features/auth/api/loginOptions';
 import { useLoginMutation } from '../../features/auth/api/useLoginMutation';
 import { lockAccountOf, readAccountLock, type AccountLock } from '../../features/auth/lib/accountLock';
 import type { TwoFactorChallenge } from '../../features/auth/model/authTypes';
 import { authStorage } from '../../features/auth/lib/authStorage';
 import { getApiErrorCode, getApiErrorMessage } from '../../shared/api/apiError';
 import { useTranslation } from '../../shared/i18n/useTranslation';
-import { normalizeUzPhone } from '../../shared/lib/phone';
+import { getUzLocalPhone, normalizeUzPhone } from '../../shared/lib/phone';
 import { LoginForm, type LoginFormValues, type LoginNotice } from './components/LoginForm/LoginForm';
 import { LoginMethods } from './components/LoginMethods/LoginMethods';
 import { RoleSwitch, type LoginMode } from './components/RoleSwitch/RoleSwitch';
@@ -22,7 +24,8 @@ import { AuthLayout } from '../../shared/ui/AuthLayout/AuthLayout';
  * Tizimga kirish (umumiy-kirish). Desktop: chapda navy «Kirish usuli», o'ngda forma;
  * telefon: navy sarlavha, forma, ostida usullar. «Kim sifatida kirasiz»: sotuvchi va
  * optovik — SMS kod (FE-04), platforma xodimi — telefon va parol (FE-01); admin, superadmin
- * va moliya — parol va ilovadagi kod (FE-27, umumiy-2fa).
+ * va moliya — parol va ilovadagi kod (FE-27, umumiy-2fa). SMS kod bilan kirish o'chiq (FE-107): sotuvchi va optovik ham
+ * telefon va parol bilan kiradi — SMS kod shakli va ro'yxat havolalari ko'rinmaydi.
  */
 export default function LoginPage() {
   const { message } = App.useApp();
@@ -30,7 +33,11 @@ export default function LoginPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const loginMutation = useLoginMutation();
+  const queryClient = useQueryClient();
+  const smsLogin = useSmsLogin();
   const [form] = Form.useForm<LoginFormValues>();
+  // SMS shaklida server «SMS o'chiq» dedi — parol shakliga kiritilgan raqam bilan o'tiladi.
+  const [smsClosedPhone, setSmsClosedPhone] = useState<string | null>(null);
   const [notice, setNotice] = useState<LoginNotice | null>(null);
   const [mode, setMode] = useState<LoginMode>('seller');
   // FE-27: parol tekshirilgach 2FA bosqichi (BE-26).
@@ -131,6 +138,13 @@ export default function LoginPage() {
     ? routeState.phone
     : undefined;
 
+  const onSmsDisabled = (phone: string) => {
+    setSmsClosedPhone(phone);
+    setNotice({ tone: 'warning', title: t('pwl.smsOffTitle'), text: t('pwl.smsOffText') });
+    markSmsLoginDisabled(queryClient);
+  };
+  const passwordPhone = smsClosedPhone ?? (initialPhone ? getUzLocalPhone(initialPhone) : undefined);
+
   if (challenge?.setupRequired) return <TwoFactorSetupFlow key={challenge.token} challenge={challenge} onLeave={leaveTwoFactor} />;
   if (challenge) {
     return (
@@ -141,11 +155,14 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthLayout centered renderAside={(tone, brand) => <LoginMethods tone={tone} brand={brand} active={mode} />}>
-      {mode === 'seller' ? (
-        <SellerLoginForm roleSwitch={roleSwitch} initialPhone={initialPhone} />
+    <AuthLayout centered renderAside={(tone, brand) => <LoginMethods tone={tone} brand={brand} active={mode} smsLogin={smsLogin} />}>
+      {mode === 'seller' && smsLogin ? (
+        <SellerLoginForm roleSwitch={roleSwitch} initialPhone={initialPhone} onSmsDisabled={onSmsDisabled} />
       ) : (
         <LoginForm
+          key={mode}
+          audience={mode}
+          initialPhone={passwordPhone}
           form={form}
           isSubmitting={loginMutation.isPending}
           notice={notice}

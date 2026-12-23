@@ -55,8 +55,16 @@ const retryAfter = (state: OtpState) => Math.max(1, Math.ceil((state.blockedUnti
 const blockedResponse = (state: OtpState) =>
   fail(423, 'OTP_BLOCKED', 'Kod 3 marta noto‘g‘ri kiritildi', { 'Retry-After': String(retryAfter(state)) }, { retryAfterSeconds: retryAfter(state) });
 
+/**
+ * SMS kod bilan kirish o'chiq (FE-107 taklifi §4, BE-140 `SMS_LOGIN`): SMS kod va SMS ro'yxat yo'llari yopiq — 403
+ * `SMS_LOGIN_DISABLED`; sotuvchi va optovik hisobini superadmin ochadi, kirish — `POST /auth/login`.
+ */
+const smsClosed = () => (db.loginOptions.smsLogin ? null : fail(403, 'SMS_LOGIN_DISABLED', 'SMS kod bilan kirish o‘chirilgan — telefon va parol bilan kiring'));
+
 export const sellerAuthHandlers = [
   http.post(`${API}/auth/otp/send`, async ({ request }) => {
+    const closed = smsClosed();
+    if (closed) return closed;
     const body = (await request.json().catch(() => ({}))) as { phone?: unknown; purpose?: unknown };
     const digits = typeof body.phone === 'string' ? digitsOf(body.phone) : '';
     const purpose = body.purpose === 'LOGIN' ? 'LOGIN' : 'REGISTER';
@@ -77,6 +85,8 @@ export const sellerAuthHandlers = [
   }),
 
   http.post(`${API}/auth/otp/verify`, async ({ request }) => {
+    const closed = smsClosed();
+    if (closed) return closed;
     const body = (await request.json().catch(() => ({}))) as { phone?: unknown; code?: unknown; purpose?: unknown };
     const digits = typeof body.phone === 'string' ? digitsOf(body.phone) : '';
     const state = otp.get(digits);
@@ -112,6 +122,8 @@ export const sellerAuthHandlers = [
   }),
 
   http.post(`${API}/auth/register/affiliate`, async ({ request, cookies }) => {
+    const closed = smsClosed();
+    if (closed) return closed;
     const body = (await request.json().catch(() => ({}))) as { registrationToken?: unknown; offerVersion?: unknown; consentVersion?: unknown };
     const digits = typeof body.registrationToken === 'string' ? registrationTokens.get(body.registrationToken) : undefined;
     if (!digits) return fail(410, 'REGISTRATION_EXPIRED', 'Ro‘yxat muddati o‘tdi — SMS kodni qaytadan oling');
@@ -138,6 +150,8 @@ export const sellerAuthHandlers = [
    * yozuvi (PENDING) shu so'rovda ochiladi. Yozuv ochilmasa (STIR band) — sessiya baribir, `profileCompleted: false`.
    */
   http.post(`${API}/auth/register/wholesaler`, async ({ request, cookies }) => {
+    const closed = smsClosed();
+    if (closed) return closed;
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     // `directorName` — taklif fe-23 §1 (real backend hozir 400 «should not exist» beradi, front usiz qayta yuboradi).
     const allowed = ['name', 'legalType', 'tin', 'directorName', 'bankName', 'bankAccount', 'bankMfo', 'address', 'description', 'registrationToken', 'contractVersion', 'consentVersion'];

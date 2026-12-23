@@ -5,13 +5,14 @@ import { Link, useLocation, useMatch, useNavigate, useParams, useSearchParams } 
 import { useAppSelector } from '../../app/store/hooks';
 import { selectAuthUser } from '../../features/auth/model/authSlice';
 import { isUserRole } from '../../features/auth/model/authTypes';
+import { useSmsLogin } from '../../features/auth/api/loginOptions';
 import { useAccountsQuery, useStaffQuery, useTeamsQuery, useUserAccountQuery } from '../../features/staff/api/staffQueries';
 import { displayName } from '../../features/staff/lib/staffFormat';
 import { roleInfo } from '../../features/staff/model/roleCatalog';
 import { STAFF_ROLES, type CreateStaffResult, type UserAccount } from '../../features/staff/model/staffTypes';
 import { AddOperatorDialog } from '../../features/staff/ui/AddOperatorDialog';
 import { StaffDialogs, type StaffDialogState } from '../../features/staff/ui/StaffDialogs';
-import { TemporaryPasswordDialog } from '../../features/staff/ui/TemporaryPasswordDialog';
+import { TemporaryPasswordDialog, type PasswordAudience } from '../../features/staff/ui/TemporaryPasswordDialog';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { tashkentClock } from '../../shared/lib/tashkentTime';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
@@ -56,7 +57,11 @@ export default function AdminUsersPage() {
   const affiliates = useAccountsQuery({ role: 'AFFILIATE', ...COUNT_PAGE });
   const wholesalers = useAccountsQuery({ role: 'WHOLESALER', ...COUNT_PAGE });
   const [dialog, setDialog] = useState<StaffDialogState | null>(null);
-  const [created, setCreated] = useState<{ name: string; code: string; password: string } | null>(null);
+  // Vaqtinchalik parol faqat shu holatda va faqat oyna ochiq turganda (FE-107: keshda, brauzer xotirasida yo'q).
+  const [created, setCreated] = useState<{ name: string; code: string; password: string; audience?: PasswordAudience } | null>(null);
+  const smsLogin = useSmsLogin();
+  // FE-107: SMS kod bilan kirish o'chiq — superadmin «Sotuvchilar» va «Optoviklar» yorlig'idan ham hisob ochadi.
+  const opensAccounts = auth?.role === 'SUPERADMIN' && !smsLogin;
   // «Operator qo‘shish» (Operatorlar jamoasi): qaysi jamoaga — sukut bo'yicha birinchi jamoa.
   const [addOperator, setAddOperator] = useState<{ teamId: string | null } | null>(null);
   const teams = useTeamsQuery(tab === 'teams' || addOperator !== null);
@@ -79,7 +84,7 @@ export default function AdminUsersPage() {
   // Telefonda yuqori qatorda — xodim ismi (yoki «Yangi xodim») va «‹ Foydalanuvchilar»; desktop/planshetda karta
   // ro'yxat yonida — «orqaga» havolasi yo'q.
   const card = useUserAccountQuery(phone && userId ? userId : undefined, initial);
-  usePageTitle(rolePage ? t(roleInfo(selectedRole).label) : marketPage ? t('omk.adm.applicationTitle') : phone && panelOpen ? (isNew ? t('staff.form.title') : card.data ? displayName(card.data) : null) : null);
+  usePageTitle(rolePage ? t(roleInfo(selectedRole).label) : marketPage ? t('omk.adm.applicationTitle') : phone && panelOpen ? (isNew ? t(opensAccounts ? 'pwl.form.title' : 'staff.form.title') : card.data ? displayName(card.data) : null) : null);
   usePageBack(rolePage ? { path: ROLES_PATH, label: t('staff.tab.roles') } : marketPage ? { path: '/admin/users?tab=market', label: t('omk.adm.tab') } : phone ? null : 'none');
   // Telefonda ichki sahifa (rol sahifasi, xodim kartasi) shu komponentda ochiladi — ro'yxatdagi joydan emas, tepadan.
   const innerPage = rolePage ? `role:${selectedRole}` : marketPage ? `market:${params.get('ariza')}` : phone && panelOpen ? `card:${userId ?? 'new'}` : null;
@@ -112,14 +117,17 @@ export default function AdminUsersPage() {
   const onCreated = (result: CreateStaffResult) => {
     const name = displayName(result.user);
     const shown = !result.smsSent && result.temporaryPassword;
+    // FE-107: sotuvchi va optovik hisobi — ularning yorlig'iga (xodim kartasi emas); parol oynasi matni ularga mos.
+    const audience: PasswordAudience = result.user.role === 'AFFILIATE' ? 'seller' : result.user.role === 'WHOLESALER' ? 'wholesaler' : 'staff';
     notification.success({
       title: t('staff.toast.created', { name }),
-      description: t(shown ? 'staff.toast.createdShown' : 'staff.toast.createdSms', { time: tashkentClock() }),
+      description: t(shown ? (audience === 'staff' ? 'staff.toast.createdShown' : 'pwl.toast.shown') : 'staff.toast.createdSms', { time: tashkentClock() }),
       placement: phone ? 'top' : 'bottomRight',
       duration: 5,
     });
-    if (shown && result.temporaryPassword) setCreated({ name, code: result.user.code, password: result.temporaryPassword });
-    void navigate({ pathname: `/admin/users/${encodeURIComponent(result.user.id)}`, search });
+    if (shown && result.temporaryPassword) setCreated({ name, code: result.user.code, password: result.temporaryPassword, audience });
+    if (audience === 'staff') void navigate({ pathname: `/admin/users/${encodeURIComponent(result.user.id)}`, search });
+    else void navigate({ pathname: '/admin/users', search: `?tab=${audience === 'seller' ? 'affiliates' : 'wholesalers'}` });
   };
 
   const variant: CardVariant = phone ? 'page' : tablet ? 'drawer' : 'panel';
@@ -130,7 +138,7 @@ export default function AdminUsersPage() {
   const overlays = (
     <>
       <StaffDialogs state={dialog} viewer={viewer} lastSuperadmin={lastSuperadmin} onClose={() => setDialog(null)} />
-      {created ? <TemporaryPasswordDialog name={created.name} code={created.code} password={created.password} noSms onClose={() => setCreated(null)} /> : null}
+      {created ? <TemporaryPasswordDialog name={created.name} code={created.code} password={created.password} noSms audience={created.audience} onClose={() => setCreated(null)} /> : null}
       {addOperator ? (
         <AddOperatorDialog teams={teams.data ?? []} defaultTeamId={addOperator.teamId} onClose={() => setAddOperator(null)} onPassword={(value) => setCreated(value)} />
       ) : null}
@@ -185,8 +193,17 @@ export default function AdminUsersPage() {
           <div className={styles.actions}>
             <Link to={{ pathname: '/admin/users/new', search }} className={styles.primaryAction}><UserPlus aria-hidden />{t('staff.add')}</Link>
           </div>
-        ) : tab === 'affiliates' ? <div className={styles.actions}><SellersSectionLink /></div>
-          : tab === 'wholesalers' ? <div className={styles.actions}><WholesalersSectionLink /></div>
+        ) : tab === 'affiliates' ? (
+          <div className={styles.actions}>
+            <SellersSectionLink />
+            {opensAccounts ? <Link to={{ pathname: '/admin/users/new', search: '?role=AFFILIATE' }} className={styles.primaryAction}><UserPlus aria-hidden />{t('pwl.add.seller')}</Link> : null}
+          </div>
+        ) : tab === 'wholesalers' ? (
+          <div className={styles.actions}>
+            <WholesalersSectionLink />
+            {opensAccounts ? <Link to={{ pathname: '/admin/users/new', search: '?role=WHOLESALER' }} className={styles.primaryAction}><UserPlus aria-hidden />{t('pwl.add.wholesaler')}</Link> : null}
+          </div>
+        )
             : tab === 'roles' && !narrow ? <div className={styles.actions}><Link to={AUDIT_PATH} className={styles.sectionLink}>{t('staff.roles.audit')}<History aria-hidden /></Link></div>
               : tab === 'teams' ? (
                 <div className={styles.actions}>

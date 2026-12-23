@@ -74,7 +74,10 @@ function parseAuthUser(value: unknown): AuthUser {
   const language = 'language' in value && isUserLanguage(value.language) ? value.language : undefined;
   // Taklif (fe-57 §1): faqat operatorda; noma'lum qiymat — shtatdagi operator deb olinadi.
   const operatorKind = value.role === 'OPERATOR_LEAD' && 'operatorKind' in value && (value.operatorKind === 'INDEPENDENT' || value.operatorKind === 'STAFF') ? value.operatorKind : undefined;
+  // Taklif (fe-107 §3): faqat aniq `true` — boshqa qiymat yoki maydon yo'q bo'lsa parol so'ralmaydi.
+  const mustChangePassword = 'mustChangePassword' in value && value.mustChangePassword === true;
   return {
+    ...(mustChangePassword ? { mustChangePassword: true as const } : {}),
     ...(roleChange ? { roleChange } : {}),
     ...(team ? { team } : {}),
     ...(language ? { language } : {}),

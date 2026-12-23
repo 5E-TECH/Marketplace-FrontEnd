@@ -85,6 +85,8 @@ function currentUserView(user: MockAccount) {
     team: supervisorName ? { id: staff?.teamId, supervisorName } : null,
     // Taklif (fe-57 §1): operator turi — shtatdagi yoki YaTT (o'z kabineti, ariza va shartnoma tekshiruvi).
     ...(role === 'OPERATOR_LEAD' ? { operatorKind: user.operatorKind ?? 'STAFF' } : {}),
+    // Taklif (fe-107 §3): vaqtinchalik parol bilan kirdi — birinchi kirishda parolni almashtirish.
+    mustChangePassword: user.mustChangePassword ?? false,
   };
 }
 
@@ -194,10 +196,14 @@ export const authHandlers = [
     return remoteGated(currentMockUser(request, cookies)) ? remoteDenied() : undefined;
   }),
 
+  // Taklif (fe-107 §1): kirish sozlamalari — ochiq yo'l; BE-140 `SMS_LOGIN` sozlamasi.
+  http.get(`${API}/auth/login-options`, () => ok({ smsLogin: db.loginOptions.smsLogin })),
+
   http.post(`${API}/auth/login`, async ({ request }) => {
     const body = (await request.json().catch(() => ({}))) as { phone?: unknown; password?: unknown };
     const user = typeof body.phone === 'string' ? findMockUser(body.phone) : null;
-    if (!user || user.isDeleted || typeof body.password !== 'string' || !body.password || body.password === MOCK_WRONG_PASSWORD) {
+    const wrongPassword = typeof body.password !== 'string' || !body.password || body.password === MOCK_WRONG_PASSWORD || (user?.password !== undefined && body.password !== user.password);
+    if (!user || user.isDeleted || wrongPassword) {
       if (user) recordMockLogin(user, request, 'WRONG_PASSWORD', 'PASSWORD');
       return fail(401, 'UNAUTHENTICATED', 'Telefon yoki parol xato');
     }
@@ -308,6 +314,8 @@ export const authHandlers = [
     if (password) {
       user.authVersion += 1;
       user.sessionEpoch += 1;
+      if (user.password !== undefined) user.password = password;
+      user.mustChangePassword = false;
     }
     return ok(currentUserView(user));
   }),

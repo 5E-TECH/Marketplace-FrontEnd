@@ -10,7 +10,8 @@ import { auditText } from '../../../features/staff/lib/auditText';
 import { roleMenuKeys } from '../../../features/staff/lib/roleMenu';
 import { dayText, displayName, lastLoginText, momentText } from '../../../features/staff/lib/staffFormat';
 import { canManageOperatorPhone, needsCallPhone, phonePlace, phoneText } from '../../../features/staff/model/operatorPhone';
-import { LOGIN_METHOD_KEYS, roleInfo } from '../../../features/staff/model/roleCatalog';
+import { useSmsLogin } from '../../../features/auth/api/loginOptions';
+import { LOGIN_METHOD_KEYS, loginKindOf, roleInfo } from '../../../features/staff/model/roleCatalog';
 import { accountStatus, staffPermissions, twoFactorState, usesTwoFactor } from '../../../features/staff/model/staffRules';
 import type { UserAccount } from '../../../features/staff/model/staffTypes';
 import { SessionRow } from '../../../features/staff/ui/SessionRow';
@@ -96,6 +97,7 @@ function Section({ title, sub, action, actionBelow, children, labelledBy }: { ti
 
 function CardBody({ user, viewer, variant, onClose, onDialog }: { user: UserAccount; viewer: { id: string; role: UserRole }; variant: CardVariant; onClose?: () => void; onDialog: (state: StaffDialogState) => void }) {
   const { t } = useTranslation();
+  const smsLogin = useSmsLogin();
   const { message } = App.useApp();
   const status = accountStatus(user);
   const allowed = staffPermissions(viewer, user);
@@ -178,7 +180,8 @@ function CardBody({ user, viewer, variant, onClose, onDialog }: { user: UserAcco
     </div>
   ) : null;
 
-  const login = user.role ? roleInfo(user.role).login : 'password';
+  // FE-107: SMS kod bilan kirish o'chiq — sotuvchi va optovik ham «Telefon va parol».
+  const login = user.role ? loginKindOf(user.role, smsLogin) : 'password';
   const contact = (
     <Section title={t('staff.card.contact')}>
       <dl className={styles.facts}>

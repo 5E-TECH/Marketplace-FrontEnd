@@ -11,6 +11,7 @@ import { useCountdown } from '../../../../features/sellerAuth/lib/useCountdown';
 import { useOtpFlow, type OtpFlowState } from '../../../../features/sellerAuth/lib/useOtpFlow';
 import { OtpBlockedPanel } from '../../../../features/sellerAuth/ui/OtpBlockedPanel';
 import { OtpCodeField } from '../../../../features/sellerAuth/ui/OtpCodeField';
+import { getApiErrorCode } from '../../../../shared/api/apiError';
 import { useTranslation } from '../../../../shared/i18n/useTranslation';
 import { getUzLocalPhone } from '../../../../shared/lib/phone';
 import { AuthNotice } from '../../../../shared/ui/AuthLayout/AuthNotice';
@@ -28,13 +29,17 @@ interface SellerLoginFormProps {
   roleSwitch: ReactNode;
   /** Ro'yxat sahifasidan kelgan raqam («Bu raqam bilan hisob bor» → «Kirishga o‘tish»). */
   initialPhone?: string;
+  /**
+   * Server SMS yo'lini yopdi (`SMS_LOGIN_DISABLED`, FE-107): sahifa telefon va parol shakliga o'tadi, raqam saqlanadi.
+   */
+  onSmsDisabled?: (phone: string) => void;
 }
 
 const PHONE_ID = 'seller-login-phone';
 const CODE_ID = 'seller-login-code';
 
 /** Sotuvchi va optovik: telefon va SMS kod (umumiy-kirish §1; SOT-1, BE-06). */
-export function SellerLoginForm({ roleSwitch, initialPhone }: SellerLoginFormProps) {
+export function SellerLoginForm({ roleSwitch, initialPhone, onSmsDisabled }: SellerLoginFormProps) {
   const { message } = App.useApp();
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
@@ -48,7 +53,9 @@ export function SellerLoginForm({ roleSwitch, initialPhone }: SellerLoginFormPro
 
   const requestCode = (phone: string, resend = false) => {
     form.setFieldValue('code', undefined);
-    void flow.requestCode(phone, { resend });
+    void flow.requestCode(phone, { resend }).then((failure) => {
+      if (failure?.kind === 'other' && getApiErrorCode(failure.error) === 'SMS_LOGIN_DISABLED') onSmsDisabled?.(phone);
+    });
   };
 
   const handleFinish = (values: SellerLoginValues) => {
@@ -61,6 +68,10 @@ export function SellerLoginForm({ roleSwitch, initialPhone }: SellerLoginFormPro
       {
         onSuccess: () => void message.success(t('auth.loginSuccess')),
         onError: (error) => {
+          if (getApiErrorCode(error) === 'SMS_LOGIN_DISABLED') {
+            onSmsDisabled?.(state.phone);
+            return;
+          }
           // Kod to'g'ri, hisob bloklangan (taklif `ACCOUNT_BLOCKED`) — karkassiz sahifa: sabab, pul, murojaat (umumiy-sessiya 7).
           const lock = readAccountLock(error, lockAccountOf(null, `+998${state.phone}`));
           if (lock) {

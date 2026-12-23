@@ -180,6 +180,8 @@ export async function getUserAccount(id: string, signal?: AbortSignal): Promise<
 /**
  * Xodim qo'shish (`POST /admin/team`: ism, telefon, rol; parolsiz — backend vaqtinchalik parol yaratadi va javobda bir
  * marta qaytaradi). Taklif: `firstName`/`lastName`, operatorga `teamId`, SMS (`smsSent`) — backend bilmasa ularsiz.
+ * FE-107 taklifi (§2): sotuvchi va optovik roli, optovikka `wholesalerId` — majburiy, usiz qayta yuborilmaydi (backend
+ * bilmasa 400 — oyna «server hali qo'llamaydi» deydi).
  */
 export async function createStaff(input: CreateStaffInput): Promise<CreateStaffResult> {
   const firstName = input.firstName.trim();
@@ -189,6 +191,7 @@ export async function createStaff(input: CreateStaffInput): Promise<CreateStaffR
     {
       name: `${firstName} ${lastName}`.trim(), phone: input.phone, role: input.role, firstName, lastName,
       teamId: input.role === 'OPERATOR_LEAD' && input.teamId ? input.teamId : undefined,
+      wholesalerId: input.role === 'WHOLESALER' && input.wholesalerId ? input.wholesalerId : undefined,
     },
     ['firstName', 'lastName', 'teamId'],
   );

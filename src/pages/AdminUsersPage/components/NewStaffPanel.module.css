@@ -29,6 +29,16 @@
 .error { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0; color: var(--color-danger); font-size: 12px; line-height: 16px; font-weight: 600; }
 .error > svg { width: 14px; height: 14px; flex: 0 0 14px; margin-top: 1px; }
 
+/* FE-107: optovik hisobi — katalogdagi optovik (rol kartasi ichida). */
+.picker { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.picker .error { margin: 0; }
+.pickerHint { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+/* Server sotuvchi va optovik hisobini hali ochmaydi (400) — ogohlantirish. */
+.notice { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 12px 14px; box-sizing: border-box; border-radius: 12px; background: var(--color-warning-soft); color: var(--color-text); }
+.notice > svg { width: 18px; height: 18px; flex: 0 0 18px; margin-top: 1px; color: var(--color-warning); }
+.notice p { margin: 0; font-size: 13px; line-height: 19px; }
+.notice .infoTitle { margin-bottom: 2px !important; }
+
 .info { min-width: 0; padding: 12px 14px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); }
 .info p { margin: 0; }
 .infoTitle { margin-bottom: 4px !important; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--color-text); }

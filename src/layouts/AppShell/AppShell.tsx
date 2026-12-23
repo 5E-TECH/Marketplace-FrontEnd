@@ -16,6 +16,7 @@ import { NotificationBell } from '../../features/notifications/ui/NotificationBe
 import { OperatorBookingsClock, OperatorStateSwitch } from '../../features/operator/ui/OperatorStatusBar';
 import { SoftphoneProvider } from '../../features/operator/softphone/SoftphoneProvider';
 import { PendingAgreementsDialog } from '../../features/sellerProfile/ui/PendingAgreementsDialog';
+import { ChangePasswordDialog } from '../../features/auth/ui/ChangePasswordDialog/ChangePasswordDialog';
 import { SupervisorTopStatus } from '../../features/supervisor/ui/SupervisorTopStatus';
 import { WarehouseTopStatus } from '../../features/warehouse/ui/WarehouseTopStatus';
 import { ConnectionBanner } from '../../shared/ui/ConnectionBanner/ConnectionBanner';
@@ -152,7 +153,10 @@ export default function AppShell() {
         {/* Operator, planshet (operator-softfon.planshet, operator-karkas.planshet): «Softfon · Bronlarim · soat» sarlavha ostida alohida qatorda. */}
         {desk && layout === 'tablet' ? <div className={styles.subBar}><OperatorBookingsClock row /></div> : null}
         <ConnectionBanner />
-        {accountLock ? <AccountLockDialog lock={accountLock} /> : sessionExpired ? <SessionExpiredDialog panelName={title} /> : user.role === 'AFFILIATE' ? <PendingAgreementsDialog /> : null}
+        {/* FE-107: vaqtinchalik parol bilan kirgan — sotuvchida oferta oynasidan keyin, boshqalarda darhol yangi parol. */}
+        {accountLock ? <AccountLockDialog lock={accountLock} /> : sessionExpired ? <SessionExpiredDialog panelName={title} />
+          : user.role === 'AFFILIATE' ? <PendingAgreementsDialog fallback={user.mustChangePassword ? <ChangePasswordDialog /> : null} />
+            : user.mustChangePassword ? <ChangePasswordDialog /> : null}
         <main className={styles.main} data-app-main>
           <PageTitleContext value={setPageTitle}>
             <PageBackContext value={setPageBack}>

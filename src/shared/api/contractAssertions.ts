@@ -237,9 +237,11 @@ type AuthUserDerived = 'isBlocked' | AuthUserProposed;
 /**
  * FE-15 taklifi (docs/api-taklif/fe-15-admin-foydalanuvchilar.md, §15): `/auth/me` da oxirgi rol o'zgarishi va
  * operator jamoasi — «Rolingiz o‘zgardi» sahifasi uchun; kelmasa qatorlar ko'rsatilmaydi. FE-57 taklifi
- * (docs/api-taklif/fe-57-yatt-operator.md, §1): `operatorKind` — YaTT operator; kelmasa shtatdagi operator.
+ * (docs/api-taklif/fe-57-yatt-operator.md, §1): `operatorKind` — YaTT operator; kelmasa shtatdagi operator. FE-107
+ * taklifi (docs/api-taklif/fe-107-hisob-ochish-parol.md, §3): `mustChangePassword` — vaqtinchalik parol bilan kirgan;
+ * kelmasa yangi parol oynasi chiqmaydi.
  */
-type AuthUserProposed = 'roleChange' | 'team' | 'operatorKind';
+type AuthUserProposed = 'roleChange' | 'team' | 'operatorKind' | 'mustChangePassword';
 
 /**
  * FE-12 taklifi (docs/api-taklif/fe-12-admin-moderatsiya.md, 9-bo'lim): kategoriyaning BAD va «muddat kuzatiladi»

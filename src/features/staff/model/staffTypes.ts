@@ -97,13 +97,23 @@ export interface AccountsPageParams {
   limit: number;
 }
 
+/** Superadmin paneldan ochadigan tashqi hisob (FE-107, SMS kod bilan kirish o'chiq). */
+export type SellerAccountRole = 'AFFILIATE' | 'WHOLESALER';
+
+/** «Yangi hisob» oynasidagi rol: xodim yoki (FE-107) sotuvchi va optovik. */
+export type AccountRole = StaffRole | SellerAccountRole;
+
+export const isSellerAccountRole = (role: unknown): role is SellerAccountRole => role === 'AFFILIATE' || role === 'WHOLESALER';
+
 export interface CreateStaffInput {
   firstName: string;
   lastName: string;
   /** `+998XXXXXXXXX`. */
   phone: string;
-  role: StaffRole;
+  role: AccountRole;
   teamId?: string | null;
+  /** Optovik: katalogdagi optovik — hisob uning kabinet egasi bo'ladi (taklif fe-107 §2). */
+  wholesalerId?: string | null;
 }
 
 /**
