@@ -86,6 +86,8 @@ function streams(): Schemas['AffiliateStreamDto'][] {
     hasCapiToken: index === 0,
     postbackSecretSetAt: null,
     capiTokenSetAt: null,
+    hasTiktokToken: false,
+    tiktokTokenSetAt: null,
     clicks: stream.clicks,
     leads: stream.leads,
     sales: stream.sales,

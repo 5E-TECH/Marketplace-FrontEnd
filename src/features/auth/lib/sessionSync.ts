@@ -84,7 +84,7 @@ export function requestSessionFromPeers(timeoutMs = PEER_TIMEOUT_MS): Promise<Sh
 }
 
 interface PeerHandlers {
-  /** Shu tabning faol sessiyasi; ulashib bo'lmasa (yo'q yoki «nomidan kirish») — `null`. */
+  /** Shu tabning faol sessiyasi; ulashib bo'lmasa (yo'q yoki tugagan) — `null`. */
   getSession: () => SharedSession | null;
   /** Boshqa tabda «Chiqish» bosildi. */
   onPeerLogout: () => void;

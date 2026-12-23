@@ -176,7 +176,7 @@ function LanguageSection({ user }: { user: AuthUser }) {
   const select = async (next: UserLanguage) => {
     if (saving || (next === value && next === language)) return;
     // Xabar yangi tilda (ekran shu tilga o'tdi).
-    if (await change(next, { persist: true }) && user.language && next !== user.language) void message.success(translate(next, 'prf.lang.saved'));
+    if (await change(next) && user.language && next !== user.language) void message.success(translate(next, 'prf.lang.saved'));
   };
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const step = LANGUAGE_STEP[event.key];

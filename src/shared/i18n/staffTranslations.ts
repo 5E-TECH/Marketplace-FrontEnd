@@ -368,13 +368,6 @@ const uz = {
   'staff.toast.blockedSellerText': 'Sessiyasi tugadi, sahifalari to‘xtatildi. Audit jurnaliga yozildi.',
   'staff.toast.unblockedSellerText': 'Telefon va SMS kod bilan qayta kira oladi.',
 
-  'staff.menu.impersonate': 'Nomidan kirish',
-  'staff.imp.title': '{name} nomidan kirilsinmi?',
-  'staff.imp.sub': 'Faqat superadmin · 15 daqiqa',
-  'staff.imp.text': 'Kabinet 15 daqiqa davomida shu foydalanuvchi ko‘rgandek ochiladi. Muddat tugaganda yoki «Chiqish» bosilganda o‘z hisobingizga qaytasiz.',
-  'staff.imp.confirm': 'Nomidan kirish',
-  'staff.imp.saving': 'Kirilmoqda…',
-  'staff.imp.failed': 'Nomidan kirib bo‘lmadi',
 
   'staff.sellers.link': '«Sotuvchilar» bo‘limi',
   'staff.sellers.note': 'Bu tabda — hisob: kirish, holat, bloklash. Lidlar, balans, JShShIR va jazolar — «Sotuvchilar» bo‘limida, sotuvchi kartasida.',
@@ -1230,13 +1223,6 @@ const ru: Record<Key, string> = {
   'staff.toast.blockedSellerText': 'Сеанс завершён, страницы остановлены. Записано в журнал аудита.',
   'staff.toast.unblockedSellerText': 'Снова сможет войти по телефону и SMS-коду.',
 
-  'staff.menu.impersonate': 'Войти от имени',
-  'staff.imp.title': 'Войти от имени {name}?',
-  'staff.imp.sub': 'Только суперадмин · 15 минут',
-  'staff.imp.text': 'Кабинет откроется так, как его видит этот пользователь, на 15 минут. По истечении срока или по кнопке «Выйти» вы вернётесь в свой аккаунт.',
-  'staff.imp.confirm': 'Войти от имени',
-  'staff.imp.saving': 'Вход…',
-  'staff.imp.failed': 'Не удалось войти от имени',
 
   'staff.sellers.link': 'Раздел «Продавцы»',
   'staff.sellers.note': 'На этой вкладке — аккаунт: вход, статус, блокировка. Лиды, баланс, ПИНФЛ и санкции — в разделе «Продавцы», в карточке продавца.',
@@ -2090,13 +2076,6 @@ const en: Record<Key, string> = {
   'staff.toast.blockedSellerText': 'Session ended, pages stopped. Recorded in the audit log.',
   'staff.toast.unblockedSellerText': 'Can sign in again with phone and SMS code.',
 
-  'staff.menu.impersonate': 'Sign in as user',
-  'staff.imp.title': 'Sign in as {name}?',
-  'staff.imp.sub': 'Superadmin only · 15 minutes',
-  'staff.imp.text': 'The cabinet opens as this user sees it for 15 minutes. When the time runs out or you press “Exit”, you return to your own account.',
-  'staff.imp.confirm': 'Sign in as user',
-  'staff.imp.saving': 'Signing in…',
-  'staff.imp.failed': 'Could not sign in as user',
 
   'staff.sellers.link': '“Sellers” section',
   'staff.sellers.note': 'This tab shows the account: sign-in, status, blocking. Leads, balance, PINFL and sanctions are in the “Sellers” section, on the seller card.',
