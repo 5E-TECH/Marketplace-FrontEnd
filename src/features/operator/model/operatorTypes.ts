@@ -51,6 +51,12 @@ export type LeadCard = Omit<Schemas['LeadCardDto'], 'price' | 'history' | 'attem
   attempts: LeadAttempt[];
   /** Bitta tovarli lidda bo'sh; ko'p tovarda `price` — butun posilka (yetkazish bir marta, og'irliklar yig'indisi). */
   items: LeadItem[];
+  /**
+   * BE-139 (taklif, docs/api-taklif/fe-106-operator-toliq-raqam.md §1): telefoniyasiz rejimda mijozning to'liq raqami
+   * (E.164) — faqat lid so'rovchi operator (yoki o'z ish joyidagi nazoratchi) bronida bo'lsa. Boshqa hollarda null yoki
+   * umuman yo'q — kartada avvalgidek yashirin raqam.
+   */
+  phone?: string | null;
 };
 
 /**
@@ -115,7 +121,15 @@ export interface OperatorAttemptsPage {
  * `callEnabled` (BE-15): telefoniya ulangan va operatorga telefon biriktirilgan — «Qo'ng'iroq qilish» tugmasi;
  * false bo'lsa natija qo'lda kiritiladi (FE-08 dagidek).
  */
-export type OperatorStateInfo = Schemas['OperatorStateDto'] & { since?: string | null };
+export type OperatorStateInfo = Schemas['OperatorStateDto'] & {
+  since?: string | null;
+  /**
+   * BE-139 (taklif, fe-106 §2): telefoniyasiz rejim yoqilgan — bron qilingan lid kartasida `phone` keladi, operator o'z
+   * telefonidan qo'ng'iroq qiladi. Telefon va planshetda (FE-50) «Keyingi lid» server qo'ng'irog'isiz ham ochiladi.
+   * Kelmasa — false (avvalgidek).
+   */
+  phoneReveal?: boolean | null;
+};
 
 /**
  * Server qo'ng'irog'i (BE-15, T6): tizim avval operator telefonini (softfon yoki stol telefoni), keyin mijozni chaqiradi —

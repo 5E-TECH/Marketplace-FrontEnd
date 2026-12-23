@@ -32,7 +32,7 @@ import { mockPricingParams, TARIFF } from '../fixtures/adminProducts';
 import { layerOf } from '../policyLayers';
 import { REGION_TREE } from '../fixtures/regions';
 import { createOrderFromLead, MOCK_OPERATORS, mockOperatorLoad, mockOperatorOverride, type MockOrderExtraItem } from '../orderStore';
-import { checkMockCallResult, getMockCall, hangupMockCall, mockAttemptCall, mockCallEnabled, mockLiveCall, mockOperatorPhone, mockTelephony, resetMockTelephony, startMockCall } from '../telephony';
+import { checkMockCallResult, getMockCall, hangupMockCall, mockAttemptCall, mockCallEnabled, mockLiveCall, mockOperatorPhone, mockPhoneRevealed, mockTelephony, resetMockTelephony, startMockCall } from '../telephony';
 import { mobileMissing, remoteMobileChecked, resetMockRemoteWork } from '../remoteWork';
 import { deliveryView, elchiTariffFor } from '../pricingCalculator';
 import { recordMockStateEvent } from '../shiftStore';
@@ -361,7 +361,31 @@ function makeLead(seed: Seed): LeadCard {
  * Javobdagi karta: skript — admin offer sozlamasida yozilgani (FE-12 TC3, `PUT /admin/offer-content`), bo'lmasa
  * namuna skript joriy narx va manzil bilan. BE-90: skript lid operatorining (so'rovchi) profil tilida.
  */
-function present(lead: LeadCard, operator: { language: 'uz' | 'ru' } | null = null): LeadCard {
+/**
+ * Mijozning to'liq raqami (backend `lead.phone_e164`): kartadagi `phoneMasked` ning oxirgi 4 raqami bilan bir xil;
+ * dizayndagi Aziza (L-1284, ****4567) — +998 90 123 45 67, qolganlari lid ID sidan barqaror.
+ */
+export function mockLeadPhone(lead: Pick<LeadCard, 'id' | 'phoneMasked'>): string {
+  const last4 = lead.phoneMasked.replace(/\D/g, '').slice(-4).padStart(4, '0');
+  const middle = lead.id === 'L-1284' ? '123' : String(seeded(`${lead.id}:phone`, 100, 999));
+  return `+99890${middle}${last4}`;
+}
+
+/** Workspace so'rovchisi (`currentMockUser`): rol va ish joyi — to'liq raqam shu bo'yicha beriladi. */
+type CardViewer = { id: string; name: string; role: string; language: 'uz' | 'ru' };
+
+/**
+ * BE-139 taklifi (docs/api-taklif/fe-106-operator-toliq-raqam.md §1): to'liq raqam — telefoniyasiz rejim yoqilgan
+ * (`OPERATOR_PHONE_REVEAL`, telefoniya ulanmagan), so'rovchi OPERATOR_LEAD yoki o'z ish joyidagi SUPERVISOR va lid uning
+ * bronida (BOOKED). Boshqa hollarda (rejalashtirilgan qo'ng'iroq, boshqa ish joyi, boshqa rol) — null.
+ */
+function revealedPhone(lead: LeadCard, viewer: CardViewer | null): string | null {
+  if (!viewer || !mockPhoneRevealed() || lead.status !== 'BOOKED') return null;
+  if (viewer.role !== 'OPERATOR_LEAD' && viewer.role !== 'SUPERVISOR') return null;
+  return deskOf(viewer).owned.has(lead.id) ? mockLeadPhone(lead) : null;
+}
+
+function present(lead: LeadCard, operator: CardViewer | null = null): LeadCard {
   // Backend: `items` faqat 2+ qatorda; birinchi qator soni — lidning o'z soni. Taklif (fe-29 §3): og'irlik va qoldiq.
   const items: LeadItem[] = lead.items.length > 1
     ? lead.items.map((item, index) => {
@@ -371,7 +395,7 @@ function present(lead: LeadCard, operator: { language: 'uz' | 'ru' } | null = nu
     : [];
   const operatorLanguage = operator?.language ?? 'uz';
   const picked = pickScript(lead, operatorLanguage);
-  return { ...lead, items, attempts: withCalls(lead.attempts), callScript: picked.text, callScriptLanguage: picked.language, operatorLanguage };
+  return { ...lead, items, attempts: withCalls(lead.attempts), callScript: picked.text, callScriptLanguage: picked.language, operatorLanguage, phone: revealedPhone(lead, operator) };
 }
 
 /** Qatorlar o'zgardi (BE-34, BE-45): karta narxi qayta hisoblanadi (manzil — yetkazish turi bo'lmasa narx yo'q). */
@@ -752,7 +776,8 @@ const isDue = (lead: LeadCard, now: number) => lead.status === 'CALLBACK' && (!l
  * (turi muhim emas — telefondan lid olishda MOBILE alohida tekshiriladi, 409). Nazoratchi o'z ish joyida (FE-32) — `desk`.
  */
 function stateDto(operatorId: string, desk: Desk = sharedDesk): OperatorStateInfo {
-  return { state: desk.state, activeBookings: activeBookings(desk), maxBookings: db.operator.maxBookings, since: desk.stateSince, callEnabled: mockCallEnabled(operatorId) };
+  // Taklif (fe-106 §2): `phoneReveal` — telefoniyasiz rejim, bron qilingan lid kartasida to'liq raqam keladi.
+  return { state: desk.state, activeBookings: activeBookings(desk), maxBookings: db.operator.maxBookings, since: desk.stateSince, callEnabled: mockCallEnabled(operatorId), phoneReveal: mockPhoneRevealed() };
 }
 
 const OWN_OPERATOR = 'U-0003';

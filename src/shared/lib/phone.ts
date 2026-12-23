@@ -42,3 +42,27 @@ export function formatUzPhone(value: string): string {
   if (local.length !== 9) return value;
   return `+998 ${local.slice(0, 2)} ${local.slice(2, 5)} ${local.slice(5, 7)} ${local.slice(7)}`;
 }
+
+/**
+ * E.164 ko'rinishi — `tel:` havolasi va nusxa uchun (FE-106): «+998 90 123 45 67», «998901234567» va «901234567» →
+ * «+998901234567»; boshqa davlat raqami «+7 701 123 45 67» → «+77011234567». O'zbekiston raqami 12 raqamdan boshqacha
+ * yoki tanib bo'lmaydigan qiymat — null (ekran bunday raqamni ko'rsatmaydi va havola qilmaydi).
+ */
+export function toE164Phone(value: string | null | undefined): string | null {
+  const raw = (value ?? '').trim();
+  const digits = raw.replace(/\D/g, '');
+  if (!raw || /[^\d\s()+-]/.test(raw)) return null;
+  if (raw.startsWith('+')) {
+    if (digits.startsWith('998')) return digits.length === 12 ? `+${digits}` : null;
+    return /^[1-9]\d{7,14}$/.test(digits) ? `+${digits}` : null;
+  }
+  if (digits.length === 12 && digits.startsWith('998')) return `+${digits}`;
+  return digits.length === 9 ? `+998${digits}` : null;
+}
+
+/** Ekranda to'liq raqam: O'zbekiston raqami — «+998 90 123 45 67», boshqasi — E.164 o'zicha; tanilmasa — null. */
+export function displayE164Phone(value: string | null | undefined): string | null {
+  const e164 = toE164Phone(value);
+  if (!e164) return null;
+  return e164.startsWith('+998') ? formatUzPhone(e164) : e164;
+}
