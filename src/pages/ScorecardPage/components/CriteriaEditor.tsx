@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, CircleX, ListPlus, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
-import { criterionError, newDraftKey, type CriterionError } from '../../../features/callEvaluation/lib/evaluationRules';
+import { criterionError, newDraftUid, totalWeightOf, weightShare, type CriterionError } from '../../../features/callEvaluation/lib/evaluationRules';
 import { TEMPLATE_LIMITS, type TemplateDraftCriterion } from '../../../features/callEvaluation/model/evaluationTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { Dialog, DialogCancel, DialogPrimary } from '../../../shared/ui/Dialog/Dialog';
@@ -10,8 +10,9 @@ type Translate = ReturnType<typeof useTranslation>['t'];
 
 const errorText = (t: Translate, error: CriterionError) => t(`cev.sc.err.${error}`);
 
-/** Ball maydoni: bo'sh — null, aks holda son (butunligini tekshiruv aytadi). */
-const scoreOf = (raw: string) => (raw.trim() === '' ? null : Number(raw));
+/** Son maydoni: bo'sh — null, aks holda son (butunligini tekshiruv aytadi). */
+const numberOf = (raw: string) => (raw.trim() === '' ? null : Number(raw));
+const numberValue = (value: number | null) => (value === null || Number.isNaN(value) ? '' : String(value));
 
 interface CriteriaEditorProps {
   draft: TemplateDraftCriterion[];
@@ -21,10 +22,11 @@ interface CriteriaEditorProps {
   disabled: boolean;
 }
 
-/** Tahrir rejimi: har qatorda nom, izoh va ball; tartib (↑ ↓) va o'chirish. Saqlanmaguncha server o'zgarmaydi. */
+/** Tahrir rejimi: har qatorda nom, og'irlik (ulushi bilan) va eng yuqori ball; tartib (↑ ↓) va o'chirish. Saqlanmaguncha server o'zgarmaydi. */
 export function CriteriaEditor({ draft, onChange, touched, disabled }: CriteriaEditorProps) {
   const { t } = useTranslation();
   const baseId = useId();
+  const totalWeight = totalWeightOf(draft);
   const patch = (index: number, value: Partial<TemplateDraftCriterion>) => onChange(draft.map((item, at) => (at === index ? { ...item, ...value } : item)));
   const move = (index: number, shift: number) => {
     const next = [...draft];
@@ -33,18 +35,20 @@ export function CriteriaEditor({ draft, onChange, touched, disabled }: CriteriaE
     onChange(next);
   };
   return (
-    <ol className={styles.editRows} aria-label={t('cev.sc.criteria')}>
-      {draft.map((item, index) => {
-        const error = touched ? criterionError(draft, index) : null;
-        const number = String(index + 1);
-        const title = item.title.trim() || number;
-        const errorId = `${baseId}-${item.key}-error`;
-        const scoreError = error === 'scoreRange';
-        const titleError = error === 'titleRequired' || error === 'titleLength' || error === 'titleDuplicate';
-        return (
-          <li key={item.key} className={styles.editRow} data-invalid={error ? true : undefined} data-testid="scorecard-edit-row">
-            <span className={styles.num}>{number}</span>
-            <div className={styles.fields}>
+    <>
+      <div className={styles.editHead} aria-hidden>
+        <span>№</span><span>{t('cev.sc.f.title')}</span><span>{t('cev.sc.f.weight')}</span><span>{t('cev.sc.f.maxScore')}</span><span />
+      </div>
+      <ol className={styles.editRows} aria-label={t('cev.sc.criteria')}>
+        {draft.map((item, index) => {
+          const error = touched ? criterionError(draft, index) : null;
+          const number = String(index + 1);
+          const title = item.title.trim() || number;
+          const errorId = `${baseId}-${item.uid}-error`;
+          const titleError = error === 'titleRequired' || error === 'titleLength' || error === 'titleDuplicate';
+          return (
+            <li key={item.uid} className={styles.editRow} data-invalid={error ? true : undefined} data-testid="scorecard-edit-row">
+              <span className={styles.num}>{number}</span>
               <input
                 className={styles.input}
                 value={item.title}
@@ -57,45 +61,54 @@ export function CriteriaEditor({ draft, onChange, touched, disabled }: CriteriaE
                 onChange={(event) => patch(index, { title: event.target.value })}
                 data-testid="scorecard-title"
               />
+              <span className={styles.numberCell}>
+                <input
+                  className={styles.input}
+                  data-score
+                  type="number"
+                  inputMode="numeric"
+                  min={TEMPLATE_LIMITS.weightMin}
+                  max={TEMPLATE_LIMITS.weightMax}
+                  step={1}
+                  value={numberValue(item.weight)}
+                  aria-label={`${t('cev.sc.f.weight')} ${number}`}
+                  aria-invalid={error === 'weightRange' || undefined}
+                  aria-describedby={error ? errorId : undefined}
+                  disabled={disabled}
+                  onChange={(event) => patch(index, { weight: numberOf(event.target.value) })}
+                  data-testid="scorecard-weight-input"
+                />
+                <small>{t('cev.sc.share', { value: weightShare(item.weight ?? 0, totalWeight) })}</small>
+              </span>
               <input
                 className={styles.input}
-                value={item.description}
-                maxLength={TEMPLATE_LIMITS.descriptionMax}
-                placeholder={t('cev.sc.f.descriptionPlaceholder')}
-                aria-label={`${t('cev.sc.f.description')} ${number}`}
-                aria-invalid={error === 'descriptionLength' || undefined}
+                data-score
+                type="number"
+                inputMode="numeric"
+                min={TEMPLATE_LIMITS.maxScoreMin}
+                max={TEMPLATE_LIMITS.maxScoreMax}
+                step={1}
+                value={numberValue(item.maxScore)}
+                aria-label={`${t('cev.sc.f.maxScore')} ${number}`}
+                aria-invalid={error === 'maxScoreRange' || undefined}
+                aria-describedby={error ? errorId : undefined}
                 disabled={disabled}
-                onChange={(event) => patch(index, { description: event.target.value })}
+                onChange={(event) => patch(index, { maxScore: numberOf(event.target.value) })}
+                data-testid="scorecard-max-input"
               />
-            </div>
-            <input
-              className={`${styles.input} ${styles.scoreCell}`}
-              data-score
-              type="number"
-              inputMode="numeric"
-              min={TEMPLATE_LIMITS.scoreMin}
-              max={TEMPLATE_LIMITS.scoreMax}
-              step={1}
-              value={item.maxScore === null || Number.isNaN(item.maxScore) ? '' : String(item.maxScore)}
-              aria-label={`${t('cev.sc.f.score')} ${number}`}
-              aria-invalid={scoreError || undefined}
-              aria-describedby={error ? errorId : undefined}
-              disabled={disabled}
-              onChange={(event) => patch(index, { maxScore: scoreOf(event.target.value) })}
-              data-testid="scorecard-score"
-            />
-            <div className={styles.rowButtons}>
-              <button type="button" className={styles.icon} aria-label={t('cev.sc.up', { title })} disabled={disabled || index === 0} onClick={() => move(index, -1)}><ArrowUp aria-hidden /></button>
-              <button type="button" className={styles.icon} aria-label={t('cev.sc.down', { title })} disabled={disabled || index === draft.length - 1} onClick={() => move(index, 1)}><ArrowDown aria-hidden /></button>
-              <button type="button" className={styles.icon} data-danger aria-label={t('cev.sc.remove', { title })} disabled={disabled || draft.length <= TEMPLATE_LIMITS.minCriteria} onClick={() => onChange(draft.filter((_, at) => at !== index))} data-testid="scorecard-remove">
-                <Trash2 aria-hidden />
-              </button>
-            </div>
-            {error ? <p id={errorId} className={styles.rowError}><CircleX aria-hidden /><span>{errorText(t, error)}</span></p> : null}
-          </li>
-        );
-      })}
-    </ol>
+              <div className={styles.rowButtons}>
+                <button type="button" className={styles.icon} aria-label={t('cev.sc.up', { title })} disabled={disabled || index === 0} onClick={() => move(index, -1)}><ArrowUp aria-hidden /></button>
+                <button type="button" className={styles.icon} aria-label={t('cev.sc.down', { title })} disabled={disabled || index === draft.length - 1} onClick={() => move(index, 1)}><ArrowDown aria-hidden /></button>
+                <button type="button" className={styles.icon} data-danger aria-label={t('cev.sc.remove', { title })} disabled={disabled || draft.length <= TEMPLATE_LIMITS.minCriteria} onClick={() => onChange(draft.filter((_, at) => at !== index))} data-testid="scorecard-remove">
+                  <Trash2 aria-hidden />
+                </button>
+              </div>
+              {error ? <p id={errorId} className={styles.rowError}><CircleX aria-hidden /><span>{errorText(t, error)}</span></p> : null}
+            </li>
+          );
+        })}
+      </ol>
+    </>
   );
 }
 
@@ -105,23 +118,22 @@ interface AddCriterionDialogProps {
   onClose: () => void;
 }
 
-/** «Mezon qo‘shish» oynasi (sahifalar-royxati №130 «oyna: mezon qo‘shish»): nom, izoh (ixtiyoriy), ball. */
+/** «Mezon qo‘shish» oynasi (sahifalar-royxati №130 «oyna: mezon qo‘shish»): nom, og'irlik va eng yuqori ball. */
 export function AddCriterionDialog({ draft, onAdd, onClose }: AddCriterionDialogProps) {
   const { t } = useTranslation();
   const baseId = useId();
-  const [item, setItem] = useState<TemplateDraftCriterion>(() => ({ key: newDraftKey(), id: null, title: '', description: '', maxScore: null }));
+  const [item, setItem] = useState<TemplateDraftCriterion>(() => ({ uid: newDraftUid(), key: null, title: '', weight: null, maxScore: 5 }));
   const [touched, setTouched] = useState(false);
   const all = [...draft, item];
   const error = touched ? criterionError(all, all.length - 1) : null;
-  const left = TEMPLATE_LIMITS.total - draft.reduce((sum, entry) => sum + (entry.maxScore ?? 0), 0);
   const submit = () => {
     setTouched(true);
     if (criterionError(all, all.length - 1) !== null) return;
-    onAdd({ ...item, title: item.title.trim(), description: item.description.trim() });
+    onAdd({ ...item, title: item.title.trim() });
   };
   const titleId = `${baseId}-title`;
-  const descriptionId = `${baseId}-description`;
-  const scoreId = `${baseId}-score`;
+  const weightId = `${baseId}-weight`;
+  const maxId = `${baseId}-max`;
   return (
     <Dialog
       open
@@ -153,38 +165,45 @@ export function AddCriterionDialog({ draft, onAdd, onClose }: AddCriterionDialog
             data-testid="scorecard-add-title"
           />
         </div>
-        <div className={styles.field}>
-          <div className={styles.labelRow}><label htmlFor={descriptionId}>{t('cev.sc.f.description')}</label><span className={styles.optional}>{t('cev.sc.f.optional')}</span></div>
-          <input
-            id={descriptionId}
-            className={`${styles.input} ${styles.dialogInput}`}
-            value={item.description}
-            maxLength={TEMPLATE_LIMITS.descriptionMax}
-            placeholder={t('cev.sc.f.descriptionPlaceholder')}
-            onChange={(event) => setItem({ ...item, description: event.target.value })}
-          />
-        </div>
-        <div className={styles.field}>
-          <div className={styles.labelRow}>
-            <label htmlFor={scoreId}>{t('cev.sc.f.score')}</label>
-            {left > 0 ? <span className={styles.optional}>{t('cev.sc.sumLeft', { count: left })}</span> : null}
+        <div className={styles.fieldPair}>
+          <div className={styles.field}>
+            <div className={styles.labelRow}><label htmlFor={weightId}>{t('cev.sc.f.weight')}</label><span className={styles.optional}>1–100</span></div>
+            <input
+              id={weightId}
+              className={`${styles.input} ${styles.dialogInput}`}
+              data-score
+              type="number"
+              inputMode="numeric"
+              min={TEMPLATE_LIMITS.weightMin}
+              max={TEMPLATE_LIMITS.weightMax}
+              step={1}
+              value={numberValue(item.weight)}
+              aria-required
+              aria-invalid={error === 'weightRange' || undefined}
+              onChange={(event) => setItem({ ...item, weight: numberOf(event.target.value) })}
+              data-testid="scorecard-add-weight"
+            />
           </div>
-          <input
-            id={scoreId}
-            className={`${styles.input} ${styles.dialogInput}`}
-            data-score
-            type="number"
-            inputMode="numeric"
-            min={TEMPLATE_LIMITS.scoreMin}
-            max={TEMPLATE_LIMITS.scoreMax}
-            step={1}
-            value={item.maxScore === null || Number.isNaN(item.maxScore) ? '' : String(item.maxScore)}
-            aria-required
-            aria-invalid={error === 'scoreRange' || undefined}
-            onChange={(event) => setItem({ ...item, maxScore: scoreOf(event.target.value) })}
-            data-testid="scorecard-add-score"
-          />
+          <div className={styles.field}>
+            <div className={styles.labelRow}><label htmlFor={maxId}>{t('cev.sc.f.maxScore')}</label><span className={styles.optional}>1–10</span></div>
+            <input
+              id={maxId}
+              className={`${styles.input} ${styles.dialogInput}`}
+              data-score
+              type="number"
+              inputMode="numeric"
+              min={TEMPLATE_LIMITS.maxScoreMin}
+              max={TEMPLATE_LIMITS.maxScoreMax}
+              step={1}
+              value={numberValue(item.maxScore)}
+              aria-required
+              aria-invalid={error === 'maxScoreRange' || undefined}
+              onChange={(event) => setItem({ ...item, maxScore: numberOf(event.target.value) })}
+              data-testid="scorecard-add-max"
+            />
+          </div>
         </div>
+        <p className={styles.dialogHint}>{t('cev.sc.addHint')}</p>
         {error ? <p className={styles.fieldError} role="alert"><CircleX aria-hidden /><span>{errorText(t, error)}</span></p> : null}
       </div>
     </Dialog>

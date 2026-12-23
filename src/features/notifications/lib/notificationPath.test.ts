@@ -90,6 +90,12 @@ describe('bildirishnoma bosilsa ochiladigan sahifa (umumiy-bildirishnomalar §4)
     // BE-96 (FE-74): nazoratchiga kunlik muammoli buyurtmalar → «Buyurtmalar» → «Muammoli» (backend `path` emas)
     expect(getNotificationPath(item('problem_orders_daily', { date: '2026-12-16', total: 4, path: '/supervisor/problem-orders' }), 'SUPERVISOR')).toBe('/supervisor/orders/problems');
     expect(getNotificationPath(item('problem_orders_daily', { path: '/supervisor/problem-orders' }), 'ADMIN')).toBeNull();
+    // BE-89 (FE-64): haftalik baho kvotasi bajarilmadi → «Qo‘ng‘iroq yozuvlari» (kvota kartasi; backend `path` emas)
+    const quota = item('call_review_quota_weekly', { weekStart: '2026-12-14', weekEnd: '2026-12-20', required: 5, operators: [{ operatorId: '22', reviews: 2 }], path: '/supervisor/call-reviews' });
+    expect(getNotificationPath(quota, 'SUPERVISOR')).toBe('/supervisor/recordings');
+    expect(getNotificationPath(quota, 'ADMIN')).toBe('/admin/recordings');
+    expect(getNotificationPath(quota, 'SUPERADMIN')).toBe('/admin/recordings');
+    expect(getNotificationPath(quota, 'OPERATOR_LEAD')).toBeNull();
     // sahifasi yo'q turlar — matni backenddan, havolasiz (backend `path` ham ishlatilmaydi)
     for (const [type, role] of [['broadcast', 'AFFILIATE'], ['broadcast', 'ADMIN'], ['broadcast', 'SUPERVISOR'], ['lot_return_requested', 'ADMIN'], ['lot_blocked', 'WHOLESALER'], ['lot_expiry_warning', 'ADMIN']] as const) {
       expect(getNotificationPath(item(type, { path: '/supervisor/problem-orders' }), role)).toBeNull();

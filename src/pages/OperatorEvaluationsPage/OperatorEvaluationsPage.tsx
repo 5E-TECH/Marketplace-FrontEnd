@@ -1,13 +1,15 @@
 import { ChevronDown, ClipboardCheck, ClipboardList } from 'lucide-react';
 import { useState } from 'react';
-import { MY_EVALUATIONS_LIMIT } from '../../features/callEvaluation/api/evaluationApi';
-import { useMyEvaluationsQuery } from '../../features/callEvaluation/api/evaluationQueries';
+import { MY_REVIEWS_LIMIT } from '../../features/callEvaluation/api/evaluationApi';
+import { useMyQualityQuery, useMyReviewsQuery, useMyWeekReviewsQuery } from '../../features/callEvaluation/api/evaluationQueries';
+import { currentWeek, scoreText } from '../../features/callEvaluation/lib/evaluationRules';
 import { whenText } from '../../features/callEvaluation/lib/whenText';
 import { ScoreBadge, ScoreBreakdown } from '../../features/callEvaluation/ui/ScoreParts';
-import type { CallEvaluation, MyEvaluationsPage } from '../../features/callEvaluation/model/evaluationTypes';
+import { WEEKLY_QUOTA, type CallReview, type QualityStats } from '../../features/callEvaluation/model/evaluationTypes';
 import { OperatorPhoneStub } from '../../features/operator/ui/OperatorPhoneStub';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { leadNumber } from '../../shared/lib/leadNumber';
+import { addDays, tashkentDate } from '../../shared/lib/tashkentTime';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
 import { useNow } from '../../shared/lib/useNow';
 import { LoadError } from '../../shared/ui/LoadError/LoadError';
@@ -18,10 +20,13 @@ import styles from './OperatorEvaluationsPage.module.css';
 
 type Translate = ReturnType<typeof useTranslation>['t'];
 
+/** O'rtacha baho davri: oxirgi 30 kun (Toshkent kunlari, bugun ham). */
+const AVERAGE_DAYS = 30;
+
 /**
- * «Sifat baholarim» (operator-baholarim №112, TEL-12; FE-64): Statistikam ichidagi tab — o'rtacha baho (30 kun),
- * shu haftada baholangan qo'ng'iroqlar (kvota 5), baholar ro'yxati (ball, nazoratchi izohi, mezonlar). Operator faqat
- * o'z baholarini ko'radi. Taklif API `GET /operator/evaluations`; server bermasa — halol izoh.
+ * «Sifat baholarim» (operator-baholarim №112, TEL-12; FE-64, backend BE-89): Statistikam ichidagi tab — o'rtacha baho
+ * (oxirgi 30 kun, `GET /operator/stats` → `qualityScore`), shu haftada olingan baholar (kvota 5), baholar ro'yxati
+ * (`GET /operator/call-reviews`: ball, nazoratchi izohi, mezonlar). Operator faqat o'z baholarini ko'radi.
  */
 export default function OperatorEvaluationsPage() {
   usePageBack('none');
@@ -32,10 +37,14 @@ export default function OperatorEvaluationsPage() {
 function DesktopView() {
   const { t } = useTranslation();
   const now = useNow();
+  const today = tashkentDate(now);
   const [page, setPage] = useState(1);
-  const query = useMyEvaluationsQuery(page);
+  const query = useMyReviewsQuery(page);
+  const week = useMyWeekReviewsQuery(currentWeek(now));
+  const quality = useMyQualityQuery(addDays(today, -(AVERAGE_DAYS - 1)), today);
   const result = query.data?.available ? query.data.data : null;
   const missing = query.data?.available === false;
+  const last = result && result.page === 1 ? result.items[0] ?? null : null;
 
   return (
     <div className={styles.page} data-testid="operator-evaluations-page">
@@ -51,7 +60,14 @@ function DesktopView() {
         </section>
       ) : (
         <>
-          <SummaryCard t={t} result={result} loading={query.isPending} now={now} />
+          <SummaryCard
+            t={t}
+            quality={quality.data ?? null}
+            weekCount={week.data?.available ? week.data.data : null}
+            last={last}
+            loading={query.isPending}
+            now={now}
+          />
           <section className={styles.card} aria-labelledby="evaluations-title" aria-busy={query.isFetching || undefined} data-testid="operator-evaluations">
             <div className={styles.headText}>
               <h2 id="evaluations-title">{t('cev.op.title')}</h2>
@@ -72,8 +88,8 @@ function DesktopView() {
                 <ul className={styles.list} aria-label={t('cev.op.title')}>
                   {result.items.map((item) => <EvaluationRow key={item.id} t={t} item={item} now={now} />)}
                 </ul>
-                {result.total > MY_EVALUATIONS_LIMIT ? (
-                  <Pager page={result.page} pageSize={MY_EVALUATIONS_LIMIT} total={result.total} onPage={setPage} totalLabel={t('cev.op.pagerTotal', { total: result.total })} />
+                {result.total > MY_REVIEWS_LIMIT ? (
+                  <Pager page={result.page} pageSize={MY_REVIEWS_LIMIT} total={result.total} onPage={setPage} totalLabel={t('cev.op.pagerTotal', { total: result.total })} />
                 ) : null}
               </>
             )}
@@ -84,10 +100,19 @@ function DesktopView() {
   );
 }
 
-/** KPI: o'rtacha baho (oxirgi 30 kun), shu hafta baholangan / kvota, oxirgi baho. */
-function SummaryCard({ t, result, loading, now }: { t: Translate; result: MyEvaluationsPage | null; loading: boolean; now: number }) {
-  if (!result) {
-    return loading ? (
+interface SummaryCardProps {
+  t: Translate;
+  quality: QualityStats | null;
+  weekCount: number | null;
+  last: CallReview | null;
+  loading: boolean;
+  now: number;
+}
+
+/** KPI: o'rtacha baho (oxirgi 30 kun — operator reytingidagi `qualityScore`), shu hafta olingan baholar / 5, oxirgi baho. */
+function SummaryCard({ t, quality, weekCount, last, loading, now }: SummaryCardProps) {
+  if (loading) {
+    return (
       <section className={styles.card} aria-hidden>
         <div className={styles.tiles}>
           {[0, 1, 2].map((index) => (
@@ -99,26 +124,25 @@ function SummaryCard({ t, result, loading, now }: { t: Translate; result: MyEval
           ))}
         </div>
       </section>
-    ) : null;
+    );
   }
-  const { summary } = result;
-  const last = result.page === 1 ? result.items[0] ?? null : null;
+  const average = quality?.qualityScore ?? null;
   return (
     <section className={styles.card} aria-label={t('cev.op.title')} data-testid="operator-evaluations-summary">
       <div className={styles.tiles}>
         <div className={styles.tile} data-testid="kpi-eval-average">
           <span className={styles.tileLabel}>{t('cev.op.kpi.average')}</span>
-          <span className={styles.tileValue}>{summary.averagePercent === null ? '—' : `${summary.averagePercent.toString()}%`}</span>
-          <span className={styles.tileSub}>{summary.averagePercent === null ? t('cev.op.kpi.averageNone') : t('cev.op.kpi.averageSub', { count: summary.count30 })}</span>
+          <span className={styles.tileValue}>{average === null ? '—' : <>{scoreText(average)} <small>/ 100</small></>}</span>
+          <span className={styles.tileSub}>{!quality ? '—' : average === null ? t('cev.op.kpi.averageNone') : t('cev.op.kpi.averageSub', { count: quality.qualityReviews })}</span>
         </div>
         <div className={styles.tile} data-testid="kpi-eval-week">
           <span className={styles.tileLabel}>{t('cev.op.kpi.week')}</span>
-          <span className={styles.tileValue}>{summary.weekEvaluated} <small>/ {summary.target}</small></span>
-          <span className={styles.tileSub}>{t('cev.op.kpi.weekSub', { target: summary.target })}</span>
+          <span className={styles.tileValue}>{weekCount === null ? '—' : <>{weekCount} <small>/ {WEEKLY_QUOTA}</small></>}</span>
+          <span className={styles.tileSub}>{t('cev.op.kpi.weekSub', { target: WEEKLY_QUOTA })}</span>
         </div>
         <div className={styles.tile} data-testid="kpi-eval-last">
           <span className={styles.tileLabel}>{t('cev.op.kpi.last')}</span>
-          <span className={styles.tileValue}>{last ? <>{last.total} <small>/ {last.maxTotal}</small></> : '—'}</span>
+          <span className={styles.tileValue}>{last ? <>{scoreText(last.total)} <small>/ 100</small></> : '—'}</span>
           <span className={styles.tileSub}>{last ? `${leadNumber(last.leadId)} · ${whenText(t, last.createdAt, now)}` : t('cev.op.kpi.lastNone')}</span>
         </div>
       </div>
@@ -126,35 +150,36 @@ function SummaryCard({ t, result, loading, now }: { t: Translate; result: MyEval
   );
 }
 
-/** Baho qatori: qo'ng'iroq vaqti, lid va mahsulot, izoh boshi, ball; «Batafsil» — mezonlar va to'liq izoh. */
-function EvaluationRow({ t, item, now }: { t: Translate; item: CallEvaluation; now: number }) {
+/** Baho qatori: qo'ng'iroq vaqti, lid, izoh boshi, ball; «Batafsil» — mezonlar va to'liq izoh. */
+function EvaluationRow({ t, item, now }: { t: Translate; item: CallReview; now: number }) {
   const [open, setOpen] = useState(false);
   const detailsId = `evaluation-${item.id}`;
   const lead = leadNumber(item.leadId);
+  const when = whenText(t, item.callAt ?? item.createdAt, now);
   return (
     <li className={styles.item} data-testid="operator-evaluation">
       <div className={styles.row}>
-        <span className={styles.when}>{whenText(t, item.callAt, now)}</span>
+        <span className={styles.when}>{when}</span>
         <span className={styles.main}>
           <span className={styles.mainTop}>
             <span className={styles.lead}>{lead}</span>
-            {item.productName ? <span className={styles.product}>{item.productName}</span> : null}
+            <span className={styles.product}>{t('cev.op.version', { version: item.templateVersion })}</span>
           </span>
-          <span className={styles.snippet} data-testid="operator-evaluation-comment">{item.comment}</span>
+          <span className={styles.snippet} data-testid="operator-evaluation-comment">{item.comment ?? t('cev.noComment')}</span>
         </span>
-        <ScoreBadge total={item.total} max={item.maxTotal} testId="operator-evaluation-score" />
+        <ScoreBadge total={item.total} testId="operator-evaluation-score" />
         <button
           type="button"
           className={styles.toggle}
           aria-expanded={open}
           aria-controls={detailsId}
-          aria-label={`${open ? t('cev.op.hide') : t('cev.op.details')}: ${t('cev.op.rowLabel', { lead, when: whenText(t, item.callAt, now), total: item.total, max: item.maxTotal })}`}
+          aria-label={`${open ? t('cev.op.hide') : t('cev.op.details')}: ${t('cev.op.rowLabel', { lead, when, total: scoreText(item.total) })}`}
           onClick={() => setOpen(!open)}
         >
           {open ? t('cev.op.hide') : t('cev.op.details')}<ChevronDown aria-hidden />
         </button>
       </div>
-      {open ? <div id={detailsId} className={styles.details}><ScoreBreakdown evaluation={item} now={now} /></div> : null}
+      {open ? <div id={detailsId} className={styles.details}><ScoreBreakdown review={item} now={now} /></div> : null}
     </li>
   );
 }
@@ -162,12 +187,13 @@ function EvaluationRow({ t, item, now }: { t: Translate; item: CallEvaluation; n
 /** Telefon (operator ish joyi faqat kompyuterda): holat kartasida «Bu hafta baholandi · 2 / 5». */
 function PhoneView() {
   const { t } = useTranslation();
-  const query = useMyEvaluationsQuery(1);
-  const summary = query.data?.available ? query.data.data.summary : null;
+  const now = useNow();
+  const query = useMyWeekReviewsQuery(currentWeek(now));
+  const count = query.data?.available ? query.data.data : null;
   return (
     <OperatorPhoneStub
       note={t('cev.op.phoneNote')}
-      extra={summary ? { label: t('cev.op.phoneWeek'), value: `${summary.weekEvaluated.toString()} / ${summary.target.toString()}` } : null}
+      extra={count !== null ? { label: t('cev.op.phoneWeek'), value: `${count.toString()} / ${WEEKLY_QUOTA.toString()}` } : null}
       testId="operator-evaluations-phone"
     />
   );

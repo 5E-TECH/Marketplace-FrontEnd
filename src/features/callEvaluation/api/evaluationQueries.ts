@@ -1,53 +1,83 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CallEvaluation } from '../model/evaluationTypes';
+import type { CallReview, ReviewTemplate } from '../model/evaluationTypes';
 import {
-  createCallEvaluation,
-  getCallEvaluation,
-  getEvaluationQuota,
-  getEvaluationTemplate,
-  getMyEvaluations,
-  saveEvaluationTemplate,
+  createCallReview,
+  findCallReview,
+  getMyQuality,
+  getMyReviews,
+  getMyWeekReviewCount,
+  getReviewQuota,
+  getReviewTemplate,
+  getTemplateVersions,
+  saveReviewTemplate,
 } from './evaluationApi';
 
 export const evaluationKeys = {
-  all: ['call-evaluations'] as const,
-  template: ['call-evaluations', 'template'] as const,
-  quotaAll: ['call-evaluations', 'quota'] as const,
-  quota: (week: string) => ['call-evaluations', 'quota', week] as const,
-  call: (callId: string) => ['call-evaluations', 'call', callId] as const,
-  mine: (page: number) => ['call-evaluations', 'mine', page] as const,
+  all: ['call-reviews'] as const,
+  template: ['call-reviews', 'template'] as const,
+  versions: ['call-reviews', 'template-versions'] as const,
+  quotaAll: ['call-reviews', 'quota'] as const,
+  quota: (week: string) => ['call-reviews', 'quota', week] as const,
+  call: (callId: string) => ['call-reviews', 'call', callId] as const,
+  mineAll: ['call-reviews', 'mine'] as const,
+  mine: (page: number) => ['call-reviews', 'mine', page] as const,
+  mineWeek: (week: string) => ['call-reviews', 'mine', 'week', week] as const,
+  quality: (from: string, to: string) => ['call-reviews', 'quality', from, to] as const,
 };
 
-/** Varaqa kam o'zgaradi — 5 daqiqa yangi hisoblanadi; taklif yo'li yo'q bo'lsa ham qayta urinilmaydi. */
-export const useEvaluationTemplateQuery = (enabled = true) => useQuery({
+/** Varaqa kam o'zgaradi — 5 daqiqa yangi hisoblanadi. */
+export const useReviewTemplateQuery = (enabled = true) => useQuery({
   queryKey: evaluationKeys.template,
-  queryFn: ({ signal }) => getEvaluationTemplate(signal),
+  queryFn: ({ signal }) => getReviewTemplate(signal),
   staleTime: 5 * 60_000,
   retry: 1,
   enabled,
 });
 
+export const useTemplateVersionsQuery = (enabled = true) => useQuery({
+  queryKey: evaluationKeys.versions,
+  queryFn: ({ signal }) => getTemplateVersions(signal),
+  retry: 1,
+  enabled,
+});
+
 /** Haftalik kvota: boshqa nazoratchi baholasa ham ko'rinsin — har daqiqada. */
-export const useEvaluationQuotaQuery = (week: string, enabled = true) => useQuery({
+export const useReviewQuotaQuery = (week: string, enabled = true) => useQuery({
   queryKey: evaluationKeys.quota(week),
-  queryFn: ({ signal }) => getEvaluationQuota(week, signal),
+  queryFn: ({ signal }) => getReviewQuota(week, signal),
   placeholderData: keepPreviousData,
   refetchInterval: 60_000,
   retry: 1,
   enabled,
 });
 
-export const useCallEvaluationQuery = (callId: string | null) => useQuery({
-  queryKey: evaluationKeys.call(callId ?? ''),
-  queryFn: ({ signal }) => getCallEvaluation(String(callId), signal),
-  enabled: Boolean(callId),
+export const useCallReviewQuery = (call: { id: string; operatorId: string; requestedAt: string } | null) => useQuery({
+  queryKey: evaluationKeys.call(call?.id ?? ''),
+  queryFn: ({ signal }) => findCallReview(call ?? { id: '', operatorId: '', requestedAt: '' }, signal),
+  enabled: Boolean(call?.id && call.operatorId),
   retry: 1,
 });
 
-export const useMyEvaluationsQuery = (page: number, enabled = true) => useQuery({
+export const useMyReviewsQuery = (page: number, enabled = true) => useQuery({
   queryKey: evaluationKeys.mine(page),
-  queryFn: ({ signal }) => getMyEvaluations(page, signal),
+  queryFn: ({ signal }) => getMyReviews(page, signal),
   placeholderData: keepPreviousData,
+  refetchInterval: 60_000,
+  retry: 1,
+  enabled,
+});
+
+export const useMyWeekReviewsQuery = (week: string, enabled = true) => useQuery({
+  queryKey: evaluationKeys.mineWeek(week),
+  queryFn: ({ signal }) => getMyWeekReviewCount(week, signal),
+  refetchInterval: 60_000,
+  retry: 1,
+  enabled,
+});
+
+export const useMyQualityQuery = (from: string, to: string, enabled = true) => useQuery({
+  queryKey: evaluationKeys.quality(from, to),
+  queryFn: ({ signal }) => getMyQuality(from, to, signal),
   refetchInterval: 60_000,
   retry: 1,
   enabled,
@@ -57,11 +87,11 @@ export const useMyEvaluationsQuery = (page: number, enabled = true) => useQuery(
  * Bahoni saqlash (TC1): javob darhol qo'ng'iroq keshiga yoziladi (karta natijani ko'rsatadi), kvota qayta so'raladi —
  * kutilmaydi (React Query v5: panel yopilsa ham o'zi yangilanadi).
  */
-export function useCreateEvaluationMutation() {
+export function useCreateReviewMutation() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: createCallEvaluation,
-    onSuccess: (saved: CallEvaluation) => {
+    mutationFn: createCallReview,
+    onSuccess: (saved: CallReview) => {
       client.setQueryData(evaluationKeys.call(saved.callId), { available: true, data: saved });
     },
     onSettled: () => {
@@ -70,15 +100,17 @@ export function useCreateEvaluationMutation() {
   });
 }
 
+/** Varaqani saqlash: yangi versiya darhol hozirgi bo'ladi; versiyalar ro'yxati qayta so'raladi. */
 export function useSaveTemplateMutation() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: saveEvaluationTemplate,
-    onSuccess: (saved) => {
+    mutationFn: saveReviewTemplate,
+    onSuccess: (saved: ReviewTemplate) => {
       client.setQueryData(evaluationKeys.template, { available: true, data: saved });
     },
     onSettled: () => {
       void client.invalidateQueries({ queryKey: evaluationKeys.template });
+      void client.invalidateQueries({ queryKey: evaluationKeys.versions });
     },
   });
 }
