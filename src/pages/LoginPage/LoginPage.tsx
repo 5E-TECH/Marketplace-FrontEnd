@@ -6,7 +6,7 @@ import { useLoginMutation } from '../../features/auth/api/useLoginMutation';
 import { lockAccountOf, readAccountLock, type AccountLock } from '../../features/auth/lib/accountLock';
 import type { TwoFactorChallenge } from '../../features/auth/model/authTypes';
 import { authStorage } from '../../features/auth/lib/authStorage';
-import { getApiErrorMessage } from '../../shared/api/apiError';
+import { getApiErrorCode, getApiErrorMessage } from '../../shared/api/apiError';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { normalizeUzPhone } from '../../shared/lib/phone';
 import { LoginForm, type LoginFormValues, type LoginNotice } from './components/LoginForm/LoginForm';
@@ -73,7 +73,9 @@ export default function LoginPage() {
       setNotice({ tone: 'danger', title: t('login.serverTitle'), text: t('login.serverText') });
       return;
     }
-    setNotice({ tone: 'danger', title: t('login.failedTitle'), text: getApiErrorMessage(error) });
+    // BE-78: ruxsatsiz operator telefon yoki planshetdan kirsa — 403 REMOTE_ACCESS_DENIED, sessiya ochilmaydi.
+    const remoteDenied = getApiErrorCode(error) === 'REMOTE_ACCESS_DENIED';
+    setNotice({ tone: 'danger', title: t(remoteDenied ? 'login.remoteDeniedTitle' : 'login.failedTitle'), text: getApiErrorMessage(error) });
   };
 
   const handleSubmit = (values: LoginFormValues) => {

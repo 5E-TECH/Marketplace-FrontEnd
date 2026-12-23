@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { setMockRemoteAllowed } from '../../src/mocks/remoteWork';
 import { openStaffLogin } from './support/auth';
 import { fixClock } from './support/clock';
 import { installMockApi } from './support/mockApi';
@@ -96,6 +97,8 @@ test.describe('telefon', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test('ish joyi faqat kompyuterda: holat, bronlar, bugun tasdiqlaganlari', async ({ page }) => {
+  // Telefondan holat, bronlar va statistika — faqat masofadan ishlash ruxsati bilan (BE-78): ruxsatsiz operatorga server 403 beradi.
+  setMockRemoteAllowed('U-0003', true);
     await openOrders(page);
     const stub = page.getByTestId('operator-phone');
     await expect(stub).toContainText('Ish joyi faqat kompyuterda');

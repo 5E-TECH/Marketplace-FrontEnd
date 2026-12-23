@@ -53,8 +53,8 @@ function matchesSearch(user: UserAccount, search: string): boolean {
     || (queryDigits.length >= 3 && digits(user.phone).includes(queryDigits));
 }
 
-/** «Ish joyi» filtri: ruxsat «Suhbatdan keyin o‘chadi» bo'lsa ham hali masofadan ishlaydi. */
-export const worksRemotely = (user: UserAccount) => user.role === 'OPERATOR_LEAD' && Boolean(user.remoteWork?.allowed);
+/** «Ish joyi» filtri: BE-78 foydalanuvchi qatoridagi `remoteAllowed` (faqat operatorda). */
+export const worksRemotely = (user: UserAccount) => user.role === 'OPERATOR_LEAD' && user.remoteAllowed === true;
 
 function matchesPlace(user: UserAccount, place: PlaceFilter): boolean {
   if (!place) return true;

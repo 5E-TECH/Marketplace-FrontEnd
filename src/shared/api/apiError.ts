@@ -47,11 +47,10 @@ type ApiErrorCode =
   | 'RECORDING_EXPIRED'
   | 'CALL_DISPUTE_MISSING'
   | 'SOFTPHONE_NOT_AVAILABLE'
-  // Masofadan ishlash (FE-50 taklifi): telefon/planshetdan ish joyi faqat admin ruxsati bilan.
-  | 'REMOTE_WORK_REQUIRED'
-  | 'REMOTE_WORK_ENDING'
-  | 'REMOTE_WORK_NOT_OPERATOR'
-  | 'REMOTE_WORK_USER_BLOCKED'
+  // Masofadan ishlash (BE-78): ruxsatsiz operator telefon yoki planshetdan — 403; mobil raqamsiz — «Keyingi lid» va
+  // qo'ng'iroq 409.
+  | 'REMOTE_ACCESS_DENIED'
+  | 'OPERATOR_MOBILE_MISSING'
   // Mijoz shikoyatlari (BE-67): sotuvchisiz lid, holat mos emas, chora shikoyatga mos emas.
   | 'COMPLAINT_NO_AFFILIATE'
   | 'COMPLAINT_STATUS_CONFLICT'
@@ -93,10 +92,8 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'RECORDING_EXPIRED',
   'CALL_DISPUTE_MISSING',
   'SOFTPHONE_NOT_AVAILABLE',
-  'REMOTE_WORK_REQUIRED',
-  'REMOTE_WORK_ENDING',
-  'REMOTE_WORK_NOT_OPERATOR',
-  'REMOTE_WORK_USER_BLOCKED',
+  'REMOTE_ACCESS_DENIED',
+  'OPERATOR_MOBILE_MISSING',
   'COMPLAINT_NO_AFFILIATE',
   'COMPLAINT_STATUS_CONFLICT',
   'COMPLAINT_MEASURE_NOT_APPLICABLE',

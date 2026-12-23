@@ -85,12 +85,11 @@ interface ActiveLeadProps {
   /** FE-29: «Qo'shimcha taklif» oynasi ochiq — sahifa tezkor tugmalari (F2, Alt + raqam, Ctrl+Enter) ishlamaydi. */
   modalRef: { current: boolean };
   /**
-   * FE-50 (DZ-11): telefon yoki planshetdan masofadan ishlash — qo'ng'iroq provayder orqali operator telefoniga
-   * (`callPhone`), mijoz raqami `****4567`, qo'ng'iroq tugagach natija varag'i o'zi ochiladi. `null` — kompyuter.
+   * FE-50 (DZ-11, BE-78): telefon yoki planshetdan masofadan ishlash — qo'ng'iroq provayder orqali operatorning mobil
+   * raqamiga, mijoz raqami `****4567`, qo'ng'iroq tugagach natija varag'i o'zi ochiladi. `null` — kompyuter.
    */
   remote?: RemoteDevice | null;
-  callPhone?: string | null;
-  /** Ish joyi tepasidagi eslatma («Admin masofadan ishlashni o'chirdi»). */
+  /** Ish joyi tepasidagi eslatma («Qo‘ng‘iroq ulanmagan»). */
   top?: ReactNode;
   /** Telefonda buyurtma saqlangach (suhbat tugagan bo'lsa) karta yopiladi — 21-kadr. */
   onDoneClose?: () => void;
@@ -109,7 +108,7 @@ const availableOf = (error: unknown): number | null => {
  * Faol lid (operator-lid-kartasi, operator-buyurtma-formasi): navbat | lid kartasi | «Natija va buyurtma», pastda
  * doimiy qator — mijozga aytiladigan summa (server hisobi) va asosiy amal. Shakl holati shu lidga tegishli.
  */
-export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen, saving, error, confirmError, done, onChoose, onCloseDialog, onProductOpen, onHelp, onSubmit, onConfirmOrder, primaryRef, callRef, detectedRef, modalRef, remote = null, callPhone = null, top = null, onDoneClose }: ActiveLeadProps) {
+export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen, saving, error, confirmError, done, onChoose, onCloseDialog, onProductOpen, onHelp, onSubmit, onConfirmOrder, primaryRef, callRef, detectedRef, modalRef, remote = null, top = null, onDoneClose }: ActiveLeadProps) {
   const { t } = useTranslation();
   const now = useNow();
   const { message, notification } = App.useApp();
@@ -386,7 +385,7 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
         {remote ? (
           <div className={styles.remoteTop}>
             {top}
-            {showCall ? <RemoteStageCard model={call} card={card} callPhone={callPhone} /> : null}
+            {showCall ? <RemoteStageCard model={call} card={card} /> : null}
           </div>
         ) : null}
         {queue}

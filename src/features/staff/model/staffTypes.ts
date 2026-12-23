@@ -1,5 +1,4 @@
 import type { UserRole } from '../../auth/model/authTypes';
-import type { RemoteWork, RemoteWorkActivity } from '../../operator/lib/remoteWork';
 
 /**
  * Platforma xodimlari (BE-05 `STAFF_ROLES`) — «Foydalanuvchilar» ro'yxatidagi guruhlar tartibida
@@ -57,13 +56,12 @@ export interface UserAccount {
   /** Taklif (fe-15 §11): «Sotuvchilar» bo'limidagi jazo — ogohlantirish yoki ushlab turish va qachondan. */
   sanction?: { kind: 'WARNING' | 'HOLD'; since: string } | null;
   /**
-   * Taklif (FE-50 §1, docs/api-taklif/fe-50-operator-masofaviy.md): operatorning masofadan ishlash ruxsati va telefon
-   * yoki planshetdagi faolligi. Kelmasa (`undefined`) — backend hali bermaydi: bo'lim «hozircha ulanmagan» deydi.
+   * BE-78: operatorga telefon va planshetdan ishlash ruxsati (foydalanuvchi qatorida keladi, `AdminUserDto` da hali
+   * hujjatlanmagan). Kelmasa (`undefined`) — ro'yxatdagi «Ish joyi» filtri yashiriladi; kartada holat
+   * `GET /admin/operators/{id}/remote-access` dan olinadi.
    */
-  remoteWork?: StaffRemoteWork | null;
+  remoteAllowed?: boolean;
 }
-
-export type StaffRemoteWork = RemoteWork & { activity: RemoteWorkActivity | null };
 
 /** «Sotuvchilar» yorlig'idagi hisob holati (blok ustun, keyin jazo). */
 export type SellerStatus = 'ACTIVE' | 'WARNING' | 'HOLD' | 'BLOCKED';

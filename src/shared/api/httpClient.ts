@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { CLIENT_DEVICE_HEADER, currentClientDevice } from '../lib/clientDevice';
+import { CLIENT_PLATFORM_HEADER, currentClientDevice, REMOTE_PLATFORM } from '../lib/clientDevice';
 
 const DEFAULT_API_URL = '/api';
 
@@ -40,9 +40,15 @@ export const httpClient = axios.create({
   },
 });
 
-// FE-50 (taklif §3): operator so'rovlarida qurilma turi — server telefon va planshetdan ruxsatsiz ish joyini yopadi.
-// Hozirgi backend sarlavhani e'tiborsiz qoldiradi (CORS so'rov sarlavhalarini qaytaradi, bir domen — proxy).
+// FE-50 (BE-78): telefon yoki planshetdagi ish joyi so'rovlari — `X-Client-Platform: mobile`. Server ruxsatsiz
+// operatorni 403 `REMOTE_ACCESS_DENIED` bilan, mobil raqamsizni «Keyingi lid» va qo'ng'iroqda 409
+// `OPERATOR_MOBILE_MISSING` bilan rad etadi — ish joyi qaysi rejimda ochilishini server hal qiladi. Faqat `/operator/*`:
+// tor oynada kirish va boshqa bo'limlar o'zgarmaydi (telefon brauzerini server User-Agent dan baribir taniydi). YaTT
+// ariza va kabineti (FE-57) ish joyi emas, telefon uchun chizilgan — ularga sarlavha qo'yilmaydi.
+// CORS so'rov sarlavhalarini qaytaradi (`allowedHeaders` berilmagan), bir domenda — proxy.
+const REMOTE_EXEMPT_PATHS = ['/operator/independent/', '/operator/earnings', '/operator/withdrawals'];
+const isRemoteChecked = (url: string | undefined) => Boolean(url?.startsWith('/operator/') && !REMOTE_EXEMPT_PATHS.some((path) => url.startsWith(path)));
 httpClient.interceptors.request.use((config) => {
-  if (config.url?.startsWith('/operator/')) config.headers.set(CLIENT_DEVICE_HEADER, currentClientDevice());
+  if (isRemoteChecked(config.url) && currentClientDevice() !== 'DESKTOP') config.headers.set(CLIENT_PLATFORM_HEADER, REMOTE_PLATFORM);
   return config;
 });
