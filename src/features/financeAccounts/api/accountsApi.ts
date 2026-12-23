@@ -96,9 +96,12 @@ export function getOrderTrail(number: string, signal?: AbortSignal): Promise<Ser
   });
 }
 
-/** Elchi hisobi: kutilayotgan pul (yosh guruhlari), ledger ko'prigi, ELCHI balansi, o'tkazmalar (oxirgi 30 kun). */
-export async function getElchiAccount(signal?: AbortSignal): Promise<ElchiAccount> {
-  const { data } = await httpClient.get<unknown>('/admin/finance/elchi-account', { signal });
+/**
+ * Elchi hisobi: kutilayotgan pul (yosh guruhlari), ledger ko'prigi, ELCHI balansi, o'tkazmalar — sukut oxirgi 30 kun;
+ * `range` berilsa (moliya paneli davri, FE-82) — o'tkazma kunlari shu oynada (backend: ≤ 366 kun).
+ */
+export async function getElchiAccount(signal?: AbortSignal, range?: { from: string; to: string }): Promise<ElchiAccount> {
+  const { data } = await httpClient.get<unknown>('/admin/finance/elchi-account', { params: range ? { from: range.from, to: range.to } : undefined, signal });
   const account = readDto<ElchiAccount>(data, ['generatedAt', 'today', 'awaiting', 'ledger', 'balance', 'transfers']);
   readDto<ElchiAwaiting>(account.awaiting, ['count', 'amount', 'buckets', 'late', 'notYetDue']);
   if (!Array.isArray(account.awaiting.buckets) || !Array.isArray(account.balance.lines)) throw new Error(FORMAT_ERROR);
