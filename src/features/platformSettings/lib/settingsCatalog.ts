@@ -85,6 +85,8 @@ export const LEAD_SPECS: readonly SettingSpec[] = [
   lead('rejected_reopen_days', 'pst.lr.reopen', 'days', 1, 90, 3),
   // 13-qoida: backendda hali yo'q — kod qiymati yo'q (taklif; dizayndagi 2-urinish).
   { ...lead('no_answer_sms_attempt', 'pst.lr.sms', 'count', 1, 20, 2), codeDefault: null },
+  // Smenaga kechikish chegarasi (BE-88, `rule: 0` — TZ lid qoidalari raqamida yo'q): smena davomati shu qiymat bilan.
+  lead('late_threshold_minutes', 'pst.lr.late', 'minutes', 0, 120, 10),
 ];
 
 /**

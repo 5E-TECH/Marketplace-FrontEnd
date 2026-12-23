@@ -222,7 +222,7 @@ test('qurilma: nazoratchi telefonda «Faqat kompyuterda» (ruxsat qatorisiz), se
   await expect(onTablet.getByTestId('desktop-only')).toHaveCount(0);
   await expect(onTablet.getByTestId('operator-state-readonly')).toHaveCount(0);
   await expect(strip(onTablet)).toBeVisible();
-  // Sensorli planshetdan ham holat o'zgaradi va lid olinadi (`X-Client-Device: TABLET`; qurilma cheklovi faqat operatorga).
+  // Sensorli planshetdan ham holat o'zgaradi va lid olinadi (`X-Client-Platform: mobile`; masofadan ishlash cheklovi faqat operatorga).
   await onTablet.getByRole('button', { name: /Oflayn/ }).first().click();
   await onTablet.getByRole('menuitemradio', { name: /Onlayn/ }).click();
   await expect(onTablet.getByRole('button', { name: /Onlayn/ }).first()).toBeVisible();
@@ -234,7 +234,7 @@ test('qurilma: nazoratchi telefonda «Faqat kompyuterda» (ruxsat qatorisiz), se
 test('mezon 2: operator menyusi va ish joyi o‘zgarmaydi', async ({ page }) => {
   await signIn(page, '900000003');
   await expect(page).toHaveURL(/\/operator$/);
-  await expect(mainNav(page).getByRole('link')).toHaveText(['Ish joyi', 'Rejalashtirilgan qo‘ng‘iroqlar', 'Mening qo‘ng‘iroqlarim', 'Mening buyurtmalarim', 'Statistikam']);
+  await expect(mainNav(page).getByRole('link')).toHaveText(['Ish joyi', 'Rejalashtirilgan qo‘ng‘iroqlar', 'Mening qo‘ng‘iroqlarim', 'Mening buyurtmalarim', 'Smenam', 'Statistikam']);
   await expect(strip(page)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Ish kunini boshlang' })).toBeVisible();
   await expect(page.getByTestId('next-reason')).toHaveText('Oflaynsiz — lid berilmaydi');

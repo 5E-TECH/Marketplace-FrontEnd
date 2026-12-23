@@ -1,24 +1,36 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { db } from '../../src/mocks/db';
-import { updateMockOperatorLead } from '../../src/mocks/handlers/operator';
-import { mockRemoteWork, setMockRemoteWork } from '../../src/mocks/remoteWork';
+import { mockOperatorLeads } from '../../src/mocks/handlers/operator';
+import { mockRemoteAllowed, setMockRemoteAllowed } from '../../src/mocks/remoteWork';
 import { configureMockTelephony, setMockOperatorPhone } from '../../src/mocks/telephony';
-import { tashkentDate } from '../../src/shared/lib/tashkentTime';
 import { openStaffLogin } from './support/auth';
 import { installMockApi } from './support/mockApi';
 
 /**
  * FE-50 (DZ-11) «Operator ish joyi telefon va planshetda va admin «Masofadan ishlash» ruxsati» — kartadagi TC1–TC7 va
- * qabul mezonlari. Operator — Dilnoza R. (U-0003), admin — Nodira K. (U-0007); mock baza umumiy (ikki brauzer).
- * Ruxsat, uni yoqish/o'chirish va qurilma tekshiruvi backendda yo'q — mock taklifni takrorlaydi
- * (docs/api-taklif/fe-50-operator-masofaviy.md); `mockRemoteWork=absent` — hozirgi backend.
+ * qabul mezonlari, backend BE-78 bo'yicha: ruxsat `GET/PUT /admin/operators/{id}/remote-access`, masofaviy so'rov —
+ * `X-Client-Platform: mobile` yoki telefon User-Agent; ruxsatsiz operator — 403 `REMOTE_ACCESS_DENIED`, ruxsat olinsa —
+ * sessiyalar tugaydi (401). Operator — Dilnoza R. (U-0003), admin — Nodira K. (U-0007); mock baza umumiy (ikki brauzer).
  */
 const PHONE = { width: 390, height: 844 };
 const TABLET = { width: 768, height: 1024 };
 const MOBILE = '+998904123715';
-const NODIRA = { id: 'U-0007', name: 'Nodira Karimova', role: 'ADMIN' };
+const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+const IPAD_UA = 'Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+const DESKTOP_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const DENIED = 'Telefon yoki planshetdan ishlashga ruxsat yo‘q. Kompyuterdan kiring yoki adminga murojaat qiling';
 
-test.use({ viewport: PHONE, hasTouch: true });
+test.use({ viewport: PHONE, hasTouch: true, userAgent: IPHONE_UA });
+
+/**
+ * Kompyuter brauzeri (odatiy User-Agent). `browser.newContext()` ham `test.use` dagi iPhone User-Agent ini oladi — server
+ * uni masofaviy deb biladi, shuning uchun kompyuter kontekstlarida User-Agent va sensor aniq beriladi.
+ */
+async function desktopContext(browser: Browser, viewport = { width: 1440, height: 1000 }, hasTouch = false): Promise<BrowserContext> {
+  const context = await browser.newContext({ viewport, hasTouch, userAgent: DESKTOP_UA });
+  await installMockApi(context, { reset: false });
+  return context;
+}
 
 test.beforeEach(async ({ context }) => {
   // Ikki brauzer, qo'ng'iroq bosqichlari va 10 soniyalik holat so'rovi — odatdagi 30 s yetmaydi.
@@ -27,51 +39,46 @@ test.beforeEach(async ({ context }) => {
   configureMockTelephony({ configured: true, scale: 0.2, recordingReadyMs: 0 });
 });
 
-async function signIn(page: Page, phone: string) {
+async function fillLogin(page: Page, phone: string) {
   await page.goto('/login');
   await openStaffLogin(page);
   await page.getByLabel('Telefon raqami').fill(phone);
   await page.getByLabel('Parol').fill('Secure123');
   await page.getByRole('button', { name: 'Kirish', exact: true }).click();
+}
+
+async function signIn(page: Page, phone: string) {
+  await fillLogin(page, phone);
   await expect(page).not.toHaveURL(/\/login/);
 }
 
-/** Admin ruxsat bergan holat: qo'ng'iroq keladigan mobil raqam va `remoteWork.allowed`. */
+/** Admin ruxsat bergan holat: qo'ng'iroq keladigan mobil raqam va `remote_allowed`. */
 function allowRemote() {
   setMockOperatorPhone('U-0003', 'MOBILE', MOBILE, 'U-0007');
-  // Ruxsat «1 daqiqa oldin», lekin Toshkentdagi bugungi kun boshidan oldin emas: test 00:00–00:01 da yursa ham
-  // «Nodira K. bugun …» chiqadi (aks holda kechagi sana chiqib, TC2 yarim tunda yiqilardi).
-  const now = Date.now();
-  const todayStart = Date.parse(`${tashkentDate(now)}T00:00:00+05:00`);
-  setMockRemoteWork('U-0003', { allowed: true, grantedAt: new Date(Math.max(now - 60_000, todayStart)).toISOString(), grantedBy: NODIRA });
+  setMockRemoteAllowed('U-0003', true);
 }
 
-/** Namunadagi bron (Aziza · L-1284) muddati o'tgan — navbatga qaytadi; operatorda faqat olingan lid qoladi. */
-function expireSeedBooking() {
-  updateMockOperatorLead('L-1284', (lead) => ({ ...lead, bookedUntil: new Date(Date.now() - 1_000).toISOString() }));
-}
-
-/** `/api/v1/operator/*` so'rovlari va ularning `X-Client-Device` sarlavhasi. */
-function trackOperatorCalls(page: Page): Array<{ call: string; device: string | undefined }> {
-  const calls: Array<{ call: string; device: string | undefined }> = [];
+/** `/api/v1/operator/*` so'rovlari va ularning `X-Client-Platform` sarlavhasi. */
+function trackOperatorCalls(page: Page): Array<{ call: string; platform: string | undefined }> {
+  const calls: Array<{ call: string; platform: string | undefined }> = [];
   page.on('request', (request) => {
     const url = new URL(request.url());
-    if (url.pathname.startsWith('/api/v1/operator/')) calls.push({ call: `${request.method()} ${url.pathname}`, device: request.headers()['x-client-device'] });
+    if (url.pathname.startsWith('/api/v1/operator/')) calls.push({ call: `${request.method()} ${url.pathname}`, platform: request.headers()['x-client-platform'] });
   });
   return calls;
 }
 
-async function adminCard(browser: Browser, viewport = { width: 1440, height: 1000 }): Promise<{ context: BrowserContext; page: Page }> {
-  const context = await browser.newContext({ viewport });
-  await installMockApi(context, { reset: false });
+/** Admin — kompyuter brauzeri (odatiy User-Agent), Dilnoza R. kartasi. */
+async function adminCard(browser: Browser, viewport = { width: 1440, height: 1000 }, user = 'U-0003'): Promise<{ context: BrowserContext; page: Page }> {
+  const context = await desktopContext(browser, viewport);
   const page = await context.newPage();
   await signIn(page, '900000007');
-  await page.goto('/admin/users/U-0003');
-  await expect(page.getByTestId('staff-remote')).toBeVisible();
+  await page.goto(`/admin/users/${user}`);
+  await expect(page.getByTestId('staff-remote')).toHaveAttribute('data-state', /on|off/);
   return { context, page };
 }
 
-/** Telefon: «Onlayn bo‘lish» → «Keyingi lid» → Sarvar (L-1275) yoki navbatga qaytgan bron. */
+/** Telefon: «Onlayn bo‘lish» → «Keyingi lid» → Sarvar (L-1275). */
 async function takeLeadOnPhone(page: Page, name = 'Sarvar') {
   await page.getByRole('button', { name: 'Onlayn bo‘lish' }).click();
   await page.getByRole('button', { name: /Keyingi lid/ }).click();
@@ -86,40 +93,64 @@ async function startTalk(page: Page) {
   await expect(footer).toHaveAttribute('data-phase', 'talk', { timeout: 10_000 });
 }
 
+/** Admin brauzeridan API (mock cookie sessiyasi bilan). */
+async function api(page: Page, method: string, path: string, body?: unknown) {
+  return page.evaluate(async ({ method, path, body }) => {
+    const response = await fetch(`/api/v1${path}`, {
+      method, credentials: 'include', headers: { 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return { status: response.status, body: (await response.json()) as Record<string, unknown> };
+  }, { method, path, body });
+}
+
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test('TC1 ruxsatsiz operator telefonda — «Faqat kompyuterda», ish amallari serverda yopiq; planshetda ham', async ({ page, browser }) => {
-  const calls = trackOperatorCalls(page);
-  await signIn(page, '900000003');
-  await expect(page).toHaveURL(/\/operator$/);
-  const stub = page.getByTestId('operator-phone');
-  await expect(stub.getByTestId('desktop-only')).toContainText('Ish joyi faqat kompyuterda');
-  await expect(stub).toContainText('Admin ruxsat bersa telefondan ham ishlaysiz.');
-  await expect(stub).toContainText('Holat telefondan o‘zgarmaydi.');
-  await expect(page.getByRole('button', { name: /Keyingi lid/ })).toHaveCount(0);
-  await expect(page.getByTestId('lead-card')).toHaveCount(0);
+test('TC1 ruxsatsiz operator telefondan — kirish rad etiladi; tor oynada «Faqat kompyuterda», server so‘rovlarni yopadi; planshetda ham', async ({ page, browser }) => {
+  // Telefon brauzeri (User-Agent): sessiya ochilmaydi — 403, kirish sahifasida sababi.
+  await fillLogin(page, '900000003');
+  const notice = page.getByRole('alert').filter({ hasText: 'Ish joyi faqat kompyuterda' });
+  await expect(notice).toContainText(DENIED);
+  await expect(page).toHaveURL(/\/login/);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 
-  // Sahifa faqat ochiq o'qish yo'llarini chaqirdi (holat, bronlar, …); hammasi `X-Client-Device: PHONE` bilan.
+  // Kompyuter brauzerining tor oynasi (390, sensorli): kirish bor, ish joyi — «Faqat kompyuterda»; `/operator/*` so'rovlari
+  // `X-Client-Platform: mobile` bilan, server ularni 403 bilan yopadi — holat bloki ko'rsatilmaydi (soxta «Oflayn 0/3» yo'q).
+  const narrow = await desktopContext(browser, PHONE, true);
+  const narrowPage = await narrow.newPage();
+  const calls = trackOperatorCalls(narrowPage);
+  await signIn(narrowPage, '900000003');
+  await expect(narrowPage).toHaveURL(/\/operator$/);
+  const stub = narrowPage.getByTestId('operator-phone');
+  await expect(stub.getByTestId('desktop-only')).toContainText('Ish joyi faqat kompyuterda');
+  await expect(stub).toContainText('Admin ruxsat bersa telefondan ham ishlaysiz.');
+  await expect(stub.getByText('Holat telefondan o‘zgarmaydi.')).toHaveCount(0);
+  await expect(narrowPage.getByRole('button', { name: /Keyingi lid/ })).toHaveCount(0);
+  await expect(narrowPage.getByTestId('lead-card')).toHaveCount(0);
+  expect(await overflow(narrowPage)).toBeLessThanOrEqual(0);
   expect(calls.length).toBeGreaterThan(0);
-  expect(calls.every((item) => item.device === 'PHONE')).toBe(true);
+  expect(calls.every((item) => item.platform === 'mobile')).toBe(true);
   expect(calls.map((item) => item.call)).not.toContain('POST /api/v1/operator/leads/next');
-  // Server (taklif §3): ruxsatsiz telefondan lid kartasi — 403 REMOTE_WORK_REQUIRED.
-  const refused = await page.evaluate(async () => {
-    const response = await fetch('/api/v1/operator/leads/L-1284', { headers: { 'X-Client-Device': 'PHONE' }, credentials: 'include' });
+  const refused = await narrowPage.evaluate(async () => {
+    const response = await fetch('/api/v1/operator/leads/L-1284', { headers: { 'X-Client-Platform': 'mobile' }, credentials: 'include' });
     return { status: response.status, code: ((await response.json()) as { errorCode?: string }).errorCode };
   });
-  expect(refused).toEqual({ status: 403, code: 'REMOTE_WORK_REQUIRED' });
+  expect(refused).toEqual({ status: 403, code: 'REMOTE_ACCESS_DENIED' });
+  await narrow.close();
 
-  // Planshet (sensorli, 768): o'sha sahifa, planshet matni bilan.
-  const tablet = await browser.newContext({ viewport: TABLET, hasTouch: true });
+  // Planshet brauzeri (iPad, 768): kirish ham rad etiladi.
+  const tablet = await browser.newContext({ viewport: TABLET, hasTouch: true, userAgent: IPAD_UA });
   await installMockApi(tablet, { reset: false });
   const tabletPage = await tablet.newPage();
-  await signIn(tabletPage, '900000003');
-  await expect(tabletPage.getByTestId('desktop-only')).toContainText('Ish joyi faqat kompyuterda');
-  await expect(tabletPage.getByTestId('operator-phone')).toContainText('Admin ruxsat bersa planshet va telefondan ham ishlaysiz.');
-  await expect(tabletPage.getByRole('button', { name: /Keyingi lid/ })).toHaveCount(0);
+  await fillLogin(tabletPage, '900000003');
+  await expect(tabletPage.getByRole('alert').filter({ hasText: 'Ish joyi faqat kompyuterda' })).toContainText(DENIED);
+  // Sensorli planshet o'lchamidagi kompyuter oynasi — planshet matni.
+  const narrowTablet = await desktopContext(browser, TABLET, true);
+  const narrowTabletPage = await narrowTablet.newPage();
+  await signIn(narrowTabletPage, '900000003');
+  await expect(narrowTabletPage.getByTestId('desktop-only')).toContainText('Ish joyi faqat kompyuterda');
+  await expect(narrowTabletPage.getByTestId('operator-phone')).toContainText('Admin ruxsat bersa planshet va telefondan ham ishlaysiz.');
   await tablet.close();
+  await narrowTablet.close();
 });
 
 test('TC2 ruxsat bor — telefonda ish joyi ochiladi: ruxsat kartasi, «Onlayn bo‘lish», navbat va lid kartasi', async ({ page }) => {
@@ -127,14 +158,14 @@ test('TC2 ruxsat bor — telefonda ish joyi ochiladi: ruxsat kartasi, «Onlayn b
   await signIn(page, '900000003');
   const granted = page.getByTestId('remote-granted');
   await expect(granted).toContainText('Telefondan ishlashga ruxsat berildi');
-  await expect(granted).toContainText('Nodira K. bugun');
-  await expect(granted).toContainText('+998 90 412 37 15');
+  await expect(granted).toContainText('Admin masofadan ishlashni yoqdi.');
+  await expect(granted).toContainText('Qo‘ng‘iroq avval mobil raqamingizga keladi');
   await expect(page.getByTestId('remote-status')).toContainText('Bronlarim: 1/5');
   await expect(page.getByTestId('desktop-only')).toHaveCount(0);
 
   await takeLeadOnPhone(page);
   await expect(page.getByTestId('remote-status')).toContainText('Bronlarim: 2/5');
-  // Qo'ng'iroq telefon orqali: brauzer softfoni va «Qurilma» tugmasi yo'q, pastda «Qo‘ng‘iroq qilish».
+  // Qo'ng'iroq telefon orqali: brauzer softfoni yo'q, pastda «Qo‘ng‘iroq qilish».
   await expect(page.getByTestId('softphone')).toHaveCount(0);
   await expect(page.getByTestId('remote-footer').getByTestId('call-start')).toHaveText('Qo‘ng‘iroq qilish');
   await expect(page.getByTestId('remote-footer')).toContainText('Avval telefoningiz jiringlaydi');
@@ -143,7 +174,7 @@ test('TC2 ruxsat bor — telefonda ish joyi ochiladi: ruxsat kartasi, «Onlayn b
 
 test('TC2 planshetda ruxsat bilan — ish joyi ochiladi, qo‘ng‘iroq telefon orqali', async ({ browser }) => {
   allowRemote();
-  const tablet = await browser.newContext({ viewport: TABLET, hasTouch: true });
+  const tablet = await browser.newContext({ viewport: TABLET, hasTouch: true, userAgent: IPAD_UA });
   await installMockApi(tablet, { reset: false });
   const page = await tablet.newPage();
   await signIn(page, '900000003');
@@ -199,77 +230,48 @@ test('TC3 mijoz javob bermadi — varaqda tizim natijasi tanlangan, «Tasdiqlash
   await expect(page.getByTestId('lead-card')).toHaveCount(0);
 });
 
-test('TC4 «Hozir» o‘chirildi — ochiq telefon sahifasi yopiladi, suhbat uziladi, lid navbatga qaytadi', async ({ page, browser }) => {
+test('TC4 ruxsat olindi — telefon sahifasi yopiladi («Sessiya tugadi»), suhbatsiz bron navbatga qaytadi, qayta kirish rad etiladi', async ({ page, browser }) => {
   allowRemote();
   await signIn(page, '900000003');
+  // Bronlarda: namunadagi Aziza (L-1284) va olingan Sarvar (L-1275) — Sarvar bilan suhbat.
   await takeLeadOnPhone(page);
   await startTalk(page);
 
   const admin = await adminCard(browser);
   const section = admin.page.getByTestId('staff-remote');
   await expect(section.getByTestId('remote-badge')).toHaveText('Yoqilgan');
-  await expect(section.getByTestId('staff-remote-now')).toContainText(/telefonda · suhbatda \d{2}:\d{2} · L-1275$/);
+  await expect(section.getByTestId('staff-remote-call')).toContainText('+998 90 412 37 15');
   await section.getByRole('button', { name: 'Ruxsatni o‘chirish' }).click();
   const dialog = admin.page.getByTestId('remote-revoke-dialog');
   await expect(dialog).toContainText('Dilnoza R. — masofadan ishlashni o‘chirish');
-  await expect(dialog.getByRole('radio', { name: 'Suhbatdan keyin' })).toBeChecked();
-  await dialog.getByRole('radio', { name: 'Hozir' }).check();
-  await expect(dialog.getByTestId('remote-revoke-consequences')).toContainText('Suhbat uziladi. L-1275 navbat boshiga qaytadi');
+  // BE-78 faqat darhol o'chiradi: «Suhbatdan keyin» ko'rinadi, tanlab bo'lmaydi; izoh saqlanmaydi.
+  await expect(dialog.getByRole('radio', { name: 'Suhbatdan keyin' })).toBeDisabled();
+  await expect(dialog.getByTestId('remote-mode-after-call')).toContainText('hozircha yo‘q');
+  await expect(dialog.getByRole('radio', { name: 'Hozir' })).toBeChecked();
+  await expect(dialog.getByLabel('Izoh')).toBeDisabled();
+  const consequences = dialog.getByTestId('remote-revoke-consequences');
+  await expect(consequences).toContainText('Hamma sessiyalar tugaydi — kompyuterda ham qayta kirish kerak bo‘ladi.');
+  await expect(consequences).toContainText('Suhbatsiz bronlar natijasiz navbatga qaytadi, holat «Oflayn» bo‘ladi.');
+  await expect(consequences).toContainText('Joriy suhbat uzilmaydi');
   await dialog.getByRole('button', { name: 'Hozir o‘chirish' }).click();
   await expect(admin.page.getByText('Dilnoza R. — masofadan ishlash o‘chirildi')).toBeVisible();
+  await expect(admin.page.getByText('1 ta bron navbatga qaytdi, hamma sessiyalar tugadi.')).toBeVisible();
   await expect(section).toHaveAttribute('data-state', 'off');
-  expect(mockRemoteWork('U-0003')).toMatchObject({ allowed: false, revokeMode: 'NOW', pending: null });
-  expect(db.userAudit.slice(0, 2).map((entry) => entry.action).sort()).toEqual(['user.remote_work.close', 'user.remote_work.revoke']);
+  expect(mockRemoteAllowed('U-0003')).toBe(false);
+  expect(db.userAudit[0]).toMatchObject({ action: 'user.remote-access.update', entityId: 'U-0003', meta: { from: true, to: false, sessionsEnded: true } });
+  // Aziza navbatga qaytdi, suhbatdagi Sarvar operatorda qoldi; holat — «Oflayn».
+  const status = (id: string) => mockOperatorLeads().find((lead) => lead.id === id)?.status;
+  expect(status('L-1284')).not.toBe('BOOKED');
+  expect(status('L-1275')).toBe('BOOKED');
+  expect(db.operator.state).toBe('OFFLINE');
 
-  // Operator: qo'ng'iroq so'rovi (har soniya) yoki holat so'rovi — sahifa yopiladi.
-  const closed = page.getByTestId('operator-remote-closed');
-  await expect(closed).toBeVisible({ timeout: 15_000 });
-  await expect(closed).toContainText('Telefonda ish joyi yopildi');
-  await expect(closed).toContainText('L-1275 navbatga qaytdi');
-  await expect(page.getByTestId('lead-card')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /Keyingi lid/ })).toHaveCount(0);
-  await admin.context.close();
-});
-
-test('TC4 «Suhbatdan keyin» — yangi lid berilmaydi, natija saqlangach telefon sahifasi yopiladi', async ({ page, browser }) => {
-  allowRemote();
-  // Namunadagi bron navbatga qaytadi va «Keyingi lid» uni qayta beradi — operatorda bitta bron qoladi.
-  expireSeedBooking();
-  await signIn(page, '900000003');
-  await takeLeadOnPhone(page, 'Aziza');
-  await startTalk(page);
-
-  const admin = await adminCard(browser);
-  const section = admin.page.getByTestId('staff-remote');
-  await section.getByRole('button', { name: 'Ruxsatni o‘chirish' }).click();
-  const dialog = admin.page.getByTestId('remote-revoke-dialog');
-  await expect(dialog).toContainText(/Dilnoza R\. suhbatni tugatib natijani kiritadi \(bron \d{2}:\d{2} gacha\)/);
-  await dialog.getByLabel('Izoh').fill('Ofisga qaytdi');
-  await dialog.getByRole('button', { name: 'Ruxsatni o‘chirish' }).click();
-  await expect(admin.page.getByText('Dilnoza R. suhbatni tugatgach o‘chadi')).toBeVisible();
-  await expect(section.getByTestId('remote-badge')).toHaveText('Suhbatdan keyin o‘chadi');
-  await expect(section).toContainText('Yangi lid berilmaydi. L-1284 natijasi kiritilgach telefondagi ish joyi yopiladi');
-  expect(mockRemoteWork('U-0003')).toMatchObject({ allowed: true, pending: { comment: 'Ofisga qaytdi' } });
-
-  // Operatorda: ogohlantirish (holat so'rovi — 10 s ichida), suhbat davom etadi.
-  await expect(page.getByTestId('remote-ending')).toContainText('Admin masofadan ishlashni o‘chirdi', { timeout: 15_000 });
-  await expect(page.getByTestId('remote-footer')).toHaveAttribute('data-phase', 'talk');
-  await page.getByRole('button', { name: 'Qo‘ng‘iroqni tugatish' }).click();
-  const sheet = page.getByTestId('call-result-sheet');
-  await sheet.getByRole('radio', { name: /O‘ylab ko‘radi/ }).click();
-  await sheet.getByRole('button', { name: 'Davom etish' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: /Rejalashtirish/ }).click();
-
-  const closed = page.getByTestId('operator-remote-closed');
-  await expect(closed).toBeVisible({ timeout: 15_000 });
-  await expect(closed).toContainText(/L-1284 · Aziza — natija \d{2}:\d{2} da saqlandi, keyin ish joyi yopildi/);
-  expect(mockRemoteWork('U-0003')).toMatchObject({ allowed: false, pending: null, revokeMode: 'AFTER_CALL' });
-  expect(db.userAudit[0]).toMatchObject({ action: 'user.remote_work.close', actorName: 'Tizim', meta: { mode: 'AFTER_CALL', leadId: 'L-1284' } });
-
-  // Admin kartasi: «O‘chiq», oxirgi o'zgarish — telefonda yopilgan payt.
-  await admin.page.reload();
-  await expect(section.getByTestId('remote-badge')).toHaveText('O‘chiq');
-  await expect(section.getByTestId('staff-remote-last')).toContainText(/o‘chirdi · telefondagi ish joyi \d{2}:\d{2} da yopildi/);
+  // Telefon: keyingi so'rov 401 → «Sessiya tugadi»; qayta kirish — 403 sababi bilan.
+  const expired = page.getByTestId('session-expired');
+  await expect(expired).toBeVisible({ timeout: 15_000 });
+  await expect(expired).toContainText('Sessiya tugadi');
+  await expired.getByLabel('Parol').fill('Secure123');
+  await expired.getByRole('button', { name: 'Kirish', exact: true }).click();
+  await expect(expired).toContainText(DENIED);
   await admin.context.close();
 });
 
@@ -336,10 +338,10 @@ test('TC6 mijoz raqami ****4567: faqat oxirgi 4 raqam, belgilanmaydi va nusxalan
   expect(text.match(/\*{4}4567/g)?.length).toBeGreaterThanOrEqual(1);
 });
 
-test('TC7 admin ruxsat beradi → ochiq telefon sahifasi ochiladi va «Keyingi lid» ishlaydi', async ({ page, browser }) => {
+test('TC7 admin ruxsat beradi → telefondan kirish ochiladi va «Keyingi lid» ishlaydi', async ({ page, browser }) => {
   setMockOperatorPhone('U-0003', 'MOBILE', MOBILE, 'U-0007');
-  await signIn(page, '900000003');
-  await expect(page.getByTestId('desktop-only')).toBeVisible();
+  await fillLogin(page, '900000003');
+  await expect(page.getByRole('alert').filter({ hasText: 'Ish joyi faqat kompyuterda' })).toBeVisible();
 
   const admin = await adminCard(browser);
   const section = admin.page.getByTestId('staff-remote');
@@ -349,28 +351,51 @@ test('TC7 admin ruxsat beradi → ochiq telefon sahifasi ochiladi va «Keyingi l
   const dialog = admin.page.getByTestId('remote-grant-dialog');
   await expect(dialog).toContainText('Dilnoza R. ga masofadan ishlash ruxsati');
   await expect(dialog).toContainText('Mijoz raqami ko‘rinmaydi — faqat oxirgi 4 raqam, nusxalab bo‘lmaydi.');
-  await expect(dialog).toContainText('+998 90 412 37 15');
+  await expect(dialog.getByTestId('remote-grant-call')).toContainText('+998 90 412 37 15');
   await dialog.getByRole('button', { name: 'Ruxsat berish' }).click();
   await expect(admin.page.getByText('Dilnoza R. — masofadan ishlash yoqildi')).toBeVisible();
   await expect(dialog).toHaveCount(0);
   await expect(section.getByTestId('remote-badge')).toHaveText('Yoqilgan');
-  expect(db.userAudit[0]).toMatchObject({ action: 'user.remote_work.grant', entityId: 'U-0003', meta: { after: { allowed: true } } });
+  expect(mockRemoteAllowed('U-0003')).toBe(true);
+  expect(db.userAudit[0]).toMatchObject({ action: 'user.remote-access.update', entityId: 'U-0003', meta: { from: false, to: true, sessionsEnded: false } });
 
-  // Operator sahifani yangilamaydi: holat so'rovi (10 s) — ish joyi ochiladi.
-  await expect(page.getByTestId('remote-granted')).toBeVisible({ timeout: 15_000 });
+  // Telefondan qayta kirish — ish joyi ochiladi, «Keyingi lid» lid beradi. (Tugmadagi yuklanish belgisi antd chiqish
+  // animatsiyasida qoladi — nomi «loading Kirish» bo'lishi mumkin, shuning uchun forma tugmasi.)
+  await page.locator('form button[type="submit"]').click();
+  await expect(page).not.toHaveURL(/\/login/);
+  await expect(page.getByTestId('remote-granted')).toBeVisible();
   await takeLeadOnPhone(page);
-  // Admin kartasida «Hozir»: telefonda, lid bronda.
-  await admin.page.reload();
-  await expect(section.getByTestId('staff-remote-now')).toContainText(/telefonda · lid bronda · L-12\d\d$/);
+  // Ro'yxatda «masofadan» belgisi.
+  await admin.page.goto('/admin/users?place=remote');
+  await expect(admin.page.getByTestId('staff-table').getByTestId('staff-row-U-0003')).toContainText('U-0003 · masofadan');
   await admin.context.close();
 });
 
-test('Mezon 6: kompyuterda ish joyi o‘zgarmaydi — ruxsat bor-yo‘qligidan qat’i nazar (sarlavha DESKTOP)', async ({ browser }) => {
+test('TC7 mobil raqam biriktirilmagan — «Keyingi lid» 409, «Qo‘ng‘iroq ulanmagan»; admin kartasida «mobil raqam yo‘q»', async ({ page, browser }) => {
+  // Ruxsat bor, telefoni — ofis ichki raqami (1003): telefondan lid berilmaydi.
+  setMockRemoteAllowed('U-0003', true);
+  await signIn(page, '900000003');
+  await expect(page.getByTestId('remote-granted')).toBeVisible();
+  await page.getByRole('button', { name: 'Onlayn bo‘lish' }).click();
+  const next = page.getByRole('button', { name: /Keyingi lid/ });
+  await next.click();
+  await expect(page.getByTestId('remote-no-call')).toContainText('Qo‘ng‘iroq ulanmagan');
+  await expect(page.getByTestId('remote-no-call')).toContainText('Mobil raqamingiz qo‘ng‘iroq tizimiga biriktirilmagan');
+  await expect(next).toBeDisabled();
+  await expect(page.getByTestId('lead-card')).toHaveCount(0);
+
+  const admin = await adminCard(browser);
+  const call = admin.page.getByTestId('staff-remote-call');
+  await expect(call).toContainText('mobil raqam yo‘q');
+  await expect(call).toContainText('«Qo‘ng‘iroq telefoni» da mobil raqam kiriting');
+  await admin.context.close();
+});
+
+test('Mezon 6: kompyuterda ish joyi o‘zgarmaydi — ruxsat bor-yo‘qligidan qat’i nazar, sarlavha yuborilmaydi', async ({ browser }) => {
   // Ruxsat yoqilgan, telefoni — ofis ichki raqami (1003, stol telefoni): kompyuterda hammasi avvalgidek.
-  setMockRemoteWork('U-0003', { allowed: true, grantedAt: new Date().toISOString(), grantedBy: NODIRA });
+  setMockRemoteAllowed('U-0003', true);
   configureMockTelephony({ softphone: false });
-  const desktop = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-  await installMockApi(desktop, { reset: false });
+  const desktop = await desktopContext(browser);
   const page = await desktop.newPage();
   const calls = trackOperatorCalls(page);
   await signIn(page, '900000003');
@@ -383,42 +408,27 @@ test('Mezon 6: kompyuterda ish joyi o‘zgarmaydi — ruxsat bor-yo‘qligidan q
   // To'liq (niqoblangan) raqam odatdagidek, nusxa taqiqi yo'q; softfon — brauzerda.
   await expect(page.getByTestId('lead-phone-masked')).toHaveCount(0);
   await expect(page.getByTestId('softphone')).toBeVisible();
-  expect(calls.every((item) => item.device === 'DESKTOP')).toBe(true);
+  expect(calls.length).toBeGreaterThan(0);
+  expect(calls.every((item) => item.platform === undefined)).toBe(true);
   // 768 sensorsiz (noutbuk oynasi) — ham kompyuter.
   await page.setViewportSize({ width: 768, height: 1000 });
   await expect(page.getByTestId('lead-card')).toBeVisible();
   await expect(page.getByTestId('desktop-only')).toHaveCount(0);
   await desktop.close();
+  // Ruxsatsiz ham kompyuterda o'zgarishsiz.
+  setMockRemoteAllowed('U-0003', false);
+  const second = await desktopContext(browser);
+  const secondPage = await second.newPage();
+  await signIn(secondPage, '900000003');
+  await expect(secondPage.getByRole('heading', { name: /Bronlarim/ })).toBeVisible();
+  await expect(secondPage.getByTestId('desktop-only')).toHaveCount(0);
+  await second.close();
 });
 
-test('Mezon 4: hozirgi backend (maydon yo‘q) — soxta ruxsat yo‘q: telefonda «Faqat kompyuterda», admin bo‘limi «ko‘rinmaydi»', async ({ page, browser, context }) => {
+test('Mezon 4: holat so‘rovi yiqilsa — tor oynada «Faqat kompyuterda» barqaror, so‘rovlar aylanib ketmaydi', async ({ browser }) => {
   allowRemote();
-  const baseURL = test.info().project.use.baseURL;
-  await context.addCookies([{ name: 'mockRemoteWork', value: 'absent', url: baseURL }]);
-  await signIn(page, '900000003');
-  await expect(page.getByTestId('desktop-only')).toContainText('Ish joyi faqat kompyuterda');
-  await expect(page.getByTestId('remote-granted')).toHaveCount(0);
-
-  const adminContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-  await adminContext.addCookies([{ name: 'mockRemoteWork', value: 'absent', url: baseURL }]);
-  await installMockApi(adminContext, { reset: false });
-  const admin = await adminContext.newPage();
-  await signIn(admin, '900000007');
-  await admin.goto('/admin/users/U-0003');
-  const section = admin.getByTestId('staff-remote');
-  await expect(section).toHaveAttribute('data-state', 'unavailable');
-  await expect(section).toContainText('Ruxsat holati hozircha ko‘rinmaydi');
-  await expect(section.getByRole('button', { name: 'Ruxsat berish' })).toBeDisabled();
-  // Ro'yxatda «Ish joyi» filtri va «masofadan» belgisi yo'q.
-  await admin.goto('/admin/users');
-  await expect(admin.getByTestId('staff-table')).toBeVisible();
-  await expect(admin.getByLabel(/^Ish joyi/)).toHaveCount(0);
-  await expect(admin.getByTestId('staff-remote-mark')).toHaveCount(0);
-  await adminContext.close();
-});
-
-test('Mezon 4: holat so‘rovi yiqilsa — telefonda «Faqat kompyuterda» barqaror, so‘rovlar aylanib ketmaydi', async ({ page }) => {
-  allowRemote();
+  const narrow = await desktopContext(browser, PHONE, true);
+  const page = await narrow.newPage();
   let calls = 0;
   await page.route('**/api/v1/operator/state', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
@@ -434,11 +444,50 @@ test('Mezon 4: holat so‘rovi yiqilsa — telefonda «Faqat kompyuterda» barqa
   await expect(stub).toBeVisible();
   await expect(page.getByTestId('remote-loading')).toHaveCount(0);
   expect(calls - before).toBeLessThanOrEqual(2);
+  await narrow.close();
+});
+
+test('Mock = backend: PUT …/remote-access tekshiruvlari, 403/404/400, bir xil qiymat auditsiz, rol o‘zgarsa ruxsat o‘chadi', async ({ browser }) => {
+  const admin = await adminCard(browser);
+  const { page } = admin;
+  // Javob — umumiy qobiq (`{ statusCode, message, data }`), xato — `message` massivi (ValidationPipe).
+  expect(await api(page, 'GET', '/admin/operators/U-1062/remote-access')).toEqual({ status: 200, body: { statusCode: 200, message: 'OK', data: { operatorId: 'U-1062', allowed: true, mobileReady: true, releasedBookings: 0 } } });
+  const empty = await api(page, 'PUT', '/admin/operators/U-0003/remote-access', {});
+  expect(empty.status).toBe(400);
+  expect(empty.body.message).toEqual(['allowed must be a boolean value']);
+  const extra = await api(page, 'PUT', '/admin/operators/U-0003/remote-access', { allowed: false, comment: 'x', mode: 'NOW' });
+  expect(extra.body.message).toEqual(['property comment should not exist', 'property mode should not exist']);
+  const mode = await api(page, 'PUT', '/admin/operators/U-0003/remote-access', { mode: 'NOW' });
+  expect(mode.body.message).toEqual(['property mode should not exist', 'allowed must be a boolean value']);
+  expect(await api(page, 'PUT', '/admin/operators/U-9999/remote-access', { allowed: true })).toMatchObject({ status: 404, body: { message: 'Foydalanuvchi topilmadi' } });
+  expect(await api(page, 'GET', '/admin/operators/U-0007/remote-access')).toMatchObject({ status: 400, body: { message: 'Masofadan ishlash ruxsati faqat operatorga beriladi' } });
+  // Bir xil qiymat — yozuvsiz; `false` bronlarni baribir qaytaradi.
+  const audits = db.userAudit.length;
+  expect(await api(page, 'PUT', '/admin/operators/U-0003/remote-access', { allowed: false })).toMatchObject({ status: 200, body: { data: { allowed: false } } });
+  expect(db.userAudit.length).toBe(audits);
+  // Bloklangan operatorga backend beradi (blok ruxsatni o'zgartirmaydi).
+  expect(await api(page, 'PUT', '/admin/operators/U-1078/remote-access', { allowed: true })).toMatchObject({ status: 200, body: { data: { allowed: true } } });
+  await admin.context.close();
+
+  // Operator — 403 (faqat ADMIN, SUPERADMIN).
+  const operator = await desktopContext(browser);
+  const operatorPage = await operator.newPage();
+  await signIn(operatorPage, '900000003');
+  expect(await api(operatorPage, 'PUT', '/admin/operators/U-0003/remote-access', { allowed: true })).toMatchObject({ status: 403, body: { errorCode: 'FORBIDDEN' } });
+  await operator.close();
+
+  // Rol o'zgarsa (superadmin) — ruxsat o'chadi.
+  const superadmin = await desktopContext(browser);
+  const superPage = await superadmin.newPage();
+  await signIn(superPage, '900000008');
+  expect(mockRemoteAllowed('U-1062')).toBe(true);
+  expect((await api(superPage, 'PATCH', '/admin/users/U-1062/role', { role: 'SUPERVISOR' })).status).toBe(200);
+  expect(mockRemoteAllowed('U-1062')).toBe(false);
+  await superadmin.close();
 });
 
 test('Admin ro‘yxati: «Ish joyi» filtri, «masofadan» belgisi va bo‘sh natija (DZ-11 14–17); bloklanganga ruxsat yo‘q', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-  await installMockApi(context, { reset: false });
+  const context = await desktopContext(browser);
   const page = await context.newPage();
   await signIn(page, '900000007');
   await page.goto('/admin/users?place=remote');
@@ -469,7 +518,7 @@ test('Admin ro‘yxati: «Ish joyi» filtri, «masofadan» belgisi va bo‘sh na
 });
 
 test('Admin telefonda (360): karta bo‘limi va «Ruxsat berish» varag‘i gorizontal aylantirishsiz', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 360, height: 780 }, hasTouch: true });
+  const context = await browser.newContext({ viewport: { width: 360, height: 780 }, hasTouch: true, userAgent: IPHONE_UA });
   await installMockApi(context, { reset: false });
   const page = await context.newPage();
   await signIn(page, '900000007');

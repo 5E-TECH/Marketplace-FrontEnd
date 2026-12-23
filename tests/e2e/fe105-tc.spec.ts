@@ -104,9 +104,10 @@ test('TC1: admin telefon biriktiradi → operator lid kartasida «Qo‘ng‘iroq
   await expect(operator.getByTestId('lead-card')).toBeVisible();
   await expect(operator.getByTestId('softphone')).toHaveCount(0);
 
-  // Panel faqat backenddagi yo'llarni chaqirdi: telefon — GET, PUT, DELETE; softfon yo'llari yo'q.
+  // Panel faqat backenddagi yo'llarni chaqirdi: telefon — GET, PUT, DELETE; kartadagi «Masofadan ishlash» bo'limi
+  // (FE-50, BE-78) — `GET /remote-access`; softfon yo'llari yo'q.
   expect(calls.filter((call) => call.includes('softphone'))).toEqual([]);
-  expect(new Set(calls)).toEqual(new Set(['GET /api/v1/admin/operators/U-0003/phone', 'PUT /api/v1/admin/operators/U-0003/phone', 'DELETE /api/v1/admin/operators/U-0003/phone']));
+  expect(new Set(calls)).toEqual(new Set(['GET /api/v1/admin/operators/U-0003/phone', 'PUT /api/v1/admin/operators/U-0003/phone', 'DELETE /api/v1/admin/operators/U-0003/phone', 'GET /api/v1/admin/operators/U-0003/remote-access']));
   await operator.context().close();
 });
 

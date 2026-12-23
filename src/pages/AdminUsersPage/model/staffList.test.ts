@@ -32,17 +32,12 @@ describe('xodimlar ro‘yxati', () => {
     expect(matchesStaff(user({ role: null }), { ...NONE, role: 'OPERATOR_LEAD' })).toBe(false);
   });
 
-  it('«Ish joyi» (FE-50): faqat operatorlar — kompyuterda yoki ruxsati bor (kutilayotgan o‘chirish ham)', () => {
-    const remote = (allowed: boolean, pending = false) => ({
-      allowed, pending: pending ? { at: '2027-01-14T09:39:00.000Z', by: { id: 'U-1002', name: 'Nodira K.', role: 'ADMIN' }, comment: null } : null, grantedAt: null, grantedBy: null,
-      revokedAt: null, revokedBy: null, revokeMode: null, closedAt: null, lastRemoteAt: null, callPhone: null, activity: null,
-    });
-    const on = user({ remoteWork: remote(true) });
-    const ending = user({ remoteWork: remote(true, true) });
-    const off = user({ remoteWork: remote(false) });
-    const admin = user({ role: 'ADMIN' });
-    expect([on, ending, off, admin, user({})].map((item) => matchesStaff(item, { ...NONE, place: 'remote' }))).toEqual([true, true, false, false, false]);
-    expect([on, ending, off, admin, user({})].map((item) => matchesStaff(item, { ...NONE, place: 'desktop' }))).toEqual([false, false, true, false, true]);
+  it('«Ish joyi» (FE-50, BE-78 `remoteAllowed`): faqat operatorlar — kompyuterda yoki ruxsati bor', () => {
+    const on = user({ remoteAllowed: true });
+    const off = user({ remoteAllowed: false });
+    const admin = user({ role: 'ADMIN', remoteAllowed: false });
+    expect([on, off, admin, user({})].map((item) => matchesStaff(item, { ...NONE, place: 'remote' }))).toEqual([true, false, false, false]);
+    expect([on, off, admin, user({})].map((item) => matchesStaff(item, { ...NONE, place: 'desktop' }))).toEqual([false, true, false, true]);
     expect(matchesStaff(user({ role: null }), { ...NONE, place: 'desktop' })).toBe(false);
   });
 

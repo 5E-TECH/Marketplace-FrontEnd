@@ -1,41 +1,38 @@
 import { App } from 'antd';
-import { AudioLines, CalendarClock, CircleAlert, Inbox, Lock, Monitor, PhoneCall, PhoneOff, Power, Smartphone } from 'lucide-react';
-import { useId, useState } from 'react';
+import { AudioLines, CalendarClock, CircleAlert, Inbox, Lock, LogOut, Monitor, PhoneCall, Power, Smartphone } from 'lucide-react';
+import { useId } from 'react';
 import { ROLE_LABEL_KEYS } from '../../auth/lib/roleLabels';
-import type { RemoteRevokeMode } from '../../operator/lib/remoteWork';
 import { getApiErrorMessage } from '../../../shared/api/apiError';
-import { rich } from '../../../shared/i18n/richText';
-import type { TranslationKey } from '../../../shared/i18n/translations';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
-import { leadNumber } from '../../../shared/lib/leadNumber';
 import { formatUzPhone } from '../../../shared/lib/phone';
 import { tashkentClock } from '../../../shared/lib/tashkentTime';
 import { useMediaQuery } from '../../../shared/lib/useMediaQuery';
-import { useNow } from '../../../shared/lib/useNow';
-import { Badge } from '../../../shared/ui/Badge/Badge';
 import { Dialog, DialogCancel, DialogPrimary } from '../../../shared/ui/Dialog/Dialog';
-import { useSetRemoteWorkMutation } from '../api/staffQueries';
-import { remotePresence } from '../lib/remotePresence';
+import { useSetOperatorRemoteAccessMutation } from '../api/staffQueries';
 import { displayName, lastLoginText } from '../lib/staffFormat';
 import type { UserAccount } from '../model/staffTypes';
 import { AccountStatusBadge, PersonSummary } from './StaffBadges';
 import styles from './staffUi.module.css';
 
-const COMMENT_MAX = 500;
-
 const placement = (phone: boolean) => (phone ? 'top' as const : 'bottomRight' as const);
+
+/** «Operator · oxirgi kirish bugun, 15:54» — oynadagi xodim qatori. */
+function useSummarySub(user: UserAccount) {
+  const { t } = useTranslation();
+  return [user.role ? t(ROLE_LABEL_KEYS[user.role]) : null, user.lastLoginAt ? t('arw.lastLogin', { when: lastLoginText(user.lastLoginAt, t) }) : null].filter(Boolean).join(' · ');
+}
 
 /**
  * «{ism} ga masofadan ishlash ruxsati» (admin-operator-ruxsat.holatlar 9, 10, 24): operator nimaga ega bo'ladi,
- * qo'ng'iroq qaysi raqamga keladi; saqlanmasa oyna yopilmaydi.
+ * qo'ng'iroq qaysi raqamga keladi (MOBILE raqam; yo'q bo'lsa telefonda lid berilmaydi — 409); saqlanmasa oyna yopilmaydi.
  */
-export function RemoteGrantDialog({ user, onClose }: { user: UserAccount; onClose: () => void }) {
+export function RemoteGrantDialog({ user, callPhone, mobileReady, onClose }: { user: UserAccount; callPhone: string | null; mobileReady: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const { notification } = App.useApp();
   const phone = useMediaQuery('(max-width: 767.98px)');
-  const mutation = useSetRemoteWorkMutation();
+  const mutation = useSetOperatorRemoteAccessMutation();
+  const sub = useSummarySub(user);
   const name = displayName(user);
-  const callPhone = user.remoteWork?.callPhone ?? null;
   const failed = mutation.isError;
 
   const submit = () => {
@@ -72,12 +69,7 @@ export function RemoteGrantDialog({ user, onClose }: { user: UserAccount; onClos
         </>
       )}
     >
-      <PersonSummary
-        name={user.name || user.phone}
-        title={`${name} · ${user.code}`}
-        sub={[user.role ? t(ROLE_LABEL_KEYS[user.role]) : null, user.lastLoginAt ? t('arw.lastLogin', { when: lastLoginText(user.lastLoginAt, t) }) : null].filter(Boolean).join(' · ')}
-        badge={<AccountStatusBadge user={user} />}
-      />
+      <PersonSummary name={user.name || user.phone} title={`${name} · ${user.code}`} sub={sub} badge={<AccountStatusBadge user={user} />} />
       {failed ? (
         <div className={styles.alert} role="alert">
           <CircleAlert aria-hidden />
@@ -99,11 +91,11 @@ export function RemoteGrantDialog({ user, onClose }: { user: UserAccount; onClos
       </div>
       <div className={`${styles.after} ${styles.remoteCall}`}>
         <dl>
-          <div>
+          <div data-testid="remote-grant-call">
             <dt>{t('arw.grant.callTo')}</dt>
             <dd>
-              {callPhone ? formatUzPhone(callPhone) : <span className={styles.remoteDanger}>{t('arw.call.none')}</span>}
-              <span className={styles.ddHint}>{t(callPhone ? 'arw.grant.callToHint' : 'arw.call.noneHint')}</span>
+              {mobileReady ? (callPhone ? formatUzPhone(callPhone) : '—') : <span className={styles.remoteDanger}>{t('arw.call.none')}</span>}
+              <span className={styles.ddHint}>{t(mobileReady ? 'arw.grant.callToHint' : 'arw.call.noneHint')}</span>
             </dd>
           </div>
         </dl>
@@ -113,40 +105,28 @@ export function RemoteGrantDialog({ user, onClose }: { user: UserAccount; onClos
 }
 
 /**
- * «{ism} — masofadan ishlashni o'chirish» (holatlar 11, 12, 25): «Suhbatdan keyin» (sukut) — yangi lid berilmaydi,
- * natija kiritilgach yopiladi; «Hozir» — suhbat uziladi, lid navbat boshiga qaytadi. Izoh ixtiyoriy, auditga yoziladi.
- * Saqlanmasa oyna yopilmaydi, tanlov va izoh qoladi.
+ * «{ism} — masofadan ishlashni o'chirish» (holatlar 11, 12, 25). BE-78 ruxsatni darhol o'chiradi: hamma sessiyalar
+ * (kompyuter ham) tugaydi, suhbatsiz bronlar navbatga qaytadi, holat «Oflayn». «Suhbatdan keyin» va izoh serverda yo'q —
+ * oynada ko'rinadi, lekin tanlab bo'lmaydi. Saqlanmasa oyna yopilmaydi.
  */
-export function RemoteRevokeDialog({ user, initialMode = 'AFTER_CALL', onClose }: { user: UserAccount; initialMode?: RemoteRevokeMode; onClose: () => void }) {
+export function RemoteRevokeDialog({ user, onClose }: { user: UserAccount; onClose: () => void }) {
   const { t } = useTranslation();
   const { notification } = App.useApp();
   const phone = useMediaQuery('(max-width: 767.98px)');
-  const now = useNow();
-  const mutation = useSetRemoteWorkMutation();
-  const [mode, setMode] = useState<RemoteRevokeMode>(initialMode);
-  const [comment, setComment] = useState('');
-  const commentId = useId();
-  const hintId = useId();
+  const mutation = useSetOperatorRemoteAccessMutation();
+  const sub = useSummarySub(user);
+  const baseId = useId();
+  const commentId = `${baseId}-comment`;
   const name = displayName(user);
-  const remote = user.remoteWork ?? null;
-  const activity = remote?.activity ?? null;
-  const lead = activity?.lead ?? null;
-  const leadLabel = lead ? leadNumber(lead.id) : null;
-  const busy = Boolean(activity && (activity.call || activity.bookings > 0));
-  const presence = remotePresence(remote, now, t);
   const failed = mutation.isError;
-  const callbacks = activity?.callbacksToday ?? [];
 
   const submit = () => {
     if (mutation.isPending) return;
-    mutation.mutate({ id: user.id, allowed: false, mode, comment }, {
+    mutation.mutate({ id: user.id, allowed: false }, {
       onSuccess: (saved) => {
-        const pending = Boolean(saved.remoteWork?.pending);
         notification.success({
-          title: pending ? t('arw.toast.pending', { name }) : t('arw.toast.revoked', { name }),
-          description: pending
-            ? (leadLabel ? t('arw.toast.pendingText', { lead: leadLabel }) : t('arw.toast.pendingTextNoLead'))
-            : mode === 'NOW' && leadLabel ? t('arw.toast.revokedNowText', { lead: leadLabel }) : t('arw.toast.revokedText'),
+          title: t('arw.toast.revoked', { name }),
+          description: saved.releasedBookings > 0 ? t('arw.toast.revokedReleased', { count: saved.releasedBookings }) : t('arw.toast.revokedText'),
           placement: placement(phone),
           duration: 5,
         });
@@ -155,35 +135,14 @@ export function RemoteRevokeDialog({ user, initialMode = 'AFTER_CALL', onClose }
     });
   };
 
-  const option = (value: RemoteRevokeMode, label: TranslationKey, text: string) => {
-    const selected = mode === value;
-    const id = `${commentId}-${value}`;
-    return (
-      <div className={styles.option} data-selected={selected || undefined}>
-        <div className={styles.optionRow}>
-          <label htmlFor={id} className={styles.optionLabel}>
-            <span className={styles.radio}>
-              <input type="radio" id={id} name={`${commentId}-mode`} checked={selected} disabled={mutation.isPending} aria-describedby={selected ? `${id}-d` : undefined} onChange={() => setMode(value)} />
-              <span aria-hidden />
-            </span>
-            <span className={styles.optionName}>{t(label)}</span>
-          </label>
-        </div>
-        {selected ? <p id={`${id}-d`} className={styles.optionText}>{text}</p> : null}
-      </div>
-    );
-  };
-
-  const afterText = !busy ? t('arw.revoke.afterIdle')
-    : lead?.bookedUntil ? t('arw.revoke.afterText', { name, time: tashkentClock(Date.parse(lead.bookedUntil)) })
-      : t('arw.revoke.afterTextNoTime', { name });
-  const nowText = activity?.call && leadLabel ? t('arw.revoke.nowText', { lead: leadLabel }) : t('arw.revoke.nowTextIdle');
+  const afterId = `${baseId}-AFTER_CALL`;
+  const nowId = `${baseId}-NOW`;
 
   return (
     <Dialog
       open
       title={t('arw.revoke.title', { name })}
-      description={busy ? t('arw.revoke.subBusy', { name }) : t('arw.revoke.sub')}
+      description={t('arw.revoke.sub')}
       icon={<Power />}
       tone="warning"
       width={480}
@@ -194,17 +153,12 @@ export function RemoteRevokeDialog({ user, initialMode = 'AFTER_CALL', onClose }
         <>
           <DialogCancel onClick={onClose} disabled={mutation.isPending}>{t('staff.cancel')}</DialogCancel>
           <DialogPrimary onClick={submit} saving={mutation.isPending} savingLabel={t('arw.saving')} shortcut={false} danger icon={<Power />}>
-            {t(failed ? 'arw.retry' : mode === 'NOW' ? 'arw.revoke.confirmNow' : 'arw.revoke.confirm')}
+            {t(failed ? 'arw.retry' : 'arw.revoke.confirmNow')}
           </DialogPrimary>
         </>
       )}
     >
-      <PersonSummary
-        name={user.name || user.phone}
-        title={`${name} · ${user.code}`}
-        sub={[user.role ? t(ROLE_LABEL_KEYS[user.role]) : null, presence].filter(Boolean).join(' · ')}
-        badge={activity?.call ? <Badge tone="warning" icon={PhoneCall}>{t('arw.now.inCall')}</Badge> : <AccountStatusBadge user={user} />}
-      />
+      <PersonSummary name={user.name || user.phone} title={`${name} · ${user.code}`} sub={sub} badge={<AccountStatusBadge user={user} />} />
       {failed ? (
         <div className={styles.alert} role="alert">
           <CircleAlert aria-hidden />
@@ -217,25 +171,39 @@ export function RemoteRevokeDialog({ user, initialMode = 'AFTER_CALL', onClose }
       <fieldset className={styles.fieldset}>
         <legend className={styles.legend}>{t('arw.revoke.when')}</legend>
         <div className={styles.options}>
-          {option('AFTER_CALL', 'arw.mode.AFTER_CALL', afterText)}
-          {option('NOW', 'arw.mode.NOW', nowText)}
+          <div className={styles.option} data-disabled data-testid="remote-mode-after-call">
+            <div className={styles.optionRow}>
+              <label htmlFor={afterId} className={styles.optionLabel}>
+                <span className={styles.radio}>
+                  <input type="radio" id={afterId} name={`${baseId}-mode`} checked={false} disabled aria-describedby={`${afterId}-d`} readOnly />
+                  <span aria-hidden />
+                </span>
+                <span className={styles.optionName}>{t('arw.mode.AFTER_CALL')}</span>
+              </label>
+              <span className={styles.optionTag}>{t('arw.mode.soon')}</span>
+            </div>
+            <p id={`${afterId}-d`} className={styles.optionText}>{t('arw.revoke.afterUnavailable')}</p>
+          </div>
+          <div className={styles.option} data-selected>
+            <div className={styles.optionRow}>
+              <label htmlFor={nowId} className={styles.optionLabel}>
+                <span className={styles.radio}>
+                  <input type="radio" id={nowId} name={`${baseId}-mode`} checked disabled={mutation.isPending} aria-describedby={`${nowId}-d`} readOnly />
+                  <span aria-hidden />
+                </span>
+                <span className={styles.optionName}>{t('arw.mode.NOW')}</span>
+              </label>
+            </div>
+            <p id={`${nowId}-d`} className={styles.optionText}>{t('arw.revoke.nowText')}</p>
+          </div>
         </div>
       </fieldset>
-      <div className={mode === 'NOW' && activity?.call ? styles.consequences : styles.remoteBox} data-testid="remote-revoke-consequences">
+      <div className={styles.consequences} data-testid="remote-revoke-consequences">
         <ul className={styles.remoteList}>
-          {mode === 'NOW' && activity?.call ? (
-            <li><PhoneOff aria-hidden /><span>{rich(t('arw.revoke.dropCall'), { strong: <strong>{t('arw.revoke.dropCallStrong')}</strong>, lead: leadLabel ?? '' })}</span></li>
-          ) : activity && activity.bookings > 0 ? (
-            <li><Inbox aria-hidden /><span>{t(mode === 'NOW' ? 'arw.revoke.bookingsNow' : 'arw.revoke.bookingsAfter', { count: activity.bookings, max: activity.maxBookings })}</span></li>
-          ) : null}
-          {/* Faollik ma'lumoti kelmasa (activity yo'q) qo'ng'iroqlar qatori ko'rsatilmaydi — «yo'q» deb aldamaymiz */}
-          {activity ? (
-            <li>
-              <CalendarClock aria-hidden />
-              <span>{callbacks.length ? t('arw.revoke.callbacks', { count: callbacks.length, times: callbacks.map((at) => tashkentClock(Date.parse(at))).join(', ') }) : t('arw.revoke.callbacksNone')}</span>
-            </li>
-          ) : null}
-          <li><Monitor aria-hidden /><span>{t('arw.revoke.desktop')}</span></li>
+          <li><LogOut aria-hidden /><span>{t('arw.revoke.sessions')}</span></li>
+          <li><Inbox aria-hidden /><span>{t('arw.revoke.bookings')}</span></li>
+          <li><PhoneCall aria-hidden /><span>{t('arw.revoke.inCall')}</span></li>
+          <li><CalendarClock aria-hidden /><span>{t('arw.revoke.callbacksKept')}</span></li>
         </ul>
       </div>
       <div>
@@ -246,14 +214,13 @@ export function RemoteRevokeDialog({ user, initialMode = 'AFTER_CALL', onClose }
         <textarea
           id={commentId}
           className={styles.textarea}
-          value={comment}
-          maxLength={COMMENT_MAX}
+          value=""
           placeholder={t('arw.revoke.commentPlaceholder')}
-          disabled={mutation.isPending}
-          aria-describedby={hintId}
-          onChange={(event) => setComment(event.target.value)}
+          disabled
+          aria-describedby={`${commentId}-hint`}
+          readOnly
         />
-        <p id={hintId} className={styles.hint}>{t('arw.revoke.commentHint')}</p>
+        <p id={`${commentId}-hint`} className={styles.hint}>{t('arw.revoke.commentUnavailable')}</p>
       </div>
     </Dialog>
   );

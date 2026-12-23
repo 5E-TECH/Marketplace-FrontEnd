@@ -10,8 +10,14 @@ export type ClientDevice = 'PHONE' | 'TABLET' | 'DESKTOP';
 
 export const PHONE_MEDIA = '(max-width: 767.98px)';
 export const TOUCH_TABLET_MEDIA = '(max-width: 1279.98px) and (pointer: coarse)';
-/** Taklif (docs/api-taklif/fe-50-operator-masofaviy.md §3): operator so'rovlarida qurilma turi. */
-export const CLIENT_DEVICE_HEADER = 'X-Client-Device';
+/**
+ * BE-78 (`libs/common/src/dto/operator-remote-access.dto.ts` `isRemoteClient`): telefon yoki planshet — `mobile`. Server
+ * so'rovni masofaviy deb biladi: ruxsatsiz operatorga 403 `REMOTE_ACCESS_DENIED`, mobil raqamsiz — 409
+ * `OPERATOR_MOBILE_MISSING`. Telefon brauzerini server User-Agent dan o'zi taniydi; sarlavha tor oyna va iPadOS
+ * (o'zini «Macintosh» deb ko'rsatadi) uchun. Kompyuter — sarlavhasiz (`web` yuborish shart emas).
+ */
+export const CLIENT_PLATFORM_HEADER = 'X-Client-Platform';
+export const REMOTE_PLATFORM = 'mobile';
 
 export const deviceOf = (phone: boolean, touchTablet: boolean): ClientDevice => (phone ? 'PHONE' : touchTablet ? 'TABLET' : 'DESKTOP');
 

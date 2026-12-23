@@ -6,7 +6,7 @@ const stream = {
   id: '331', code: 'k7m2qa', link: 'https://elchi.example/k7m2qa', productId: '501', productName: 'Simsiz quloqchinlar',
   template: 'STANDART', salePrice: 262_000, status: 'ACTIVE', sub1: null, sub2: null, sub3: null, sub4: null, sub5: null,
   metaPixelId: null, tiktokPixelId: null, postbackUrl: null, hasPostbackSecret: false, hasCapiToken: false,
-  postbackSecretSetAt: null, capiTokenSetAt: null,
+  postbackSecretSetAt: null, capiTokenSetAt: null, hasTiktokToken: false, tiktokTokenSetAt: null,
   clicks: 0, leads: 0, sales: null, createdAt: '2027-01-14T09:37:00.000Z',
 } satisfies AffiliateStream;
 

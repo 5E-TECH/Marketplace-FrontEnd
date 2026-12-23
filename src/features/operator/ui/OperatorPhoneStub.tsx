@@ -26,7 +26,9 @@ interface OperatorPhoneStubProps {
 
 /**
  * Telefonda operator sahifalari ochilmaydi (karkas-E 4.7; operator-qongiroqlarim.mobil, operator-statistikam.mobil):
- * «Ish joyi faqat kompyuterda», admin ruxsati haqida izoh, holat va bronlar (holat telefondan o'zgarmaydi).
+ * «Ish joyi faqat kompyuterda», admin ruxsati haqida izoh, holat va bronlar (holat telefondan o'zgarmaydi). Ruxsatsiz
+ * operatorga server telefondan holatni ham bermaydi (BE-78, 403) — u holda holat bloki ko'rsatilmaydi («Oflayn 0/3» deb
+ * aldamaymiz).
  */
 export function OperatorPhoneStub({ extra, note, children, testId = 'operator-phone', tablet = false, before = null, cardTestId, text, permit = true }: OperatorPhoneStubProps) {
   const { t } = useTranslation();
@@ -49,17 +51,19 @@ export function OperatorPhoneStub({ extra, note, children, testId = 'operator-ph
           </div>
         ) : null}
       </section>
-      <section className={styles.state} aria-label={t('opo.phoneStateLabel')}>
-        <div>
-          <span>{t('opo.phoneState')}</span>
-          <DotLabel tone={state === 'ONLINE' ? 'success' : state === 'BREAK' ? 'warning' : 'neutral'}>
-            {t(state === 'ONLINE' ? 'operator.online' : state === 'BREAK' ? 'operator.break' : 'operator.offline')}
-          </DotLabel>
-        </div>
-        <div><span>{t('opo.phoneBookings')}</span><strong>{bookings}/{max}</strong></div>
-        {extra ? <div><span>{extra.label}</span><strong>{extra.value}</strong></div> : null}
-        <p>{note}</p>
-      </section>
+      {stateQuery.isError && !stateQuery.data ? null : (
+        <section className={styles.state} aria-label={t('opo.phoneStateLabel')}>
+          <div>
+            <span>{t('opo.phoneState')}</span>
+            <DotLabel tone={state === 'ONLINE' ? 'success' : state === 'BREAK' ? 'warning' : 'neutral'}>
+              {t(state === 'ONLINE' ? 'operator.online' : state === 'BREAK' ? 'operator.break' : 'operator.offline')}
+            </DotLabel>
+          </div>
+          <div><span>{t('opo.phoneBookings')}</span><strong>{bookings}/{max}</strong></div>
+          {extra ? <div><span>{extra.label}</span><strong>{extra.value}</strong></div> : null}
+          <p>{note}</p>
+        </section>
+      )}
       {children}
     </div>
   );

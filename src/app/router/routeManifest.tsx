@@ -5,6 +5,7 @@ import {
   Banknote,
   Building2,
   CalendarClock,
+  CalendarRange,
   ChartColumn,
   ClockAlert,
   FolderTree,
@@ -200,6 +201,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/affiliate/distribution', load: () => import('../../pages/AffiliateDistributionPage/AffiliateDistributionPage'), roles: ['AFFILIATE'], label: 'ld.nav', navIcon: <Split /> },
   // FE-46: «Sifat va choralar» — sifat tekshiruvi, choralar va ushlab turilgan haq (sotuvchi-sifat-choralar №87).
   { path: '/affiliate/quality', load: () => import('../../pages/AffiliateQualityPage/AffiliateQualityPage'), roles: ['AFFILIATE'], label: 'staff.menuItem.quality', navIcon: <ShieldCheck /> },
+  // «Sifat va choralar · Reyting» (FE-58, sotuvchi-reyting; karkas-E: bo'lim ichidagi tab) — kunlik sifat reytingi va ta'siri.
+  { path: '/affiliate/quality/rating', load: () => import('../../pages/AffiliateRatingPage/AffiliateRatingPage'), roles: ['AFFILIATE'], label: 'staff.menuItem.quality', section: '/affiliate/quality' },
   { path: '/profile', load: profile, roles: USER_ROLES, label: 'nav.profileShort', navIcon: <UserRound />, navRoles: ['AFFILIATE'] },
   { path: '/profile/self-employed', load: () => import('../../pages/SellerProfilePage/SelfEmployedPage'), roles: ['AFFILIATE'], label: 'selfEmployed.title', section: '/profile' },
   { path: '/profile/offer', load: () => import('../../pages/SellerProfilePage/AgreementsPage'), roles: ['AFFILIATE'], label: 'sellerProfile.agreementsTitle', section: '/profile' },
@@ -209,6 +212,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/operator/callbacks', load: () => import('../../pages/OperatorCallbacksPage/OperatorCallbacksPage'), roles: WORKSPACE_ROLES, navRoles: ['OPERATOR_LEAD'], label: 'nav.scheduledCalls', navIcon: <CalendarClock /> },
   { path: '/operator/calls', load: () => import('../../pages/OperatorCallsPage/OperatorCallsPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myCalls', navIcon: <AudioLines /> },
   { path: '/operator/orders', load: () => import('../../pages/OperatorOrdersPage/OperatorOrdersPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myOrders', navIcon: <ShoppingBag /> },
+  // FE-63 (karkas-E: «Smenam» — «Statistikam» dan oldin): smena jadvali, kechikish va tanaffus hisobi.
+  { path: '/operator/shift', load: () => import('../../pages/OperatorShiftPage/OperatorShiftPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myShift', navIcon: <CalendarRange /> },
   { path: '/operator/stats', load: () => import('../../pages/OperatorStatsPage/OperatorStatsPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myStatistics', navIcon: <ChartColumn /> },
   // «Sifat baholarim» (FE-64, karkas-E `operator-baholarim` №112): Statistikam ichidagi tab, menyu bandi yo'q.
   { path: '/operator/stats/evaluations', load: () => import('../../pages/OperatorEvaluationsPage/OperatorEvaluationsPage'), roles: ['OPERATOR_LEAD'], label: 'nav.myStatistics', section: '/operator/stats' },
@@ -334,6 +339,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/admin/sellers/pages', load: () => import('../../pages/AdminSellerPagesPage/AdminSellerPagesPage'), roles: ADMIN_ROLES, label: 'jsh.tab.pages', section: '/admin/sellers' },
   // «Ommaviy xabarlar» (FE-62, admin-ommaviy-xabarlar; karkas-E: «Sotuvchilar» tabi): tarix — admin va superadmin, yuborish — superadmin.
   { path: '/admin/sellers/broadcasts', load: () => import('../../pages/AdminBroadcastsPage/AdminBroadcastsPage'), roles: ADMIN_ROLES, label: 'sel.tab.broadcasts', section: '/admin/sellers' },
+  // «Sotuvchi sifat reytingi» (FE-58, admin-sifat-reytingi; karkas-E: «Sotuvchilar» tabi): kunlik reyting ro'yxati va chegaralar.
+  { path: '/admin/sellers/rating', load: () => import('../../pages/AdminSellerRatingPage/AdminSellerRatingPage'), roles: ADMIN_ROLES, label: 'srt.admin.title', section: '/admin/sellers' },
   { path: '/admin/sellers/:sellerId', load: () => import('../../pages/AdminSellerPage/AdminSellerPage'), roles: ADMIN_ROLES, label: 'sel.card.title', section: '/admin/sellers' },
   // «Optoviklar»: yorliqlar — «Optoviklar» (FE-25, sukut), «Postavkalar» (FE-16, admin-postavka), «Yangi arizalar» (M2); postavka tafsiloti — ichki sahifa.
   { path: '/admin/wholesalers', load: () => import('../../pages/AdminWholesalersPage/AdminWholesalersPage'), roles: ADMIN_ROLES, label: 'nav.wholesalers', navIcon: <Building2 />, navGroup: 'navGroup.partners' },

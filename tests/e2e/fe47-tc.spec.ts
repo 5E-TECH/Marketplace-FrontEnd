@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { mockComplaints } from '../../src/mocks/handlers/complaints';
-import { setMockRemoteWork } from '../../src/mocks/remoteWork';
+import { setMockRemoteAllowed } from '../../src/mocks/remoteWork';
 import { configureMockTelephony, setMockOperatorPhone } from '../../src/mocks/telephony';
 import { openStaffLogin } from './support/auth';
 import { findClippedBlocks } from './support/layout';
@@ -279,7 +279,7 @@ test('TC3 (360): admin telefonda — ro‘yxat, shikoyat sahifasi va yopish gori
 
 test('TC3 (360): masofaviy operator telefonda shikoyat oynasi — pastdan varaq, sig‘adi', async ({ browser }) => {
   setMockOperatorPhone('U-0003', 'MOBILE', '+998904123715', 'U-0007');
-  setMockRemoteWork('U-0003', { allowed: true, grantedAt: new Date(Date.now() - 60_000).toISOString(), grantedBy: { id: 'U-0007', name: 'Nodira Karimova', role: 'ADMIN' } });
+  setMockRemoteAllowed('U-0003', true);
   configureMockTelephony({ configured: true, scale: 0.2, recordingReadyMs: 0 });
   const context = await browser.newContext({ viewport: { width: 360, height: 780 }, hasTouch: true });
   await installMockApi(context, { reset: false });

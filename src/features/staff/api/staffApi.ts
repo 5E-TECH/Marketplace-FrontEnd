@@ -1,11 +1,12 @@
 import axios from 'axios';
+import type { components } from '../../../generated/api-types';
 import { unwrapApiData } from '../../../shared/api/apiResponse';
 import { httpClient } from '../../../shared/api/httpClient';
 import { withOptionalBody, withOptionalParams } from '../../../shared/api/optionalParams';
 import { REQUEST_TIMEOUT } from '../../../shared/api/requestOptions';
 import { asRecord, readItems, readNumber, readPagination, readText, type UnknownRecord } from '../../../shared/api/responseFields';
-import { isUserRole, type ImpersonationGrant } from '../../auth/model/authTypes';
-import { parseRemoteActivity, parseRemoteWork, type RemoteRevokeMode } from '../../operator/lib/remoteWork';
+import { isUserRole } from '../../auth/model/authTypes';
+import { readDto } from '../../../shared/api/readDto';
 import { userCode } from '../model/staffRules';
 import type {
   AccountsPageParams,
@@ -98,10 +99,9 @@ export function parseUserAccount(value: unknown): UserAccount {
       const since = date(item.since);
       return (kind === 'WARNING' || kind === 'HOLD') && since ? { kind, since } : null;
     }),
-    remoteWork: optional(row, 'remoteWork', (raw) => {
-      const remote = parseRemoteWork(raw);
-      return remote ? { ...remote, activity: parseRemoteActivity(asRecord(raw).activity) } : null;
-    }),
+    // BE-78: foydalanuvchi qatori (entity) `remoteAllowed` ni beradi, lekin `AdminUserDto` da hujjatlanmagan — kelmasa
+    // ro'yxatdagi «Ish joyi» filtri va «masofadan» belgisi yashiriladi.
+    remoteAllowed: optional(row, 'remoteAllowed', (raw) => (typeof raw === 'boolean' ? raw : undefined)),
   };
 }
 
@@ -215,15 +215,27 @@ export async function changeUserRole({ id, role, teamId }: { id: string; role: s
   );
 }
 
+export type OperatorRemoteAccess = components['schemas']['OperatorRemoteAccessDto'];
+export type SetOperatorRemoteAccessBody = components['schemas']['SetOperatorRemoteAccessDto'];
+
+const REMOTE_ACCESS_KEYS = ['operatorId', 'allowed', 'mobileReady', 'releasedBookings'] as const;
+
 /**
- * Taklif (FE-50 §2): masofadan ishlash ruxsati — `PATCH /admin/users/{id}/remote-work` (ADMIN, SUPERADMIN). Berish —
- * `{allowed: true}`; o'chirish — `{allowed: false, mode, comment?}`: «Suhbatdan keyin» yoki «Hozir». Javob — yangi
- * `AdminUserDto` (kartadagi bo'lim darhol yangilanadi). Backendda hozircha yo'q (404).
+ * BE-78: operatorning masofadan (telefon, planshet) ishlash ruxsati — `GET /admin/operators/{id}/remote-access` (ADMIN,
+ * SUPERADMIN). Operator bo'lmasa — 400, topilmasa — 404. `mobileReady` — «Qo'ng'iroq telefoni» MOBILE turida.
  */
-export async function setRemoteWork(input: { id: string; allowed: true } | { id: string; allowed: false; mode: RemoteRevokeMode; comment: string }): Promise<UserAccount> {
-  const body = input.allowed ? { allowed: true } : { allowed: false, mode: input.mode, ...(input.comment.trim() ? { comment: input.comment.trim() } : {}) };
-  const { data } = await httpClient.patch<unknown>(`/admin/users/${encodeURIComponent(input.id)}/remote-work`, body, { timeout: REQUEST_TIMEOUT.action });
-  return parseUserAccount(unwrapApiData(data));
+export async function getOperatorRemoteAccess(id: string, signal?: AbortSignal): Promise<OperatorRemoteAccess> {
+  const { data } = await httpClient.get<unknown>(`/admin/operators/${encodeURIComponent(id)}/remote-access`, { signal });
+  return readDto<OperatorRemoteAccess>(data, REMOTE_ACCESS_KEYS);
+}
+
+/**
+ * BE-78: `PUT …/remote-access` faqat `{allowed}` (boshqa maydon — 400). O'chirilsa server darhol: hamma sessiyani (kompyuter
+ * ham) tugatadi, suhbatsiz bronlarni navbatga qaytaradi (`releasedBookings`), holatni «Oflayn» qiladi, auditga yozadi.
+ */
+export async function setOperatorRemoteAccess({ id, allowed }: { id: string; allowed: boolean }): Promise<OperatorRemoteAccess> {
+  const { data } = await httpClient.put<unknown>(`/admin/operators/${encodeURIComponent(id)}/remote-access`, { allowed } satisfies SetOperatorRemoteAccessBody, { timeout: REQUEST_TIMEOUT.action });
+  return readDto<OperatorRemoteAccess>(data, REMOTE_ACCESS_KEYS);
 }
 
 /**
@@ -336,27 +348,4 @@ export async function getAuditEntries(params: { actorId?: string; entityType?: s
       action: readText(row, 'action'), entityType: readText(row, 'entityType'), entityId: readText(row, 'entityId'), meta: asRecord(row.meta),
     };
   }).filter((entry) => entry.id && entry.action);
-}
-
-/**
- * Superadmin sotuvchi yoki optovik nomidan kiradi (`POST /admin/users/{id}/impersonate`, faqat AFFILIATE va WHOLESALER):
- * 15 daqiqalik, refresh qilinmaydigan token.
- */
-export async function impersonateUser(id: string): Promise<ImpersonationGrant> {
-  const { data } = await httpClient.post<unknown>(`/admin/users/${encodeURIComponent(id)}/impersonate`);
-  const row = asRecord(unwrapApiData(data));
-  const user = asRecord(row.user);
-  const token = row.impersonationToken;
-  const role = typeof user.role === 'string' ? user.role.toUpperCase() : '';
-  const expiresAt = typeof row.expiresAt === 'string' && !Number.isNaN(Date.parse(row.expiresAt))
-    ? row.expiresAt
-    : typeof row.expiresIn === 'number' && row.expiresIn > 0 ? new Date(Date.now() + row.expiresIn * 1000).toISOString() : null;
-  if (
-    typeof token !== 'string' || !token || token.length > 16_384 || /\s/.test(token) ||
-    // Nomidan kirilgan foydalanuvchi panelga kiradi — rol panel rollaridan bo'lishi shart.
-    !expiresAt || (typeof user.id !== 'string' && typeof user.id !== 'number') || !isUserRole(role)
-  ) {
-    throw new Error('Serverdan kutilmagan javob olindi');
-  }
-  return { token, expiresAt, user: { id: String(user.id), name: readText(user, 'name') || '—', role } };
 }

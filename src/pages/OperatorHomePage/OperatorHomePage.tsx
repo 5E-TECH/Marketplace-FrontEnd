@@ -23,7 +23,7 @@ import {
 import { clock, durationLabel, outcomeLabel, rejectLabel, statusLabel } from '../../features/operator/lib/leadFormat';
 import { BOOKING_MINUTES, isNoAnswer } from '../../features/operator/lib/leadRules';
 import { isMultiItem } from '../../features/operator/lib/orderLines';
-import { isRemoteOpen, OPERATOR_PHONE_MISSING, REMOTE_WORK_ENDING, REMOTE_WORK_REQUIRED } from '../../features/operator/lib/remoteWork';
+import { isRemoteOpen, MOBILE_MISSING_HOLD_MS, OPERATOR_MOBILE_MISSING, REMOTE_ACCESS_DENIED } from '../../features/operator/lib/remoteWork';
 import { forgetLeadCall } from '../../features/operator/model/useLeadCall';
 import { useRemoteMode, useRemoteRefusalWatcher } from '../../features/operator/model/useRemoteMode';
 import { OperatorPhoneStub } from '../../features/operator/ui/OperatorPhoneStub';
@@ -46,8 +46,6 @@ import { DevicePill, SupervisorPhoneStrip, SupervisorStrip, useRedLeadToast, Wor
 import { useRedListQuery } from '../../features/supervisor/api/supervisorQueries';
 import deskStyles from './SupervisorDesk.module.css';
 import {
-  RemoteClosedCard,
-  RemoteEndingNote,
   RemoteGrantedCard,
   RemoteInfoCard,
   RemoteLoading,
@@ -55,7 +53,6 @@ import {
   RemoteOnlineFooter,
   RemoteStatusRow,
   type RemoteDevice,
-  type RemoteLastLead,
 } from './RemoteParts';
 import { confirmBlocked, RESULT_TILES, type DialogChoice, type ResultChoice } from './resultChoices';
 import styles from './OperatorWorkspace.module.css';
@@ -98,12 +95,13 @@ export default function OperatorHomePage() {
   const selfId = authUser ? String(authUser.id) : null;
   const { message, notification } = App.useApp();
   const queryClient = useQueryClient();
-  // FE-50 (DZ-11): kompyuter — ish joyi o'zgarmaydi; telefon va planshet — faqat admin ruxsati bilan (aks holda tushuntirish).
-  const { device, gate, remote } = useRemoteMode();
+  // FE-50 (DZ-11, BE-78): kompyuter — ish joyi o'zgarmaydi; telefon va planshet — server ruxsat bergandagina (aks holda
+  // tushuntirish).
+  const { device, gate } = useRemoteMode();
   const phone = device === 'PHONE';
   const remoteOpen = isRemoteOpen(gate);
   const remoteDevice: RemoteDevice | null = remoteOpen && device !== 'DESKTOP' ? device : null;
-  useRemoteRefusalWatcher(remoteOpen);
+  useRemoteRefusalWatcher(device);
   const now = useNow();
   const today = tashkentDate(now);
 
@@ -129,7 +127,8 @@ export default function OperatorHomePage() {
   const [resultError, setResultError] = useState<string | null>(null);
   const [nextError, setNextError] = useState<{ at: number; requestId: string | null } | null>(null);
   // Ish joyi yopilganda (5, 6, 30-kadrlar) oxirgi lid: buyurtma yoki natija saqlandi.
-  const [lastLead, setLastLead] = useState<RemoteLastLead | null>(null);
+  // BE-78: telefondan «Keyingi lid» 409 `OPERATOR_MOBILE_MISSING` — mobil raqam yo'q; tugma bir daqiqa o'chiq turadi.
+  const [mobileMissingAt, setMobileMissingAt] = useState<number | null>(null);
   const warned = useRef<string | null>(null);
   const expired = useRef<string | null>(null);
   const primaryRef = useRef<(() => void) | null>(null);
@@ -188,11 +187,9 @@ export default function OperatorHomePage() {
     expired.current = activeId;
     storeActive(null);
     void queryClient.invalidateQueries({ queryKey: operatorKeys.leads });
-    // Ish joyi «Hozir» yopildi — lid navbatga qaytgani yopilish kartasida yozilgan, alohida xabar yo'q.
-    if (gate === 'closed') return;
     const label = goneLead ? `${leadNumber(goneLead.id)} · ${goneLead.customerName}. ` : '';
     notification.warning({ title: t(bookedLeftRaw !== null && bookedLeftRaw <= 0 ? 'opw.bookingEnded' : 'opw.cardGone'), description: `${label}${t('opw.bookingEndedText')}`, placement: 'bottomRight', duration: 6 });
-  }, [activeId, bookedLeftRaw, gate, gone, goneLead, notification, queryClient, t]);
+  }, [activeId, bookedLeftRaw, gone, goneLead, notification, queryClient, t]);
 
   // Bron tugashiga 1 daqiqa qolganda ogohlantirish (operator-lid-kartasi 1).
   useEffect(() => {
@@ -220,11 +217,12 @@ export default function OperatorHomePage() {
 
   const leastLeft = bookings[0];
   let blockedReason: string | null = null;
-  // Masofadan: telefoniya yoki mobil raqam yo'q bo'lsa lid berilmaydi (36-kadr) — aks holda bron bekorga ketadi.
-  const remoteNoCall = remoteOpen && (!stateQuery.data?.callEnabled || !remote?.callPhone);
+  // Masofadan: telefoniya ulanmagan yoki server mobil raqam yo'qligini aytdi (409 `OPERATOR_MOBILE_MISSING`) — lid
+  // berilmaydi (36-kadr). Mobil raqamni operator API si bermaydi — bilish faqat «Keyingi lid» javobidan.
+  const mobileMissing = mobileMissingAt !== null && now - mobileMissingAt < MOBILE_MISSING_HOLD_MS;
+  const remoteNoCall = remoteOpen && (!stateQuery.data?.callEnabled || mobileMissing);
   if (state === 'OFFLINE') blockedReason = t(supervisor ? 'nzw.reasonOffline' : 'opw.reasonOffline');
   else if (state === 'BREAK') blockedReason = t('opw.reasonBreak');
-  else if (gate === 'ending') blockedReason = t('orw.reason.ending');
   else if (remoteNoCall) blockedReason = t('orw.reason.noCall');
   else if (bookings.length >= max) blockedReason = t('opw.reasonLimit', { max });
   else if (micGate) blockedReason = t(micGate === 'missing' ? 'osp.reason.missing' : micGate === 'requesting' ? 'osp.reason.asking' : 'osp.reason.denied');
@@ -254,10 +252,15 @@ export default function OperatorHomePage() {
       onSuccess: (lead) => setActiveId(lead.id),
       onError: (error) => {
         const code = getApiErrorCode(error);
-        // FE-50: masofadan ishlash o'chirilgan yoki mobil raqam yo'q — holat yangilanadi, sahifa o'zi ko'rsatadi.
-        if (code === REMOTE_WORK_REQUIRED || code === REMOTE_WORK_ENDING || code === OPERATOR_PHONE_MISSING) {
+        // FE-50 (BE-78): telefondan ruxsat yo'q — holat yangilanadi, sahifa o'zi yopiladi; mobil raqam yo'q — «Qo‘ng‘iroq
+        // ulanmagan» kartasi, «Keyingi lid» o'chadi.
+        if (code === REMOTE_ACCESS_DENIED) {
           void queryClient.invalidateQueries({ queryKey: operatorKeys.state });
-          if (code !== REMOTE_WORK_REQUIRED) void message.info(getApiErrorMessage(error));
+          return;
+        }
+        if (code === OPERATOR_MOBILE_MISSING) {
+          setMobileMissingAt(Date.now());
+          void message.info(getApiErrorMessage(error));
           return;
         }
         if (code === 'OPERATOR_ON_BREAK' || code === 'OPERATOR_OFFLINE' || code === 'BOOKING_LIMIT_REACHED' || code === 'LEAD_QUEUE_EMPTY') {
@@ -311,9 +314,6 @@ export default function OperatorHomePage() {
     submitResult.mutate({ id: activeCard.id, input }, {
       onSuccess: (result) => {
         savedToast(result, input.outcome);
-        setLastLead({ id: activeCard.id, name: activeCard.customerName, kind: 'result', at: Date.now() });
-        // «Suhbatdan keyin» o'chirilgan: natija kiritildi — ish joyi yopilgani darhol ko'rinadi.
-        if (gate === 'ending') void queryClient.invalidateQueries({ queryKey: operatorKeys.state });
         forgetLeadCall();
         setActiveId(null);
       },
@@ -343,8 +343,6 @@ export default function OperatorHomePage() {
         storeActive(null);
         forgetLeadCall();
         setDone({ ...request, card: confirmed, result, at });
-        setLastLead({ id: saved.id, name: saved.customerName, kind: 'order', at });
-        if (gate === 'ending') void queryClient.invalidateQueries({ queryKey: operatorKeys.state });
         const price = request.price;
         const fee = price ? (price.deliveryFee === 0 ? t('opo.free') : formatMoney(price.deliveryFee)) : null;
         notification.success({
@@ -448,6 +446,8 @@ export default function OperatorHomePage() {
     // Ruxsatsiz telefon va planshet (karkas-E 4.7; operator-masofaviy 1, 29): ish joyi ochilmaydi — faol bron haqida
     // eslatma, admin ruxsati yo'li, holat (bu qurilmadan o'zgarmaydi) va bugungi natija. Nazoratchi (FE-32,
     // nazoratchi-ish-joyi.mobil): faqat telefonda; masofaviy ruxsat yo'q — ruxsat qatori o'rniga «Nazorat» qatori.
+    // BE-78: server ruxsatsiz operatorning telefon/planshetdagi so'rovlarini rad etadi (403) — bron, holat va «Bugun»
+    // kelmasa ko'rsatilmaydi (soxta «0» yo'q), faqat «Ish joyi faqat kompyuterda» kartasi qoladi.
     const live = bookings[0];
     return (
       <OperatorPhoneStub
@@ -467,26 +467,13 @@ export default function OperatorHomePage() {
         ) : null}
       >
         {supervisor ? <SupervisorPhoneStrip queue={queue.data} selfId={selfId} /> : null}
-        {todaySection}
+        {stats.isError && !stats.data ? null : todaySection}
       </OperatorPhoneStub>
     );
   }
 
   if (gate === 'loading') {
     return <div className={styles.phonePage}><RemoteLoading /></div>;
-  }
-
-  if (gate === 'closed' && remote && device !== 'DESKTOP') {
-    // Ruxsat o'chirildi (TC4): shu qurilmadagi ish joyi yopildi, kompyuterdagisi ochiq. «Hozir» — suhbat uzilgan lid.
-    const dropped = remote.revokeMode === 'NOW' && activeId && !done
-      ? { id: activeId, name: card.data?.id === activeId ? card.data.customerName : '', kind: 'dropped' as const, at: remote.revokedAt ? Date.parse(remote.revokedAt) : now }
-      : null;
-    return (
-      <div className={styles.phonePage} data-testid="operator-remote-closed">
-        {phone ? <RemoteStatusRow readOnly /> : null}
-        <RemoteClosedCard remote={remote} device={device} last={dropped ?? lastLead} bookings={bookings.length} max={max} callbacks={callbacks.length} />
-      </div>
-    );
   }
 
   const queueColumn = (
@@ -508,13 +495,8 @@ export default function OperatorHomePage() {
     />
   );
 
-  // Masofadan ishlash tepasidagi eslatmalar: «Suhbatdan keyin» o'chirildi (4-kadr), qo'ng'iroq ulanmagan (36-kadr).
-  const remoteNotes = remoteDevice && remote ? (
-    <>
-      {gate === 'ending' ? <RemoteEndingNote remote={remote} device={remoteDevice} /> : null}
-      {remoteNoCall && gate !== 'ending' ? <RemoteNoCallCard /> : null}
-    </>
-  ) : null;
+  // Masofadan ishlash tepasidagi eslatma: qo'ng'iroq ulanmagan yoki mobil raqam yo'q (36-kadr).
+  const remoteNotes = remoteDevice && remoteNoCall ? <RemoteNoCallCard /> : null;
 
   if (activeCard) {
     return (
@@ -542,7 +524,6 @@ export default function OperatorHomePage() {
           detectedRef={detectedRef}
           modalRef={upsellModalRef}
           remote={remoteDevice}
-          callPhone={remote?.callPhone ?? null}
           top={remoteNotes}
           onDoneClose={closeDone}
         />
@@ -553,7 +534,7 @@ export default function OperatorHomePage() {
 
   const emptyQueue = queue.data !== undefined && queue.data.newLeads + queue.data.dueCallbacks === 0;
 
-  if (remoteDevice === 'PHONE' && remote) {
+  if (remoteDevice === 'PHONE') {
     // Telefon (operator-masofaviy.mobil): «Oflayn» — ruxsat berildi kartasi va «Onlayn bo'lish» (2-kadr); aks holda
     // navbat, rejalashtirilgan qo'ng'iroqlar va «Bugun» bir ustunda (3-kadr), kerak bo'lsa holat kartasi.
     let phoneBlock: ReactNode = null;
@@ -568,7 +549,7 @@ export default function OperatorHomePage() {
           </StateBlock>
         </section>
       );
-    } else if (emptyQueue && !remoteNoCall && gate !== 'ending') {
+    } else if (emptyQueue && !remoteNoCall) {
       phoneBlock = <RemoteInfoCard icon={<Inbox />} title={t('opw.emptyTitle')} text={t('orw.empty.text')} testId="remote-empty" />;
     }
     return (
@@ -579,7 +560,7 @@ export default function OperatorHomePage() {
             <div className={styles.remoteTop}>{remoteNotes}</div>
             {state === 'OFFLINE' ? (
               <>
-                <RemoteGrantedCard remote={remote} device="PHONE" max={max} now={now} />
+                <RemoteGrantedCard device="PHONE" max={max} />
                 {todaySection}
               </>
             ) : (

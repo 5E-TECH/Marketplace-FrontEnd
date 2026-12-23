@@ -56,6 +56,7 @@ import { financeTaxTranslations } from './financeTaxTranslations';
 import { supervisorTranslations } from './supervisorTranslations';
 import { redListTranslations } from './redListTranslations';
 import { problemOrdersTranslations } from './problemOrdersTranslations';
+import { sellerRatingTranslations } from './sellerRatingTranslations';
 import { supervisorWorkspaceTranslations } from './supervisorWorkspaceTranslations';
 import { operatorProfileTranslations } from './operatorProfileTranslations';
 import { callsPagesTranslations } from './callsPagesTranslations';
@@ -85,6 +86,7 @@ import { supervisorReportTranslations } from './supervisorReportTranslations';
 import { deliveryTestTranslations } from './deliveryTestTranslations';
 import { elchiForecastTranslations } from './elchiForecastTranslations';
 import { operatorMarketTranslations } from './operatorMarketTranslations';
+import { shiftTranslations } from './shiftTranslations';
 import { leadDistributionTranslations } from './leadDistributionTranslations';
 import { broadcastTranslations } from './broadcastTranslations';
 import { callEvaluationTranslations } from './callEvaluationTranslations';
@@ -199,10 +201,12 @@ export const translations = {
     ...deliveryTestTranslations.uz,
     ...elchiForecastTranslations.uz,
     ...operatorMarketTranslations.uz,
+    ...shiftTranslations.uz,
     ...leadDistributionTranslations.uz,
     ...broadcastTranslations.uz,
     ...callEvaluationTranslations.uz,
     ...problemOrdersTranslations.uz,
+    ...sellerRatingTranslations.uz,
   },
   ru: {
     'common.search': 'Поиск...', 'common.save': 'Сохранить', 'common.cancel': 'Отмена',
@@ -313,10 +317,12 @@ export const translations = {
     ...deliveryTestTranslations.ru,
     ...elchiForecastTranslations.ru,
     ...operatorMarketTranslations.ru,
+    ...shiftTranslations.ru,
     ...leadDistributionTranslations.ru,
     ...broadcastTranslations.ru,
     ...callEvaluationTranslations.ru,
     ...problemOrdersTranslations.ru,
+    ...sellerRatingTranslations.ru,
   },
   en: {
     'common.search': 'Search...', 'common.save': 'Save', 'common.cancel': 'Cancel',
@@ -427,10 +433,12 @@ export const translations = {
     ...deliveryTestTranslations.en,
     ...elchiForecastTranslations.en,
     ...operatorMarketTranslations.en,
+    ...shiftTranslations.en,
     ...leadDistributionTranslations.en,
     ...broadcastTranslations.en,
     ...callEvaluationTranslations.en,
     ...problemOrdersTranslations.en,
+    ...sellerRatingTranslations.en,
   },
 } as const satisfies Record<Language, Record<string, string>>;
 

@@ -1,7 +1,6 @@
 import { ArrowDown, Ban, ChevronDown, ChevronRight, CircleCheck, ExternalLink, Info, ListFilter, Lock, Search, SearchX, TriangleAlert, X } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import type { UserRole } from '../../../features/auth/model/authTypes';
 import { useAccountsQuery } from '../../../features/staff/api/staffQueries';
 import { displayName, lastLoginText } from '../../../features/staff/lib/staffFormat';
 import type { SellerStatus, UserAccount } from '../../../features/staff/model/staffTypes';
@@ -42,10 +41,8 @@ function sellerStatus(user: UserAccount): { status: SellerStatus; since: string 
 }
 
 interface SellersTabProps {
-  viewer: { id: string; role: UserRole };
   phone: boolean;
   onDialog: (state: StaffDialogState) => void;
-  onImpersonate: (user: UserAccount) => void;
 }
 
 /**
@@ -53,7 +50,7 @@ interface SellersTabProps {
  * lidlar, balans va jazolar «Sotuvchilar» bo'limida. Backend: `GET /admin/users?role=AFFILIATE` (sahifalangan); sahifalar
  * soni, jazo va oxirgi kirish — taklif (fe-15 §11).
  */
-export function SellersTab({ viewer, phone, onDialog, onImpersonate }: SellersTabProps) {
+export function SellersTab({ phone, onDialog }: SellersTabProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -65,7 +62,6 @@ export function SellersTab({ viewer, phone, onDialog, onImpersonate }: SellersTa
   const page = Math.max(1, Number(params.get('page')) || 1);
   const query = useAccountsQuery({ role: 'AFFILIATE', search, status: status || undefined, page: phone ? 1 : page, limit: phone ? phoneLimit : PAGE_SIZE });
   const unblock = useUnblockUser();
-  const superadmin = viewer.role === 'SUPERADMIN';
 
   const update = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(window.location.search);
@@ -84,9 +80,8 @@ export function SellersTab({ viewer, phone, onDialog, onImpersonate }: SellersTa
   const rows = query.data?.items ?? [];
   const total = query.data?.total ?? 0;
   const statusOptions: PillOption[] = [{ value: '', label: t('staff.filter.all') }, ...STATUSES.map((value) => ({ value, label: t(STATUS_VIEW[value].key) }))];
-  const onAction = (user: UserAccount, action: 'card' | 'impersonate' | 'block' | 'unblock') => {
-    if (action === 'impersonate') onImpersonate(user);
-    else if (action === 'block') onDialog({ kind: 'block', user });
+  const onAction = (user: UserAccount, action: 'card' | 'block' | 'unblock') => {
+    if (action === 'block') onDialog({ kind: 'block', user });
     else if (action === 'unblock') unblock.run(user);
   };
 
@@ -204,7 +199,6 @@ export function SellersTab({ viewer, phone, onDialog, onImpersonate }: SellersTa
                         <AccountRowMenu
                           label={t('staff.rowActions', { name })}
                           cardLabel={t('staff.sellers.card')}
-                          canImpersonate={superadmin && !blocked}
                           block={blocked ? 'unblock' : 'block'}
                           onAction={(action) => (action === 'card' ? void navigate(sellerCardPath(user.id)) : onAction(user, action))}
                         />

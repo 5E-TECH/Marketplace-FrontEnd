@@ -265,6 +265,9 @@ function ReviewBoard({ phone, routeId }: { phone: boolean; routeId: string | nul
         {env.isAdmin ? (
           <button type="button" role="tab" aria-selected={false} className={styles.tab} onClick={() => void navigate('/admin/sellers/broadcasts')}>{t('sel.tab.broadcasts')}</button>
         ) : null}
+        {env.isAdmin ? (
+          <button type="button" role="tab" aria-selected={false} className={styles.tab} onClick={() => void navigate('/admin/sellers/rating')}>{t('sel.tab.rating')}</button>
+        ) : null}
       </div>
       <span className={styles.refresh}>
         <RefreshCw aria-hidden />

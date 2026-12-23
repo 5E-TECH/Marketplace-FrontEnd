@@ -7,6 +7,7 @@ import { recordMockRegistration } from './sellerProfile';
 import { saveSelfWholesaler, validateRequisites } from './wholesalerCabinet';
 import { currentLegalRow, mockNowOf } from '../legalStore';
 import { db } from '../db';
+import { isRemoteRequest, remoteDenied, remoteGated } from '../remoteWork';
 
 /**
  * Sotuvchi SMS kodi (FE-04; backend BE-06 hali yo'q — taklif: docs/api-taklif/fe-04-sotuvchi.md).
@@ -105,6 +106,8 @@ export const sellerAuthHandlers = [
     // yuboriladi, to'g'ri kod raqam egasi ekanini isbotlagach — `ACCOUNT_BLOCKED` va sabab (karkassiz sahifa).
     const locked = accountLockResponse(account);
     if (locked) return locked;
+    // BE-78: SMS kod bilan kirish ham — ruxsatsiz operatorga telefon yoki planshetda sessiya ochilmaydi.
+    if (isRemoteRequest(request) && remoteGated(account)) return remoteDenied();
     return ok({ accessToken: mockTokenFor(account) }, 200, { 'Set-Cookie': sessionCookie(account) });
   }),
 

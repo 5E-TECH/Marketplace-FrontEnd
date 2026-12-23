@@ -50,6 +50,14 @@ import type {
 } from '../../features/selfEmployedReview/model/selfEmployedTypes';
 import type { LeadItem, LeadUpsellOffer } from '../../features/operator/model/operatorTypes';
 import type {
+  CreateShiftBody,
+  Shift,
+  ShiftDay,
+  ShiftReport,
+  ShiftSummary,
+  UpdateShiftBody,
+} from '../../features/shifts/model/shiftTypes';
+import type {
   AccountDiff,
   AccountTotals,
   AccountTypeTotal,
@@ -117,6 +125,7 @@ import type {
   SellerSanction,
   SellerStreamQuality,
 } from '../../features/sellerQuality/model/sellerQualityTypes';
+import type { RatingDay, RatingRules, SellerQuality } from '../../features/sellerRating/model/ratingTypes';
 import type {
   FraudSettingCancelResult,
   FraudSettingKey,
@@ -566,6 +575,24 @@ type _SellerHeldFees = Check<ExpectNoDrift<SellerHeldFees, Schemas['AffiliateHel
 type _SellerStreamQuality = Check<ExpectNoDrift<SellerStreamQuality, Schemas['AffiliateStreamQualityDto']>>;
 // prettier-ignore
 type _QualityRules = Check<ExpectNoDrift<QualityRules, Schemas['AffiliateQualityRulesDto']>>;
+/** FE-58 (BE-83): sotuvchi kunlik reytingi — `GET /affiliate/quality` (`rating`, `ratingHistory`, `rules.salePercent`). */
+// prettier-ignore
+type _RatingRules = Check<ExpectNoDrift<RatingRules, Schemas['AffiliateQualityRulesDto']>>;
+// prettier-ignore
+type _RatingDay = Check<ExpectNoDrift<RatingDay, Schemas['AffiliateQualityDayDto']>>;
+// prettier-ignore
+type _SellerQuality = Check<ExpectNoDrift<SellerQuality, Schemas['AffiliateQualityDto']>>;
+// prettier-ignore
+type _RatingValues = Check<ExpectAssignable<
+  [Schemas['AffiliateQualityRulesDto']['salePercent'], Schemas['AffiliateQualityDayDto']['quality'], Schemas['AffiliateQualityDayDto']['lowReasons'],
+    Schemas['AffiliateQualityDayDto']['validRate'], Schemas['AffiliateQualityDayDto']['confirmRate'], Schemas['AffiliateQualityDayDto']['saleRate'],
+    Schemas['AffiliateQualityDto']['quality'], Schemas['AffiliateQualityDto']['rating'], Schemas['AffiliateQualityDto']['ratingHistory'],
+    Schemas['AffiliateQualityDto']['sanction'], Schemas['AffiliateQualityDto']['measures']],
+  [RatingRules['salePercent'], RatingDay['quality'], RatingDay['lowReasons'],
+    RatingDay['validRate'], RatingDay['confirmRate'], RatingDay['saleRate'],
+    SellerQuality['quality'], SellerQuality['rating'], SellerQuality['ratingHistory'],
+    SellerQuality['sanction'], SellerQuality['measures']]
+>>;
 // prettier-ignore
 type _SellerQualityValues = Check<ExpectAssignable<
   [Schemas['AffiliateMeasureDto']['action'], Schemas['AffiliateMeasureDto']['streamId'], Schemas['AffiliateMeasureDto']['leadId'], Schemas['AffiliateSanctionDto']['kind'],
@@ -831,6 +858,32 @@ type _StaleLot = Check<ExpectNoDrift<StaleLot, Schemas['WholesalerStaleLotDto']>
 // prettier-ignore
 type _StaleLotReturnRequest = Check<ExpectNoDrift<StaleLotReturnRequest, Schemas['WholesalerStockLotReturnRequestDto']>>;
 
+/** FE-63: smena jadvali va davomat (BE-88 `/supervisor/shifts*`, `/operator/shifts*`). */
+// prettier-ignore
+type _Shift = Check<ExpectNoDrift<Shift, Schemas['OperatorShiftDto']>>;
+// prettier-ignore
+type _ShiftValues = Check<ExpectAssignable<Schemas['OperatorShiftDto'], Shift>>;
+// prettier-ignore
+type _ShiftDay = Check<ExpectNoDrift<ShiftDay, Schemas['OperatorShiftDayDto']>>;
+// prettier-ignore
+type _ShiftDayValues = Check<ExpectAssignable<Schemas['OperatorShiftDayDto'], ShiftDay>>;
+// prettier-ignore
+type _ShiftSummary = Check<ExpectNoDrift<ShiftSummary, Schemas['OperatorShiftSummaryDto']>>;
+// prettier-ignore
+type _ShiftSummaryValues = Check<ExpectAssignable<Schemas['OperatorShiftSummaryDto'], ShiftSummary>>;
+// prettier-ignore
+type _ShiftReport = Check<ExpectNoDrift<ShiftReport, Schemas['OperatorShiftReportDto']>>;
+// prettier-ignore
+type _ShiftReportValues = Check<ExpectAssignable<Schemas['OperatorShiftReportDto'], ShiftReport>>;
+// prettier-ignore
+type _CreateShiftBody = Check<ExpectNoDrift<CreateShiftBody, Schemas['CreateOperatorShiftDto']>>;
+// prettier-ignore
+type _CreateShiftValues = Check<ExpectAssignable<CreateShiftBody, Schemas['CreateOperatorShiftDto']>>;
+// prettier-ignore
+type _UpdateShiftBody = Check<ExpectNoDrift<UpdateShiftBody, Schemas['UpdateOperatorShiftDto']>>;
+// prettier-ignore
+type _UpdateShiftValues = Check<ExpectAssignable<UpdateShiftBody, Schemas['UpdateOperatorShiftDto']>>;
+
 /**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
  * "ishlatilmagan" deb hisoblanmasligi uchun. Union emas, tuple: hammasi
@@ -953,6 +1006,10 @@ export type ContractGuarded = [
   _SellerHeldFees,
   _SellerStreamQuality,
   _QualityRules,
+  _RatingRules,
+  _RatingDay,
+  _SellerQuality,
+  _RatingValues,
   _SellerQualityValues,
   _FraudSettingState,
   _FraudSettingValue,
@@ -1073,4 +1130,16 @@ export type ContractGuarded = [
   _StaleLotsValues,
   _StaleLot,
   _StaleLotReturnRequest,
+  _Shift,
+  _ShiftValues,
+  _ShiftDay,
+  _ShiftDayValues,
+  _ShiftSummary,
+  _ShiftSummaryValues,
+  _ShiftReport,
+  _ShiftReportValues,
+  _CreateShiftBody,
+  _CreateShiftValues,
+  _UpdateShiftBody,
+  _UpdateShiftValues,
 ];

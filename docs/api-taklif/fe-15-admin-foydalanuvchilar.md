@@ -28,7 +28,7 @@ Mock **taklif bo'yicha** ishlaydi: masalan, admin ham xodim qo'shadi. Backenddag
 | Bloklash / blokdan chiqarish | `POST /admin/users/{id}/block`, `…/unblock` | ADMIN, SUPERADMIN | Tana yo'q, javob 201. O'zini — 409. Admin va superadminni faqat superadmin bloklaydi (403) |
 | 2FA tiklash | `POST /admin/users/{id}/2fa/reset` | **faqat SUPERADMIN** | Sir va zaxira kodlar o'chadi, sessiyalar bekor, audit `user.2fa.reset` |
 | Audit | `GET /admin/audit` | ADMIN, SUPERADMIN | Filtrlar: `actorId`, `action`, `entityType`, `entityId`, sanalar. Kartadagi «Oxirgi amallari» va rol tarixi shundan |
-| Nomidan kirish | `POST /admin/users/{id}/impersonate` | **faqat SUPERADMIN** | Faqat AFFILIATE va WHOLESALER (boshqasi — 403). O'zi yoki bloklangan/faol bo'lmagan hisob — 409. Javob 200: `{impersonationToken, expiresIn: 900, expiresAt, user}`; token refresh qilinmaydi, audit `user.impersonate` |
+| Nomidan kirish | `POST /admin/users/{id}/impersonate` | — | **Olib tashlandi** (EQ-40 «O'chirilsin», BE-138, backend 5b740fc): yo'l yo'q, `impersonatedBy` li eski token 401. Kabinetda menyu bandi va banner yo'q; audit matni `user.impersonate` eski yozuvlar uchun qoldi |
 | Operator telefoni (FE-105) | `GET`, `PUT`, `DELETE /admin/operators/{id}/phone` | ADMIN, SUPERADMIN | `PUT {kind: EXTENSION \| MOBILE, value}`. Biriktirilmagan — `GET` 404. Telefon faqat operator, nazoratchi va superadminga (boshqasi — 400). Noto'g'ri raqam — 400, band raqam — 409. Audit `operator.phone.set`, `operator.phone.delete` (§13) |
 
 **Xodimlar ro'yxati.** Backendda «hamma xodim» filtri yo'q, shuning uchun frontend har xodim roli uchun
@@ -192,7 +192,7 @@ D5 oynasida «Sabab *» maydoni bor: «Xodim ekanini avval telefon orqali tekshi
 - `GET /admin/users/{id}` va `POST …/block|unblock` topilmagan foydalanuvchiga 409 qaytaradi, `PATCH …/role` esa 404.
   Bir xil bo'lsin (404).
 - `POST …/block|unblock` 201 qaytaradi; 200 kutiladi (`@HttpCode`).
-- `POST /admin/users/{id}/impersonate` faqat sotuvchi va optovik uchun, xodim uchun emas.
+- ~~`POST /admin/users/{id}/impersonate` faqat sotuvchi va optovik uchun, xodim uchun emas.~~ Yo'l olib tashlandi (EQ-40, BE-138).
 - `docs/C6.1-ADMIN-TEAM.md` va `docs/C6.5-USER-ACCESS.md` eski rollarni (SELLER, BUYER, OPERATOR) yozadi.
 
 ## 11. «Sotuvchilar» va «Optoviklar» yorliqlari
@@ -227,8 +227,7 @@ Sotuvchi parol bilan kirmaydi (telefon va SMS kod). Shuning uchun blokdan chiqar
 yuborilgan (`cabinet`, fe-25 taklifi) optoviklar. Ko'rsatiladi: «Kim kiradi» (rahbar, telefon), holat, kabinet ochilgan
 payt va oxirgi faollik. Yorliqdagi son — `GET /admin/users?role=WHOLESALER` ning `total` i.
 
-**Nomidan kirish** — sotuvchi va optovik qator menyusida, faqat superadmin va faqat faol hisob uchun. Tasdiq oynasidan
-keyin kabinet 15 daqiqaga ochiladi. «Chiqish» bosilsa yoki muddat tugasa, admin shu yorliqqa qaytadi.
+**Nomidan kirish** — olib tashlandi (EQ-40 «O'chirilsin», BE-138): sotuvchi va optovik qator menyusida bu band yo'q.
 
 ## 12. «Rollar va ruxsatlar» yorlig'i
 

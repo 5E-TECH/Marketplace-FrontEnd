@@ -6,7 +6,7 @@ import { installMockApi } from './support/mockApi';
 
 /**
  * FE-15 «Sotuvchilar» va «Optoviklar» yorliqlari (admin-foydalanuvchilar.holatlar «Tablar»): hisob ko'rinishi —
- * holat va jazo, sahifalash, filtr va qidiruv (sahifa kodi ham), bloklash, «Nomidan kirish» (faqat superadmin).
+ * holat va jazo, sahifalash, filtr va qidiruv (sahifa kodi ham), bloklash. «Nomidan kirish» olib tashlangan (EQ-40, BE-138).
  * Mock: 41 sotuvchi (Ilhom B. — haqi ushlangan, Diyor S. — ogohlantirilgan, Bobur Y. — bloklangan), 1 optovik hisobi.
  */
 test.use({ viewport: { width: 1440, height: 1000 } });
@@ -93,7 +93,6 @@ test('«Sotuvchilar»: holat filtri, sahifa kodi bo‘yicha qidiruv va bo‘sh n
 test('sotuvchini bloklash: sotuvchi oqibatlari, sahifalar to‘xtaydi; blokdan chiqarish — SMS bilan, parolsiz', async ({ page }) => {
   await openSellers(page);
   await sellerRow(page, 'Bekzod M.').getByRole('button', { name: 'Bekzod M. amallari' }).click();
-  // Admin «Nomidan kirish» ni ko'rmaydi — faqat superadmin.
   await expect(page.getByRole('menuitem', { name: 'Nomidan kirish' })).toHaveCount(0);
   await page.getByRole('menuitem', { name: 'Bloklash' }).click();
 
@@ -118,28 +117,16 @@ test('sotuvchini bloklash: sotuvchi oqibatlari, sahifalar to‘xtaydi; blokdan c
   await expect(sellerRow(page, 'Bekzod M.')).toContainText('Faol');
 });
 
-test('superadmin sotuvchi nomidan kiradi: tasdiq, kabinet va «Chiqish» — «Sotuvchilar» yorlig‘iga qaytadi', async ({ page }) => {
+test('EQ-40: superadmin menyusida «Nomidan kirish» yo‘q — karta va bloklash qoladi', async ({ page }) => {
   await openSellers(page, '900000008');
   await sellerRow(page, 'Jasur T.').getByRole('button', { name: 'Jasur T. amallari' }).click();
-  await page.getByRole('menuitem', { name: 'Nomidan kirish' }).click();
-
-  const dialog = page.getByTestId('staff-impersonate-dialog');
-  await expect(dialog).toContainText('Jasur T. nomidan kirilsinmi?');
-  await expect(dialog).toContainText('15 daqiqa');
-  await dialog.getByRole('button', { name: 'Nomidan kirish' }).click();
-
-  await expect(page).toHaveURL(/\/affiliate/);
-  const banner = page.getByTestId('impersonation-banner');
-  await expect(banner).toContainText('Siz Jasur Toshmatov nomidan ko‘ryapsiz');
-  expect(db.userAudit[0]).toMatchObject({ action: 'user.impersonate', entityId: 'U-0001' });
-
-  await banner.getByRole('button', { name: 'Chiqish' }).click();
-  await expect(page).toHaveURL(/\/admin\/users\?tab=affiliates$/);
-  await expect(page.getByTestId('impersonation-banner')).toHaveCount(0);
-  await expect(sellers(page)).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Sotuvchi kartasi' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Bloklash' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Nomidan kirish' })).toHaveCount(0);
+  await expect(page.getByRole('menuitem')).toHaveCount(2);
 });
 
-test('bloklangan sotuvchi nomidan kirib bo‘lmaydi — menyuda yo‘q', async ({ page }) => {
+test('bloklangan sotuvchi: menyuda «Blokdan chiqarish», «Nomidan kirish» yo‘q', async ({ page }) => {
   await openSellers(page, '900000008');
   await sellerRow(page, 'Bobur Y.').getByRole('button', { name: 'Bobur Y. amallari' }).click();
   await expect(page.getByRole('menuitem', { name: 'Blokdan chiqarish' })).toBeVisible();
@@ -159,8 +146,10 @@ test('«Optoviklar»: kabinet hisobi — kim kiradi, kabinet ochilgan, karta va 
   await expect(page.getByText('Optovik hisobini admin «Optoviklar» bo‘limida ochadi')).toBeVisible();
   await expect(page.getByRole('link', { name: '«Optoviklar» bo‘limi' })).toHaveAttribute('href', '/admin/wholesalers');
 
+  // EQ-40: superadmin ham «Nomidan kirish» ni ko'rmaydi — menyuda faqat karta.
   await table.getByRole('button', { name: 'Namuna Savdo MChJ amallari' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Nomidan kirish' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Optovik kartasi' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Nomidan kirish' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await table.getByRole('link', { name: 'Optovik kartasi' }).click();
   await expect(page).toHaveURL(/\/admin\/wholesalers\/[^/]+$/);
