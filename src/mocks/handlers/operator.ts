@@ -332,6 +332,8 @@ function makeLead(seed: Seed): LeadCard {
     customerName: seed.name,
     // Backend `maskPhone` (lead-card.service): faqat oxirgi 4 raqam — `****4567`.
     phoneMasked: `****${seed.last4 ?? String(seeded(seed.id, 1000, 9999))}`,
+    // BE-139: to‘liq raqam faqat telefoniyasiz rejimda (sozlama) — mock telefoniyali rejimda, null.
+    phone: null,
     product: { id: offer.id, name: offer.name, salePrice: offer.salePrice },
     quantity,
     address: address && { ...address, whereDeliver: 'CENTER', confirmedAt: null, editedByOperator: false },

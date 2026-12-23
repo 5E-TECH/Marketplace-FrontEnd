@@ -1,0 +1,90 @@
+/* Admin «Sayt kontenti» (admin-sayt-kontenti №185 — taxta chizilmagan): ro'yxat «Akademiya» / «Sahifalar» naqshidan
+   (holat kartalari, panel, jadval, telefon kartalari), oynalar — kurs va dars oynalaridan (maydon, rasm yuklash). */
+
+.counts { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+.counts[data-columns='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+.counts > * { grid-column: auto !important; }
+
+.cacheNote { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--color-sunken); color: var(--color-text); font-size: 13px; line-height: 19px; }
+.cacheNote > svg { flex: 0 0 18px; width: 18px; height: 18px; margin-top: 1px; color: var(--color-text-secondary); }
+.cacheNote strong { font-weight: 700; }
+
+/* ── Jadval ── */
+.orderCell { width: 1%; }
+.order { display: inline-flex; align-items: center; gap: 2px; }
+.orderNo { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 28px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bannerCell { max-width: 460px; white-space: normal !important; }
+.bannerMain { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.thumb { display: block; flex: none; width: 112px; height: 48px; overflow: hidden; border-radius: 8px; background: var(--color-sunken); object-fit: cover; }
+.thumb[data-empty] { display: inline-flex; align-items: center; justify-content: center; color: var(--color-text-faint); }
+.thumb[data-empty] > svg { width: 18px; height: 18px; }
+.bannerText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bannerTitle { color: var(--color-text); font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.bannerLink { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+.bannerLink > svg { flex: none; width: 12px; height: 12px; }
+.period { display: flex; flex-direction: column; color: var(--color-text); font-size: 13px; line-height: 19px; font-variant-numeric: tabular-nums; }
+.period > span:last-child { color: var(--color-text-secondary); }
+.statusCell { white-space: normal !important; }
+.statusStack { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.statusHint { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.statusHint[data-tone='danger'] { color: var(--color-danger); font-weight: 600; }
+.actions { display: inline-flex; align-items: center; gap: 2px; }
+.thumbs { display: flex; align-items: center; gap: 4px; }
+.thumbs > img, .thumbs > span { display: block; flex: none; width: 36px; height: 36px; overflow: hidden; border-radius: 8px; background: var(--color-sunken); object-fit: cover; }
+.thumbs > span[data-more] { display: inline-flex; align-items: center; justify-content: center; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* ── Telefon kartalari ── */
+.card { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
+.cardImage { display: block; width: 100%; height: 96px; overflow: hidden; border-radius: 10px; background: var(--color-sunken); object-fit: cover; }
+.cardTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-width: 0; }
+.cardTitle { min-width: 0; margin: 0; color: var(--color-text); font-size: 15px; line-height: 22px; font-weight: 700; overflow-wrap: anywhere; }
+.cardMeta { display: flex; flex-direction: column; gap: 2px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cardActions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.touch { width: 44px !important; height: 44px !important; }
+
+/* ── Oynalar ── */
+.imageBox { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.imagePreview { display: block; width: 100%; max-height: 180px; overflow: hidden; border-radius: 12px; background: var(--color-sunken); object-fit: cover; }
+.imageActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fileInput { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.dropButton { width: 100%; margin: 0; font-family: inherit; color: var(--color-text); }
+.periodRow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.inlineAction { display: inline-flex; align-items: center; align-self: flex-start; gap: 6px; height: 32px; margin: 6px 0 0; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--color-action); font-family: inherit; font-size: 13px; line-height: 18px; font-weight: 600; cursor: pointer; }
+.inlineAction:hover { background: var(--color-action-soft); }
+.inlineAction:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.switchRow { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 12px; cursor: pointer; }
+.switchRow > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.switchRow strong { font-size: 14px; line-height: 20px; }
+.switchRow small { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.preview { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+.picker { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.results, .selected { margin: 0; padding: 0; list-style: none; border: 1px solid var(--color-border); border-radius: 12px; }
+.results { max-height: 232px; overflow-y: auto; }
+.results > li + li, .selected > li + li { border-top: 1px solid var(--color-border); }
+.productRow { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 8px 6px 10px; box-sizing: border-box; }
+.productThumb { display: block; flex: none; width: 36px; height: 36px; overflow: hidden; border-radius: 8px; background: var(--color-sunken); object-fit: cover; }
+.productText { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.productName { color: var(--color-text); font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.productSub { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.productSub[data-tone='warning'] { color: var(--color-warning); font-weight: 600; }
+.pickerEmpty { margin: 0; padding: 12px 14px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.addButton { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 36px; margin: 0; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--color-action); font-family: inherit; font-size: 13px; line-height: 18px; font-weight: 600; cursor: pointer; }
+.addButton > svg { width: 16px; height: 16px; }
+.addButton:hover:not(:disabled) { background: var(--color-action-soft); }
+.addButton:disabled { color: var(--color-text-faint); cursor: not-allowed; }
+.addButton:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+@media (max-width: 767.98px) {
+  .counts, .counts[data-columns='4'] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .counts > :first-child { grid-column: 1 / -1 !important; }
+  .periodRow { grid-template-columns: minmax(0, 1fr); }
+}
+
+.productThumb[data-empty] { display: inline-flex; align-items: center; justify-content: center; color: var(--color-text-faint); }
+.productThumb[data-empty] > svg { width: 16px; height: 16px; }
+
+/* Telefonda panel ichki chegarasiz (sotuvchilar ro'yxati kabi) — izoh va bloklar chetga yopishmasin. */
+[data-layout='phone'] > section > .cacheNote { margin: 12px 16px 0; }
+[data-layout='phone'] > section > .foot { padding: 12px 16px 16px; }
+[data-layout='phone'] > section > .missingBox { margin: 12px 16px; }

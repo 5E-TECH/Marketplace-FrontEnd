@@ -16,6 +16,7 @@ import {
   House,
   Inbox,
   Landmark,
+  LayoutTemplate,
   Link,
   ListChecks,
   ListOrdered,
@@ -171,6 +172,8 @@ const users = () => import('../../pages/AdminUsersPage/AdminUsersPage');
 const withdrawals = () => import('../../pages/FinanceWithdrawalsPage/FinanceWithdrawalsPage');
 const selfEmployed = () => import('../../pages/AdminSelfEmployedPage/AdminSelfEmployedPage');
 const academyAdmin = () => import('../../pages/AdminAcademyPage/AdminAcademyPage');
+// Sayt kontenti: bannerlar va to‘plamlar (FE-55) — bitta sahifa, ikki bo‘lim.
+const siteContent = () => import('../../pages/AdminSiteContentPage/AdminSiteContentPage');
 // Optovik «Buyurtmalar» va «Sotuv hisoboti» (FE-41).
 const wholesalerOrders = () => import('../../pages/WholesalerOrdersPage/WholesalerOrdersPage');
 const wholesalerStock = () => import('../../pages/WholesalerStockPage/WholesalerStockPage');
@@ -354,6 +357,9 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/admin/inventory/wholesaler-returns', load: wholesalerHandover, roles: ADMIN_ROLES, label: 'nav.toWholesaler', section: '/admin/inventory' },
   // FE-75: inventarizatsiya natijasi va farqni tasdiqlash (OMB-7) — «Qoldiq → Inventarizatsiya» qatoridan.
   { path: '/admin/inventory/counts/:countId', load: () => import('../../pages/AdminInventoryCountPage/AdminInventoryCountPage'), roles: ADMIN_ROLES, label: 'nav.stock', section: '/admin/inventory' },
+  // FE-55: sayt kontenti — bannerlar (C6.9) va to‘plamlar (BE-136); «To‘plamlar» — o‘sha sahifaning ikkinchi bo‘limi.
+  { path: '/admin/content', load: siteContent, roles: ADMIN_ROLES, label: 'staff.menuItem.siteContent', navIcon: <LayoutTemplate />, navGroup: 'navGroup.catalog' },
+  { path: '/admin/content/collections', load: siteContent, roles: ADMIN_ROLES, label: 'staff.menuItem.siteContent', section: '/admin/content' },
   // «Sotuvchilar» (FE-35, admin-sotuvchilar), sotuvchi kartasi (admin-sotuvchi-karta) va «Sahifalar» (admin-sahifalar).
   { path: '/admin/sellers', load: () => import('../../pages/AdminSellersPage/AdminSellersPage'), roles: ADMIN_ROLES, label: 'adminNav.sellerList', navIcon: <Store />, navGroup: 'navGroup.partners' },
   // «Sotuvchilar» yorliqlari: «JShShIR tekshiruvi» (FE-20, admin-jshshir) — admin ko'radi, moliya qaror qiladi; «Sahifalar» — o'z kartasi bilan.
