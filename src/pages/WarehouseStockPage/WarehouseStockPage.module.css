@@ -114,6 +114,18 @@
 .skuNumbers strong { font-size: 16px; line-height: 22px; color: var(--color-text); }
 .skuNumbers .zero { align-items: flex-start; }
 
+/* Inventarizatsiya (FE-75; ombor-inventarizatsiya taxtasi chizilmagan — «Muddat» bilan bir uslubda). */
+.table tbody tr[data-link] { cursor: pointer; }
+.table tbody tr[data-link]:hover > td { background: var(--color-sunken); }
+.table .rowAction { width: 1%; padding-right: 8px; text-align: right; }
+.primaryLink { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; margin: 0; padding: 0 18px; box-sizing: border-box; border: 0; border-radius: 12px; background: var(--color-action); color: #fff; font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; text-decoration: none; cursor: pointer; }
+.primaryLink:hover { background: var(--color-action-hover); color: #fff; }
+.secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+.skuCards > li[data-count] { gap: 8px; cursor: pointer; }
+.cardLine { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.cardLine > :first-child { min-width: 0; }
+.pager { display: flex; align-items: center; justify-content: flex-end; gap: 12px; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+
 @container content (max-width: 839.98px) {
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pair { grid-template-columns: 1fr; }

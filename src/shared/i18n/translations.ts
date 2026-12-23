@@ -90,6 +90,7 @@ import { shiftTranslations } from './shiftTranslations';
 import { leadDistributionTranslations } from './leadDistributionTranslations';
 import { broadcastTranslations } from './broadcastTranslations';
 import { callEvaluationTranslations } from './callEvaluationTranslations';
+import { inventoryCountTranslations } from './inventoryCountTranslations';
 
 export const translations = {
   uz: {
@@ -205,6 +206,7 @@ export const translations = {
     ...leadDistributionTranslations.uz,
     ...broadcastTranslations.uz,
     ...callEvaluationTranslations.uz,
+    ...inventoryCountTranslations.uz,
     ...problemOrdersTranslations.uz,
     ...sellerRatingTranslations.uz,
   },
@@ -321,6 +323,7 @@ export const translations = {
     ...leadDistributionTranslations.ru,
     ...broadcastTranslations.ru,
     ...callEvaluationTranslations.ru,
+    ...inventoryCountTranslations.ru,
     ...problemOrdersTranslations.ru,
     ...sellerRatingTranslations.ru,
   },
@@ -437,6 +440,7 @@ export const translations = {
     ...leadDistributionTranslations.en,
     ...broadcastTranslations.en,
     ...callEvaluationTranslations.en,
+    ...inventoryCountTranslations.en,
     ...problemOrdersTranslations.en,
     ...sellerRatingTranslations.en,
   },

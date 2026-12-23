@@ -1,4 +1,4 @@
-import { Archive, Ban, CircleAlert, CircleCheck, CircleDot, CircleMinus, CirclePause, CircleQuestionMark, CircleX, Clock, FileCheck, Package, Pencil, TriangleAlert, Undo2, type LucideIcon } from 'lucide-react';
+import { Archive, Ban, CalendarClock, CircleAlert, CircleCheck, CircleDot, CircleMinus, CirclePause, CircleQuestionMark, CircleX, Clock, FileCheck, Package, Pencil, ScanBarcode, TriangleAlert, Undo2, type LucideIcon } from 'lucide-react';
 import type { TranslationKey } from '../../i18n/translations';
 import type { BadgeTone } from '../Badge/Badge';
 
@@ -118,6 +118,18 @@ export const STATUS_FAMILIES = {
   contract: {
     SIGNED: { tone: 'success', icon: FileCheck },
     MISSING: { tone: 'warning', icon: TriangleAlert },
+  },
+  /**
+   * Inventarizatsiya (FE-75, OMB-7; ombor-inventarizatsiya holatlari): rejalashtirilgan · sanalmoqda · farq > 0,5% ·
+   * yakunlandi. OVER_THRESHOLD — server kodi emas: tasdiq kutayotgan (REVIEW) va farqi chegaradan oshgan vazifa.
+   */
+  inventoryCount: {
+    PLANNED: { tone: 'info', icon: CalendarClock },
+    COUNTING: { tone: 'warning', icon: ScanBarcode },
+    REVIEW: { tone: 'orange', icon: Clock },
+    OVER_THRESHOLD: { tone: 'danger', icon: TriangleAlert },
+    COMPLETED: { tone: 'success' },
+    CANCELLED: { tone: 'neutral', icon: Ban },
   },
 } as const satisfies Record<string, Record<string, StatusEntry>>;
 
