@@ -432,7 +432,8 @@
  * FE-106 (BE-139, telefoniyasiz rejim): to'liq raqam, «Nusxalash» va «Qo'ng'iroq qilish» (`tel:` havola). Dizayn taxtasi
  * yo'q — kartaning mavjud uslubi: raqam 600, tugmalar «Nusxa olish» va pastki paneldagi qo'ng'iroq tugmasi kabi.
  */
-.phoneLine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+/* Raqam «Telefon» yorlig'i bilan bir qatorda, tugmalar uning ostida — hamma kenglikda bir xil (tekislash buzilmaydi). */
+.phoneLine { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .phoneNumber { font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .phoneActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .callLink {
