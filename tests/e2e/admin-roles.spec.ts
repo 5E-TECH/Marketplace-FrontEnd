@@ -42,7 +42,7 @@ test('sakkiz rol: faqat ko‘rish, sonlar va ismlar, menyu bandlari, noma’lum 
   await expect(table).toContainText('Tashqi foydalanuvchilar · 2 rol');
   await expect(roleRow(page, 'SUPERADMIN')).toContainText('Rahbariyat');
   await expect(roleRow(page, 'SUPERADMIN')).not.toContainText('13-qaror');
-  await expect(roleRow(page, 'SUPERADMIN')).toContainText('19 bandM1 da 17');
+  await expect(roleRow(page, 'SUPERADMIN')).toContainText('19 bandM1 da 18');
   await expect(roleRow(page, 'SUPERADMIN')).toContainText('Akmal S.');
   await expect(roleRow(page, 'ADMIN')).toContainText('Nodira K. (siz)');
   await expect(roleRow(page, 'FINANCE')).toContainText('2Gulnora S., Ozoda B.');
@@ -158,7 +158,7 @@ test.describe('telefon', () => {
   test('rol kartasi → rol sahifasi («‹ Rollar va ruxsatlar»), operator — jami va jamoa havolasi', async ({ page }) => {
     await openRoles(page);
     const cards = page.getByTestId('roles-cards');
-    await expect(cards.getByRole('link', { name: 'Superadmin: 1 — rol sahifasini ochish' })).toContainText('Parol + ilovadagi kod · 19 band, M1 da 17');
+    await expect(cards.getByRole('link', { name: 'Superadmin: 1 — rol sahifasini ochish' })).toContainText('Parol + ilovadagi kod · 19 band, M1 da 18');
     await cards.getByRole('link', { name: 'Operator: 13 — rol sahifasini ochish' }).click();
 
     await expect(pageTitle(page)).toHaveText('Operator');

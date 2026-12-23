@@ -16,6 +16,7 @@ import {
   House,
   Inbox,
   Landmark,
+  LayoutTemplate,
   Link,
   ListChecks,
   ListOrdered,
@@ -168,6 +169,8 @@ const users = () => import('../../pages/AdminUsersPage/AdminUsersPage');
 // Pul yechish so'rovlari va JShShIR tekshiruvi (FE-20).
 const withdrawals = () => import('../../pages/FinanceWithdrawalsPage/FinanceWithdrawalsPage');
 const selfEmployed = () => import('../../pages/AdminSelfEmployedPage/AdminSelfEmployedPage');
+// «Sayt kontenti · Takroriy xarid» (FE-83) — bo'lim manzili va tab manzili bitta sahifa.
+const repeatCampaigns = () => import('../../pages/AdminRepeatCampaignsPage/AdminRepeatCampaignsPage');
 // Optovik «Buyurtmalar» va «Sotuv hisoboti» (FE-41).
 const wholesalerOrders = () => import('../../pages/WholesalerOrdersPage/WholesalerOrdersPage');
 const wholesalerStock = () => import('../../pages/WholesalerStockPage/WholesalerStockPage');
@@ -195,6 +198,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/affiliate/leads', load: () => import('../../pages/AffiliateLeadsPage/AffiliateLeadsPage'), roles: ['AFFILIATE'], label: 'nav.leads', navIcon: <Inbox /> },
   { path: '/affiliate/leads/:leadId', load: () => import('../../pages/AffiliateLeadsPage/AffiliateLeadsPage'), roles: ['AFFILIATE'], label: 'nav.leads', section: '/affiliate/leads' },
   { path: '/affiliate/balance', load: () => import('../../pages/AffiliateBalancePage/AffiliateBalancePage'), roles: ['AFFILIATE'], label: 'nav.balance', navIcon: <Wallet /> },
+  // FE-83: «Balans · Takroriy xarid» (sotuvchi-takroriy-ulush №94; karkas-E: «Balans» ichidagi tab) — takroriy xarid ulushi.
+  { path: '/affiliate/balance/repeat-share', load: () => import('../../pages/AffiliateRepeatSharePage/AffiliateRepeatSharePage'), roles: ['AFFILIATE'], label: 'nav.balance', section: '/affiliate/balance' },
   { path: '/affiliate/postback', load: () => import('../../pages/AffiliatePostbackPage/AffiliatePostbackPage'), roles: ['AFFILIATE'], label: 'nav.postbackApi', navIcon: <Webhook /> },
   { path: '/affiliate/postback/log', load: () => import('../../pages/AffiliateDeliveryLogPage/AffiliateDeliveryLogPage'), roles: ['AFFILIATE'], label: 'nav.postbackApi', section: '/affiliate/postback' },
   { path: '/affiliate/postback/keys', load: () => import('../../pages/AffiliateApiKeysPage/AffiliateApiKeysPage'), roles: ['AFFILIATE'], label: 'nav.postbackApi', section: '/affiliate/postback' },
@@ -345,6 +350,10 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/admin/inventory/wholesaler-returns', load: wholesalerHandover, roles: ADMIN_ROLES, label: 'nav.toWholesaler', section: '/admin/inventory' },
   // FE-75: inventarizatsiya natijasi va farqni tasdiqlash (OMB-7) — «Qoldiq → Inventarizatsiya» qatoridan.
   { path: '/admin/inventory/counts/:countId', load: () => import('../../pages/AdminInventoryCountPage/AdminInventoryCountPage'), roles: ADMIN_ROLES, label: 'nav.stock', section: '/admin/inventory' },
+  // FE-83: «Sayt kontenti» (karkas-E: Katalog guruhi, «Qoldiq» dan keyin) — hozircha bitta tab «Takroriy xarid»
+  // (admin-takroriy-xarid №189): kampaniyalar, ulush foizi, mijoz roziligi. Bo'lim manzili shu sahifani ochadi.
+  { path: '/admin/site-content', load: repeatCampaigns, roles: ADMIN_ROLES, label: 'staff.menuItem.siteContent', navIcon: <LayoutTemplate />, navGroup: 'navGroup.catalog' },
+  { path: '/admin/site-content/repeat-purchase', load: repeatCampaigns, roles: ADMIN_ROLES, label: 'staff.menuItem.siteContent', section: '/admin/site-content' },
   // «Sotuvchilar» (FE-35, admin-sotuvchilar), sotuvchi kartasi (admin-sotuvchi-karta) va «Sahifalar» (admin-sahifalar).
   { path: '/admin/sellers', load: () => import('../../pages/AdminSellersPage/AdminSellersPage'), roles: ADMIN_ROLES, label: 'adminNav.sellerList', navIcon: <Store />, navGroup: 'navGroup.partners' },
   // «Sotuvchilar» yorliqlari: «JShShIR tekshiruvi» (FE-20, admin-jshshir) — admin ko'radi, moliya qaror qiladi; «Sahifalar» — o'z kartasi bilan.

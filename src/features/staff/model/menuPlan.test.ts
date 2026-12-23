@@ -21,8 +21,8 @@ describe('rol menyusi rejasi (karkas-E §2) va ruxsatlar (admin-rollar)', () => 
       SUPERVISOR: { total: 9, current: SUPERVISOR_WORKSPACE ? 9 : 8 },
       WAREHOUSE: { total: 8, current: 8 },
       FINANCE: { total: 8, current: 7 },
-      ADMIN: { total: 18, current: 17 },
-      SUPERADMIN: { total: 19, current: 17 },
+      ADMIN: { total: 18, current: 18 },
+      SUPERADMIN: { total: 19, current: 18 },
     });
   });
 
