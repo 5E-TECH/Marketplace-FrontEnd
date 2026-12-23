@@ -172,3 +172,12 @@ a.card:hover { background: var(--color-row-hover); color: var(--color-text); }
   .period { display: flex; }
   .period > button { flex: 1 1 0; }
 }
+
+/* ── Qurilmaga bog'langan operator (admin-operatorlar-jamoasi.holatlar «Qurilma bog‘langan», TEL-10) ── */
+.devices { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.device { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; min-width: 0; padding: 12px 14px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); }
+.deviceIcon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: var(--color-surface); color: var(--color-text-secondary); }
+.deviceIcon > svg { width: 20px; height: 20px; }
+.deviceText { display: flex; flex: 1 1 300px; flex-direction: column; min-width: 0; }
+.deviceTitle { overflow-wrap: anywhere; color: var(--color-text); font-size: 14px; line-height: 20px; font-weight: 600; }
+.deviceSub { overflow-wrap: anywhere; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }

@@ -11,6 +11,7 @@ import {
   type MockTwoFactorAccount,
 } from '../fixtures/twoFactor';
 import { allMockAccounts, digitsOf, findMockUser, findMockUserById, MOCK_WRONG_PASSWORD, mockTokenFor, moveMockAccountPhone, recordMockLogin, userFromMockToken, type MockAccount } from '../fixtures/users';
+import { bindMockDevice, deviceSessionEnded } from '../deviceBinding';
 import { isRemoteRequest, mockRemoteAllowed, remoteDenied, remoteGated } from '../remoteWork';
 import { verifyTotp } from '../totp';
 import { API, bearerToken, fail, ok } from '../utils';
@@ -178,12 +179,27 @@ function checkCode(account: MockTwoFactorAccount, code: string) {
 const GATED_AUTH_PATHS = ['/auth/me', '/auth/sessions', '/auth/profile'];
 const PUBLIC_PREFIXES = ['/storefront', '/health', '/regions', '/webhooks', '/legal/documents', '/recordings', '/files'];
 
+const pathOf = (request: Request) => new URL(request.url).pathname.replace(/^.*\/api\/v1/, '');
+
 function remoteCheckedPath(request: Request): boolean {
-  const path = new URL(request.url).pathname.replace(/^.*\/api\/v1/, '');
+  const path = pathOf(request);
   const under = (prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
   if (path.startsWith('/auth/')) return GATED_AUTH_PATHS.some(under);
   if (request.method === 'GET' && under('/categories')) return false;
   return !PUBLIC_PREFIXES.some(under);
+}
+
+/**
+ * Taklif (fe-69 §1–2): muvaffaqiyatli kirishda operator qurilmasi bog'lanadi; boshqa qurilma almashtirilsa — audit
+ * `user.device.replace` (amalni operatorning o'zi qilgan) `{device, previous, ip}`.
+ */
+function bindDeviceOnLogin(user: MockAccount, request: Request): void {
+  const replaced = bindMockDevice(user, request);
+  if (!replaced) return;
+  db.userAudit.unshift({
+    id: `UA-${Date.now().toString(36)}-${db.userAudit.length.toString()}`, createdAt: new Date().toISOString(), actorId: user.id, actorName: user.name,
+    action: 'user.device.replace', entityType: 'User', entityId: user.id, meta: { ip: '127.0.0.1', device: replaced.device, previous: replaced.previous },
+  });
 }
 
 export const authHandlers = [
@@ -192,6 +208,17 @@ export const authHandlers = [
   http.all(`${API}/*`, ({ request, cookies }) => {
     if (!isRemoteRequest(request) || !remoteCheckedPath(request)) return undefined;
     return remoteGated(currentMockUser(request, cookies)) ? remoteDenied() : undefined;
+  }),
+
+  // Taklif (fe-69 §2): boshqa qurilmadan kirilgan yoki admin ajratgan qurilmaning yopiq so'rovi va refresh — 401
+  // (`SESSION_REPLACED` + `replacedBy` yoki oddiy «Token bekor qilingan»). Refresh cookie ham o'chadi.
+  http.all(`${API}/*`, ({ request, cookies }) => {
+    const refresh = pathOf(request) === '/auth/refresh';
+    if (!refresh && !remoteCheckedPath(request)) return undefined;
+    const account = refresh ? sessionFromCookie(cookies[SESSION_COOKIE])?.account ?? null : currentMockUser(request, cookies);
+    const denied = deviceSessionEnded(account, request);
+    if (denied && refresh) denied.headers.set('Set-Cookie', clearedCookie);
+    return denied ?? undefined;
   }),
 
   http.post(`${API}/auth/login`, async ({ request }) => {
@@ -212,6 +239,7 @@ export const authHandlers = [
     // BE-78 `buildAuthResult`: ruxsatsiz operatorga telefon yoki planshetda sessiya ochilmaydi (kirish yozilmaydi).
     if (isRemoteRequest(request) && remoteGated(user)) return remoteDenied();
     recordMockLogin(user, request, 'SUCCESS', 'PASSWORD');
+    bindDeviceOnLogin(user, request);
     return ok({ accessToken: mockTokenFor(user) }, 200, { 'Set-Cookie': sessionCookie(user) });
   }),
 
@@ -238,6 +266,7 @@ export const authHandlers = [
     Object.assign(account, { enabledAt: new Date().toISOString(), lastStep: step, recovery: [...MOCK_NEW_RECOVERY_CODES], failed: 0, blockedUntil: null, reset: null });
     db.twoFactor.challenges.delete(subject.token);
     recordMockLogin(user, request, 'SUCCESS', 'PASSWORD_CODE');
+    bindDeviceOnLogin(user, request);
     return ok({ recoveryCodes: [...MOCK_NEW_RECOVERY_CODES], accessToken: mockTokenFor(user) }, 200, { 'Set-Cookie': sessionCookie(user) });
   }),
 
@@ -269,6 +298,7 @@ export const authHandlers = [
     }
     db.twoFactor.challenges.delete(subject.token);
     recordMockLogin(user, request, 'SUCCESS', typeof body.recoveryCode === 'string' && body.recoveryCode ? 'RECOVERY_CODE' : 'PASSWORD_CODE');
+    bindDeviceOnLogin(user, request);
     return ok({ accessToken: mockTokenFor(user) }, 200, { 'Set-Cookie': sessionCookie(user) });
   }),
 
