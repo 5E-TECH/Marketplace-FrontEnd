@@ -193,6 +193,22 @@ import type {
   SubmitAcademyTestBody,
 } from '../../features/sellerAcademy/model/academyTypes';
 import type { TelegramConnection, TelegramLink, TelegramTopic, TelegramTopicKey, UpdateTelegramTopicBody } from '../../features/telegramBot/model/telegramTypes';
+import type {
+  AcademyDeleted,
+  AcademyVideoUploadBody,
+  AcademyVideoUploadPolicy,
+  AdminAcademyCourse,
+  AdminAcademyCourseSummary,
+  AdminAcademyLesson,
+  AdminAcademyQuestion,
+  CreateAcademyCourseBody,
+  CreateAcademyLessonBody,
+  CreateAcademyQuestionBody,
+  SetAcademyCourseStatusBody,
+  UpdateAcademyCourseBody,
+  UpdateAcademyLessonBody,
+  UpdateAcademyQuestionBody,
+} from '../../features/adminAcademy/model/adminAcademyTypes';
 
 type Schemas = components['schemas'];
 
@@ -969,6 +985,65 @@ type _SubmitAcademyTestBody = Check<ExpectNoDrift<SubmitAcademyTestBody, Schemas
 type _SubmitAcademyTestValues = Check<ExpectAssignable<SubmitAcademyTestBody, Schemas['SubmitAcademyTestDto']>>;
 
 /**
+ * Admin akademiyasi (FE-61, SOT-11): kurslar, dars (video), test savollari (to'g'ri javob bilan), e’lon — backend BE-85
+ * (`admin/academy/*`) javob DTO lari va so'rov tanalari bilan bir xil maydon va tur. Video yuklash — BE-08 policy.
+ */
+// prettier-ignore
+type _AdminAcademySummary = Check<ExpectNoDrift<AdminAcademyCourseSummary, Schemas['AcademyCourseAdminSummaryDto']>>;
+// prettier-ignore
+type _AdminAcademySummaryTypes = Check<ExpectAssignable<Schemas['AcademyCourseAdminSummaryDto'], AdminAcademyCourseSummary>>;
+// prettier-ignore
+type _AdminAcademyCourse = Check<ExpectNoDrift<AdminAcademyCourse, Schemas['AcademyCourseAdminDto']>>;
+// prettier-ignore
+type _AdminAcademyCourseTypes = Check<ExpectAssignable<Schemas['AcademyCourseAdminDto'], AdminAcademyCourse>>;
+// prettier-ignore
+type _AdminAcademyLesson = Check<ExpectNoDrift<AdminAcademyLesson, Schemas['AcademyLessonAdminDto']>>;
+// prettier-ignore
+type _AdminAcademyLessonTypes = Check<ExpectAssignable<Schemas['AcademyLessonAdminDto'], AdminAcademyLesson>>;
+// prettier-ignore
+type _AdminAcademyQuestion = Check<ExpectNoDrift<AdminAcademyQuestion, Schemas['AcademyQuestionAdminDto']>>;
+// prettier-ignore
+type _AdminAcademyQuestionTypes = Check<ExpectAssignable<Schemas['AcademyQuestionAdminDto'], AdminAcademyQuestion>>;
+// prettier-ignore
+type _AcademyVideoPolicy = Check<ExpectNoDrift<AcademyVideoUploadPolicy, Schemas['CreativeUploadPolicyDto']>>;
+// prettier-ignore
+type _AcademyVideoPolicyTypes = Check<ExpectAssignable<Schemas['CreativeUploadPolicyDto'], AcademyVideoUploadPolicy>>;
+// prettier-ignore
+type _AcademyDeleted = Check<ExpectNoDrift<AcademyDeleted, Schemas['AcademyDeletedDto']>>;
+// prettier-ignore
+type _CreateAcademyCourse = Check<ExpectNoDrift<CreateAcademyCourseBody, Schemas['CreateAcademyCourseDto']>>;
+// prettier-ignore
+type _CreateAcademyCourseValues = Check<ExpectAssignable<CreateAcademyCourseBody, Schemas['CreateAcademyCourseDto']>>;
+// prettier-ignore
+type _UpdateAcademyCourse = Check<ExpectNoDrift<UpdateAcademyCourseBody, Schemas['UpdateAcademyCourseDto']>>;
+// prettier-ignore
+type _UpdateAcademyCourseValues = Check<ExpectAssignable<UpdateAcademyCourseBody, Schemas['UpdateAcademyCourseDto']>>;
+// prettier-ignore
+type _SetAcademyStatus = Check<ExpectNoDrift<SetAcademyCourseStatusBody, Schemas['SetAcademyCourseStatusDto']>>;
+// prettier-ignore
+type _SetAcademyStatusValues = Check<ExpectAssignable<SetAcademyCourseStatusBody, Schemas['SetAcademyCourseStatusDto']>>;
+// prettier-ignore
+type _AcademyVideoUpload = Check<ExpectNoDrift<AcademyVideoUploadBody, Schemas['AcademyVideoUploadRequestDto']>>;
+// prettier-ignore
+type _AcademyVideoUploadValues = Check<ExpectAssignable<AcademyVideoUploadBody, Schemas['AcademyVideoUploadRequestDto']>>;
+// prettier-ignore
+type _CreateAcademyLesson = Check<ExpectNoDrift<CreateAcademyLessonBody, Schemas['CreateAcademyLessonDto']>>;
+// prettier-ignore
+type _CreateAcademyLessonValues = Check<ExpectAssignable<CreateAcademyLessonBody, Schemas['CreateAcademyLessonDto']>>;
+// prettier-ignore
+type _UpdateAcademyLesson = Check<ExpectNoDrift<UpdateAcademyLessonBody, Schemas['UpdateAcademyLessonDto']>>;
+// prettier-ignore
+type _UpdateAcademyLessonValues = Check<ExpectAssignable<UpdateAcademyLessonBody, Schemas['UpdateAcademyLessonDto']>>;
+// prettier-ignore
+type _CreateAcademyQuestion = Check<ExpectNoDrift<CreateAcademyQuestionBody, Schemas['CreateAcademyQuestionDto']>>;
+// prettier-ignore
+type _CreateAcademyQuestionValues = Check<ExpectAssignable<CreateAcademyQuestionBody, Schemas['CreateAcademyQuestionDto']>>;
+// prettier-ignore
+type _UpdateAcademyQuestion = Check<ExpectNoDrift<UpdateAcademyQuestionBody, Schemas['UpdateAcademyQuestionDto']>>;
+// prettier-ignore
+type _UpdateAcademyQuestionValues = Check<ExpectAssignable<UpdateAcademyQuestionBody, Schemas['UpdateAcademyQuestionDto']>>;
+
+/**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
  * "ishlatilmagan" deb hisoblanmasligi uchun. Union emas, tuple: hammasi
  * `true` ga aylangani uchun union takrorlanuvchi bo'lib qolardi.
@@ -1234,6 +1309,33 @@ export type ContractGuarded = [
   _AcademyAnswerValues,
   _SubmitAcademyTestBody,
   _SubmitAcademyTestValues,
+  _AdminAcademySummary,
+  _AdminAcademySummaryTypes,
+  _AdminAcademyCourse,
+  _AdminAcademyCourseTypes,
+  _AdminAcademyLesson,
+  _AdminAcademyLessonTypes,
+  _AdminAcademyQuestion,
+  _AdminAcademyQuestionTypes,
+  _AcademyVideoPolicy,
+  _AcademyVideoPolicyTypes,
+  _AcademyDeleted,
+  _CreateAcademyCourse,
+  _CreateAcademyCourseValues,
+  _UpdateAcademyCourse,
+  _UpdateAcademyCourseValues,
+  _SetAcademyStatus,
+  _SetAcademyStatusValues,
+  _AcademyVideoUpload,
+  _AcademyVideoUploadValues,
+  _CreateAcademyLesson,
+  _CreateAcademyLessonValues,
+  _UpdateAcademyLesson,
+  _UpdateAcademyLessonValues,
+  _CreateAcademyQuestion,
+  _CreateAcademyQuestionValues,
+  _UpdateAcademyQuestion,
+  _UpdateAcademyQuestionValues,
   _Shift,
   _ShiftValues,
   _ShiftDay,
