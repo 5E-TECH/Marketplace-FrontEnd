@@ -90,8 +90,10 @@ import { shiftTranslations } from './shiftTranslations';
 import { leadDistributionTranslations } from './leadDistributionTranslations';
 import { broadcastTranslations } from './broadcastTranslations';
 import { callEvaluationTranslations } from './callEvaluationTranslations';
+import { inventoryCountTranslations } from './inventoryCountTranslations';
 import { sellerAcademyTranslations } from './sellerAcademyTranslations';
 import { telephonyTranslations } from './telephonyTranslations';
+import { liveCallsTranslations } from './liveCallsTranslations';
 
 export const translations = {
   uz: {
@@ -208,9 +210,11 @@ export const translations = {
     ...broadcastTranslations.uz,
     ...callEvaluationTranslations.uz,
     ...telephonyTranslations.uz,
+    ...inventoryCountTranslations.uz,
     ...problemOrdersTranslations.uz,
     ...sellerAcademyTranslations.uz,
     ...sellerRatingTranslations.uz,
+    ...liveCallsTranslations.uz,
   },
   ru: {
     'common.search': 'Поиск...', 'common.save': 'Сохранить', 'common.cancel': 'Отмена',
@@ -326,9 +330,11 @@ export const translations = {
     ...broadcastTranslations.ru,
     ...callEvaluationTranslations.ru,
     ...telephonyTranslations.ru,
+    ...inventoryCountTranslations.ru,
     ...problemOrdersTranslations.ru,
     ...sellerAcademyTranslations.ru,
     ...sellerRatingTranslations.ru,
+    ...liveCallsTranslations.ru,
   },
   en: {
     'common.search': 'Search...', 'common.save': 'Save', 'common.cancel': 'Cancel',
@@ -444,9 +450,11 @@ export const translations = {
     ...broadcastTranslations.en,
     ...callEvaluationTranslations.en,
     ...telephonyTranslations.en,
+    ...inventoryCountTranslations.en,
     ...problemOrdersTranslations.en,
     ...sellerAcademyTranslations.en,
     ...sellerRatingTranslations.en,
+    ...liveCallsTranslations.en,
   },
 } as const satisfies Record<Language, Record<string, string>>;
 
