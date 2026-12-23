@@ -642,6 +642,90 @@ export interface paths {
         patch: operations["NotificationsController_markRead"];
         trace?: never;
     };
+    "/api/v1/notifications/telegram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Telegram ulanishi va xabar turlari
+         * @description `available: false` — bot serverda hali yoqilmagan, «Telegramni ulash» ko‘rsatilmaydi. `DISCONNECTED` + `BLOCKED` — foydalanuvchi botni bloklagan, qayta ulash kerak.
+         */
+        get: operations["TelegramNotificationsController_status"];
+        put?: never;
+        post?: never;
+        /**
+         * Telegramni uzish
+         * @description Navbatdagi xabarlar ham yuborilmaydi; ishlatilmagan havola bekor bo‘ladi. Xabar turlari sozlamasi saqlanadi.
+         */
+        delete: operations["TelegramNotificationsController_unlink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/telegram/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Telegramni ulash: bir martalik havola
+         * @description Foydalanuvchi havolani ochib botda «Start» ni bosadi; keyin `GET /notifications/telegram` da `ACTIVE`. Havola 10 daqiqa va bir marta ishlaydi, yangi havola eskisini bekor qiladi. Boshqa Telegram ulansa, avvalgisining o‘rnini oladi.
+         */
+        post: operations["TelegramNotificationsController_link"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/telegram/topics/{topic}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Xabar turini yoqish yoki o‘chirish
+         * @description Faqat Telegramga ta’sir qiladi — kabinet xabari va SMS o‘zgarmaydi.
+         */
+        patch: operations["TelegramNotificationsController_setTopic"];
+        trace?: never;
+    };
+    "/api/v1/webhooks/telegram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Telegram bot yangilanishlari (BE-84)
+         * @description Faqat Telegram chaqiradi. Shaxsiy chatdagi `/start <token>`, `/stop` va botni bloklash ishlanadi; guruh va boshqa yangilanishlar e’tiborsiz (200).
+         */
+        post: operations["TelegramWebhookController_receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users": {
         parameters: {
             query?: never;
@@ -8858,6 +8942,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/webhooks/sms/eskiz/{secret}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Eskiz: SMS yetkazish holati (BE-71)
+         * @description Faqat Eskiz chaqiradi (`callback_url`). JSON yoki form. Tanadan faqat `request_id` va `status` olinadi; ular yo‘q yoki noto‘g‘ri bo‘lsa — 200 va e’tiborsiz. Takror yuborish xavfsiz.
+         */
+        post: operations["EskizSmsWebhookController_receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/marketing-consents": {
         parameters: {
             query?: never;
@@ -9677,6 +9781,65 @@ export interface components {
             page: number;
             /** @example 20 */
             limit: number;
+        };
+        TelegramTopicDto: {
+            /**
+             * @example new_sale
+             * @enum {string}
+             */
+            key: "new_sale" | "delivered" | "refused" | "payout" | "offer" | "measure" | "inbound" | "stock" | "lot_return" | "product" | "account";
+            /** @example Yangi sotuv */
+            title: string;
+            /**
+             * @description false — shu tur Telegramga yuborilmaydi (kabinetda qoladi)
+             * @example true
+             */
+            enabled: boolean;
+        };
+        TelegramConnectionDto: {
+            /**
+             * @description false — bot serverda hali sozlanmagan: «Telegramni ulash» ko‘rsatilmaydi
+             * @example true
+             */
+            available: boolean;
+            /**
+             * @example ACTIVE
+             * @enum {string}
+             */
+            status: "NOT_LINKED" | "ACTIVE" | "DISCONNECTED";
+            /**
+             * @description Ulangan Telegram foydalanuvchi nomi (`@` siz); yo‘q — null
+             * @example ali_savdo
+             */
+            username: string | null;
+            /** Format: date-time */
+            linkedAt: string | null;
+            /** Format: date-time */
+            disconnectedAt: string | null;
+            /**
+             * @description Faqat `DISCONNECTED` da: CABINET — kabinetdan, BOT — botda `/stop`, BLOCKED — bot bloklangan
+             * @example null
+             * @enum {string|null}
+             */
+            disconnectReason: "CABINET" | "BOT" | "BLOCKED" | null;
+            /** @description Shu rolga tegishli xabar turlari */
+            topics: components["schemas"]["TelegramTopicDto"][];
+        };
+        TelegramLinkDto: {
+            /**
+             * @description Bir martalik havola: foydalanuvchi ochadi va botda «Start» ni bosadi. Boshqa odamga berilmasin
+             * @example https://t.me/elchi_market_bot?start=BIR_MARTALIK_TOKEN
+             */
+            url: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-22T10:10:00.000Z
+             */
+            expiresAt: string;
+        };
+        UpdateTelegramTopicDto: {
+            /** @example false */
+            enabled: boolean;
         };
         SupervisorTeamRefDto: {
             /** @example 3 */
@@ -10728,11 +10891,12 @@ export interface components {
              */
             at: string | null;
             /**
-             * @description Izoh: navbatda qayta urinilmoqda yoki yuborilmadi
+             * @description Izoh: navbatda, yuborilmadi, «mijozga yetkazildi» yoki «mijozga yetkazilmadi (UNDELIV)» — provayder holati (BE-71)
              * @example null
              */
             detail: string | null;
             /**
+             * @description `FAILED` — yuborilmadi yoki provayder mijoz telefoniga yetkaza olmadi (sababi `detail` da)
              * @example SENT
              * @enum {string}
              */
@@ -12675,7 +12839,7 @@ export interface components {
              * @example 2026-12-20T04:00:00.000Z
              */
             smsDeferredUntil: string | null;
-            /** @description Shu muhitda SMS provayderi sozlanganmi (`SMS_WEBHOOK_URL`). false — SMS tanlansa ham yuborilmaydi (yetkazish SKIPPED), kabinet xabari baribir ketadi */
+            /** @description Shu muhitda SMS provayderi sozlanganmi (`SMS_PROVIDER`, BE-71). false — SMS tanlansa ham yuborilmaydi (yetkazish SKIPPED), kabinet xabari baribir ketadi */
             smsAvailable: boolean;
         };
         BroadcastSendDto: {
@@ -25562,6 +25726,168 @@ export interface operations {
             };
             /** @description Xabarnoma topilmadi (boshqa foydalanuvchiniki ham) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TelegramNotificationsController_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramConnectionDto"];
+                };
+            };
+        };
+    };
+    TelegramNotificationsController_unlink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramConnectionDto"];
+                };
+            };
+            /** @description Rol mos emas */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TelegramNotificationsController_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramLinkDto"];
+                };
+            };
+            /** @description Rol mos emas */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `TELEGRAM_NOT_CONFIGURED` — bot yoqilmagan; `TELEGRAM_UNAVAILABLE` — Telegram javob bermadi, keyinroq urinib ko‘ring */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TelegramNotificationsController_setTopic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                topic: "new_sale" | "delivered" | "refused" | "payout" | "offer" | "measure" | "inbound" | "stock" | "lot_return" | "product" | "account";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTelegramTopicDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramConnectionDto"];
+                };
+            };
+            /** @description Rol mos emas */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bunday tur yo‘q yoki shu rolga tegishli emas */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TelegramWebhookController_receive: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Telegram-Bot-Api-Secret-Token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Telegram `Update` obyekti; faqat shu maydonlar o‘qiladi */
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @example 1 */
+                    update_id?: number;
+                    /** @description Xabar: `chat` (id, type, username) va `text` */
+                    message?: {
+                        [key: string]: unknown;
+                    };
+                    /** @description Bot bloklandi: `new_chat_member.status = kicked` */
+                    my_chat_member?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Bot javobi (`sendMessage`) yoki `{ ok: true }` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Kalit yo‘q yoki noto‘g‘ri */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44091,6 +44417,54 @@ export interface operations {
             };
             /** @description Imzo yo‘q yoki noto‘g‘ri */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EskizSmsWebhookController_receive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `ESKIZ_CALLBACK_SECRET` */
+                secret: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Yuborishda qaytgan `id`
+                     * @example 59bf10a2-aba8-4694-8fd5-0be20102a580
+                     */
+                    request_id?: string;
+                    /** @example DELIVRD */
+                    status?: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Sir noto‘g‘ri yoki sozlanmagan */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Navbatga yozilmadi */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

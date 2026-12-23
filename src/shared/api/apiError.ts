@@ -61,6 +61,9 @@ type ApiErrorCode =
   | 'PHONE_NUMBER_REPLACING'
   // Akademiya (BE-85): bugungi test urinishlari tugadi — 429.
   | 'ACADEMY_ATTEMPTS_EXHAUSTED'
+  // Telegram bot (BE-84): bot serverda yoqilmagan yoki Telegram javob bermadi (havola olishda 503).
+  | 'TELEGRAM_NOT_CONFIGURED'
+  | 'TELEGRAM_UNAVAILABLE'
   // Jonli qo'ng'iroqlar (FE-67 taklifi): tinglash, shivirlash, qo'shilish.
   | 'CALL_NOT_ACTIVE'
   | 'MONITOR_BUSY'
@@ -115,6 +118,8 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'PHONE_NUMBER_REPLACED',
   'PHONE_NUMBER_REPLACING',
   'ACADEMY_ATTEMPTS_EXHAUSTED',
+  'TELEGRAM_NOT_CONFIGURED',
+  'TELEGRAM_UNAVAILABLE',
   'CALL_NOT_ACTIVE',
   'MONITOR_BUSY',
   'MONITOR_ACTIVE',
