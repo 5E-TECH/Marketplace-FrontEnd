@@ -233,8 +233,9 @@ export function deviceOf(userAgent: string | null): { browser: string; os: strin
 export interface MockAuditEntry {
   id: string;
   createdAt: string;
-  actorId: string;
-  actorName: string;
+  /** Tizim amali (kunlik tekshiruv, BE-93 `telephony.number.spam`) — `null`. */
+  actorId: string | null;
+  actorName: string | null;
   action: string;
   entityType: string;
   entityId: string;

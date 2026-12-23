@@ -13,12 +13,16 @@
 .available { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .positive { color: var(--color-success, #16a34a); }
 .negative { color: var(--color-danger, #dc2626); }
+/* Inventarizatsiya (FE-75): holat filtri va «Inventarizatsiya ochish»; qator — vazifa kartasi. */
+.countFilters { display: grid; grid-template-columns: minmax(200px, 280px) auto; justify-content: space-between; gap: var(--space-3); align-items: end; }
+.clickable { cursor: pointer; }
+.over { color: var(--color-danger, #dc2626); font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (max-width: 1199px) {
   .filters, .movementFilters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dateRange { grid-column: 1 / -1; }
 }
 @media (max-width: 575px) {
-  .filters, .movementFilters { grid-template-columns: 1fr; }
+  .filters, .movementFilters, .countFilters { grid-template-columns: 1fr; }
   .dateRange { grid-column: auto; }
   .clear, .clear :global(.ant-btn) { width: 100%; }
 }

@@ -104,3 +104,13 @@ export async function getRecordingRetention(signal?: AbortSignal): Promise<Recor
   const { data } = await httpClient.get<unknown>('/calls/recording-retention', { signal });
   return readDto<RecordingRetentionSetting>(data, ['retentionDays', 'disputeKeepDays']);
 }
+
+/**
+ * BE-52 `PUT /calls/recording-retention {retentionDays}` — faqat SUPERADMIN (ADMIN — 403): 1–3650 kun, yangi yozuvlarga
+ * qo'llanadi, mavjudlarining muddati o'zgarmaydi; audit `call.recording.retention.update` (`entityType=Call`,
+ * `entityId=retention`, meta `{before, after}`). Telefoniya sozlamalari (FE-68) shu yerdan o'zgartiradi.
+ */
+export async function updateRecordingRetention(retentionDays: number): Promise<RecordingRetentionSetting> {
+  const { data } = await httpClient.put<unknown>('/calls/recording-retention', { retentionDays }, { timeout: REQUEST_TIMEOUT.action });
+  return readDto<RecordingRetentionSetting>(data, ['retentionDays', 'disputeKeepDays']);
+}

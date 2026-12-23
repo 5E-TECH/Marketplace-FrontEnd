@@ -4,6 +4,8 @@ import type { ShiftDay, ShiftReport } from '../../src/features/shifts/model/shif
 import { hoursText } from '../../src/features/shifts/lib/shiftWeek';
 import { shortPersonName } from '../../src/shared/lib/personName';
 import { translate } from '../../src/shared/i18n/useTranslation';
+import { setMockRemoteAllowed } from '../../src/mocks/remoteWork';
+import { setMockOperatorPhone } from '../../src/mocks/telephony';
 import { openStaffLogin } from './support/auth';
 import { fixClock } from './support/clock';
 import { installMockApi } from './support/mockApi';
@@ -386,6 +388,10 @@ test.describe('telefon 360 px', () => {
   });
 
   test('operator «Smenam» — ish joyi qopqog‘i, bugungi smena va hafta, gorizontal aylanish yo‘q', async ({ page }) => {
+    // FE-50 (BE-78): telefondan operatorning har so'rovi masofadan ishlash ruxsatini talab qiladi — ruxsatsizga 403 va
+    // «Ish joyi faqat kompyuterda». «Smenam» telefonda ruxsat berilgan operatorga ko'rinadi: admin ruxsat bergan holat.
+    setMockOperatorPhone('U-0003', 'MOBILE', '+998904123715', 'U-0007');
+    setMockRemoteAllowed('U-0003', true);
     await signIn(page, OPERATOR);
     await page.goto('/operator/shift');
     await expect(page.getByTestId('operator-shift-phone')).toContainText('12:00–21:00');
