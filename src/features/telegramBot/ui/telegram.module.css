@@ -1,0 +1,206 @@
+/*
+ * Telegram ulash va xabar turlari (FE-59, umumiy-bildirishnoma-sozlama №51). Taxta chizilmagan — sotuvchi-profil va
+ * optovik-profil kartalari uslubida (E): karta 20 / 16, sarlavha 16/24, chip 24, tugmalar 36 (planshet va telefonda 44),
+ * jadval (komponentlar-E §17) sarlavhasi och fon, qator 52; telefonda qatorlar kartaga aylanadi.
+ */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; min-width: 0; }
+.headText { display: flex; flex: 1 1 200px; flex-direction: column; gap: 2px; min-width: 0; }
+.headText h2 { margin: 0; font-size: 16px; font-weight: 700; line-height: 24px; }
+.sub { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.note { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
+.text { margin: 0; font-size: 14px; line-height: 21px; }
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--color-info-soft);
+  color: var(--color-info);
+}
+
+.icon > svg { display: block; width: 20px; height: 20px; }
+
+.chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px 0 8px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--color-sunken);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.chip > svg { display: block; flex: none; width: 14px; height: 14px; }
+.chip[data-tone='success'] { background: var(--color-success-soft); color: var(--color-success); }
+.chip[data-tone='warning'] { background: var(--color-warning-soft); color: var(--color-warning); }
+.chip[data-tone='neutral'] { box-shadow: inset 0 0 0 1px var(--color-border); }
+
+/* Qatorlar: yorliq 140 px chapda, qiymat o'ngda; tor joyda ustma-ust. */
+.rows { margin: 0; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; min-height: 48px; padding: 8px 0; box-sizing: border-box; border-bottom: 1px solid var(--color-border); }
+.row:last-child { border-bottom: 0; }
+.row > dt { flex: 0 0 140px; color: var(--color-text-secondary); font-size: 13px; font-weight: 600; line-height: 18px; }
+.row > dd { flex: 1 1 180px; min-width: 0; margin: 0; font-size: 14px; font-weight: 600; line-height: 21px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+.banner { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; box-sizing: border-box; border-radius: 12px; }
+.banner[data-tone='info'] { background: var(--color-info-soft); }
+.banner[data-tone='warning'] { background: var(--color-warning-soft); }
+.banner > svg { display: block; flex: none; width: 18px; height: 18px; margin-top: 2px; }
+.banner[data-tone='info'] > svg, .banner[data-tone='info'] .bannerTitle { color: var(--color-info); }
+.banner[data-tone='warning'] > svg, .banner[data-tone='warning'] .bannerTitle { color: var(--color-warning); }
+.banner > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bannerTitle { margin: 0; font-size: 14px; font-weight: 700; line-height: 20px; }
+.bannerText { margin: 0; color: var(--color-text); font-size: 13px; line-height: 19px; overflow-wrap: anywhere; }
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+.btn, .btnPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn > svg, .btnPrimary > svg { display: block; flex: none; width: 16px; height: 16px; }
+.btn { border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text); }
+.btn:hover:not(:disabled) { border-color: var(--color-border-hover); color: var(--color-text); }
+.btn[data-tone='danger'] { color: var(--color-danger); }
+.btn[data-tone='danger']:hover:not(:disabled) { border-color: var(--color-danger); background: var(--color-danger-soft); color: var(--color-danger); }
+.btnPrimary { border: 1px solid var(--color-action); background: var(--color-action); color: var(--color-white); }
+.btnPrimary:hover:not(:disabled) { border-color: var(--color-action-hover); background: var(--color-action-hover); color: var(--color-white); }
+.btn:focus-visible, .btnPrimary:focus-visible, .link:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.btn:disabled, .btnPrimary:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn[aria-busy='true'], .btnPrimary[aria-busy='true'] { opacity: 1; cursor: progress; }
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 2px;
+  border-radius: 6px;
+  color: var(--color-action);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  text-decoration: none;
+}
+
+.link > svg { display: block; flex: none; width: 16px; height: 16px; }
+.link:hover { color: var(--color-action-hover); text-decoration: underline; }
+
+.loading { display: inline-flex; align-items: center; gap: 8px; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.spin { display: block; flex: none; width: 16px; height: 16px; animation: spin 0.9s linear infinite; }
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ── Havola oynasi: QR chapda, qadamlar o'ngda; telefonda ustma-ust ───────── */
+.linkBody { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 20px; }
+.qrBox { position: relative; display: flex; flex: none; align-items: center; justify-content: center; width: 192px; height: 192px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 12px; background: #fff; }
+.qrBox[data-expired] > :first-child { opacity: 0.12; }
+.qrExpired { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; color: var(--color-text); font-size: 13px; font-weight: 600; line-height: 18px; text-align: center; }
+.linkSide { display: flex; flex: 1 1 220px; flex-direction: column; gap: 12px; min-width: 0; }
+.steps { display: flex; flex-direction: column; gap: 6px; margin: 0; padding-left: 20px; font-size: 14px; line-height: 21px; }
+.wait { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--color-sunken); }
+.wait > span:first-child { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; line-height: 18px; }
+.wait[data-expired] { background: var(--color-warning-soft); }
+.wait[data-expired] > span:first-child { color: var(--color-warning); }
+.waitIcon { display: block; flex: none; width: 16px; height: 16px; }
+.qrExpired > svg { display: block; width: 24px; height: 24px; }
+.countdown { color: var(--color-text-secondary); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+/* ── Kanal va hodisa jadvali ──────────────────────────────────────────── */
+.table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.table caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.table thead th {
+  height: 44px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  background: var(--color-sunken);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.table thead th:first-child { border-radius: 12px 0 0 12px; }
+.table thead th:last-child { border-radius: 0 12px 12px 0; }
+.table thead th[data-channel] { width: 120px; text-align: center; }
+
+.table tbody th, .table tbody td { padding: 10px 14px; box-sizing: border-box; border-bottom: 1px solid var(--color-border); text-align: left; vertical-align: middle; }
+.table tbody tr:last-child > * { border-bottom: 0; }
+.table tbody td { text-align: center; }
+.topic { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-weight: 400; }
+.topicTitle { font-size: 14px; font-weight: 600; line-height: 21px; }
+.cellLabel { display: none; color: var(--color-text-secondary); font-size: 13px; font-weight: 600; line-height: 18px; }
+.check { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; cursor: pointer; }
+.check[data-disabled] { cursor: default; }
+
+/* Planshet va telefon: tugmalar 44 (karkas-E §4). */
+@container content (max-width: 999px) {
+  .btn, .btnPrimary { height: 44px; padding: 0 18px; border-radius: 12px; font-size: 14px; line-height: 20px; }
+  .btn > svg, .btnPrimary > svg { width: 18px; height: 18px; }
+}
+
+/* Telefon: jadval qatori — karta (nomi tepada, kanallar pastda yorliq bilan). */
+@container content (max-width: 575px) {
+  .card { padding: 16px; }
+  .row > dt { flex-basis: 100%; }
+  .table thead { display: none; }
+  .table, .table tbody, .table tr { display: block; }
+  .table tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+  .table tbody tr:last-child { border-bottom: 0; }
+  .table tbody th { display: block; flex: 1 1 100%; padding: 0; border: 0; }
+  .table tbody td { display: block; padding: 0; border: 0; }
+  .cellLabel { display: inline; }
+  .actions > * { flex: 1 1 auto; }
+}
+
+/* Oyna portalda (`content` konteyneridan tashqarida) — telefon varag'i media so'rov bilan. */
+@media (max-width: 767.98px) {
+  .linkBody { flex-direction: column; align-items: stretch; }
+  .qrBox { align-self: center; }
+  .linkSide .actions > * { flex: 1 1 auto; height: 44px; }
+}

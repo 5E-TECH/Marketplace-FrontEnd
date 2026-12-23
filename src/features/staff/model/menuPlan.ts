@@ -53,8 +53,9 @@ export const MENU_PLAN: Record<UserRole, readonly MenuPlanItem[]> = {
     m1('nav.today'), m1('nav.inbound'), m1('nav.skuCells'), m1('nav.stock'), m1('nav.pickPack'),
     m1('nav.handover'), m1('nav.returnsSorting'), m1('nav.toWholesaler'),
   ],
+  // FE-82: «Moliya paneli» — birinchi band (karkas-E «Moliya: Moliya paneli (birinchi)»).
   FINANCE: [
-    m1('nav.elchiReconciliation'), m1('nav.accounts'), m1('nav.withdrawals'), m1('nav.receipts'), m1('nav.taxReports'),
+    m1('nav.financePanel'), m1('nav.elchiReconciliation'), m1('nav.accounts'), m1('nav.withdrawals'), m1('nav.receipts'), m1('nav.taxReports'),
     m1('staff.menuItem.wholesalerAccounts'), later('staff.menuItem.onlinePayments', CreditCard, 'TBD'),
     m1('staff.menuItem.operatorBonuses'),
   ],
