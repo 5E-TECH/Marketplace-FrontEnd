@@ -92,6 +92,7 @@ import { broadcastTranslations } from './broadcastTranslations';
 import { callEvaluationTranslations } from './callEvaluationTranslations';
 import { inventoryCountTranslations } from './inventoryCountTranslations';
 import { sellerAcademyTranslations } from './sellerAcademyTranslations';
+import { telephonyTranslations } from './telephonyTranslations';
 import { liveCallsTranslations } from './liveCallsTranslations';
 
 export const translations = {
@@ -208,6 +209,7 @@ export const translations = {
     ...leadDistributionTranslations.uz,
     ...broadcastTranslations.uz,
     ...callEvaluationTranslations.uz,
+    ...telephonyTranslations.uz,
     ...inventoryCountTranslations.uz,
     ...problemOrdersTranslations.uz,
     ...sellerAcademyTranslations.uz,
@@ -327,6 +329,7 @@ export const translations = {
     ...leadDistributionTranslations.ru,
     ...broadcastTranslations.ru,
     ...callEvaluationTranslations.ru,
+    ...telephonyTranslations.ru,
     ...inventoryCountTranslations.ru,
     ...problemOrdersTranslations.ru,
     ...sellerAcademyTranslations.ru,
@@ -446,6 +449,7 @@ export const translations = {
     ...leadDistributionTranslations.en,
     ...broadcastTranslations.en,
     ...callEvaluationTranslations.en,
+    ...telephonyTranslations.en,
     ...inventoryCountTranslations.en,
     ...problemOrdersTranslations.en,
     ...sellerAcademyTranslations.en,

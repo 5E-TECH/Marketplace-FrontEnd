@@ -295,10 +295,10 @@ test('yuklanish, xato va «Qayta urinish»; API yo‘q (404) — kod qiymatlari 
 test('bo‘limlar: boshqa bo‘lim — «Bo‘lim tayyorlanmoqda», noma’lum bo‘lim — sozlamalar boshiga', async ({ page }) => {
   await signIn(page);
   await page.goto('/admin/settings/fraud');
-  await page.getByTestId('settings-nav').getByRole('link', { name: /Telefoniya/ }).click();
-  await expect(page).toHaveURL(/\/admin\/settings\/telephony$/);
+  await page.getByTestId('settings-nav').getByRole('link', { name: /Ombor va optovik/ }).click();
+  await expect(page).toHaveURL(/\/admin\/settings\/warehouse$/);
   await expect(page.getByTestId('placeholder-page')).toBeVisible();
-  await expect(page.getByTestId('settings-nav').getByRole('link', { name: /Telefoniya/ })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('settings-nav').getByRole('link', { name: /Ombor va optovik/ })).toHaveAttribute('aria-current', 'page');
   await page.goto('/admin/settings/nomalum');
   await expect(page).toHaveURL(/\/admin\/settings$/);
   // FE-14: sozlamalar boshi — «Narx kalkulyatori».
@@ -329,7 +329,7 @@ test.describe('planshet 768', () => {
     await menu.getByRole('link', { name: /Telefoniya/ }).click();
     await expect(page).toHaveURL(/\/admin\/settings\/telephony$/);
     await expect(picker).toContainText('Telefoniya');
-    await expect(page.getByTestId('placeholder-page')).toBeVisible();
+    await expect(page.getByTestId('tlf-settings')).toBeVisible();
   });
 });
 
