@@ -192,6 +192,7 @@ import type {
   AcademyQuestion,
   SubmitAcademyTestBody,
 } from '../../features/sellerAcademy/model/academyTypes';
+import type { TelegramConnection, TelegramLink, TelegramTopic, TelegramTopicKey, UpdateTelegramTopicBody } from '../../features/telegramBot/model/telegramTypes';
 import type {
   AcademyDeleted,
   AcademyVideoUploadBody,
@@ -912,6 +913,32 @@ type _UpdateShiftBody = Check<ExpectNoDrift<UpdateShiftBody, Schemas['UpdateOper
 // prettier-ignore
 type _UpdateShiftValues = Check<ExpectAssignable<UpdateShiftBody, Schemas['UpdateOperatorShiftDto']>>;
 
+/** FE-59: Telegram bot (BE-84 `/notifications/telegram*`) — holat, turlar, havola, tur belgisi. */
+// prettier-ignore
+type _TelegramConnection = Check<ExpectNoDrift<TelegramConnection, Schemas['TelegramConnectionDto']>>;
+// prettier-ignore
+type _TelegramConnectionValues = Check<ExpectAssignable<
+  [Schemas['TelegramConnectionDto']['available'], Schemas['TelegramConnectionDto']['status'], Schemas['TelegramConnectionDto']['username'],
+    Schemas['TelegramConnectionDto']['linkedAt'], Schemas['TelegramConnectionDto']['disconnectedAt'], Schemas['TelegramConnectionDto']['disconnectReason']],
+  [TelegramConnection['available'], TelegramConnection['status'], TelegramConnection['username'],
+    TelegramConnection['linkedAt'], TelegramConnection['disconnectedAt'], TelegramConnection['disconnectReason']]
+>>;
+// prettier-ignore
+type _TelegramTopic = Check<ExpectNoDrift<TelegramTopic, Schemas['TelegramTopicDto']>>;
+// prettier-ignore
+type _TelegramTopicValues = Check<ExpectAssignable<Schemas['TelegramTopicDto'], TelegramTopic>>;
+/** Backend turlari tarjima ro'yxatida bor (yangi tur qo'shilsa — tarjimasi bilan qo'shiladi). */
+// prettier-ignore
+type _TelegramTopicKey = Check<ExpectAssignable<Schemas['TelegramTopicDto']['key'], TelegramTopicKey>>;
+// prettier-ignore
+type _TelegramLink = Check<ExpectNoDrift<TelegramLink, Schemas['TelegramLinkDto']>>;
+// prettier-ignore
+type _TelegramLinkValues = Check<ExpectAssignable<Schemas['TelegramLinkDto'], TelegramLink>>;
+// prettier-ignore
+type _UpdateTelegramTopicBody = Check<ExpectNoDrift<UpdateTelegramTopicBody, Schemas['UpdateTelegramTopicDto']>>;
+// prettier-ignore
+type _UpdateTelegramTopicValues = Check<ExpectAssignable<UpdateTelegramTopicBody, Schemas['UpdateTelegramTopicDto']>>;
+
 /**
  * Sotuvchi akademiyasi (FE-60, SOT-11): kurslar, progress, dars, savol (to'g'ri javobsiz), test natijasi va belgi —
  * backend BE-85 (`affiliate/academy/*`) DTO lari bilan bir xil maydon va tur. Test tanasi — `SubmitAcademyTestDto`.
@@ -1321,4 +1348,13 @@ export type ContractGuarded = [
   _CreateShiftValues,
   _UpdateShiftBody,
   _UpdateShiftValues,
+  _TelegramConnection,
+  _TelegramConnectionValues,
+  _TelegramTopic,
+  _TelegramTopicValues,
+  _TelegramTopicKey,
+  _TelegramLink,
+  _TelegramLinkValues,
+  _UpdateTelegramTopicBody,
+  _UpdateTelegramTopicValues,
 ];

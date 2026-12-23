@@ -1,0 +1,17 @@
+/*
+ * Ikki ustun (sotuvchi-profil kabi 2 1 560 / 1 1 340): chapda xabar turlari, o'ngda Telegram ulanishi; tor joyda — avval
+ * Telegram. Yo'nalish ataylab `row`: AppShell sahifa ildiziga `flex-direction: column` beradi (`:where(.main > div)`).
+ */
+.page { display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 20px; min-width: 0; }
+.main { display: flex; flex: 2 1 560px; flex-direction: column; gap: 20px; min-width: 0; }
+.side { display: flex; flex: 1 1 340px; flex-direction: column; gap: 20px; min-width: 0; }
+
+@container content (max-width: 999px) {
+  .page { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+  .main, .side { flex: none; width: 100%; }
+  .side { order: -1; }
+}
+
+@container content (max-width: 575px) {
+  .page { gap: 16px; }
+}

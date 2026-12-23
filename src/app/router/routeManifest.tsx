@@ -157,6 +157,8 @@ const moderation = () => import('../../pages/AdminModerationPage/AdminModeration
 const reports = () => import('../../pages/AdminReportsPage/AdminReportsPage');
 const categories = () => import('../../pages/AdminCategoriesPage/AdminCategoriesPage');
 const profile = () => import('../../pages/ProfilePage/ProfilePage');
+// Bildirishnoma sozlamalari va Telegram ulash (FE-59, umumiy-bildirishnoma-sozlama №51): sotuvchi va optovik profili ichida.
+const notificationSettings = () => import('../../pages/NotificationSettingsPage/NotificationSettingsPage');
 const integrations = () => import('../../pages/AdminIntegrationsPage/AdminIntegrationsPage');
 // Admin va nazoratchi «Lidlar» — bitta sahifa, rolga qarab (FE-26).
 const leads = () => import('../../pages/AdminLeadsPage/AdminLeadsPage');
@@ -213,6 +215,7 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/profile', load: profile, roles: USER_ROLES, label: 'nav.profileShort', navIcon: <UserRound />, navRoles: ['AFFILIATE'] },
   { path: '/profile/self-employed', load: () => import('../../pages/SellerProfilePage/SelfEmployedPage'), roles: ['AFFILIATE'], label: 'selfEmployed.title', section: '/profile' },
   { path: '/profile/offer', load: () => import('../../pages/SellerProfilePage/AgreementsPage'), roles: ['AFFILIATE'], label: 'sellerProfile.agreementsTitle', section: '/profile' },
+  { path: '/profile/notifications', load: notificationSettings, roles: ['AFFILIATE'], label: 'tg.page.title', section: '/profile' },
 
   // ── Operator (2.2) ─────────────────────────────────────────────────────────
   { path: '/operator', load: workspace, roles: WORKSPACE_ROLES, navRoles: ['OPERATOR_LEAD'], label: 'nav.operatorWorkspace', navIcon: <Headset /> },
@@ -315,6 +318,7 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/wholesaler/payments/transfers', load: () => import('../../pages/WholesalerPaymentsPage/WholesalerPaymentsPage'), roles: ['WHOLESALER'], label: 'staff.menuItem.payments', section: '/wholesaler/payments' },
   { path: '/wholesaler/payments/acts/:settlementId', load: () => import('../../pages/WholesalerSettlementPage/WholesalerSettlementPage'), roles: ['WHOLESALER'], label: 'wp.tab.acts', section: '/wholesaler/payments' },
   { path: '/wholesaler/profile', load: () => import('../../pages/WholesalerProfilePage/WholesalerProfilePage'), roles: ['WHOLESALER'], label: 'nav.profileShort', navIcon: <UserRound /> },
+  { path: '/wholesaler/profile/notifications', load: notificationSettings, roles: ['WHOLESALER'], label: 'tg.page.title', section: '/wholesaler/profile' },
 
   // ── Admin va superadmin (2.4, 2.5) ─────────────────────────────────────────
   // Boshqaruv paneli va hisobotlar (FE-22; admin-panel, admin-hisobot-*): «Ish» guruhida birinchi; bosh sahifa o'zgarmaydi.
