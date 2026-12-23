@@ -39,6 +39,7 @@ import { resetMockOperatorMarket } from './handlers/operatorMarket';
 import { resetMockLeadDistribution } from './leadDistributionStore';
 import { resetMockPlatformSettings } from './handlers/platformSettings';
 import { resetMockSupervisor } from './handlers/supervisor';
+import { resetMockLiveMonitor } from './liveMonitorStore';
 import { resetMockCallEvaluations } from './handlers/callEvaluations';
 import { resetMockOperatorProfile } from './handlers/operatorProfile';
 import { resetMockOperatorCalls } from './handlers/operatorCalls';
@@ -211,6 +212,7 @@ export function resetMockDb(): void {
   resetMockOperatorMarket();
   resetMockLeadDistribution();
   resetMockSupervisor();
+  resetMockLiveMonitor();
   resetMockCallEvaluations();
   resetMockOperatorProfile();
   resetMockOperatorCalls();

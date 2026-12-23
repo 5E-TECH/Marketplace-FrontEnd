@@ -56,7 +56,13 @@ type ApiErrorCode =
   | 'COMPLAINT_STATUS_CONFLICT'
   | 'COMPLAINT_MEASURE_NOT_APPLICABLE'
   // Akademiya (BE-85): bugungi test urinishlari tugadi — 429.
-  | 'ACADEMY_ATTEMPTS_EXHAUSTED';
+  | 'ACADEMY_ATTEMPTS_EXHAUSTED'
+  // Jonli qo'ng'iroqlar (FE-67 taklifi): tinglash, shivirlash, qo'shilish.
+  | 'CALL_NOT_ACTIVE'
+  | 'MONITOR_BUSY'
+  | 'MONITOR_ACTIVE'
+  | 'MONITOR_NOT_FOUND'
+  | 'MONITOR_UNSUPPORTED';
 
 const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'VALIDATION_ERROR',
@@ -100,6 +106,11 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'COMPLAINT_STATUS_CONFLICT',
   'COMPLAINT_MEASURE_NOT_APPLICABLE',
   'ACADEMY_ATTEMPTS_EXHAUSTED',
+  'CALL_NOT_ACTIVE',
+  'MONITOR_BUSY',
+  'MONITOR_ACTIVE',
+  'MONITOR_NOT_FOUND',
+  'MONITOR_UNSUPPORTED',
 ];
 
 const MAX_MESSAGE_LENGTH = 160;
