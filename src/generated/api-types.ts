@@ -6123,7 +6123,7 @@ export interface paths {
         };
         /**
          * Lid kartasi
-         * @description Mahsulot, narx, suhbat skripti, «formadan» manzil, urinishlar, tarix va shu telefondagi oldingi lidlar (OPR-2, BE-42).
+         * @description Mahsulot, narx, suhbat skripti, «formadan» manzil, urinishlar, tarix va shu telefondagi oldingi lidlar (OPR-2, BE-42). `phone` — telefoniyasiz vaqtincha rejimda, faqat bron davomida; har so‘rov auditda, shuning uchun kartani takror-takror so‘ramang (BE-139).
          */
         get: operations["OperatorLeadsController_getCard"];
         put?: never;
@@ -6949,7 +6949,7 @@ export interface paths {
         };
         /**
          * Kunlik yig‘ish ro‘yxati
-         * @description 14:00 gacha (Toshkent) tasdiqlangan buyurtma — o‘sha kuni, keyin — ertasi kuni (OMB-4). Oldingi kunlardan qolganlar `overdue` bilan.
+         * @description Istalgan soatda tasdiqlangan buyurtma darhol o‘sha kungi (Toshkent) ro‘yxatda — soat chegarasi yo‘q (OMB-4). Oldingi kunlardan qolganlar `overdue` bilan.
          */
         get: operations["WarehouseController_pickList"];
         put?: never;
@@ -7505,7 +7505,7 @@ export interface paths {
         };
         /**
          * Lid kartasi (admin va nazoratchi)
-         * @description Operator kartasi + admin bloklari. IP, qurilma va sub faqat adminga. Qo‘ng‘iroq yozuvi: `attempts[].call` va `POST /calls/{id}/recording-link` (BE-15).
+         * @description Operator kartasi + admin bloklari. IP, qurilma va sub faqat adminga. Qo‘ng‘iroq yozuvi: `attempts[].call` va `POST /calls/{id}/recording-link` (BE-15). `phone` — telefoniyasiz vaqtincha rejimda faqat nazoratchiga, lid o‘z jamoasi operatorining yoki o‘zining bronida bo‘lsa (BE-139).
          */
         get: operations["AdminLeadsController_getCard"];
         put?: never;
@@ -9017,6 +9017,152 @@ export interface paths {
          */
         put: operations["AdminPiiRetentionController_set"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/content/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hamma to‘plamlar (nofaollari ham), tartibda
+         * @description `products[].onSite: false` — mahsulot hozir sotuvda emas va saytda chiqmaydi. Mahsulot tanlash — `GET /admin/products`.
+         */
+        get: operations["AdminCollectionsController_list"];
+        put?: never;
+        /** To‘plam qo‘shish */
+        post: operations["AdminCollectionsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/content/collections/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * To‘plamlar tartibi
+         * @description Biri topilmasa hech biri saqlanmaydi.
+         */
+        patch: operations["AdminCollectionsController_reorder"];
+        trace?: never;
+    };
+    "/api/v1/admin/content/collections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** To‘plamni o‘chirish (mahsulotlar qoladi) */
+        delete: operations["AdminCollectionsController_remove"];
+        options?: never;
+        head?: never;
+        /**
+         * To‘plamni tahrirlash
+         * @description Faqat yuborilgan maydonlar; `productIds` — yangi to‘liq ro‘yxat.
+         */
+        patch: operations["AdminCollectionsController_update"];
+        trace?: never;
+    };
+    "/api/v1/storefront/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bosh sahifa to‘plamlari (admin «Sayt kontenti»)
+         * @description Faol to‘plamlar tartibda, 10 tagacha; har birida faqat sotuvdagi mahsulotlar. Mahsuloti qolmagan to‘plam chiqmaydi. Javob serverda 30 soniya keshlanadi. «Hammasini ko‘rish» — `GET /storefront/products?collectionId=`.
+         */
+        get: operations["StorefrontCollectionsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storefront/back-in-stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * «Qaytganda xabar bering» yoqilganmi
+         * @description `enabled: false` — sayt tugmani ko‘rsatmaydi.
+         */
+        get: operations["BackInStockController_status"];
+        put?: never;
+        /**
+         * SMS kod bilan obuna
+         * @description Qoldiq qaytganda bitta SMS (09:00–18:00) ketadi va obuna tugaydi; 90 kunda qaytmasa — o‘zi bekor bo‘ladi. Takror obuna ikkinchi SMS bermaydi.
+         */
+        post: operations["BackInStockController_subscribe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storefront/back-in-stock/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Obuna uchun SMS kod (5 daqiqa)
+         * @description Bitta raqamga daqiqasiga 1 ta, sutkasiga 10 ta. Raqam avval obuna bo‘lgan bo‘lsa ham javob bir xil.
+         */
+        post: operations["BackInStockController_sendCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storefront/back-in-stock/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Obunani bekor qilish
+         * @description Takror yoki noma’lum token — o‘sha javob. SMS o‘chiq bo‘lsa ham ishlaydi.
+         */
+        post: operations["BackInStockController_unsubscribe"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19790,10 +19936,15 @@ export interface components {
             /** @example Aziza */
             customerName: string;
             /**
-             * @description Operatorga to‘liq raqam ko‘rsatilishi EQ-02 qaroriga bog‘liq
+             * @description Yashirin raqam — har doim bor
              * @example ****4567
              */
             phoneMasked: string;
+            /**
+             * @description BE-139 (telefoniyasiz MVP, vaqtincha): mijozning to‘liq raqami (E.164). Faqat bron davomida, lidni bron qilgan operatorga (yoki nazoratchiga) va shu operator jamoasining nazoratchisiga; har berilish auditda. Qolgan hollarda — sozlama o‘chiq, telefoniya ulangan, bron tugagan, boshqa rol, audit yozilmadi — null
+             * @example +998901234567
+             */
+            phone: string | null;
             product: components["schemas"]["LeadProductRefDto"];
             /**
              * @description Miqdor (OPR-4)
@@ -21785,10 +21936,15 @@ export interface components {
             /** @example Aziza */
             customerName: string;
             /**
-             * @description Operatorga to‘liq raqam ko‘rsatilishi EQ-02 qaroriga bog‘liq
+             * @description Yashirin raqam — har doim bor
              * @example ****4567
              */
             phoneMasked: string;
+            /**
+             * @description BE-139 (telefoniyasiz MVP, vaqtincha): mijozning to‘liq raqami (E.164). Faqat bron davomida, lidni bron qilgan operatorga (yoki nazoratchiga) va shu operator jamoasining nazoratchisiga; har berilish auditda. Qolgan hollarda — sozlama o‘chiq, telefoniya ulangan, bron tugagan, boshqa rol, audit yozilmadi — null
+             * @example +998901234567
+             */
+            phone: string | null;
             product: components["schemas"]["LeadProductRefDto"];
             /**
              * @description Miqdor (OPR-4)
@@ -24470,6 +24626,149 @@ export interface components {
              */
             comment: string;
         };
+        CollectionProductDto: {
+            /** @example 12 */
+            id: string;
+            /** @example Simsiz quloqchin X1 */
+            name: string;
+            /** @example https://elchimarket.uz/media/p/12-1.webp */
+            imageUrl: string | null;
+            /**
+             * @description Saytda sotuvda (sotuvdan olinmagan, narxi tasdiqlangan). `false` — to‘plamda saqlanadi, saytda chiqmaydi
+             * @example true
+             */
+            onSite: boolean;
+        };
+        CollectionDto: {
+            /** @example 3 */
+            id: string;
+            /** @example Qish uchun */
+            title: string;
+            /** @example 10 */
+            sortOrder: number;
+            /** @example true */
+            isActive: boolean;
+            products: components["schemas"]["CollectionProductDto"][];
+            /**
+             * @description Faol va kamida bitta mahsuloti saytda sotuvda — bo‘sh to‘plam saytda chiqmaydi
+             * @example true
+             */
+            isVisible: boolean;
+            /** @example 2026-12-24T10:00:00.000Z */
+            createdAt: string;
+            /** @example 2026-12-24T10:00:00.000Z */
+            updatedAt: string;
+        };
+        CreateCollectionDto: {
+            /** @example Qish uchun */
+            title: string;
+            /**
+             * @description Mahsulotlar ko‘rsatish tartibida. Sotuvda bo‘lmagani saqlanadi, lekin saytda chiqmaydi
+             * @example [
+             *       "12",
+             *       "15"
+             *     ]
+             */
+            productIds?: string[];
+            /**
+             * @default 0
+             * @example 10
+             */
+            sortOrder?: number;
+            /**
+             * @default true
+             * @example true
+             */
+            isActive?: boolean;
+        };
+        ReorderCollectionsDto: {
+            items: components["schemas"]["ReorderBannerItemDto"][];
+        };
+        UpdateCollectionDto: {
+            /** @example Qish uchun */
+            title?: string;
+            /**
+             * @description Yangi to‘liq ro‘yxat, ko‘rsatish tartibida
+             * @example [
+             *       "12",
+             *       "15"
+             *     ]
+             */
+            productIds?: string[];
+            /** @example 10 */
+            sortOrder?: number;
+            /** @example true */
+            isActive?: boolean;
+        };
+        DeleteCollectionResultDto: {
+            /** @example 3 */
+            id: string;
+            /** @example true */
+            deleted: boolean;
+        };
+        StorefrontCollectionDto: {
+            /** @example 3 */
+            id: string;
+            /** @example Qish uchun */
+            title: string;
+            /** @description Faqat sotuvdagilar, admin tartibida, 12 tagacha */
+            products: components["schemas"]["StorefrontProductDto"][];
+            /**
+             * @description To‘plamdagi sotuvdagi mahsulotlar jami. «Hammasini ko‘rish» — `GET /storefront/products?collectionId=`
+             * @example 18
+             */
+            total: number;
+        };
+        BackInStockStatusDto: {
+            /**
+             * @description `false` — SMS o‘chiq: sayt «Qaytganda xabar bering» tugmasini ko‘rsatmaydi
+             * @example false
+             */
+            enabled: boolean;
+        };
+        BackInStockCodeDto: {
+            /**
+             * @description Tugagan mahsulot
+             * @example 12
+             */
+            productId: string;
+            /** @example +998901234567 */
+            phone: string;
+        };
+        BackInStockSubscribeDto: {
+            /**
+             * @description Tugagan mahsulot
+             * @example 12
+             */
+            productId: string;
+            /** @example +998901234567 */
+            phone: string;
+            /** @example 305918 */
+            code: string;
+        };
+        BackInStockSubscribedDto: {
+            /** @example true */
+            subscribed: boolean;
+            /**
+             * @description Obunani bekor qilish kaliti — brauzerda saqlanadi; yo‘qolsa, kod bilan qayta obuna bo‘lganda yana beriladi
+             * @example c0535e4be2b79ffd93291305436bf889314e4a3faec05ecffcbb7df31ad9e51a
+             */
+            unsubscribeToken: string;
+        };
+        BackInStockUnsubscribeDto: {
+            /**
+             * @description Obuna javobidagi `unsubscribeToken`
+             * @example c0535e4be2b79ffd93291305436bf889314e4a3faec05ecffcbb7df31ad9e51a
+             */
+            token: string;
+        };
+        BackInStockUnsubscribedDto: {
+            /**
+             * @description Doim `false`: bunday obuna bo‘lmasa ham javob bir xil
+             * @example false
+             */
+            subscribed: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -25358,6 +25657,8 @@ export interface operations {
             query?: {
                 search?: string;
                 categoryId?: string;
+                /** @description BE-136: sayt to‘plami («Hammasini ko‘rish»); boshqa filtrlar bilan birga ishlaydi. Nofaol yoki yo‘q to‘plam — bo‘sh ro‘yxat */
+                collectionId?: string;
                 minPrice?: number;
                 maxPrice?: number;
                 /** @description Faqat omborda bor mahsulotlar */
@@ -44608,6 +44909,451 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AuthErrorResponseDto"];
                 };
+            };
+        };
+    };
+    AdminCollectionsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionDto"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminCollectionsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCollectionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionDto"];
+                };
+            };
+            /** @description Maydon noto‘g‘ri, mahsulot topilmadi yoki to‘plamlar 50 ta */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminCollectionsController_reorder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderCollectionsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionDto"][];
+                };
+            };
+            /** @description Takroriy id yoki bo‘sh ro‘yxat */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+            /** @description To‘plamlardan biri topilmadi */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminCollectionsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteCollectionResultDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+            /** @description To‘plam topilmadi */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminCollectionsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCollectionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionDto"];
+                };
+            };
+            /** @description Maydon noto‘g‘ri yoki mahsulot topilmadi */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthErrorResponseDto"];
+                };
+            };
+            /** @description To‘plam topilmadi */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StorefrontCollectionsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorefrontCollectionDto"][];
+                };
+            };
+        };
+    };
+    BackInStockController_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackInStockStatusDto"];
+                };
+            };
+        };
+    };
+    BackInStockController_subscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackInStockSubscribeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackInStockSubscribedDto"];
+                };
+            };
+            /** @description OTP_INVALID — kod noto‘g‘ri; `attemptsLeft` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Mahsulot topilmadi yoki sotuvda emas */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PRODUCT_IN_STOCK — mahsulot hozir omborda bor, obuna kerak emas */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description OTP_EXPIRED — kod muddati o‘tgan yoki so‘ralmagan */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description OTP_BLOCKED — 3 xatodan keyin 15 daqiqa; `retryAfterSeconds`, `Retry-After` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RATE_LIMITED — IP chegarasi */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description BACK_IN_STOCK_DISABLED — SMS o‘chiq (`enabled: false`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    BackInStockController_sendCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackInStockCodeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OtpSendResultDto"];
+                };
+            };
+            /** @description Maydon noto‘g‘ri yoki raqam O‘zbekiston mobil operatoriniki emas (PHONE_OPERATOR_INVALID) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Mahsulot topilmadi yoki sotuvda emas */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PRODUCT_IN_STOCK — mahsulot hozir omborda bor, obuna kerak emas */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description OTP_BLOCKED — 3 xatodan keyin 15 daqiqa; `retryAfterSeconds`, `Retry-After` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RATE_LIMITED — raqam yoki IP chegarasi; raqam chegarasida `retryAfterSeconds`, `Retry-After` */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description BACK_IN_STOCK_DISABLED — SMS o‘chiq (`enabled: false`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    BackInStockController_unsubscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackInStockUnsubscribeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackInStockUnsubscribedDto"];
+                };
+            };
+            /** @description Token shakli noto‘g‘ri */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RATE_LIMITED — IP chegarasi */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

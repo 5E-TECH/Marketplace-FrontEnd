@@ -342,9 +342,12 @@ type _SelfEmployedDetail = Check<ExpectNoDrift<SelfEmployedDetail, Schemas['Self
 type _LeadItem = Check<ExpectNoDrift<LeadItem, Schemas['LeadCardItemDto'], 'weightGrams' | 'available'>>;
 // prettier-ignore
 type _LeadUpsellOffer = Check<ExpectNoDrift<LeadUpsellOffer, Schemas['LeadUpsellOfferDto'], 'category'>>;
-// FE-106 taklifi (docs/api-taklif/fe-106-operator-toliq-raqam.md, BE-139): kartada to'liq raqam, holatda telefoniyasiz rejim.
+// FE-106: kartadagi to'liq raqam (`phone`) — BE-139 da bor; holatdagi telefoniyasiz rejim belgisi — taklif
+// (docs/api-taklif/fe-106-operator-toliq-raqam.md §1).
 // prettier-ignore
-type _LeadCard = Check<ExpectNoDrift<LeadCard, Schemas['LeadCardDto'], 'phone'>>;
+type _LeadCard = Check<ExpectNoDrift<LeadCard, Schemas['LeadCardDto']>>;
+// prettier-ignore
+type _LeadCardPhone = Check<ExpectAssignable<Schemas['LeadCardDto']['phone'], LeadCard['phone']>>;
 // prettier-ignore
 type _OperatorState = Check<ExpectNoDrift<OperatorStateInfo, Schemas['OperatorStateDto'], 'phoneReveal'>>;
 // FE-07: sotuvchi balansi, pul yechish so'rovlari (BE-23) va to'lov kartasi (BE-32).
@@ -1082,6 +1085,7 @@ export type ContractGuarded = [
   _LeadItem,
   _LeadUpsellOffer,
   _LeadCard,
+  _LeadCardPhone,
   _OperatorState,
   _SellerBalance,
   _Withdrawal,

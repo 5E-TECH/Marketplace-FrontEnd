@@ -56,7 +56,7 @@ const nameOf = (id: string | null) => {
 
 /** Lid kartasi (FE-26 mocki) — sotuvchi, sahifa, mahsulot, buyurtma; sayt lidida sotuvchi yo'q (backend: `affiliate_id` null). */
 function leadRef(id: string): LeadRef | null {
-  const card = mockAdminLeadCard(id, true);
+  const card = mockAdminLeadCard(id);
   if (!card) return null;
   const affiliateId = card.source === 'SITE' ? null : card.stream?.affiliateId ?? null;
   return {

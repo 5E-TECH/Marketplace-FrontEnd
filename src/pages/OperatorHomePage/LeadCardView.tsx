@@ -107,7 +107,9 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = 
   const siteCart = multi && card.source === 'SITE';
   const fromMark = card.source === 'SITE' ? t('opw.fromSite') : t('opw.fromForm');
   // FE-106 (BE-139, telefoniyasiz rejim): to'liq raqam faqat server bergan va E.164 ga tushgan bo'lsa; aks holda avvalgidek.
-  const fullPhone = toE164Phone(card.phone);
+  // Raqam faqat bron davomida: muddat (`bookedUntil`) o'tsa karta yopilguncha ham ekrandan olinadi (BE-139 talabi).
+  const bookingLive = card.status === 'BOOKED' && Date.parse(card.bookedUntil ?? '') > now;
+  const fullPhone = bookingLive ? toE164Phone(card.phone) : null;
 
   return (
     <section className={`${styles.panel} ${styles.card}`} aria-labelledby="lead-card-title" data-testid="lead-card">

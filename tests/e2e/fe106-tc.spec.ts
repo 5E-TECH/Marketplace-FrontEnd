@@ -8,11 +8,12 @@ import { installMockApi } from './support/mockApi';
 
 /**
  * FE-106 «Operator lid kartasida to‘liq raqam va «Qo‘ng‘iroq qilish» havolasi — telefoniyasiz rejim (BE-139)» — kartadagi
- * TC1–TC3 va qabul mezonlari. BE-139 backendda hali yo'q: `phone` (lid kartasi) va `phoneReveal` (operator holati) —
- * taklif (docs/api-taklif/fe-106-operator-toliq-raqam.md). Mock backend qoidasidek: sozlama sukutda o'chiq
- * (`configureMockTelephony({ phoneReveal: true })` bilan yoqiladi), telefoniya ulangan bo'lsa e'tiborsiz, raqam faqat
- * so'rovchining bronidagi lidda. Operator — Dilnoza R. (U-0003): bron — Aziza (L-1284, ****4567 → +998 90 123 45 67),
- * «Keyingi lid» — Sarvar (L-1275).
+ * TC1–TC3 va qabul mezonlari. Mock = BE-139 (backend 650ad5d, `PhoneRevealService`): `phone` (E.164) faqat sozlama yoqilgan
+ * (`configureMockTelephony({ phoneReveal: true })`, sukut — o'chiq) va telefoniya ulanmagan bo'lsa, lid BOOKED va bron
+ * muddati o'tmagan, so'rovchi bron egasi (operator yoki nazoratchi) yoki egasi jamoasining nazoratchisi; har berilish —
+ * audit `lead.phone.reveal`. Qolgan hollarda `phone: null`. Holatdagi `phoneReveal` — hali taklif
+ * (docs/api-taklif/fe-106-operator-toliq-raqam.md). Operator — Dilnoza R. (U-0003, nazoratchi Rustam Q. jamoasida): bron —
+ * Aziza (L-1284, ****4567 → +998 90 123 45 67), «Keyingi lid» — Sarvar (L-1275).
  */
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
@@ -172,32 +173,49 @@ test('TC1: `phone` bor → to‘liq raqam +998 90 123 45 67, «Nusxalash» (E.16
   })).toBe(true);
 });
 
-test('mezon 1: raqam faqat operator bron qilgan lidda — rejalashtirilgan, boshqa ish joyi va boshqa rolda yo‘q (mock = BE-139 taklifi)', async ({ page, browser }) => {
+test('mezon 1: raqam faqat bron davomida, bron egasi va jamoa nazoratchisiga — rejalashtirilgan, admin va superadminga yo‘q; har berilish auditda (BE-139)', async ({ page, browser }) => {
   configureMockTelephony({ phoneReveal: true });
   await signIn(page);
   await goOnline(page);
   // O'z bronida — bor; o'zidagi rejalashtirilgan qo'ng'iroqda (CALLBACK, Muxlisa) — null.
   const booked = await api(page, 'GET', '/operator/leads/L-1284');
-  expect(booked).toMatchObject({ status: 200, data: { status: 'BOOKED', phone: AZIZA } });
+  expect(booked).toMatchObject({ status: 200, data: { status: 'BOOKED', phone: AZIZA, phoneMasked: '****4567' } });
   const callback = await api(page, 'GET', '/operator/leads/L-1255');
   expect(callback).toMatchObject({ status: 200, data: { status: 'CALLBACK', phone: null } });
   // Ro'yxatda raqam yo'q (niqob ham yo'q) — o'zgarmagan.
   const list = await api(page, 'GET', '/operator/leads');
   expect(JSON.stringify(list.data)).not.toContain(AZIZA.slice(4));
 
-  // Nazoratchi: operator bronidagi lid — 404 (karta ham, raqam ham yo'q); o'z ish joyida olgan lid — raqam bilan.
+  // Nazoratchi (Rustam Q., Dilnoza R. jamoasi): operator yo'lida begona lid — 404; admin kartasida jamoa operatorining
+  // broni — raqam bilan (BE-139 jadvali); o'z ish joyida olgan lid — raqam bilan.
   const supervisorContext = await browser.newContext({ viewport: DESKTOP });
   await installMockApi(supervisorContext, { reset: false });
   const supervisor = await supervisorContext.newPage();
   await signIn(supervisor, '900000004');
   expect(await api(supervisor, 'GET', '/operator/leads/L-1284')).toMatchObject({ status: 404, data: null });
+  expect(await api(supervisor, 'GET', '/admin/leads/L-1284')).toMatchObject({ status: 200, data: { status: 'BOOKED', phone: AZIZA } });
+  expect(await api(supervisor, 'GET', '/admin/leads/L-1255')).toMatchObject({ status: 200, data: { phone: null } });
   expect((await api(supervisor, 'PUT', '/operator/state', { state: 'ONLINE' })).status).toBe(200);
   const own = await api(supervisor, 'POST', '/operator/leads/next');
   expect(own.status).toBe(200);
   expect(own.data?.phone).toMatch(/^\+99890\d{7}$/);
   await supervisorContext.close();
 
-  // Superadmin o'z ish joyida — raqam yo'q (BE-139: boshqa rollarda niqob o'zgarmaydi).
+  // Admin kartasida ham, superadmin o'z ish joyida ham — raqam yo'q (BE-139: faqat operator va nazoratchi).
+  const adminContext = await browser.newContext({ viewport: DESKTOP });
+  await installMockApi(adminContext, { reset: false });
+  const admin = await adminContext.newPage();
+  await signIn(admin, '900000007');
+  expect(await api(admin, 'GET', '/admin/leads/L-1284')).toMatchObject({ status: 200, data: { status: 'BOOKED', phone: null } });
+  // Audit: har berilish — `lead.phone.reveal` (kim, qaysi lid, bron egasi), raqamning o'zi yo'q.
+  const audit = await api(admin, 'GET', '/admin/audit?action=lead.phone.reveal&limit=50');
+  const rows = (audit.data as unknown as { items: Array<{ actorId: string; entityType: string; entityId: string; meta: Record<string, unknown> }> }).items;
+  expect(rows.filter((row) => row.entityId === 'L-1284').map((row) => [row.actorId, row.meta.role, row.meta.operatorId])).toEqual(expect.arrayContaining([
+    ['U-0003', 'OPERATOR_LEAD', 'U-0003'], ['U-0004', 'SUPERVISOR', 'U-0003'],
+  ]));
+  expect(rows.every((row) => row.entityType === 'Lead')).toBe(true);
+  expect(JSON.stringify(rows)).not.toContain(AZIZA.slice(4));
+  await adminContext.close();
   const superContext = await browser.newContext({ viewport: DESKTOP });
   await installMockApi(superContext, { reset: false });
   const superadmin = await superContext.newPage();
@@ -212,6 +230,41 @@ test('mezon 1: raqam faqat operator bron qilgan lidda — rejalashtirilgan, bosh
   configureMockTelephony({ configured: true });
   expect((await api(page, 'GET', '/operator/leads/L-1284')).data?.phone).toBeNull();
   expect((await api(page, 'GET', '/operator/state')).data).toMatchObject({ callEnabled: true, phoneReveal: false });
+});
+
+test('mezon 1: nazoratchi lid kartasida (jamoa operatorining broni) — raqam, nusxa va `tel:`; admin kartasida yashirin', async ({ page, browser }) => {
+  configureMockTelephony({ phoneReveal: true });
+  await signIn(page, '900000004');
+  await page.goto('/supervisor/leads/L-1284');
+  const customer = page.getByTestId('lead-phone-full');
+  await expect(customer).toContainText('+998 90 123 45 67');
+  await expect(customer.getByRole('link', { name: 'Qo‘ng‘iroq qilish' })).toHaveAttribute('href', `tel:${AZIZA}`);
+  await expect(customer.getByRole('button', { name: 'Raqamni nusxalash' })).toBeVisible();
+  await expect(page.getByText('bron davomida ko‘rinadi')).toBeVisible();
+
+  const adminContext = await browser.newContext({ viewport: DESKTOP });
+  await installMockApi(adminContext, { reset: false });
+  const admin = await adminContext.newPage();
+  await signIn(admin, '900000007');
+  await admin.goto('/admin/leads/L-1284');
+  await expect(admin.getByText('Raqam yashirin — qo‘ng‘iroq tizim orqali')).toBeVisible();
+  await expect(admin.getByTestId('lead-phone-full')).toHaveCount(0);
+  await expect(admin.locator('body')).not.toContainText('+998 90 123 45 67');
+  await adminContext.close();
+});
+
+test('bron muddati o‘tsa raqam ekrandan olinadi (BE-139: faqat bron davomida)', async ({ page }) => {
+  configureMockTelephony({ phoneReveal: true });
+  await page.clock.install();
+  await signIn(page);
+  await goOnline(page);
+  await openAziza(page);
+  await expect(card(page).getByTestId('lead-phone-number')).toHaveText('+998 90 123 45 67');
+  // Brauzer soati bron oxiridan o'tdi (server javobi hali kelmagan bo'lsa ham) — raqam va havola yo'q.
+  await page.clock.fastForward('09:00');
+  await expect(page.getByTestId('lead-phone-full')).toHaveCount(0);
+  await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText('+998 90 123 45 67');
 });
 
 test('TC2: `phone` yo‘q → yashirin raqam, nusxa va havola yo‘q; ekran avvalgidek', async ({ page }) => {
@@ -229,8 +282,8 @@ test('TC2: `phone` yo‘q → yashirin raqam, nusxa va havola yo‘q; ekran avva
   await expect(tile(page, /Javob bermadi \/ Band \/ O‘chiq/)).toBeEnabled();
 });
 
-test('TC2: real server shakli — `phone` va `phoneReveal` umuman kelmaydi; telefoniya ulangan — yashirin raqam va BE-15 tugmasi', async ({ page }) => {
-  // BE-139 gacha backend: maydonlar javobda yo'q. Mock javobidan olib tashlanadi.
+test('TC2: real server shakli — `phone: null`, `phoneReveal` kelmaydi; telefoniya ulangan — yashirin raqam va BE-15 tugmasi', async ({ page }) => {
+  // Real backend (BE-139): kartada `phone` har doim bor (null), holatda `phoneReveal` yo'q (taklif). Mock javobi shunday qilinadi.
   configureMockTelephony({ phoneReveal: true, configured: true });
   await page.route(/\/api\/v1\/operator\/(state|leads\/[^/]+)$/, async (route) => {
     const request = route.request();
@@ -241,7 +294,7 @@ test('TC2: real server shakli — `phone` va `phoneReveal` umuman kelmaydi; tele
     if (!mocked) return route.fallback();
     const json = (await mocked.json()) as { data?: Record<string, unknown> };
     if (json.data) {
-      delete json.data.phone;
+      if ('phone' in json.data) json.data.phone = null;
       delete json.data.phoneReveal;
     }
     await route.fulfill({ status: mocked.status, json });
@@ -249,7 +302,7 @@ test('TC2: real server shakli — `phone` va `phoneReveal` umuman kelmaydi; tele
   await signIn(page);
   await goOnline(page);
   const dto = await openAziza(page);
-  expect('phone' in dto).toBe(false);
+  expect(dto.phone).toBeNull();
   await expect(card(page)).toContainText(`Telefon${HIDDEN}`);
   await expect(card(page).locator('a[href^="tel:"]')).toHaveCount(0);
   // FE-10 / BE-15 oqimi o'zgarmagan: telefoniya ulangan — pastda «Qo‘ng‘iroq qilish» tugmasi (server qo'ng'irog'i).

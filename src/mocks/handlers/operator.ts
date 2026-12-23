@@ -38,6 +38,7 @@ import { deliveryView, elchiTariffFor } from '../pricingCalculator';
 import { recordMockStateEvent } from '../shiftStore';
 import { API, fail, ok, seeded } from '../utils';
 import { currentMockUser } from './auth';
+import { findMockUserById } from '../fixtures/users';
 import { mockQualityStats } from './callEvaluations';
 import { mockMayTakeLead } from '../leadDistributionStore';
 
@@ -331,6 +332,7 @@ function makeLead(seed: Seed): LeadCard {
     customerName: seed.name,
     // Backend `maskPhone` (lead-card.service): faqat oxirgi 4 raqam — `****4567`.
     phoneMasked: `****${seed.last4 ?? String(seeded(seed.id, 1000, 9999))}`,
+    phone: null,
     product: { id: offer.id, name: offer.name, salePrice: offer.salePrice },
     quantity,
     address: address && { ...address, whereDeliver: 'CENTER', confirmedAt: null, editedByOperator: false },
@@ -372,17 +374,34 @@ export function mockLeadPhone(lead: Pick<LeadCard, 'id' | 'phoneMasked'>): strin
 }
 
 /** Workspace so'rovchisi (`currentMockUser`): rol va ish joyi — to'liq raqam shu bo'yicha beriladi. */
-type CardViewer = { id: string; name: string; role: string; language: 'uz' | 'ru' };
+type CardViewer = { id: string; name: string; role: string; language?: 'uz' | 'ru' };
+
+/** Nazoratchi jamoasida shu operator bormi (BE-55, `OPERATOR_TEAM_RPC.OF_SUPERVISOR`). */
+function supervises(supervisorId: string, operatorId: string): boolean {
+  const team = db.teams.find((item) => item.supervisorId === supervisorId);
+  return Boolean(team) && findMockUserById(operatorId)?.staff?.teamId === team?.id;
+}
 
 /**
- * BE-139 taklifi (docs/api-taklif/fe-106-operator-toliq-raqam.md §1): to'liq raqam — telefoniyasiz rejim yoqilgan
- * (`OPERATOR_PHONE_REVEAL`, telefoniya ulanmagan), so'rovchi OPERATOR_LEAD yoki o'z ish joyidagi SUPERVISOR va lid uning
- * bronida (BOOKED). Boshqa hollarda (rejalashtirilgan qo'ng'iroq, boshqa ish joyi, boshqa rol) — null.
+ * BE-139 (`PhoneRevealService.withPhone`): mijozning to'liq raqami (E.164) — telefoniyasiz rejim yoqilgan
+ * (`OPERATOR_PHONE_REVEAL`, telefoniya ulanmagan), lid BOOKED va bron muddati o'tmagan, so'rovchi OPERATOR_LEAD yoki
+ * SUPERVISOR: bron egasi yoki egasi jamoasining nazoratchisi. Admin va superadmin — yo'q. Avval audit
+ * (`lead.phone.reveal`, raqamsiz), keyin raqam; qolgan hamma holda — null.
  */
-function revealedPhone(lead: LeadCard, viewer: CardViewer | null): string | null {
-  if (!viewer || !mockPhoneRevealed() || lead.status !== 'BOOKED') return null;
+export function mockRevealPhone(lead: Pick<LeadCard, 'id' | 'status' | 'bookedUntil'>, phone: string, viewer: CardViewer | null): string | null {
+  if (!viewer || !mockPhoneRevealed()) return null;
+  if (lead.status !== 'BOOKED' || !lead.bookedUntil || Date.parse(lead.bookedUntil) <= Date.now()) return null;
   if (viewer.role !== 'OPERATOR_LEAD' && viewer.role !== 'SUPERVISOR') return null;
-  return deskOf(viewer).owned.has(lead.id) ? mockLeadPhone(lead) : null;
+  const holder = mockLeadHolder(lead.id);
+  if (!holder) return null;
+  // Mock: hamma operator — umumiy namuna ish joyi (Dilnoza R.); nazoratchi — o'z ish joyi yoki jamoasi.
+  const own = viewer.role === 'OPERATOR_LEAD' ? current().owned.has(lead.id) : holder.id === viewer.id;
+  if (!own && !(viewer.role === 'SUPERVISOR' && supervises(viewer.id, holder.id))) return null;
+  db.userAudit.unshift({
+    id: `UA-${Date.now().toString(36)}-${db.userAudit.length.toString()}`, createdAt: new Date().toISOString(), actorId: viewer.id, actorName: viewer.name,
+    action: 'lead.phone.reveal', entityType: 'Lead', entityId: lead.id, meta: { role: viewer.role, operatorId: holder.id, ip: '127.0.0.1' },
+  });
+  return phone;
 }
 
 function present(lead: LeadCard, operator: CardViewer | null = null): LeadCard {
@@ -395,7 +414,7 @@ function present(lead: LeadCard, operator: CardViewer | null = null): LeadCard {
     : [];
   const operatorLanguage = operator?.language ?? 'uz';
   const picked = pickScript(lead, operatorLanguage);
-  return { ...lead, items, attempts: withCalls(lead.attempts), callScript: picked.text, callScriptLanguage: picked.language, operatorLanguage, phone: revealedPhone(lead, operator) };
+  return { ...lead, items, attempts: withCalls(lead.attempts), callScript: picked.text, callScriptLanguage: picked.language, operatorLanguage, phone: mockRevealPhone(lead, mockLeadPhone(lead), operator) };
 }
 
 /** Qatorlar o'zgardi (BE-34, BE-45): karta narxi qayta hisoblanadi (manzil — yetkazish turi bo'lmasa narx yo'q). */
