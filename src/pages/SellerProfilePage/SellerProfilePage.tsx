@@ -22,6 +22,7 @@ import { formatUzPhone } from '../../shared/lib/phone';
 import { tashkentClock, tashkentDate, tashkentDateTime } from '../../shared/lib/tashkentTime';
 import { LoadError } from '../../shared/ui/LoadError/LoadError';
 import { SheetModal } from '../../shared/ui/SheetModal/SheetModal';
+import { AcademyBadges } from './AcademyBadges';
 import e from './profileE.module.css';
 import styles from './sellerProfile.module.css';
 
@@ -230,6 +231,9 @@ export default function SellerProfilePage() {
               <p className={e.small}>{t('sellerProfile.agreementsNote')}</p>
             </div>
           </section>
+
+          {/* FE-60: kursni tugatgan sotuvchining belgilari (SOT-11). */}
+          <AcademyBadges />
         </div>
       </div>
 

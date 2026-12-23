@@ -54,7 +54,9 @@ type ApiErrorCode =
   // Mijoz shikoyatlari (BE-67): sotuvchisiz lid, holat mos emas, chora shikoyatga mos emas.
   | 'COMPLAINT_NO_AFFILIATE'
   | 'COMPLAINT_STATUS_CONFLICT'
-  | 'COMPLAINT_MEASURE_NOT_APPLICABLE';
+  | 'COMPLAINT_MEASURE_NOT_APPLICABLE'
+  // Akademiya (BE-85): bugungi test urinishlari tugadi — 429.
+  | 'ACADEMY_ATTEMPTS_EXHAUSTED';
 
 const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'VALIDATION_ERROR',
@@ -97,6 +99,7 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'COMPLAINT_NO_AFFILIATE',
   'COMPLAINT_STATUS_CONFLICT',
   'COMPLAINT_MEASURE_NOT_APPLICABLE',
+  'ACADEMY_ATTEMPTS_EXHAUSTED',
 ];
 
 const MAX_MESSAGE_LENGTH = 160;
