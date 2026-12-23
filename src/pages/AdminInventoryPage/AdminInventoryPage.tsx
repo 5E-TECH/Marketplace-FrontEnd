@@ -20,11 +20,13 @@ import { FilterSelect } from '../../shared/ui/FilterPanel/FilterSelect';
 import { PageHeader } from '../../shared/ui/PageHeader/PageHeader';
 import { SearchInput } from '../../shared/ui/SearchInput/SearchInput';
 import { TablePanel } from '../../shared/ui/TablePanel/TablePanel';
+import { CountsTab } from './components/CountsTab';
 import styles from './AdminInventoryPage.module.css';
 import { Badge } from '../../shared/ui/Badge/Badge';
 
 const PAGE_SIZE = 20;
-type InventoryTab = 'stock' | 'movements';
+type InventoryTab = 'stock' | 'movements' | 'counts';
+const TABS: readonly InventoryTab[] = ['stock', 'movements', 'counts'];
 type WarehouseState = 'all' | 'active' | 'inactive';
 
 const warehouseActiveParam = (state: WarehouseState) =>
@@ -216,12 +218,15 @@ function MovementsTab() {
   );
 }
 
-/** C6.7 — admin butun platforma qoldig‘i va harakatlarini bir joydan ko‘radi. */
+/**
+ * C6.7 — admin butun platforma qoldig‘i va harakatlarini bir joydan ko‘radi. «Inventarizatsiya» (FE-75, OMB-7) —
+ * sanash vazifalari va farqni tasdiqlash (`?tab=counts`).
+ */
 export default function AdminInventoryPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab: InventoryTab = searchParams.get('tab') === 'movements' ? 'movements' : 'stock';
+  const tab: InventoryTab = TABS.find((key) => key === searchParams.get('tab')) ?? 'stock';
   return (
     <div className={styles.page}>
       <PageHeader
@@ -237,6 +242,7 @@ export default function AdminInventoryPage() {
         items={[
           { key: 'stock', label: t('adminOps.inventory.stockTab'), children: <StockTab /> },
           { key: 'movements', label: t('adminOps.inventory.movementsTab'), children: <MovementsTab /> },
+          { key: 'counts', label: t('ivc.tab'), children: <CountsTab /> },
         ]}
       />
     </div>

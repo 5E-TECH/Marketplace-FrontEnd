@@ -251,33 +251,81 @@ export const warehouseHandlers = [
     return ok(lots);
   }),
 
-  // BE-16 tuzatish; BE-17: partiyadan hisobdan chiqarish — `lotId` (sotuvdan chiqqan partiya bo'lsa majburiy).
+  // BE-16 tuzatish; BE-17: partiyadan hisobdan chiqarish — `lotId` (sotuvdan chiqqan partiya bo'lsa `lotId` yoki
+  // `goodStock`). Backend (dev 5b740fc, real javoblar bilan solishtirilgan) tartibi: ValidationPipe (400) → delta 0,
+  // bo'sh sabab, musbatda lot — 409 INVALID_STATE → takroriy kalit — o'sha javob → qoldiq yo'q — 409 → band qilingandan
+  // kam — 422 INSUFFICIENT_STOCK → partiya. Javob 201 `{ operation, stockId, onHand, reserved }`; jurnalda `ADJUST`.
   http.post(`${API}/admin/inventory/adjust`, async ({ request, cookies }) => {
-    const { denied } = guard(request, cookies);
+    const { denied, user } = guard(request, cookies);
     if (denied) return denied;
-    const body = (await request.json().catch(() => ({}))) as { variantId?: unknown; delta?: unknown; reason?: unknown; lotId?: unknown; idempotencyKey?: unknown };
+    const raw = (await request.json().catch(() => ({}))) as unknown;
+    const body = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
+    const errors = adjustDtoErrors(body);
+    if (errors.length) return fail(400, 'VALIDATION_ERROR', errors.map((item) => item.error), undefined, { details: errors });
+    const delta = body.delta as number;
+    const reason = body.reason as string;
+    const lotId = typeof body.lotId === 'string' ? body.lotId : undefined;
+    const goodStock = body.goodStock === true;
+    if (delta === 0) return fail(409, 'INVALID_STATE', 'quantityDelta noldan farqli butun son bo‘lishi kerak');
+    if (!reason.trim()) return fail(409, 'INVALID_STATE', 'Sabab majburiy');
+    if (delta > 0 && (lotId || goodStock)) return fail(409, 'INVALID_STATE', 'lotId va goodStock faqat hisobdan chiqarishda (manfiy tuzatish)');
     const key = typeof body.idempotencyKey === 'string' ? body.idempotencyKey : '';
-    if (key && inbound().replies.has(key)) return ok(inbound().replies.get(key));
-    const delta = Number(body.delta);
-    if (!Number.isSafeInteger(delta) || delta === 0) return fail(400, 'VALIDATION_ERROR', 'delta noldan farqli bo‘lishi kerak');
-    if (typeof body.reason !== 'string' || !body.reason.trim()) return fail(400, 'VALIDATION_ERROR', 'Sabab kerak');
-    const stock = inbound().skus.find((item) => item.variantId === text(body.variantId));
-    if (!stock) return fail(404, 'NOT_FOUND', 'Qoldiq topilmadi');
-    const lot = body.lotId === undefined ? undefined : inbound().lots.find((item) => item.id === text(body.lotId) && item.variantId === stock.variantId);
-    if (body.lotId !== undefined && (!ID.test(text(body.lotId)) || !lot)) return fail(400, 'VALIDATION_ERROR', 'Partiya topilmadi');
-    if (delta < 0 && lot && -delta > lot.quantity) return fail(400, 'VALIDATION_ERROR', `Partiyada ${lot.quantity} dona bor`);
-    if (stock.onHand + delta < stock.reserved) return fail(409, 'CONFLICT', 'Qoldiq band qilingandan kam bo‘lmaydi');
-    stock.onHand += delta;
+    if (key && inbound().replies.has(key)) return ok(inbound().replies.get(key), 201);
+    const stock = inbound().skus.find((item) => item.variantId === body.variantId);
+    if (!stock) return fail(409, 'INVALID_STATE', 'Stock topilmadi');
+    const next = stock.onHand + delta;
+    if (next < stock.reserved || next < 0) return fail(422, 'INSUFFICIENT_STOCK', 'Tuzatish band qilingan qoldiq invariantini buzadi');
+    const lot = lotId ? inbound().lots.find((item) => item.id === lotId && item.variantId === stock.variantId) : undefined;
+    if (delta < 0) {
+      if (lotId && !lot) return fail(409, 'INVALID_STATE', 'Partiya topilmadi');
+      if (lot && lot.quantity < -delta) return fail(409, 'INVALID_STATE', 'Partiyada buncha tovar yo‘q');
+      if (!lot && !goodStock && blockedOf(stock.variantId) > 0) {
+        return fail(409, 'INVALID_STATE', 'Bu SKU da sotuvdan chiqqan partiya bor: lotId (muddati o‘tgan partiya) yoki goodStock: true (yaxshi tovar) ni ko‘rsating');
+      }
+    }
+    stock.onHand = next;
     if (lot) lot.quantity += delta;
+    else if (delta < 0) trimLots(stock.variantId, stock.onHand);
     recordMovement({
-      variantId: stock.variantId, type: lot && delta < 0 ? 'WRITE_OFF' : 'ADJUST', quantity: delta, onHandAfter: stock.onHand, reservedAfter: stock.reserved,
-      referenceType: 'ADJUSTMENT', referenceId: null, reason: String(body.reason).trim(), actorId: null,
+      variantId: stock.variantId, type: 'ADJUST', quantity: delta, onHandAfter: stock.onHand, reservedAfter: stock.reserved,
+      referenceType: null, referenceId: null, reason, actorId: user.id,
     });
-    const result = { variantId: stock.variantId, warehouseId: '1', onHand: stock.onHand, reserved: stock.reserved, available: Math.max(0, stock.onHand - stock.reserved - blockedOf(stock.variantId)) };
+    const result = { operation: 'ADJUST', stockId: stock.variantId, onHand: stock.onHand, reserved: stock.reserved };
     if (key) inbound().replies.set(key, result);
-    return ok(result);
+    return ok(result, 201);
   }),
 ];
+
+/** `AdminStockAdjustDto` (class-validator, `forbidNonWhitelisted`) — xabarlar backend kabi. */
+function adjustDtoErrors(body: Record<string, unknown>): { field: string; error: string }[] {
+  const allowed = ['variantId', 'delta', 'reason', 'idempotencyKey', 'lotId', 'goodStock'];
+  const errors = Object.keys(body).filter((key) => !allowed.includes(key)).map((field) => ({ field, error: `property ${field} should not exist` }));
+  if (typeof body.variantId !== 'string' || !/^[1-9]\d*$/.test(body.variantId)) errors.push({ field: 'variantId', error: "variantId musbat son bo'lishi kerak" });
+  const delta = body.delta;
+  if (typeof delta !== 'number' || !Number.isInteger(delta)) errors.push({ field: 'delta', error: 'delta must be an integer number' });
+  else if (delta < -1_000_000) errors.push({ field: 'delta', error: 'delta must not be less than -1000000' });
+  else if (delta > 1_000_000) errors.push({ field: 'delta', error: 'delta must not be greater than 1000000' });
+  if (typeof body.reason !== 'string') {
+    errors.push({ field: 'reason', error: 'reason must be shorter than or equal to 500 characters' }, { field: 'reason', error: 'reason must be longer than or equal to 1 characters' }, { field: 'reason', error: 'reason must be a string' });
+  } else if (body.reason.length < 1) errors.push({ field: 'reason', error: 'reason must be longer than or equal to 1 characters' });
+  else if (body.reason.length > 500) errors.push({ field: 'reason', error: 'reason must be shorter than or equal to 500 characters' });
+  if (body.idempotencyKey !== undefined && (typeof body.idempotencyKey !== 'string' || body.idempotencyKey.length > 255)) errors.push({ field: 'idempotencyKey', error: 'idempotencyKey must be shorter than or equal to 255 characters' });
+  if (body.lotId !== undefined && (typeof body.lotId !== 'string' || !ID.test(body.lotId))) errors.push({ field: 'lotId', error: 'lotId must match /^[1-9]\\d{0,18}$/ regular expression' });
+  if (body.goodStock !== undefined && typeof body.goodStock !== 'boolean') errors.push({ field: 'goodStock', error: 'goodStock must be a boolean value' });
+  return errors;
+}
+
+/** BE-17 `trimLots(preferSellable)`: partiyalar jami qoldiqdan oshmasin — avval sotuvdagi partiyalar kamayadi. */
+function trimLots(variantId: string, onHand: number) {
+  const lots = inbound().lots.filter((lot) => lot.variantId === variantId && lot.quantity > 0);
+  let excess = lots.reduce((sum, lot) => sum + lot.quantity, 0) - onHand;
+  for (const lot of [...lots.filter((item) => !isBlocked(item)), ...lots.filter((item) => isBlocked(item))]) {
+    if (excess <= 0) break;
+    const take = Math.min(excess, lot.quantity);
+    lot.quantity -= take;
+    excess -= take;
+  }
+}
 
 /** Testlar uchun: qabul qilingan partiya — qoldiqqa qo'shiladi; muddatiga 60 kundan kam qolgan bo'lsa «mavjud»ga kirmaydi. */
 export function seedLot(productId: string, quantity: number, expiryDate: string, batch: string | null = null) {
