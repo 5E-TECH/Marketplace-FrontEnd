@@ -10,6 +10,7 @@ import {
   ClockAlert,
   FolderTree,
   Gauge,
+  GraduationCap,
   Headset,
   History,
   House,
@@ -204,6 +205,10 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/affiliate/quality', load: () => import('../../pages/AffiliateQualityPage/AffiliateQualityPage'), roles: ['AFFILIATE'], label: 'staff.menuItem.quality', navIcon: <ShieldCheck /> },
   // «Sifat va choralar · Reyting» (FE-58, sotuvchi-reyting; karkas-E: bo'lim ichidagi tab) — kunlik sifat reytingi va ta'siri.
   { path: '/affiliate/quality/rating', load: () => import('../../pages/AffiliateRatingPage/AffiliateRatingPage'), roles: ['AFFILIATE'], label: 'staff.menuItem.quality', section: '/affiliate/quality' },
+  // FE-60: «Akademiya» — kurslar, video dars, test va belgi (sotuvchi-akademiya №89, sotuvchi-dars №90; karkas-E 2.9:
+  // «Profil» dan oldin). Kurs sahifasida sarlavha — kurs nomi, yuqorida «‹ Akademiya».
+  { path: '/affiliate/academy', load: () => import('../../pages/AffiliateAcademyPage/AffiliateAcademyPage'), roles: ['AFFILIATE'], label: 'acad.title', navIcon: <GraduationCap /> },
+  { path: '/affiliate/academy/:courseId', load: () => import('../../pages/AffiliateAcademyPage/AffiliateCoursePage'), roles: ['AFFILIATE'], label: 'acad.title', section: '/affiliate/academy' },
   { path: '/profile', load: profile, roles: USER_ROLES, label: 'nav.profileShort', navIcon: <UserRound />, navRoles: ['AFFILIATE'] },
   { path: '/profile/self-employed', load: () => import('../../pages/SellerProfilePage/SelfEmployedPage'), roles: ['AFFILIATE'], label: 'selfEmployed.title', section: '/profile' },
   { path: '/profile/offer', load: () => import('../../pages/SellerProfilePage/AgreementsPage'), roles: ['AFFILIATE'], label: 'sellerProfile.agreementsTitle', section: '/profile' },

@@ -116,3 +116,6 @@
 .academy { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 14px 16px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
 .academy > svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
 .academy strong { color: var(--color-text); }
+.academyLink { color: var(--color-action); font-weight: 600; text-decoration: none; }
+.academyLink:hover { text-decoration: underline; }
+.academyLink:focus-visible { outline: 0; border-radius: 4px; box-shadow: 0 0 0 3px var(--color-focus-ring); }

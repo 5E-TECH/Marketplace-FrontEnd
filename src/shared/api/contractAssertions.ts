@@ -180,6 +180,18 @@ import type {
   DeliveryTestReport,
 } from '../../features/deliveryTests/model/deliveryTestTypes';
 import type { ElchiForecast, ForecastDay, ForecastDispatch, ForecastDispatchPage, ForecastRegion } from '../../features/elchiForecast/model/forecastTypes';
+import type {
+  AcademyAnswer,
+  AcademyAttemptResult,
+  AcademyBadge,
+  AcademyCourse,
+  AcademyCourseSummary,
+  AcademyLesson,
+  AcademyLessonViewed,
+  AcademyProgress,
+  AcademyQuestion,
+  SubmitAcademyTestBody,
+} from '../../features/sellerAcademy/model/academyTypes';
 
 type Schemas = components['schemas'];
 
@@ -885,6 +897,51 @@ type _UpdateShiftBody = Check<ExpectNoDrift<UpdateShiftBody, Schemas['UpdateOper
 type _UpdateShiftValues = Check<ExpectAssignable<UpdateShiftBody, Schemas['UpdateOperatorShiftDto']>>;
 
 /**
+ * Sotuvchi akademiyasi (FE-60, SOT-11): kurslar, progress, dars, savol (to'g'ri javobsiz), test natijasi va belgi —
+ * backend BE-85 (`affiliate/academy/*`) DTO lari bilan bir xil maydon va tur. Test tanasi — `SubmitAcademyTestDto`.
+ */
+// prettier-ignore
+type _AcademyBadge = Check<ExpectNoDrift<AcademyBadge, Schemas['AcademyBadgeDto']>>;
+// prettier-ignore
+type _AcademyBadgeTypes = Check<ExpectAssignable<Schemas['AcademyBadgeDto'], AcademyBadge>>;
+// prettier-ignore
+type _AcademyProgress = Check<ExpectNoDrift<AcademyProgress, Schemas['AcademyProgressDto']>>;
+// prettier-ignore
+type _AcademyProgressTypes = Check<ExpectAssignable<Schemas['AcademyProgressDto'], AcademyProgress>>;
+// prettier-ignore
+type _AcademyCourseSummary = Check<ExpectNoDrift<AcademyCourseSummary, Schemas['AcademyCourseSummaryDto']>>;
+// prettier-ignore
+type _AcademyCourseSummaryTypes = Check<ExpectAssignable<Schemas['AcademyCourseSummaryDto'], AcademyCourseSummary>>;
+// prettier-ignore
+type _AcademyLesson = Check<ExpectNoDrift<AcademyLesson, Schemas['AcademyLessonDto']>>;
+// prettier-ignore
+type _AcademyLessonTypes = Check<ExpectAssignable<Schemas['AcademyLessonDto'], AcademyLesson>>;
+// prettier-ignore
+type _AcademyQuestion = Check<ExpectNoDrift<AcademyQuestion, Schemas['AcademyQuestionDto']>>;
+// prettier-ignore
+type _AcademyQuestionTypes = Check<ExpectAssignable<Schemas['AcademyQuestionDto'], AcademyQuestion>>;
+// prettier-ignore
+type _AcademyCourse = Check<ExpectNoDrift<AcademyCourse, Schemas['AcademyCourseDto']>>;
+// prettier-ignore
+type _AcademyCourseTypes = Check<ExpectAssignable<Schemas['AcademyCourseDto'], AcademyCourse>>;
+// prettier-ignore
+type _AcademyAttemptResult = Check<ExpectNoDrift<AcademyAttemptResult, Schemas['AcademyAttemptResultDto']>>;
+// prettier-ignore
+type _AcademyAttemptResultTypes = Check<ExpectAssignable<Schemas['AcademyAttemptResultDto'], AcademyAttemptResult>>;
+// prettier-ignore
+type _AcademyLessonViewed = Check<ExpectNoDrift<AcademyLessonViewed, Schemas['AcademyLessonViewedDto']>>;
+// prettier-ignore
+type _AcademyLessonViewedTypes = Check<ExpectAssignable<Schemas['AcademyLessonViewedDto'], AcademyLessonViewed>>;
+// prettier-ignore
+type _AcademyAnswer = Check<ExpectNoDrift<AcademyAnswer, Schemas['AcademyAnswerDto']>>;
+// prettier-ignore
+type _AcademyAnswerValues = Check<ExpectAssignable<AcademyAnswer, Schemas['AcademyAnswerDto']>>;
+// prettier-ignore
+type _SubmitAcademyTestBody = Check<ExpectNoDrift<SubmitAcademyTestBody, Schemas['SubmitAcademyTestDto']>>;
+// prettier-ignore
+type _SubmitAcademyTestValues = Check<ExpectAssignable<SubmitAcademyTestBody, Schemas['SubmitAcademyTestDto']>>;
+
+/**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
  * "ishlatilmagan" deb hisoblanmasligi uchun. Union emas, tuple: hammasi
  * `true` ga aylangani uchun union takrorlanuvchi bo'lib qolardi.
@@ -1130,6 +1187,26 @@ export type ContractGuarded = [
   _StaleLotsValues,
   _StaleLot,
   _StaleLotReturnRequest,
+  _AcademyBadge,
+  _AcademyBadgeTypes,
+  _AcademyProgress,
+  _AcademyProgressTypes,
+  _AcademyCourseSummary,
+  _AcademyCourseSummaryTypes,
+  _AcademyLesson,
+  _AcademyLessonTypes,
+  _AcademyQuestion,
+  _AcademyQuestionTypes,
+  _AcademyCourse,
+  _AcademyCourseTypes,
+  _AcademyAttemptResult,
+  _AcademyAttemptResultTypes,
+  _AcademyLessonViewed,
+  _AcademyLessonViewedTypes,
+  _AcademyAnswer,
+  _AcademyAnswerValues,
+  _SubmitAcademyTestBody,
+  _SubmitAcademyTestValues,
   _Shift,
   _ShiftValues,
   _ShiftDay,

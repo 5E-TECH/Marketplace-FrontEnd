@@ -116,7 +116,7 @@ const uz = {
   'sr.docs.privacy': 'Shaxsiy ma’lumotlar siyosati',
   'sr.docs.privacySub': 'telefon, yozuv, piksellar',
   'sr.academy.title': 'Video darslar va test',
-  'sr.academy.text': 'Akademiyada, 2-bosqichda.',
+  'sr.academy.text': 'Akademiya bo‘limida',
 };
 
 const ru: Record<keyof typeof uz, string> = {
@@ -234,7 +234,7 @@ const ru: Record<keyof typeof uz, string> = {
   'sr.docs.privacy': 'Политика персональных данных',
   'sr.docs.privacySub': 'телефон, запись, пиксели',
   'sr.academy.title': 'Видеоуроки и тест',
-  'sr.academy.text': 'в Академии, на втором этапе.',
+  'sr.academy.text': 'в разделе «Академия»',
 };
 
 const en: Record<keyof typeof uz, string> = {
@@ -352,7 +352,7 @@ const en: Record<keyof typeof uz, string> = {
   'sr.docs.privacy': 'Personal data policy',
   'sr.docs.privacySub': 'phone, recordings, pixels',
   'sr.academy.title': 'Video lessons and a test',
-  'sr.academy.text': 'in the Academy, at stage 2.',
+  'sr.academy.text': 'in the Academy section',
 };
 
 export const sellerRulesTranslations = { uz, ru, en } as const;

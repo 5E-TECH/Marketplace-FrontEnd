@@ -90,6 +90,7 @@ import { shiftTranslations } from './shiftTranslations';
 import { leadDistributionTranslations } from './leadDistributionTranslations';
 import { broadcastTranslations } from './broadcastTranslations';
 import { callEvaluationTranslations } from './callEvaluationTranslations';
+import { sellerAcademyTranslations } from './sellerAcademyTranslations';
 import { telephonyTranslations } from './telephonyTranslations';
 
 export const translations = {
@@ -208,6 +209,7 @@ export const translations = {
     ...callEvaluationTranslations.uz,
     ...telephonyTranslations.uz,
     ...problemOrdersTranslations.uz,
+    ...sellerAcademyTranslations.uz,
     ...sellerRatingTranslations.uz,
   },
   ru: {
@@ -325,6 +327,7 @@ export const translations = {
     ...callEvaluationTranslations.ru,
     ...telephonyTranslations.ru,
     ...problemOrdersTranslations.ru,
+    ...sellerAcademyTranslations.ru,
     ...sellerRatingTranslations.ru,
   },
   en: {
@@ -442,6 +445,7 @@ export const translations = {
     ...callEvaluationTranslations.en,
     ...telephonyTranslations.en,
     ...problemOrdersTranslations.en,
+    ...sellerAcademyTranslations.en,
     ...sellerRatingTranslations.en,
   },
 } as const satisfies Record<Language, Record<string, string>>;

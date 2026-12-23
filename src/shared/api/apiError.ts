@@ -58,7 +58,9 @@ type ApiErrorCode =
   // Chiquvchi raqamlar to‘plami (BE-93): raqam bor, almashtirilgan yoki almashtirilmoqda.
   | 'PHONE_NUMBER_EXISTS'
   | 'PHONE_NUMBER_REPLACED'
-  | 'PHONE_NUMBER_REPLACING';
+  | 'PHONE_NUMBER_REPLACING'
+  // Akademiya (BE-85): bugungi test urinishlari tugadi — 429.
+  | 'ACADEMY_ATTEMPTS_EXHAUSTED';
 
 const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'VALIDATION_ERROR',
@@ -104,6 +106,7 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'PHONE_NUMBER_EXISTS',
   'PHONE_NUMBER_REPLACED',
   'PHONE_NUMBER_REPLACING',
+  'ACADEMY_ATTEMPTS_EXHAUSTED',
 ];
 
 const MAX_MESSAGE_LENGTH = 160;
