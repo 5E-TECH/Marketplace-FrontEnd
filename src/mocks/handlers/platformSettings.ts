@@ -93,12 +93,18 @@ const LEAD_DEFS = [
   { key: 'max_new_bookings', rule: 6, unit: 'COUNT', min: 1, max: 50, defaultValue: 5 },
   { key: 'reminder_minutes', rule: 8, unit: 'MINUTES', min: 1, max: 120, defaultValue: 5 },
   { key: 'finished_order_new_lead', rule: 9, unit: 'FLAG', min: 0, max: 1, defaultValue: 1 },
+  // BE-88 (OPR-9): smena kechikish chegarasi — navbat qoidasi emas (`rule: 0`); migratsiya qator yozmaydi (kod sukuti 10).
+  { key: 'late_threshold_minutes', rule: 0, unit: 'MINUTES', min: 0, max: 120, defaultValue: 10 },
 ] as const;
 type LeadDef = (typeof LEAD_DEFS)[number];
 const LEAD_UNIT_LABEL: Record<LeadDef['unit'], string> = {
   MINUTES: 'daqiqa', HOURS: 'soat', DAYS: 'kun', COUNT: 'ta', MINUTE_OF_DAY: 'kun boshidan daqiqa', FLAG: '(0 — o‘chiq, 1 — yoqiq)',
 };
-/** Migratsiya boshlang'ich qiymatlarni yozgan (kim — null, audit yo'q); 9-qoida kaliti — yozilmagan (`current` null). */
+/**
+ * Migratsiya boshlang'ich qiymatlarni yozgan (kim — null, audit yo'q); 9-qoida kaliti va smena kechikish chegarasi —
+ * yozilmagan (`current` null, qiymat — kod sukuti).
+ */
+const UNSEEDED_LEAD_KEYS: readonly string[] = ['finished_order_new_lead', 'late_threshold_minutes'];
 const LEAD_MIGRATION_COMMENT = 'Boshlang‘ich qiymat (migratsiya)';
 const LEAD_VALUE_MAX = 1440;
 
@@ -116,7 +122,7 @@ function seedStore(): Store {
   const tariff = settingsState.tariffs[0];
   return {
     finance: Object.entries(FINANCE_SEED).map(([key, value]) => ({ key, current: { value, effectiveFrom: SEED_AT, changedBy: `user:${SEED_ACTOR.id}` }, scheduled: [], history: [] })),
-    leads: LEAD_DEFS.filter((def) => def.key !== 'finished_order_new_lead').map((def) => ({
+    leads: LEAD_DEFS.filter((def) => !UNSEEDED_LEAD_KEYS.includes(def.key)).map((def) => ({
       key: def.key, value: def.defaultValue, effectiveFrom: Date.parse(SEED_AT), changedBy: null, changedByName: null, comment: LEAD_MIGRATION_COMMENT, createdAt: SEED_AT,
     })),
     audit: [
@@ -401,6 +407,15 @@ function leadRowsOf(rows: readonly LeadRow[], key: string): LeadRow[] {
 function leadValueAt(rows: readonly LeadRow[], key: string, at: number): number {
   const own = leadRowsOf(rows, key).filter((row) => row.effectiveFrom <= at);
   return own.length ? own[own.length - 1].value : (leadDef(key)?.defaultValue ?? 0);
+}
+
+/**
+ * BE-88 (FE-63 smena hisoboti): lid qoidasi qiymati `at` paytda — smena o'z boshlanishida amaldagi kechikish chegarasi
+ * bilan hisoblanadi (`late_threshold_minutes`; qator yo'q — kod sukuti 10).
+ */
+export function mockLeadRuleAt(key: string, at: number): number {
+  store ??= seedStore();
+  return leadValueAt(store.leads, key, at);
 }
 
 const hhmm = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
