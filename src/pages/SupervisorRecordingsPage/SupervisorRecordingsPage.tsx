@@ -9,6 +9,7 @@ import { useOperatorsStatsQuery } from '../../features/staff/api/staffQueries';
 import { useCallDownloadAttemptQuery, useCallsQuery, useQueueOperatorsQuery } from '../../features/supervisor/api/supervisorQueries';
 import type { CallRecord } from '../../features/supervisor/model/supervisorTypes';
 import { useTranslation } from '../../shared/i18n/useTranslation';
+import { shortOptionalName } from '../../shared/lib/personName';
 import { tashkentDate } from '../../shared/lib/tashkentTime';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
 import { useNow } from '../../shared/lib/useNow';
@@ -50,8 +51,8 @@ export default function SupervisorRecordingsPage() {
  * Yozuvlar ekrani — nazoratchi va admin (admin-yozuvlar) uchun umumiy. Admin: operatorlar xodimlar ro'yxatidan
  * (`queue-summary` adminga yopiq), pleyerda «Yuklab olish», «Nizoli deb belgilash» va «Nizoni yopish» (BE-52 — faqat
  * ADMIN, SUPERADMIN), operator va sifat kartalari o'rnida — «Saqlash va ruxsat» hamda «Yozuv tarixi» (audit jurnalidan).
- * Nazoratchi nizo belgisi va saqlash muddatini faqat ko'radi. Haftalik kvota ikkalasida; baholaydi — faqat nazoratchi,
- * varaqani (mezon va ballar) — admin.
+ * Nazoratchi nizo belgisi va saqlash muddatini faqat ko'radi. «Sifat bahosi» va haftalik kvota ikkalasida (BE-89:
+ * nazoratchi, admin va superadmin baholaydi); varaqani (mezon, og'irlik, ball) — admin.
  */
 export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
   const { t } = useTranslation();
@@ -133,6 +134,13 @@ export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
     : live.data ?? [])
     .map((item) => ({ id: item.operatorId, name: item.name, count: countable && stats.data ? statsMap.get(item.operatorId)?.attempts ?? 0 : null }))
     .sort((a, b) => a.name.localeCompare(b.name, 'uz')), [admin, roster.data, live.data, statsMap, stats.data, countable]);
+  // Kvota javobida faqat operator ID si: ismlar — operatorlar ro'yxati va yozuvlardan.
+  const operatorNames = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of items ?? []) if (item.operatorName) map.set(item.operatorId, shortOptionalName(item.operatorName));
+    for (const item of operators) map.set(item.id, item.name);
+    return map;
+  }, [items, operators]);
   const operatorsTotal = countable && stats.data ? stats.data.reduce((sum, row) => sum + row.attempts, 0) : null;
   const operatorName = params.operatorId
     ? operators.find((item) => item.id === params.operatorId)?.name ?? items?.find((item) => item.operatorId === params.operatorId)?.operatorName ?? null
@@ -230,11 +238,11 @@ export function RecordingsScreen({ admin = false }: { admin?: boolean }) {
       {closing ? <CloseDisputeDialog view={closing} onClose={() => setClosing(null)} onClosed={onSaved} /> : null}
     </>
   );
-  // FE-64: «Sifat bahosi» pleyer ostida (baholaydi faqat nazoratchi, admin ko'radi), «Haftalik kvota» — ro'yxat yonida.
+  // FE-64 (BE-89): «Sifat bahosi» pleyer ostida (nazoratchi, admin va superadmin baholaydi), «Haftalik kvota» — ro'yxat yonida.
   const scorecardHref = `${area}/recordings/scorecard`;
-  const evaluationCard = <EvaluationCard key={view?.id ?? 'none'} view={view} now={now} scorecardHref={scorecardHref} readOnly={admin} />;
+  const evaluationCard = <EvaluationCard key={view?.id ?? 'none'} view={view} now={now} scorecardHref={scorecardHref} admin={admin} />;
   const quotaCard = (
-    <QuotaCard now={now} operatorId={params.operatorId} onOperator={(operatorId) => onChange({ operatorId, page: 1, callId: null })} scorecardHref={scorecardHref} />
+    <QuotaCard now={now} operatorId={params.operatorId} onOperator={(operatorId) => onChange({ operatorId, page: 1, callId: null })} scorecardHref={scorecardHref} names={operatorNames} />
   );
 
   if (layout === 'phone') {

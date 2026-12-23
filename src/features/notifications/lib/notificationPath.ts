@@ -43,7 +43,10 @@ export const withdrawalsPath = (withdrawalId: string | null): string =>
  *  - nazoratchiga kunlik muammoli buyurtmalar (BE-96 `problem_orders_daily`, `{date, total, counts, path}`) →
  *    «Buyurtmalar» → «Muammoli» tabi (FE-74; backend `path` `/supervisor/problem-orders` — frontendda yo'l boshqa);
  *  - Elchi prognozi yuborilmadi (BE-101 `elchi_forecast_failed`, `{date, channel, path}`) → admin va superadminga
- *    Integratsiyalar → «Elchi prognozi» (FE-79; backend `path` `/admin/elchi-forecast` — frontendda yo'l boshqa).
+ *    Integratsiyalar → «Elchi prognozi» (FE-79; backend `path` `/admin/elchi-forecast` — frontendda yo'l boshqa);
+ *  - haftalik baho kvotasi bajarilmadi (BE-89 `call_review_quota_weekly`, `{weekStart, weekEnd, required, operators,
+ *    path}`) → nazoratchiga va adminga «Qo‘ng‘iroq yozuvlari» (kvota kartasi; FE-64; backend `path`
+ *    `/supervisor/call-reviews` — frontendda yo'l boshqa).
  * Sahifasi yo'q tur (umumiy e’lon `broadcast`, adminga qaytarib olish so‘rovi `lot_return_requested`, boshqa rollar)
  * — null: xabar faqat o'qilgan bo'ladi, matni backenddan.
  */
@@ -82,12 +85,17 @@ export function getNotificationPath(notification: AppNotification, role: UserRol
         return '/admin/fraud/fees';
       case 'elchi_forecast_failed':
         return '/admin/integrations/forecast';
+      case 'call_review_quota_weekly':
+        return '/admin/recordings';
       default:
         return null;
     }
   }
   if (role === 'OPERATOR_LEAD') return notification.type === 'lead_callback_reminder' ? '/operator' : null;
-  if (role === 'SUPERVISOR') return notification.type === 'problem_orders_daily' ? PROBLEM_ORDERS_PATH : null;
+  if (role === 'SUPERVISOR') {
+    if (notification.type === 'problem_orders_daily') return PROBLEM_ORDERS_PATH;
+    return notification.type === 'call_review_quota_weekly' ? '/supervisor/recordings' : null;
+  }
   if (role === 'WHOLESALER') {
     switch (notification.type) {
       case 'base_price_approved':
