@@ -254,6 +254,8 @@ export const appRoutes: readonly AppRoute[] = [
   // «SKU va yacheykalar» (FE-39, ombor-sku + ombor-yacheykalar): yacheykalar — shu sahifadagi tab (`?tab=cells`).
   { path: '/warehouse/sku', load: () => import('../../pages/WarehouseSkuPage/WarehouseSkuPage'), roles: ['WAREHOUSE'], label: 'nav.skuCells', navIcon: <ScanBarcode />, railLabel: 'rail.sku' },
   { path: '/warehouse/stock', load: () => import('../../pages/WarehouseStockPage/WarehouseStockPage'), roles: ['WAREHOUSE'], label: 'nav.stock', navIcon: <Warehouse />, railLabel: 'rail.stock' },
+  // Inventarizatsiya vazifasi (FE-75, ombor-inventarizatsiya): «Qoldiq → Inventarizatsiya» ichidan; menyuda «Qoldiq» faol.
+  { path: '/warehouse/stock/inventory/:countId', load: () => import('../../pages/WarehouseCountPage/WarehouseCountPage'), roles: ['WAREHOUSE'], label: 'nav.stock', section: '/warehouse/stock' },
   { path: '/warehouse/picking', load: () => import('../../pages/WarehousePickingPage/WarehousePickingPage'), roles: ['WAREHOUSE'], label: 'nav.pickPack', navIcon: <PackageCheck />, railLabel: 'rail.pick' },
   { path: '/warehouse/handover', load: () => import('../../pages/WarehouseHandoverPage/WarehouseHandoverPage'), roles: ['WAREHOUSE'], label: 'nav.handover', navIcon: <Truck />, railLabel: 'rail.handover' },
   { path: '/warehouse/returns', load: () => import('../../pages/WarehouseReturnsPage/WarehouseReturnsPage'), roles: ['WAREHOUSE'], label: 'nav.returnsSorting', navIcon: <Undo2 />, railLabel: 'rail.returns' },
@@ -336,6 +338,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/admin/inventory', load: () => import('../../pages/AdminInventoryPage/AdminInventoryPage'), roles: ADMIN_ROLES, label: 'nav.stock', navIcon: <Warehouse />, navGroup: 'navGroup.catalog' },
   // FE-38: admin brakni optovikka akt bilan qaytaradi (BE-57 — akt tuzish, bekor qilish, PDF; vakilga topshirish — omborda).
   { path: '/admin/inventory/wholesaler-returns', load: wholesalerHandover, roles: ADMIN_ROLES, label: 'nav.toWholesaler', section: '/admin/inventory' },
+  // FE-75: inventarizatsiya natijasi va farqni tasdiqlash (OMB-7) — «Qoldiq → Inventarizatsiya» qatoridan.
+  { path: '/admin/inventory/counts/:countId', load: () => import('../../pages/AdminInventoryCountPage/AdminInventoryCountPage'), roles: ADMIN_ROLES, label: 'nav.stock', section: '/admin/inventory' },
   // «Sotuvchilar» (FE-35, admin-sotuvchilar), sotuvchi kartasi (admin-sotuvchi-karta) va «Sahifalar» (admin-sahifalar).
   { path: '/admin/sellers', load: () => import('../../pages/AdminSellersPage/AdminSellersPage'), roles: ADMIN_ROLES, label: 'adminNav.sellerList', navIcon: <Store />, navGroup: 'navGroup.partners' },
   // «Sotuvchilar» yorliqlari: «JShShIR tekshiruvi» (FE-20, admin-jshshir) — admin ko'radi, moliya qaror qiladi; «Sahifalar» — o'z kartasi bilan.
