@@ -56,7 +56,10 @@ type ApiErrorCode =
   | 'COMPLAINT_STATUS_CONFLICT'
   | 'COMPLAINT_MEASURE_NOT_APPLICABLE'
   // Akademiya (BE-85): bugungi test urinishlari tugadi — 429.
-  | 'ACADEMY_ATTEMPTS_EXHAUSTED';
+  | 'ACADEMY_ATTEMPTS_EXHAUSTED'
+  // Telegram bot (BE-84): bot serverda yoqilmagan yoki Telegram javob bermadi (havola olishda 503).
+  | 'TELEGRAM_NOT_CONFIGURED'
+  | 'TELEGRAM_UNAVAILABLE';
 
 const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'VALIDATION_ERROR',
@@ -100,6 +103,8 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'COMPLAINT_STATUS_CONFLICT',
   'COMPLAINT_MEASURE_NOT_APPLICABLE',
   'ACADEMY_ATTEMPTS_EXHAUSTED',
+  'TELEGRAM_NOT_CONFIGURED',
+  'TELEGRAM_UNAVAILABLE',
 ];
 
 const MAX_MESSAGE_LENGTH = 160;
