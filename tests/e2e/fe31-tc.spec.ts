@@ -9,6 +9,7 @@ import {
   setMockOperatorBonus,
   setMockOperatorCallsMoment,
 } from '../../src/mocks/handlers/operatorCalls';
+import { setMockRemoteAllowed } from '../../src/mocks/remoteWork';
 import { addDays, tashkentDate } from '../../src/shared/lib/tashkentTime';
 import { formatAudioTime } from '../../src/shared/ui/AudioPlayer/audioTime';
 import { formatMoney } from '../../src/shared/ui/MoneyText/formatMoney';
@@ -327,6 +328,8 @@ test('mezon 2: faqat o‘z statistikasi — so‘rovlarda operator id yo‘q, bo
 });
 
 test('mezon 3: 360 px — ikkala sahifada gorizontal aylantirish yo‘q', async ({ page }) => {
+  // Telefondan holat, bronlar va statistika — faqat masofadan ishlash ruxsati bilan (BE-78): ruxsatsiz operatorga server 403 beradi.
+  setMockRemoteAllowed('U-0003', true);
   await page.setViewportSize({ width: 360, height: 800 });
   await signIn(page);
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth && document.body.scrollWidth <= document.documentElement.clientWidth);
@@ -390,7 +393,8 @@ test('b0e9ab7: sotuv bonusi `salesBonus` (BE-51) va bekor qilingan bonuslar `bon
   await dialog.getByRole('button', { name: 'Yopish' }).last().click();
   await expect(dialog).toHaveCount(0);
 
-  // Telefon (390): «Bonus» qatori — o'sha `salesBonus`.
+  // Telefon (390): «Bonus» qatori — o'sha `salesBonus` (telefondan statistika — masofadan ishlash ruxsati bilan, BE-78).
+  setMockRemoteAllowed('U-0003', true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await expect(page.getByTestId('operator-stats-phone')).toContainText('15 000 so‘m');

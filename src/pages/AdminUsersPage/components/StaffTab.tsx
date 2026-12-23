@@ -68,7 +68,7 @@ export function StaffTab({ query, viewer, phone, compact = false, selectedId, on
   const blockedOnly = filters.status === 'BLOCKED';
   const unknown = all.find((user) => user.role === null);
   // «Ish joyi» (FE-50) — backend ruxsat maydonini bersagina (aks holda hamma «faqat kompyuter» bo'lib ko'rinardi).
-  const placeKnown = all.some((user) => user.remoteWork !== undefined);
+  const placeKnown = all.some((user) => typeof user.remoteAllowed === 'boolean');
   const placeLabel = filters.place ? t(filters.place === 'remote' ? 'arw.filter.remote' : 'arw.filter.desktop') : null;
   const caption = placeLabel && !blockedOnly ? t('arw.filter.caption', { place: placeLabel })
     : t(blockedOnly ? 'staff.caption.blocked' : filtered ? 'staff.caption.search' : 'staff.caption.all');

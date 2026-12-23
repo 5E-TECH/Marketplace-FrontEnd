@@ -28,7 +28,9 @@ import {
   resendWelcomeSms,
   resetUserPassword,
   resetUserTwoFactor,
-  setRemoteWork,
+  getOperatorRemoteAccess,
+  setOperatorRemoteAccess,
+  type OperatorRemoteAccess,
   unblockUser,
 } from './staffApi';
 
@@ -44,6 +46,7 @@ export const staffKeys = {
   teams: () => [...staffKeys.all, 'teams'] as const,
   live: () => [...staffKeys.all, 'operators-live'] as const,
   phone: (id: string) => [...staffKeys.all, 'operator-phone', id] as const,
+  remoteAccess: (id: string) => [...staffKeys.all, 'operator-remote-access', id] as const,
   stats: (period: StatsPeriod, scope: StatsScope) => [...staffKeys.all, 'operator-stats', scope, period] as const,
   supervisorTeam: () => [...staffKeys.all, 'supervisor-team'] as const,
   memberHistory: (id: string) => [...staffKeys.all, 'member-history', id] as const,
@@ -209,5 +212,27 @@ export const useResetPasswordMutation = () => useStaffMutation(resetUserPassword
 export const useResendWelcomeSmsMutation = () => useStaffMutation(resendWelcomeSms);
 export const useEndSessionMutation = () => useStaffMutation(endUserSession);
 export const useEndAllSessionsMutation = () => useStaffMutation(endAllUserSessions);
-/** FE-50 (taklif): «Masofadan ishlash» — ruxsat berish yoki o'chirish («Suhbatdan keyin» / «Hozir»). */
-export const useSetRemoteWorkMutation = () => useStaffMutation(setRemoteWork);
+/** BE-78: xodim kartasidagi «Masofadan ishlash» — faqat operatorda so'raladi. */
+export const useOperatorRemoteAccessQuery = (id: string, enabled = true) => useQuery({
+  queryKey: staffKeys.remoteAccess(id),
+  queryFn: ({ signal }) => getOperatorRemoteAccess(id, signal),
+  enabled,
+});
+
+/**
+ * BE-78: ruxsat berish yoki o'chirish. Javob kartaga darhol yoziladi; ro'yxat (belgi, filtr), xodim kartasi (sessiyalar —
+ * o'chirilsa hammasi tugaydi) va audit jurnali qayta so'raladi.
+ */
+export function useSetOperatorRemoteAccessMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: setOperatorRemoteAccess,
+    onSuccess: async (result: OperatorRemoteAccess, variables) => {
+      queryClient.setQueryData(staffKeys.remoteAccess(variables.id), result);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: staffKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ['admin-audit'] }),
+      ]);
+    },
+  });
+}

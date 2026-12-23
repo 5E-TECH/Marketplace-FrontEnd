@@ -120,7 +120,7 @@ test('«Rol berish»: roli noma’lum xodimga operator roli va jamoa — banner 
   await expect(dialog).toContainText('Laylo N. ga rol berish');
   await expect(dialog).toContainText('Laylo N. · U-2087');
   await expect(dialog.getByRole('radio', { name: 'Operator' })).toBeChecked();
-  await expect(dialog).toContainText('Ish joyi · Rejalashtirilgan qo‘ng‘iroqlar · Mening qo‘ng‘iroqlarim · Mening buyurtmalarim · Statistikam');
+  await expect(dialog).toContainText('Ish joyi · Rejalashtirilgan qo‘ng‘iroqlar · Mening qo‘ng‘iroqlarim · Mening buyurtmalarim · Smenam · Statistikam');
   await expect(dialog.getByLabel('Jamoa')).toHaveValue('T-1');
   await expect(dialog.getByRole('radio', { name: 'Superadmin' })).toBeDisabled();
   await expect(dialog).toContainText('faqat superadmin beradi');

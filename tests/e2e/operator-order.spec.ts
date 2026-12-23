@@ -239,7 +239,9 @@ test('planshet 768: forma to‘liq kenglikda, sabab tugma ostida qisqa', async (
   expect(Math.abs((street?.y ?? 0) - (apartment?.y ?? 1))).toBeLessThan(2);
 });
 
-test('telefon 390: ish joyi faqat kompyuterda — faol bron eslatmasi, holat va bugungi natija', async ({ page }) => {
+// Ruxsatsiz operator (BE-78): telefon yoki tor oynadan ish joyi so'rovlari 403 `REMOTE_ACCESS_DENIED` — server holat,
+// bronlar va bugungi natijani bermaydi, shuning uchun faqat «Ish joyi faqat kompyuterda» (FE-50 TC1).
+test('telefon 390: ruxsatsiz — ish joyi faqat kompyuterda, holat va bronlar ko‘rsatilmaydi', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/login');
   await openStaffLogin(page);
@@ -247,11 +249,10 @@ test('telefon 390: ish joyi faqat kompyuterda — faol bron eslatmasi, holat va 
   await page.getByLabel('Parol').fill('Secure123');
   await page.getByRole('button', { name: 'Kirish', exact: true }).click();
   const phone = page.getByTestId('operator-phone');
-  await expect(phone.getByRole('note')).toContainText('Kompyuterda suhbat davom etmoqda');
-  await expect(phone.getByRole('note')).toContainText('Aziza · L-1284. Bron');
   await expect(phone.getByTestId('desktop-only')).toContainText('Ish joyi faqat kompyuterda');
-  await expect(phone).toContainText('Holat telefondan o‘zgarmaydi.');
-  await expect(phone).toContainText('Urinishlar');
+  await expect(phone.getByRole('note')).toHaveCount(0);
+  await expect(phone).not.toContainText('Holat telefondan o‘zgarmaydi.');
+  await expect(phone).not.toContainText('Aziza');
   await expect(page.getByTestId('order-form')).toHaveCount(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);

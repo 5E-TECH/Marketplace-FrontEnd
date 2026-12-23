@@ -40,7 +40,8 @@ export const MENU_PLAN: Record<UserRole, readonly MenuPlanItem[]> = {
     m1('nav.home'), m1('nav.products'), m1('staff.menuItem.supplies'), m1('nav.stock'), m1('nav.orders'), m1('staff.menuItem.returns'),
     m1('staff.menuItem.payments'), m1('nav.profileShort'),
   ],
-  OPERATOR_LEAD: [m1('nav.operatorWorkspace'), m1('nav.scheduledCalls'), m1('nav.myCalls'), m1('nav.myOrders'), m1('nav.myStatistics')],
+  // FE-63: «Smenam» — «Statistikam» dan oldin (karkas-E).
+  OPERATOR_LEAD: [m1('nav.operatorWorkspace'), m1('nav.scheduledCalls'), m1('nav.myCalls'), m1('nav.myOrders'), m1('nav.myShift'), m1('nav.myStatistics')],
   SUPERVISOR: [
     m1('staff.menuItem.dashboard'),
     // «Ish joyi» (FE-32): 14-qaror «ha» bo'lsa menyuda; «yo'q» bo'lsa (`VITE_SUPERVISOR_WORKSPACE=false`) — qaror kutilmoqda.

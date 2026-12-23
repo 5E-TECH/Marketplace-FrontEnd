@@ -18,7 +18,7 @@ import {
 
 /**
  * Sozlamalar API si + MSW mock — backend b0e9ab7 dagidek (real backendda tekshirilgan javoblar): izoh majburiy,
- * class-validator xatosi `message[]` + `details[]`, lid qoidalari (BE-48) 13 kalit, 204 javoblar.
+ * class-validator xatosi `message[]` + `details[]`, lid qoidalari (BE-48) 14 kalit, 204 javoblar.
  */
 const COMMENT_MISSING = [
   'comment must be shorter than or equal to 500 characters',
@@ -40,15 +40,18 @@ describe('sozlamalar API si — backend b0e9ab7 (mock)', () => {
     delete httpClient.defaults.headers.common.Authorization;
   });
 
-  it('lid qoidalari: 13 kalit backend tartibida; o‘zgartirilmagan 9-qoida kalitida `current` null, qiymat `value` da', async () => {
+  it('lid qoidalari: 14 kalit backend tartibida; o‘zgartirilmagan 9-qoida va kechikish chegarasi kalitida `current` null, qiymat `value` da', async () => {
     const leads = await getLeadSettings();
     expect(leads.source).toBe('api');
     expect(leads.states.map((state) => state.key)).toEqual([
       'retry_1_minutes', 'retry_2_hours', 'retry_3_hours', 'retry_next_day_at', 'max_attempts', 'contact_window_days', 'call_window_start',
       'call_window_end', 'callback_grace_minutes', 'booking_minutes', 'max_new_bookings', 'reminder_minutes', 'finished_order_new_lead',
+      'late_threshold_minutes',
     ]);
     expect(leads.states.find((state) => state.key === 'booking_minutes')).toMatchObject({ rule: 5, unit: 'MINUTES', min: 1, max: 60, defaultValue: 10, value: 10, current: { value: 10, changedBy: null } });
     expect(leads.states.find((state) => state.key === 'finished_order_new_lead')).toMatchObject({ rule: 9, unit: 'FLAG', min: 0, max: 1, value: 1, current: null, scheduled: [], history: [] });
+    // BE-88: smenaga kechikish chegarasi — TZ qoidasi emas (`rule: 0`), 0–120 daqiqa, kod sukuti 10.
+    expect(leads.states.find((state) => state.key === 'late_threshold_minutes')).toMatchObject({ rule: 0, unit: 'MINUTES', min: 0, max: 120, defaultValue: 10, value: 10, current: null });
   });
 
   it('izohsiz yozish — 400, uchta class-validator xabari (narx, lid, tarif)', async () => {

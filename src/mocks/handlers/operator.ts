@@ -26,15 +26,16 @@ import type {
   OperatorStateInfo,
   WhereDeliver,
 } from '../../features/operator/model/operatorTypes';
-import { addDays, tashkentDate } from '../../shared/lib/tashkentTime';
+import { addDays } from '../../shared/lib/tashkentTime';
 import { db, MOCK_PRODUCTS } from '../db';
 import { mockPricingParams, TARIFF } from '../fixtures/adminProducts';
 import { layerOf } from '../policyLayers';
 import { REGION_TREE } from '../fixtures/regions';
 import { createOrderFromLead, MOCK_OPERATORS, mockOperatorLoad, mockOperatorOverride, type MockOrderExtraItem } from '../orderStore';
 import { checkMockCallResult, getMockCall, hangupMockCall, mockAttemptCall, mockCallEnabled, mockLiveCall, mockOperatorPhone, mockTelephony, resetMockTelephony, startMockCall } from '../telephony';
-import { closeMockRemotePending, mockRemoteSeen, mockRemoteWork, remoteDeviceOf, remoteWorkAbsent, remoteWorkDto, resetMockRemoteWork, touchMockRemote } from '../remoteWork';
+import { mobileMissing, remoteMobileChecked, resetMockRemoteWork } from '../remoteWork';
 import { deliveryView, elchiTariffFor } from '../pricingCalculator';
+import { recordMockStateEvent } from '../shiftStore';
 import { API, fail, ok, seeded } from '../utils';
 import { currentMockUser } from './auth';
 import { mockMayTakeLead } from '../leadDistributionStore';
@@ -573,7 +574,11 @@ export const mockOperatorState = (id: string) => (id === 'U-0003' ? db.operator.
  * Tanaffus va oflaynda bronlar navbatga qaytadi — operatorning o'zi o'zgartirgandagidek.
  */
 export function setMockOwnOperatorState(state: 'ONLINE' | 'BREAK' | 'OFFLINE', reason = 'Nazoratchi holatni o‘zgartirdi — navbatga qaytdi'): void {
-  if (state !== db.operator.state) current().stateSince = new Date().toISOString();
+  if (state !== db.operator.state) {
+    current().stateSince = new Date().toISOString();
+    // FE-63: davomat holat hodisalaridan hisoblanadi (smena jadvali taklifi).
+    recordMockStateEvent(OWN_OPERATOR, state);
+  }
   db.operator.state = state;
   if (state !== 'ONLINE') for (const lead of mine().filter((item) => item.status === 'BOOKED')) release(lead, reason);
 }
@@ -719,19 +724,13 @@ export function bookMockLead(id: string): void {
 const WORKSPACE_ROLES = ['OPERATOR_LEAD', 'SUPERVISOR', 'SUPERADMIN'] as const;
 
 /**
- * Taklif (FE-50 §3): telefon yoki planshetdan (`X-Client-Device`) ruxsatsiz so'rov — 403 `REMOTE_WORK_REQUIRED`.
- * `free` — «Ish joyi faqat kompyuterda» sahifasi o'qiydiganlari (holat, bronlar, navbat soni, «Bugun»). Tekshiruv faqat
- * OPERATOR_LEAD ga — nazoratchi ish joyida (FE-32) qurilma cheklovi yo'q.
+ * Sessiya va rol. Telefon yoki planshetdan ruxsatsiz operator (BE-78, 403 `REMOTE_ACCESS_DENIED`) — umumiy
+ * `authHandlers` darvozasida, bu yerga yetmaydi.
  */
-const guard = (request: Request, cookies: Record<string, string>, roles: readonly string[] = WORKSPACE_ROLES, remote: 'gated' | 'free' = 'gated') => {
+const guard = (request: Request, cookies: Record<string, string>, roles: readonly string[] = WORKSPACE_ROLES) => {
   const user = currentMockUser(request, cookies);
   if (!user) return { denied: fail(401, 'UNAUTHENTICATED', 'Sessiya tugagan'), user: null };
   if (!roles.includes(user.role)) return { denied: fail(403, 'FORBIDDEN', 'Bu bo‘lim operator uchun'), user };
-  const device = user.role === 'OPERATOR_LEAD' && !remoteWorkAbsent(cookies) ? remoteDeviceOf(request) : null;
-  if (device) {
-    if (mockRemoteWork(user.id).allowed) touchMockRemote(user.id, device);
-    else if (remote === 'gated') return { denied: fail(403, 'REMOTE_WORK_REQUIRED', 'Ish joyi telefon va planshetda faqat admin ruxsati bilan ochiladi'), user };
-  }
   return { denied: null, user };
 };
 
@@ -748,79 +747,28 @@ const isOpen = (lead: LeadCard) => lead.status === 'NEW' || lead.status === 'CAL
 const isDue = (lead: LeadCard, now: number) => lead.status === 'CALLBACK' && (!lead.nextAttemptAt || Date.parse(lead.nextAttemptAt) <= now);
 
 /**
- * `callEnabled` — shu operator uchun (backend `enabledFor(operatorId)`): provayder ulangan va telefon biriktirilgan.
- * Taklif (FE-50 §1): `remoteWork` — masofadan ishlash ruxsati, faqat operatorga (`mockRemoteWork=absent` — hozirgi
- * backend, maydon yo'q). Nazoratchi o'z ish joyida (FE-32) — `desk`, maydonsiz.
+ * `callEnabled` — shu operator uchun (backend `enabledFor(operatorId)`): provayder ulangan va telefon biriktirilgan
+ * (turi muhim emas — telefondan lid olishda MOBILE alohida tekshiriladi, 409). Nazoratchi o'z ish joyida (FE-32) — `desk`.
  */
-function stateDto(operatorId: string, cookies: Record<string, string>, desk: Desk = sharedDesk): OperatorStateInfo {
-  const dto: OperatorStateInfo = { state: desk.state, activeBookings: activeBookings(desk), maxBookings: db.operator.maxBookings, since: desk.stateSince, callEnabled: mockCallEnabled(operatorId) };
-  return remoteWorkAbsent(cookies) || desk !== sharedDesk ? dto : { ...dto, remoteWork: remoteWorkDto(operatorId, mockOperatorPhone(operatorId)) };
+function stateDto(operatorId: string, desk: Desk = sharedDesk): OperatorStateInfo {
+  return { state: desk.state, activeBookings: activeBookings(desk), maxBookings: db.operator.maxBookings, since: desk.stateSince, callEnabled: mockCallEnabled(operatorId) };
 }
 
 const OWN_OPERATOR = 'U-0003';
-const ownRemoteBusy = (operatorId: string) => operatorId === OWN_OPERATOR && (activeBookings() > 0 || mockLiveCall(operatorId) !== null);
-
-/** Taklif (FE-50 §5) audit: «Tizim» telefondagi ish joyini yopdi. */
-function remoteCloseAudit(operatorId: string, meta: Record<string, unknown>) {
-  db.userAudit.unshift({
-    id: `UA-${Date.now().toString(36)}-${db.userAudit.length.toString()}`, createdAt: new Date().toISOString(),
-    actorId: 'system', actorName: 'Tizim', action: 'user.remote_work.close', entityType: 'User', entityId: operatorId, meta,
-  });
-}
 
 /**
- * «Suhbatdan keyin» (taklif §4): bron qolmagan va qo'ng'iroq tugagan bo'lsa telefondagi ish joyi yopiladi, holat —
- * «Oflayn» (telefondan navbat olinmaydi; kompyuterda qayta «Onlayn» bo'lish mumkin).
+ * BE-78 `lead.queue.release-operator` (ruxsat olinganda, har `false` da): suhbati yo'q bronlar natijasiz navbatga
+ * qaytadi (tarixda sabab), holat — «Oflayn». Suhbatdagi lid operatorda qoladi. Rejalashtirilganlar tegmaydi. Javob —
+ * qaytgan bronlar soni.
  */
-export function settleMockRemote(operatorId: string, leadId: string | null = null): void {
-  if (!mockRemoteWork(operatorId).pending || ownRemoteBusy(operatorId)) return;
-  if (!closeMockRemotePending(operatorId)) return;
-  remoteCloseAudit(operatorId, { mode: 'AFTER_CALL', leadId });
-  offlineIfOnRemote(operatorId);
-}
-
-/** Telefondagi ish joyi yopildi: operator hozir telefon yoki planshetda bo'lsa — «Oflayn» (navbatdan lid kelmaydi). */
-export function offlineIfOnRemote(operatorId: string): void {
-  if (operatorId === OWN_OPERATOR && mockRemoteSeen(operatorId) && db.operator.state !== 'OFFLINE') setMockOwnOperatorState('OFFLINE');
-}
-
-/** «Suhbatdan keyin» kutiladimi: operatorda bron yoki tugamagan qo'ng'iroq bor. */
-export const mockRemoteWaits = (operatorId: string) => ownRemoteBusy(operatorId);
-
-/**
- * «Hozir» (taklif §4): qo'ng'iroq provayderda uziladi, bronlar natijasiz navbat boshiga qaytadi, holat — «Oflayn».
- * Urinish yozilmaydi (natija yo'q).
- */
-export function closeMockRemoteNow(operatorId: string): void {
-  if (operatorId !== OWN_OPERATOR) return;
-  const live = mockLiveCall(operatorId);
-  if (live) hangupMockCall(operatorId, live.id);
-  const leadId = mine().find((lead) => lead.status === 'BOOKED')?.id ?? null;
-  setMockOwnOperatorState('OFFLINE', 'Masofadan ishlash «Hozir» o‘chirildi — suhbat uzildi, lid navbat boshiga qaytdi');
-  remoteCloseAudit(operatorId, { mode: 'NOW', leadId });
-}
-
-/** Admin kartasidagi «Hozir» (taklif §1 `activity`): oxirgi 2 daqiqada telefon yoki planshetdan so'rov bo'lgan bo'lsa. */
-export function mockRemoteActivity(operatorId: string) {
-  const seen = mockRemoteSeen(operatorId);
-  if (!seen) return null;
-  const own = operatorId === OWN_OPERATOR;
-  const booked = own ? mine().filter((lead) => lead.status === 'BOOKED').sort((a, b) => (a.bookedUntil ?? '').localeCompare(b.bookedUntil ?? '')) : [];
-  const call = own ? mockLiveCall(operatorId) : null;
-  const lead = (call && current().leads.get(call.leadId)) || booked[0];
-  const today = tashkentDate();
-  return {
-    device: seen.device,
-    seenAt: seen.at,
-    state: mockOperatorState(operatorId),
-    bookings: booked.length,
-    maxBookings: db.operator.maxBookings,
-    lead: lead ? { id: lead.id, customerName: lead.customerName, bookedUntil: lead.bookedUntil } : null,
-    call: call ? { requestedAt: call.requestedAt, answeredAt: call.answeredAt } : null,
-    callbacksToday: own
-      ? mine().filter((item) => item.status === 'CALLBACK' && item.nextAttemptAt && tashkentDate(Date.parse(item.nextAttemptAt)) === today).map((item) => item.nextAttemptAt ?? '').sort()
-      : [],
-  };
+export function releaseMockRemoteOperator(operatorId: string): number {
+  if (operatorId !== OWN_OPERATOR) return 0;
+  const live = mockLiveCall(operatorId)?.leadId ?? null;
+  const booked = mine().filter((lead) => lead.status === 'BOOKED' && lead.id !== live);
+  for (const lead of booked) release(lead, 'Masofadan ishlash ruxsati olindi — navbatga qaytdi');
+  if (db.operator.state !== 'OFFLINE') current().stateSince = new Date().toISOString();
+  db.operator.state = 'OFFLINE';
+  return booked.length;
 }
 
 function withStatus(lead: LeadCard, toStatus: LeadStatus, actor: string, note: string | null = null): LeadCard {
@@ -849,8 +797,6 @@ function sweep(): void {
       }
     }
   }
-  // «Suhbatdan keyin»: bron muddati tugadi yoki qo'ng'iroq tugadi — telefondagi ish joyi yopiladi.
-  settleMockRemote(OWN_OPERATOR);
 }
 
 /**
@@ -1022,10 +968,10 @@ export function mockDeskCounts(): Array<{ id: string; attempts: number; confirme
 export const operatorHandlers = [
   // Taklif (BE-13): sahifa yangilanganda holat «Oflayn» dan boshlanmasin.
   http.get(`${API}/operator/state`, ({ request, cookies }) => {
-    const { denied, user } = guard(request, cookies, undefined, 'free');
+    const { denied, user } = guard(request, cookies);
     if (denied) return denied;
     sweep();
-    return ok(stateDto(user?.id ?? '', cookies, deskOf(user)));
+    return ok(stateDto(user?.id ?? '', deskOf(user)));
   }),
 
   http.put(`${API}/operator/state`, async ({ request, cookies }) => {
@@ -1036,20 +982,23 @@ export const operatorHandlers = [
       return fail(400, 'VALIDATION_ERROR', 'state: ONLINE, BREAK yoki OFFLINE');
     }
     const desk = deskOf(user);
-    if (body.state !== desk.state) desk.stateSince = new Date().toISOString();
+    if (body.state !== desk.state) {
+      desk.stateSince = new Date().toISOString();
+      // FE-63: operator holati — davomat hodisasi (kirish, tanaffus, ketish).
+      if (user?.role === 'OPERATOR_LEAD') recordMockStateEvent(user.id, body.state);
+    }
     desk.state = body.state;
     if ('touched' in desk) desk.touched = true;
     // Tanaffus va oflayn — bronlar navbatga qaytadi; rejalashtirilganlar operatorda qoladi (operator-karkas 3).
     if (body.state !== 'ONLINE') {
       for (const lead of mine(desk).filter((item) => item.status === 'BOOKED')) release(lead, 'Operator tanaffusga chiqdi — navbatga qaytdi', desk);
-      settleMockRemote(user?.id ?? '');
     }
-    return ok(stateDto(user?.id ?? '', cookies, desk));
+    return ok(stateDto(user?.id ?? '', desk));
   }),
 
   // Operator ham o'qiydi: «Navbatda: 14 ta lid — 6 qayta qo'ng'iroq, 8 yangi» (operator-bosh).
   http.get(`${API}/operator/queue-summary`, ({ request, cookies }) => {
-    const { denied, user } = guard(request, cookies, ['OPERATOR_LEAD', 'SUPERVISOR', 'ADMIN', 'SUPERADMIN'], 'free');
+    const { denied, user } = guard(request, cookies, ['OPERATOR_LEAD', 'SUPERVISOR', 'ADMIN', 'SUPERADMIN']);
     if (denied) return denied;
     sweep();
     const now = Date.now();
@@ -1066,7 +1015,7 @@ export const operatorHandlers = [
   }),
 
   http.get(`${API}/operator/leads`, ({ request, cookies }) => {
-    const { denied, user } = guard(request, cookies, undefined, 'free');
+    const { denied, user } = guard(request, cookies);
     if (denied) return denied;
     sweep();
     return ok(mine(deskOf(user)).filter((lead) => lead.status === 'BOOKED' || lead.status === 'CALLBACK').map(listItem));
@@ -1075,14 +1024,10 @@ export const operatorHandlers = [
   http.post(`${API}/operator/leads/next`, ({ request, cookies }) => {
     const { denied, user } = guard(request, cookies);
     if (denied) return denied;
+    // BE-78 `RemoteMobileGuard`: telefon yoki planshetdagi operatorga qo'ng'iroq mobil raqamiga keladi — MOBILE telefonsiz
+    // lid berilmaydi (409). Nazoratchi (FE-32) va kompyuter — tekshiruvsiz.
+    if (remoteMobileChecked(user, request) && mockOperatorPhone(user?.id ?? '')?.kind !== 'MOBILE') return mobileMissing();
     sweep();
-    // Taklif (FE-50 §3): «Suhbatdan keyin» o'chirilgan — telefondan yangi lid berilmaydi (faqat operator; nazoratchida
-    // masofaviy ruxsat yo'q — FE-32).
-    if (user?.role === 'OPERATOR_LEAD' && remoteDeviceOf(request) && !remoteWorkAbsent(cookies)) {
-      if (mockRemoteWork(user.id).pending) return fail(409, 'REMOTE_WORK_ENDING', 'Masofadan ishlash o‘chirildi — yangi lid berilmaydi');
-      // Telefon va planshetda qo'ng'iroq faqat mobil raqamga keladi — mobil raqamsiz lid berilmaydi.
-      if (mockOperatorPhone(user.id)?.kind !== 'MOBILE') return fail(409, 'OPERATOR_PHONE_MISSING', 'Mobil raqam biriktirilmagan — telefondan lid olib bo‘lmaydi');
-    }
     // Backend `takeNext`: rolga qaramaydi — tanaffus, oflayn va bron chegarasi nazoratchiga ham (FE-32).
     const desk = deskOf(user);
     if (desk.state === 'BREAK') return fail(409, 'OPERATOR_ON_BREAK', 'Operator tanaffusda');
@@ -1191,8 +1136,6 @@ export const operatorHandlers = [
     // «Keyinroq» va «O'ylab ko'radi» — lid operatorda qoladi; javobsiz — umumiy navbatga; qolgani yopiladi.
     if (outcome !== 'CALL_LATER' && outcome !== 'THINKING') desk.owned.delete(lead.id);
     const accepted: LeadResultAccepted = { leadId: lead.id, status, nextAttemptAt, ...(outcome === 'CONFIRMED' ? { stockAvailable } : {}) };
-    // «Suhbatdan keyin»: oxirgi bron natijasi saqlandi — telefondagi ish joyi yopiladi (taklif §4).
-    settleMockRemote(user?.id ?? '', lead.id);
     return ok(accepted);
   }),
 
@@ -1376,7 +1319,7 @@ export const operatorHandlers = [
 
   // Taklif (BE-13): «Bugungi urinishlarim · oxirgi 10 tasi, jami N».
   http.get(`${API}/operator/attempts`, ({ request, cookies }) => {
-    const { denied, user } = guard(request, cookies, undefined, 'free');
+    const { denied, user } = guard(request, cookies);
     if (denied) return denied;
     const limit = Math.min(50, Math.max(1, Number(new URL(request.url).searchParams.get('limit')) || 10));
     const desk = deskOf(user);
@@ -1390,7 +1333,7 @@ export const operatorHandlers = [
   }),
 
   http.get(`${API}/operator/stats`, ({ request, cookies }) => {
-    const { denied, user } = guard(request, cookies, undefined, 'free');
+    const { denied, user } = guard(request, cookies);
     if (denied) return denied;
     // FE-32: o'z ish joyidagi nazoratchi — backend `operatorStats` kabi faqat o'z urinishlari (operator_id = o'zi).
     const desk = deskOf(user);
@@ -1403,9 +1346,11 @@ export const operatorHandlers = [
     return ok(stats);
   }),
   // BE-15 (OPR-6, T6): server qo'ng'irog'i — lid shu operatorning bronida bo'lishi shart; raqam javobda yo'q.
+  // BE-78 `RemoteMobileGuard`: telefon yoki planshetdagi operatorda MOBILE telefon bo'lmasa — 409.
   http.post(`${API}/operator/leads/:id/call`, ({ request, cookies, params }) => {
     const { denied, user } = guard(request, cookies);
     if (denied) return denied;
+    if (remoteMobileChecked(user, request) && mockOperatorPhone(user?.id ?? '')?.kind !== 'MOBILE') return mobileMissing();
     sweep();
     const lead = mine(deskOf(user)).find((item) => item.id === String(params.id) && item.status === 'BOOKED');
     if (!lead) return fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bu operatorda emas');

@@ -191,16 +191,21 @@ function MoneyCard({ layout, data }: { layout: SettingsLayout; data: PlatformSet
  * TZ 5 jadvali: qoida raqami, nomi va gapi — `{kalit:birlik}` o'rniga son (ko'rishda qalin, tahrirda maydon).
  * `extra` — shu qoidaning ikkinchi gapi: 9-qoidada yakunlangan buyurtmadan keyingi ariza (BE-50, o'chirib-yoqish).
  */
-const LEAD_ROWS: { no: number; name: TranslationKey; text: TranslationKey; extra?: TranslationKey }[] = [
-  { no: 1, name: 'pst.lr.r1', text: 'pst.lr.r1Text' },
-  { no: 2, name: 'pst.lr.r2', text: 'pst.lr.r2Text' },
-  { no: 4, name: 'pst.lr.r4', text: 'pst.lr.r4Text' },
-  { no: 5, name: 'pst.lr.r5', text: 'pst.lr.r5Text' },
-  { no: 6, name: 'pst.lr.r6', text: 'pst.lr.r6Text' },
-  { no: 8, name: 'pst.lr.r8', text: 'pst.lr.r8Text' },
-  { no: 9, name: 'pst.lr.r9', text: 'pst.lr.r9Text', extra: 'pst.lr.r9Finished' },
-  { no: 10, name: 'pst.lr.r10', text: 'pst.lr.r10Text' },
-  { no: 13, name: 'pst.lr.r13', text: 'pst.lr.r13Text' },
+/**
+ * `no` — TZ lid qoidasi raqami; raqamsiz qator (`no: null`) — TZ ro'yxatidan tashqari qiymat: smenaga kechikish chegarasi
+ * (BE-88, smena davomati). `id` — qator kaliti va test belgisi.
+ */
+const LEAD_ROWS: { id: string; no: number | null; name: TranslationKey; text: TranslationKey; extra?: TranslationKey }[] = [
+  { id: '1', no: 1, name: 'pst.lr.r1', text: 'pst.lr.r1Text' },
+  { id: '2', no: 2, name: 'pst.lr.r2', text: 'pst.lr.r2Text' },
+  { id: '4', no: 4, name: 'pst.lr.r4', text: 'pst.lr.r4Text' },
+  { id: '5', no: 5, name: 'pst.lr.r5', text: 'pst.lr.r5Text' },
+  { id: '6', no: 6, name: 'pst.lr.r6', text: 'pst.lr.r6Text' },
+  { id: '8', no: 8, name: 'pst.lr.r8', text: 'pst.lr.r8Text' },
+  { id: '9', no: 9, name: 'pst.lr.r9', text: 'pst.lr.r9Text', extra: 'pst.lr.r9Finished' },
+  { id: '10', no: 10, name: 'pst.lr.r10', text: 'pst.lr.r10Text' },
+  { id: '13', no: 13, name: 'pst.lr.r13', text: 'pst.lr.r13Text' },
+  { id: 'late', no: null, name: 'pst.lr.rLate', text: 'pst.lr.rLateText' },
 ];
 
 const FIXED_ROWS: { no: number; name: TranslationKey; text: TranslationKey }[] = [
@@ -258,8 +263,8 @@ function LeadCard({ layout, data }: { layout: SettingsLayout; data: PlatformSett
   const table = (cell: (row: (typeof LEAD_ROWS)[number]) => ReactNode, editing: boolean) => (phone ? (
     <ul className={styles.ruleList} aria-label={t('pst.lr.caption')} data-editing={editing || undefined}>
       {LEAD_ROWS.map((row) => (
-        <li key={row.no} className={styles.ruleItem} data-testid={`lead-rule-${row.no}`}>
-          <span className={styles.ruleItemNo}>{row.no}</span>
+        <li key={row.id} className={styles.ruleItem} data-testid={`lead-rule-${row.id}`}>
+          <span className={styles.ruleItemNo}>{row.no ?? '—'}</span>
           <div className={styles.ruleItemBody}>
             <span className={styles.ruleItemName}>{t(row.name)}</span>
             <div className={styles.ruleLine}>{cell(row)}</div>
@@ -276,8 +281,8 @@ function LeadCard({ layout, data }: { layout: SettingsLayout; data: PlatformSett
         </thead>
         <tbody>
           {LEAD_ROWS.map((row) => (
-            <tr key={row.no} data-testid={`lead-rule-${row.no}`}>
-              <td className={styles.noCell}>{row.no}</td>
+            <tr key={row.id} data-testid={`lead-rule-${row.id}`}>
+              <td className={styles.noCell}>{row.no ?? '—'}</td>
               <td className={styles.ruleName}>{t(row.name)}</td>
               <td className={styles.ruleText}>{cell(row)}</td>
             </tr>

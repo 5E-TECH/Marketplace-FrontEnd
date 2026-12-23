@@ -37,7 +37,7 @@ test('«Operatorlar» → «Jamoa»: karta (hisoblar, admin bloklagan, softfon),
   await signIn(page);
   await page.goto('/supervisor/operators');
   const tabs = page.getByRole('tablist', { name: 'Operatorlar bo‘limi' });
-  await expect(tabs.getByRole('tab')).toHaveText(['Hozir', 'Hisobot', 'Jamoa', 'Quvvat rejasi']);
+  await expect(tabs.getByRole('tab')).toHaveText(['Hozir', 'Hisobot', 'Jamoa', 'Smena', 'Quvvat rejasi']);
   await tabs.getByRole('tab', { name: 'Jamoa' }).click();
   await expect(page).toHaveURL(/\/supervisor\/operators\?tab=team$/);
 

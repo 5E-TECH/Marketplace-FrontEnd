@@ -11,6 +11,7 @@ import {
   type MockTwoFactorAccount,
 } from '../fixtures/twoFactor';
 import { allMockAccounts, digitsOf, findMockUser, findMockUserById, MOCK_WRONG_PASSWORD, mockTokenFor, moveMockAccountPhone, recordMockLogin, userFromMockToken, type MockAccount } from '../fixtures/users';
+import { isRemoteRequest, mockRemoteAllowed, remoteDenied, remoteGated } from '../remoteWork';
 import { verifyTotp } from '../totp';
 import { API, bearerToken, fail, ok } from '../utils';
 
@@ -76,6 +77,8 @@ function currentUserView(user: MockAccount) {
   const supervisorName = role === 'OPERATOR_LEAD' ? supervisorNameOf(user) : null;
   return {
     id, role, name, phone, email, avatarUrl, isActive, isDeleted, isBlocked, authVersion, language,
+    // BE-78: `/auth/me` foydalanuvchi qatorini (entity) beradi — `remoteAllowed` ham keladi (DTO da hujjatlanmagan).
+    remoteAllowed: mockRemoteAllowed(id),
     firstName: staff?.firstName ?? null, lastName: staff?.lastName ?? null, totpEnabledAt: db.twoFactor.accounts[digitsOf(phone)]?.enabledAt ?? null,
     // Taklif (fe-15 §15): oxirgi rol o'zgarishi va operator jamoasi — «Rolingiz o‘zgardi» sahifasi.
     roleChange: user.lastRoleChange ?? null,
@@ -171,7 +174,26 @@ function checkCode(account: MockTwoFactorAccount, code: string) {
   return step;
 }
 
+/** `@Public` yo'llar (backend): kirish, ro'yxat, kod, 2FA bosqichi, refresh; chiqish — `AllowStaleToken`. */
+const GATED_AUTH_PATHS = ['/auth/me', '/auth/sessions', '/auth/profile'];
+const PUBLIC_PREFIXES = ['/storefront', '/health', '/regions', '/webhooks', '/legal/documents', '/recordings', '/files'];
+
+function remoteCheckedPath(request: Request): boolean {
+  const path = new URL(request.url).pathname.replace(/^.*\/api\/v1/, '');
+  const under = (prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
+  if (path.startsWith('/auth/')) return GATED_AUTH_PATHS.some(under);
+  if (request.method === 'GET' && under('/categories')) return false;
+  return !PUBLIC_PREFIXES.some(under);
+}
+
 export const authHandlers = [
+  // BE-78 `CurrentRoleGuard`: telefon yoki planshetdan (masofaviy so'rov) ruxsatsiz operatorning har yopiq so'rovi — 403
+  // `REMOTE_ACCESS_DENIED` (token yaroqli bo'lsa ham). Boshqa so'rov keyingi handler'larga o'tadi.
+  http.all(`${API}/*`, ({ request, cookies }) => {
+    if (!isRemoteRequest(request) || !remoteCheckedPath(request)) return undefined;
+    return remoteGated(currentMockUser(request, cookies)) ? remoteDenied() : undefined;
+  }),
+
   http.post(`${API}/auth/login`, async ({ request }) => {
     const body = (await request.json().catch(() => ({}))) as { phone?: unknown; password?: unknown };
     const user = typeof body.phone === 'string' ? findMockUser(body.phone) : null;
@@ -187,6 +209,8 @@ export const authHandlers = [
     }
     // BE-26: `ADMIN_2FA=on` — admin, superadmin va moliya sessiya o'rniga 2FA bosqichini oladi (cookie yozilmaydi).
     if (db.twoFactor.enabled && TWO_FACTOR_ROLES.includes(user.role)) return ok(challengeFor(user));
+    // BE-78 `buildAuthResult`: ruxsatsiz operatorga telefon yoki planshetda sessiya ochilmaydi (kirish yozilmaydi).
+    if (isRemoteRequest(request) && remoteGated(user)) return remoteDenied();
     recordMockLogin(user, request, 'SUCCESS', 'PASSWORD');
     return ok({ accessToken: mockTokenFor(user) }, 200, { 'Set-Cookie': sessionCookie(user) });
   }),
@@ -290,12 +314,18 @@ export const authHandlers = [
 
   // Backend: bloklangan — «Hisob faol emas»; sessiyalar bekor qilingan (rol, 2FA tiklash) — «Sessiya bekor qilingan».
   // Taklif (fe-15 §15): bloklangan yoki nofaol — sessiya bekor qilingan bo'lsa ham `ACCOUNT_*` va tafsilot.
-  http.post(`${API}/auth/refresh`, ({ cookies }) => {
+  http.post(`${API}/auth/refresh`, ({ request, cookies }) => {
     const session = sessionFromCookie(cookies[SESSION_COOKIE]);
     if (!session) return fail(401, 'UNAUTHENTICATED', 'Refresh token topilmadi');
     const locked = accountLockResponse(session.account);
     if (locked) return locked;
     if (session.revoked) return fail(401, 'UNAUTHENTICATED', 'Sessiya bekor qilingan');
+    // BE-78: telefon yoki planshetdan ruxsatsiz operator — 403; backend eski refresh sessiyasini allaqachon bekor qilgan.
+    if (isRemoteRequest(request) && remoteGated(session.account)) {
+      const denied = remoteDenied();
+      denied.headers.set('Set-Cookie', clearedCookie);
+      return denied;
+    }
     return ok({ accessToken: mockTokenFor(session.account) }, 200, { 'Set-Cookie': sessionCookie(session.account) });
   }),
 

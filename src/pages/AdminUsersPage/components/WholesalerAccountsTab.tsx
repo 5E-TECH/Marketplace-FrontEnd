@@ -1,7 +1,6 @@
 import { ChevronRight, ExternalLink, Info } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import type { UserRole } from '../../../features/auth/model/authTypes';
 import { lastLoginText } from '../../../features/staff/lib/staffFormat';
 import { useWholesalersQuery } from '../../../features/wholesalers/api/wholesalersQueries';
 import type { Wholesaler } from '../../../features/wholesalers/model/wholesalerTypes';
@@ -21,9 +20,7 @@ const cardPath = (id: string) => `${WHOLESALERS_PATH}/${encodeURIComponent(id)}`
 const hasAccount = (item: Wholesaler) => Boolean(item.ownerUserId || item.cabinet);
 
 interface WholesalerAccountsTabProps {
-  viewer: { id: string; role: UserRole };
   phone: boolean;
-  onImpersonate: (owner: { id: string; name: string }) => void;
 }
 
 /**
@@ -31,12 +28,11 @@ interface WholesalerAccountsTabProps {
  * kabinet ochilgan va oxirgi faollik. Optovikni admin «Optoviklar» bo'limida ochadi; kabinet — M2. Ma'lumot FE-25
  * optoviklar ro'yxatidan (`GET /admin/wholesalers`), kabinet — taklif (fe-25 §1).
  */
-export function WholesalerAccountsTab({ viewer, phone, onImpersonate }: WholesalerAccountsTabProps) {
+export function WholesalerAccountsTab({ phone }: WholesalerAccountsTabProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const query = useWholesalersQuery();
   const rows = (query.data ?? []).filter(hasAccount);
-  const superadmin = viewer.role === 'SUPERADMIN';
 
   const owner = (item: Wholesaler) => ({ name: item.directorName ?? '—', phone: item.cabinet?.phone ?? item.phone });
   const tin = (item: Wholesaler) => (item.tin ? t('staff.wh.tin', { tin: item.tin }) : null);
@@ -121,10 +117,8 @@ export function WholesalerAccountsTab({ viewer, phone, onImpersonate }: Wholesal
                     <AccountRowMenu
                       label={t('staff.rowActions', { name: item.name })}
                       cardLabel={t('staff.wh.card')}
-                      canImpersonate={superadmin && Boolean(item.ownerUserId) && item.status === 'ACTIVE'}
                       onAction={(action) => {
                         if (action === 'card') void navigate(cardPath(item.id));
-                        else if (action === 'impersonate' && item.ownerUserId) onImpersonate({ id: item.ownerUserId, name: item.name });
                       }}
                     />
                   </span>

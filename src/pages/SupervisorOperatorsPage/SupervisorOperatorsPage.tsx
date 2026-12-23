@@ -16,6 +16,7 @@ import PlaceholderPage from '../PlaceholderPage/PlaceholderPage';
 import { NowTab } from './components/NowTab';
 import { OperatorDetail } from './components/OperatorDetail';
 import { ReportTab } from './components/ReportTab';
+import { ShiftTab } from './components/ShiftTab';
 import { StateDialog } from './components/StateDialog';
 import { TeamTab } from './components/TeamTab';
 import type { NowRow } from './model/nowRows';
@@ -24,7 +25,8 @@ import styles from './SupervisorOperatorsPage.module.css';
 
 /**
  * Nazoratchining «Operatorlar» bo'limi (nazoratchi-operatorlar, nazoratchi-jamoa): yorliqlar — «Hozir» (FE-11),
- * «Hisobot», «Quvvat rejasi» (keyingi bosqich) va «Jamoa» (FE-15: jamoa tarkibini nazoratchi yuritadi, 15-qaror).
+ * «Hisobot», «Quvvat rejasi» (keyingi bosqich), «Jamoa» (FE-15: jamoa tarkibini nazoratchi yuritadi, 15-qaror) va
+ * «Smena» (FE-63: haftalik jadval va davomat).
  */
 export default function SupervisorOperatorsPage() {
   const { t } = useTranslation();
@@ -112,7 +114,8 @@ export default function SupervisorOperatorsPage() {
         />
       ) : tab === 'now' ? (
         <NowTab layout={phone ? 'phone' : narrow ? 'tablet' : 'desktop'} onOpen={openOperator} onChangeState={setStateRow} />
-      ) : tab === 'report' ? <ReportTab actions={narrow ? null : reportActions} /> : <PlaceholderPage />}
+      ) : tab === 'report' ? <ReportTab actions={narrow ? null : reportActions} />
+        : tab === 'shift' ? <ShiftTab layout={phone ? 'phone' : narrow ? 'tablet' : 'desktop'} /> : <PlaceholderPage />}
       {tab === 'now' && !phone ? (
         <Drawer
           open={Boolean(operatorId)}

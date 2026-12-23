@@ -1,7 +1,6 @@
-import { Ban, Check, ChevronRight, CirclePause, CirclePlay, Ellipsis, ExternalLink, LogIn, Lock, LockOpen, Phone, TriangleAlert, Unlock, UserX } from 'lucide-react';
+import { Ban, Check, ChevronRight, CirclePause, CirclePlay, Ellipsis, ExternalLink, Lock, LockOpen, Phone, TriangleAlert, Unlock, UserX } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { useAppSelector } from '../../app/store/hooks';
 import { useAffiliateMetricsQuery } from '../../features/adminMetrics/api/metricsQueries';
 import { rangeText } from '../../features/adminMetrics/lib/period';
 import { usePeriod } from '../../features/adminMetrics/lib/usePeriod';
@@ -14,7 +13,6 @@ import { SelfEmployedBadge, SellerStatusBadge } from '../../features/adminSeller
 import { SellerDialogs, type SellerDialogState, type SellerSubject } from '../../features/adminSellers/ui/SellerDialogs';
 import { streamResult, type StreamAction } from '../../features/adminSellers/ui/StreamsTable';
 import { FraudErrorBlock } from '../../features/adminFraud/ui/FraudStates';
-import { selectAuthUser } from '../../features/auth/model/authSlice';
 import { Avatar } from '../../features/staff/ui/StaffBadges';
 import { useTranslation } from '../../shared/i18n/useTranslation';
 import { useMediaQuery } from '../../shared/lib/useMediaQuery';
@@ -26,7 +24,7 @@ import { ActionsBlock, AuditBlock, BalanceBlock, KeysBlock, LeadsBlock, ProfileB
 import styles from './AdminSellerPage.module.css';
 
 type Translate = ReturnType<typeof useTranslation>['t'];
-type HeaderAction = 'warn' | 'hold' | 'release' | 'block' | 'unblock' | 'impersonate';
+type HeaderAction = 'warn' | 'hold' | 'release' | 'block' | 'unblock';
 
 const STEPS = [
   { key: 'sel.ladder.step1', status: 'WARNING' },
@@ -93,7 +91,7 @@ function StateBanner({ profile }: { profile: SellerProfile }) {
   return null;
 }
 
-function Header({ profile, superadmin, phone, tablet, onAction }: { profile: SellerProfile; superadmin: boolean; phone: boolean; tablet: boolean; onAction: (action: HeaderAction) => void }) {
+function Header({ profile, phone, tablet, onAction }: { profile: SellerProfile; phone: boolean; tablet: boolean; onAction: (action: HeaderAction) => void }) {
   const { t } = useTranslation();
   const [sheet, setSheet] = useState(false);
   const blocked = profile.status === 'BLOCKED';
@@ -106,7 +104,6 @@ function Header({ profile, superadmin, phone, tablet, onAction }: { profile: Sel
       held ? { key: 'release' as const, label: t('sel.act.release'), icon: LockOpen } : { key: 'hold' as const, label: t('sel.act.hold'), icon: Lock },
       { key: 'block' as const, label: t('sel.act.block'), icon: Ban, tone: 'danger' as const },
     ];
-  const canImpersonate = superadmin && !blocked;
   // Telefonda raqam alohida qatorda (admin-sotuvchi-karta.mobil); hamma joyda niqoblangan (mezon 5).
   const sub = [t('sel.head.role'), t('sel.head.registered', { date: tashkentDay(profile.createdAt) }), ...(phone ? [] : [maskSellerPhone(profile.phone)])].join(' · ');
   const run = (key: HeaderAction) => { setSheet(false); window.setTimeout(() => onAction(key)); };
@@ -134,11 +131,6 @@ function Header({ profile, superadmin, phone, tablet, onAction }: { profile: Sel
                 {action.label}
               </button>
             ))}
-            {canImpersonate ? (
-              <button type="button" className={styles.iconButton} aria-label={t('sel.act.impersonate')} title={t('sel.act.impersonate')} onClick={() => onAction('impersonate')}>
-                <LogIn aria-hidden />
-              </button>
-            ) : null}
           </div>
         )}
       </div>
@@ -151,7 +143,7 @@ function Header({ profile, superadmin, phone, tablet, onAction }: { profile: Sel
               {action.label}
             </button>
           ))}
-          {actions.some((action) => action.tone === 'danger') || canImpersonate ? moreButton : null}
+          {actions.some((action) => action.tone === 'danger') ? moreButton : null}
         </div>
       ) : null}
       {phone ? (
@@ -164,7 +156,7 @@ function Header({ profile, superadmin, phone, tablet, onAction }: { profile: Sel
       <Ladder profile={profile} />
       <Dialog open={sheet} onClose={() => setSheet(false)} title={t('sel.head.sheet', { name })} description={t('sel.head.sheetSub')} icon={<Ellipsis />} tone="neutral">
         <div className={styles.sheetList}>
-          {[...actions.filter((action) => action.tone !== 'danger'), ...(canImpersonate ? [{ key: 'impersonate' as const, label: t('sel.act.impersonate'), icon: LogIn, tone: undefined }] : []), ...actions.filter((action) => action.tone === 'danger')].map((action) => (
+          {[...actions.filter((action) => action.tone !== 'danger'), ...actions.filter((action) => action.tone === 'danger')].map((action) => (
             <button key={action.key} type="button" className={styles.sheetItem} data-tone={action.tone} onClick={() => run(action.key)}>
               <action.icon aria-hidden />
               {action.label}
@@ -205,7 +197,6 @@ export default function AdminSellerPage() {
   const phone = useMediaQuery('(max-width: 767.98px)');
   // Ikki ustun (asosiy + 360 px) 1400 px dan; torroqda — planshet tartibi, jadvallar sig'adi.
   const wide = !useMediaQuery('(max-width: 1399.98px)');
-  const auth = useAppSelector(selectAuthUser);
   const { period, today, setPeriod } = usePeriod('last7');
   const profile = useSellerProfileQuery(sellerId);
   const metrics = useAffiliateMetricsQuery({ from: period.from, to: period.to });
@@ -281,7 +272,7 @@ export default function AdminSellerPage() {
 
   return (
     <div className={styles.page} data-layout={phone ? 'phone' : wide ? 'desktop' : 'tablet'} data-testid="seller-card">
-      <Header profile={data} superadmin={auth?.role === 'SUPERADMIN'} phone={phone} tablet={!phone && !wide} onAction={onHeader} />
+      <Header profile={data} phone={phone} tablet={!phone && !wide} onAction={onHeader} />
       {wide ? (
         <>
           {columns(<>{results}{leads}</>, balance)}
@@ -301,7 +292,7 @@ export default function AdminSellerPage() {
         </>
       )}
       <StreamSheet stream={streamSheet} onAction={onStream} onClose={() => setStreamSheet(null)} />
-      <SellerDialogs state={dialog} onClose={() => setDialog(null)} returnTo={`/admin/sellers/${encodeURIComponent(sellerId)}`} />
+      <SellerDialogs state={dialog} onClose={() => setDialog(null)} />
     </div>
   );
 }

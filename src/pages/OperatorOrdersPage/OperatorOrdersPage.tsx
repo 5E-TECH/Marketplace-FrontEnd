@@ -227,7 +227,10 @@ export default function OperatorOrdersPage() {
   );
 }
 
-/** Telefonda ish joyi ochilmaydi (karkas-E 4.7, operator-buyurtmalarim.mobil): holat, bronlar va bugungi tasdiqlar. */
+/**
+ * Telefonda ish joyi ochilmaydi (karkas-E 4.7, operator-buyurtmalarim.mobil): holat, bronlar va bugungi tasdiqlar.
+ * Ruxsatsiz operatorga server telefondan holatni bermaydi (BE-78, 403) — holat bloki ko'rsatilmaydi.
+ */
 function PhoneStub() {
   const { t } = useTranslation();
   const stateQuery = useOperatorStateQuery();
@@ -243,12 +246,14 @@ function PhoneStub() {
         <h2 id="operator-orders-desktop-only">{t('shell.desktopOnlyTitle')}</h2>
         <p>{t('shell.desktopOnlyText')}</p>
       </section>
-      <section className={styles.phoneState} aria-label={t('opo.phoneStateLabel')}>
-        <div><span>{t('opo.phoneState')}</span><DotLabel tone={state === 'ONLINE' ? 'success' : state === 'BREAK' ? 'warning' : 'neutral'}>{t(state === 'ONLINE' ? 'operator.online' : state === 'BREAK' ? 'operator.break' : 'operator.offline')}</DotLabel></div>
-        <div><span>{t('opo.phoneBookings')}</span><strong>{bookings}/{max}</strong></div>
-        <div><span>{t('ord.op.todayConfirmed')}</span><strong>{today.data ? t('ord.op.todayValue', { count: today.data.total }) : UNKNOWN_COUNT}</strong></div>
-        <p>{t('ord.op.phoneNote')}</p>
-      </section>
+      {stateQuery.isError && !stateQuery.data ? null : (
+        <section className={styles.phoneState} aria-label={t('opo.phoneStateLabel')}>
+          <div><span>{t('opo.phoneState')}</span><DotLabel tone={state === 'ONLINE' ? 'success' : state === 'BREAK' ? 'warning' : 'neutral'}>{t(state === 'ONLINE' ? 'operator.online' : state === 'BREAK' ? 'operator.break' : 'operator.offline')}</DotLabel></div>
+          <div><span>{t('opo.phoneBookings')}</span><strong>{bookings}/{max}</strong></div>
+          <div><span>{t('ord.op.todayConfirmed')}</span><strong>{today.data ? t('ord.op.todayValue', { count: today.data.total }) : UNKNOWN_COUNT}</strong></div>
+          <p>{t('ord.op.phoneNote')}</p>
+        </section>
+      )}
     </div>
   );
 }
