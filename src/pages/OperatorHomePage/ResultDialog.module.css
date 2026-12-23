@@ -130,3 +130,14 @@
 .candidate > div { flex: 1 1 auto; min-width: 0; }
 .candidate strong { display: block; font-size: 14px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .candidate span { display: block; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); }
+
+/*
+ * FE-108 (BE-141 taklifi): «Takror» — bir nechta nomzod (boshqa sahifadan bog'langan ariza va avvalgi lid). Taxtada
+ * chizilmagan: bitta nomzod kartochkasi (operator-natija «Oldin ham ariza bergan») ro'yxat bo'lib, tanlanmagani kulrang chegarali.
+ */
+.candidates { display: flex; flex-direction: column; gap: 8px; }
+button.candidate { width: 100%; margin: 0; font-family: inherit; color: var(--color-text); text-align: left; cursor: pointer; }
+button.candidate[aria-checked='false'] { border: 1px solid var(--color-border-strong); }
+button.candidate:hover { border-color: var(--color-action); }
+button.candidate:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.candidateMark { flex: 0 0 18px; width: 18px; height: 18px; }

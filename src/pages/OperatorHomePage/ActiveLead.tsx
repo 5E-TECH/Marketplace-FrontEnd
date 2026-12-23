@@ -93,6 +93,10 @@ interface ActiveLeadProps {
   top?: ReactNode;
   /** Telefonda buyurtma saqlangach (suhbat tugagan bo'lsa) karta yopiladi — 21-kadr. */
   onDoneClose?: () => void;
+  /** FE-108 (BE-141 taklifi): «Takror» oynasida oldindan tanlangan asosiy lid — kartadagi «Mijoz shuni tanladi». */
+  duplicateTarget?: string | null;
+  /** FE-108: kartadagi bog'langan ariza qatorida «Mijoz shuni tanladi». */
+  onChooseLinked?: (leadId: string) => void;
 }
 
 /** Server maydoni → forma maydoni (`details[].field`, BE-38). */
@@ -108,7 +112,7 @@ const availableOf = (error: unknown): number | null => {
  * Faol lid (operator-lid-kartasi, operator-buyurtma-formasi): navbat | lid kartasi | «Natija va buyurtma», pastda
  * doimiy qator — mijozga aytiladigan summa (server hisobi) va asosiy amal. Shakl holati shu lidga tegishli.
  */
-export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen, saving, error, confirmError, done, onChoose, onCloseDialog, onProductOpen, onHelp, onSubmit, onConfirmOrder, primaryRef, callRef, detectedRef, modalRef, remote = null, top = null, onDoneClose }: ActiveLeadProps) {
+export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen, saving, error, confirmError, done, onChoose, onCloseDialog, onProductOpen, onHelp, onSubmit, onConfirmOrder, primaryRef, callRef, detectedRef, modalRef, remote = null, top = null, onDoneClose, duplicateTarget = null, onChooseLinked }: ActiveLeadProps) {
   const { t } = useTranslation();
   const now = useNow();
   const { message, notification } = App.useApp();
@@ -389,7 +393,7 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
           </div>
         ) : null}
         {queue}
-        <LeadCardView card={card} onProductInfo={() => onProductOpen(true)} onHelp={onHelp} call={showCall ? call : null} lost={softphone?.link === 'reconnecting'} remote={Boolean(remote)} onComplaint={() => setComplaintOpen(true)} complaints={sentComplaints} />
+        <LeadCardView card={card} onProductInfo={() => onProductOpen(true)} onHelp={onHelp} call={showCall ? call : null} lost={softphone?.link === 'reconnecting'} remote={Boolean(remote)} onComplaint={() => setComplaintOpen(true)} complaints={sentComplaints} onChooseLinked={done || saving ? undefined : onChooseLinked} />
         <ResultPanel
           card={card}
           selected={selected}
@@ -495,7 +499,7 @@ export function ActiveLead({ card, queue, selected: chosen, dialog, productOpen,
         />
       ) : null}
 
-      <ResultDialog card={card} choice={dialog} saving={saving} error={dialog ? error : null} onSubmit={onSubmit} onClose={onCloseDialog} />
+      <ResultDialog card={card} choice={dialog} saving={saving} error={dialog ? error : null} onSubmit={onSubmit} onClose={onCloseDialog} duplicateTarget={duplicateTarget} />
       <ProductDrawer card={card} open={productOpen} onClose={() => onProductOpen(false)} />
       {complaintOpen ? (
         <OperatorComplaint

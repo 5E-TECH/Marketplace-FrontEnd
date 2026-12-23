@@ -48,7 +48,7 @@ import type {
   SelfEmployedDetail,
   SelfEmployedDetailProposed,
 } from '../../features/selfEmployedReview/model/selfEmployedTypes';
-import type { LeadCard, LeadItem, LeadUpsellOffer, OperatorStateInfo } from '../../features/operator/model/operatorTypes';
+import type { LeadCard, LeadItem, LeadResultAccepted, LeadUpsellOffer, OperatorStateInfo } from '../../features/operator/model/operatorTypes';
 import type {
   CreateShiftBody,
   Shift,
@@ -344,7 +344,13 @@ type _LeadItem = Check<ExpectNoDrift<LeadItem, Schemas['LeadCardItemDto'], 'weig
 type _LeadUpsellOffer = Check<ExpectNoDrift<LeadUpsellOffer, Schemas['LeadUpsellOfferDto'], 'category'>>;
 // FE-106 taklifi (docs/api-taklif/fe-106-operator-toliq-raqam.md, BE-139): kartada to'liq raqam, holatda telefoniyasiz rejim.
 // prettier-ignore
-type _LeadCard = Check<ExpectNoDrift<LeadCard, Schemas['LeadCardDto'], 'phone'>>;
+type _LeadCard = Check<ExpectNoDrift<LeadCard, Schemas['LeadCardDto'], 'phone' | 'streamCode' | 'linkedLeads'>>;
+// FE-108 taklifi (docs/api-taklif/fe-108-boglangan-ariza-takror.md, BE-141): natija javobida «Takror» bilan yopilganlar.
+// prettier-ignore
+type _LeadResultAccepted = Check<ExpectNoDrift<LeadResultAccepted, Schemas['LeadResultAcceptedDto'], 'stockAvailable' | 'closedAsDuplicate'>>;
+// «Oldingi lidlar» (BE-141 10-qoida: sana, tovar, natija, rad sababi) — mavjud `LeadPreviousDto`, taklifsiz.
+// prettier-ignore
+type _LeadPrevious = Check<ExpectNoDrift<LeadCard['previousLeads'][number], Schemas['LeadPreviousDto']>>;
 // prettier-ignore
 type _OperatorState = Check<ExpectNoDrift<OperatorStateInfo, Schemas['OperatorStateDto'], 'phoneReveal'>>;
 // FE-07: sotuvchi balansi, pul yechish so'rovlari (BE-23) va to'lov kartasi (BE-32).
@@ -1082,6 +1088,8 @@ export type ContractGuarded = [
   _LeadItem,
   _LeadUpsellOffer,
   _LeadCard,
+  _LeadResultAccepted,
+  _LeadPrevious,
   _OperatorState,
   _SellerBalance,
   _Withdrawal,

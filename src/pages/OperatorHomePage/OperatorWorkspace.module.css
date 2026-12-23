@@ -551,6 +551,11 @@
 .rowGrow { flex: 1 1 96px; min-width: 0; }
 .rowTail { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; margin-left: auto; }
 .rowTailText { color: var(--color-text-secondary); }
+/*
+ * FE-108 (BE-141 taklifi): «Mijozning arizalari» — taxtada chizilmagan; «Oldingi lidlar» qatori uslubida: vaqt, sahifa kodi
+ * (600) va ostida lid, mahsulot, narx (kulrang), o'ngda holat va «Mijoz shuni tanladi».
+ */
+.linkedText { display: flex; flex-direction: column; gap: 2px; }
 .attemptNo { flex: 0 0 80px; font-weight: 600; }
 .attemptTime { flex: 0 0 40px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .attemptTime[data-wide='true'] { flex-basis: 96px; }
