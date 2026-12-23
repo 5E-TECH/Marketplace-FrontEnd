@@ -192,3 +192,11 @@
 .remoteDanger { color: var(--color-danger); }
 .ddHint { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--color-text-secondary); }
 .remoteCall dt { flex-basis: 118px; }
+
+/* «Qurilmani ajratish» (admin-operatorlar-jamoasi.holatlar): fakt ustuni 110px. */
+.deviceFacts dt { flex-basis: 110px; }
+@media (max-width: 767.98px) {
+  /* Telefonda (pastdan varaq) — nom ustida, qiymat ostida. */
+  .deviceFacts dl > div { flex-direction: column; gap: 2px; }
+  .deviceFacts dt { flex-basis: auto; }
+}

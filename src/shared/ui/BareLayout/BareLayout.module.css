@@ -59,6 +59,9 @@
 .icon svg { display: block; width: 24px; height: 24px; }
 .icon[data-tone='danger'] { background: var(--color-danger-soft); color: var(--color-danger); }
 .icon[data-tone='action'] { background: var(--color-action-soft); color: var(--color-nav); }
+/* Boshqa qurilmadan kirildi (umumiy-sessiya 11): ikonka 26 px. */
+.icon[data-tone='warning'] { background: var(--color-warning-soft); color: var(--color-warning); }
+.icon[data-tone='warning'] svg { width: 26px; height: 26px; }
 
 .headText { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .headText h1 { margin: 0; font-size: 24px; font-weight: 700; line-height: 32px; letter-spacing: -0.01em; }
@@ -74,6 +77,14 @@
 .sectionTitle { margin: 0; font-size: 14px; font-weight: 700; line-height: 20px; }
 .text { margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
 .pending { color: var(--color-text-secondary); font-weight: 500; }
+
+/* «Bu siz bo‘lmasangiz» (umumiy-sessiya 11): sariq quti, ikonka 20 px. */
+.note { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; box-sizing: border-box; border-radius: 12px; background: var(--color-warning-soft); }
+.noteIcon { display: inline-flex; flex: none; margin-top: 1px; color: var(--color-warning); }
+.noteIcon svg { display: block; width: 20px; height: 20px; }
+.noteBody { min-width: 0; }
+.noteTitle { margin: 0; color: var(--color-text); font-size: 14px; font-weight: 700; line-height: 20px; }
+.noteText { margin: 2px 0 0; color: var(--color-text-secondary); font-size: 13px; line-height: 19px; }
 
 .actions {
   display: flex;

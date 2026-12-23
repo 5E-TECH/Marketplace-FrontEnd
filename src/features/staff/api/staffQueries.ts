@@ -1,12 +1,13 @@
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
+import { isClientRejection } from '../../../shared/api/apiError';
 import { useLiveQuery } from '../../../shared/api/liveQuery';
 import type { OperatorPhone } from '../model/operatorPhone';
 import type { StatsPeriod } from '../model/operatorTypes';
 import type { AccountsPageParams, StaffListFilter, UserAccount } from '../model/staffTypes';
 import {
-  assignTeam, changeTeamSupervisor, createTeam, deleteOperatorPhone, getOperatorPhone, getOperatorsLive, getOperatorsStats, setOperatorPhone,
-  type StatsScope,
+  assignTeam, changeTeamSupervisor, createTeam, deleteOperatorPhone, getOperatorDevices, getOperatorPhone, getOperatorsLive, getOperatorsStats,
+  setOperatorPhone, unbindOperatorDevice, type StatsScope,
 } from './operatorsApi';
 import {
   activateMember, addTeamMember, deactivateMember, getMemberHistory, getSupervisorTeam, requestMemberBlock, requestMemberUnblock, resendMemberSms,
@@ -47,6 +48,7 @@ export const staffKeys = {
   live: () => [...staffKeys.all, 'operators-live'] as const,
   phone: (id: string) => [...staffKeys.all, 'operator-phone', id] as const,
   remoteAccess: (id: string) => [...staffKeys.all, 'operator-remote-access', id] as const,
+  devices: () => [...staffKeys.all, 'operator-devices'] as const,
   stats: (period: StatsPeriod, scope: StatsScope) => [...staffKeys.all, 'operator-stats', scope, period] as const,
   supervisorTeam: () => [...staffKeys.all, 'supervisor-team'] as const,
   memberHistory: (id: string) => [...staffKeys.all, 'member-history', id] as const,
@@ -184,6 +186,23 @@ function usePhoneMutation<TVariables extends { id: string }, TResult>(
 
 export const useSetOperatorPhoneMutation = () => usePhoneMutation(setOperatorPhone, (phone) => phone);
 export const useDeleteOperatorPhoneMutation = () => usePhoneMutation(deleteOperatorPhone, () => null);
+
+/**
+ * Qurilmaga bog'langan operatorlar (FE-69, taklif): `null` — server hali bermaydi (404). Har daqiqada yangilanadi
+ * («oxirgi faollik»); 4xx qayta so'ralmaydi.
+ */
+export const useOperatorDevicesQuery = (enabled = true) => useQuery({
+  queryKey: staffKeys.devices(),
+  queryFn: ({ signal }) => getOperatorDevices(signal),
+  enabled,
+  staleTime: 30_000,
+  // Server bermasa (null) qayta so'ralmaydi — eski serverda har daqiqada 404 bo'lmasin.
+  refetchInterval: (query) => (query.state.data === null ? false : 60_000),
+  retry: (count, error) => !isClientRejection(error) && count < 2,
+});
+
+/** «Qurilmani ajratish»: ro'yxat (qurilmalar ham — `staffKeys.all`) va audit jurnali yangilanadi. */
+export const useUnbindOperatorDeviceMutation = () => useStaffMutation(unbindOperatorDevice);
 
 /** Operator ko'rsatkichlari: `scope` — sahifa kimniki (admin — `/admin/metrics`, nazoratchi — `/supervisor/metrics`). */
 export const useOperatorsStatsQuery = (period: StatsPeriod, scope: StatsScope, enabled = true) => useQuery({

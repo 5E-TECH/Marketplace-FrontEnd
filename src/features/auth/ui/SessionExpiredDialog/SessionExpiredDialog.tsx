@@ -17,7 +17,7 @@ import { useSmsLogin } from '../../api/loginOptions';
 import { lockAccountOf, readAccountLock } from '../../lib/accountLock';
 import { ROLE_LABEL_KEYS } from '../../lib/roleLabels';
 import { TwoFactorRequiredError } from '../../lib/twoFactorRequiredError';
-import { accountLocked, authenticated, currentUserLoaded, loggedOut, selectAuthUser, sessionRestored } from '../../model/authSlice';
+import { accountLocked, authenticated, currentUserLoaded, loggedOut, selectAuthUser, selectReloginReason, sessionRestored } from '../../model/authSlice';
 import type { AuthSession, TwoFactorChallenge } from '../../model/authTypes';
 import { SessionActions, SessionPrimary } from './SessionActions';
 import { SessionSmsForm } from './SessionSmsForm';
@@ -43,6 +43,8 @@ export function SessionExpiredDialog({ panelName }: SessionExpiredDialogProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const user = useAppSelector(selectAuthUser);
+  // «Shu qurilmada davom etish» (FE-69): kirgach server shu qurilmani bog'laydi, boshqasi chiqadi.
+  const deviceRelogin = useAppSelector(selectReloginReason) === 'DEVICE';
   const [form] = Form.useForm<{ password: string }>();
   const [submitting, setSubmitting] = useState(false);
   // Parol to'g'ri, endi ilovadagi kod (BE-26).
@@ -128,7 +130,7 @@ export function SessionExpiredDialog({ panelName }: SessionExpiredDialogProps) {
           <span className={styles.icon} aria-hidden><Lock /></span>
           <div className={styles.headText}>
             <h3>{t('session.expiredTitle')}</h3>
-            <p id="session-expired-text">{challenge ? t('session.tfaText') : sms ? t('session.expiredTextSms') : t('session.expiredText')}</p>
+            <p id="session-expired-text">{challenge ? t('session.tfaText') : deviceRelogin ? t('dvb.relogin.text') : sms ? t('session.expiredTextSms') : t('session.expiredText')}</p>
           </div>
         </div>
         {challenge ? (

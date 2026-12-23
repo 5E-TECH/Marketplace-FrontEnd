@@ -7,8 +7,8 @@ const BRAND_ICON = '/brand/elchi-app-icon.png';
 
 interface BareLayoutProps {
   icon: ReactNode;
-  /** Ikonka doirasi: `danger` — bloklandi, `action` — rol o'zgardi. */
-  tone: 'danger' | 'action';
+  /** Ikonka doirasi: `danger` — bloklandi, `action` — rol o'zgardi, `warning` — boshqa qurilmadan kirildi (FE-69). */
+  tone: 'danger' | 'action' | 'warning';
   title: string;
   lead: ReactNode;
   /** Tugmalar — chiziq ustida o'ngda; telefonda to'liq kenglikda ustma-ust. */
@@ -18,8 +18,8 @@ interface BareLayoutProps {
 }
 
 /**
- * Karkassiz sahifa (umumiy-sessiya 7–9, karkas-E 4.2): menyusiz — tepada brend va til, markazda 600 px karta.
- * Sessiya yo'q yoki panel hali ochilmaydi: «Hisobingiz bloklangan», «Rolingiz o‘zgardi».
+ * Karkassiz sahifa (umumiy-sessiya 7–9, 11, karkas-E 4.2): menyusiz — tepada brend va til, markazda 600 px karta.
+ * Sessiya yo'q yoki panel hali ochilmaydi: «Hisobingiz bloklangan», «Rolingiz o‘zgardi», «Boshqa qurilmadan kirildi».
  */
 export function BareLayout({ icon, tone, title, lead, actions, children, testId }: BareLayoutProps) {
   return (
@@ -90,4 +90,17 @@ export function BareText({ children }: { children: ReactNode }) {
 /** Backend hali bermagan qiymat — kulrang `[sana]`, `[murojaat kanali — TZ’da yo‘q]`. */
 export function BarePending({ children }: { children: ReactNode }) {
   return <span className={styles.pending}>{children}</span>;
+}
+
+/** Ogohlantirish qutisi (umumiy-sessiya 11 «Bu siz bo‘lmasangiz»): ikonka, qalin sarlavha va matn. */
+export function BareNote({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+  return (
+    <div className={styles.note} role="note">
+      <span className={styles.noteIcon} aria-hidden>{icon}</span>
+      <div className={styles.noteBody}>
+        <p className={styles.noteTitle}>{title}</p>
+        <p className={styles.noteText}>{children}</p>
+      </div>
+    </div>
+  );
 }

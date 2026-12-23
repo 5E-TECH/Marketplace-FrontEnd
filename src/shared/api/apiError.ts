@@ -51,6 +51,8 @@ type ApiErrorCode =
   // qo'ng'iroq 409.
   | 'REMOTE_ACCESS_DENIED'
   | 'OPERATOR_MOBILE_MISSING'
+  // Bitta hisob — bitta qurilma (FE-69, taklif BE-94): operator boshqa qurilmadan kirdi — bu qurilmadagi sessiya tugadi (401).
+  | 'SESSION_REPLACED'
   // Mijoz shikoyatlari (BE-67): sotuvchisiz lid, holat mos emas, chora shikoyatga mos emas.
   | 'COMPLAINT_NO_AFFILIATE'
   | 'COMPLAINT_STATUS_CONFLICT'
@@ -111,6 +113,7 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'SOFTPHONE_NOT_AVAILABLE',
   'REMOTE_ACCESS_DENIED',
   'OPERATOR_MOBILE_MISSING',
+  'SESSION_REPLACED',
   'COMPLAINT_NO_AFFILIATE',
   'COMPLAINT_STATUS_CONFLICT',
   'COMPLAINT_MEASURE_NOT_APPLICABLE',

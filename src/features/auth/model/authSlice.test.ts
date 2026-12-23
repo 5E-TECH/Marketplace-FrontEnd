@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AccountLock } from '../lib/accountLock';
-import { accountLocked, authReducer, authenticated, currentUserLoaded, loggedOut, roleChangeSeen, sessionExpired, unknownRoleSeen } from './authSlice';
+import { accountLocked, authReducer, authenticated, continuedOnThisDevice, currentUserLoaded, loggedOut, roleChangeSeen, sessionExpired, sessionReplacedOnDevice, sessionRestored, unknownRoleSeen } from './authSlice';
 import type { AuthUser } from './authTypes';
 
 /** FE-15 (umumiy-sessiya 6–9): hisob yopilishi va rol o'zgarishi holati. */
@@ -41,6 +41,24 @@ describe('authSlice: rol o‘zgarishi va hisob yopilishi', () => {
     state = authReducer(state, loggedOut({ manual: true }));
     expect(state.accountLock).toBeNull();
     expect(authReducer(authReducer(start(), accountLocked(lock)), authenticated({ accessToken: 'x' })).accountLock).toBeNull();
+  });
+});
+
+describe('authSlice: boshqa qurilmadan kirildi (FE-69, taklif BE-94)', () => {
+  const replaced = { device: { client: 'WEB' as const, model: null, browser: 'Chrome', os: 'Windows' }, at: '2026-12-23T09:41:00.000Z' };
+
+  it('tokenlar o‘chadi, foydalanuvchi joyida; «Shu qurilmada davom etish» — parol oynasi (sabab DEVICE)', () => {
+    let state = authReducer(start(), sessionReplacedOnDevice(replaced));
+    expect(state).toMatchObject({ accessToken: null, cookieSession: false, sessionExpired: false, sessionReplaced: replaced, reloginReason: null, user: laylo });
+    state = authReducer(state, continuedOnThisDevice());
+    expect(state).toMatchObject({ sessionReplaced: null, sessionExpired: true, reloginReason: 'DEVICE' });
+    state = authReducer(state, sessionRestored({ accessToken: 'new' }));
+    expect(state).toMatchObject({ sessionExpired: false, reloginReason: null, sessionReplaced: null });
+  });
+
+  it('«Chiqish» va yangi kirish holatni tozalaydi', () => {
+    expect(authReducer(authReducer(start(), sessionReplacedOnDevice(replaced)), loggedOut({ manual: true })).sessionReplaced).toBeNull();
+    expect(authReducer(authReducer(start(), sessionReplacedOnDevice(replaced)), authenticated({ accessToken: 'x' })).sessionReplaced).toBeNull();
   });
 });
 

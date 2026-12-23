@@ -8,6 +8,7 @@ import {
   type StatsPeriod, type Workspace, type WorkState,
 } from '../model/operatorTypes';
 import { OPERATOR_PHONE_KINDS, type OperatorPhone, type OperatorPhoneInput } from '../model/operatorPhone';
+import { parseOperatorDevice, type OperatorDevice } from '../model/operatorDevice';
 import type { Team } from '../model/staffTypes';
 import { unlessMissing } from './staffApi';
 
@@ -95,6 +96,27 @@ export async function setOperatorPhone({ id, kind, value }: { id: string } & Ope
 export async function deleteOperatorPhone({ id }: { id: string }): Promise<boolean> {
   const { data } = await httpClient.delete<unknown>(`/admin/operators/${encodeURIComponent(id)}/phone`, { timeout: REQUEST_TIMEOUT.action });
   return asRecord(unwrapApiData(data)).deleted === true;
+}
+
+/**
+ * Taklif (FE-69, BE-94 — docs/api-taklif/fe-69-qurilma-boglash.md §3): qurilmaga bog'langan operatorlar (bitta so'rov,
+ * jadval uchun). Server hali bermasa (404 «Cannot GET») — `null`: jadval o'zgarmaydi, ostida «server hali bermaydi».
+ */
+export function getOperatorDevices(signal?: AbortSignal): Promise<OperatorDevice[] | null> {
+  return unlessMissing(async () => {
+    const { data } = await httpClient.get<unknown>('/admin/operators/devices', { signal });
+    return list(unwrapApiData(data), 'items').map(parseOperatorDevice).filter((item): item is OperatorDevice => item !== null);
+  });
+}
+
+/**
+ * Taklif (FE-69 §4): «Qurilmani ajratish» — bog'langan qurilmaning sessiyalari darhol tugaydi, bog'lash o'chadi; operator
+ * keyingi kirgan qurilmasi bog'lanadi. `{reason}` (3–500) auditga. `unbound: false` — operator allaqachon bog'lanmagan.
+ */
+export async function unbindOperatorDevice({ id, reason }: { id: string; reason: string }): Promise<{ unbound: boolean; sessionsEnded: number }> {
+  const { data } = await httpClient.delete<unknown>(`/admin/operators/${encodeURIComponent(id)}/device`, { data: { reason: reason.trim() }, timeout: REQUEST_TIMEOUT.action });
+  const row = asRecord(unwrapApiData(data));
+  return { unbound: row.unbound === true, sessionsEnded: readNumber(row, ['sessionsEnded']) };
 }
 
 /** Ko'rsatkichlar davri (Toshkent sanasi): bugun yoki oxirgi 7 kun (bugun bilan). */
