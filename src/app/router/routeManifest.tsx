@@ -24,6 +24,7 @@ import {
   PackagePlus,
   Percent,
   Phone,
+  PhoneCall,
   Plug,
   ReceiptText,
   ScanBarcode,
@@ -239,6 +240,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/supervisor/recordings', load: () => import('../../pages/SupervisorRecordingsPage/SupervisorRecordingsPage'), roles: ['SUPERVISOR'], label: 'nav.callRecordings', navIcon: <AudioLines /> },
   // «Baholash varaqasi» (FE-64, karkas-E `nazoratchi-varaqa` №130): «‹ Qo‘ng‘iroq yozuvlari» ichki sahifasi; nazoratchi ko'radi.
   { path: '/supervisor/recordings/scorecard', load: scorecard, roles: ['SUPERVISOR'], label: 'cev.scorecard.title', section: '/supervisor/recordings' },
+  // «Telefoniya hisoboti» (FE-68, `nazoratchi-telefoniya-hisoboti` №133): qo'ng'iroqlar, javob foizi, raqamlar kesimi.
+  { path: '/supervisor/telephony', load: () => import('../../pages/SupervisorTelephonyPage/SupervisorTelephonyPage'), roles: ['SUPERVISOR'], label: 'tlf.nav', navIcon: <PhoneCall /> },
   // Qizil ro'yxat va qayta taqsimlash (FE-21, nazoratchi-qizil).
   { path: '/supervisor/red-list', load: () => import('../../pages/SupervisorRedListPage/SupervisorRedListPage'), roles: ['SUPERVISOR'], label: 'staff.menuItem.redList', navIcon: <ClockAlert /> },
 

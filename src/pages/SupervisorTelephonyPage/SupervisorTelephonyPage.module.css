@@ -1,0 +1,20 @@
+/* Nazoratchi «Telefoniya hisoboti» (FE-68): nazoratchi hisobotlari kabi — bloklar oralig'i 20, telefonda 16. */
+.page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.topRow { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; }
+.note { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+/* Raqam holati: belgilar bir qatorda, sig'masa keyingisiga. */
+.badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.replacedBy { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Telefon kartasi: nom va foiz bir qatorda, ostida belgilar va sonlar. */
+.cardHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
+.cardName { min-width: 0; font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.cardRate { flex: none; font-size: 16px; line-height: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cardRate[data-danger] { color: var(--color-danger); }
+.cardSub { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+li[data-total] { background: var(--color-sunken); border-radius: 0 0 12px 12px; }
+
+@container content (max-width: 600px) {
+  .page { gap: 16px; }
+}

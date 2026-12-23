@@ -219,6 +219,9 @@ export function resetMockSupervisor(): void {
 /** FE-64 (baholash mocki): «Qo‘ng‘iroq yozuvlari» ro'yxatidagi qo'ng'iroqlar — baho shu qo'ng'iroqlarga qo'yiladi. */
 export const mockSupervisorCalls = (): readonly CallRecord[] => current().calls.map((call) => publicCall(call));
 
+/** e2e (FE-68): yozuv saqlash muddati sozlamasi (`lead.call_recording_setting`) — UI va «baza» solishtiriladi. */
+export const mockRecordingRetention = () => ({ ...current().retention });
+
 /** e2e (FE-34): qo'ng'iroqning saqlash ustunlari — UI va «baza» solishtiriladi. */
 export function mockSupervisorCallKeep(callId: string): Readonly<MockRetentionState> | null {
   return current().calls.find((call) => call.id === callId)?.keep ?? null;

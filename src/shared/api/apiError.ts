@@ -54,7 +54,11 @@ type ApiErrorCode =
   // Mijoz shikoyatlari (BE-67): sotuvchisiz lid, holat mos emas, chora shikoyatga mos emas.
   | 'COMPLAINT_NO_AFFILIATE'
   | 'COMPLAINT_STATUS_CONFLICT'
-  | 'COMPLAINT_MEASURE_NOT_APPLICABLE';
+  | 'COMPLAINT_MEASURE_NOT_APPLICABLE'
+  // Chiquvchi raqamlar to‘plami (BE-93): raqam bor, almashtirilgan yoki almashtirilmoqda.
+  | 'PHONE_NUMBER_EXISTS'
+  | 'PHONE_NUMBER_REPLACED'
+  | 'PHONE_NUMBER_REPLACING';
 
 const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'VALIDATION_ERROR',
@@ -97,6 +101,9 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'COMPLAINT_NO_AFFILIATE',
   'COMPLAINT_STATUS_CONFLICT',
   'COMPLAINT_MEASURE_NOT_APPLICABLE',
+  'PHONE_NUMBER_EXISTS',
+  'PHONE_NUMBER_REPLACED',
+  'PHONE_NUMBER_REPLACING',
 ];
 
 const MAX_MESSAGE_LENGTH = 160;

@@ -182,7 +182,7 @@ test('TC5: qaror «yo‘q» (VITE_SUPERVISOR_WORKSPACE=false) — menyu bandi yo
   await page.addInitScript(() => localStorage.setItem('elchi.dev.supervisorWorkspace', 'off'));
   await signIn(page, '900000004');
   await expect(page).toHaveURL(/\/supervisor$/);
-  await expect(mainNav(page).getByRole('link')).toHaveText(['Boshqaruv paneli', /^Navbat/, 'Lidlar', 'Buyurtmalar', 'Operatorlar', 'Qo‘ng‘iroq yozuvlari', 'Qizil ro‘yxat']);
+  await expect(mainNav(page).getByRole('link')).toHaveText(['Boshqaruv paneli', /^Navbat/, 'Lidlar', 'Buyurtmalar', 'Operatorlar', 'Qo‘ng‘iroq yozuvlari', 'Telefoniya hisoboti', 'Qizil ro‘yxat']);
   // Yopiq ish joyida operator holati, bronlar va softfon so'rovlari ham yuborilmaydi (real tekshiruvda topilgan).
   const operatorCalls: string[] = [];
   page.on('request', (request) => {

@@ -1,0 +1,121 @@
+/*
+ * Sozlamalar → «Telefoniya» (FE-68, `admin-telefoniya` №173): taxta chizilmagan — karta, sarlavha, tugma, maydon va
+ * qulf «Firibgarlik qoidalari» kartasidan (FraudSection.module.css), jadval — admin hisobotlari jadvalidan.
+ */
+.stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.stack[data-layout='phone'] { gap: 16px; }
+
+.headMeta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.headMeta strong { color: var(--color-text); font-weight: 600; }
+.toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; line-height: 18px; color: var(--color-text); cursor: pointer; }
+.toggle input { width: 16px; height: 16px; margin: 0; accent-color: var(--color-action); cursor: pointer; }
+
+/* Izoh (avtomatik almashtirish yo'q, ishlatiladigan raqam yo'q). */
+.notice { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 14px; box-sizing: border-box; border-radius: 12px; background: var(--color-info-soft); font-size: 13px; line-height: 19px; color: var(--color-text); }
+.notice > svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--color-info); }
+.notice[data-tone='warning'] { background: var(--color-warning-soft); }
+.notice[data-tone='warning'] > svg { color: var(--color-warning); }
+
+/* ── Raqamlar jadvali ── */
+.tableWrap { min-width: 0; overflow-x: auto; }
+.table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.table caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.table th { height: 44px; padding: 0 14px; box-sizing: border-box; background: var(--color-sunken); color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; text-align: left; white-space: nowrap; }
+.table th:first-child { border-radius: 12px 0 0 12px; }
+.table th:last-child { border-radius: 0 12px 12px 0; }
+.table td { padding: 12px 14px; box-sizing: border-box; border-bottom: 1px solid var(--color-border); font-size: 14px; line-height: 20px; vertical-align: top; }
+.table tr:last-child td { border-bottom: 0; }
+.table [data-num] { text-align: right; }
+.table tr[data-dim] td { color: var(--color-text-secondary); }
+.actionsCell { width: 56px; text-align: right; }
+
+.numberCell { display: flex; flex-direction: column; min-width: 0; }
+.number { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sub { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.stateCell { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; max-width: 320px; }
+.stateNote { font-size: 12px; line-height: 16px; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.stateNote[data-tone='danger'] { color: var(--color-danger); font-weight: 600; }
+.rate { display: flex; flex-direction: column; align-items: flex-end; }
+.rateMain { font-weight: 600; font-variant-numeric: tabular-nums; }
+.rate[data-danger] .rateMain { color: var(--color-danger); }
+.rate .sub { white-space: nowrap; }
+
+.iconButton { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0; padding: 0; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface); color: var(--color-text); cursor: pointer; }
+.iconButton > svg { width: 18px; height: 18px; }
+.iconButton:hover { border-color: var(--color-border-strong); }
+.iconButton:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+/* Telefon: raqam kartalari. */
+.cards { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--color-border); border-radius: 12px; }
+.cards > li { display: flex; flex-direction: column; gap: 8px; padding: 14px 12px; border-bottom: 1px solid var(--color-border); min-width: 0; }
+.cards > li:last-child { border-bottom: 0; }
+.cardHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-width: 0; }
+.iconButtonLarge { width: 44px; height: 44px; border-radius: 12px; }
+
+.empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 8px; text-align: center; }
+.emptyIcon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); }
+.emptyIcon > svg { width: 24px; height: 24px; }
+.emptyTitle { margin: 4px 0 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.emptyText { max-width: 480px; margin: 0; font-size: 14px; line-height: 21px; color: var(--color-text-secondary); }
+
+/* ── Qiymat qatorlari (tekshiruv, saqlash muddati) ── */
+.values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.values[data-count='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.value { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 12px 14px; box-sizing: border-box; border-radius: 12px; background: var(--color-sunken); }
+.value dt { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; }
+.value dd { margin: 0; font-size: 20px; line-height: 28px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.valueSub { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; }
+.changed { margin: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 20px; }
+.fieldsOne { display: grid; grid-template-columns: minmax(0, 320px); gap: 16px; }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding-top: 16px; border-top: 1px solid var(--color-border); }
+.footHint { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--color-text-secondary); }
+.footHint > svg { width: 14px; height: 14px; flex: none; }
+
+/* ── Tarix ── */
+.history { list-style: none; margin: -6px 0; padding: 0; }
+.historyItem { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+.historyItem:last-child { border-bottom: 0; }
+.historyMain { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.historyTitle { font-size: 14px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.historySub { font-size: 13px; line-height: 18px; color: var(--color-text-secondary); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.historyWhen { flex: none; font-size: 13px; line-height: 18px; color: var(--color-text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.auditLink { display: inline-flex; align-items: center; gap: 4px; color: var(--color-action); font-size: 13px; line-height: 20px; font-weight: 600; text-decoration: none; }
+.auditLink > svg { width: 16px; height: 16px; }
+.auditLink:hover { text-decoration: underline; }
+
+/* ── Oynalar ── */
+.form { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.label { font-size: 13px; line-height: 18px; font-weight: 600; }
+.hint { margin: 0; font-size: 12px; line-height: 16px; color: var(--color-text-secondary); }
+.error { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--color-danger); }
+.error > svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+.text { margin: 0; font-size: 14px; line-height: 21px; color: var(--color-text); }
+.textInput { display: block; width: 100%; height: 44px; margin: 0; padding: 0 14px; box-sizing: border-box; border: 1px solid var(--color-field-border, var(--color-border-strong)); border-radius: 12px; background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 15px; line-height: 22px; }
+.textInput:focus { outline: none; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.textInput[aria-invalid='true'] { border-color: var(--color-danger); }
+.textarea { display: block; width: 100%; min-height: 88px; margin: 0; padding: 10px 14px; box-sizing: border-box; border: 1px solid var(--color-field-border, var(--color-border-strong)); border-radius: 12px; background: var(--color-surface); color: var(--color-text); font: inherit; font-size: 14px; line-height: 21px; resize: vertical; }
+.textarea:focus { outline: none; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.textarea[aria-invalid='true'] { border-color: var(--color-danger); }
+.phone { width: 100%; }
+.dlgError { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--color-danger-soft); font-size: 14px; line-height: 20px; color: var(--color-text); }
+.dlgError > svg { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--color-danger); }
+.deltaList { list-style: none; margin: 0; padding: 0; }
+.deltaItem { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--color-border); font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.deltaItem:last-child { border-bottom: 0; }
+.deltaLabel { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+.deltaValue { display: inline-flex; align-items: center; gap: 6px; }
+.deltaValue > s { color: var(--color-text-secondary); text-decoration: none; }
+.deltaValue > svg { width: 14px; height: 14px; color: var(--color-text-secondary); }
+
+@container content (max-width: 1100px) {
+  .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container content (max-width: 600px) {
+  .values, .values[data-count='2'] { grid-template-columns: minmax(0, 1fr); }
+  .fields, .fieldsOne { grid-template-columns: minmax(0, 1fr); }
+  .foot { padding-top: 12px; }
+  .foot > button { flex: 1 1 auto; }
+  .footHint { flex-basis: 100%; }
+}
