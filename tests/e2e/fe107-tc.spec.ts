@@ -170,6 +170,9 @@ test('TC3: optovik hisobi katalogdagi optovikka ochiladi va optovik kabinetiga k
   await passwordSignIn(page, WHOLESALER_PHONE, temporary);
   // Optovik birinchi kirishda komissiya shartnomasini imzolaydi (mavjud sahifa), keyin kabinetda yangi parol.
   await expect(page).toHaveURL(/\/wholesaler\/contract$/);
+  // Qadamlar: birinchisi «Kirish · parol bilan» (SMS kod emas).
+  await expect(page.getByText('parol bilan', { exact: true })).toBeVisible();
+  await expect(page.getByText('SMS kod', { exact: true })).toHaveCount(0);
   await page.getByRole('checkbox', { name: 'Shartnomani o‘qidim va qabul qilaman' }).check();
   await page.getByRole('checkbox', { name: /Shaxsiy ma’lumotlarim qayta ishlanishiga roziman/ }).check();
   await page.getByRole('button', { name: 'Shartnomani imzolash' }).click();

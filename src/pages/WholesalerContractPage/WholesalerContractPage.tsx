@@ -3,6 +3,7 @@ import { CircleCheck, Clock4, LogOut, PenLine } from 'lucide-react';
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAppSelector } from '../../app/store/hooks';
+import { useSmsLogin } from '../../features/auth/api/loginOptions';
 import { useLogoutMutation } from '../../features/auth/api/useLogoutMutation';
 import { selectAuthUser } from '../../features/auth/model/authSlice';
 import { downloadLegalDocumentPdf, type LegalDocument } from '../../features/sellerAuth/api/sellerAuthApi';
@@ -12,7 +13,7 @@ import { LegalDocumentModal } from '../../features/sellerAuth/ui/LegalDocumentMo
 import { useContractLinkMutation, useSignContractMutation } from '../../features/wholesalerCabinet/api/cabinetQueries';
 import { GATE_PATHS, rememberPaperAccepted } from '../../features/wholesalerCabinet/lib/cabinetGate';
 import { contractVersionLabel, isContractPublished } from '../../features/wholesalerCabinet/lib/contractDocument';
-import { SIGN_STEPS } from '../../features/wholesalerCabinet/lib/gateSteps';
+import { PASSWORD_SIGN_STEPS, SIGN_STEPS } from '../../features/wholesalerCabinet/lib/gateSteps';
 import { httpStatus } from '../../features/wholesalerCabinet/lib/httpStatus';
 import { useCabinetGate } from '../../features/wholesalerCabinet/lib/useCabinetGate';
 import { needsNewContract } from '../../features/wholesalerCabinet/model/profileModel';
@@ -55,6 +56,8 @@ export default function WholesalerContractPage() {
 
 function SignView({ profile, onSigned }: { profile: WholesalerProfile; onSigned: (profile: WholesalerProfile) => void }) {
   const { t } = useTranslation();
+  // SMS o'chiq rejimda optovik parol bilan kirgan — birinchi qadam «SMS kod» emas (FE-107).
+  const steps = useSmsLogin() ? SIGN_STEPS : PASSWORD_SIGN_STEPS;
   const navigate = useNavigate();
   const user = useAppSelector(selectAuthUser);
   const logout = useLogoutMutation();
@@ -111,7 +114,7 @@ function SignView({ profile, onSigned }: { profile: WholesalerProfile; onSigned:
   return (
     <GateShell note="sign" name={profile.name} onLogout={() => setLeaving(true)}>
       <div className={styles.column}>
-        <GateSteps steps={SIGN_STEPS} current={2} />
+        <GateSteps steps={steps} current={2} />
         <form
           className={formStyles.form}
           aria-labelledby="wc-sign-title"
@@ -265,6 +268,7 @@ function SignView({ profile, onSigned }: { profile: WholesalerProfile; onSigned:
 /** «Shartnoma imzolandi · kabinet ochildi» — Kabinetga o'tish va imzolangan PDF (10 daqiqalik havola). */
 function SignedView({ profile }: { profile: WholesalerProfile }) {
   const { t } = useTranslation();
+  const steps = useSmsLogin() ? SIGN_STEPS : PASSWORD_SIGN_STEPS;
   const navigate = useNavigate();
   const { notification } = App.useApp();
   const phone = useMediaQuery('(max-width: 767.98px)');
@@ -279,7 +283,7 @@ function SignedView({ profile }: { profile: WholesalerProfile }) {
   return (
     <GateShell note="sign" name={profile.name}>
       <div className={styles.column}>
-        <GateSteps steps={SIGN_STEPS} current={SIGN_STEPS.length + 1} />
+        <GateSteps steps={steps} current={steps.length + 1} />
         <div className={formStyles.form}>
           <div className={styles.doneRow}>
             <span className={styles.doneIcon} aria-hidden><CircleCheck size={24} /></span>
