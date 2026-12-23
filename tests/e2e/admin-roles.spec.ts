@@ -47,7 +47,7 @@ test('sakkiz rol: faqat ko‘rish, sonlar va ismlar, menyu bandlari, noma’lum 
   await expect(roleRow(page, 'ADMIN')).toContainText('Nodira K. (siz)');
   await expect(roleRow(page, 'FINANCE')).toContainText('2Gulnora S., Ozoda B.');
   // FE-32: «Ish joyi» M1 da.
-  await expect(roleRow(page, 'SUPERVISOR')).toContainText('8 bandM1 da 8');
+  await expect(roleRow(page, 'SUPERVISOR')).toContainText('9 bandM1 da 9');
   await expect(roleRow(page, 'OPERATOR_LEAD')).toContainText('1312 faol · 1 bloklangan');
   await expect(roleRow(page, 'AFFILIATE')).toContainText('41o‘zi ro‘yxatdan o‘tadi');
   // FE-23: optovik kabineti ochildi — sotuvchidek SMS kod bilan kiradi, 8 bandning hammasi menyuda.
@@ -93,7 +93,7 @@ test('rol paneli: ustun tanlanadi, ruxsatlar va menyu (bosqich bilan), odam va a
   await expect(panel).toContainText('Tizimdagi kodSUPERVISOR');
   await expect(panel).toContainText('Ruxsatlar · 3');
   await expect(panel).toContainText('Qo‘ng‘iroq yozuvini tinglash — hammasi');
-  await expect(panel).toContainText('Menyu · 8 band');
+  await expect(panel).toContainText('Menyu · 9 band');
   const menu = panel.getByRole('listitem').filter({ hasText: /^(Boshqaruv paneli|Ish joyi|Navbat|Qizil ro‘yxat)/ });
   await expect(menu).toHaveText(['Boshqaruv paneliM1', 'Ish joyiM1', 'NavbatM1', 'Qizil ro‘yxatM1']);
   await expect(panel).toContainText('Foydalanuvchilar · 1');
@@ -116,7 +116,7 @@ test('TC1: rol panelidagi M1 bandlari — nazoratchi kirganda ko‘radigan menyu
   const panel = page.getByTestId('role-panel');
   const current = await panel.getByRole('listitem').filter({ hasText: /M1$/ }).allTextContents();
   const expected = current.map((text) => text.replace(/M1$/, ''));
-  expect(expected).toEqual(['Boshqaruv paneli', 'Ish joyi', 'Navbat', 'Lidlar', 'Buyurtmalar', 'Operatorlar', 'Qo‘ng‘iroq yozuvlari', 'Qizil ro‘yxat']);
+  expect(expected).toEqual(['Boshqaruv paneli', 'Ish joyi', 'Navbat', 'Lidlar', 'Buyurtmalar', 'Operatorlar', 'Qo‘ng‘iroq yozuvlari', 'Telefoniya hisoboti', 'Qizil ro‘yxat']);
 
   await page.context().clearCookies();
   await page.evaluate(() => sessionStorage.clear());

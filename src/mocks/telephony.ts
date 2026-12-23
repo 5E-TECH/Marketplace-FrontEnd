@@ -7,6 +7,7 @@ import type {
   LeadOutcome,
 } from '../features/operator/model/operatorTypes';
 import { mockCallRetention } from './callRetention';
+import { mockCallSupervisor } from './liveMonitorStore';
 
 /**
  * Mock telefoniya (BE-15, TZ 6.4 TEL-1–5): server qo'ng'irog'i bosqichlari, «Tugatish», yozuv holati va natija
@@ -110,9 +111,11 @@ export interface MockOperatorPhone {
 }
 
 /** Namuna: ish joyidagi operator (U-0003) — 1003 (brauzer softfoni shu raqam bilan); jamoa — ichki raqamlar, Temur K. —
- * mobil (masofadan); hali kirmagan Marjona I. va Ravshan T. — telefonsiz («Qo‘ng‘iroq» chiqmaydi). */
+ * mobil (masofadan); hali kirmagan Marjona I. va Ravshan T. — telefonsiz («Qo‘ng‘iroq» chiqmaydi). Nazoratchi Rustam Q.
+ * (U-0004) — 1004: jonli tinglashda (FE-67) tizim shu raqamga qo'ng'iroq qiladi (BE-15: telefon nazoratchiga ham beriladi). */
 const SEED_PHONES: ReadonlyArray<readonly [operatorId: string, kind: MockOperatorPhone['kind'], value: string]> = [
   ['U-0003', 'EXTENSION', '1003'],
+  ['U-0004', 'EXTENSION', '1004'],
   ['U-1053', 'EXTENSION', '1053'],
   ['U-1054', 'EXTENSION', '1054'],
   ['U-1057', 'EXTENSION', '1057'],
@@ -195,6 +198,8 @@ function view(row: MockCallRow): LeadCall {
   tick(row, now);
   const durationSeconds = row.answeredAt === null ? null : Math.max(0, Math.round(((row.endedAt ?? now) - row.answeredAt) / 1000));
   const talking = row.status === 'CONNECTED' && row.answeredAt !== null;
+  // FE-67: nazoratchi suhbatga ulangan (jonli tinglash seansi `ACTIVE`) — operator ekranidagi «Rustam Q. tinglaydi».
+  const supervisor = talking ? mockCallSupervisor(row.id) : null;
   const noticeState = row.answeredAt === null ? null
     : config.notice === 'SKIPPED' ? 'SKIPPED' as const
       : (row.endedAt ?? now) - row.answeredAt < config.noticeSeconds * 1000 * config.scale ? 'PLAYING' as const : 'PLAYED' as const;
@@ -216,7 +221,7 @@ function view(row: MockCallRow): LeadCall {
     attemptId: row.attemptId,
     retention: mockCallRetention(recordingOf(row, now), iso(row.endedAt)),
     ...(config.notice !== 'NONE' && noticeState ? { notice: { state: noticeState, seconds: config.noticeSeconds } } : {}),
-    ...(talking && config.supervisor ? { supervisor: config.supervisor } : {}),
+    ...(talking && (supervisor ?? config.supervisor) ? { supervisor: supervisor ?? config.supervisor } : {}),
   };
 }
 
@@ -265,6 +270,9 @@ export function mockLiveCall(operatorId: string): { id: string; leadId: string; 
   const row = [...rows].reverse().find((item) => item.operatorId === operatorId && active(item));
   return row ? { id: row.id, leadId: row.leadId, requestedAt: new Date(row.requestedAt).toISOString(), answeredAt: iso(row.answeredAt) } : null;
 }
+
+/** FE-67: tugamagan qo'ng'iroqlar (nazoratchining «Jonli» ro'yxati) — operator ish joyidan boshlanganlari. */
+export const mockActiveCalls = (): LeadCall[] => rows.filter(active).map(view);
 
 export function getMockCall(operatorId: string, callId: string): LeadCall | null {
   const row = rows.find((item) => item.id === callId && item.operatorId === operatorId);

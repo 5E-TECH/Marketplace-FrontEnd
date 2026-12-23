@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { shortPersonName } from '../../../shared/lib/personName';
 import { supervisorKeys } from '../../supervisor/api/supervisorQueries';
-import { clearCallDispute, downloadCallRecording, getCallAuditTrail, getRecordingRetention, setCallDispute } from './adminRecordingsApi';
+import { clearCallDispute, downloadCallRecording, getCallAuditTrail, getRecordingRetention, setCallDispute, updateRecordingRetention } from './adminRecordingsApi';
 
 export const adminRecordingsKeys = {
   all: ['admin-recordings'] as const,
@@ -36,6 +36,21 @@ export const useRecordingRetentionQuery = () => useQuery({
   staleTime: 10 * 60_000,
   retry: false,
 });
+
+/**
+ * FE-68: saqlash muddatini o'zgartirish (superadmin) — javob keshga yoziladi («Saqlash va ruxsat» kartasi ham yangilanadi),
+ * bo'lim tarixi (audit) qayta so'raladi.
+ */
+export function useUpdateRecordingRetentionMutation(onSaved?: () => void) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: updateRecordingRetention,
+    onSuccess: (saved) => {
+      client.setQueryData(adminRecordingsKeys.retention, saved);
+      onSaved?.();
+    },
+  });
+}
 
 export function useDownloadRecordingMutation() {
   const client = useQueryClient();

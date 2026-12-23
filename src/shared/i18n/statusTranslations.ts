@@ -64,6 +64,12 @@ const uz = {
   'status.task.PICKED': 'Yig‘ildi',
   'status.task.PACKED': 'Qadoqlandi',
   'status.task.HANDED_OVER': 'Elchi’ga topshirildi',
+  'status.inventoryCount.PLANNED': 'Rejalashtirilgan',
+  'status.inventoryCount.COUNTING': 'Sanalmoqda',
+  'status.inventoryCount.REVIEW': 'Tasdiq kutilmoqda',
+  'status.inventoryCount.OVER_THRESHOLD': 'Farq > 0,5%',
+  'status.inventoryCount.COMPLETED': 'Yakunlandi',
+  'status.inventoryCount.CANCELLED': 'Bekor qilingan',
   /** Jadvalda yo'q kod (eski yoki yangi backend holati) — sahifa qulamaydi, neytral belgi. */
   'status.unknown': 'Noma’lum holat',
 } as const;
@@ -133,6 +139,12 @@ const ru: Record<StatusTranslationKey, string> = {
   'status.task.PICKED': 'Собрано',
   'status.task.PACKED': 'Упаковано',
   'status.task.HANDED_OVER': 'Передано Elchi',
+  'status.inventoryCount.PLANNED': 'Запланирована',
+  'status.inventoryCount.COUNTING': 'Идёт пересчёт',
+  'status.inventoryCount.REVIEW': 'Ждёт подтверждения',
+  'status.inventoryCount.OVER_THRESHOLD': 'Расхождение > 0,5%',
+  'status.inventoryCount.COMPLETED': 'Завершена',
+  'status.inventoryCount.CANCELLED': 'Отменена',
   'status.unknown': 'Неизвестный статус',
 };
 
@@ -199,6 +211,12 @@ const en: Record<StatusTranslationKey, string> = {
   'status.task.PICKED': 'Picked',
   'status.task.PACKED': 'Packed',
   'status.task.HANDED_OVER': 'Handed to Elchi',
+  'status.inventoryCount.PLANNED': 'Planned',
+  'status.inventoryCount.COUNTING': 'Counting',
+  'status.inventoryCount.REVIEW': 'Awaiting approval',
+  'status.inventoryCount.OVER_THRESHOLD': 'Difference > 0.5%',
+  'status.inventoryCount.COMPLETED': 'Completed',
+  'status.inventoryCount.CANCELLED': 'Cancelled',
   'status.unknown': 'Unknown status',
 };
 

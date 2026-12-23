@@ -55,11 +55,21 @@ type ApiErrorCode =
   | 'COMPLAINT_NO_AFFILIATE'
   | 'COMPLAINT_STATUS_CONFLICT'
   | 'COMPLAINT_MEASURE_NOT_APPLICABLE'
+  // Chiquvchi raqamlar to‘plami (BE-93): raqam bor, almashtirilgan yoki almashtirilmoqda.
+  | 'PHONE_NUMBER_EXISTS'
+  | 'PHONE_NUMBER_REPLACED'
+  | 'PHONE_NUMBER_REPLACING'
   // Akademiya (BE-85): bugungi test urinishlari tugadi — 429.
   | 'ACADEMY_ATTEMPTS_EXHAUSTED'
   // Telegram bot (BE-84): bot serverda yoqilmagan yoki Telegram javob bermadi (havola olishda 503).
   | 'TELEGRAM_NOT_CONFIGURED'
-  | 'TELEGRAM_UNAVAILABLE';
+  | 'TELEGRAM_UNAVAILABLE'
+  // Jonli qo'ng'iroqlar (FE-67 taklifi): tinglash, shivirlash, qo'shilish.
+  | 'CALL_NOT_ACTIVE'
+  | 'MONITOR_BUSY'
+  | 'MONITOR_ACTIVE'
+  | 'MONITOR_NOT_FOUND'
+  | 'MONITOR_UNSUPPORTED';
 
 const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'VALIDATION_ERROR',
@@ -102,9 +112,17 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'COMPLAINT_NO_AFFILIATE',
   'COMPLAINT_STATUS_CONFLICT',
   'COMPLAINT_MEASURE_NOT_APPLICABLE',
+  'PHONE_NUMBER_EXISTS',
+  'PHONE_NUMBER_REPLACED',
+  'PHONE_NUMBER_REPLACING',
   'ACADEMY_ATTEMPTS_EXHAUSTED',
   'TELEGRAM_NOT_CONFIGURED',
   'TELEGRAM_UNAVAILABLE',
+  'CALL_NOT_ACTIVE',
+  'MONITOR_BUSY',
+  'MONITOR_ACTIVE',
+  'MONITOR_NOT_FOUND',
+  'MONITOR_UNSUPPORTED',
 ];
 
 const MAX_MESSAGE_LENGTH = 160;
