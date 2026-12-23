@@ -1,7 +1,7 @@
 import { delay, http, type HttpHandler } from 'msw';
 import type { FraudAction } from '../../features/adminFraud/model/fraudTypes';
+import type { RatingRules } from '../../features/sellerRating/model/ratingTypes';
 import type {
-  QualityRules,
   SellerHeldFees,
   SellerMeasure,
   SellerMeasureAction,
@@ -16,7 +16,7 @@ import { addDays, API, fail, ok, tashkentDate } from '../utils';
 import { mockStreamStats, streamsOf } from './affiliate';
 import { currentMockUser } from './auth';
 import { mockFraudSnapshot } from './fraud';
-import { mockFraudSettingValue } from './fraudSettings';
+import { mockRatingRules, mockSellerRatingFailure, mockSellerRatingFields } from './sellerRating';
 
 /**
  * Sotuvchi «Sifat va choralar» (FE-46) — backend BE-66 / BE-65 (`affiliate-measures.service.ts`):
@@ -24,8 +24,10 @@ import { mockFraudSettingValue } from './fraudSettings';
  * qoidalar), `GET /affiliate/quality` (hamma sahifalar birga). Faqat AFFILIATE (boshqasi 403), sotuvchi tokendan —
  * so'rovda sotuvchi ID si yo'q (TC6). Manba — FE-21 firibgarlik ombori (`fraud.ts`): admin qarori shu zahoti ko'rinadi.
  *
+ * `GET /affiliate/quality` da BE-83 kunlik reytingi ham (`rating`, `ratingHistory`, `rules.salePercent`) — `sellerRating.ts`.
+ *
  * Cookie `mockSellerQuality`: `missing` — uchala yo'l 404 (eski backend), `slow` — javob kelmaydi (yuklanish),
- * `error` — 500.
+ * `error` — 500. `GET /affiliate/quality` uchun `mockSellerRating` ham (`legacy`, `empty`, `slow`, `error`).
  */
 const BASE = `${API}/affiliate/measures`;
 /** `AFFILIATE_VISIBLE_MEASURES`. */
@@ -119,19 +121,13 @@ function heldFeesOf(actions: readonly FraudAction[]): SellerHeldFees {
   return { count: items.length, amount: items.reduce((sum, item) => sum + (item.amount ?? 0), 0), items: items.slice(0, 50) };
 }
 
-function rulesOf(): QualityRules {
-  return {
-    windowDays: mockFraudSettingValue('quality_window_days') ?? 7,
-    minLeads: mockFraudSettingValue('quality_min_leads') ?? 50,
-    validPercent: mockFraudSettingValue('quality_min_valid_percent') ?? 60,
-    confirmPercent: mockFraudSettingValue('quality_min_confirm_percent') ?? 25,
-  };
-}
+/** `AffiliateQualityRulesDto` (BE-83 dan `salePercent` ham: sozlamada 0 — `null`). */
+const rulesOf = (): RatingRules => mockRatingRules();
 
 const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part * 100) / whole) : null);
 
 /** Backend `sellerQuality`. */
-function qualityOf(leads: number, valid: number, confirmed: number, rules: QualityRules): StreamQuality {
+function qualityOf(leads: number, valid: number, confirmed: number, rules: RatingRules): StreamQuality {
   if (leads < rules.minLeads) return 'NOT_RATED';
   if (valid * 100 < rules.validPercent * leads || valid === 0 || confirmed * 100 < rules.confirmPercent * valid) return 'LOW';
   return 'OK';
@@ -151,7 +147,7 @@ const CHECK_COUNTS: Record<string, { leads: number; valid: number; confirmed: nu
  * yopilgan sifat hodisasi (`fraud_incident.closed_at`) dan keyin; `warnedAt` — sahifaga oxirgi ogohlantirish;
  * to'xtatilgan — firibgarlik qarori (`stoppedBy: FRAUD`) yoki blok (`stoppedBy: null`).
  */
-function streamsQuality(user: MockAccount, cookies: Cookies, actions: readonly FraudAction[], rules: QualityRules, now: number): SellerStreamQuality[] {
+function streamsQuality(user: MockAccount, cookies: Cookies, actions: readonly FraudAction[], rules: RatingRules, now: number): SellerStreamQuality[] {
   const windowStart = now - rules.windowDays * DAY;
   const { store } = mockFraudSnapshot();
   const lastClosed = (streamId: string) => store.incidents
@@ -194,7 +190,7 @@ function streamsQuality(user: MockAccount, cookies: Cookies, actions: readonly F
     .slice(0, 100);
 }
 
-function overviewOf(user: MockAccount, cookies: Cookies): SellerOverview {
+function overviewOf(user: MockAccount, cookies: Cookies): SellerOverview & { rules: RatingRules } {
   const { now } = mockFraudSnapshot();
   const actions = ownActions(user.id);
   const rules = rulesOf();
@@ -225,12 +221,14 @@ export const sellerQualityHandlers: HttpHandler[] = [
   }),
 
   // BE-65 `GET /affiliate/quality`: hamma sahifalar birga (davr — oxirgi `windowDays`), ogohlantirishlar, jazo, ushlangan
-  // haq (soni va summasi) va oxirgi 10 chora.
+  // haq (soni va summasi) va oxirgi 10 chora; BE-83 — kunlik reyting (oxirgisi va 30 kunlik tarix). Query DTO yo'q —
+  // parametrlar e'tiborsiz (backend kabi 400 emas).
   http.get(`${API}/affiliate/quality`, async ({ request, cookies }) => {
     const { denied, user } = guard(request, cookies);
     if (denied) return denied;
-    const failure = await scenario(cookies);
+    const failure = (await scenario(cookies)) ?? (await mockSellerRatingFailure(cookies));
     if (failure) return failure;
+    const rating = mockSellerRatingFields(user, cookies);
     const { now } = mockFraudSnapshot();
     const actions = ownActions(user.id);
     const overview = overviewOf(user, cookies);
@@ -239,10 +237,12 @@ export const sellerQualityHandlers: HttpHandler[] = [
     const [leads, validLeads, confirmed] = [sum('leads'), sum('validLeads'), sum('confirmed')];
     const warns = actions.filter((action) => action.action === 'WARN');
     const history = [...actions].reverse().map(measureOf);
+    // Eski backend (`legacy`): reyting maydonlari ham, `rules.salePercent` ham yo'q.
+    const { salePercent, ...legacyRules } = overview.rules;
     return ok({
       from: new Date(from).toISOString(),
       to: new Date(now).toISOString(),
-      rules: overview.rules,
+      rules: rating ? { ...legacyRules, salePercent } : legacyRules,
       leads,
       validLeads,
       confirmed,
@@ -258,6 +258,7 @@ export const sellerQualityHandlers: HttpHandler[] = [
       heldFees: { count: overview.heldFees.count, amount: overview.heldFees.amount },
       measures: history.slice(0, 10),
       measuresTotal: history.length,
+      ...rating,
     });
   }),
 ];
