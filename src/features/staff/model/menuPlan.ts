@@ -47,7 +47,7 @@ export const MENU_PLAN: Record<UserRole, readonly MenuPlanItem[]> = {
     // «Ish joyi» (FE-32): 14-qaror «ha» bo'lsa menyuda; «yo'q» bo'lsa (`VITE_SUPERVISOR_WORKSPACE=false`) — qaror kutilmoqda.
     SUPERVISOR_WORKSPACE ? m1('staff.menuItem.workspace') : later('staff.menuItem.workspace', Phone, 'TBD'),
     m1('nav.queue'), m1('nav.leads'),
-    m1('nav.orders'), m1('nav.operators'), m1('nav.callRecordings'), m1('staff.menuItem.redList'),
+    m1('nav.orders'), m1('nav.operators'), m1('nav.callRecordings'), m1('tlf.nav'), m1('staff.menuItem.redList'),
   ],
   WAREHOUSE: [
     m1('nav.today'), m1('nav.inbound'), m1('nav.skuCells'), m1('nav.stock'), m1('nav.pickPack'),

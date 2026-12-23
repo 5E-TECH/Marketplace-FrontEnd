@@ -58,6 +58,7 @@ import { supervisorTranslations } from './supervisorTranslations';
 import { redListTranslations } from './redListTranslations';
 import { problemOrdersTranslations } from './problemOrdersTranslations';
 import { sellerRatingTranslations } from './sellerRatingTranslations';
+import { telegramTranslations } from './telegramTranslations';
 import { supervisorWorkspaceTranslations } from './supervisorWorkspaceTranslations';
 import { operatorProfileTranslations } from './operatorProfileTranslations';
 import { callsPagesTranslations } from './callsPagesTranslations';
@@ -91,7 +92,11 @@ import { shiftTranslations } from './shiftTranslations';
 import { leadDistributionTranslations } from './leadDistributionTranslations';
 import { broadcastTranslations } from './broadcastTranslations';
 import { callEvaluationTranslations } from './callEvaluationTranslations';
+import { inventoryCountTranslations } from './inventoryCountTranslations';
 import { sellerAcademyTranslations } from './sellerAcademyTranslations';
+import { adminAcademyTranslations } from './adminAcademyTranslations';
+import { telephonyTranslations } from './telephonyTranslations';
+import { liveCallsTranslations } from './liveCallsTranslations';
 
 export const translations = {
   uz: {
@@ -208,9 +213,14 @@ export const translations = {
     ...leadDistributionTranslations.uz,
     ...broadcastTranslations.uz,
     ...callEvaluationTranslations.uz,
+    ...telephonyTranslations.uz,
+    ...inventoryCountTranslations.uz,
     ...problemOrdersTranslations.uz,
     ...sellerAcademyTranslations.uz,
+    ...adminAcademyTranslations.uz,
     ...sellerRatingTranslations.uz,
+    ...telegramTranslations.uz,
+    ...liveCallsTranslations.uz,
   },
   ru: {
     'common.search': 'Поиск...', 'common.save': 'Сохранить', 'common.cancel': 'Отмена',
@@ -326,9 +336,14 @@ export const translations = {
     ...leadDistributionTranslations.ru,
     ...broadcastTranslations.ru,
     ...callEvaluationTranslations.ru,
+    ...telephonyTranslations.ru,
+    ...inventoryCountTranslations.ru,
     ...problemOrdersTranslations.ru,
     ...sellerAcademyTranslations.ru,
+    ...adminAcademyTranslations.ru,
     ...sellerRatingTranslations.ru,
+    ...telegramTranslations.ru,
+    ...liveCallsTranslations.ru,
   },
   en: {
     'common.search': 'Search...', 'common.save': 'Save', 'common.cancel': 'Cancel',
@@ -444,9 +459,14 @@ export const translations = {
     ...leadDistributionTranslations.en,
     ...broadcastTranslations.en,
     ...callEvaluationTranslations.en,
+    ...telephonyTranslations.en,
+    ...inventoryCountTranslations.en,
     ...problemOrdersTranslations.en,
     ...sellerAcademyTranslations.en,
+    ...adminAcademyTranslations.en,
     ...sellerRatingTranslations.en,
+    ...telegramTranslations.en,
+    ...liveCallsTranslations.en,
   },
 } as const satisfies Record<Language, Record<string, string>>;
 

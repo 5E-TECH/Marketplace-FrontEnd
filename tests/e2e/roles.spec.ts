@@ -27,7 +27,7 @@ const roleCases = [
   { role: 'WHOLESALER', home: '/wholesaler', title: 'Bosh sahifa', menu: ['Bosh sahifa', 'Mahsulotlar', 'Postavkalar', 'Qoldiq', 'Buyurtmalar', 'Qaytganlar va brak', 'To‘lovlar va aktlar', 'Profil'] },
   { role: 'OPERATOR_LEAD', home: '/operator', title: 'Ish joyi', menu: ['Ish joyi', 'Rejalashtirilgan qo‘ng‘iroqlar', 'Mening qo‘ng‘iroqlarim', 'Mening buyurtmalarim', 'Smenam', 'Statistikam'] },
   // FE-32: «Ish joyi» — nazoratchi ham operator ish joyida lid oladi (14-qaror «ha»).
-  { role: 'SUPERVISOR', home: '/supervisor', title: 'Navbat', menu: ['Boshqaruv paneli', 'Ish joyi', 'Navbat', 'Lidlar', 'Buyurtmalar', 'Operatorlar', 'Qo‘ng‘iroq yozuvlari', 'Qizil ro‘yxat'] },
+  { role: 'SUPERVISOR', home: '/supervisor', title: 'Navbat', menu: ['Boshqaruv paneli', 'Ish joyi', 'Navbat', 'Lidlar', 'Buyurtmalar', 'Operatorlar', 'Qo‘ng‘iroq yozuvlari', 'Telefoniya hisoboti', 'Qizil ro‘yxat'] },
   { role: 'WAREHOUSE', home: '/warehouse', title: 'Postavka qabuli', menu: ['Bugun', 'Postavka qabuli', 'SKU va yacheykalar', 'Qoldiq', 'Yig‘ish va qadoq', 'Elchi’ga topshirish', 'Qaytganlarni saralash', 'Optovikka topshirish'] },
   { role: 'FINANCE', home: '/finance', title: 'Elchi sverkasi', menu: ['Moliya paneli', 'Elchi sverkasi', 'Hisoblar', 'Pul yechish so‘rovlari', 'Cheklar', 'Soliq hisobotlari', 'Optoviklar hisobi', 'Operator bonuslari'] },
   { role: 'ADMIN', home: '/admin/moderation', title: 'Moderatsiya', menu: ADMIN_MENU },

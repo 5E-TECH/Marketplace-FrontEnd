@@ -25,6 +25,7 @@ import {
   PackagePlus,
   Percent,
   Phone,
+  PhoneCall,
   Plug,
   ReceiptText,
   ScanBarcode,
@@ -156,6 +157,8 @@ const moderation = () => import('../../pages/AdminModerationPage/AdminModeration
 const reports = () => import('../../pages/AdminReportsPage/AdminReportsPage');
 const categories = () => import('../../pages/AdminCategoriesPage/AdminCategoriesPage');
 const profile = () => import('../../pages/ProfilePage/ProfilePage');
+// Bildirishnoma sozlamalari va Telegram ulash (FE-59, umumiy-bildirishnoma-sozlama №51): sotuvchi va optovik profili ichida.
+const notificationSettings = () => import('../../pages/NotificationSettingsPage/NotificationSettingsPage');
 const integrations = () => import('../../pages/AdminIntegrationsPage/AdminIntegrationsPage');
 // Admin va nazoratchi «Lidlar» — bitta sahifa, rolga qarab (FE-26).
 const leads = () => import('../../pages/AdminLeadsPage/AdminLeadsPage');
@@ -167,6 +170,7 @@ const users = () => import('../../pages/AdminUsersPage/AdminUsersPage');
 // Pul yechish so'rovlari va JShShIR tekshiruvi (FE-20).
 const withdrawals = () => import('../../pages/FinanceWithdrawalsPage/FinanceWithdrawalsPage');
 const selfEmployed = () => import('../../pages/AdminSelfEmployedPage/AdminSelfEmployedPage');
+const academyAdmin = () => import('../../pages/AdminAcademyPage/AdminAcademyPage');
 // Optovik «Buyurtmalar» va «Sotuv hisoboti» (FE-41).
 const wholesalerOrders = () => import('../../pages/WholesalerOrdersPage/WholesalerOrdersPage');
 const wholesalerStock = () => import('../../pages/WholesalerStockPage/WholesalerStockPage');
@@ -211,6 +215,7 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/profile', load: profile, roles: USER_ROLES, label: 'nav.profileShort', navIcon: <UserRound />, navRoles: ['AFFILIATE'] },
   { path: '/profile/self-employed', load: () => import('../../pages/SellerProfilePage/SelfEmployedPage'), roles: ['AFFILIATE'], label: 'selfEmployed.title', section: '/profile' },
   { path: '/profile/offer', load: () => import('../../pages/SellerProfilePage/AgreementsPage'), roles: ['AFFILIATE'], label: 'sellerProfile.agreementsTitle', section: '/profile' },
+  { path: '/profile/notifications', load: notificationSettings, roles: ['AFFILIATE'], label: 'tg.page.title', section: '/profile' },
 
   // ── Operator (2.2) ─────────────────────────────────────────────────────────
   { path: '/operator', load: workspace, roles: WORKSPACE_ROLES, navRoles: ['OPERATOR_LEAD'], label: 'nav.operatorWorkspace', navIcon: <Headset /> },
@@ -243,7 +248,11 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/supervisor/operators/:operatorId', load: () => import('../../pages/SupervisorOperatorProfilePage/SupervisorOperatorProfilePage'), roles: ['SUPERVISOR'], label: 'nav.operators', section: '/supervisor/operators' },
   { path: '/supervisor/recordings', load: () => import('../../pages/SupervisorRecordingsPage/SupervisorRecordingsPage'), roles: ['SUPERVISOR'], label: 'nav.callRecordings', navIcon: <AudioLines /> },
   // «Baholash varaqasi» (FE-64, karkas-E `nazoratchi-varaqa` №130): «‹ Qo‘ng‘iroq yozuvlari» ichki sahifasi; nazoratchi ko'radi.
+  // «Jonli» (FE-67, karkas-E `nazoratchi-jonli` №128): «Qo‘ng‘iroq yozuvlari» ichidagi yorliq — faol qo'ng'iroqlar, tinglash.
+  { path: '/supervisor/recordings/live', load: () => import('../../pages/SupervisorLiveCallsPage/SupervisorLiveCallsPage'), roles: ['SUPERVISOR'], label: 'nav.callRecordings', section: '/supervisor/recordings' },
   { path: '/supervisor/recordings/scorecard', load: scorecard, roles: ['SUPERVISOR'], label: 'cev.scorecard.title', section: '/supervisor/recordings' },
+  // «Telefoniya hisoboti» (FE-68, `nazoratchi-telefoniya-hisoboti` №133): qo'ng'iroqlar, javob foizi, raqamlar kesimi.
+  { path: '/supervisor/telephony', load: () => import('../../pages/SupervisorTelephonyPage/SupervisorTelephonyPage'), roles: ['SUPERVISOR'], label: 'tlf.nav', navIcon: <PhoneCall /> },
   // Qizil ro'yxat va qayta taqsimlash (FE-21, nazoratchi-qizil).
   { path: '/supervisor/red-list', load: () => import('../../pages/SupervisorRedListPage/SupervisorRedListPage'), roles: ['SUPERVISOR'], label: 'staff.menuItem.redList', navIcon: <ClockAlert /> },
 
@@ -254,6 +263,8 @@ export const appRoutes: readonly AppRoute[] = [
   // «SKU va yacheykalar» (FE-39, ombor-sku + ombor-yacheykalar): yacheykalar — shu sahifadagi tab (`?tab=cells`).
   { path: '/warehouse/sku', load: () => import('../../pages/WarehouseSkuPage/WarehouseSkuPage'), roles: ['WAREHOUSE'], label: 'nav.skuCells', navIcon: <ScanBarcode />, railLabel: 'rail.sku' },
   { path: '/warehouse/stock', load: () => import('../../pages/WarehouseStockPage/WarehouseStockPage'), roles: ['WAREHOUSE'], label: 'nav.stock', navIcon: <Warehouse />, railLabel: 'rail.stock' },
+  // Inventarizatsiya vazifasi (FE-75, ombor-inventarizatsiya): «Qoldiq → Inventarizatsiya» ichidan; menyuda «Qoldiq» faol.
+  { path: '/warehouse/stock/inventory/:countId', load: () => import('../../pages/WarehouseCountPage/WarehouseCountPage'), roles: ['WAREHOUSE'], label: 'nav.stock', section: '/warehouse/stock' },
   { path: '/warehouse/picking', load: () => import('../../pages/WarehousePickingPage/WarehousePickingPage'), roles: ['WAREHOUSE'], label: 'nav.pickPack', navIcon: <PackageCheck />, railLabel: 'rail.pick' },
   { path: '/warehouse/handover', load: () => import('../../pages/WarehouseHandoverPage/WarehouseHandoverPage'), roles: ['WAREHOUSE'], label: 'nav.handover', navIcon: <Truck />, railLabel: 'rail.handover' },
   { path: '/warehouse/returns', load: () => import('../../pages/WarehouseReturnsPage/WarehouseReturnsPage'), roles: ['WAREHOUSE'], label: 'nav.returnsSorting', navIcon: <Undo2 />, railLabel: 'rail.returns' },
@@ -311,6 +322,7 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/wholesaler/payments/transfers', load: () => import('../../pages/WholesalerPaymentsPage/WholesalerPaymentsPage'), roles: ['WHOLESALER'], label: 'staff.menuItem.payments', section: '/wholesaler/payments' },
   { path: '/wholesaler/payments/acts/:settlementId', load: () => import('../../pages/WholesalerSettlementPage/WholesalerSettlementPage'), roles: ['WHOLESALER'], label: 'wp.tab.acts', section: '/wholesaler/payments' },
   { path: '/wholesaler/profile', load: () => import('../../pages/WholesalerProfilePage/WholesalerProfilePage'), roles: ['WHOLESALER'], label: 'nav.profileShort', navIcon: <UserRound /> },
+  { path: '/wholesaler/profile/notifications', load: notificationSettings, roles: ['WHOLESALER'], label: 'tg.page.title', section: '/wholesaler/profile' },
 
   // ── Admin va superadmin (2.4, 2.5) ─────────────────────────────────────────
   // Boshqaruv paneli va hisobotlar (FE-22; admin-panel, admin-hisobot-*): «Ish» guruhida birinchi; bosh sahifa o'zgarmaydi.
@@ -340,6 +352,8 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/admin/inventory', load: () => import('../../pages/AdminInventoryPage/AdminInventoryPage'), roles: ADMIN_ROLES, label: 'nav.stock', navIcon: <Warehouse />, navGroup: 'navGroup.catalog' },
   // FE-38: admin brakni optovikka akt bilan qaytaradi (BE-57 — akt tuzish, bekor qilish, PDF; vakilga topshirish — omborda).
   { path: '/admin/inventory/wholesaler-returns', load: wholesalerHandover, roles: ADMIN_ROLES, label: 'nav.toWholesaler', section: '/admin/inventory' },
+  // FE-75: inventarizatsiya natijasi va farqni tasdiqlash (OMB-7) — «Qoldiq → Inventarizatsiya» qatoridan.
+  { path: '/admin/inventory/counts/:countId', load: () => import('../../pages/AdminInventoryCountPage/AdminInventoryCountPage'), roles: ADMIN_ROLES, label: 'nav.stock', section: '/admin/inventory' },
   // «Sotuvchilar» (FE-35, admin-sotuvchilar), sotuvchi kartasi (admin-sotuvchi-karta) va «Sahifalar» (admin-sahifalar).
   { path: '/admin/sellers', load: () => import('../../pages/AdminSellersPage/AdminSellersPage'), roles: ADMIN_ROLES, label: 'adminNav.sellerList', navIcon: <Store />, navGroup: 'navGroup.partners' },
   // «Sotuvchilar» yorliqlari: «JShShIR tekshiruvi» (FE-20, admin-jshshir) — admin ko'radi, moliya qaror qiladi; «Sahifalar» — o'z kartasi bilan.
@@ -348,6 +362,9 @@ export const appRoutes: readonly AppRoute[] = [
   { path: '/admin/sellers/pages', load: () => import('../../pages/AdminSellerPagesPage/AdminSellerPagesPage'), roles: ADMIN_ROLES, label: 'jsh.tab.pages', section: '/admin/sellers' },
   // «Ommaviy xabarlar» (FE-62, admin-ommaviy-xabarlar; karkas-E: «Sotuvchilar» tabi): tarix — admin va superadmin, yuborish — superadmin.
   { path: '/admin/sellers/broadcasts', load: () => import('../../pages/AdminBroadcastsPage/AdminBroadcastsPage'), roles: ADMIN_ROLES, label: 'sel.tab.broadcasts', section: '/admin/sellers' },
+  // «Akademiya» (FE-61, admin-akademiya №187; karkas-E: «Sotuvchilar» tabi): kurslar, darslar (video), test, e’lon.
+  { path: '/admin/sellers/academy', load: academyAdmin, roles: ADMIN_ROLES, label: 'sel.tab.academy', section: '/admin/sellers' },
+  { path: '/admin/sellers/academy/:courseId', load: () => import('../../pages/AdminAcademyPage/AdminAcademyCoursePage'), roles: ADMIN_ROLES, label: 'sel.tab.academy', section: '/admin/sellers' },
   // «Sotuvchi sifat reytingi» (FE-58, admin-sifat-reytingi; karkas-E: «Sotuvchilar» tabi): kunlik reyting ro'yxati va chegaralar.
   { path: '/admin/sellers/rating', load: () => import('../../pages/AdminSellerRatingPage/AdminSellerRatingPage'), roles: ADMIN_ROLES, label: 'srt.admin.title', section: '/admin/sellers' },
   { path: '/admin/sellers/:sellerId', load: () => import('../../pages/AdminSellerPage/AdminSellerPage'), roles: ADMIN_ROLES, label: 'sel.card.title', section: '/admin/sellers' },

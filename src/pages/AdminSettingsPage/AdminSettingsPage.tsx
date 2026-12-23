@@ -15,6 +15,8 @@ import { DeliverySettingsPage } from './platform/DeliverySettingsPage';
 import { PriceLevelsPage } from './platform/priceLevels/PriceLevelsPage';
 import { PriceSection } from './platform/PriceSection';
 import { RulesSection } from './platform/RulesSection';
+import { TelephonySection } from './telephony/TelephonySection';
+import { useTelephonyLastChange } from './telephony/useTelephonyText';
 import { usePlatformSettings } from './platform/usePlatformSettings';
 import { DEFAULT_SECTION, findSection, type SettingsGroup, type SettingsSection } from './settingsSections';
 import styles from './AdminSettingsPage.module.css';
@@ -28,7 +30,8 @@ const RULES = new Set(['money', 'lead-rules', 'call-hours']);
 /**
  * Sozlamalar (P-SA1 karkasi): `/admin/settings` va `/admin/settings/price` — «Narx kalkulyatori» (FE-14);
  * `money`, `lead-rules`, `call-hours` — qoidalar sahifasi (FE-14); `fraud` — «Firibgarlik qoidalari» (FE-21);
- * `delivery` — alohida sahifa «Yetkazish ko‘rinishi» (FE-14). Qolganlari — «Bo‘lim tayyorlanmoqda».
+ * `delivery` — alohida sahifa «Yetkazish ko‘rinishi» (FE-14); `telephony` — chiquvchi raqamlar, javob foizi tekshiruvi va
+ * yozuv saqlash muddati (FE-68). Qolganlari — «Bo‘lim tayyorlanmoqda».
  * Noma'lum bo'lim — sozlamalarning boshiga.
  */
 export default function AdminSettingsPage() {
@@ -40,6 +43,7 @@ export default function AdminSettingsPage() {
   if (current === 'price-levels') return <PriceLevelsPage />;
   if (current === 'offers') return <LegalDocumentsPage />;
   if (current === 'price' || RULES.has(current)) return <PlatformSettingsPage group={found.group} section={found.section} />;
+  if (current === 'telephony') return <TelephonySettingsPage group={found.group} section={found.section} />;
   return <OtherSettingsPage group={found.group} section={found.section} />;
 }
 
@@ -94,6 +98,17 @@ function OtherSettingsPage({ group, section }: { group: SettingsGroup; section: 
   return (
     <SettingsFrame group={group} section={section} last={last}>
       {fraud ? <FraudSection layout={layout} /> : <PlaceholderPage />}
+    </SettingsFrame>
+  );
+}
+
+/** «Telefoniya» (FE-68): «Bo‘lim haqida» dagi oxirgi o'zgarish — bo'lim tarixining eng yangi yozuvi. */
+function TelephonySettingsPage({ group, section }: { group: SettingsGroup; section: SettingsSection }) {
+  const layout = layoutOf(useShellLayout());
+  const last = useTelephonyLastChange();
+  return (
+    <SettingsFrame group={group} section={section} last={last}>
+      <TelephonySection layout={layout} />
     </SettingsFrame>
   );
 }

@@ -1,0 +1,132 @@
+/*
+ * «Qo‘ng‘iroq yozuvlari» → «Jonli» (nazoratchi-jonli, FE-67). Taxta chizilmagan — mavjud E bloklar nusxasi: sonlar —
+ * «Taqsimot» kartalari, ro'yxat (filtr tablari, jadval, telefon kartalari, izoh) — «Operatorlar — Hozir».
+ */
+.page { display: flex; flex-direction: column; gap: 20px; min-width: 0; container: live / inline-size; }
+
+/* ── Seans paneli: siz kuzatayotgan suhbat ── */
+.session { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 20px; box-sizing: border-box; border: 1px solid var(--color-action-soft); border-radius: 16px; background: var(--color-surface); box-shadow: inset 4px 0 0 var(--color-action); }
+.session[data-mode='BARGE'] { border-color: var(--color-warning-soft); box-shadow: inset 4px 0 0 var(--color-warning); }
+.sessionLabel { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.sessionHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; min-width: 0; }
+.sessionTitle { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sessionIcon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 999px; background: var(--color-action-soft); color: var(--color-action); }
+.sessionIcon > svg { width: 22px; height: 22px; }
+.session[data-mode='BARGE'] .sessionIcon { background: var(--color-warning-soft); color: var(--color-warning); }
+.session[data-state='CONNECTING'] .sessionIcon > svg { animation: live-ring 1.2s ease-in-out infinite; }
+.sessionTitle h2 { margin: 0; font-size: 18px; line-height: 26px; font-weight: 700; }
+.sessionTitle p { margin: 2px 0 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sessionTalk { flex: none; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sessionText { margin: 0; font-size: 14px; line-height: 21px; }
+.sessionControls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+
+.segment { display: inline-flex; align-items: center; gap: 2px; height: 44px; padding: 3px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-sunken); min-width: 0; }
+.segment > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; margin: 0; padding: 0 14px; box-sizing: border-box; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--color-text-secondary); font-family: inherit; font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.segment > button > svg { flex: none; width: 16px; height: 16px; }
+.segment > button[aria-checked='true'] { border-color: var(--color-border-strong); background: var(--color-surface); box-shadow: 0 1px 2px rgba(16, 23, 51, 0.06); color: var(--color-text); font-weight: 600; }
+.segment > button:disabled { cursor: not-allowed; opacity: 0.6; }
+.segment > button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+
+@keyframes live-ring {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(-14deg); }
+  40% { transform: rotate(14deg); }
+  60% { transform: rotate(-8deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session[data-state='CONNECTING'] .sessionIcon > svg { animation: none; }
+}
+
+/* ── Ro'yxat kartasi («Operatorlar — Hozir» ro'yxati nusxasi) ── */
+.list { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 20px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.listHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.listHead h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.listHead > span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.tab { display: inline-flex; flex: none; align-items: center; gap: 8px; height: 40px; margin: 0; padding: 0 8px 0 16px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: var(--color-text-secondary); font-family: inherit; font-size: 14px; font-weight: 600; line-height: 20px; white-space: nowrap; cursor: pointer; }
+.tab:hover:not([aria-selected='true']) { border-color: var(--color-border-strong); }
+.tab:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.tab[aria-selected='true'] { border-color: var(--color-action-soft); background: var(--color-action-soft); color: var(--color-action); }
+.count { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 7px; box-sizing: border-box; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); font-size: 12px; font-weight: 600; line-height: 16px; font-variant-numeric: tabular-nums; }
+.tab[aria-selected='true'] .count { background: var(--color-surface); color: var(--color-action); }
+
+.tableScroll { position: relative; overflow-x: auto; min-width: 0; }
+.table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.table th { height: 44px; padding: 0 14px; box-sizing: border-box; background: var(--color-sunken); color: var(--color-text-secondary); font-size: 12px; font-weight: 600; line-height: 18px; letter-spacing: 0.04em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+.table th:first-child { border-radius: 12px 0 0 12px; }
+.table th:last-child { border-radius: 0 12px 12px 0; }
+.table td { height: 60px; padding: 8px 14px; box-sizing: border-box; border-bottom: 1px solid var(--color-border); font-size: 14px; line-height: 21px; text-align: left; white-space: nowrap; }
+.table .end { text-align: right; }
+.table td[data-wrap] { min-width: 170px; white-space: normal; }
+.table tbody tr[data-own] td { background: var(--color-action-soft); }
+
+.who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.nameLink { color: var(--color-text); font-size: 14px; line-height: 20px; font-weight: 600; text-decoration: none; }
+.nameLink:hover { color: var(--color-action); text-decoration: underline; }
+.nameLink:focus-visible, .leadLink:focus-visible { outline: none; border-radius: 4px; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.leadLink { color: var(--color-action); font-weight: 600; text-decoration: none; font-variant-numeric: tabular-nums; }
+.leadLink:hover { text-decoration: underline; }
+.stack { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stack > span:last-child:not(:first-child) { color: var(--color-text-secondary); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.muted { color: var(--color-text-secondary); }
+.clock { font-variant-numeric: tabular-nums; }
+
+.actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.act { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; height: 36px; margin: 0; padding: 0 12px; box-sizing: border-box; border: 1px solid var(--color-border-strong); border-radius: 10px; background: var(--color-surface); color: var(--color-text); font-family: inherit; font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.act > svg { flex: none; width: 16px; height: 16px; }
+.act:hover:not(:disabled) { border-color: var(--color-border-hover); background: var(--color-sunken); }
+.act:disabled { opacity: 0.45; cursor: not-allowed; }
+.act:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--color-focus-ring); }
+.act[data-mode='BARGE']:not(:disabled) { border-color: var(--color-warning-soft); color: var(--color-warning); }
+
+.message { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 16px 28px; text-align: center; }
+.messageIcon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 999px; background: var(--color-sunken); color: var(--color-text-secondary); }
+.messageIcon > svg { width: 24px; height: 24px; }
+.message h3 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 700; }
+.message p { max-width: 380px; margin: 0; color: var(--color-text-secondary); font-size: 14px; line-height: 21px; }
+.messageRow td { height: auto; padding: 0; border-bottom: 0; white-space: normal; }
+
+.foot { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--color-border); color: var(--color-text-secondary); font-size: 12px; line-height: 18px; list-style: none; }
+
+.visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* 1600 px dan tor ekran: amal tugmalari faqat belgi («Operatorlar — Hozir» qatoridagidek; nomi — `aria-label` va `title` da). */
+@container live (max-width: 1299.98px) {
+  .act { width: 36px; padding: 0; }
+  .act > .actText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .table th, .table td { padding-right: 10px; padding-left: 10px; }
+}
+
+/* ── Telefon: ro'yxat kartasiz bo'lim, tablar suriladi, kartalar ── */
+.list[data-layout='phone'] { gap: 12px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.list[data-layout='phone'] .listHead { flex-direction: column; align-items: flex-start; gap: 2px; }
+.list[data-layout='phone'] .tabs { flex-wrap: nowrap; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+.list[data-layout='phone'] .tabs::-webkit-scrollbar { display: none; }
+.list[data-layout='phone'] .tab { height: 44px; }
+
+.mCard { min-width: 0; overflow: hidden; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); }
+.mList { margin: 0; padding: 0; list-style: none; }
+.mList > li { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; }
+.mList > li:not(:last-child) { border-bottom: 1px solid var(--color-border); }
+.mList > li[data-own] { background: var(--color-action-soft); }
+.mTop { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.mWho { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.mWho > a { font-size: 15px; line-height: 22px; font-weight: 700; }
+.mWho > span { color: var(--color-text-secondary); font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.mLine { min-width: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.mLine > a { margin-right: 6px; }
+/* Telefonda uch tugma bir qatorda: belgi tepada, yozuv ostida (12 px). Kenglik yozuvga qarab (qolgan joy teng
+   bo'linadi) — uzun «Подключиться» ham sig'adi. */
+.mActions .actions { display: flex; gap: 8px; width: 100%; }
+.mActions .act { flex: 1 1 auto; flex-direction: column; gap: 2px; width: auto; min-width: 0; height: 52px; padding: 0 6px; font-size: 12px; line-height: 16px; }
+.mActions .act > .actText { position: static; width: auto; max-width: 100%; height: auto; overflow: hidden; clip: auto; text-overflow: ellipsis; }
+
+@media (max-width: 767.98px) {
+  .session { padding: 16px; }
+  .sessionControls { flex-direction: column; align-items: stretch; }
+  .segment { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); height: 52px; }
+  .segment > button { height: 44px; padding: 0 6px; }
+  .sessionControls > button { width: 100%; }
+}

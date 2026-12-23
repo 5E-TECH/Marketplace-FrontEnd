@@ -18,7 +18,7 @@ describe('rol menyusi rejasi (karkas-E §2) va ruxsatlar (admin-rollar)', () => 
       WHOLESALER: { total: 8, current: 8 },
       OPERATOR_LEAD: { total: 6, current: 6 },
       // «Ish joyi» (FE-32) qaror «ha» bo'lsa M1 da.
-      SUPERVISOR: { total: 8, current: SUPERVISOR_WORKSPACE ? 8 : 7 },
+      SUPERVISOR: { total: 9, current: SUPERVISOR_WORKSPACE ? 9 : 8 },
       WAREHOUSE: { total: 8, current: 8 },
       FINANCE: { total: 9, current: 8 },
       ADMIN: { total: 18, current: 17 },
