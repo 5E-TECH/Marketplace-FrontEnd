@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { mockComplaints } from '../../src/mocks/handlers/complaints';
+import { addMockSiteComplaint, mockComplaints } from '../../src/mocks/handlers/complaints';
 import { setMockRemoteAllowed } from '../../src/mocks/remoteWork';
 import { configureMockTelephony, setMockOperatorPhone } from '../../src/mocks/telephony';
 import { openStaffLogin } from './support/auth';
@@ -218,6 +218,33 @@ test('TC4: admin izoh bilan hal qildi — «Hal qilindi», chora firibgarlik mar
   await expect(page.getByTestId('complaint-status')).toHaveText('Hal qilindi');
   await expect(page.getByTestId('complaint-measures')).toHaveText('Chorasiz');
   expect(mockComplaints().find((item) => item.id === '15')).toMatchObject({ status: 'CLOSED', measures: [], closedBy: 'U-0007', fraudIncidentId: null });
+});
+
+test('BE-137: saytdan kelgan lidsiz shikoyat — sotuvchisiz, tasdiqlanmagan; faqat izoh bilan yopiladi', async ({ page }) => {
+  const site = addMockSiteComplaint({ text: 'Kuryer kelmadi, pulni qaytarishmayapti', phone: '+998901112233', orderNumber: 'L-999' });
+  await signIn(page, '900000007');
+  await page.goto(`/admin/complaints?id=${site.id}`);
+  await expect(page.getByTestId(`complaint-item-${site.id}`)).toContainText('sotuvchisiz');
+  await expect(page.getByTestId(`complaint-item-${site.id}`)).toContainText('lid topilmadi');
+  const box = panel(page);
+  await expect(box).toContainText(`Shikoyat #${site.id}`);
+  await expect(box).toContainText('Mijozning o‘zi · Sayt formasi');
+  await expect(box.locator('dd', { hasText: 'sotuvchisiz' })).toBeVisible();
+  await expect(box.locator('dd', { hasText: 'aniqlanmagan' })).toBeVisible();
+  await expect(box.locator('dd', { hasText: 'lid topilmadi' })).toBeVisible();
+  await expect(box.locator('dd', { hasText: '— · ****2233' })).toBeVisible();
+  await expect(box.locator('dt:has-text("Mijoz yozgan raqam") + dd')).toHaveText('L-999');
+  await expect(box.getByTestId('complaint-unverified')).toContainText('kim yozgani tasdiqlanmagan');
+  // Sotuvchi va lid havolasi yo'q (`/admin/users/null` emas), qo'ng'iroq yozuvlari eslatmasi ham.
+  await expect(box.locator('a[href^="/admin/users/"], a[href^="/admin/leads/"]')).toHaveCount(0);
+  const form = page.getByTestId('complaint-close-form');
+  for (const measure of ['REMOVE_CREATIVE', 'MISLEADING_AD', 'BLOCK_AFFILIATE']) await expect(form.getByTestId(`measure-${measure}`)).toBeDisabled();
+  await expect(form).toContainText('Shikoyat sotuvchiga bog‘lanmagan — faqat izoh bilan yopiladi');
+  await form.getByTestId('measure-none').check();
+  await form.getByTestId('complaint-comment').fill('Mijozga qo‘ng‘iroq qilindi, kuryer xizmatiga yuborildi');
+  await form.getByTestId('complaint-close').click();
+  await expect(page.getByTestId('complaint-status')).toHaveText('Hal qilindi');
+  expect(mockComplaints().find((item) => item.id === site.id)).toMatchObject({ status: 'CLOSED', measures: [], fraudIncidentId: null });
 });
 
 test('Mezon 2: shikoyat lid va buyurtma kartasida ko‘rinadi; lid kartasidan admin yozadi', async ({ page }) => {

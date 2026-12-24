@@ -257,15 +257,9 @@ type ExpectAssignable<From, To> = [From] extends [To]
 type ItemDtoNull<K extends keyof Schemas['RemittanceItemDto']> = Schemas['RemittanceItemDto'][K];
 
 /**
- * `AuthUser.isBlocked` — `AuthUserDto` da yo'q. Foydalanuvchi jadvalida
- * `is_blocked` ustuni bor (identity migratsiyasi), lekin DTO uni oshkor
- * qilmaydi; frontend yo'q bo'lsa `false` deb hisoblaydi.
- */
-type AuthUserDerived = 'isBlocked' | AuthUserProposed;
-
-/**
- * FE-15 taklifi (docs/api-taklif/fe-15-admin-foydalanuvchilar.md, §15): `/auth/me` da oxirgi rol o'zgarishi va
- * operator jamoasi — «Rolingiz o‘zgardi» sahifasi uchun; kelmasa qatorlar ko'rsatilmaydi. FE-57 taklifi
+ * `AuthUser` — `/auth/me` va `PATCH /auth/profile` javobi (`CurrentUserDto`; `isBlocked` va BE-140 `mustChangePassword`
+ * shu yerda). FE-15 taklifi (docs/api-taklif/fe-15-admin-foydalanuvchilar.md, §15): oxirgi rol o'zgarishi va operator
+ * jamoasi — «Rolingiz o‘zgardi» sahifasi uchun; kelmasa qatorlar ko'rsatilmaydi. FE-57 taklifi
  * (docs/api-taklif/fe-57-yatt-operator.md, §1): `operatorKind` — YaTT operator; kelmasa shtatdagi operator.
  */
 type AuthUserProposed = 'roleChange' | 'team' | 'operatorKind';
@@ -308,7 +302,7 @@ type StockDefectProposed = 'photos';
 // prettier-ignore
 type _Category  = Check<ExpectNoDrift<Category,       Schemas['CategoryTreeDto'], CategoryDerived>>;
 // prettier-ignore
-type _AuthUser  = Check<ExpectNoDrift<AuthUser,       Schemas['AuthUserDto'], AuthUserDerived>>;
+type _AuthUser  = Check<ExpectNoDrift<AuthUser,       Schemas['CurrentUserDto'], AuthUserProposed>>;
 // So'rov tanasi: `UpdateProfileDto` da yo'q maydon (masalan `email`) yuborilmasin.
 // prettier-ignore
 type _UpdateProfile = Check<ExpectNoDrift<UpdateAuthProfilePayload, Schemas['UpdateProfileDto']>>;

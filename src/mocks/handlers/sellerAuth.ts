@@ -7,6 +7,7 @@ import { recordMockRegistration } from './sellerProfile';
 import { saveSelfWholesaler, validateRequisites } from './wholesalerCabinet';
 import { currentLegalRow, mockNowOf } from '../legalStore';
 import { db } from '../db';
+import { smsClosed } from '../passwordLogin';
 import { isRemoteRequest, remoteDenied, remoteGated } from '../remoteWork';
 
 /**
@@ -57,6 +58,8 @@ const blockedResponse = (state: OtpState) =>
 
 export const sellerAuthHandlers = [
   http.post(`${API}/auth/otp/send`, async ({ request }) => {
+    const closed = smsClosed();
+    if (closed) return closed;
     const body = (await request.json().catch(() => ({}))) as { phone?: unknown; purpose?: unknown };
     const digits = typeof body.phone === 'string' ? digitsOf(body.phone) : '';
     const purpose = body.purpose === 'LOGIN' ? 'LOGIN' : 'REGISTER';
@@ -77,6 +80,8 @@ export const sellerAuthHandlers = [
   }),
 
   http.post(`${API}/auth/otp/verify`, async ({ request }) => {
+    const closed = smsClosed();
+    if (closed) return closed;
     const body = (await request.json().catch(() => ({}))) as { phone?: unknown; code?: unknown; purpose?: unknown };
     const digits = typeof body.phone === 'string' ? digitsOf(body.phone) : '';
     const state = otp.get(digits);
@@ -112,6 +117,8 @@ export const sellerAuthHandlers = [
   }),
 
   http.post(`${API}/auth/register/affiliate`, async ({ request, cookies }) => {
+    const closed = smsClosed();
+    if (closed) return closed;
     const body = (await request.json().catch(() => ({}))) as { registrationToken?: unknown; offerVersion?: unknown; consentVersion?: unknown };
     const digits = typeof body.registrationToken === 'string' ? registrationTokens.get(body.registrationToken) : undefined;
     if (!digits) return fail(410, 'REGISTRATION_EXPIRED', 'Ro‘yxat muddati o‘tdi — SMS kodni qaytadan oling');
@@ -138,6 +145,8 @@ export const sellerAuthHandlers = [
    * yozuvi (PENDING) shu so'rovda ochiladi. Yozuv ochilmasa (STIR band) — sessiya baribir, `profileCompleted: false`.
    */
   http.post(`${API}/auth/register/wholesaler`, async ({ request, cookies }) => {
+    const closed = smsClosed();
+    if (closed) return closed;
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     // `directorName` — taklif fe-23 §1 (real backend hozir 400 «should not exist» beradi, front usiz qayta yuboradi).
     const allowed = ['name', 'legalType', 'tin', 'directorName', 'bankName', 'bankAccount', 'bankMfo', 'address', 'description', 'registrationToken', 'contractVersion', 'consentVersion'];

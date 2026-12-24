@@ -73,7 +73,12 @@ type ApiErrorCode =
   | 'MONITOR_BUSY'
   | 'MONITOR_ACTIVE'
   | 'MONITOR_NOT_FOUND'
-  | 'MONITOR_UNSUPPORTED';
+  | 'MONITOR_UNSUPPORTED'
+  // BE-140 (FE-107): SMS kod o'chiq — SMS kod, ro'yxat, tiklash va optovik raqam/bank almashtirish yopiq (409); SMS yoqiq —
+  // parol bilan hisob ochilmaydi (409); vaqtinchalik parol almashtirilmaguncha boshqa yo'llar yopiq (403).
+  | 'SMS_LOGIN_DISABLED'
+  | 'SMS_LOGIN_ENABLED'
+  | 'PASSWORD_CHANGE_REQUIRED';
 
 const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'VALIDATION_ERROR',
@@ -129,6 +134,9 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'MONITOR_ACTIVE',
   'MONITOR_NOT_FOUND',
   'MONITOR_UNSUPPORTED',
+  'SMS_LOGIN_DISABLED',
+  'SMS_LOGIN_ENABLED',
+  'PASSWORD_CHANGE_REQUIRED',
 ];
 
 const MAX_MESSAGE_LENGTH = 160;

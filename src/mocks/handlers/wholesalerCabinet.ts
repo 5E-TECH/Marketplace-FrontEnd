@@ -152,10 +152,14 @@ export function cabinetDashboard(wholesaler: MockInboundWholesaler) {
   const stockTotals = Object.fromEntries(keys.map((key) => [key, rows.reduce((sum, row) => sum + row[key], 0)])) as Record<(typeof keys)[number], number>;
   const money = mockWholesalerMoney(wholesaler.id);
   // Taklif fe-24 §2: donalar va formula — admin kartasi (fe-25 §7) bilan bir xil manbadan.
+  // Saqlash xizmati (BE-118) va erta to'lov (BE-120) mockda yo'q — 0.
   return {
     stock: rows,
     stockTotals,
-    money: { held: money?.held ?? 0, payable: money?.payable ?? 0, paid: money?.paid ?? 0, heldQty: money?.heldQty ?? 0, payableQty: money?.payableQty ?? 0, formula: money?.formula ?? [] },
+    money: {
+      held: money?.held ?? 0, payable: money?.payable ?? 0, paid: money?.paid ?? 0, storageFees: 0, earlyPayments: 0,
+      heldQty: money?.heldQty ?? 0, payableQty: money?.payableQty ?? 0, formula: money?.formula ?? [],
+    },
   };
 }
 

@@ -32,6 +32,13 @@ interface LoginFormProps {
   /** Parol to'g'ri, hisob yopiq (umumiy-kirish 12): maydonlar o'rnida sabab va «Boshqa hisob bilan kirish». */
   lock?: AccountLock | null;
   onOtherAccount?: () => void;
+  /**
+   * Kim kiradi: `staff` — platforma xodimi (sukut); `seller` — sotuvchi va optovik SMS kod bilan kirish o'chiq rejimda
+   * (FE-107): «Parolni unutdingizmi?» va forma ostidagi izoh ularga mos.
+   */
+  audience?: 'staff' | 'seller';
+  /** Mahalliy 9 raqam: SMS shaklidan parol shakliga o'tganda kiritilgan raqam saqlanadi. */
+  initialPhone?: string;
 }
 
 const PHONE_NUMBER_PATTERN = /^\d{9}$/;
@@ -39,7 +46,7 @@ const PASSWORD_ID = 'staff-login-password';
 const FORGOT_ID = 'staff-login-forgot';
 
 /** Platforma xodimi: telefon raqami va parol (umumiy-kirish §3). */
-export function LoginForm({ form, isSubmitting, notice, onSubmit, onChange, roleSwitch, lock, onOtherAccount }: LoginFormProps) {
+export function LoginForm({ form, isSubmitting, notice, onSubmit, onChange, roleSwitch, lock, onOtherAccount, audience = 'staff', initialPhone }: LoginFormProps) {
   const { t } = useTranslation();
   // «Parolni unutdingizmi?» (umumiy-kirish 10): o'zi tiklash yo'q — parolni admin yoki nazoratchi yangilaydi,
   // tugma shuni parol ostida aytadi; ikkinchi bosish yopadi.
@@ -62,8 +69,10 @@ export function LoginForm({ form, isSubmitting, notice, onSubmit, onChange, role
       requiredMark={false}
       onFinish={onSubmit}
       onValuesChange={onChange}
+      initialValues={initialPhone ? { phone: initialPhone } : undefined}
       size="large"
       aria-labelledby="login-title"
+      data-audience={audience}
     >
       <h1 id="login-title" className={styles.title}>{t('login.title')}</h1>
       {roleSwitch}
@@ -106,7 +115,7 @@ export function LoginForm({ form, isSubmitting, notice, onSubmit, onChange, role
         </Form.Item>
       </div>
 
-      {forgotOpen ? <AuthNotice id={FORGOT_ID} tone="info" title={t('login.forgot')} text={t('login.forgotText')} /> : null}
+      {forgotOpen ? <AuthNotice id={FORGOT_ID} tone="info" title={t('login.forgot')} text={t(audience === 'seller' ? 'pwl.forgotText' : 'login.forgotText')} /> : null}
 
       {notice ? (
         <div className={notice.tone === 'warning' ? styles.warning : styles.danger} role="alert">
@@ -122,7 +131,7 @@ export function LoginForm({ form, isSubmitting, notice, onSubmit, onChange, role
         {t('auth.login')}
       </Button>
 
-      <p className={styles.hint}>{t('login.staffHint')}</p>
+      <p className={styles.hint}>{t(audience === 'seller' ? 'pwl.sellerHint' : 'login.staffHint')}</p>
     </Form>
   );
 }

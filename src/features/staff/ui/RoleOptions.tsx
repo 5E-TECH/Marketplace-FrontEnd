@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import type { UserRole } from '../../auth/model/authTypes';
 import { ROLE_LABEL_KEYS } from '../../auth/lib/roleLabels';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
@@ -7,12 +7,16 @@ import { shortPersonName } from '../../../shared/lib/personName';
 import { roleMenuKeys } from '../lib/roleMenu';
 import { ROLE_CHOICES, roleInfo } from '../model/roleCatalog';
 import { canGrantRole, usesTwoFactor } from '../model/staffRules';
-import type { StaffRole, Team } from '../model/staffTypes';
+import type { AccountRole, StaffRole, Team } from '../model/staffTypes';
 import styles from './staffUi.module.css';
 
-interface RoleOptionsProps {
-  value: StaffRole;
-  onChange: (role: StaffRole) => void;
+interface RoleOptionsProps<R extends AccountRole> {
+  value: R;
+  onChange: (role: R) => void;
+  /** Tanlov ro'yxati; sukut — xodim rollari. FE-107: superadmin SMS o'chiq rejimda sotuvchi va optovikni ham ochadi. */
+  choices?: readonly R[];
+  /** Tanlangan rol ostidagi qo'shimcha maydon (optovikka — katalogdagi optovik). */
+  selectedExtra?: ReactNode;
   viewerRole: UserRole;
   /** Rolni almashtirishda — «hozirgi rol» belgisi. */
   current?: UserRole | null;
@@ -25,14 +29,15 @@ interface RoleOptionsProps {
  * «Rol *» kartalari: tanlanganida rolning ishi, menyusi (marshrut manifestidan) va operatorga «Jamoa». Moliya va
  * admin — «+ ilovadagi kod»; superadmin rolini faqat superadmin beradi.
  */
-export function RoleOptions({ value, onChange, viewerRole, current, teams, teamId, onTeamChange }: RoleOptionsProps) {
+export function RoleOptions<R extends AccountRole = StaffRole>({ value, onChange, choices, selectedExtra, viewerRole, current, teams, teamId, onTeamChange }: RoleOptionsProps<R>) {
   const { t } = useTranslation();
   const baseId = useId();
+  const list: readonly R[] = choices ?? (ROLE_CHOICES as readonly AccountRole[] as readonly R[]);
   return (
     <fieldset className={styles.fieldset}>
       <legend className={styles.legend}>{t('staff.role.legend')} <span className={styles.required} aria-hidden>*</span></legend>
       <div className={styles.options}>
-        {ROLE_CHOICES.map((role) => {
+        {list.map((role) => {
           const selected = value === role;
           const disabled = !canGrantRole(viewerRole, role);
           const id = `${baseId}-${role}`;
@@ -71,6 +76,7 @@ export function RoleOptions({ value, onChange, viewerRole, current, teams, teamI
                         </div>
                       </div>
                     ) : null}
+                    {selectedExtra}
                   </div>
                 </>
               ) : null}

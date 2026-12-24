@@ -60,3 +60,12 @@ export const LOGIN_METHOD_KEYS: Record<LoginKind, TranslationKey> = {
 
 /** Rol tanlovi tartibi (admin-foydalanuvchilar «Rol berish», karta D1, K1 «Yangi xodim»): operatordan superadmingacha. */
 export const ROLE_CHOICES: readonly StaffRole[] = ['OPERATOR_LEAD', 'SUPERVISOR', 'WAREHOUSE', 'FINANCE', 'ADMIN', 'SUPERADMIN'];
+
+/**
+ * Rolning amaldagi kirish usuli (FE-107): SMS kod bilan kirish o'chiq bo'lsa sotuvchi va optovik ham telefon va parol
+ * bilan kiradi — ro'yxat, karta va rollar jadvalida «Telefon va SMS kod» emas, «Parol» ko'rinadi.
+ */
+export function loginKindOf(role: UserRole, smsLogin: boolean): LoginKind {
+  const { login } = roleInfo(role);
+  return login === 'sms' && !smsLogin ? 'password' : login;
+}

@@ -7,6 +7,11 @@ interface ImportMetaEnv {
   readonly VITE_SITE_URL?: string;
   /** `false` — nazoratchi ish joyi o'chiq (ega qarori «yo'q»): menyu bandi ham, `/operator` marshruti ham yo'q. */
   readonly VITE_SUPERVISOR_WORKSPACE?: string;
+  /**
+   * `false` — SMS kod bilan kirish o'chiq (FE-107, MVP): sotuvchi va optovik telefon va parol bilan kiradi, ro'yxat
+   * yopiq. Bo'sh — yoqiq. Server `GET /auth/login-methods` (BE-140) javobi ustun.
+   */
+  readonly VITE_SMS_LOGIN?: string;
 }
 
 interface ImportMeta {

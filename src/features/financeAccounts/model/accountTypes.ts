@@ -20,14 +20,22 @@ export const ENTRY_STATES: readonly EntryState[] = ['HOLD', 'AVAILABLE', 'REVERS
 /** Ekrandagi holat nishoni (hisob yozuvlarida — backend holati; pul izida asl teskari yozuv — oldingi holati). */
 export type EntryView = EntryState;
 
-/** Jurnal turi (`journal.kind`). */
-export type JournalKind = 'ORDER_DELIVERED' | 'ORDER_REFUSED' | 'ORDER_REVERSAL' | 'ELCHI_SETTLEMENT' | 'WITHDRAWAL_PAID' | 'WHOLESALER_PAID';
+/**
+ * Jurnal turi (`journal.kind`). `STORAGE_FEE` — kunlik saqlash xizmati (BE-118, optovik −, platforma +), `EARLY_PAYMENT` —
+ * «To‘landi» bosilgan erta to'lov (BE-120, `early-payment:<id>`).
+ */
+export type JournalKind =
+  | 'ORDER_DELIVERED' | 'ORDER_REFUSED' | 'ORDER_REVERSAL' | 'ELCHI_SETTLEMENT' | 'WITHDRAWAL_PAID' | 'WHOLESALER_PAID' | 'STORAGE_FEE'
+  | 'EARLY_PAYMENT';
 
-/** Yozuv asosi (`ledger_entry.line_kind`, split.ts; `DELIVERY_ROUNDING` — BE-54 yaxlitlash qoldig'i). */
+/**
+ * Yozuv asosi (`ledger_entry.line_kind`, split.ts; `DELIVERY_ROUNDING` — BE-54 yaxlitlash qoldig'i; `STORAGE_FEE` — BE-118;
+ * `EARLY_PAYMENT` va platforma foizi `EARLY_PAYMENT_FEE` — BE-120).
+ */
 export type LineKind =
   | 'WHOLESALER_BASE' | 'AFFILIATE_FEE' | 'AFFILIATE_MARKUP' | 'CALL_CENTER_FEE' | 'PLATFORM_SERVICE' | 'PLATFORM_MARKUP'
   | 'HIDDEN_DELIVERY' | 'REFUSAL_FEE' | 'COD_RECEIVABLE' | 'ELCHI_KEPT' | 'DELIVERY_ROUNDING' | 'WITHDRAWAL' | 'WITHDRAWAL_TAX'
-  | 'WITHDRAWAL_NET' | 'WHOLESALER_PAYOUT';
+  | 'WITHDRAWAL_NET' | 'WHOLESALER_PAYOUT' | 'STORAGE_FEE' | 'EARLY_PAYMENT' | 'EARLY_PAYMENT_FEE';
 
 /** `FinanceAccountTypeTotalDto` — bitta tur bo'yicha jami (kesh). */
 export interface AccountTypeTotal {

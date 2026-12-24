@@ -73,7 +73,7 @@ export const wholesalerStockHandlers: HttpHandler[] = [
     if (scenario === 'stock-slow') await delay('infinite');
     if (scenario === 'stock-error') return fail(500, 'INTERNAL_ERROR', 'Server javob bermadi');
     if (scenario === 'stock-expiry' || scenario === 'stock-warning') return ok(mockExpiryDashboard(scenario === 'stock-warning'));
-    return ok({ stock: [], stockTotals: EMPTY_TOTALS, money: { held: 0, payable: 0, paid: 0 } });
+    return ok({ stock: [], stockTotals: EMPTY_TOTALS, money: { held: 0, payable: 0, paid: 0, storageFees: 0, earlyPayments: 0 } });
   }),
   http.get(`${API}/wholesaler/shipments`, ({ request, cookies }) => {
     const scenario = scenarioOf(cookies);

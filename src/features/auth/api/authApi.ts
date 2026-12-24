@@ -1,3 +1,4 @@
+import type { components } from '../../../generated/api-types';
 import { httpClient } from '../../../shared/api/httpClient';
 import { unwrapApiData } from '../../../shared/api/apiResponse';
 import {
@@ -74,7 +75,10 @@ function parseAuthUser(value: unknown): AuthUser {
   const language = 'language' in value && isUserLanguage(value.language) ? value.language : undefined;
   // Taklif (fe-57 §1): faqat operatorda; noma'lum qiymat — shtatdagi operator deb olinadi.
   const operatorKind = value.role === 'OPERATOR_LEAD' && 'operatorKind' in value && (value.operatorKind === 'INDEPENDENT' || value.operatorKind === 'STAFF') ? value.operatorKind : undefined;
+  // BE-140: vaqtinchalik parol hali almashtirilmagan — faqat aniq `true` (BE-140 gacha bo'lgan backend maydonni bermaydi).
+  const mustChangePassword = 'mustChangePassword' in value && value.mustChangePassword === true;
   return {
+    ...(mustChangePassword ? { mustChangePassword: true as const } : {}),
     ...(roleChange ? { roleChange } : {}),
     ...(team ? { team } : {}),
     ...(language ? { language } : {}),
@@ -175,6 +179,16 @@ export async function updateAuthProfile(
   const value = unwrapApiData(data);
   const candidate = value && typeof value === 'object' && 'user' in value ? value.user : value;
   return parseAuthUser(candidate);
+}
+
+/**
+ * BE-140: sotuvchi va optovik parolini almashtiradi (`POST /auth/password/change`, birinchi kirishda — vaqtinchalik parol,
+ * majburiy). Javob `POST /auth/login` dagi kabi qobiqsiz: yangi cookie va (sozlamaga qarab) `accessToken`. Boshqa
+ * qurilmalar chiqadi, shu qurilma ishlayveradi.
+ */
+export async function changePassword(body: components['schemas']['ChangePasswordDto']): Promise<LoginResponse> {
+  const { data } = await httpClient.post<unknown>('/auth/password/change', body);
+  return parseLoginResponse(data);
 }
 
 export async function logout(): Promise<void> {

@@ -60,6 +60,11 @@ export interface AuthUser {
    * maydon yo'q yoki `STAFF` — shtatdagi operator (ish joyi darhol ochiq).
    */
   operatorKind?: 'STAFF' | 'INDEPENDENT';
+  /**
+   * BE-140 (`CurrentUserDto.mustChangePassword`): hisobni superadmin vaqtinchalik parol bilan ochgan yoki parolni tiklagan
+   * — almashtirilmaguncha server boshqa yo'llarni 403 `PASSWORD_CHANGE_REQUIRED` bilan yopadi. Faqat `true` saqlanadi.
+   */
+  mustChangePassword?: true;
 }
 
 /** BE-90: profil tillari (`identity.users.language`, sukut `uz`). Interfeysdagi `en` — faqat brauzerda. */

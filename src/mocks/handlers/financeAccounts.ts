@@ -43,9 +43,11 @@ const VIEW = ['FINANCE', 'SUPERADMIN'];
 const SCENARIOS: readonly AccountsScenario[] = ['diff', 'pilot', 'late'];
 const OWNER_TYPES: readonly MockAccountType[] = ['WHOLESALER', 'AFFILIATE'];
 const STATES: readonly string[] = ['HOLD', 'AVAILABLE', 'REVERSED'];
-const JOURNAL_KINDS = ['ORDER_DELIVERED', 'ORDER_REFUSED', 'ORDER_REVERSAL', 'ELCHI_SETTLEMENT', 'WITHDRAWAL_PAID', 'WHOLESALER_PAID'];
+// BE-118 (`STORAGE_FEE`) va BE-120 (`EARLY_PAYMENT`) jurnallari backend ro'yxatida bor; mock ularni yozmaydi.
+const JOURNAL_KINDS = ['ORDER_DELIVERED', 'ORDER_REFUSED', 'ORDER_REVERSAL', 'ELCHI_SETTLEMENT', 'WITHDRAWAL_PAID', 'WHOLESALER_PAID', 'STORAGE_FEE', 'EARLY_PAYMENT'];
 const LINE_KINDS = ['WHOLESALER_BASE', 'AFFILIATE_FEE', 'AFFILIATE_MARKUP', 'CALL_CENTER_FEE', 'PLATFORM_SERVICE', 'PLATFORM_MARKUP', 'HIDDEN_DELIVERY', 'REFUSAL_FEE',
-  'COD_RECEIVABLE', 'ELCHI_KEPT', 'DELIVERY_ROUNDING', 'WITHDRAWAL', 'WITHDRAWAL_TAX', 'WITHDRAWAL_NET', 'WHOLESALER_PAYOUT'];
+  'COD_RECEIVABLE', 'ELCHI_KEPT', 'DELIVERY_ROUNDING', 'WITHDRAWAL', 'WITHDRAWAL_TAX', 'WITHDRAWAL_NET', 'WHOLESALER_PAYOUT', 'STORAGE_FEE', 'EARLY_PAYMENT',
+  'EARLY_PAYMENT_FEE'];
 const BUCKETS = [
   { bucket: 'D0_2', minDays: 0, maxDays: 2 },
   { bucket: 'D3_7', minDays: 3, maxDays: 7 },
@@ -257,12 +259,13 @@ function entryDto(entry: MockLedgerEntry): Omit<MockLedgerEntry, 'accountId'> {
   return copy as Omit<MockLedgerEntry, 'accountId'>;
 }
 
-/** Aniq qidiruv → jurnallar: buyurtma ID si yoki raqami (hamma jurnallari) yoki WITHDRAWAL_PAID / WHOLESALER_PAID manbasi. */
+/** Aniq qidiruv → jurnallar: buyurtma ID si yoki raqami (hamma jurnallari) yoki WITHDRAWAL_PAID / WHOLESALER_PAID / STORAGE_FEE / EARLY_PAYMENT manbasi. */
+const REFERENCE_JOURNALS: readonly string[] = ['WITHDRAWAL_PAID', 'WHOLESALER_PAID', 'STORAGE_FEE', 'EARLY_PAYMENT'];
 function searchJournals(ledger: MockLedger, search: string): Set<string> {
   const orderIds = new Set(ledger.entries.filter((entry) => entry.orderNumber === search && entry.orderId).map((entry) => entry.orderId));
   return new Set(ledger.entries
     .filter((entry) => (entry.orderId !== null && (entry.orderId === search || orderIds.has(entry.orderId)))
-      || ((entry.journalKind === 'WITHDRAWAL_PAID' || entry.journalKind === 'WHOLESALER_PAID') && entry.referenceId === search))
+      || (REFERENCE_JOURNALS.includes(entry.journalKind) && entry.referenceId === search))
     .map((entry) => entry.journalId));
 }
 

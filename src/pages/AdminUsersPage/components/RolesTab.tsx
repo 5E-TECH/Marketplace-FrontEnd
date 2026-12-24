@@ -10,7 +10,8 @@ import type { UserRole } from '../../../features/auth/model/authTypes';
 import { displayName, enteredText } from '../../../features/staff/lib/staffFormat';
 import { menuStats } from '../../../features/staff/model/menuPlan';
 import { grantOf, MATRIX_ROLES, PERMISSIONS, rolePermissions, type Permission } from '../../../features/staff/model/permissions';
-import { LOGIN_LABEL_KEYS, ROLE_CATALOG, roleInfo } from '../../../features/staff/model/roleCatalog';
+import { useSmsLogin } from '../../../features/auth/api/loginMethods';
+import { LOGIN_LABEL_KEYS, loginKindOf, ROLE_CATALOG, roleInfo } from '../../../features/staff/model/roleCatalog';
 import type { UserAccount } from '../../../features/staff/model/staffTypes';
 import { rich } from '../../../shared/i18n/richText';
 import type { TranslationKey } from '../../../shared/i18n/translations';
@@ -58,6 +59,7 @@ interface RolesTabProps {
  */
 export function RolesTab({ layout, stats, unknown, staffCount, updatedAt, viewerId, selected, onSelect }: RolesTabProps) {
   const { t } = useTranslation();
+  const smsLogin = useSmsLogin();
   const headerSlot = usePageHeaderSlot();
   const time = tashkentClock(updatedAt || Date.now());
   const roleLabel = (role: UserRole) => t(roleInfo(role).label);
@@ -70,10 +72,7 @@ export function RolesTab({ layout, stats, unknown, staffCount, updatedAt, viewer
     </span>
   );
 
-  const loginCell = (role: UserRole) => {
-    const info = roleInfo(role);
-    return <span className={styles.login}><KeyRound aria-hidden />{t(LOGIN_LABEL_KEYS[info.login])}</span>;
-  };
+  const loginCell = (role: UserRole) => <span className={styles.login}><KeyRound aria-hidden />{t(LOGIN_LABEL_KEYS[loginKindOf(role, smsLogin)])}</span>;
 
   const menuCell = (role: UserRole) => {
     const stats_ = menuStats(role);
@@ -198,7 +197,7 @@ export function RolesTab({ layout, stats, unknown, staffCount, updatedAt, viewer
     const info = roleInfo(role);
     const stat = stats[role];
     const menu = menuStats(role);
-    const login = t(LOGIN_LABEL_KEYS[info.login]);
+    const login = t(LOGIN_LABEL_KEYS[loginKindOf(role, smsLogin)]);
     return (
       <li key={role} className={styles.cardItem}>
         <Link to={rolePath(role)} className={styles.card} aria-label={t('staff.roles.cardAria', { role: roleLabel(role), count: countText(role, stat) })}>

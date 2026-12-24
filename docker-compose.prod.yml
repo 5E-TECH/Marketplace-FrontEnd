@@ -13,6 +13,8 @@ services:
         VITE_API_URL: ${VITE_API_URL:?VITE_API_URL kerak — masalan https://api.elchimarket.uz/api/v1}
         # Nazoratchi ish joyi (ega qarori): bo'sh — yoqilgan, `false` — menyu bandi va marshrut yo'q.
         VITE_SUPERVISOR_WORKSPACE: ${VITE_SUPERVISOR_WORKSPACE:-}
+        # SMS kod bilan kirish (FE-107): bo'sh — yoqiq, `false` — sotuvchi va optovik ham parol bilan kiradi (MVP).
+        VITE_SMS_LOGIN: ${VITE_SMS_LOGIN:-}
     image: marketplace-frontend:latest
     restart: unless-stopped
     # Domen bo'lmasa SPA shu port orqali ochiladi (http://SERVER_IP:8080).

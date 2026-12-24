@@ -103,13 +103,16 @@ export function checkDay(startedAt: string): { day: string; night: boolean } {
 }
 
 /** Yozuv turi — sarlavha matni uchun («yetkazildi», «mijoz qaytardi», «rad etildi», …). */
-export type EntryKind = 'delivered' | 'markup' | 'returned' | 'refused' | 'kept' | 'rounding' | 'withdrawal' | 'tax' | 'payout' | 'other';
+export type EntryKind = 'delivered' | 'markup' | 'returned' | 'refused' | 'kept' | 'rounding' | 'withdrawal' | 'tax' | 'payout' | 'storage' | 'early' | 'other';
 
 export function entryKind(entry: Pick<LedgerEntry, 'journalKind' | 'lineKind' | 'reversesEntryId'>): EntryKind {
   if (entry.reversesEntryId || entry.journalKind === 'ORDER_REVERSAL') return 'returned';
   if (entry.lineKind === 'WITHDRAWAL' || entry.lineKind === 'WITHDRAWAL_NET') return 'withdrawal';
   if (entry.lineKind === 'WITHDRAWAL_TAX') return 'tax';
   if (entry.lineKind === 'WHOLESALER_PAYOUT' || entry.journalKind === 'WHOLESALER_PAID') return 'payout';
+  // BE-118 saqlash xizmati va BE-120 erta to'lov — buyurtmasiz jurnallar.
+  if (entry.journalKind === 'STORAGE_FEE') return 'storage';
+  if (entry.journalKind === 'EARLY_PAYMENT') return 'early';
   if (entry.lineKind === 'ELCHI_KEPT') return 'kept';
   if (entry.lineKind === 'DELIVERY_ROUNDING') return 'rounding';
   if (entry.journalKind === 'ORDER_REFUSED' || entry.lineKind === 'REFUSAL_FEE') return 'refused';

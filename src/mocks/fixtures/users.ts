@@ -63,6 +63,20 @@ export interface MockAccount {
   lastRoleChange?: { before: string; after: string; at: string; by: { name: string; role: string } };
   /** YaTT operator (FE-57, taklif fe-57 §1: `/auth/me` `operatorKind`); shtatdagi operatorda yo'q. */
   operatorKind?: 'INDEPENDENT';
+  /**
+   * BE-140 (FE-107): SMS o'chiq rejimda berilgan parol (superadmin ochgan yoki tiklagan, egasi almashtirgan) — aniq
+   * tekshiriladi (boshqa mock hisoblar istalgan parol bilan kiradi). SMS yoqiq rejimda bunday parol ishlamaydi (401).
+   */
+  password?: string;
+  /** BE-140 `must_change_password`: vaqtinchalik parol hali almashtirilmagan. */
+  mustChangePassword?: boolean;
+  /** BE-140 `account_opened_at`: hisobni superadmin ochgan (sotuvchidan oferta baribir so'raladi). */
+  accountOpenedAt?: string;
+  /**
+   * Raqam SMS kod bilan tasdiqlanmagan (`phone_verified_at IS NULL`): admin `POST /admin/wholesalers/:id/owner` bilan
+   * bog'lagan, egasi hali kirmagan — BE-140 «ochilmagan hisob», birinchi parolni faqat superadmin beradi.
+   */
+  phoneUnverified?: boolean;
 }
 
 /** Ishlab turgan hisoblar (telefonning 9 raqami → hisob); `resetMockDb()` boshlang'ich holatga qaytaradi. */
@@ -132,6 +146,15 @@ export function registerMockAffiliate(phoneOrDigits: string, role: 'AFFILIATE' |
   registered.add(digits);
   accounts.set(digits, account);
   return account;
+}
+
+/**
+ * Superadmin ochgan sotuvchi yoki optovik hisobi (BE-140 `identity.account.open`, SMS kod o'chiq): yangi hisob (sahifasi
+ * va statistikasi yo'q), vaqtinchalik parol bilan; birinchi kirishda parolni almashtirish, sotuvchida keyin oferta.
+ */
+export function createMockSellerAccount(input: { phone: string; role: 'AFFILIATE' | 'WHOLESALER'; name: string; password: string }): MockAccount {
+  const account = registerMockAffiliate(input.phone, input.role, input.name);
+  return Object.assign(account, { password: input.password, mustChangePassword: true, accountOpenedAt: new Date().toISOString() });
 }
 
 /** YaTT operator (FE-57, taklif `POST /auth/register/operator`): xodim emas — jamoasiz, SMS kod bilan kiradi. */

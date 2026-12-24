@@ -7,7 +7,8 @@ import { useUserHistoryQuery } from '../../../features/staff/api/staffQueries';
 import { displayName, lastLoginText } from '../../../features/staff/lib/staffFormat';
 import { MENU_PLAN, type MenuStage } from '../../../features/staff/model/menuPlan';
 import { grantOf, hasOwnVariant, rolePermissions } from '../../../features/staff/model/permissions';
-import { LOGIN_LABEL_KEYS, roleInfo } from '../../../features/staff/model/roleCatalog';
+import { useSmsLogin } from '../../../features/auth/api/loginMethods';
+import { LOGIN_LABEL_KEYS, loginKindOf, roleInfo } from '../../../features/staff/model/roleCatalog';
 import { AccountStatusBadge, Avatar } from '../../../features/staff/ui/StaffBadges';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { tashkentDay } from '../../../shared/lib/tashkentTime';
@@ -37,6 +38,7 @@ interface RolePanelProps {
  */
 export function RolePanel({ role, stat, viewerId, variant, onClose }: RolePanelProps) {
   const { t } = useTranslation();
+  const smsLogin = useSmsLogin();
   const info = roleInfo(role);
   const label = t(info.label);
   const titleId = `role-panel-${role}`;
@@ -86,7 +88,7 @@ export function RolePanel({ role, stat, viewerId, variant, onClose }: RolePanelP
       <dl className={styles.facts}>
         <div><dt>{t('staff.rolePanel.who')}</dt><dd>{t(info.who)}</dd></div>
         <div><dt>{t('staff.rolePanel.job')}</dt><dd>{t(info.job)}</dd></div>
-        <div><dt>{t('staff.rolePanel.login')}</dt><dd>{t(LOGIN_LABEL_KEYS[info.login])}</dd></div>
+        <div><dt>{t('staff.rolePanel.login')}</dt><dd>{t(LOGIN_LABEL_KEYS[loginKindOf(role, smsLogin)])}</dd></div>
         <div><dt>{t('staff.rolePanel.code')}</dt><dd>{role}</dd></div>
       </dl>
 

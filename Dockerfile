@@ -15,6 +15,9 @@ ENV VITE_API_URL=${VITE_API_URL}
 # Nazoratchi ish joyi (ega qarori): bo'sh — yoqilgan, `false` — o'chiq.
 ARG VITE_SUPERVISOR_WORKSPACE=
 ENV VITE_SUPERVISOR_WORKSPACE=${VITE_SUPERVISOR_WORKSPACE}
+# SMS kod bilan kirish (FE-107): bo'sh — yoqiq, `false` — o'chiq (MVP: hamma telefon va parol bilan kiradi).
+ARG VITE_SMS_LOGIN=
+ENV VITE_SMS_LOGIN=${VITE_SMS_LOGIN}
 
 RUN test -n "$VITE_API_URL" || { \
       echo "XATO: VITE_API_URL build-arg berilmadi (masalan https://api.elchimarket.uz/api/v1)"; \

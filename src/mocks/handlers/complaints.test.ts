@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mockComplaintFailures } from './complaints';
+import { addMockSiteComplaint, mockComplaintFailures } from './complaints';
 
 /**
  * FE-47 mocki backend BE-67 bilan bir xil javob berishi (QOIDALAR: mock = backend): rollar, `forbidNonWhitelisted`,
@@ -72,5 +72,20 @@ describe('complaints mock = backend', () => {
     const closed = await call('/15/close', ADMIN, { method: 'POST', body: { comment: 'Kreativ aldovli', measures: ['REMOVE_CREATIVE', 'MISLEADING_AD'] } });
     expect(closed.json.data).toMatchObject({ status: 'CLOSED', measures: ['REMOVE_CREATIVE', 'MISLEADING_AD'] });
     expect(closed.json.data?.fraudIncidentId).toEqual(expect.any(String));
+  });
+
+  it('BE-137: saytdan lidsiz shikoyat — sotuvchisiz, tasdiqlanmagan; chora 400, faqat izoh bilan yopiladi', async () => {
+    const site = addMockSiteComplaint({ text: 'Kuryer kelmadi', phone: '+998901112233', orderNumber: 'L-999' });
+    expect((await call(`/${site.id}`, ADMIN)).json.data).toMatchObject({
+      source: 'SITE_FORM', leadId: null, orderId: null, affiliateId: null, affiliateName: null, productId: null, productName: null, stream: null,
+      createdBy: null, createdByName: null, verified: false, claimedOrderNumber: 'L-999', customerName: null, customerPhone: '****2233',
+    });
+    const unverified = (await call('?verified=false&limit=100', ADMIN)).json.data?.items as Array<{ id: string; verified: boolean }>;
+    expect(unverified.map((item) => item.id)).toEqual([site.id]);
+    expect((await call('?verified=yes', ADMIN)).json.message).toEqual(['verified must be one of the following values: true, false']);
+    const measure = await call(`/${site.id}/close`, ADMIN, { method: 'POST', body: { comment: 'x', measures: ['MISLEADING_AD'] } });
+    expect(measure).toMatchObject({ status: 400, json: { errorCode: 'COMPLAINT_MEASURE_NOT_APPLICABLE' } });
+    const closed = await call(`/${site.id}/close`, ADMIN, { method: 'POST', body: { comment: 'Mijozga qo‘ng‘iroq qilindi', measures: [] } });
+    expect(closed.json.data).toMatchObject({ status: 'CLOSED', measures: [], fraudIncidentId: null });
   });
 });

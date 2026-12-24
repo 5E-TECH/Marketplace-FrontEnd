@@ -97,6 +97,17 @@ export function resetMockLegal(): void {
   legalState.rows = seedRows();
   legalState.acceptances = [];
   legalState.nextId = 1;
+  unsignedAccounts.clear();
+}
+
+/**
+ * Superadmin ochgan hisob (FE-107): ro'yxatdan o'tmagan — oferta va rozilik hali qabul qilinmagan, birinchi kirishda
+ * so'raladi (`pendingAgreements`). Tayyor mock hisoblardek o'tmishdagi qabul qatorlari yozilmaydi.
+ */
+const unsignedAccounts = new Set<string>();
+
+export function markMockUnsignedAccount(userId: string): void {
+  unsignedAccounts.add(userId);
 }
 
 /** E2E server soati: `mockNow` cookie (ISO) — bo'lmasa haqiqiy soat. */
@@ -171,7 +182,7 @@ export function recordMockAcceptance(userId: string, type: MockLegalType, versio
  * birinchi murojaatda yoziladi. Ro'yxat seed hujjatdan oldin bo'lsa — eng birinchi versiya.
  */
 export function ensureMockAcceptances(account: Pick<MockAccount, 'id' | 'role'>): void {
-  if (account.role !== 'AFFILIATE' || legalState.acceptances.some((row) => row.userId === account.id)) return;
+  if (account.role !== 'AFFILIATE' || unsignedAccounts.has(account.id) || legalState.acceptances.some((row) => row.userId === account.id)) return;
   const at = mockRegisteredAt(account);
   for (const type of SELLER_TYPES) {
     const row = currentLegalRow(type, Date.parse(at)) ?? legalRowsOf(type).sort((a, b) => a.id - b.id)[0];
@@ -202,6 +213,16 @@ export function mockPendingOf(account: Pick<MockAccount, 'id' | 'role'>, at = Da
     const accepted = legalState.acceptances.some((row) => row.userId === account.id && row.type === type && row.version === doc.version);
     return accepted ? [] : [{ type, version: doc.version }];
   });
+}
+
+/**
+ * BE-140 `pendingAccountGate` (oferta qismi): e'lon qilingan oferta yoki rozilik turini sotuvchi hech qabul qilmagan —
+ * kabinet yopiq (403 `OFFER_NOT_ACCEPTED`). Bir marta qabul qilgan sotuvchini yangi versiya to'xtatmaydi (banner).
+ */
+export function mockOfferNeverAccepted(account: Pick<MockAccount, 'id' | 'role'>, at = Date.now()): boolean {
+  if (account.role !== 'AFFILIATE') return false;
+  ensureMockAcceptances(account);
+  return SELLER_TYPES.some((type) => Boolean(currentLegalRow(type, at)?.sections.length) && !legalState.acceptances.some((row) => row.userId === account.id && row.type === type));
 }
 
 /** Jurnal uchun: hamma sotuvchi hisoblari (o'chirilmagan) — qabul qatorlari bilan. */

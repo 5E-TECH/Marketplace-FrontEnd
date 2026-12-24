@@ -53,8 +53,8 @@ export function ComplaintList({ items, tab, selectedId, phone, now, total, more,
                   }}
                 >
                   <span className={styles.itemTitle}>{complaintTitle(item, t)}</span>
-                  <span className={styles.itemSub}>{[item.affiliateName ?? '—', item.productName].filter(Boolean).join(' · ')}</span>
-                  <span className={styles.itemMeta}>{t('cmp.list.meta', { id: item.id, lead: leadNumber(item.leadId), time: complaintTime(item.createdAt, t, now) })}</span>
+                  <span className={styles.itemSub}>{[item.affiliateId ? item.affiliateName ?? '—' : t('cmp.f.sellerNone'), item.productName].filter(Boolean).join(' · ')}</span>
+                  <span className={styles.itemMeta}>{t('cmp.list.meta', { id: item.id, lead: item.leadId ? leadNumber(item.leadId) : t('cmp.f.leadNone'), time: complaintTime(item.createdAt, t, now) })}</span>
                   <span className={styles.itemBadge}><Badge tone={meta.tone} icon={meta.icon}>{t(`cmp.status.${item.status}`)}</Badge></span>
                 </Link>
               </li>

@@ -26,7 +26,7 @@ export const settingsCommentValid = (comment: string) => {
 export const canMarkPaid = (settlement: Pick<FinanceSettlement, 'status'>) => settlement.status === 'EXPORTED';
 
 /** Jami o'tkaziladigan summa (har akt — `payoutOf`). */
-export const payoutSum = (items: readonly Pick<FinanceSettlement, 'exportedTotal' | 'totalAmount' | 'debtDeducted'>[]) =>
+export const payoutSum = (items: readonly Pick<FinanceSettlement, 'exportedTotal' | 'totalAmount' | 'debtDeducted' | 'storageAmount' | 'earlyPaymentAmount'>[]) =>
   items.reduce((sum, item) => sum + payoutOf(item), 0);
 
 export const openDisputeOf = (disputes: readonly FinanceDispute[] | undefined, settlementId: string) =>

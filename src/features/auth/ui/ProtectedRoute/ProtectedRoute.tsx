@@ -13,6 +13,7 @@ import { ACCOUNT_BLOCKED_PATH } from '../../lib/accountLock';
 import { canAccessCabinet } from '../../lib/cabinetAccess';
 import { UnknownRoleError } from '../../lib/unknownRoleError';
 import { useLogoutMutation } from '../../api/useLogoutMutation';
+import { ChangePasswordDialog } from '../ChangePasswordDialog/ChangePasswordDialog';
 import { RoleChangedScreen } from '../RoleChanged/RoleChangedScreen';
 import { SessionReplacedScreen } from '../SessionReplaced/SessionReplacedScreen';
 
@@ -90,6 +91,10 @@ export function ProtectedRoute() {
 
   // O'sha odam qayta kirdi, roli boshqa (umumiy-sessiya 9): eski rol sahifasi o'rniga karkassiz «Rolingiz o‘zgardi».
   if (roleChange && user?.role === roleChange.after) return <RoleChangedScreen user={user} before={roleChange.before} />;
+
+  // BE-140 (FE-107): vaqtinchalik parol — server boshqa yo'llarni 403 `PASSWORD_CHANGE_REQUIRED` bilan yopadi, kabinet
+  // (va optovik shartnomasi) o'rniga yopilmaydigan «Yangi parol o‘rnating» oynasi.
+  if (currentUserQuery.data?.mustChangePassword) return <ChangePasswordDialog />;
 
   return <Outlet />;
 }

@@ -13,6 +13,7 @@ import { formatUzPhone, normalizeUzPhone } from '../../../../shared/lib/phone';
 import { PasswordInput } from '../../../../shared/ui/PasswordInput/PasswordInput';
 import { SheetModal } from '../../../../shared/ui/SheetModal/SheetModal';
 import { authenticate } from '../../api/authApi';
+import { useSmsLogin } from '../../api/loginMethods';
 import { lockAccountOf, readAccountLock } from '../../lib/accountLock';
 import { ROLE_LABEL_KEYS } from '../../lib/roleLabels';
 import { TwoFactorRequiredError } from '../../lib/twoFactorRequiredError';
@@ -50,12 +51,14 @@ export function SessionExpiredDialog({ panelName }: SessionExpiredDialogProps) {
   const [challenge, setChallenge] = useState<TwoFactorChallenge | null>(null);
   // 2FA bosqichi muddati o'tdi (5 daqiqa) — parol qayta so'raladi.
   const [passwordNote, setPasswordNote] = useState<string | null>(null);
+  const smsLogin = useSmsLogin();
 
   if (!user) return null;
   const roleLabel = t(ROLE_LABEL_KEYS[user.role]);
   const name = user.name.trim() ? shortPersonName(user.name) : formatUzPhone(user.phone);
 
-  const sms = user.role === 'AFFILIATE' || user.role === 'WHOLESALER';
+  // SMS kod bilan kirish o'chiq (FE-107) — sotuvchi va optovik ham parol bilan qayta kiradi.
+  const sms = (user.role === 'AFFILIATE' || user.role === 'WHOLESALER') && smsLogin;
 
   /** Shu odam — sahifa joyida davom etadi; boshqa hisob — odatdagi kirishdek, oldingi ma'lumot qolmaydi. */
   const restore = (session: AuthSession) => {

@@ -129,5 +129,5 @@ export function mockExpiryLots(today: string, warning: boolean) {
 export function mockExpiryDashboard(warning: boolean) {
   const onHand = warning ? 140 : 200;
   const totals = { onHand, reserved: 0, available: 140, inTransit: 0, outForDelivery: 0, sold: 0, returned: 0, defective: 0 };
-  return { stock: [{ productId: '511', productName: NAMES['511'], variantId: '51101', sku: 'SKU-511', ...totals }], stockTotals: totals, money: { held: 0, payable: 0, paid: 0 } };
+  return { stock: [{ productId: '511', productName: NAMES['511'], variantId: '51101', sku: 'SKU-511', ...totals }], stockTotals: totals, money: { held: 0, payable: 0, paid: 0, storageFees: 0, earlyPayments: 0 } };
 }

@@ -46,8 +46,8 @@ export function useWholesalerAuditQuery(id: string) {
 }
 
 /** Ro'yxat — jonli (ombor va moliya raqamlari o'zgaradi): har 60 s. */
-export function useWholesalersQuery() {
-  return useLiveQuery({ queryKey: wholesalerKeys.list, queryFn: ({ signal }) => getAllWholesalers(signal), intervalMs: 60_000 });
+export function useWholesalersQuery(enabled = true) {
+  return useLiveQuery({ queryKey: wholesalerKeys.list, queryFn: ({ signal }) => getAllWholesalers(signal), intervalMs: 60_000, enabled });
 }
 
 export function useWholesalerQuery(id: string) {

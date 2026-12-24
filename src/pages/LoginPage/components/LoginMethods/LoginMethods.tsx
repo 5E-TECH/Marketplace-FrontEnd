@@ -54,8 +54,11 @@ function AsideList({ tone, brand, id, title, items, footnote }: AsideListProps) 
   );
 }
 
+/** SMS kod bilan kirish o'chiq (FE-107): sotuvchi va optovik qatori — telefon va parol, hisobni admin ochadi. */
+const SELLER_PASSWORD: Pick<AsideItem, 'text' | 'note'> = { text: 'pwl.methodSellerText', note: 'pwl.methodSellerNote' };
+
 /** «Kirish usuli rolingizga bog'liq» (umumiy-kirish): tanlangan usul qatori ajralib turadi. */
-export function LoginMethods({ tone, brand, active }: { tone: Tone; brand?: ReactNode; active: Active }) {
+export function LoginMethods({ tone, brand, active, smsLogin = true }: { tone: Tone; brand?: ReactNode; active: Active; smsLogin?: boolean }) {
   const { t } = useTranslation();
   return (
     <AsideList
@@ -63,7 +66,11 @@ export function LoginMethods({ tone, brand, active }: { tone: Tone; brand?: Reac
       brand={brand}
       id="login-methods"
       title={t('login.methodsTitle')}
-      items={METHODS.map((method) => ({ ...method, active: method.activeFor.includes(active) }))}
+      items={METHODS.map((method) => ({
+        ...method,
+        ...(!smsLogin && method.activeFor.includes('seller') ? SELLER_PASSWORD : {}),
+        active: method.activeFor.includes(active),
+      }))}
     />
   );
 }

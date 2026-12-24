@@ -9,11 +9,12 @@ import type { ActView, SettlementDispute } from '../model/paymentTypes';
  */
 
 /**
- * O'tkaziladigan summa — backend `PAYOUT` bilan bir xil: bank fayliga muzlatilgan summa, bo'lmasa qarz ushlangandan
- * keyingi qoldiq. Qabul shu summaga bog'liq (`accepted_total = PAYOUT`).
+ * O'tkaziladigan summa — backend `PAYOUT` (`payoutAmount`) bilan bir xil: bank fayliga muzlatilgan summa, bo'lmasa
+ * qarz, saqlash xizmati (BE-118) va erta to'lov (BE-120) ayirilgandan keyingi qoldiq. Qabul shu summaga bog'liq
+ * (`accepted_total = PAYOUT`).
  */
-export const payoutOf = (settlement: Pick<CabinetSettlement, 'exportedTotal' | 'totalAmount' | 'debtDeducted'>) =>
-  settlement.exportedTotal ?? Math.max(0, settlement.totalAmount - settlement.debtDeducted);
+export const payoutOf = (settlement: Pick<CabinetSettlement, 'exportedTotal' | 'totalAmount' | 'debtDeducted' | 'storageAmount' | 'earlyPaymentAmount'>) =>
+  settlement.exportedTotal ?? Math.max(0, settlement.totalAmount - settlement.debtDeducted - settlement.storageAmount - settlement.earlyPaymentAmount);
 
 export const openDispute = (act: Pick<CabinetSettlementAct, 'disputes'>): SettlementDispute | null => act.disputes.find((item) => item.status === 'OPEN') ?? null;
 export const lastDispute = (act: Pick<CabinetSettlementAct, 'disputes'>): SettlementDispute | null => act.disputes.at(-1) ?? null;
