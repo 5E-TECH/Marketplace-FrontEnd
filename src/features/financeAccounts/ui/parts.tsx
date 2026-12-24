@@ -62,6 +62,8 @@ export function EntryItem({ entry, accountType, detailed = false }: { entry: Led
   if (kind === 'tax') title = t('fac.entry.tax');
   else if (kind === 'withdrawal') title = reference ? t('fac.entry.withdrawalNo', { id: reference }) : t('fac.entry.withdrawal');
   else if (kind === 'payout' && reference) title = t('fac.entry.payoutNo', { id: reference });
+  else if (kind === 'storage') title = t('fac.entry.storage');
+  else if (kind === 'early') title = t(entry.lineKind === 'EARLY_PAYMENT_FEE' ? 'fac.entry.earlyFeeNo' : 'fac.entry.earlyNo', { id: referenceNo(entry.referenceId) });
   else title = t(`fac.entry.kind.${kind}`, { order: entry.orderNumber ?? '—' });
   let sub: string;
   if (entry.state === 'REVERSED' && !entry.reversesEntryId) {
@@ -76,7 +78,7 @@ export function EntryItem({ entry, accountType, detailed = false }: { entry: Led
   } else {
     sub = '';
   }
-  const paid = kind === 'withdrawal' || kind === 'tax' || kind === 'payout';
+  const paid = kind === 'withdrawal' || kind === 'tax' || kind === 'payout' || kind === 'early';
   return (
     <li className={styles.entry} data-testid="fac-entry" data-view={view} data-mirror={entry.reversesEntryId ? '' : undefined}>
       <span className={styles.entryRow}>

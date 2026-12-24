@@ -211,7 +211,7 @@ function leadCard(id: string, admin: boolean): AdminLeadCard | null {
   const extra = EXTRA.find((item) => item.id === id);
   const place = extra ? districtOf(extra.district) : null;
   const base: LeadCard = operatorLead ?? {
-    id, status: row.status, source: row.source, customerName: row.customerName, phoneMasked: row.phoneMasked,
+    id, status: row.status, source: row.source, customerName: row.customerName, phoneMasked: row.phoneMasked, phone: null,
     product: { id: row.productId ?? '501', name: row.productName, salePrice: row.salePrice ?? 262_000 }, quantity: 1,
     address: order ? { regionSoato: order.regionSoato, regionName: districtOf(order.districtSoato).regionName, districtSoato: order.districtSoato, districtName: districtOf(order.districtSoato).districtName, addressLine: order.addressLine, whereDeliver: order.whereDeliver, confirmedAt: order.confirmedBy.at, editedByOperator: Boolean(order.original) }
       : place && extra ? { regionSoato: place.regionSoato, regionName: place.regionName, districtSoato: extra.district, districtName: place.districtName, addressLine: extra.street, whereDeliver: 'CENTER', confirmedAt: null, editedByOperator: false } : null,

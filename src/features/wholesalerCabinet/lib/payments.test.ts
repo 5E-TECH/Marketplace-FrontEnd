@@ -6,7 +6,8 @@ import { actView, canRespond, payoutOf } from './settlementView';
 
 const settlement = (patch: Partial<CabinetSettlement> = {}): CabinetSettlement => ({
   id: '1', number: 'AS-0001', wholesalerId: '7', periodStart: '2027-01-04', periodEnd: '2027-01-10', returnWindowDays: 10, status: 'READY',
-  totalAmount: 1_400_000, exportedTotal: null, debtDeducted: 0, exportedAt: null, itemsCount: 10, createdAt: '2027-01-11T04:00:00.000Z', paidAt: null, paidBy: null,
+  totalAmount: 1_400_000, storageAmount: 0, storage: [], earlyPaymentAmount: 0, earlyPayments: [], payoutAmount: 1_400_000, exportedTotal: null, debtDeducted: 0,
+  carriedDebt: 0, exportedAt: null, itemsCount: 10, createdAt: '2027-01-11T04:00:00.000Z', paidAt: null, paidBy: null,
   ...patch,
 });
 
@@ -23,6 +24,8 @@ describe('akt-sverka (BE-33 / BE-46)', () => {
     expect(payoutOf(settlement({ debtDeducted: 200_000 }))).toBe(1_200_000);
     expect(payoutOf(settlement({ debtDeducted: 2_000_000 }))).toBe(0);
     expect(payoutOf(settlement({ exportedTotal: 1_260_000, debtDeducted: 140_000 }))).toBe(1_260_000);
+    // BE-118 / BE-120: saqlash xizmati va erta to'lov ham ayiriladi (backend `payoutAmount`).
+    expect(payoutOf(settlement({ debtDeducted: 100_000, storageAmount: 35_000, earlyPaymentAmount: 200_000 }))).toBe(1_065_000);
   });
 
   it('holat: yakuniy holat ustun, keyin ochiq e’tiroz, bank fayli, qabul, javob', () => {
@@ -51,7 +54,7 @@ describe('akt-sverka (BE-33 / BE-46)', () => {
 });
 
 describe('pul holati (OPT-3)', () => {
-  const money = { held: 2_420_000, payable: 20_080_000, paid: 0 };
+  const money = { held: 2_420_000, payable: 20_080_000, paid: 0, storageFees: 0, earlyPayments: 0 };
 
   it('jami yozilgan = ushlab turilgan + to‘lanadigan + to‘langan', () => {
     expect(writtenTotal(money)).toBe(22_500_000);

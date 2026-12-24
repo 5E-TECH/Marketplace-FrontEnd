@@ -34,6 +34,8 @@ export function CloseForm({ complaint, phone, onAct }: { complaint: Complaint; p
   const choiceError = visible('choiceRequired') ? 'choiceRequired' : visible('creativeMissing') ? 'creativeMissing' : null;
   const commentError = visible('commentRequired') ? 'commentRequired' : visible('commentTooLong') ? 'commentTooLong' : null;
   const placement = phone ? 'top' : 'bottomRight';
+  // BE-137: sotuvchiga bog'lanmagan (saytdan) shikoyatda chora qo'llanmaydi — backend 400 COMPLAINT_MEASURE_NOT_APPLICABLE.
+  const noAffiliate = !complaint.affiliateId;
   const length = draft.comment.trim().length;
 
   const submit = (event: FormEvent) => {
@@ -82,14 +84,14 @@ export function CloseForm({ complaint, phone, onAct }: { complaint: Complaint; p
       <fieldset ref={choiceRef} className={styles.options} aria-describedby={choiceError ? ids.choice : undefined} aria-invalid={choiceError ? true : undefined}>
         <legend>{t('cmp.close.measures')} <span className={ui.required} aria-hidden>*</span></legend>
         {COMPLAINT_MEASURES.map((measure) => {
-          const off = measure === 'REMOVE_CREATIVE' && !complaint.creativeId;
+          const off = noAffiliate || (measure === 'REMOVE_CREATIVE' && !complaint.creativeId);
           const checked = draft.measures.includes(measure);
           return (
             <label key={measure} className={styles.option} data-selected={checked || undefined} data-disabled={off || undefined} data-danger={measure === 'BLOCK_AFFILIATE' || undefined}>
               <input type="checkbox" checked={checked} disabled={off || close.isPending} onChange={() => setDraft((current) => toggleMeasure(current, measure))} data-testid={`measure-${measure}`} />
               <span className={styles.optionText}>
                 <span>{t(`cmp.m.${measure}`)}</span>
-                <span>{off ? t('cmp.m.REMOVE_CREATIVE.off') : t(`cmp.m.${measure}.hint`)}</span>
+                <span>{noAffiliate ? t('cmp.m.noAffiliate') : off ? t('cmp.m.REMOVE_CREATIVE.off') : t(`cmp.m.${measure}.hint`)}</span>
               </span>
             </label>
           );

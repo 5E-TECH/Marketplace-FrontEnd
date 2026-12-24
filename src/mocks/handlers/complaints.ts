@@ -101,6 +101,8 @@ function seed(): MockComplaint[] {
     const creativeId = item.creative ? creativesOf(lead.productId)[0]?.id ?? null : null;
     return [{
       id: item.id, status: item.status, source: item.source, text: item.text, leadId: lead.id, orderId: lead.orderId,
+      // Xodim yozgani (admin qo'lda kiritgan SITE_FORM ham) — doim tasdiqlangan, mijoz yozgan raqam yo'q (BE-137).
+      verified: true, claimedOrderNumber: null,
       customerName: lead.customerName, phone: lead.phone, productId: lead.productId, productName: lead.productName, affiliateId: lead.affiliateId, stream: lead.stream,
       creativeId, createdBy: item.by, createdAt: ago(item.minutesAgo),
       reviewedBy: item.reviewed?.by ?? null, reviewedAt: item.reviewed ? ago(item.reviewed.minutesAgo) : null,
@@ -134,6 +136,26 @@ export function setMockComplaintStatus(id: string, status: ComplaintStatus): voi
 }
 
 export const mockComplaints = (): readonly MockComplaint[] => complaints();
+
+/**
+ * e2e: saytdagi ochiq formadan kelgan shikoyat (BE-137 `SiteComplaintService`; `POST /storefront/complaints` — do'kon
+ * frontendi): yozuvchisiz (`createdBy` null), manba SITE_FORM. Lid topilmasa — lidsiz: sotuvchi, mahsulot, buyurtma va
+ * sahifa bo'sh, aloqa — formadagi, `verified` doim false. Lid bo'lsa aloqa — lidniki; `verified` — havola tokeni bilan.
+ */
+export function addMockSiteComplaint(input: { text: string; phone: string; name?: string | null; orderNumber?: string | null; leadId?: string; verified?: boolean }): MockComplaint {
+  const lead = input.leadId ? leadRef(input.leadId) : null;
+  const item: MockComplaint = {
+    id: String(nextId), status: 'NEW', source: 'SITE_FORM', text: input.text, leadId: lead?.id ?? null, orderId: lead?.orderId ?? null,
+    verified: lead ? input.verified ?? false : false, claimedOrderNumber: input.orderNumber ?? null,
+    customerName: lead ? lead.customerName : input.name ?? null, phone: lead ? lead.phone : input.phone,
+    productId: lead?.productId ?? null, productName: lead?.productName ?? null, affiliateId: lead?.affiliateId ?? null, stream: lead?.stream ?? null,
+    creativeId: null, createdBy: null, createdAt: new Date().toISOString(),
+    reviewedBy: null, reviewedAt: null, closedBy: null, closedAt: null, closeComment: null, measures: [], fraudIncidentId: null,
+  };
+  nextId += 1;
+  complaints().unshift(item);
+  return item;
+}
 
 /** Har javobda raqam niqoblangan (backend `maskPhone`). */
 const dto = (item: MockComplaint): Complaint => {
@@ -222,7 +244,7 @@ export const complaintHandlers = [
     const source: ComplaintSource = actor.role === 'OPERATOR_LEAD' ? 'OPERATOR_CALL' : actor.role === 'SUPERVISOR' ? 'SUPERVISOR' : (body.source as ComplaintSource | undefined) ?? 'SUPERVISOR';
     const item: MockComplaint = {
       id: String(nextId), status: 'NEW', source, text: String(text), leadId: lead.id, orderId: orderId ?? lead.orderId,
-      customerName: lead.customerName, phone: lead.phone, productId: lead.productId, productName: lead.productName, affiliateId: lead.affiliateId, stream: lead.stream,
+      verified: true, claimedOrderNumber: null, customerName: lead.customerName, phone: lead.phone, productId: lead.productId, productName: lead.productName, affiliateId: lead.affiliateId, stream: lead.stream,
       creativeId: creativeId ?? null, createdBy: actor.id, createdAt: new Date().toISOString(),
       reviewedBy: null, reviewedAt: null, closedBy: null, closedAt: null, closeComment: null, measures: [], fraudIncidentId: null,
     };
@@ -237,7 +259,7 @@ export const complaintHandlers = [
     if (denied) return denied;
     const params = new URL(request.url).searchParams;
     const query = Object.fromEntries(params.entries());
-    const extra = unknownField(query, ['page', 'limit', 'status', 'affiliateId', 'from', 'to']);
+    const extra = unknownField(query, ['page', 'limit', 'status', 'affiliateId', 'verified', 'from', 'to']);
     if (extra) return extra;
     const int = (field: string, min: number, max?: number) => {
       const value = query[field];
@@ -254,6 +276,8 @@ export const complaintHandlers = [
       return invalid('status', 'status must be one of the following values: NEW, IN_REVIEW, CLOSED');
     }
     if (query.affiliateId !== undefined && !isId(query.affiliateId)) return invalid('affiliateId', 'affiliateId musbat son bo‘lishi kerak');
+    // BE-137: `verified=false` — saytdan havolasiz yuborilganlar.
+    if (query.verified !== undefined && !['true', 'false'].includes(query.verified)) return invalid('verified', 'verified must be one of the following values: true, false');
     for (const field of ['from', 'to'] as const) {
       const value = query[field];
       if (value === undefined) continue;
@@ -266,6 +290,7 @@ export const complaintHandlers = [
     const rows = complaints()
       .filter((item) => !query.status || item.status === query.status)
       .filter((item) => !query.affiliateId || item.affiliateId === query.affiliateId)
+      .filter((item) => query.verified === undefined || item.verified === (query.verified === 'true'))
       .filter((item) => !query.from || Date.parse(item.createdAt) >= dayStart(query.from))
       .filter((item) => !query.to || Date.parse(item.createdAt) < dayStart(query.to, 1))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || Number(b.id) - Number(a.id));
@@ -319,26 +344,29 @@ export const complaintHandlers = [
     const item = complaints().find((complaint) => complaint.id === id);
     if (!item) return fail(404, 'NOT_FOUND', 'Shikoyat topilmadi');
     if (item.status === 'CLOSED') return conflict(item.status);
+    const { creativeId, productId, affiliateId } = item;
     if (measures.includes('REMOVE_CREATIVE')) {
-      if (!item.creativeId) return fail(400, 'COMPLAINT_MEASURE_NOT_APPLICABLE', 'Shikoyatda kreativ yo‘q — «Kreativni o‘chirish» mumkin emas');
+      if (!creativeId || !productId) return fail(400, 'COMPLAINT_MEASURE_NOT_APPLICABLE', 'Shikoyatda kreativ yo‘q — «Kreativni o‘chirish» mumkin emas');
       if (mockComplaintFailures.catalog) return fail(502, 'INTERNAL_ERROR', 'Kreativ o‘chirilmadi (katalog javob bermadi) — shikoyat yopilmadi, qayta urinib ko‘ring');
       // Kreativ katalogda o'chadi (offerdan chiqadi); allaqachon o'chirilgan bo'lsa — yopish davom etadi.
-      db.creatives[item.productId] = creativesOf(item.productId).filter((creative) => creative.id !== item.creativeId);
+      db.creatives[productId] = creativesOf(productId).filter((creative) => creative.id !== creativeId);
     }
+    // BE-137: saytdan kelgan, sotuvchiga bog'lanmagan shikoyat — chora qo'llanmaydi, faqat izoh bilan yopiladi.
+    if (measures.length && !affiliateId) return fail(400, 'COMPLAINT_MEASURE_NOT_APPLICABLE', 'Shikoyat sotuvchiga bog‘lanmagan — chora qo‘llanmaydi, faqat izoh bilan yoping');
     const now = new Date().toISOString();
-    const incident = measures.length
+    const incident = measures.length && affiliateId
       ? openMockComplaintIncident({
-        complaintId: item.id, text: item.text, comment: String(comment), affiliateId: item.affiliateId, affiliateName: nameOf(item.affiliateId), leadId: item.leadId,
+        complaintId: item.id, text: item.text, comment: String(comment), affiliateId, affiliateName: nameOf(affiliateId), leadId: item.leadId,
         streamCode: item.stream?.code ?? null, productName: item.productName,
         creativeId: item.creativeId, measures, actor: { id: actor.id, name: actor.name },
       })
       : null;
     Object.assign(item, { status: 'CLOSED', closedBy: actor.id, closedAt: now, closeComment: String(comment), measures, fraudIncidentId: incident });
-    if (measures.includes('BLOCK_AFFILIATE')) {
+    if (measures.includes('BLOCK_AFFILIATE') && affiliateId) {
       if (mockComplaintFailures.blockIdentity) {
         return fail(502, 'INTERNAL_ERROR', 'Shikoyat yopildi, sahifalar to‘xtatildi va chora tarixga yozildi, lekin akkaunt bloklanmadi — «Foydalanuvchilar» bo‘limida bloklang');
       }
-      const account = findMockUserById(item.affiliateId);
+      const account = findMockUserById(affiliateId);
       if (account) Object.assign(account, { isBlocked: true, authVersion: account.authVersion + 1 });
     }
     return ok(dto(item));

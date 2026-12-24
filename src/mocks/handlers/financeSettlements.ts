@@ -86,9 +86,11 @@ function freeze(item: MockSettlement, now: string): void {
   }
   const debt = Math.max(0, paymentsStore.debts[item.wholesalerId] ?? 0);
   const exported = Math.max(0, total - debt);
-  paymentsStore.debts[item.wholesalerId] = debt - (total - exported);
-  if (exported > 0) Object.assign(item, { status: 'EXPORTED', exportedTotal: exported, debtDeducted: total - exported, exportedAt: now });
-  else Object.assign(item, { status: 'NETTED', debtDeducted: total });
+  // Yopilmagan qarz keyingi aktga o'tadi (backend `carried_debt`).
+  const carriedDebt = debt - (total - exported);
+  paymentsStore.debts[item.wholesalerId] = carriedDebt;
+  if (exported > 0) Object.assign(item, { status: 'EXPORTED', exportedTotal: exported, debtDeducted: total - exported, carriedDebt, exportedAt: now });
+  else Object.assign(item, { status: 'NETTED', debtDeducted: total, carriedDebt });
 }
 
 /** Bank fayli katagi: bir qator, formula emas (boshidagi = + - @ olib tashlanadi), «;» yoki «"» bo'lsa — qo'shtirnoq. */
@@ -224,7 +226,7 @@ export const financeSettlementHandlers = [
       const rows = list.map(({ orderId, productId, quantity, amount, deliveredAt }) => ({ orderId, productId, quantity, amount, deliveredAt }));
       paymentsStore.settlements.unshift({
         id, number: mockSettlementNumber(id), wholesalerId, periodStart, periodEnd, returnWindowDays: days, status: 'READY',
-        totalAmount: rows.reduce((sum, row) => sum + row.amount, 0), exportedTotal: null, debtDeducted: 0, exportedAt: null,
+        totalAmount: rows.reduce((sum, row) => sum + row.amount, 0), exportedTotal: null, debtDeducted: 0, carriedDebt: 0, exportedAt: null,
         createdAt: new Date(now).toISOString(), paidAt: null, paidBy: null, items: rows, pendingAmount: null, pendingQty: null,
         acceptedAt: null, acceptedBy: null, acceptedTotal: null, disputes: [],
       });

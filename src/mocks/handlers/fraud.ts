@@ -153,7 +153,7 @@ export function addMockFraudAction(value: Omit<FraudAction, 'id' | 'createdAt' |
  * nomidan yopiladi (RESOLVED), aks holda ochiq qoladi. Qaytadi — hodisa ID si.
  */
 export function openMockComplaintIncident(input: {
-  complaintId: string; text: string; comment: string; affiliateId: string; affiliateName: string | null; leadId: string;
+  complaintId: string; text: string; comment: string; affiliateId: string; affiliateName: string | null; leadId: string | null;
   streamCode: string | null; productName: string | null; creativeId: string | null; measures: readonly string[]; actor: { id: string; name: string };
 }): string {
   const now = new Date(mockNow()).toISOString();

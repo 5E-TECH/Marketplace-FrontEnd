@@ -8,8 +8,8 @@ function act(patch: Partial<CabinetSettlementAct['settlement']> = {}, response: 
   return {
     settlement: {
       id: '1', number: 'AS-0001', wholesalerId: '7', periodStart: '2027-01-04', periodEnd: '2027-01-10', returnWindowDays: 10, status: 'READY',
-      totalAmount: 400_000, exportedTotal: null, debtDeducted: 0, exportedAt: null, itemsCount: 0, items: [], createdAt: '2027-01-11T04:00:00.000Z',
-      paidAt: null, paidBy: null, ...patch,
+      totalAmount: 400_000, storageAmount: 0, storage: [], earlyPaymentAmount: 0, earlyPayments: [], payoutAmount: 400_000, exportedTotal: null,
+      debtDeducted: 0, carriedDebt: 0, exportedAt: null, itemsCount: 0, items: [], createdAt: '2027-01-11T04:00:00.000Z', paidAt: null, paidBy: null, ...patch,
     },
     acceptedAt: null, acceptedBy: null, acceptedAmount: null, disputes: [], ...response,
   };

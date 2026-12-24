@@ -45,7 +45,9 @@ export function useCreateComplaintMutation() {
   return useMutation({
     mutationFn: createComplaint,
     onSuccess: (complaint) => {
-      client.setQueryData<Complaint[]>(complaintKeys.sent(complaint.leadId), (current = []) => [complaint, ...current.filter((item) => item.id !== complaint.id)]);
+      // Xodim yozgan shikoyat doim lidga bog'langan (BE-137: lidsizi — faqat sayt formasidan).
+      const { leadId } = complaint;
+      if (leadId) client.setQueryData<Complaint[]>(complaintKeys.sent(leadId), (current = []) => [complaint, ...current.filter((item) => item.id !== complaint.id)]);
     },
     onSettled: () => {
       void client.invalidateQueries({ queryKey: complaintKeys.all, predicate: (query) => query.queryKey[1] !== 'sent' });

@@ -53,7 +53,9 @@ function PanelBody({ complaint, layout, now, onAct }: PanelProps & { complaint: 
   const phone = layout === 'phone';
   const reviewer = complaint.reviewedBy ? names.get(complaint.reviewedBy) : null;
   const source = t(`cmp.source.${complaint.source}`);
-  const lead = leadNumber(complaint.leadId);
+  // BE-137: saytdan kelgan shikoyatda lid, sotuvchi, mahsulot va yozuvchi bo'lmasligi mumkin.
+  const { leadId, affiliateId, productId } = complaint;
+  const author = complaint.createdByName ? shortPersonName(complaint.createdByName) : complaint.createdBy ? `#${complaint.createdBy}` : t('cmp.panel.byCustomer');
 
   const takeForReview = () => {
     onAct?.();
@@ -79,9 +81,9 @@ function PanelBody({ complaint, layout, now, onAct }: PanelProps & { complaint: 
         <div><dt>{t('cmp.f.reason')}</dt><dd>{parsed.reason ? t(`cmp.reason.${parsed.reason}` as TranslationKey) : t('cmp.f.reasonFree')}</dd></div>
         <div>
           <dt>{t('cmp.f.seller')}</dt>
-          <dd><Link to={`/admin/users/${encodeURIComponent(complaint.affiliateId)}`} className={styles.inlineLink}>{complaint.affiliateName ?? `#${complaint.affiliateId}`}</Link></dd>
+          <dd>{affiliateId ? <Link to={`/admin/users/${encodeURIComponent(affiliateId)}`} className={styles.inlineLink}>{complaint.affiliateName ?? `#${affiliateId}`}</Link> : <span className={styles.mutedValue}>{t('cmp.f.sellerNone')}</span>}</dd>
         </div>
-        <div><dt>{t('cmp.f.product')}</dt><dd>{complaint.productName ?? `#${complaint.productId}`}</dd></div>
+        <div><dt>{t('cmp.f.product')}</dt><dd>{complaint.productName ?? (productId ? `#${productId}` : <span className={styles.mutedValue}>{t('cmp.f.productNone')}</span>)}</dd></div>
         <div><dt>{t('cmp.f.createdAt')}</dt><dd>{complaintTime(complaint.createdAt, t, now)}</dd></div>
       </dl>
     </div>
@@ -90,7 +92,7 @@ function PanelBody({ complaint, layout, now, onAct }: PanelProps & { complaint: 
   const evidence = (
     <div className={styles.evidence}>
       <p className={styles.when}>
-        {t('cmp.panel.written', { who: complaint.createdByName ? shortPersonName(complaint.createdByName) : `#${complaint.createdBy}`, source, time: complaintTime(complaint.createdAt, t, now) })}
+        {t('cmp.panel.written', { who: author, source, time: complaintTime(complaint.createdAt, t, now) })}
       </p>
       <div className={styles.box}>
         <p className={styles.boxTitle}>{t('cmp.panel.said')}</p>
@@ -98,26 +100,38 @@ function PanelBody({ complaint, layout, now, onAct }: PanelProps & { complaint: 
       </div>
       <dl className={styles.rows}>
         {parsed.channel ? <div><dt>{t('cmp.f.channel')}</dt><dd>{parsed.channel}</dd></div> : null}
-        <div><dt>{t('cmp.f.customer')}</dt><dd>{complaint.customerName} · {complaint.customerPhone}</dd></div>
-        <div><dt>{t('cmp.f.lead')}</dt><dd><Link to={`/admin/leads/${encodeURIComponent(complaint.leadId)}`} className={styles.inlineLink} data-testid="complaint-lead-link">{lead}</Link></dd></div>
+        <div><dt>{t('cmp.f.customer')}</dt><dd>{complaint.customerName ?? '—'} · {complaint.customerPhone}</dd></div>
+        <div>
+          <dt>{t('cmp.f.lead')}</dt>
+          <dd>{leadId ? <Link to={`/admin/leads/${encodeURIComponent(leadId)}`} className={styles.inlineLink} data-testid="complaint-lead-link">{leadNumber(leadId)}</Link> : <span className={styles.mutedValue}>{t('cmp.f.leadNone')}</span>}</dd>
+        </div>
         <div>
           <dt>{t('cmp.f.order')}</dt>
-          <dd>{complaint.orderId ? <Link to={`/admin/orders/${encodeURIComponent(complaint.orderId)}`} className={styles.inlineLink}>{orderNumber({ id: complaint.orderId, leadId: complaint.leadId })}</Link> : <span className={styles.mutedValue}>{t('cmp.f.orderNone')}</span>}</dd>
+          <dd>{complaint.orderId ? <Link to={`/admin/orders/${encodeURIComponent(complaint.orderId)}`} className={styles.inlineLink}>{orderNumber({ id: complaint.orderId, leadId })}</Link> : <span className={styles.mutedValue}>{t('cmp.f.orderNone')}</span>}</dd>
         </div>
+        {complaint.claimedOrderNumber ? <div><dt>{t('cmp.f.claimedOrder')}</dt><dd>{complaint.claimedOrderNumber}</dd></div> : null}
         <div><dt>{t('cmp.f.stream')}</dt><dd>{complaint.stream ? <span className={styles.code}>{complaint.stream.code}</span> : <span className={styles.mutedValue}>{t('cmp.f.streamNone')}</span>}</dd></div>
         <div>
           <dt>{t('cmp.f.creative')}</dt>
-          <dd>{complaint.creativeId ? <Link to={`/admin/products/${encodeURIComponent(complaint.productId)}`} className={styles.inlineLink}>#{complaint.creativeId}</Link> : <span className={styles.mutedValue}>{t('cmp.f.creativeNone')}</span>}</dd>
+          <dd>{complaint.creativeId && productId ? <Link to={`/admin/products/${encodeURIComponent(productId)}`} className={styles.inlineLink}>#{complaint.creativeId}</Link> : <span className={styles.mutedValue}>{t('cmp.f.creativeNone')}</span>}</dd>
         </div>
         <div><dt>{t('cmp.f.source')}</dt><dd>{source}</dd></div>
         {complaint.reviewedBy && complaint.status !== 'CLOSED' ? (
           <div><dt>{t('cmp.f.reviewedBy')}</dt><dd>{t('cmp.f.reviewedValue', { name: reviewer ?? `#${complaint.reviewedBy}`, time: complaintTime(complaint.reviewedAt, t, now) })}</dd></div>
         ) : null}
       </dl>
-      <p className={styles.note}>
-        <Info aria-hidden />
-        <span>{t('cmp.panel.recording')} <Link to={`/admin/leads/${encodeURIComponent(complaint.leadId)}#lead-attempts`} className={styles.inlineLink}>{t('cmp.panel.openLead')}</Link></span>
-      </p>
+      {complaint.verified ? null : (
+        <p className={styles.note} data-testid="complaint-unverified">
+          <Info aria-hidden />
+          <span>{t('cmp.panel.unverified')}</span>
+        </p>
+      )}
+      {leadId ? (
+        <p className={styles.note}>
+          <Info aria-hidden />
+          <span>{t('cmp.panel.recording')} <Link to={`/admin/leads/${encodeURIComponent(leadId)}#lead-attempts`} className={styles.inlineLink}>{t('cmp.panel.openLead')}</Link></span>
+        </p>
+      ) : null}
     </div>
   );
 

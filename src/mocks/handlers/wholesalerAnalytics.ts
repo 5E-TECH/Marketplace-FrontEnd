@@ -210,7 +210,8 @@ export function mockStaleLots(wholesaler: MockInboundWholesaler, productId: stri
     return [{
       id: lot.id, number: lot.number, stockLotId: lot.expiryDate ? lot.id : null, batch: line?.batch ?? null, productId: lot.productId,
       productName: lot.productName, sku: line?.sku ?? '', variantId: line?.variantId ?? '', receivedAt: lot.receivedAt, lastSaleAt,
-      daysWithoutSale: days, onHand: lot.onHand, expiryDate: lot.expiryDate, notifiedAt: notified, returnRequest: openReturnRequestOf(lot.id),
+      // BE-118: `totalOnHand` — partiyaning omborda turgan jami donasi, `onHand` ga teng (mockda yacheyka bo'laklari yo'q).
+      daysWithoutSale: days, onHand: lot.onHand, totalOnHand: lot.onHand, expiryDate: lot.expiryDate, notifiedAt: notified, returnRequest: openReturnRequestOf(lot.id),
       wholesalerId: wholesaler.id, lastSaleOn,
     }];
   });
@@ -221,7 +222,7 @@ export function mockStaleLots(wholesaler: MockInboundWholesaler, productId: stri
 const cabinetView = (lot: StaleLot): Schemas['WholesalerStaleLotDto'] => ({
   id: lot.id, number: lot.number, stockLotId: lot.stockLotId, batch: lot.batch, productId: lot.productId, productName: lot.productName, sku: lot.sku,
   variantId: lot.variantId, receivedAt: lot.receivedAt, lastSaleAt: lot.lastSaleAt, daysWithoutSale: lot.daysWithoutSale, onHand: lot.onHand,
-  expiryDate: lot.expiryDate, notifiedAt: lot.notifiedAt, returnRequest: lot.returnRequest,
+  totalOnHand: lot.totalOnHand, expiryDate: lot.expiryDate, notifiedAt: lot.notifiedAt, returnRequest: lot.returnRequest,
 });
 
 /** Xabar matnidagi partiyalar — 5 tasi, qolgani «va yana N ta» (backend `listText`). */

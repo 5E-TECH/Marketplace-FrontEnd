@@ -20,8 +20,9 @@ import { responseOf } from './settlementResponse';
 
 const settlement = (patch: Partial<FinanceSettlement> & Pick<FinanceSettlement, 'id'>): FinanceSettlement => ({
   number: `AS-${patch.id.padStart(6, '0')}`, wholesalerId: '1', periodStart: '2026-12-07', periodEnd: '2026-12-13', returnWindowDays: 10,
-  status: 'READY', totalAmount: 0, exportedTotal: null, debtDeducted: 0, exportedAt: null, createdAt: '2026-12-14T04:00:00.000Z',
-  paidAt: null, paidBy: null, pendingAmount: null, pendingQty: null, itemsCount: 0, ...patch,
+  status: 'READY', totalAmount: 0, storageAmount: 0, storage: [], earlyPaymentAmount: 0, earlyPayments: [], payoutAmount: 0, exportedTotal: null,
+  debtDeducted: 0, carriedDebt: 0, exportedAt: null, createdAt: '2026-12-14T04:00:00.000Z', paidAt: null, paidBy: null, pendingAmount: null,
+  pendingQty: null, itemsCount: 0, ...patch,
 });
 
 const SETTINGS: SettlementSettings = {

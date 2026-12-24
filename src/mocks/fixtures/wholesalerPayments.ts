@@ -103,6 +103,8 @@ export interface MockSettlement {
   totalAmount: number;
   exportedTotal: number | null;
   debtDeducted: number;
+  /** BE-118: muzlatishda yopilmagan qarz — keyingi aktdan ushlanadi (READY da 0). */
+  carriedDebt: number;
   exportedAt: string | null;
   createdAt: string;
   paidAt: string | null;
@@ -122,7 +124,7 @@ export interface MockSettlement {
 function seedSettlements(): MockSettlement[] {
   return [{
     id: '1', number: 'AS-0001', wholesalerId: '7', periodStart: '2027-01-04', periodEnd: '2027-01-10', returnWindowDays: 10, status: 'READY',
-    totalAmount: 0, exportedTotal: null, debtDeducted: 0, exportedAt: null, createdAt: at('2027-01-11', '09:00'), paidAt: null, paidBy: null, items: [],
+    totalAmount: 0, exportedTotal: null, debtDeducted: 0, carriedDebt: 0, exportedAt: null, createdAt: at('2027-01-11', '09:00'), paidAt: null, paidBy: null, items: [],
     pendingAmount: 17_480_000, pendingQty: 146, acceptedAt: null, acceptedBy: null, acceptedTotal: null, disputes: [],
   }];
 }
@@ -181,7 +183,7 @@ export const mockSettlementNumber = (id: string) => `AS-${id.padStart(6, '0')}`;
 /** e2e va skrinshot: qo'shimcha akt (masalan, qatorli READY, EXPORTED, PAID). Yangisi tepada. */
 export function addMockSettlement(patch: Partial<MockSettlement> & Pick<MockSettlement, 'id' | 'number' | 'periodStart' | 'periodEnd'>): MockSettlement {
   const settlement: MockSettlement = {
-    wholesalerId: '7', returnWindowDays: 10, status: 'READY', totalAmount: 0, exportedTotal: null, debtDeducted: 0, exportedAt: null,
+    wholesalerId: '7', returnWindowDays: 10, status: 'READY', totalAmount: 0, exportedTotal: null, debtDeducted: 0, carriedDebt: 0, exportedAt: null,
     createdAt: at(addDays(patch.periodEnd, 1), '09:00'), paidAt: null, paidBy: null, items: [], pendingAmount: null, pendingQty: null,
     acceptedAt: null, acceptedBy: null, acceptedTotal: null, disputes: [], ...patch,
   };
@@ -189,7 +191,10 @@ export function addMockSettlement(patch: Partial<MockSettlement> & Pick<MockSett
   return settlement;
 }
 
-/** Backend `PAYOUT`: muzlatilgan summa yoki qarz ushlangandan keyingi qoldiq. */
+/**
+ * Backend `PAYOUT` (`payoutAmount`): muzlatilgan summa yoki ushlanmalardan keyingi qoldiq. Mockda saqlash xizmati (BE-118)
+ * va erta to'lov (BE-120) yo'q — ayiriladigani faqat qarz.
+ */
 export const mockPayout = (item: MockSettlement) => item.exportedTotal ?? Math.max(0, item.totalAmount - item.debtDeducted);
 /** Qabul amalda: summa qabuldan keyin o'zgarmagan. */
 export const mockAccepted = (item: MockSettlement) => item.acceptedAt !== null && item.acceptedTotal === mockPayout(item);
@@ -197,12 +202,13 @@ export const mockAccepted = (item: MockSettlement) => item.acceptedAt !== null &
 export const settlementsOfWholesaler = (wholesalerId: string) =>
   paymentsStore.settlements.filter((item) => item.wholesalerId === wholesalerId).sort((a, b) => b.periodEnd.localeCompare(a.periodEnd) || Number(b.id) - Number(a.id));
 
-/** `WholesalerSettlementDto` (`items` siz — ro'yxat). */
+/** `WholesalerSettlementDto` (`items` siz — ro'yxat). Saqlash xizmati va erta to'lov mockda yo'q — 0 va bo'sh qatorlar. */
 export function settlementDto(item: MockSettlement, withItems = false) {
   return {
     id: item.id, number: item.number, wholesalerId: item.wholesalerId, periodStart: item.periodStart, periodEnd: item.periodEnd,
-    returnWindowDays: item.returnWindowDays, status: item.status, totalAmount: item.totalAmount, exportedTotal: item.exportedTotal,
-    debtDeducted: item.debtDeducted, exportedAt: item.exportedAt, createdAt: item.createdAt, paidAt: item.paidAt, paidBy: item.paidBy,
+    returnWindowDays: item.returnWindowDays, status: item.status, totalAmount: item.totalAmount, storageAmount: 0, storage: [],
+    earlyPaymentAmount: 0, earlyPayments: [], payoutAmount: mockPayout(item), exportedTotal: item.exportedTotal,
+    debtDeducted: item.debtDeducted, carriedDebt: item.carriedDebt, exportedAt: item.exportedAt, createdAt: item.createdAt, paidAt: item.paidAt, paidBy: item.paidBy,
     pendingAmount: item.pendingAmount, pendingQty: item.pendingQty, itemsCount: item.items.length, ...(withItems ? { items: item.items } : {}),
   };
 }

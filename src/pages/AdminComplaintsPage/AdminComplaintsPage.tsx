@@ -119,7 +119,7 @@ function ComplaintsBoard({ routeId, phone, now }: { routeId: string | null; phon
   const sellerOptions = useMemo(() => {
     const known = new Map((people.data ?? []).map((person) => [person.id, person.name]));
     // Ro'yxatdagi sotuvchilar ham tanlovda (100 tadan keyingi sotuvchi ham ko'rinsin).
-    for (const item of items) if (!known.has(item.affiliateId)) known.set(item.affiliateId, item.affiliateName ?? `#${item.affiliateId}`);
+    for (const item of items) if (item.affiliateId && !known.has(item.affiliateId)) known.set(item.affiliateId, item.affiliateName ?? `#${item.affiliateId}`);
     if (seller && !known.has(seller)) known.set(seller, `#${seller}`);
     return [{ value: '', label: t('cmp.filter.all') }, ...[...known].map(([value, label]) => ({ value, label }))];
   }, [people.data, items, seller, t]);
