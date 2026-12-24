@@ -66,9 +66,9 @@ async function openDialog(page: Page, scope: Locator): Promise<Locator> {
 }
 
 async function fillDialog(dialog: Locator, current: string, next: string, confirm = next) {
-  await dialog.getByLabel('Hozirgi parol').fill(current);
+  await dialog.getByLabel('Joriy parol').fill(current);
   await dialog.getByLabel('Yangi parol', { exact: true }).fill(next);
-  await dialog.getByLabel('Yangi parolni tasdiqlang').fill(confirm);
+  await dialog.getByLabel('Yangi parolni takrorlang').fill(confirm);
   await dialog.getByRole('button', { name: 'Saqlash' }).click();
 }
 
@@ -136,7 +136,7 @@ test('hozirgi parol noto‘g‘ri — maydon xatosi; yangi parol qisqa yoki hozi
 
   // Bo'sh — hamma maydon so'raladi.
   await dialog.getByRole('button', { name: 'Saqlash' }).click();
-  await expect(dialog.getByText('Hozirgi parolni kiriting')).toBeVisible();
+  await expect(dialog.getByText('Joriy parolni kiriting')).toBeVisible();
   await expect(dialog.getByText('Yangi parolni kiriting')).toHaveCount(2);
 
   let requests = 0;
@@ -146,14 +146,14 @@ test('hozirgi parol noto‘g‘ri — maydon xatosi; yangi parol qisqa yoki hozi
   await fillDialog(dialog, 'Secure123', 'qisqa');
   await expect(dialog.getByText('Parol kamida 8 belgi bo‘lsin')).toBeVisible();
   await fillDialog(dialog, NEW_PASSWORD, NEW_PASSWORD);
-  await expect(dialog.getByText('Yangi parol hozirgisidan boshqa bo‘lsin')).toBeVisible();
+  await expect(dialog.getByText('Yangi parol joriy paroldan boshqa bo‘lsin')).toBeVisible();
   await fillDialog(dialog, 'Secure123', NEW_PASSWORD, 'BoshqaParol2026');
   await expect(dialog.getByText('Parollar bir xil emas')).toBeVisible();
   expect(requests).toBe(0);
 
   // Server: hozirgi parol noto'g'ri (400 `details[currentPassword]`) — maydonda, oyna ochiq.
   await fillDialog(dialog, 'xato', NEW_PASSWORD);
-  await expect(dialog.getByText('Hozirgi parol noto‘g‘ri')).toBeVisible();
+  await expect(dialog.getByText('Joriy parol noto‘g‘ri')).toBeVisible();
   await expect(dialog).toBeVisible();
   expect(findMockUser(STAFF_OPERATOR)?.password).toBeUndefined();
 

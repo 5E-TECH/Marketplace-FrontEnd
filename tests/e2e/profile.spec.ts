@@ -108,9 +108,9 @@ test('parol oynasi: takror mos kelmasa — xato, so‘rov yuborilmaydi', async (
   await page.goto('/profile');
   await page.getByRole('button', { name: 'Parolni almashtirish' }).click();
   const dialog = page.getByTestId('profile-change-password');
-  await dialog.getByLabel('Hozirgi parol').fill('Secure123');
+  await dialog.getByLabel('Joriy parol').fill('Secure123');
   await dialog.getByLabel('Yangi parol', { exact: true }).fill('YangiParol2026');
-  await dialog.getByLabel('Yangi parolni tasdiqlang').fill('BoshqaParol2026');
+  await dialog.getByLabel('Yangi parolni takrorlang').fill('BoshqaParol2026');
   await dialog.getByRole('button', { name: 'Saqlash' }).click();
   await expect(dialog.getByText('Parollar bir xil emas')).toBeVisible();
   expect(requests).toBe(0);
@@ -130,9 +130,9 @@ test('parol POST /auth/password/change bilan almashadi — PATCH yo‘q, yangi t
   await page.goto('/profile');
   await page.getByRole('button', { name: 'Parolni almashtirish' }).click();
   const dialog = page.getByTestId('profile-change-password');
-  await dialog.getByLabel('Hozirgi parol').fill('Secure123');
+  await dialog.getByLabel('Joriy parol').fill('Secure123');
   await dialog.getByLabel('Yangi parol', { exact: true }).fill('YangiParol2026');
-  await dialog.getByLabel('Yangi parolni tasdiqlang').fill('YangiParol2026');
+  await dialog.getByLabel('Yangi parolni takrorlang').fill('YangiParol2026');
   await dialog.getByRole('button', { name: 'Saqlash' }).click();
 
   await expect(page.getByText('Parol almashtirildi. Boshqa qurilmalardagi sessiyalar yopildi.')).toBeVisible();
