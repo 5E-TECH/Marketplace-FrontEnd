@@ -16,6 +16,7 @@ import type {
   LeadAddressChange,
   LeadCard,
   LeadItem,
+  LeadLinked,
   LeadPrice,
   LeadProductInfo,
   LeadResultAccepted,
@@ -32,13 +33,14 @@ import { mockPricingParams, TARIFF } from '../fixtures/adminProducts';
 import { layerOf } from '../policyLayers';
 import { REGION_TREE } from '../fixtures/regions';
 import { createOrderFromLead, MOCK_OPERATORS, mockOperatorLoad, mockOperatorOverride, type MockOrderExtraItem } from '../orderStore';
-import { checkMockCallResult, getMockCall, hangupMockCall, mockAttemptCall, mockCallEnabled, mockLiveCall, mockOperatorPhone, mockTelephony, resetMockTelephony, startMockCall } from '../telephony';
+import { checkMockCallResult, getMockCall, hangupMockCall, mockAttemptCall, mockCallEnabled, mockLiveCall, mockOperatorPhone, mockPhoneRevealed, mockTelephony, resetMockTelephony, startMockCall } from '../telephony';
 import { resetMockDeviceBinding } from '../deviceBinding';
 import { mobileMissing, remoteMobileChecked, resetMockRemoteWork } from '../remoteWork';
 import { deliveryView, elchiTariffFor } from '../pricingCalculator';
 import { recordMockStateEvent } from '../shiftStore';
 import { API, fail, ok, seeded } from '../utils';
 import { currentMockUser } from './auth';
+import { findMockUserById } from '../fixtures/users';
 import { mockQualityStats } from './callEvaluations';
 import { mockMayTakeLead } from '../leadDistributionStore';
 
@@ -332,7 +334,6 @@ function makeLead(seed: Seed): LeadCard {
     customerName: seed.name,
     // Backend `maskPhone` (lead-card.service): faqat oxirgi 4 raqam — `****4567`.
     phoneMasked: `****${seed.last4 ?? String(seeded(seed.id, 1000, 9999))}`,
-    // BE-139: to'liq raqam faqat `OPERATOR_PHONE_REVEAL` yoqilganda (sukut — o'chiq) — mockda null.
     phone: null,
     product: { id: offer.id, name: offer.name, salePrice: offer.salePrice },
     quantity,
@@ -364,7 +365,80 @@ function makeLead(seed: Seed): LeadCard {
  * Javobdagi karta: skript — admin offer sozlamasida yozilgani (FE-12 TC3, `PUT /admin/offer-content`), bo'lmasa
  * namuna skript joriy narx va manzil bilan. BE-90: skript lid operatorining (so'rovchi) profil tilida.
  */
-function present(lead: LeadCard, operator: { language: 'uz' | 'ru' } | null = null): LeadCard {
+/**
+ * Mijozning to'liq raqami (backend `lead.phone_e164`): kartadagi `phoneMasked` ning oxirgi 4 raqami bilan bir xil;
+ * dizayndagi Aziza (L-1284, ****4567) — +998 90 123 45 67, qolganlari lid ID sidan barqaror.
+ */
+export function mockLeadPhone(lead: Pick<LeadCard, 'id' | 'phoneMasked'>): string {
+  const last4 = lead.phoneMasked.replace(/\D/g, '').slice(-4).padStart(4, '0');
+  // FE-108: bog'langan arizalar — bitta mijoz, bitta raqam (guruhdagi birinchi lid raqami).
+  const key = SAME_PHONE[lead.id] ?? lead.id;
+  const middle = key === 'L-1284' ? '123' : String(seeded(`${key}:phone`, 100, 999));
+  return `+99890${middle}${last4}`;
+}
+
+/** Workspace so'rovchisi (`currentMockUser`): rol va ish joyi — to'liq raqam shu bo'yicha beriladi. */
+type CardViewer = { id: string; name: string; role: string; language?: 'uz' | 'ru' };
+
+/** Nazoratchi jamoasida shu operator bormi (BE-55, `OPERATOR_TEAM_RPC.OF_SUPERVISOR`). */
+function supervises(supervisorId: string, operatorId: string): boolean {
+  const team = db.teams.find((item) => item.supervisorId === supervisorId);
+  return Boolean(team) && findMockUserById(operatorId)?.staff?.teamId === team?.id;
+}
+
+/**
+ * BE-139 (`PhoneRevealService.withPhone`): mijozning to'liq raqami (E.164) — telefoniyasiz rejim yoqilgan
+ * (`OPERATOR_PHONE_REVEAL`, telefoniya ulanmagan), lid BOOKED va bron muddati o'tmagan, so'rovchi OPERATOR_LEAD yoki
+ * SUPERVISOR: bron egasi yoki egasi jamoasining nazoratchisi. Admin va superadmin — yo'q. Avval audit
+ * (`lead.phone.reveal`, raqamsiz), keyin raqam; qolgan hamma holda — null.
+ */
+export function mockRevealPhone(lead: Pick<LeadCard, 'id' | 'status' | 'bookedUntil'>, phone: string, viewer: CardViewer | null): string | null {
+  if (!viewer || !mockPhoneRevealed()) return null;
+  if (lead.status !== 'BOOKED' || !lead.bookedUntil || Date.parse(lead.bookedUntil) <= Date.now()) return null;
+  if (viewer.role !== 'OPERATOR_LEAD' && viewer.role !== 'SUPERVISOR') return null;
+  const holder = mockLeadHolder(lead.id);
+  if (!holder) return null;
+  // Mock: hamma operator — umumiy namuna ish joyi (Dilnoza R.); nazoratchi — o'z ish joyi yoki jamoasi.
+  const own = viewer.role === 'OPERATOR_LEAD' ? current().owned.has(lead.id) : holder.id === viewer.id;
+  if (!own && !(viewer.role === 'SUPERVISOR' && supervises(viewer.id, holder.id))) return null;
+  db.userAudit.unshift({
+    id: `UA-${Date.now().toString(36)}-${db.userAudit.length.toString()}`, createdAt: new Date().toISOString(), actorId: viewer.id, actorName: viewer.name,
+    action: 'lead.phone.reveal', entityType: 'Lead', entityId: lead.id, meta: { role: viewer.role, operatorId: holder.id, ip: '127.0.0.1' },
+  });
+  return phone;
+}
+
+/** Sotuvchi sahifasi kodi (BE-141 taklifi, fe-108 §1): saytdagi savatdan kelgan lidda sahifa yo'q — null. */
+const streamCodeOf = (lead: LeadCard) => (lead.source === 'SITE' ? null : mockStreamOf(lead.id));
+
+/**
+ * BE-141 taklifi (fe-108 §2): shu lid bilan bog'langan arizalar — bir raqam, bir mahsulot, boshqa sotuvchi sahifasi.
+ * Guruh `seedMockLinkedLeads` bilan qo'shiladi (sukutdagi navbatda yo'q).
+ */
+const linkedIds = (id: string) => current().links.find((group) => group.includes(id))?.filter((item) => item !== id) ?? [];
+const linkedLeadsOf = (id: string) => linkedIds(id).map((item) => current().leads.get(item)).filter((lead): lead is LeadCard => Boolean(lead));
+
+function linkedDto(lead: LeadCard): LeadLinked {
+  return {
+    id: lead.id, createdAt: lead.createdAt, status: lead.status, streamCode: streamCodeOf(lead),
+    productName: lead.product.name, quantity: lead.quantity, salePrice: lead.product.salePrice,
+  };
+}
+
+/**
+ * Backend `previousLeads` (lead-card.service): shu raqamdagi boshqa lidlar, `mergedIntoId` siz (birlashtirilgani
+ * chiqmaydi), yangisi birinchi, ko'pi bilan 10. Bog'langan arizalar ham shu yerga tushadi — UI ularni ajratadi.
+ */
+function previousOf(lead: LeadCard): LeadCard['previousLeads'] {
+  const linked = linkedLeadsOf(lead.id)
+    .filter((item) => item.status !== 'MERGED')
+    .map((item) => ({ id: item.id, createdAt: item.createdAt, productName: item.product.name, status: item.status, orderId: item.orderId, orderStatus: null, rejectReason: item.rejectReason }));
+  return linked.length
+    ? [...linked, ...lead.previousLeads].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, 10)
+    : lead.previousLeads;
+}
+
+function present(lead: LeadCard, operator: CardViewer | null = null): LeadCard {
   // Backend: `items` faqat 2+ qatorda; birinchi qator soni — lidning o'z soni. Taklif (fe-29 §3): og'irlik va qoldiq.
   const items: LeadItem[] = lead.items.length > 1
     ? lead.items.map((item, index) => {
@@ -374,7 +448,11 @@ function present(lead: LeadCard, operator: { language: 'uz' | 'ru' } | null = nu
     : [];
   const operatorLanguage = operator?.language ?? 'uz';
   const picked = pickScript(lead, operatorLanguage);
-  return { ...lead, items, attempts: withCalls(lead.attempts), callScript: picked.text, callScriptLanguage: picked.language, operatorLanguage };
+  return {
+    ...lead, items, attempts: withCalls(lead.attempts), callScript: picked.text, callScriptLanguage: picked.language, operatorLanguage,
+    phone: mockRevealPhone(lead, mockLeadPhone(lead), operator), previousLeads: previousOf(lead), streamCode: streamCodeOf(lead),
+    linkedLeads: linkedLeadsOf(lead.id).map(linkedDto),
+  };
 }
 
 /** Qatorlar o'zgardi (BE-34, BE-45): karta narxi qayta hisoblanadi (manzil — yetkazish turi bo'lmasa narx yo'q). */
@@ -427,6 +505,10 @@ interface OperatorStore {
   itemSeq: number;
   /** FE-32: operator bo'lmagan xodimlar (nazoratchi, superadmin) ish joyi — har biriga o'zi (backend `operator_state` qatori). */
   desks: Map<string, OwnDesk>;
+  /** BE-141 taklifi (fe-108): bog'langan arizalar guruhlari (bir raqam, bir mahsulot, turli sotuvchi sahifasi). */
+  links: string[][];
+  /** Bog'langan ariza tasdiqlangani uchun server «Takror» bilan yopgan lid → tasdiqlangan lid va o'sha ish joyi (409). */
+  closedBy: Map<string, { confirmedLeadId: string; desk: Desk }>;
 }
 
 type DeskState = Schemas['OperatorStateDto']['state'];
@@ -508,7 +590,7 @@ function createStore(): OperatorStore {
     leads, owned: new Set(['L-1284', 'L-1255', 'L-1253']), returned: [], stateSince: ago(20), log: seedLog(),
     stock: new Map(offers().map((offer) => [offer.id, offer.stock])), raceOnce: new Set(['L-1233']),
     originals: new Map([...leads.values()].map((lead) => [lead.id, lead.address])),
-    declined: new Map(), upsellWindow: null, itemSeq: 0, desks: new Map(),
+    declined: new Map(), upsellWindow: null, itemSeq: 0, desks: new Map(), links: [], closedBy: new Map(),
   };
 }
 
@@ -552,7 +634,7 @@ export function resetMockOperator(): void {
 
 /** Lid kelgan sotuvchi sahifasi (mock): dizayndagi Aziza — k7m2qa (Jasur T.), qolganlari barqaror tanlov. */
 const STREAMS = ['k7m2qa', 'p3v9tx', 'd2h6va', 'r9c4mn'] as const;
-const STREAM_OF: Record<string, string> = { 'L-1284': 'k7m2qa', 'L-1287': 'd2h6va', 'L-1291': 'h2q7vz' };
+const STREAM_OF: Record<string, string> = { 'L-1284': 'k7m2qa', 'L-1287': 'd2h6va', 'L-1291': 'h2q7vz', 'L-1301': 'k7m2qa', 'L-1302': 'p3v9tx' };
 export const mockStreamOf = (leadId: string) => STREAM_OF[leadId] ?? STREAMS[seeded(leadId, 0, STREAMS.length - 1)];
 
 export const mockOperatorLeads = (): LeadCard[] => all();
@@ -681,6 +763,35 @@ export function seedMockSiteCartLead({ booked = false }: { booked?: boolean } = 
   return current().leads.get(cart.id) ?? cart;
 }
 
+/** FE-108: bog'langan arizalar — Nodira ikki sotuvchi sahifasidan (k7m2qa, p3v9tx) bir tovarga ariza qoldirgan. */
+export const MOCK_LINKED_LEADS = ['L-1301', 'L-1302'] as const;
+/** Bog'langan guruhdagi lidlar bitta raqamda (`mockLeadPhone`). */
+const SAME_PHONE: Record<string, string> = { 'L-1302': 'L-1301' };
+
+/**
+ * BE-141 taklifi (fe-108 §2): bir mijoz ikki sotuvchi sahifasidan bir tovarga ariza qoldirgan — har biri o'z lidi,
+ * ikkalasi bog'langan. Birinchisi 4 daqiqa oldin (k7m2qa), ikkinchisi 1 daqiqa oldin (p3v9tx) — «Keyingi lid» ikkinchisini
+ * beradi va birinchisini ham shu operatorga bron qiladi. Oldingi lid — 20 kun oldin rad etilgan («Kerak emas»).
+ * Sukutdagi navbatga qo'shilmaydi (boshqa testlardagi navbat soni o'zgarmasin) — test yoki dev chaqiradi.
+ */
+export function seedMockLinkedLeads({ booked = false }: { booked?: boolean } = {}): LeadCard[] {
+  const previousLeads: LeadCard['previousLeads'] = [
+    { id: 'L-0912', createdAt: ago(20 * 24 * 60), productName: MOCK_PRODUCTS[1].name, status: 'REJECTED', orderId: null, orderStatus: null, rejectReason: 'NOT_NEEDED' },
+  ];
+  const [first, second] = MOCK_LINKED_LEADS;
+  const leads = [
+    makeLead({ id: first, name: 'Nodira', product: 0, address: 1, createdMinutesAgo: 4, last4: '3021', previousLeads }),
+    makeLead({ id: second, name: 'Nodira', product: 0, address: 1, createdMinutesAgo: 1, last4: '3021', previousLeads }),
+  ];
+  for (const lead of leads) {
+    current().leads.set(lead.id, lead);
+    current().originals.set(lead.id, lead.address);
+  }
+  current().links = [...current().links.filter((group) => !group.some((id) => (MOCK_LINKED_LEADS as readonly string[]).includes(id))), [...MOCK_LINKED_LEADS]];
+  if (booked) for (const lead of leads) bookMockLead(lead.id);
+  return leads.map((lead) => current().leads.get(lead.id) ?? lead);
+}
+
 /** «Buyurtma tasdiqlandi» — lid ma'lumotlari bilan buyurtma (FE-26: ro'yxat va kartada; FE-29: hamma qatorlar). */
 function confirmOrder(lead: LeadCard, quantity: number, operatorName: string) {
   const offer = offerOf(lead.product.id);
@@ -756,7 +867,8 @@ const isDue = (lead: LeadCard, now: number) => lead.status === 'CALLBACK' && (!l
  * (turi muhim emas — telefondan lid olishda MOBILE alohida tekshiriladi, 409). Nazoratchi o'z ish joyida (FE-32) — `desk`.
  */
 function stateDto(operatorId: string, desk: Desk = sharedDesk): OperatorStateInfo {
-  return { state: desk.state, activeBookings: activeBookings(desk), maxBookings: db.operator.maxBookings, since: desk.stateSince, callEnabled: mockCallEnabled(operatorId) };
+  // Taklif (fe-106 §2): `phoneReveal` — telefoniyasiz rejim, bron qilingan lid kartasida to'liq raqam keladi.
+  return { state: desk.state, activeBookings: activeBookings(desk), maxBookings: db.operator.maxBookings, since: desk.stateSince, callEnabled: mockCallEnabled(operatorId), phoneReveal: mockPhoneRevealed() };
 }
 
 const OWN_OPERATOR = 'U-0003';
@@ -882,6 +994,13 @@ const OUTCOME_STATUS: Record<Schemas['SubmitLeadResultDto']['outcome'], LeadStat
 const OUTCOMES = Object.keys(OUTCOME_STATUS);
 const REJECT_REASONS = ['TOO_EXPENSIVE', 'NOT_NEEDED', 'BOUGHT_ELSEWHERE', 'OTHER'];
 
+/** «Takror» asosiy lidi: o'zi emas; bog'langan ariza yoki shu mahsulotdagi avvalgi lid (backend `duplicateRoot`). */
+function duplicateRootOk(lead: LeadCard, targetId: string): boolean {
+  if (targetId === lead.id) return false;
+  if (linkedIds(lead.id).includes(targetId)) return true;
+  return lead.previousLeads.some((item) => item.id === targetId && item.productName === lead.product.name);
+}
+
 function validateResult(lead: LeadCard, body: Partial<Schemas['SubmitLeadResultDto']>) {
   const { outcome } = body;
   if (!outcome || !OUTCOMES.includes(outcome)) return fail(400, 'VALIDATION_ERROR', 'Natija tanlanmagan');
@@ -889,9 +1008,25 @@ function validateResult(lead: LeadCard, body: Partial<Schemas['SubmitLeadResultD
   if (outcome === 'REJECTED' && body.rejectReason === 'OTHER' && !body.comment?.trim()) return fail(400, 'VALIDATION_ERROR', '«Boshqa sabab» — izoh majburiy');
   if (outcome === 'CALL_LATER' && !body.callbackAt) return fail(400, 'VALIDATION_ERROR', 'Qayta qo‘ng‘iroq vaqti majburiy');
   if (body.callbackAt && (Number.isNaN(Date.parse(body.callbackAt)) || Date.parse(body.callbackAt) <= Date.now())) return fail(400, 'VALIDATION_ERROR', 'Qayta qo‘ng‘iroq vaqti o‘tib ketgan');
-  if (outcome === 'DUPLICATE' && !lead.previousLeads.some((item) => item.id === body.duplicateOfLeadId)) return fail(400, 'VALIDATION_ERROR', 'Avvalgi lid tanlanmagan');
+  // Backend `submitResult` → `duplicateRoot`: shu raqam va shu mahsulotdagi boshqa lid (BE-141 taklifi: bog'langan ariza ham).
+  if (outcome === 'DUPLICATE' && !body.duplicateOfLeadId) return fail(400, 'VALIDATION_ERROR', ['duplicateOfLeadId avvalgi lid ID si majburiy']);
+  if (outcome === 'DUPLICATE' && !duplicateRootOk(lead, String(body.duplicateOfLeadId))) return fail(400, 'VALIDATION_ERROR', ['duplicateOfLeadId shu raqam va mahsulotdagi boshqa lid bo‘lishi kerak']);
   if (outcome === 'CONFIRMED' && !lead.address?.confirmedAt) return fail(400, 'ADDRESS_NOT_CONFIRMED', 'Manzil tasdiqlanmagan');
   return null;
+}
+
+/** Tasdiqlangan lidning bog'langan ochiq arizalari → «Takror» (MERGED, tarixda sabab); yopilganlar ID si. */
+function closeLinked(confirmedLeadId: string, desk: Desk): string[] {
+  const closed: string[] = [];
+  for (const other of linkedLeadsOf(confirmedLeadId)) {
+    if (!isOpen(other) && other.status !== 'BOOKED') continue;
+    const merged = { ...withStatus(other, 'MERGED', 'Tizim', `Takror: mijoz bog‘langan arizani (${confirmedLeadId}) tasdiqladi — haq yozilmaydi`), bookedUntil: null, nextAttemptAt: null };
+    current().leads.set(other.id, dropUpsellLines(merged, 'bog‘langan ariza tasdiqlandi'));
+    for (const item of allDesks()) item.owned.delete(other.id);
+    current().closedBy.set(other.id, { confirmedLeadId, desk });
+    closed.push(other.id);
+  }
+  return closed;
 }
 
 // ── FE-29: qo'shimcha taklif (BE-45) ──
@@ -1044,6 +1179,13 @@ export const operatorHandlers = [
     current().leads.set(lead.id, booked);
     desk.owned.add(lead.id);
     current().declined.delete(lead.id);
+    // BE-141 taklifi (fe-108 §2): bog'langan ochiq arizalar shu operatorga birga beriladi (bron chegarasi asosiy lidga).
+    for (const other of linkedLeadsOf(lead.id)) {
+      if (!isOpen(other) || taken(other.id)) continue;
+      current().leads.set(other.id, { ...withStatus(other, 'BOOKED', shortName(user?.name), `Bog‘langan ariza ${lead.id} bilan birga berildi`), bookedUntil: booked.bookedUntil });
+      desk.owned.add(other.id);
+      current().declined.delete(other.id);
+    }
     return ok(present(booked, user));
   }),
 
@@ -1069,6 +1211,11 @@ export const operatorHandlers = [
     sweep();
     const desk = deskOf(user);
     const lead = mine(desk).find((item) => item.id === String(params.id) && (item.status === 'BOOKED' || item.status === 'CALLBACK'));
+    // BE-141 taklifi (fe-108 §5): mijoz bog'langan boshqa arizasini tasdiqlagan — bu lid server tomonidan «Takror» bilan yopilgan.
+    const gone = lead ? null : current().closedBy.get(String(params.id));
+    if (gone && gone.desk === desk) {
+      return fail(409, 'LINKED_LEAD_CONFIRMED', `Mijoz bog‘langan arizasini tasdiqladi (${gone.confirmedLeadId}) — bu lid «Takror» bilan yopildi`, undefined, { confirmedLeadId: gone.confirmedLeadId });
+    }
     if (!lead) return fail(404, 'NOT_FOUND', 'Lid topilmadi yoki bron muddati tugagan');
     const body = (await request.json().catch(() => ({}))) as Partial<Schemas['SubmitLeadResultDto']>;
     const invalid = validateResult(lead, body);
@@ -1140,7 +1287,14 @@ export const operatorHandlers = [
     });
     // «Keyinroq» va «O'ylab ko'radi» — lid operatorda qoladi; javobsiz — umumiy navbatga; qolgani yopiladi.
     if (outcome !== 'CALL_LATER' && outcome !== 'THINKING') desk.owned.delete(lead.id);
-    const accepted: LeadResultAccepted = { leadId: lead.id, status, nextAttemptAt, ...(outcome === 'CONFIRMED' ? { stockAvailable } : {}) };
+    // BE-141 taklifi (fe-108 §3): «Takror» — mijoz tanlagan bog'langan ariza shu operatorda bronda bo'lsa, bron yangilanadi.
+    const target = outcome === 'DUPLICATE' ? current().leads.get(String(body.duplicateOfLeadId)) : undefined;
+    if (target && target.status === 'BOOKED' && desk.owned.has(target.id) && linkedIds(lead.id).includes(target.id)) {
+      current().leads.set(target.id, { ...target, bookedUntil: ahead(BOOKING_MINUTES) });
+    }
+    // BE-141 taklifi (fe-108 §4): tasdiqda bog'langan ochiq arizalar server tomonidan «Takror» bilan yopiladi — haq yozilmaydi.
+    const closedAsDuplicate = outcome === 'CONFIRMED' ? closeLinked(lead.id, desk) : [];
+    const accepted: LeadResultAccepted = { leadId: lead.id, status, nextAttemptAt, ...(outcome === 'CONFIRMED' ? { stockAvailable, closedAsDuplicate } : {}) };
     return ok(accepted);
   }),
 

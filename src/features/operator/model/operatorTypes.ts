@@ -45,12 +45,37 @@ export type LeadAttempt = Schemas['LeadAttemptDto'] & { operatorId?: string | nu
  */
 export type LeadItem = Schemas['LeadCardItemDto'] & { weightGrams?: number | null; available?: number | null };
 
+/**
+ * BE-141 (taklif, docs/api-taklif/fe-108-boglangan-ariza-takror.md §2): shu raqam va shu mahsulotga boshqa sotuvchi
+ * sahifasidan kelgan bog'langan ariza — har biri o'z lidi, ikkalasi bitta operatorga birga beriladi. Operator mijoz
+ * tanlaganini tasdiqlaydi, qolgani «Takror» (`DUPLICATE` → `MERGED`) bilan yopiladi.
+ */
+export interface LeadLinked {
+  id: string;
+  /** Ariza vaqti. */
+  createdAt: string;
+  status: Schemas['LeadCardDto']['status'];
+  /** Sotuvchi sahifasi kodi (`stream.code`); sahifasiz lidda — null. */
+  streamCode: string | null;
+  productName: string;
+  quantity: number;
+  /** Shu sahifadagi narx (dona), so'm — sotuvchilar narxi farq qilishi mumkin. */
+  salePrice: number;
+}
+
 export type LeadCard = Omit<Schemas['LeadCardDto'], 'price' | 'history' | 'attempts' | 'items'> & {
   price: LeadPrice | null;
   history: LeadHistoryEntry[];
   attempts: LeadAttempt[];
   /** Bitta tovarli lidda bo'sh; ko'p tovarda `price` — butun posilka (yetkazish bir marta, og'irliklar yig'indisi). */
   items: LeadItem[];
+  /** BE-141 (taklif, fe-108 §1): shu lid kelgan sotuvchi sahifasi kodi; sayt va sahifasiz lidda — null. */
+  streamCode?: string | null;
+  /**
+   * BE-141 (taklif, fe-108 §2): bog'langan arizalar (shu lidsiz), vaqt bo'yicha. Kelmasa yoki bo'sh — blok ko'rinmaydi,
+   * karta avvalgidek.
+   */
+  linkedLeads?: LeadLinked[] | null;
 };
 
 /**
@@ -66,8 +91,11 @@ export type LeadStatus = LeadCard['status'];
 export type LeadOutcome = Schemas['SubmitLeadResultDto']['outcome'];
 export type LeadRejectReason = NonNullable<Schemas['SubmitLeadResultDto']['rejectReason']>;
 export type LeadResultInput = Schemas['SubmitLeadResultDto'];
-/** `stockAvailable` — taklif: band qilingandan keyin omborda qolgan dona («band qilindi: mavjud 119»). */
-export type LeadResultAccepted = Schemas['LeadResultAcceptedDto'] & { stockAvailable?: number | null };
+/**
+ * `stockAvailable` — taklif: band qilingandan keyin omborda qolgan dona («band qilindi: mavjud 119»).
+ * `closedAsDuplicate` — BE-141 taklifi (fe-108 §4): tasdiqda server «Takror» bilan yopgan bog'langan lidlar ID si.
+ */
+export type LeadResultAccepted = Schemas['LeadResultAcceptedDto'] & { stockAvailable?: number | null; closedAsDuplicate?: string[] | null };
 export type OperatorQueueSummary = Schemas['OperatorQueueSummaryDto'];
 
 /**
@@ -115,7 +143,15 @@ export interface OperatorAttemptsPage {
  * `callEnabled` (BE-15): telefoniya ulangan va operatorga telefon biriktirilgan — «Qo'ng'iroq qilish» tugmasi;
  * false bo'lsa natija qo'lda kiritiladi (FE-08 dagidek).
  */
-export type OperatorStateInfo = Schemas['OperatorStateDto'] & { since?: string | null };
+export type OperatorStateInfo = Schemas['OperatorStateDto'] & {
+  since?: string | null;
+  /**
+   * Taklif (docs/api-taklif/fe-106-operator-toliq-raqam.md §1): telefoniyasiz rejim (BE-139) yoqilgan — bron qilingan
+   * lid kartasida `phone` keladi, operator o'z telefonidan qo'ng'iroq qiladi. Telefon va planshetda (FE-50) «Keyingi lid»
+   * server qo'ng'irog'isiz ham ochiladi. BE-139 bu belgini bermaydi — kelmasa false (avvalgidek).
+   */
+  phoneReveal?: boolean | null;
+};
 
 /**
  * Server qo'ng'irog'i (BE-15, T6): tizim avval operator telefonini (softfon yoki stol telefoni), keyin mijozni chaqiradi —

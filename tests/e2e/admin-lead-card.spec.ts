@@ -33,7 +33,7 @@ async function openCard(page: Page, id: string, base = '/admin/leads') {
 
 const admin = (page: Page) => signIn(page, '900000007', /\/admin\//);
 
-test('bronda: «Hozir», lid yo‘li, ko‘rsatkichlar, to‘liq raqam, tarix', async ({ page }) => {
+test('bronda: «Hozir», lid yo‘li, ko‘rsatkichlar, yashirin raqam (admin), tarix', async ({ page }) => {
   await admin(page);
   await openCard(page, 'L-1284');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('L-1284');
@@ -43,9 +43,10 @@ test('bronda: «Hozir», lid yo‘li, ko‘rsatkichlar, to‘liq raqam, tarix', 
   await expect(path.locator('[aria-current="step"]')).toContainText('yozib olinmoqda');
   await expect(now(page)).toContainText('1 / 6');
   await expect(now(page)).toContainText(/\d\d:\d\d qoldi/);
-  await expect(card(page).getByText('to‘liq raqam faqat adminga ko‘rinadi')).toBeVisible();
-  await expect(card(page).getByRole('button', { name: 'Raqamni nusxalash' })).toBeVisible();
-  await expect(card(page).getByRole('link', { name: 'Mijoz tarixi' })).toBeVisible();
+  // BE-139: `phone` admin va superadminga berilmaydi (faqat telefoniyasiz rejimda bron davomida operator va nazoratchiga).
+  await expect(card(page).getByText('Raqam yashirin — qo‘ng‘iroq tizim orqali')).toBeVisible();
+  await expect(card(page).getByRole('button', { name: 'Raqamni nusxalash' })).toHaveCount(0);
+  await expect(card(page).getByRole('link', { name: 'Mijoz tarixi' })).toHaveCount(0);
   await expect(card(page).getByText('Qisman rejim: markazgacha 30 000 so‘m')).toBeVisible();
   await expect(card(page).getByText('Dublikat yo‘q')).toBeVisible();
   await expect(card(page).getByText('L-0736')).toBeVisible();
