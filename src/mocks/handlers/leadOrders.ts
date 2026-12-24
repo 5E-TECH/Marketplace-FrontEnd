@@ -197,6 +197,15 @@ const SORTS: Record<string, (a: AdminLeadListItem, b: AdminLeadListItem) => numb
 /** Mock: lidning to'liq raqami (admin kartasi va telefon bo'yicha qidiruv uchun). */
 const mockFullPhone = (id: string) => receivedPhones.get(id) ?? `+998 90 ${id.slice(2, 5)} ${id.slice(-2)} ${seeded(id, 10, 99)}`;
 
+/**
+ * Mock: lid bazasidagi raqam (E.164, backend `lead.phone_e164`) — server ichki ishlari uchun (masalan shikoyatdagi
+ * niqob). Javobga to'liq raqam faqat `mockRevealPhone` orqali chiqadi (BE-139); bu funksiya audit yozmaydi.
+ */
+export function mockLeadStoredPhone(id: string): string {
+  const operatorLead = mockOperatorLeads().find((item) => item.id === id);
+  return operatorLead ? mockLeadPhone(operatorLead) : `+${mockFullPhone(id).replace(/\D/g, '')}`;
+}
+
 /** Nazoratchi yozuvlari (FE-11): lid kartasiga shu lid qo'ng'iroqlari (`attempts[].call`) qo'shiladi. */
 export const mockAdminLeadCard = (id: string, viewer: LeadViewer | null = null) => leadCard(id, viewer);
 
@@ -235,7 +244,7 @@ function leadCard(id: string, viewer: LeadViewer | null = null): AdminLeadCard |
   };
   // BE-139: `GET /admin/leads/{id}` da ham — telefoniyasiz rejimda, bron davomida nazoratchiga (o'z yoki jamoasi
   // operatorining broni), har berilish auditda; admin va superadmin — null.
-  const phone = mockRevealPhone({ id, status: row.status, bookedUntil: base.bookedUntil }, operatorLead ? mockLeadPhone(operatorLead) : `+${mockFullPhone(id).replace(/\D/g, '')}`, viewer);
+  const phone = mockRevealPhone({ id, status: row.status, bookedUntil: base.bookedUntil }, mockLeadStoredPhone(id), viewer);
   const history = base.history;
   const bookedAt = [...history].reverse().find((entry) => entry.toStatus === 'BOOKED')?.at ?? null;
   const closing = !['NEW', 'BOOKED', 'CALLBACK', 'CONFIRMED'].includes(row.status) ? [...history].reverse().find((entry) => entry.toStatus === row.status) : null;

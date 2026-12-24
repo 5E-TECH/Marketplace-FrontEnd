@@ -8,7 +8,7 @@ import { MOCK_AFFILIATES, orderStore } from '../orderStore';
 import { API, fail, ok, tashkentDate } from '../utils';
 import { currentMockUser } from './auth';
 import { openMockComplaintIncident } from './fraud';
-import { mockAdminLeadCard } from './leadOrders';
+import { mockAdminLeadCard, mockLeadStoredPhone } from './leadOrders';
 
 /**
  * FE-47: mijoz shikoyatlari mocki — backend BE-67 (`AdminComplaintsController` + `ComplaintService`, dev b0e9ab7) bilan
@@ -67,7 +67,8 @@ function leadRef(id: string): LeadRef | null {
     productName: card.product.name || null,
     orderId: card.orderId ?? card.order?.id ?? null,
     customerName: card.customerName,
-    phone: card.phone ?? '',
+    // Shikoyat bazadagi raqamni saqlaydi (javobda niqob) — kartadagi `phone` (BE-139, faqat bron davomida) emas.
+    phone: mockLeadStoredPhone(id),
   };
 }
 
