@@ -20,6 +20,10 @@ const uz = {
   'orw.granted.hidden': 'Mijoz raqami yashirin: faqat oxirgi 4 raqam, nusxalanmaydi.',
   'orw.granted.record': 'Suhbat yozib olinadi — mijozga ogohlantirish o‘zi eshittiriladi.',
   'orw.granted.booking': 'Bron 10 daqiqa, bir vaqtda {max} tagacha — kompyuterdagi kabi.',
+  // FE-106 (BE-139): telefoniyasiz rejim.
+  'orw.granted.callOwn': 'Mijozga o‘z telefoningizdan qo‘ng‘iroq qilasiz — lid kartasidagi «Qo‘ng‘iroq qilish» qo‘ng‘iroq oynasini ochadi.',
+  'orw.granted.fullNumber': 'Mijoz raqami to‘liq ko‘rinadi — faqat siz bron qilgan lidda.',
+  'orw.granted.resultManual': 'Suhbat yozilmaydi — natijani qo‘ng‘iroqdan keyin o‘zingiz belgilaysiz.',
 
   'orw.noCall.title': 'Qo‘ng‘iroq ulanmagan',
   'orw.noCall.text': 'Mobil raqamingiz qo‘ng‘iroq tizimiga biriktirilmagan — telefondan lid olib bo‘lmaydi. Admin xodim kartangizda mobil raqamni kiritadi; nazoratchiga ayting.',
@@ -173,6 +177,9 @@ const ru: Record<Key, string> = {
   'orw.granted.hidden': 'Номер клиента скрыт: только последние 4 цифры, не копируется.',
   'orw.granted.record': 'Разговор записывается — предупреждение клиенту проигрывается автоматически.',
   'orw.granted.booking': 'Бронь 10 минут, одновременно до {max} — как на компьютере.',
+  'orw.granted.callOwn': 'Вы звоните клиенту со своего телефона — «Позвонить» в карточке лида открывает окно вызова.',
+  'orw.granted.fullNumber': 'Номер клиента виден полностью — только в забронированном вами лиде.',
+  'orw.granted.resultManual': 'Разговор не записывается — после звонка отметьте результат сами.',
 
   'orw.noCall.title': 'Звонки не подключены',
   'orw.noCall.text': 'Ваш мобильный номер не привязан к телефонии — брать лиды с телефона нельзя. Админ укажет мобильный номер в карточке сотрудника; сообщите супервайзеру.',
@@ -323,6 +330,9 @@ const en: Record<Key, string> = {
   'orw.granted.hidden': 'The customer number is hidden: last 4 digits only, cannot be copied.',
   'orw.granted.record': 'Calls are recorded — the customer hears the notice automatically.',
   'orw.granted.booking': 'Bookings last 10 minutes, up to {max} at a time — same as on the computer.',
+  'orw.granted.callOwn': 'You call the customer from your own phone — “Call” on the lead card opens the dialer.',
+  'orw.granted.fullNumber': 'The customer number is shown in full — only on a lead you booked.',
+  'orw.granted.resultManual': 'Calls are not recorded — set the result yourself after the call.',
 
   'orw.noCall.title': 'Calls are not connected',
   'orw.noCall.text': 'Your mobile number is not linked to telephony — you cannot take leads from the phone. An admin adds the mobile number on your staff card; tell your supervisor.',

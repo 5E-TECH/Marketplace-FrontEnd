@@ -428,6 +428,34 @@
 /* FE-50 (operator-masofaviy): telefon va planshetda «****4567» — belgilanmaydi, nusxalanmaydi. */
 .maskedPhone { font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .hidden > svg { flex: 0 0 16px; margin-top: 2px; }
+/*
+ * FE-106 (BE-139, telefoniyasiz rejim): to'liq raqam, «Nusxalash» va «Qo'ng'iroq qilish» (`tel:` havola). Dizayn taxtasi
+ * yo'q — kartaning mavjud uslubi: raqam 600, tugmalar «Nusxa olish» va pastki paneldagi qo'ng'iroq tugmasi kabi.
+ */
+/* Raqam «Telefon» yorlig'i bilan bir qatorda, tugmalar uning ostida — hamma kenglikda bir xil (tekislash buzilmaydi). */
+.phoneLine { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.phoneNumber { font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.phoneActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.callLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: var(--color-action);
+  color: #fff;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.callLink:hover { background: var(--color-action-hover); color: #fff; }
+.callLink:focus-visible { outline: 2px solid var(--color-action); outline-offset: 2px; }
+.callLink > svg { display: block; flex: 0 0 16px; width: 16px; height: 16px; }
 
 .linkButton {
   display: inline-flex;
@@ -923,6 +951,8 @@
   .reasonShort { display: inline; }
   .footerReason[data-short] { display: block; }
   .smallButton { height: 44px; padding: 0 18px; border-radius: 12px; font-size: 14px; line-height: 20px; }
+  /* FE-106: planshet va telefonda raqam tugmalari barmoq uchun 44 px. */
+  .phoneActions > button, .callLink { height: 44px; padding: 0 18px; border-radius: 12px; font-size: 14px; line-height: 20px; }
 }
 
 /*
@@ -958,3 +988,9 @@
 .page[data-remote='PHONE'] .tile { min-height: 48px; }
 .page[data-remote='PHONE'] .kbd { display: none; }
 .page[data-remote='PHONE'] .divider { margin: 16px -16px; }
+/* FE-106: telefon va planshetda (masofadan) va har sensorli ekranda raqam tugmalari 44 px. */
+.page[data-remote] .phoneActions > button,
+.page[data-remote] .callLink { height: 44px; padding: 0 18px; border-radius: 12px; font-size: 14px; line-height: 20px; }
+@media (pointer: coarse) {
+  .callLink { height: 44px; }
+}

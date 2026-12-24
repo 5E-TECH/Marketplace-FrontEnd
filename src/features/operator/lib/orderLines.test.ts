@@ -5,7 +5,7 @@ import { isMultiItem, linesKey, orderLines, overStock, parcelKg, upsellView, wei
 const item = (patch: Partial<LeadItem>): LeadItem => ({ itemId: '1', productId: '501', name: 'Simsiz quloqchinlar', quantity: 1, unitPrice: 262_000, lineTotal: 262_000, upsell: false, ...patch });
 
 const card = (items: LeadItem[]): LeadCard => ({
-  id: 'L-1292', status: 'BOOKED', source: 'SITE', customerName: 'Laylo', phoneMasked: '+998 ** *** 11 22',
+  id: 'L-1292', status: 'BOOKED', source: 'SITE', customerName: 'Laylo', phoneMasked: '+998 ** *** 11 22', phone: null,
   product: { id: '501', name: 'Simsiz quloqchinlar', salePrice: 262_000 }, quantity: 1, items, confirmMode: 'CALL', address: null,
   price: { unitPrice: 262_000, quantity: 1, subtotal: 262_000, whereDeliver: 'CENTER', deliveryFee: 30_000, totalAmount: 292_000 },
   rejectReason: null, callScript: null, callScriptLanguage: null, operatorLanguage: 'uz', stockShortage: false, blacklistRejections: null, attemptsCount: 0, bookedUntil: null,

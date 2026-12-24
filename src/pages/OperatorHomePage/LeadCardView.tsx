@@ -1,5 +1,5 @@
 import { Dropdown } from 'antd';
-import { CalendarClock, ChevronDown, ChevronUp, CircleAlert, CodeXml, Ellipsis, Keyboard, Lock, MessageSquareWarning, Package, PackageX, RotateCcw, ShoppingCart, Timer } from 'lucide-react';
+import { CalendarClock, ChevronDown, ChevronUp, CircleAlert, CodeXml, Ellipsis, Keyboard, Lock, MessageSquareWarning, Package, PackageX, Phone, RotateCcw, ShoppingCart, Timer } from 'lucide-react';
 import { useState, type SyntheticEvent } from 'react';
 import { clock, dayLabel, mmss, outcomeLabel, rejectLabel, sourceMark, statusLabel, sum } from '../../features/operator/lib/leadFormat';
 import { CALLBACK_GRACE_MINUTES, isNoAnswer, leadKind, scriptSteps } from '../../features/operator/lib/leadRules';
@@ -8,6 +8,8 @@ import { useNow } from '../../shared/lib/useNow';
 import { useCurrentUserQuery } from '../../features/auth/api/useCurrentUserQuery';
 import { isCallLive } from '../../features/operator/lib/callRules';
 import { lastFourMasked } from '../../features/operator/lib/remoteWork';
+import { displayE164Phone, toE164Phone } from '../../shared/lib/phone';
+import { CopyButton } from '../../shared/ui/CopyButton/CopyButton';
 import { shortPersonName } from '../../shared/lib/personName';
 import { formatAudioTime } from '../../shared/ui/AudioPlayer/audioTime';
 import type { LeadAddressChange, LeadAttempt, LeadCard, LeadHistoryEntry } from '../../features/operator/model/operatorTypes';
@@ -51,7 +53,8 @@ interface LeadCardViewProps {
   lost?: boolean;
   /**
    * FE-50 (operator-masofaviy): telefon va planshetda mijoz raqami — faqat oxirgi 4 raqam, belgilab nusxalanmaydi.
-   * Kompyuterda (DZ-03) raqam umuman ko'rsatilmaydi — o'zgarmaydi.
+   * Kompyuterda (DZ-03) raqam umuman ko'rsatilmaydi — o'zgarmaydi. FE-106: server to'liq raqamni (`phone`) bersa —
+   * hamma qurilmada to'liq raqam, «Nusxalash» va «Qo'ng'iroq qilish» (`tel:`).
    */
   remote?: boolean;
   /** FE-47: ⋯ menyusidagi «Mijoz shikoyati» — oynani ochadi. */
@@ -103,6 +106,10 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = 
   const multi = isMultiItem(card);
   const siteCart = multi && card.source === 'SITE';
   const fromMark = card.source === 'SITE' ? t('opw.fromSite') : t('opw.fromForm');
+  // FE-106 (BE-139, telefoniyasiz rejim): to'liq raqam faqat server bergan va E.164 ga tushgan bo'lsa; aks holda avvalgidek.
+  // Raqam faqat bron davomida: muddat (`bookedUntil`) o'tsa karta yopilguncha ham ekrandan olinadi (BE-139 talabi).
+  const bookingLive = card.status === 'BOOKED' && Date.parse(card.bookedUntil ?? '') > now;
+  const fullPhone = bookingLive ? toE164Phone(card.phone) : null;
 
   return (
     <section className={`${styles.panel} ${styles.card}`} aria-labelledby="lead-card-title" data-testid="lead-card">
@@ -200,7 +207,21 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = 
 
       <dl className={styles.facts}>
         <dt>{t('opw.phone')}</dt>
-        {remote ? (
+        {fullPhone ? (
+          <dd data-testid="lead-phone-full">
+            <span className={styles.phoneLine}>
+              <strong className={styles.phoneNumber} data-testid="lead-phone-number">{displayE164Phone(fullPhone)}</strong>
+              <span className={styles.phoneActions}>
+                <CopyButton text={fullPhone} label={t('opw.phoneCopy')} successMessage={t('opw.phoneCopied')} />
+                {/* Telefon va planshetda bir bosishda qo'ng'iroq oynasi; natija avvalgidek qo'lda kiritiladi. */}
+                <a className={styles.callLink} href={`tel:${fullPhone}`} data-testid="lead-phone-call">
+                  <Phone aria-hidden />
+                  {t('opw.phoneCall')}
+                </a>
+              </span>
+            </span>
+          </dd>
+        ) : remote ? (
           <dd data-testid="lead-phone-masked">
             <span className={styles.hidden}>
               <Lock size={16} aria-hidden />

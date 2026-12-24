@@ -115,7 +115,15 @@ export interface OperatorAttemptsPage {
  * `callEnabled` (BE-15): telefoniya ulangan va operatorga telefon biriktirilgan — «Qo'ng'iroq qilish» tugmasi;
  * false bo'lsa natija qo'lda kiritiladi (FE-08 dagidek).
  */
-export type OperatorStateInfo = Schemas['OperatorStateDto'] & { since?: string | null };
+export type OperatorStateInfo = Schemas['OperatorStateDto'] & {
+  since?: string | null;
+  /**
+   * Taklif (docs/api-taklif/fe-106-operator-toliq-raqam.md §1): telefoniyasiz rejim (BE-139) yoqilgan — bron qilingan
+   * lid kartasida `phone` keladi, operator o'z telefonidan qo'ng'iroq qiladi. Telefon va planshetda (FE-50) «Keyingi lid»
+   * server qo'ng'irog'isiz ham ochiladi. BE-139 bu belgini bermaydi — kelmasa false (avvalgidek).
+   */
+  phoneReveal?: boolean | null;
+};
 
 /**
  * Server qo'ng'irog'i (BE-15, T6): tizim avval operator telefonini (softfon yoki stol telefoni), keyin mijozni chaqiradi —

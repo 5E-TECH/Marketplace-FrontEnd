@@ -199,14 +199,25 @@ export default function OperatorHomePage() {
   }, [activeCard, bookedLeftRaw, notification, t]);
 
   // Sahifani yopish ogohlantirishi (operator-karkas 5): natijasiz ochiq lid bor bo'lsa brauzer so'raydi.
+  // Kartadagi «Qo‘ng‘iroq qilish» (`tel:`) bosilganda Chromium ham `beforeunload` chiqaradi, lekin sahifa
+  // joyida qoladi (qo‘ng‘iroq oynasi ochiladi) — shu havoladan keyingi 1 soniyada so'ralmaydi.
   useEffect(() => {
     if (!activeCard || done) return;
+    let telUntil = 0;
+    const onClick = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest('a[href^="tel:"]')) telUntil = Date.now() + 1000;
+    };
     const warn = (event: BeforeUnloadEvent) => {
+      if (Date.now() < telUntil) return;
       event.preventDefault();
       event.returnValue = t('opw.leaveWarning');
     };
+    document.addEventListener('click', onClick, true);
     window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
+    return () => {
+      document.removeEventListener('click', onClick, true);
+      window.removeEventListener('beforeunload', warn);
+    };
   }, [activeCard, done, t]);
 
   const goOnline = () => stateMutation.mutate('ONLINE', {
@@ -220,7 +231,9 @@ export default function OperatorHomePage() {
   // Masofadan: telefoniya ulanmagan yoki server mobil raqam yo'qligini aytdi (409 `OPERATOR_MOBILE_MISSING`) — lid
   // berilmaydi (36-kadr). Mobil raqamni operator API si bermaydi — bilish faqat «Keyingi lid» javobidan.
   const mobileMissing = mobileMissingAt !== null && now - mobileMissingAt < MOBILE_MISSING_HOLD_MS;
-  const remoteNoCall = remoteOpen && (!stateQuery.data?.callEnabled || mobileMissing);
+  // FE-106 (BE-139 taklifi `phoneReveal`): telefoniyasiz rejimda operator mijozga o'z telefonidan qo'ng'iroq qiladi — server
+  // qo'ng'irog'isiz ham lid olinadi (mobil raqam talabi — server 409 si — o'zgarmaydi).
+  const remoteNoCall = remoteOpen && (!(stateQuery.data?.callEnabled || stateQuery.data?.phoneReveal) || mobileMissing);
   if (state === 'OFFLINE') blockedReason = t(supervisor ? 'nzw.reasonOffline' : 'opw.reasonOffline');
   else if (state === 'BREAK') blockedReason = t('opw.reasonBreak');
   else if (remoteNoCall) blockedReason = t('orw.reason.noCall');
@@ -560,7 +573,7 @@ export default function OperatorHomePage() {
             <div className={styles.remoteTop}>{remoteNotes}</div>
             {state === 'OFFLINE' ? (
               <>
-                <RemoteGrantedCard device="PHONE" max={max} />
+                <RemoteGrantedCard device="PHONE" max={max} reveal={Boolean(stateQuery.data?.phoneReveal && !stateQuery.data.callEnabled)} />
                 {todaySection}
               </>
             ) : (
