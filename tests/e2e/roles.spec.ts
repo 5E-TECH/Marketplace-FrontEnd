@@ -17,7 +17,7 @@ import { logoutViaUserMenu, mainNav, pageTitle } from './support/shell';
  * boshqa rolning sahifasi — 403 (umumiy-403), noma'lum rol — menyusiz karkas.
  */
 const ADMIN_MENU = [
-  'Boshqaruv paneli', 'Hisobotlar', 'Moderatsiya', 'Lidlar', 'Buyurtmalar', 'Mahsulotlar', 'Kategoriyalar', 'Qoldiq', 'Sotuvchilar', 'Optoviklar',
+  'Boshqaruv paneli', 'Hisobotlar', 'Moderatsiya', 'Lidlar', 'Buyurtmalar', 'Mahsulotlar', 'Kategoriyalar', 'Qoldiq', 'Sayt kontenti', 'Sotuvchilar', 'Optoviklar',
   'Firibgarlik markazi', 'Qo‘ng‘iroq yozuvlari', 'Murojaatlar', 'Audit jurnali', 'Foydalanuvchilar', 'Integratsiyalar', 'Sozlamalar',
 ];
 
