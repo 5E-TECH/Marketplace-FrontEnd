@@ -182,9 +182,10 @@ export async function updateAuthProfile(
 }
 
 /**
- * BE-140: sotuvchi va optovik parolini almashtiradi (`POST /auth/password/change`, birinchi kirishda — vaqtinchalik parol,
- * majburiy). Javob `POST /auth/login` dagi kabi qobiqsiz: yangi cookie va (sozlamaga qarab) `accessToken`. Boshqa
- * qurilmalar chiqadi, shu qurilma ishlayveradi.
+ * BE-140 (backend #238): o'z parolini hozirgi parol bilan almashtirish (`POST /auth/password/change`) — xodim ikkala
+ * rejimda, sotuvchi, optovik va YaTT operator SMS o'chiq rejimda; birinchi kirishda vaqtinchalik parol — majburiy. Javob
+ * `POST /auth/login` dagi kabi qobiqsiz: yangi cookie va (sozlamaga qarab) `accessToken`. Boshqa qurilmalar chiqadi, shu
+ * qurilma ishlayveradi.
  */
 export async function changePassword(body: components['schemas']['ChangePasswordDto']): Promise<LoginResponse> {
   const { data } = await httpClient.post<unknown>('/auth/password/change', body);

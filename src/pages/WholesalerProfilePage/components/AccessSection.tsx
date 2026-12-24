@@ -1,8 +1,10 @@
-import { Smartphone } from 'lucide-react';
+import { KeyRound, Smartphone } from 'lucide-react';
 import { useState } from 'react';
 import { useAppSelector } from '../../../app/store/hooks';
+import { useSmsLogin } from '../../../features/auth/api/loginMethods';
 import { useLogoutMutation } from '../../../features/auth/api/useLogoutMutation';
 import { selectAuthUser } from '../../../features/auth/model/authSlice';
+import { ChangePasswordDialog } from '../../../features/auth/ui/ChangePasswordDialog/ChangePasswordDialog';
 import { httpStatus } from '../../../features/wholesalerCabinet/lib/httpStatus';
 import { useConfirmPhoneChangeMutation, usePhoneChangeMutation } from '../../../features/wholesalerCabinet/api/profileQueries';
 import type { WholesalerProfile } from '../../../features/wholesalerCabinet/model/cabinetTypes';
@@ -26,28 +28,44 @@ function useLoginPhone(profile: WholesalerProfile): string {
 
 /**
  * «Kabinetga kirish» (optovik-profil): SMS kod bilan, parolsiz — telefon va «Raqamni almashtirish» (holatlar 5),
- * kabinet ochilgan vaqt va admin taklifi.
+ * kabinet ochilgan vaqt va admin taklifi. SMS kod o'chiq rejimda (FE-107) kirish telefon va parol bilan — «Parol» qatori
+ * va «Parolni almashtirish», hozirgi parol bilan (backend #238).
  */
 export function AccessSection({ profile }: { profile: WholesalerProfile }) {
   const { t } = useTranslation();
   const phone = useLoginPhone(profile);
+  const smsLogin = useSmsLogin();
   const [open, setOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const cabinet = profile.cabinet;
   const since = cabinet?.openedAt ?? profile.contractAcceptedAt ?? profile.createdAt;
 
   return (
-    <Section id="profile-access" order="access" testId="profile-access" title={t('wc.profile.access.title')} sub={t('wc.profile.access.sub')}>
+    <Section id="profile-access" order="access" testId="profile-access" title={t('wc.profile.access.title')} sub={t(smsLogin ? 'wc.profile.access.sub' : 'pwl.pc.accessSub')}>
       <dl className={styles.rows}>
         <Row
           label={t('wc.profile.access.phone')}
           value={phone ? formatUzPhone(phone) : '—'}
-          sub={t('wc.profile.access.phoneSub')}
+          sub={t(smsLogin ? 'wc.profile.access.phoneSub' : 'pwl.pc.accessPhoneSub')}
           action={
             <button type="button" className={styles.small} onClick={() => setOpen(true)}>
               {t('wc.profile.access.change')}
             </button>
           }
         />
+        {smsLogin ? null : (
+          <Row
+            label={t('pwl.pc.row')}
+            value={<span aria-hidden>••••••••</span>}
+            sub={t('pwl.pc.rowHint')}
+            action={
+              <button type="button" className={styles.small} onClick={() => setPasswordOpen(true)}>
+                <KeyRound size={16} aria-hidden />
+                {t('pwl.pc.action')}
+              </button>
+            }
+          />
+        )}
         <Row
           label={t('wc.profile.access.cabinet')}
           value={t('wc.profile.access.cabinetValue', { time: tashkentDateTime(since) })}
@@ -56,6 +74,7 @@ export function AccessSection({ profile }: { profile: WholesalerProfile }) {
         />
       </dl>
       {open ? <PhoneChangeDialog name={profile.name} current={phone} onClose={() => setOpen(false)} /> : null}
+      {passwordOpen ? <ChangePasswordDialog onClose={() => setPasswordOpen(false)} /> : null}
     </Section>
   );
 }

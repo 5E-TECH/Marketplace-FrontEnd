@@ -84,12 +84,14 @@ export interface RoleChangeInfo {
   by: { name: string; role: UserRole | null } | null;
 }
 
-/** `PATCH /auth/profile` — barcha maydon ixtiyoriy (UpdateProfileDto). */
+/**
+ * `PATCH /auth/profile` — barcha maydon ixtiyoriy (UpdateProfileDto). Parol yo'q (backend #238): yuborilsa hamma rolga 400,
+ * parol faqat `POST /auth/password/change` bilan (hozirgi parol so'raladi).
+ */
 export interface UpdateAuthProfilePayload {
   name?: string;
   phone?: string;
   avatarUrl?: string;
-  password?: string;
   /** BE-90: `uz` | `ru`; boshqa qiymat — 400. */
   language?: UserLanguage;
 }

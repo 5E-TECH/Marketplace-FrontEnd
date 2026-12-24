@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { authenticatedUser, installAuthenticatedSession, roleUsers, TEST_ACCESS_TOKEN } from './support/auth';
 import { collectUnconnectedFormWarnings } from './support/console';
 
-/** Umumiy profil (parol, telefon) — xodimlar uchun; sotuvchida `/profile` — sotuvchi-profil (FE-04). */
+/** Umumiy profil (telefon; parol — alohida oyna, backend #238) — xodimlar uchun; sotuvchida `/profile` — sotuvchi-profil (FE-04). */
 const staffUser = roleUsers.OPERATOR_LEAD;
 
 async function mockProfileUpdate(page: Page) {
@@ -89,37 +89,58 @@ test('parolsiz update requestida password yuborilmaydi', async ({ page }) => {
   expect(api.body()).not.toHaveProperty('password');
 });
 
-test('formada eski parol maydoni mavjud emas', async ({ page }) => {
+test('tahrir oynasida parol yo‘q — parol «Kirish va xavfsizlik» → «Parolni almashtirish» oynasida (backend #238)', async ({ page }) => {
   await page.goto('/profile');
   await page.getByRole('button', { name: 'Tahrirlash' }).click();
   const dialog = page.getByRole('dialog', { name: 'Profilni tahrirlash' });
-  await expect(dialog.getByLabel(/eski parol|joriy parol/i)).toHaveCount(0);
-  await expect(dialog.getByLabel('Yangi parol', { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel('Ism')).toBeVisible();
+  await expect(dialog.getByLabel(/parol/i)).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Bekor' }).click();
+  await expect(page.getByTestId('profile-security').getByRole('button', { name: 'Parolni almashtirish' })).toBeVisible();
 });
 
-test('password confirmation bir xil bo‘lishini validatsiya qiladi', async ({ page }) => {
+test('parol oynasi: takror mos kelmasa — xato, so‘rov yuborilmaydi', async ({ page }) => {
+  let requests = 0;
+  await page.route('**/api/v1/auth/password/change', async (route) => {
+    requests += 1;
+    await route.fallback();
+  });
   await page.goto('/profile');
-  await page.getByRole('button', { name: 'Tahrirlash' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Profilni tahrirlash' });
-  await dialog.getByLabel('Yangi parol', { exact: true }).fill('1234');
-  await dialog.getByLabel('Yangi parolni tasdiqlash').fill('OtherSecret456');
+  await page.getByRole('button', { name: 'Parolni almashtirish' }).click();
+  const dialog = page.getByTestId('profile-change-password');
+  await dialog.getByLabel('Hozirgi parol').fill('Secure123');
+  await dialog.getByLabel('Yangi parol', { exact: true }).fill('YangiParol2026');
+  await dialog.getByLabel('Yangi parolni tasdiqlang').fill('BoshqaParol2026');
   await dialog.getByRole('button', { name: 'Saqlash' }).click();
   await expect(dialog.getByText('Parollar bir xil emas')).toBeVisible();
+  expect(requests).toBe(0);
 });
 
-test('password update muvaffaqiyatidan keyin logout qilib login sahifasiga o‘tadi', async ({ page }) => {
-  const api = await mockProfileUpdate(page);
+test('parol POST /auth/password/change bilan almashadi — PATCH yo‘q, yangi token, sessiya davom etadi', async ({ page }) => {
+  let body: unknown;
+  let patches = 0;
+  await page.route('**/api/v1/auth/password/change', async (route) => {
+    body = route.request().postDataJSON();
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ accessToken: 'e2e.access.token.changed' }) });
+  });
+  await page.route('**/api/v1/auth/profile', async (route) => {
+    patches += 1;
+    await route.fallback();
+  });
   await page.goto('/profile');
-  await page.getByRole('button', { name: 'Tahrirlash' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Profilni tahrirlash' });
-  await dialog.getByLabel('Yangi parol', { exact: true }).fill('1234');
-  await dialog.getByLabel('Yangi parolni tasdiqlash').fill('1234');
+  await page.getByRole('button', { name: 'Parolni almashtirish' }).click();
+  const dialog = page.getByTestId('profile-change-password');
+  await dialog.getByLabel('Hozirgi parol').fill('Secure123');
+  await dialog.getByLabel('Yangi parol', { exact: true }).fill('YangiParol2026');
+  await dialog.getByLabel('Yangi parolni tasdiqlang').fill('YangiParol2026');
   await dialog.getByRole('button', { name: 'Saqlash' }).click();
 
-  await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByText('Parol yangilandi, qayta tizimga kiring')).toBeVisible();
-  expect(api.body()).toEqual({ password: '1234' });
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('elchi_access_token'))).toBeNull();
+  await expect(page.getByText('Parol almashtirildi. Boshqa qurilmalardagi sessiyalar yopildi.')).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/profile$/);
+  expect(body).toEqual({ currentPassword: 'Secure123', newPassword: 'YangiParol2026' });
+  expect(patches).toBe(0);
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('elchi_access_token'))).toBe('e2e.access.token.changed');
 });
 
 test('backend field xatosini mos formada ko‘rsatadi', async ({ page }) => {
