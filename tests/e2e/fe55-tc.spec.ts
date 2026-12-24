@@ -251,6 +251,9 @@ test('to‘plam: nom, mahsulot qidiruvi, tartib — saytning ochiq yo‘lida blo
   await openBanners(page);
   await page.getByTestId('stc-tab-collections').click();
   await expect(page).toHaveURL(/\/admin\/content\/collections$/);
+  // Tab — o‘sha sahifa: «Orqaga: Sayt kontenti» havolasi yo‘q, sarlavha o‘sha.
+  await expect(pageTitle(page)).toHaveText('Sayt kontenti');
+  await expect(page.getByRole('link', { name: 'Orqaga: Sayt kontenti' })).toHaveCount(0);
   await expect(page.getByTestId('stc-collections-cache')).toContainText('O‘zgarish saytda 1 daqiqa ichida ko‘rinadi');
   await expect(page.getByTestId('stc-collection-3')).toHaveAttribute('data-status', 'EMPTY');
   await expect(page.getByTestId('stc-collection-3')).toContainText('Saytda chiqmaydi');

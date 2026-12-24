@@ -191,12 +191,19 @@ function StatusCell({ collection, overLimit }: { collection: SiteCollection; ove
   );
 }
 
+/** Mahsulot rasmi; yo‘q yoki ochilmasa — bo‘sh kvadrat (buzilgan rasm belgisi chiqmaydi). */
+function ThumbImage({ src }: { src: string | null }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) return <span />;
+  return <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} />;
+}
+
 function Thumbs({ collection }: { collection: SiteCollection }) {
   const shown = collection.products.slice(0, THUMBS);
   const rest = collection.products.length - shown.length;
   return (
     <span className={own.thumbs} aria-hidden>
-      {shown.map((product) => (product.imageUrl ? <img key={product.id} src={product.imageUrl} alt="" loading="lazy" /> : <span key={product.id} />))}
+      {shown.map((product) => <ThumbImage key={product.id} src={product.imageUrl} />)}
       {rest > 0 ? <span data-more>+{rest}</span> : null}
     </span>
   );
