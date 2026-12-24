@@ -1,10 +1,12 @@
 import { App, Form, Input, Skeleton } from 'antd';
-import { Check, ChevronRight, CircleCheck, Lock, LogOut, Monitor, Pencil, ScrollText, Smartphone } from 'lucide-react';
+import { Check, ChevronRight, CircleCheck, KeyRound, Lock, LogOut, Monitor, Pencil, ScrollText, Smartphone } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthSessionsQuery, useRevokeAuthSessionMutation } from '../../features/auth/api/authQueries';
+import { useSmsLogin } from '../../features/auth/api/loginMethods';
 import { useLogoutMutation } from '../../features/auth/api/useLogoutMutation';
 import { deviceLabel } from '../../features/auth/lib/deviceLabel';
+import { ChangePasswordDialog } from '../../features/auth/ui/ChangePasswordDialog/ChangePasswordDialog';
 import {
   useSellerProfileQuery,
   useUpdateSellerNameMutation,
@@ -36,6 +38,7 @@ const dateOnly = (iso: string) => tashkentDateTime(iso).slice(0, 10);
 export default function SellerProfilePage() {
   const { t } = useTranslation();
   const query = useSellerProfileQuery();
+  const smsLogin = useSmsLogin();
   const [editing, setEditing] = useState(false);
   // To'lov kartasi — BE-32 (`/affiliate/payout-card`), FE-07: qo'shish va almashtirish shu yerda.
   const cardFlow = usePayoutCardFlow();
@@ -163,7 +166,8 @@ export default function SellerProfilePage() {
             <dl className={`${e.rows} ${styles.rowsTop}`}>
               <Row label={t('sellerProfile.firstName')} value={profile.firstName || <span className={e.placeholder}>{t('sellerProfile.notFilled')}</span>} />
               <Row label={t('sellerProfile.lastName')} value={profile.lastName || <span className={e.placeholder}>{t('sellerProfile.notFilled')}</span>} />
-              <Row label={t('sellerProfile.phone')} value={formatUzPhone(profile.phone)} sub={t('sellerProfile.phoneHint')} />
+              {/* Kirish raqami faqat ko'rsatiladi: tasdiqlab almashtirish yo'li hali yo'q (backend #237 — 409/403). */}
+              <Row label={t('sellerProfile.phone')} value={formatUzPhone(profile.phone)} sub={`${t(smsLogin ? 'sellerProfile.phoneHint' : 'pwl.pc.phonePassword')} ${t('pwl.pc.phoneLocked')}`} />
             </dl>
             <p className={`${e.note} ${styles.noteTop}`}>{t('sellerProfile.nameNote')}</p>
           </section>
@@ -194,7 +198,7 @@ export default function SellerProfilePage() {
             </div>
           </section>
 
-          <SecuritySection phone={profile.phone} />
+          <SecuritySection phone={profile.phone} smsLogin={smsLogin} />
         </div>
 
         <div className={e.colSide}>
@@ -263,9 +267,14 @@ function Row({ label, value, sub, action }: { label: string; value: ReactNode; s
 
 const MOBILE_UA = /Android|iPhone|iPad|iPod|Mobile/i;
 
-function SecuritySection({ phone }: { phone: string }) {
+/**
+ * «Kirish va xavfsizlik»: kirish usuli, (SMS kod o'chiq rejimda) parol va faol sessiyalar. SMS o'chiq rejimda sotuvchi
+ * parolini o'zi almashtiradi — hozirgi parol bilan (backend #238); yoqiq rejimda parol ishlatilmaydi, qator yo'q.
+ */
+function SecuritySection({ phone, smsLogin }: { phone: string; smsLogin: boolean }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const sessions = useAuthSessionsQuery();
   const revoke = useRevokeAuthSessionMutation();
   const logout = useLogoutMutation();
@@ -282,8 +291,26 @@ function SecuritySection({ phone }: { phone: string }) {
         </button>
       </div>
       <dl className={e.rows}>
-        <Row label={t('sellerProfile.loginMethod')} value={t('sellerProfile.loginMethodValue')} sub={t('sellerProfile.loginMethodText', { phone: formatUzPhone(phone) })} />
+        {smsLogin ? (
+          <Row label={t('sellerProfile.loginMethod')} value={t('sellerProfile.loginMethodValue')} sub={t('sellerProfile.loginMethodText', { phone: formatUzPhone(phone) })} />
+        ) : (
+          <>
+            <Row label={t('sellerProfile.loginMethod')} value={t('pwl.methodSellerText')} sub={t('pwl.pc.methodText', { phone: formatUzPhone(phone) })} />
+            <Row
+              label={t('pwl.pc.row')}
+              value={<span aria-hidden>••••••••</span>}
+              sub={t('pwl.pc.rowHint')}
+              action={
+                <button type="button" className={`${e.btn} ${e.btnSmall}`} onClick={() => setPasswordOpen(true)}>
+                  <KeyRound aria-hidden />
+                  {t('pwl.pc.action')}
+                </button>
+              }
+            />
+          </>
+        )}
       </dl>
+      {passwordOpen ? <ChangePasswordDialog onClose={() => setPasswordOpen(false)} /> : null}
       {sessions.data ? (
         <>
           <div className={styles.sessionsHead}>
