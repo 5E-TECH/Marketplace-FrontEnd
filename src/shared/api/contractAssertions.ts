@@ -209,6 +209,18 @@ import type {
   UpdateAcademyLessonBody,
   UpdateAcademyQuestionBody,
 } from '../../features/adminAcademy/model/adminAcademyTypes';
+import type {
+  CollectionProduct,
+  CreateBannerBody,
+  CreateCollectionBody,
+  DeletedContent,
+  ReorderBody,
+  SiteBanner,
+  SiteCollection,
+  UpdateBannerBody,
+  UpdateCollectionBody,
+  UploadedImage,
+} from '../../features/siteContent/model/siteContentTypes';
 
 type Schemas = components['schemas'];
 
@@ -1051,6 +1063,52 @@ type _UpdateAcademyQuestion = Check<ExpectNoDrift<UpdateAcademyQuestionBody, Sch
 // prettier-ignore
 type _UpdateAcademyQuestionValues = Check<ExpectAssignable<UpdateAcademyQuestionBody, Schemas['UpdateAcademyQuestionDto']>>;
 
+// Sayt kontenti (FE-55): bannerlar — C6.9 `banner.dto.ts`, to‘plamlar — BE-136 `collection.dto.ts`.
+// prettier-ignore
+type _SiteBanner = Check<ExpectNoDrift<SiteBanner, Schemas['BannerDto']>>;
+// prettier-ignore
+type _SiteBannerValues = Check<ExpectAssignable<Schemas['BannerDto'], SiteBanner>>;
+// prettier-ignore
+type _CreateBanner = Check<ExpectNoDrift<CreateBannerBody, Schemas['CreateBannerDto']>>;
+// prettier-ignore
+type _CreateBannerValues = Check<ExpectAssignable<CreateBannerBody, Schemas['CreateBannerDto']>>;
+// prettier-ignore
+type _UpdateBanner = Check<ExpectNoDrift<UpdateBannerBody, Schemas['UpdateBannerDto']>>;
+// prettier-ignore
+type _UpdateBannerValues = Check<ExpectAssignable<UpdateBannerBody, Schemas['UpdateBannerDto']>>;
+// prettier-ignore
+type _ReorderBanners = Check<ExpectNoDrift<ReorderBody, Schemas['ReorderBannersDto']>>;
+// prettier-ignore
+type _ReorderBannersValues = Check<ExpectAssignable<ReorderBody, Schemas['ReorderBannersDto']>>;
+// prettier-ignore
+type _ReorderItem = Check<ExpectNoDrift<ReorderBody['items'][number], Schemas['ReorderBannerItemDto']>>;
+// prettier-ignore
+type _ReorderCollectionsValues = Check<ExpectAssignable<ReorderBody, Schemas['ReorderCollectionsDto']>>;
+// prettier-ignore
+type _BannerImage = Check<ExpectNoDrift<UploadedImage, Schemas['UploadedFileDto']>>;
+// prettier-ignore
+type _BannerImageValues = Check<ExpectAssignable<Schemas['UploadedFileDto'], UploadedImage>>;
+// prettier-ignore
+type _DeletedBanner = Check<ExpectNoDrift<DeletedContent, Schemas['DeleteBannerResultDto']>>;
+// prettier-ignore
+type _DeletedCollection = Check<ExpectAssignable<Schemas['DeleteCollectionResultDto'], DeletedContent>>;
+// prettier-ignore
+type _CollectionProduct = Check<ExpectNoDrift<CollectionProduct, Schemas['CollectionProductDto']>>;
+// prettier-ignore
+type _CollectionProductValues = Check<ExpectAssignable<Schemas['CollectionProductDto'], CollectionProduct>>;
+// prettier-ignore
+type _SiteCollection = Check<ExpectNoDrift<SiteCollection, Schemas['CollectionDto']>>;
+// prettier-ignore
+type _SiteCollectionValues = Check<ExpectAssignable<Schemas['CollectionDto'], SiteCollection>>;
+// prettier-ignore
+type _CreateCollection = Check<ExpectNoDrift<CreateCollectionBody, Schemas['CreateCollectionDto']>>;
+// prettier-ignore
+type _CreateCollectionValues = Check<ExpectAssignable<CreateCollectionBody, Schemas['CreateCollectionDto']>>;
+// prettier-ignore
+type _UpdateCollection = Check<ExpectNoDrift<UpdateCollectionBody, Schemas['UpdateCollectionDto']>>;
+// prettier-ignore
+type _UpdateCollectionValues = Check<ExpectAssignable<UpdateCollectionBody, Schemas['UpdateCollectionDto']>>;
+
 /**
  * Faqat tipdan iborat fayl modul bo'lib qolishi va yuqoridagi tekshiruvlar
  * "ishlatilmagan" deb hisoblanmasligi uchun. Union emas, tuple: hammasi
@@ -1349,6 +1407,28 @@ export type ContractGuarded = [
   _CreateAcademyQuestionValues,
   _UpdateAcademyQuestion,
   _UpdateAcademyQuestionValues,
+  _SiteBanner,
+  _SiteBannerValues,
+  _CreateBanner,
+  _CreateBannerValues,
+  _UpdateBanner,
+  _UpdateBannerValues,
+  _ReorderBanners,
+  _ReorderBannersValues,
+  _ReorderItem,
+  _ReorderCollectionsValues,
+  _BannerImage,
+  _BannerImageValues,
+  _DeletedBanner,
+  _DeletedCollection,
+  _CollectionProduct,
+  _CollectionProductValues,
+  _SiteCollection,
+  _SiteCollectionValues,
+  _CreateCollection,
+  _CreateCollectionValues,
+  _UpdateCollection,
+  _UpdateCollectionValues,
   _Shift,
   _ShiftValues,
   _ShiftDay,
