@@ -51,6 +51,16 @@ async function scenario(context: BrowserContext, value: string) {
 const quotaCard = (page: Page) => page.getByTestId('evaluation-quota-card');
 const quotaRow = (page: Page, name: string) => quotaCard(page).getByTestId('quota-row').filter({ hasText: name });
 const evaluationCard = (page: Page) => page.getByTestId('call-evaluation');
+
+/**
+ * Qo'ng'iroqni ro'yxatdan tanlaydi va tanlov o'tishini kutadi. Baho kartasi `key={view.id}` bilan qayta yaratiladi: tanlov
+ * o'tmasdan bosilgan «Baholash» oldingi (sukut bo'yicha tanlangan) qo'ng'iroq kartasida ochilib, keyin yopilib qoladi (CI poygasi).
+ */
+async function openCall(page: Page, lead: string) {
+  const row = page.getByTestId('call-row').filter({ hasText: lead }).first();
+  await row.click();
+  await expect(row).toHaveAttribute('aria-current', 'true');
+}
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 /** Hamma mezonga «To‘liq» bosiladi. */
@@ -60,7 +70,7 @@ async function fillFull(form: Locator) {
 
 /** Nazoratchi ro'yxatdan qo'ng'iroqni tanlab, baholaydi: hamma mezon to'liq, oxirgisi — `last`. */
 async function evaluate(page: Page, lead: string, comment: string, last: string) {
-  await page.getByTestId('call-row').filter({ hasText: lead }).first().click();
+  await openCall(page, lead);
   const card = evaluationCard(page);
   await expect(card.getByTestId('evaluation-pending')).toContainText('Baholanmagan');
   await card.getByTestId('evaluation-start').click();
@@ -76,10 +86,10 @@ test('TC1: baho saqlandi → kvota 2/5 → 3/5 (pleyer yonidagi forma, og‘irli
   await signIn(page, '900000004');
   await page.goto('/supervisor/recordings');
   // Suhbatsiz qo'ng'iroq (band) — baholanmaydi.
-  await page.getByTestId('call-row').filter({ hasText: 'L-1256' }).first().click();
+  await openCall(page, 'L-1256');
   await expect(evaluationCard(page).getByTestId('evaluation-not-ready')).toHaveText('Faqat suhbat bo‘lgan va yozuvi saqlangan qo‘ng‘iroq baholanadi.');
 
-  await page.getByTestId('call-row').filter({ hasText: 'L-1281' }).click();
+  await openCall(page, 'L-1281');
   const card = evaluationCard(page);
   await expect(card.getByTestId('evaluation-quota')).toContainText('Dilnoza R. · bu hafta 2 / 5 baholandi');
   await expect(card.getByTestId('evaluation-quota')).toContainText('yana 3 ta');
@@ -123,8 +133,8 @@ test('TC1: baho saqlandi → kvota 2/5 → 3/5 (pleyer yonidagi forma, og‘irli
   expect(db.userAudit[0]).toMatchObject({ action: 'call.review.create', entityType: 'Call', actorId: 'U-0004', meta: { operatorId: 'U-0003', templateVersion: 3, total: 94 } });
 
   // Boshqa yozuvga o'tib qaytganda — baho ko'rinadi (server ro'yxatidan), qayta baholash tugmasi yo'q.
-  await page.getByTestId('call-row').filter({ hasText: 'L-1262' }).click();
-  await page.getByTestId('call-row').filter({ hasText: 'L-1281' }).click();
+  await openCall(page, 'L-1262');
+  await openCall(page, 'L-1281');
   await expect(card.getByTestId('evaluation-result')).toBeVisible();
   await expect(card.getByTestId('evaluation-start')).toHaveCount(0);
 });
@@ -288,7 +298,7 @@ test('Varaqa: admin mezon qo‘shadi (og‘irlik, eng yuqori ball) — yangi ver
   await expect(supervisor.getByTestId('scorecard-edit')).toHaveCount(0);
   await expect(supervisor.getByTestId('scorecard-versions')).toHaveCount(0);
   await supervisor.getByRole('link', { name: 'Qo‘ng‘iroq yozuvlari' }).first().click();
-  await supervisor.getByTestId('call-row').filter({ hasText: 'L-1281' }).click();
+  await openCall(supervisor, 'L-1281');
   await evaluationCard(supervisor).getByTestId('evaluation-start').click();
   await expect(evaluationCard(supervisor).getByTestId('evaluation-criterion')).toHaveCount(7);
   await expect(evaluationCard(supervisor).getByTestId('evaluation-form')).toContainText('4-versiya');
@@ -297,7 +307,7 @@ test('Varaqa: admin mezon qo‘shadi (og‘irlik, eng yuqori ball) — yangi ver
 test('Varaqa forma ochiq turganda o‘zgardi (409) — yangi varaqa bilan qayta baholanadi', async ({ page, browser }) => {
   await signIn(page, '900000004');
   await page.goto('/supervisor/recordings');
-  await page.getByTestId('call-row').filter({ hasText: 'L-1281' }).click();
+  await openCall(page, 'L-1281');
   const card = evaluationCard(page);
   await card.getByTestId('evaluation-start').click();
   const form = card.getByTestId('evaluation-form');
@@ -326,7 +336,7 @@ test('Varaqa forma ochiq turganda o‘zgardi (409) — yangi varaqa bilan qayta 
 test('Admin ham baholaydi; varaqa kiritilmagan — baholab bo‘lmaydi, admin birinchi versiyani kiritadi', async ({ page }) => {
   await signIn(page, '900000007');
   await page.goto('/admin/recordings');
-  await page.getByTestId('call-row').filter({ hasText: 'L-1281' }).click();
+  await openCall(page, 'L-1281');
   const card = evaluationCard(page);
   await card.getByTestId('evaluation-start').click();
   await fillFull(card.getByTestId('evaluation-form'));
@@ -367,7 +377,7 @@ test('Server bermasa (404): pleyer va ro‘yxat ishlaydi, baho, kvota, varaqa va
   await expect(page.getByTestId('call-row').first()).toBeVisible();
   await expect(evaluationCard(page).getByTestId('evaluation-missing')).toContainText('Baholashni server hali bermaydi');
   await expect(quotaCard(page).getByTestId('quota-missing')).toHaveText('Haftalik kvotani server hali bermaydi.');
-  await page.getByTestId('call-row').filter({ hasText: 'L-1281' }).click();
+  await openCall(page, 'L-1281');
   await expect(page.getByTestId('call-playback')).toHaveAttribute('data-ready', 'true', { timeout: 15_000 });
   await expect(evaluationCard(page).getByTestId('evaluation-missing')).toBeVisible();
   await page.goto('/supervisor/recordings/scorecard');
@@ -405,7 +415,9 @@ test('Ruxsat: operator varaqani, nazoratchi «Sifat baholarim»ni ochmaydi (403)
   expect(await overflow(page)).toBeLessThanOrEqual(0);
   const quota = await quotaCard(page).boundingBox();
   expect(quota && quota.x >= 0 && quota.x + quota.width <= 360).toBe(true);
+  // Telefonda qator pleyer sahifasini ochadi (ro'yxat yo'qoladi) — tanlov belgisi emas, kartadagi «Baholash» kutiladi.
   await page.getByTestId('call-row').filter({ hasText: 'L-1281' }).click();
+  await expect(evaluationCard(page).getByTestId('evaluation-start')).toBeVisible();
   await evaluationCard(page).getByTestId('evaluation-start').click();
   await expect(evaluationCard(page).getByTestId('evaluation-form')).toBeVisible();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
