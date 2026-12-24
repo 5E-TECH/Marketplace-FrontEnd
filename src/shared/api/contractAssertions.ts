@@ -48,7 +48,7 @@ import type {
   SelfEmployedDetail,
   SelfEmployedDetailProposed,
 } from '../../features/selfEmployedReview/model/selfEmployedTypes';
-import type { LeadItem, LeadUpsellOffer } from '../../features/operator/model/operatorTypes';
+import type { LeadCard, LeadItem, LeadResultAccepted, LeadUpsellOffer, OperatorStateInfo } from '../../features/operator/model/operatorTypes';
 import type {
   CreateShiftBody,
   Shift,
@@ -354,6 +354,20 @@ type _SelfEmployedDetail = Check<ExpectNoDrift<SelfEmployedDetail, Schemas['Self
 type _LeadItem = Check<ExpectNoDrift<LeadItem, Schemas['LeadCardItemDto'], 'weightGrams' | 'available'>>;
 // prettier-ignore
 type _LeadUpsellOffer = Check<ExpectNoDrift<LeadUpsellOffer, Schemas['LeadUpsellOfferDto'], 'category'>>;
+// FE-106: kartadagi to'liq raqam (`phone`) — BE-139 da bor; holatdagi telefoniyasiz rejim belgisi — taklif
+// (docs/api-taklif/fe-106-operator-toliq-raqam.md §1).
+// prettier-ignore
+type _LeadCard = Check<ExpectNoDrift<LeadCard, Schemas['LeadCardDto'], 'streamCode' | 'linkedLeads'>>;
+// prettier-ignore
+type _LeadCardPhone = Check<ExpectAssignable<Schemas['LeadCardDto']['phone'], LeadCard['phone']>>;
+// FE-108 taklifi (docs/api-taklif/fe-108-boglangan-ariza-takror.md, BE-141): natija javobida «Takror» bilan yopilganlar.
+// prettier-ignore
+type _LeadResultAccepted = Check<ExpectNoDrift<LeadResultAccepted, Schemas['LeadResultAcceptedDto'], 'stockAvailable' | 'closedAsDuplicate'>>;
+// «Oldingi lidlar» (BE-141 10-qoida: sana, tovar, natija, rad sababi) — mavjud `LeadPreviousDto`, taklifsiz.
+// prettier-ignore
+type _LeadPrevious = Check<ExpectNoDrift<LeadCard['previousLeads'][number], Schemas['LeadPreviousDto']>>;
+// prettier-ignore
+type _OperatorState = Check<ExpectNoDrift<OperatorStateInfo, Schemas['OperatorStateDto'], 'phoneReveal'>>;
 // FE-07: sotuvchi balansi, pul yechish so'rovlari (BE-23) va to'lov kartasi (BE-32).
 // prettier-ignore
 type _SellerBalance = Check<ExpectNoDrift<SellerBalance, Schemas['AffiliateBalanceDto']>>;
@@ -1134,6 +1148,11 @@ export type ContractGuarded = [
   _SelfEmployedDetail,
   _LeadItem,
   _LeadUpsellOffer,
+  _LeadCard,
+  _LeadCardPhone,
+  _LeadResultAccepted,
+  _LeadPrevious,
+  _OperatorState,
   _SellerBalance,
   _Withdrawal,
   _WithdrawalPage,

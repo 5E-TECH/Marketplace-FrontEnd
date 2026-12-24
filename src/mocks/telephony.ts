@@ -40,6 +40,11 @@ export interface MockTelephonyConfig {
   supervisor: CallSupervisor | null;
   /** Yozuv tugagandan shuncha ms keyin tayyor; null — kelmaydi (MISSING bo'ladi). */
   recordingReadyMs: number | null;
+  /**
+   * BE-139 taklifi (fe-106): `OPERATOR_PHONE_REVEAL` — telefoniyasiz rejimda operatorga bron qilgan lidining to'liq
+   * raqami. Sukut — o'chiq (backend env); `configured` (telefoniya ulangan) bo'lsa e'tiborsiz.
+   */
+  phoneReveal: boolean;
 }
 
 const DEFAULTS: MockTelephonyConfig = {
@@ -53,6 +58,7 @@ const DEFAULTS: MockTelephonyConfig = {
   noticeSeconds: 6,
   supervisor: null,
   recordingReadyMs: 3_000,
+  phoneReveal: false,
 };
 
 type Step = readonly [ms: number, status: LeadCallStatus, endReason?: CallEndReason];
@@ -158,6 +164,9 @@ export function resetMockTelephony(): void {
 
 /** `GET /operator/state.callEnabled` (backend `enabledFor`): provayder ulangan va shu operatorga telefon biriktirilgan. */
 export const mockCallEnabled = (operatorId: string) => config.configured && phones.has(operatorId);
+
+/** BE-139 taklifi (fe-106 §2): telefoniyasiz rejim yoqilgan — sozlama bor va telefoniya ulanmagan. */
+export const mockPhoneRevealed = () => config.phoneReveal && !config.configured;
 
 const iso = (at: number | null) => (at === null ? null : new Date(at).toISOString());
 

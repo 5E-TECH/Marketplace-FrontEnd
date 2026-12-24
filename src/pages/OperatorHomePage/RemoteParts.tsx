@@ -1,4 +1,4 @@
-import { AudioLines, Check, CircleCheck, Inbox, Lock, PhoneCall, PhoneIncoming, PhoneMissed, PhoneOff, Power, Smartphone } from 'lucide-react';
+import { AudioLines, Check, CircleCheck, Inbox, ListChecks, Lock, Phone, PhoneCall, PhoneIncoming, PhoneMissed, PhoneOff, Power, Smartphone } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { DEFAULT_MAX_BOOKINGS, useOperatorLeadsQuery, useOperatorStateQuery } from '../../features/operator/api/operatorQueries';
 import { callClock, callSeconds, isCallLive } from '../../features/operator/lib/callRules';
@@ -89,9 +89,10 @@ export function RemoteInfoCard({ icon, title, text, testId }: { icon: ReactNode;
 
 /**
  * 2-kadr: ruxsat berildi, operator «Oflayn» — nima o'zgarishi va «Onlayn bo'lish». BE-78 operatorga kim va qachon
- * yoqqanini va mobil raqamni bermaydi — umumiy matn (raqam admin xodim kartasida).
+ * yoqqanini va mobil raqamni bermaydi — umumiy matn (raqam admin xodim kartasida). FE-106: telefoniyasiz rejimda
+ * (`reveal`) — qo'ng'iroq o'z telefonidan, raqam to'liq, natija qo'lda (server qo'ng'irog'i va yozuvi yo'q).
  */
-export function RemoteGrantedCard({ device, max }: { device: RemoteDevice; max: number }) {
+export function RemoteGrantedCard({ device, max, reveal = false }: { device: RemoteDevice; max: number; reveal?: boolean }) {
   const { t } = useTranslation();
   return (
     <section className={styles.card} aria-labelledby="remote-granted-title" data-testid="remote-granted">
@@ -101,9 +102,19 @@ export function RemoteGrantedCard({ device, max }: { device: RemoteDevice; max: 
         <p>{t('orw.granted.byUnknown')}</p>
       </div>
       <ul className={styles.infoList}>
-        <li><PhoneCall aria-hidden /><span>{t('orw.granted.call')}</span></li>
-        <li><Lock aria-hidden /><span>{t('orw.granted.hidden')}</span></li>
-        <li><AudioLines aria-hidden /><span>{t('orw.granted.record')}</span></li>
+        {reveal ? (
+          <>
+            <li><PhoneCall aria-hidden /><span>{t('orw.granted.callOwn')}</span></li>
+            <li><Phone aria-hidden /><span>{t('orw.granted.fullNumber')}</span></li>
+            <li><ListChecks aria-hidden /><span>{t('orw.granted.resultManual')}</span></li>
+          </>
+        ) : (
+          <>
+            <li><PhoneCall aria-hidden /><span>{t('orw.granted.call')}</span></li>
+            <li><Lock aria-hidden /><span>{t('orw.granted.hidden')}</span></li>
+            <li><AudioLines aria-hidden /><span>{t('orw.granted.record')}</span></li>
+          </>
+        )}
         <li><Inbox aria-hidden /><span>{t('orw.granted.booking', { max })}</span></li>
       </ul>
     </section>

@@ -30,6 +30,8 @@ type ApiErrorCode =
   | 'LEAD_NOT_TRANSFERABLE'
   | 'LEAD_NOT_REJECTED'
   | 'ACTIVE_LEAD_EXISTS'
+  // BE-141 (taklif, fe-108): lid «Takror» bilan yopilgan — mijoz bog'langan boshqa arizasini tasdiqlagan (409).
+  | 'LINKED_LEAD_CONFIRMED'
   | 'FRAUD_INCIDENT_CLOSED'
   | 'FRAUD_ACTION_NOT_APPLICABLE'
   // Ombor (BE-19): yig'ishda buyurtmada yo'q tovar skanerlandi.
@@ -95,6 +97,7 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'LEAD_NOT_TRANSFERABLE',
   'LEAD_NOT_REJECTED',
   'ACTIVE_LEAD_EXISTS',
+  'LINKED_LEAD_CONFIRMED',
   'FRAUD_INCIDENT_CLOSED',
   'FRAUD_ACTION_NOT_APPLICABLE',
   'WRONG_ITEM',

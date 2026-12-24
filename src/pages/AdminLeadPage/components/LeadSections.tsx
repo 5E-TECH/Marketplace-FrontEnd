@@ -1,10 +1,11 @@
-import { ArrowRight, ChartColumn, ChevronRight, CircleX, Clock4, GitMerge, Headphones, Info, Lock, RotateCcw, UserRound } from 'lucide-react';
+import { ArrowRight, ChartColumn, ChevronRight, CircleX, Clock4, GitMerge, Headphones, Info, Lock, Phone, RotateCcw, UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { AdminLeadAttempt, AdminLeadCard } from '../../../features/adminLeads/model/adminLeadTypes';
 import type { LeadStatus } from '../../../features/operator/model/operatorTypes';
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
+import { displayE164Phone, toE164Phone } from '../../../shared/lib/phone';
 import { tashkentClock, tashkentDateTime, tashkentDay } from '../../../shared/lib/tashkentTime';
 import { Badge, type BadgeTone } from '../../../shared/ui/Badge/Badge';
 import { CopyButton } from '../../../shared/ui/CopyButton/CopyButton';
@@ -24,24 +25,30 @@ const sum = (t: T, amount: number) => t('al.sum', { amount: formatMoney(amount) 
 
 // ── Mijoz ────────────────────────────────────────────────────────────────────
 
-/** Telefon: admin — to'liq raqam va nusxa (25-qaror); nazoratchi — yashirin. Manzil: formadan yoki operator tuzatgan. */
+/**
+ * Telefon: to'liq raqam faqat server bergan bo'lsa — telefoniyasiz rejimda (BE-139) nazoratchiga, lid o'zining yoki jamoasi
+ * operatorining bronida bo'lsa: raqam, nusxa va «Qo'ng'iroq qilish» (`tel:`). Qolgan hollarda (admin ham) — yashirin.
+ * Manzil: formadan yoki operator tuzatgan.
+ */
 export function CustomerSection({ lead, admin, phone, now }: { lead: AdminLeadCard; admin: boolean; phone: boolean; now: number }) {
   const { t } = useTranslation();
   const address = lead.address;
   const edit = [...lead.history].reverse().find((entry) => entry.changes?.length);
   const originalDistrict = edit?.changes?.find((change) => change.field === 'district')?.from ?? null;
   const deliveryChanged = edit?.changes?.some((change) => change.field === 'whereDeliver') ?? false;
+  const fullPhone = toE164Phone(lead.phone);
   const rows: Fact[] = [
     { label: t('alk.c.name'), value: lead.customerName },
     {
       label: t('alk.c.phone'),
-      value: admin && lead.phone ? (
-        <span className={styles.phoneValue}>
-          {lead.phone}
-          <CopyButton text={lead.phone} size="sm" ariaLabel={t('alk.c.copy')} successMessage={t('alk.c.copied')} />
+      value: fullPhone ? (
+        <span className={styles.phoneValue} data-testid="lead-phone-full">
+          {displayE164Phone(fullPhone)}
+          <CopyButton text={fullPhone} size="sm" ariaLabel={t('alk.c.copy')} successMessage={t('alk.c.copied')} />
+          <a className={styles.link} href={`tel:${fullPhone}`}><Phone aria-hidden />{t('alk.c.call')}</a>
         </span>
       ) : <span className={styles.hidden}><Lock aria-hidden />{t('alk.c.hidden')}</span>,
-      notes: admin && lead.phone ? [t('alk.c.adminOnly')] : [],
+      notes: fullPhone ? [t('alk.c.bookedOnly')] : [],
     },
     {
       label: t('alk.c.address'),

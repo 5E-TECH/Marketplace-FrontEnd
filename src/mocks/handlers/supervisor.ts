@@ -524,7 +524,7 @@ export const supervisorHandlers = [
       if (!calls.length) return undefined;
       const { actor, denied } = guard(request, cookies, STAFF);
       if (denied) return denied;
-      const card = mockAdminLeadCard(id, ADMIN.includes(actor.role));
+      const card = mockAdminLeadCard(id, actor);
       return card ? ok({ ...card, attempts: callAttempts(id, calls, card.attempts.map((attempt) => attempt.comment)) }) : undefined;
     }
     const lead = withPositions(current().leads, Date.now()).find((item) => item.id === id);

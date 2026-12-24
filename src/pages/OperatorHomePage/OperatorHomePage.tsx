@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import axios from 'axios';
 import { App, Skeleton } from 'antd';
 import { ArrowRight, ChevronRight, CircleX, Coffee, Headset, Inbox, Phone, Power, Search, Timer } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -23,6 +24,7 @@ import {
 import { clock, durationLabel, outcomeLabel, rejectLabel, statusLabel } from '../../features/operator/lib/leadFormat';
 import { BOOKING_MINUTES, isNoAnswer } from '../../features/operator/lib/leadRules';
 import { isMultiItem } from '../../features/operator/lib/orderLines';
+import { opensAfterDuplicate, withClosedDuplicates } from '../../features/operator/lib/linkedLeads';
 import { isRemoteOpen, MOBILE_MISSING_HOLD_MS, OPERATOR_MOBILE_MISSING, REMOTE_ACCESS_DENIED } from '../../features/operator/lib/remoteWork';
 import { forgetLeadCall } from '../../features/operator/model/useLeadCall';
 import { useRemoteMode, useRemoteRefusalWatcher } from '../../features/operator/model/useRemoteMode';
@@ -69,6 +71,13 @@ const storeActive = (id: string | null) => {
     if (id) window.sessionStorage.setItem(ACTIVE_KEY, id);
     else window.sessionStorage.removeItem(ACTIVE_KEY);
   } catch { /* xususiy oyna — faqat xotirada */ }
+};
+
+/** BE-141 taklifi (fe-108 §5): 409 `LINKED_LEAD_CONFIRMED` javobidagi tasdiqlangan bog'langan lid ID si. */
+const confirmedLeadOf = (error: unknown): string | null => {
+  const data: unknown = axios.isAxiosError(error) ? error.response?.data : null;
+  const value: unknown = typeof data === 'object' && data !== null && 'confirmedLeadId' in data ? data.confirmedLeadId : null;
+  return typeof value === 'string' && value ? value : null;
 };
 
 const isTyping = (target: EventTarget | null) =>
@@ -122,6 +131,8 @@ export default function OperatorHomePage() {
   const activeId = active.id;
   const [selected, setSelected] = useState<'CONFIRMED' | 'NO_ANSWER' | null>(null);
   const [dialog, setDialog] = useState<DialogChoice | null>(null);
+  // FE-108 (BE-141 taklifi): «Takror» oynasida oldindan tanlangan asosiy lid (kartadagi «Mijoz shuni tanladi»).
+  const [duplicateTarget, setDuplicateTarget] = useState<string | null>(null);
   const [productOpen, setProductOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [resultError, setResultError] = useState<string | null>(null);
@@ -172,6 +183,7 @@ export default function OperatorHomePage() {
     setActive({ id, since: Date.now() });
     setSelected(null);
     setDialog(null);
+    setDuplicateTarget(null);
     setProductOpen(false);
     setResultError(null);
     setDone(null);
@@ -199,14 +211,25 @@ export default function OperatorHomePage() {
   }, [activeCard, bookedLeftRaw, notification, t]);
 
   // Sahifani yopish ogohlantirishi (operator-karkas 5): natijasiz ochiq lid bor bo'lsa brauzer so'raydi.
+  // Kartadagi «Qo‘ng‘iroq qilish» (`tel:`) bosilganda Chromium ham `beforeunload` chiqaradi, lekin sahifa
+  // joyida qoladi (qo‘ng‘iroq oynasi ochiladi) — shu havoladan keyingi 1 soniyada so'ralmaydi.
   useEffect(() => {
     if (!activeCard || done) return;
+    let telUntil = 0;
+    const onClick = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest('a[href^="tel:"]')) telUntil = Date.now() + 1000;
+    };
     const warn = (event: BeforeUnloadEvent) => {
+      if (Date.now() < telUntil) return;
       event.preventDefault();
       event.returnValue = t('opw.leaveWarning');
     };
+    document.addEventListener('click', onClick, true);
     window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
+    return () => {
+      document.removeEventListener('click', onClick, true);
+      window.removeEventListener('beforeunload', warn);
+    };
   }, [activeCard, done, t]);
 
   const goOnline = () => stateMutation.mutate('ONLINE', {
@@ -220,7 +243,9 @@ export default function OperatorHomePage() {
   // Masofadan: telefoniya ulanmagan yoki server mobil raqam yo'qligini aytdi (409 `OPERATOR_MOBILE_MISSING`) — lid
   // berilmaydi (36-kadr). Mobil raqamni operator API si bermaydi — bilish faqat «Keyingi lid» javobidan.
   const mobileMissing = mobileMissingAt !== null && now - mobileMissingAt < MOBILE_MISSING_HOLD_MS;
-  const remoteNoCall = remoteOpen && (!stateQuery.data?.callEnabled || mobileMissing);
+  // FE-106 (BE-139 taklifi `phoneReveal`): telefoniyasiz rejimda operator mijozga o'z telefonidan qo'ng'iroq qiladi — server
+  // qo'ng'irog'isiz ham lid olinadi (mobil raqam talabi — server 409 si — o'zgarmaydi).
+  const remoteNoCall = remoteOpen && (!(stateQuery.data?.callEnabled || stateQuery.data?.phoneReveal) || mobileMissing);
   if (state === 'OFFLINE') blockedReason = t(supervisor ? 'nzw.reasonOffline' : 'opw.reasonOffline');
   else if (state === 'BREAK') blockedReason = t('opw.reasonBreak');
   else if (remoteNoCall) blockedReason = t('orw.reason.noCall');
@@ -297,6 +322,21 @@ export default function OperatorHomePage() {
   };
 
   const onResultError = (error: unknown, inDialog: boolean) => {
+    // BE-141 taklifi (fe-108 §5): mijoz bog'langan boshqa arizasini tasdiqlagan — bu lid server tomonidan «Takror» bilan
+    // yopilgan; karta yopiladi, ro'yxatlar yangilanadi.
+    if (getApiErrorCode(error) === 'LINKED_LEAD_CONFIRMED') {
+      const lead = activeCard ? `${leadNumber(activeCard.id)} · ${activeCard.customerName}` : '';
+      const confirmed = confirmedLeadOf(error);
+      setActiveId(null);
+      void queryClient.invalidateQueries({ queryKey: operatorKeys.leads });
+      notification.warning({
+        title: t('obl.goneTitle'),
+        description: confirmed && lead ? t('obl.goneText', { lead, confirmed: leadNumber(confirmed) }) : getApiErrorMessage(error),
+        placement: 'bottomRight',
+        duration: 6,
+      });
+      return;
+    }
     if (getApiErrorCode(error) === 'NOT_FOUND') {
       setActiveId(null);
       void queryClient.invalidateQueries({ queryKey: operatorKeys.leads });
@@ -311,10 +351,18 @@ export default function OperatorHomePage() {
     if (!activeCard) return;
     setResultError(null);
     const inDialog = dialog !== null;
+    // FE-108 (BE-141 taklifi): «Takror» — mijoz tanlagan bog'langan ariza shu operatorda bronda bo'lsa, o'sha karta ochiladi.
+    const next = input.outcome === 'DUPLICATE' ? opensAfterDuplicate(activeCard, input.duplicateOfLeadId) : null;
+    const from = `${leadNumber(activeCard.id)} · ${activeCard.customerName}`;
     submitResult.mutate({ id: activeCard.id, input }, {
       onSuccess: (result) => {
-        savedToast(result, input.outcome);
         forgetLeadCall();
+        if (next) {
+          notification.success({ title: t('opw.saved'), description: t('obl.savedOpened', { from, status: statusLabel(result.status, t), to: leadNumber(next) }), placement: 'bottomRight', duration: 6 });
+          setActiveId(next);
+          return;
+        }
+        savedToast(result, input.outcome);
         setActiveId(null);
       },
       onError: (error) => onResultError(error, inDialog),
@@ -332,14 +380,14 @@ export default function OperatorHomePage() {
       onSuccess: ({ result, card: saved }) => {
         const at = Date.now();
         const iso = new Date(at).toISOString();
-        const confirmed: LeadCard = {
+        const confirmed: LeadCard = withClosedDuplicates({
           ...saved,
           status: result.status,
           quantity: request.quantity,
           bookedUntil: null,
           attempts: [...saved.attempts, { at: iso, operatorName: me, outcome: 'CONFIRMED', comment: request.comment || null }],
           history: [...saved.history, { at: iso, fromStatus: saved.status, toStatus: result.status, actor: me, note: request.comment || null }],
-        };
+        }, result.closedAsDuplicate);
         storeActive(null);
         forgetLeadCall();
         setDone({ ...request, card: confirmed, result, at });
@@ -347,7 +395,11 @@ export default function OperatorHomePage() {
         const fee = price ? (price.deliveryFee === 0 ? t('opo.free') : formatMoney(price.deliveryFee)) : null;
         notification.success({
           title: t('opo.doneTitle'),
-          description: t(isMultiItem(saved) ? 'opm.toastText' : 'opo.toastText', { lead: leadNumber(saved.id), name: saved.customerName, sum: price ? `${formatMoney(price.subtotal)} + ${fee} ${t('money.currency')}` : '—' }),
+          description: [
+            t(isMultiItem(saved) ? 'opm.toastText' : 'opo.toastText', { lead: leadNumber(saved.id), name: saved.customerName, sum: price ? `${formatMoney(price.subtotal)} + ${fee} ${t('money.currency')}` : '—' }),
+            // FE-108 (BE-141 taklifi): server «Takror» bilan yopgan bog'langan arizalar.
+            ...(result.closedAsDuplicate?.length ? [t('obl.closedOnConfirm', { leads: result.closedAsDuplicate.map((id) => leadNumber(id)).join(', ') })] : []),
+          ].join(' '),
           placement: 'bottomRight',
           duration: 6,
         });
@@ -385,7 +437,17 @@ export default function OperatorHomePage() {
       return;
     }
     if (selected === 'NO_ANSWER') return;
+    setDuplicateTarget(null);
     setDialog(choice);
+  };
+
+  // FE-108: kartadagi «Mijoz shuni tanladi» — shu lidni «Takror» bilan yopish oynasi, asosiy lid oldindan tanlangan.
+  const chooseLinked = (leadId: string) => {
+    if (!activeCard || saving || done || selected === 'NO_ANSWER') return;
+    if (telephony && detectedRef.current) return;
+    setResultError(null);
+    setDuplicateTarget(leadId);
+    setDialog('DUPLICATE');
   };
 
   // Qizil ro'yxatga yangi lid tushsa — toast (faqat nazoratchi, faol lid ochiq bo'lmaganda).
@@ -512,7 +574,7 @@ export default function OperatorHomePage() {
           saving={saving}
           error={resultError}
           onChoose={choose}
-          onCloseDialog={() => { setDialog(null); setResultError(null); }}
+          onCloseDialog={() => { setDialog(null); setDuplicateTarget(null); setResultError(null); }}
           onProductOpen={setProductOpen}
           onHelp={() => setHelpOpen(true)}
           onSubmit={onSubmit}
@@ -526,6 +588,8 @@ export default function OperatorHomePage() {
           remote={remoteDevice}
           top={remoteNotes}
           onDoneClose={closeDone}
+          duplicateTarget={duplicateTarget}
+          onChooseLinked={chooseLinked}
         />
         <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
       </>
@@ -560,7 +624,7 @@ export default function OperatorHomePage() {
             <div className={styles.remoteTop}>{remoteNotes}</div>
             {state === 'OFFLINE' ? (
               <>
-                <RemoteGrantedCard device="PHONE" max={max} />
+                <RemoteGrantedCard device="PHONE" max={max} reveal={Boolean(stateQuery.data?.phoneReveal && !stateQuery.data.callEnabled)} />
                 {todaySection}
               </>
             ) : (

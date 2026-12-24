@@ -1,13 +1,16 @@
 import { Dropdown } from 'antd';
-import { CalendarClock, ChevronDown, ChevronUp, CircleAlert, CodeXml, Ellipsis, Keyboard, Lock, MessageSquareWarning, Package, PackageX, RotateCcw, ShoppingCart, Timer } from 'lucide-react';
+import { CalendarClock, Check, ChevronDown, ChevronUp, CircleAlert, CodeXml, Ellipsis, GitMerge, Keyboard, Lock, MessageSquareWarning, Package, PackageX, Phone, RotateCcw, ShoppingCart, Timer } from 'lucide-react';
 import { useState, type SyntheticEvent } from 'react';
 import { clock, dayLabel, mmss, outcomeLabel, rejectLabel, sourceMark, statusLabel, sum } from '../../features/operator/lib/leadFormat';
 import { CALLBACK_GRACE_MINUTES, isNoAnswer, leadKind, scriptSteps } from '../../features/operator/lib/leadRules';
 import { isMultiItem } from '../../features/operator/lib/orderLines';
+import { applicationRows, isOpenLead, needsChoice, previousWithoutLinked } from '../../features/operator/lib/linkedLeads';
 import { useNow } from '../../shared/lib/useNow';
 import { useCurrentUserQuery } from '../../features/auth/api/useCurrentUserQuery';
 import { isCallLive } from '../../features/operator/lib/callRules';
 import { lastFourMasked } from '../../features/operator/lib/remoteWork';
+import { displayE164Phone, toE164Phone } from '../../shared/lib/phone';
+import { CopyButton } from '../../shared/ui/CopyButton/CopyButton';
 import { shortPersonName } from '../../shared/lib/personName';
 import { formatAudioTime } from '../../shared/ui/AudioPlayer/audioTime';
 import type { LeadAddressChange, LeadAttempt, LeadCard, LeadHistoryEntry } from '../../features/operator/model/operatorTypes';
@@ -51,7 +54,8 @@ interface LeadCardViewProps {
   lost?: boolean;
   /**
    * FE-50 (operator-masofaviy): telefon va planshetda mijoz raqami — faqat oxirgi 4 raqam, belgilab nusxalanmaydi.
-   * Kompyuterda (DZ-03) raqam umuman ko'rsatilmaydi — o'zgarmaydi.
+   * Kompyuterda (DZ-03) raqam umuman ko'rsatilmaydi — o'zgarmaydi. FE-106: server to'liq raqamni (`phone`) bersa —
+   * hamma qurilmada to'liq raqam, «Nusxalash» va «Qo'ng'iroq qilish» (`tel:`).
    */
   remote?: boolean;
   /** FE-47: ⋯ menyusidagi «Mijoz shikoyati» — oynani ochadi. */
@@ -61,6 +65,11 @@ interface LeadCardViewProps {
    * lid tarixida qator. Backend shikoyatni lid tarixiga yozmaydi va operatorga qaytarmaydi — POST javobidan (sessiya).
    */
   complaints?: readonly Complaint[];
+  /**
+   * FE-108 (BE-141 taklifi): «Mijoz shuni tanladi» — bog'langan arizani asosiy qilib, shu lidni «Takror» bilan yopish
+   * oynasini ochadi. Berilmasa tugma ko'rinmaydi.
+   */
+  onChooseLinked?: (leadId: string) => void;
 }
 
 /**
@@ -69,7 +78,7 @@ interface LeadCardViewProps {
  * rejimi bilan, suhbat skripti, oldingi lidlar, urinishlar va tarix (manzil tuzatishi — eski va yangi qiymat,
  * FE-09 TC5). S1/S3 varianti operatorga ko'rsatilmaydi (ko'r sinov).
  */
-export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = false, remote = false, onComplaint, complaints = [] }: LeadCardViewProps) {
+export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = false, remote = false, onComplaint, complaints = [], onChooseLinked }: LeadCardViewProps) {
   const { t } = useTranslation();
   const me = useCurrentUserQuery().data;
   // «Qo'ng'iroq yozuvi» oynasi (operator-lid-kartasi 17); suhbat paytida yozuv ijro etilmaydi.
@@ -103,6 +112,16 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = 
   const multi = isMultiItem(card);
   const siteCart = multi && card.source === 'SITE';
   const fromMark = card.source === 'SITE' ? t('opw.fromSite') : t('opw.fromForm');
+  // FE-106 (BE-139, telefoniyasiz rejim): to'liq raqam faqat server bergan va E.164 ga tushgan bo'lsa; aks holda avvalgidek.
+  // Raqam faqat bron davomida: muddat (`bookedUntil`) o'tsa karta yopilguncha ham ekrandan olinadi (BE-139 talabi).
+  const bookingLive = card.status === 'BOOKED' && Date.parse(card.bookedUntil ?? '') > now;
+  const fullPhone = bookingLive ? toE164Phone(card.phone) : null;
+  // FE-108 (BE-141 taklifi): boshqa sotuvchi sahifasidan bog'langan arizalar — server bermasa blok yo'q.
+  const applications = applicationRows(card);
+  const others = applications.filter((row) => !row.self);
+  const latestOther = others.reduce<(typeof others)[number] | null>((latest, row) => (!latest || Date.parse(row.createdAt) > Date.parse(latest.createdAt) ? row : latest), null);
+  const asking = needsChoice(card);
+  const previous = previousWithoutLinked(card);
 
   return (
     <section className={`${styles.panel} ${styles.card}`} aria-labelledby="lead-card-title" data-testid="lead-card">
@@ -153,6 +172,11 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = 
           {card.source === 'API' ? <Badge tone="neutral" icon={CodeXml}>{t('opw.apiTitle')}</Badge> : null}
           {complaints[0] ? <Badge tone="neutral" icon={MessageSquareWarning} testId="complaint-badge">{t('cmp.badge', { time: clock(complaints[0].createdAt) })}</Badge> : null}
           {siteCart ? <Badge tone="neutral" icon={ShoppingCart} testId="site-cart">{t('opm.siteCart')}</Badge> : null}
+          {latestOther ? (
+            <Badge tone="info" icon={GitMerge} testId="linked-badge">
+              {others.length > 1 ? t('obl.badgeMany', { count: others.length }) : t('obl.badge', { time: at(latestOther.createdAt) })}
+            </Badge>
+          ) : null}
           {card.stockShortage ? <Badge tone="danger" icon={PackageX}>{t('opw.stockTitle')}</Badge> : null}
         </div>
       </div>
@@ -198,9 +222,67 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = 
         </div>
       ) : null}
 
+      {applications.length ? (
+        <div className={styles.section} data-testid="linked-leads">
+          {/* operator-lid-kartasi.holatlar 7-kadr («Takroriy ariza») uslubida; BE-141 holati taxtada chizilmagan. */}
+          {asking && latestOther ? (
+            <div className={styles.notice} data-tone="info" role="note" data-testid="linked-notice">
+              <GitMerge aria-hidden />
+              <div><strong>{t('obl.askTitle', { time: at(latestOther.createdAt) })}</strong><p>{t('obl.askText')}</p></div>
+            </div>
+          ) : null}
+          <h3>{t('obl.title')}</h3>
+          <div className={styles.rows} role="list" aria-label={t('obl.listLabel')}>
+            {applications.map((row) => {
+              const page = row.streamCode ? t('obl.page', { code: row.streamCode }) : t('obl.pageNone');
+              return (
+                <div key={row.id} className={styles.row} role="listitem" data-testid={`linked-row-${row.id}`} data-self={row.self || undefined}>
+                  <span className={styles.attemptTime} data-wide={!sameDay(row.createdAt) || undefined}>{at(row.createdAt)}</span>
+                  <span className={`${styles.rowGrow} ${styles.linkedText}`}>
+                    <strong>{page}</strong>
+                    <span className={styles.muted}>
+                      {leadNumber(row.id)} · {row.productName}{row.quantity > 1 ? ` × ${row.quantity}` : ''} · <span className={`${styles.tabular} ${styles.nowrap}`}>{sum(row.salePrice, t)}</span>
+                    </span>
+                  </span>
+                  <span className={styles.rowTail}>
+                    <StatusBadge family="lead" code={row.status} titlePrefix={t('opw.statusTitle')} />
+                    {row.self ? <Badge tone="neutral">{t('obl.self')}</Badge> : null}
+                    {!row.self && asking && isOpenLead(row.status) && onChooseLinked ? (
+                      <button
+                        type="button"
+                        className={styles.smallButton}
+                        aria-label={t('obl.chooseLabel', { lead: leadNumber(row.id), page: row.streamCode ?? '—' })}
+                        onClick={() => onChooseLinked(row.id)}
+                      >
+                        <Check aria-hidden />
+                        {t('obl.choose')}
+                      </button>
+                    ) : null}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
       <dl className={styles.facts}>
         <dt>{t('opw.phone')}</dt>
-        {remote ? (
+        {fullPhone ? (
+          <dd data-testid="lead-phone-full">
+            <span className={styles.phoneLine}>
+              <strong className={styles.phoneNumber} data-testid="lead-phone-number">{displayE164Phone(fullPhone)}</strong>
+              <span className={styles.phoneActions}>
+                <CopyButton text={fullPhone} label={t('opw.phoneCopy')} successMessage={t('opw.phoneCopied')} />
+                {/* Telefon va planshetda bir bosishda qo'ng'iroq oynasi; natija avvalgidek qo'lda kiritiladi. */}
+                <a className={styles.callLink} href={`tel:${fullPhone}`} data-testid="lead-phone-call">
+                  <Phone aria-hidden />
+                  {t('opw.phoneCall')}
+                </a>
+              </span>
+            </span>
+          </dd>
+        ) : remote ? (
           <dd data-testid="lead-phone-masked">
             <span className={styles.hidden}>
               <Lock size={16} aria-hidden />
@@ -290,9 +372,9 @@ export function LeadCardView({ card, onProductInfo, onHelp, call = null, lost = 
             {previousOpen ? <ChevronUp size={18} aria-hidden /> : <ChevronDown size={18} aria-hidden />}
           </button>
           {previousOpen ? (
-            card.previousLeads.length ? (
-              <div className={styles.rows}>
-                {card.previousLeads.map((lead) => (
+            previous.length ? (
+              <div className={styles.rows} data-testid="previous-leads">
+                {previous.map((lead) => (
                   <div key={lead.id} className={styles.row}>
                     <span className={styles.rowDate}>{dayLabel(lead.createdAt)}</span>
                     <span className={styles.rowGrow}>{lead.productName}</span>

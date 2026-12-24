@@ -75,7 +75,7 @@ toastda ko'rsatadi.
 
 | Maydon | Nima uchun | Kelmasa |
 |---|---|---|
-| `phone` (faqat ADMIN, SUPERADMIN; 25-qaror) | «Mijoz» — to'liq raqam va nusxa | «Raqam yashirin — qo'ng'iroq tizim orqali» |
+| `phone` — BE-139 da bor, lekin boshqa qoida: telefoniyasiz rejimda, bron davomida faqat nazoratchiga (lid o'zining yoki jamoasi operatorining bronida); ADMIN va SUPERADMIN ga — `null`. Adminga to'liq raqam (25-qaror) — backendda yo'q, ochiq savol | «Mijoz» — to'liq raqam, nusxa va «Qo'ng'iroq qilish» (FE-106) | «Raqam yashirin — qo'ng'iroq tizim orqali» |
 | `operator {id, name, state, since, inCall, callStartedAt}` | «Hozir»: «Dilnoza R. qo'ng'iroq qilmoqda», «Onlayn · 13:15 dan», «suhbat 01:12» | oxirgi urinish operatori, suhbat ko'rinmaydi |
 | `bookedAt` | «14:36 → 14:46 · 10 daqiqa», lid yo'li «Bron» | tarixdagi BOOKED yozuvi |
 | `queuePosition` | «Navbatda 8-o'rin — 1 daqiqa kutmoqda» | «Navbatda — 1 daqiqa kutmoqda» |
