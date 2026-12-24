@@ -40,7 +40,7 @@ export const SUPERVISOR_WORKSPACE = resolveSupervisorWorkspace(import.meta.env.V
 /**
  * SMS kod bilan kirish (FE-107, ega qarori 2026-12-23): MVP da SMS o'chiq — sotuvchi va optovik ham telefon va parol
  * bilan kiradi, hisobni superadmin ochadi. Backend sozlamasi `SMS_LOGIN` (sukut — yoqiq). Frontendga uni server aytadi
- * (`GET /auth/login-options`, taklif); server hali bermasa — build bayrog'i `VITE_SMS_LOGIN` (bo'sh — yoqiq, `false` —
+ * (BE-140 `GET /auth/login-methods`); server bermasa (BE-140 gacha bo'lgan backend) — build bayrog'i `VITE_SMS_LOGIN` (bo'sh — yoqiq, `false` —
  * o'chiq). Dev va e2e: `localStorage` dagi `on` / `off` hammasidan ustun (production build'da o'qilmaydi).
  */
 export const SMS_LOGIN_DEV_KEY = 'elchi.dev.smsLogin';
@@ -59,7 +59,7 @@ export function readSmsLoginOverride(override: string | null): boolean | null {
   return override === 'on' || override === 'off' ? override === 'on' : null;
 }
 
-/** Build bayrog'i: server javob bermaganda (taklif endpointi yo'q, tarmoq xatosi) shu qiymat. */
+/** Build bayrog'i: server javob bermaganda (`login-methods` yo'q yoki tarmoq xatosi) shu qiymat. */
 export const SMS_LOGIN_ENV = isFlagOn(import.meta.env.VITE_SMS_LOGIN);
 
 /** Dev almashtirgichi (faqat dev/e2e). */

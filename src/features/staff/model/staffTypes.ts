@@ -112,7 +112,7 @@ export interface CreateStaffInput {
   phone: string;
   role: AccountRole;
   teamId?: string | null;
-  /** Optovik: katalogdagi optovik — hisob uning kabinet egasi bo'ladi (taklif fe-107 §2). */
+  /** Optovik: katalogdagi egasi yo'q optovik — hisob uning kabinet egasi bo'ladi (BE-140, majburiy). */
   wholesalerId?: string | null;
 }
 

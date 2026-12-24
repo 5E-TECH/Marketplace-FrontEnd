@@ -22,6 +22,9 @@ const ACTION_KEYS: Record<string, TranslationKey> = {
   'user.password.reset': 'staff.audit.user.password.reset',
   'user.session.revoke': 'staff.audit.user.session.revoke',
   'admin.team.create': 'staff.audit.admin.team.create',
+  // BE-140 (FE-107): superadmin sotuvchi yoki optovik hisobini ochdi; egasi vaqtinchalik parolni almashtirdi.
+  'user.account.open': 'pwl.audit.open',
+  'user.password.change': 'pwl.audit.change',
   'user.team.update': 'staff.audit.user.team.update',
   'operator.softphone.update': 'staff.audit.operator.softphone.update',
   // FE-105: operator telefoni (meta `{before, after}` — `{kind, value}`).

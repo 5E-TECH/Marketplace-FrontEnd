@@ -10,7 +10,7 @@ import { auditText } from '../../../features/staff/lib/auditText';
 import { roleMenuKeys } from '../../../features/staff/lib/roleMenu';
 import { dayText, displayName, lastLoginText, momentText } from '../../../features/staff/lib/staffFormat';
 import { canManageOperatorPhone, needsCallPhone, phonePlace, phoneText } from '../../../features/staff/model/operatorPhone';
-import { useSmsLogin } from '../../../features/auth/api/loginOptions';
+import { useSmsLogin } from '../../../features/auth/api/loginMethods';
 import { LOGIN_METHOD_KEYS, loginKindOf, roleInfo } from '../../../features/staff/model/roleCatalog';
 import { accountStatus, staffPermissions, twoFactorState, usesTwoFactor } from '../../../features/staff/model/staffRules';
 import type { UserAccount } from '../../../features/staff/model/staffTypes';

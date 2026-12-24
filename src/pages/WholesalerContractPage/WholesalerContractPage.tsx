@@ -3,7 +3,7 @@ import { CircleCheck, Clock4, LogOut, PenLine } from 'lucide-react';
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAppSelector } from '../../app/store/hooks';
-import { useSmsLogin } from '../../features/auth/api/loginOptions';
+import { useSmsLogin } from '../../features/auth/api/loginMethods';
 import { useLogoutMutation } from '../../features/auth/api/useLogoutMutation';
 import { selectAuthUser } from '../../features/auth/model/authSlice';
 import { downloadLegalDocumentPdf, type LegalDocument } from '../../features/sellerAuth/api/sellerAuthApi';

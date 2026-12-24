@@ -5,7 +5,7 @@ import { Link, useLocation, useMatch, useNavigate, useParams, useSearchParams } 
 import { useAppSelector } from '../../app/store/hooks';
 import { selectAuthUser } from '../../features/auth/model/authSlice';
 import { isUserRole } from '../../features/auth/model/authTypes';
-import { useSmsLogin } from '../../features/auth/api/loginOptions';
+import { useSmsLogin } from '../../features/auth/api/loginMethods';
 import { useAccountsQuery, useStaffQuery, useTeamsQuery, useUserAccountQuery } from '../../features/staff/api/staffQueries';
 import { displayName } from '../../features/staff/lib/staffFormat';
 import { roleInfo } from '../../features/staff/model/roleCatalog';

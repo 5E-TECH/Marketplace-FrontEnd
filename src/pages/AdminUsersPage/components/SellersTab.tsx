@@ -1,7 +1,7 @@
 import { ArrowDown, Ban, ChevronDown, ChevronRight, CircleCheck, ExternalLink, Info, ListFilter, Lock, Search, SearchX, TriangleAlert, X } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useSmsLogin } from '../../../features/auth/api/loginOptions';
+import { useSmsLogin } from '../../../features/auth/api/loginMethods';
 import { useAccountsQuery } from '../../../features/staff/api/staffQueries';
 import { displayName, lastLoginText } from '../../../features/staff/lib/staffFormat';
 import type { SellerStatus, UserAccount } from '../../../features/staff/model/staffTypes';

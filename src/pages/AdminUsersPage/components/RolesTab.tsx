@@ -10,7 +10,7 @@ import type { UserRole } from '../../../features/auth/model/authTypes';
 import { displayName, enteredText } from '../../../features/staff/lib/staffFormat';
 import { menuStats } from '../../../features/staff/model/menuPlan';
 import { grantOf, MATRIX_ROLES, PERMISSIONS, rolePermissions, type Permission } from '../../../features/staff/model/permissions';
-import { useSmsLogin } from '../../../features/auth/api/loginOptions';
+import { useSmsLogin } from '../../../features/auth/api/loginMethods';
 import { LOGIN_LABEL_KEYS, loginKindOf, ROLE_CATALOG, roleInfo } from '../../../features/staff/model/roleCatalog';
 import type { UserAccount } from '../../../features/staff/model/staffTypes';
 import { rich } from '../../../shared/i18n/richText';

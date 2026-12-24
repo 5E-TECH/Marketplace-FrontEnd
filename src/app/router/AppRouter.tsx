@@ -6,7 +6,7 @@ import { PublicOnlyRoute } from '../../features/auth/ui/PublicOnlyRoute/PublicOn
 import { SeoManager } from '../../shared/seo/SeoManager';
 import { useAppSelector } from '../store/hooks';
 import { selectAuthUser, selectIsAuthenticated } from '../../features/auth/model/authSlice';
-import { useSmsLogin } from '../../features/auth/api/loginOptions';
+import { useSmsLogin } from '../../features/auth/api/loginMethods';
 import { OperatorGate } from '../../features/operatorMarket/ui/OperatorGate';
 import { WholesalerGate } from '../../features/wholesalerCabinet/ui/CabinetGate';
 import { cabinetGateRoutes, documentRoutes } from './routeManifest';

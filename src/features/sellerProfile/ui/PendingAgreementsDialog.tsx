@@ -1,6 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { App } from 'antd';
 import { ArrowRight, CircleX, FileText, ScrollText } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLogoutMutation } from '../../auth/api/useLogoutMutation';
 import { downloadLegalDocumentPdf } from '../../sellerAuth/api/sellerAuthApi';
 import { useLegalDocumentQuery } from '../../sellerAuth/api/useLegalDocumentQuery';
 import { LegalDocumentModal } from '../../sellerAuth/ui/LegalDocumentModal';
@@ -21,14 +23,14 @@ import styles from './PendingAgreementsDialog.module.css';
  * qilinmagan). «Qabul qilish» — `POST /affiliate/agreements`; «Keyinroq» — shu kirishda yopiladi, keyingi kirishda
  * yana chiqadi. Kabinetni cheklash va rad etish backendda yo'q — oyna buni va'da qilmaydi.
  *
- * FE-107: superadmin ochgan hisob birinchi kirishda ofertani shu oynada qabul qiladi; `fallback` (yangi parol oynasi)
- * qabul qilinadigan hujjat qolmagach (yoki profil yuklanmasa) chiqadi — ikki oyna bir-birining ustiga tushmaydi.
+ * BE-140 (FE-107): hujjat turini sotuvchi hech qabul qilmagan (superadmin ochgan hisob, birinchi kirish) — server kabinetni
+ * qabul qilinguncha 403 `OFFER_NOT_ACCEPTED` bilan yopadi: «Keyinroq» o'rnida «Chiqish», oyna yopilmaydi; oxirgi hujjat
+ * qabul qilingach kabinet ma'lumotlari qayta o'qiladi.
  */
-export function PendingAgreementsDialog({ fallback = null }: { fallback?: ReactNode }) {
+export function PendingAgreementsDialog() {
   const profile = useSellerProfileQuery();
   const [later, setLater] = useState<readonly string[]>([]);
   const pending = profile.data?.pendingAgreements.find((item) => !later.includes(pendingKey(item))) ?? null;
-  if (profile.isError || (profile.data && !pending)) return fallback;
   if (!profile.data || !pending) return null;
   return (
     <PendingAgreementView
@@ -56,9 +58,11 @@ interface PendingAgreementViewProps {
 function PendingAgreementView({ pending, profile, onStale, onLater }: PendingAgreementViewProps) {
   const { t } = useTranslation();
   const { notification } = App.useApp();
+  const queryClient = useQueryClient();
   const phone = useMediaQuery('(max-width: 767.98px)');
   const document = useLegalDocumentQuery(pending.type);
   const accept = useAcceptAgreementMutation();
+  const logout = useLogoutMutation();
   const [checked, setChecked] = useState(false);
   const [checkError, setCheckError] = useState(false);
   const [reading, setReading] = useState(false);
@@ -77,6 +81,8 @@ function PendingAgreementView({ pending, profile, onStale, onLater }: PendingAgr
 
   if (!doc) return null;
   const accepted = profile.agreements.find((item) => item.type === pending.type && item.current) ?? null;
+  // Bu turdagi hujjat hech qabul qilinmagan — server kabinetni yopib turibdi (BE-140 `OFFER_NOT_ACCEPTED`).
+  const first = accepted === null;
   const version = (value: string) => t('lgd.re.version', { version: value });
 
   const submit = () => {
@@ -88,7 +94,9 @@ function PendingAgreementView({ pending, profile, onStale, onLater }: PendingAgr
     accept.mutate(
       { type: pending.type, version: pending.version },
       {
-        onSuccess: () => {
+        onSuccess: (next) => {
+          // Birinchi qabul: kabinet so'rovlari 403 olgan — hujjat qolmagach hammasi qayta o'qiladi.
+          if (first && !next.pendingAgreements.length) void queryClient.invalidateQueries();
           notification.success({
             title: t(`lgd.re.done.${pending.type}` as TranslationKey),
             description: t('lgd.re.doneText', { version: pending.version, at: tashkentDateTime(Date.now()) }),
@@ -125,15 +133,19 @@ function PendingAgreementView({ pending, profile, onStale, onLater }: PendingAgr
       description={doc.effectiveAt ? t('lgd.re.published', { version: doc.version, date: tashkentDay(doc.effectiveAt) }) : t('lgd.re.publishedNoDate', { version: doc.version })}
       icon={<ScrollText />}
       width={560}
-      locked={accept.isPending}
-      onClose={onLater}
+      locked={first || accept.isPending}
+      onClose={first ? () => undefined : onLater}
       closeButton={false}
       testId="reaccept-dialog"
       footer={
         <>
           {phone ? null : pdfLink}
           <span className={styles.footerEnd}>
-            <DialogCancel onClick={onLater} disabled={accept.isPending}>{t('lgd.re.later')}</DialogCancel>
+            {first ? (
+              <DialogCancel onClick={() => logout.mutate()} disabled={accept.isPending || logout.isPending}>{t('pwl.cp.signOut')}</DialogCancel>
+            ) : (
+              <DialogCancel onClick={onLater} disabled={accept.isPending}>{t('lgd.re.later')}</DialogCancel>
+            )}
             <DialogPrimary onClick={submit} saving={accept.isPending} savingLabel={t('lgd.re.accepting')} shortcut={false}>{t('lgd.re.accept')}</DialogPrimary>
           </span>
         </>

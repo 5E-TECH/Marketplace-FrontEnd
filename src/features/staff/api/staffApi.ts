@@ -25,6 +25,7 @@ import type {
   UserAccount,
   UsersPage,
 } from '../model/staffTypes';
+import { isSellerAccountRole, type SellerAccountRole } from '../model/staffTypes';
 
 /**
  * Foydalanuvchilar va xodimlar (FE-15). Backend: `GET /admin/users` (ADMIN, SUPERADMIN), `POST /admin/team`,
@@ -180,10 +181,10 @@ export async function getUserAccount(id: string, signal?: AbortSignal): Promise<
 /**
  * Xodim qo'shish (`POST /admin/team`: ism, telefon, rol; parolsiz — backend vaqtinchalik parol yaratadi va javobda bir
  * marta qaytaradi). Taklif: `firstName`/`lastName`, operatorga `teamId`, SMS (`smsSent`) — backend bilmasa ularsiz.
- * FE-107 taklifi (§2): sotuvchi va optovik roli, optovikka `wholesalerId` — majburiy, usiz qayta yuborilmaydi (backend
- * bilmasa 400 — oyna «server hali qo'llamaydi» deydi).
+ * FE-107: sotuvchi va optovik — alohida yo'l (`openSellerAccount`).
  */
 export async function createStaff(input: CreateStaffInput): Promise<CreateStaffResult> {
+  if (isSellerAccountRole(input.role)) return openSellerAccount({ ...input, role: input.role });
   const firstName = input.firstName.trim();
   const lastName = input.lastName.trim();
   const { data } = await withOptionalBody(
@@ -191,7 +192,6 @@ export async function createStaff(input: CreateStaffInput): Promise<CreateStaffR
     {
       name: `${firstName} ${lastName}`.trim(), phone: input.phone, role: input.role, firstName, lastName,
       teamId: input.role === 'OPERATOR_LEAD' && input.teamId ? input.teamId : undefined,
-      wholesalerId: input.role === 'WHOLESALER' && input.wholesalerId ? input.wholesalerId : undefined,
     },
     ['firstName', 'lastName', 'teamId'],
   );
@@ -201,6 +201,38 @@ export async function createStaff(input: CreateStaffInput): Promise<CreateStaffR
     temporaryPassword: typeof temporaryPassword === 'string' && temporaryPassword ? temporaryPassword : null,
     smsSent: smsSent === true,
   };
+}
+
+type OpenUserAccountBody = components['schemas']['OpenUserAccountDto'];
+
+/**
+ * BE-140: SMS kod o'chiq rejimda superadmin sotuvchi va optovik hisobini ochadi — `POST /admin/users`
+ * `{role, phone, name, wholesalerId?}` (`wholesalerId` — faqat optovikda va majburiy: katalogdagi egasi yo'q optovik).
+ * Javob — `{id, role, name, phone, createdAt, temporaryPassword, mustChangePassword: true, wholesaler}`: vaqtinchalik
+ * parol faqat shu javobda, SMS yuborilmaydi. Takror so'rov parol bermaydi (409) — yo'qolsa «Parolni tiklash».
+ */
+async function openSellerAccount(input: CreateStaffInput & { role: SellerAccountRole }): Promise<CreateStaffResult> {
+  const body: OpenUserAccountBody = {
+    role: input.role,
+    phone: input.phone,
+    name: `${input.firstName.trim()} ${input.lastName.trim()}`.trim(),
+    ...(input.role === 'WHOLESALER' && input.wholesalerId ? { wholesalerId: input.wholesalerId } : {}),
+  };
+  const { data } = await httpClient.post<unknown>('/admin/users', body, { timeout: REQUEST_TIMEOUT.action });
+  // `mustChangePassword` va `wholesaler` kartaga kerak emas (ro'yxat yangilanadi); parol — faqat chaqiruvchiga.
+  const { temporaryPassword, ...user } = asRecord(unwrapApiData(data));
+  return {
+    user: parseUserAccount(user),
+    temporaryPassword: typeof temporaryPassword === 'string' && temporaryPassword ? temporaryPassword : null,
+    smsSent: false,
+  };
+}
+
+/** BE-140 gacha bo'lgan backend: `POST /admin/users` yo'q (NestJS 404 «Cannot POST …») — hisob ochilmagan. */
+export function isAccountRouteMissing(error: unknown): boolean {
+  if (!axios.isAxiosError(error) || error.response?.status !== 404) return false;
+  const message = asRecord(error.response.data).message;
+  return typeof message === 'string' && /^Cannot POST \//.test(message.trim());
 }
 
 /** Band raqam (409): taklif `existingUser` — kimniki («Bu raqam bilan hisob bor: Laylo N. (U-2087)»). */

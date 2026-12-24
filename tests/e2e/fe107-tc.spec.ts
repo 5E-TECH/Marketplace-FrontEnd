@@ -8,7 +8,8 @@ import { mainNav } from './support/shell';
 /**
  * FE-107 «Sotuvchi va optovik hisobini ochish va parol bilan kirish — SMS kod o‘chiq rejim (BE-140)»: kartadagi TC1–4 va
  * mezonlar («Superadmin paneldan sotuvchi va optovik hisobini ochadi», «Sotuvchi va optovik parol bilan kiradi»).
- * Rejim server javobidan (`GET /auth/login-options`, taklif) — mock `db.loginOptions.smsLogin`.
+ * Rejim server javobidan (BE-140 `GET /auth/login-methods`) — mock `db.loginMethods.smsLogin`. Tartib backenddagidek:
+ * birinchi kirishda avval vaqtinchalik parol almashtiriladi (403 `PASSWORD_CHANGE_REQUIRED`), keyin sotuvchi ofertasi.
  */
 test.use({ viewport: { width: 1440, height: 1000 } });
 
@@ -22,7 +23,7 @@ test.beforeEach(async ({ context }) => {
   // Ikki brauzer, oferta, yangi parol va qayta kirish — odatdagi 30 s yetmaydi.
   test.setTimeout(90_000);
   await installMockApi(context);
-  db.loginOptions.smsLogin = false;
+  db.loginMethods.smsLogin = false;
 });
 
 async function staffSignIn(page: Page, phone: string) {
@@ -41,6 +42,19 @@ async function passwordSignIn(page: Page, phone: string, password: string) {
   await page.getByLabel('Telefon raqami').fill(phone);
   await page.getByLabel('Parol').fill(password);
   await page.getByRole('button', { name: 'Kirish', exact: true }).click();
+}
+
+/** Birinchi kirish: vaqtinchalik parol almashtiriladi — sessiya shu qurilmada davom etadi (qayta kirish shart emas). */
+async function changeTemporaryPassword(page: Page, temporary: string) {
+  const change = page.getByTestId('change-password');
+  await expect(change).toBeVisible();
+  await expect(change).toContainText('Hisobingiz vaqtinchalik parol bilan ochilgan.');
+  await change.getByLabel('Vaqtinchalik parol').fill(temporary);
+  await change.getByLabel('Yangi parol', { exact: true }).fill(NEW_PASSWORD);
+  await change.getByLabel('Yangi parolni takrorlang').fill(NEW_PASSWORD);
+  await change.getByRole('button', { name: 'Parolni saqlash' }).click();
+  await expect(change).toBeHidden();
+  await expect(page.getByText('Parol saqlandi')).toBeVisible();
 }
 
 async function newBrowser(browser: Browser): Promise<Page> {
@@ -95,7 +109,8 @@ test('TC1: superadmin sotuvchi hisobini ochadi → parol bir marta ko‘rinadi',
   await expect(row).toContainText('Parol');
   expect(account?.role).toBe('AFFILIATE');
   expect(account?.password).toBe(password);
-  expect(db.userAudit[0]).toMatchObject({ action: 'admin.team.create', entityId: account?.id });
+  expect(account?.mustChangePassword).toBe(true);
+  expect(db.userAudit[0]).toMatchObject({ action: 'user.account.open', entityId: account?.id, meta: { role: 'AFFILIATE', phoneLast4: '1071' } });
 
   // Qayta ochib bo'lmaydi: sahifa yangilansa ham parol hech qayerda yo'q.
   await page.reload();
@@ -103,7 +118,7 @@ test('TC1: superadmin sotuvchi hisobini ochadi → parol bir marta ko‘rinadi',
   expect(await storageText(page)).not.toContain(password);
 });
 
-test('TC2: sotuvchi telefon va parol bilan kiradi → oferta → yangi parol → kabinet', async ({ page, browser }) => {
+test('TC2: sotuvchi telefon va parol bilan kiradi → yangi parol → oferta → kabinet', async ({ page, browser }) => {
   const admin = await newBrowser(browser);
   await staffSignIn(admin, SUPERADMIN);
   const temporary = await openAccount(admin, { tab: 'Sotuvchilar', first: 'Dilshod', last: 'Rahimov', phone: SELLER_PHONE });
@@ -114,40 +129,54 @@ test('TC2: sotuvchi telefon va parol bilan kiradi → oferta → yangi parol →
   await expect(page.getByText('Telefon raqami yoki parol noto‘g‘ri. Tekshirib, qayta kiriting.')).toBeVisible();
 
   await passwordSignIn(page, SELLER_PHONE, temporary);
-  // Birinchi kirish: oferta va rozilik (mavjud oyna), keyin yangi parol.
-  for (const check of [/Ofertaning .*-versiyasini o‘qidim va qabul qilaman/, /Rozilikning .*-versiyasini o‘qidim va roziman/]) {
-    const offer = page.getByTestId('reaccept-dialog');
-    await expect(offer).toBeVisible();
-    await expect(page.getByTestId('change-password')).toHaveCount(0);
-    await expect(offer.getByText(check)).toBeVisible();
-    await offer.getByTestId('reaccept-check').check();
-    await offer.getByRole('button', { name: 'Qabul qilish' }).click();
-  }
+  // Birinchi kirish: avval yangi parol (backend qolgan hamma yo'lni 403 qiladi), oferta oynasi hali yo'q.
   const change = page.getByTestId('change-password');
   await expect(change).toBeVisible();
-  await expect(change).toContainText('Hisobingiz vaqtinchalik parol bilan ochilgan.');
+  await expect(page.getByTestId('reaccept-dialog')).toHaveCount(0);
+  await expect(mainNav(page)).toHaveCount(0);
   await change.getByRole('button', { name: 'Parolni saqlash' }).click();
+  await expect(change.getByText('Vaqtinchalik parolni kiriting')).toBeVisible();
   await expect(change.getByText('Yangi parolni kiriting')).toHaveCount(2);
+  await change.getByLabel('Vaqtinchalik parol').fill(temporary);
   await change.getByLabel('Yangi parol', { exact: true }).fill('qisqa');
   await change.getByLabel('Yangi parolni takrorlang').fill('boshqa-parol');
   await change.getByRole('button', { name: 'Parolni saqlash' }).click();
   await expect(change.getByText('Parol kamida 8 belgi bo‘lsin')).toBeVisible();
   await expect(change.getByText('Parollar bir xil emas')).toBeVisible();
+  // Vaqtinchalik parol noto'g'ri — server maydon xatosi (400 `currentPassword`).
+  await change.getByLabel('Vaqtinchalik parol').fill('xato-parol-2');
   await change.getByLabel('Yangi parol', { exact: true }).fill(NEW_PASSWORD);
   await change.getByLabel('Yangi parolni takrorlang').fill(NEW_PASSWORD);
   await change.getByRole('button', { name: 'Parolni saqlash' }).click();
-
-  // Backend hamma sessiyani yopadi — yangi parol bilan qayta kirish.
-  await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByText('Parol yangilandi, qayta tizimga kiring')).toBeVisible();
-  await passwordSignIn(page, SELLER_PHONE, temporary);
-  await expect(page.getByText('Telefon raqami yoki parol noto‘g‘ri. Tekshirib, qayta kiriting.')).toBeVisible();
-  await passwordSignIn(page, SELLER_PHONE, NEW_PASSWORD);
+  await expect(change.getByText('Vaqtinchalik parol noto‘g‘ri')).toBeVisible();
+  await changeTemporaryPassword(page, temporary);
   await expect(page).not.toHaveURL(/\/login/);
-  await expect(mainNav(page)).toBeVisible();
+
+  // Keyin oferta va rozilik: birinchi marta — «Keyinroq» yo'q, faqat qabul qilish yoki chiqish.
+  for (const check of [/Ofertaning .*-versiyasini o‘qidim va qabul qilaman/, /Rozilikning .*-versiyasini o‘qidim va roziman/]) {
+    const offer = page.getByTestId('reaccept-dialog');
+    await expect(offer).toBeVisible();
+    await expect(offer.getByText(check)).toBeVisible();
+    await expect(offer.getByRole('button', { name: 'Keyinroq' })).toHaveCount(0);
+    await expect(offer.getByRole('button', { name: 'Chiqish' })).toBeVisible();
+    await offer.getByTestId('reaccept-check').check();
+    await offer.getByRole('button', { name: 'Qabul qilish' }).click();
+  }
   await expect(page.getByTestId('reaccept-dialog')).toHaveCount(0);
-  await expect(page.getByTestId('change-password')).toHaveCount(0);
+  await expect(mainNav(page)).toBeVisible();
   expect(findMockUser(SELLER_PHONE)?.mustChangePassword).toBe(false);
+  expect(db.userAudit[0]).toMatchObject({ action: 'user.password.change', entityId: findMockUser(SELLER_PHONE)?.id });
+
+  // Boshqa qurilmada: eski (vaqtinchalik) parol endi ishlamaydi, yangisi bilan to'g'ridan-to'g'ri kabinet.
+  const other = await newBrowser(browser);
+  await passwordSignIn(other, SELLER_PHONE, temporary);
+  await expect(other.getByText('Telefon raqami yoki parol noto‘g‘ri. Tekshirib, qayta kiriting.')).toBeVisible();
+  await passwordSignIn(other, SELLER_PHONE, NEW_PASSWORD);
+  await expect(other).not.toHaveURL(/\/login/);
+  await expect(mainNav(other)).toBeVisible();
+  await expect(other.getByTestId('reaccept-dialog')).toHaveCount(0);
+  await expect(other.getByTestId('change-password')).toHaveCount(0);
+  await other.context().close();
 });
 
 test('TC3: optovik hisobi katalogdagi optovikka ochiladi va optovik kabinetiga kiradi', async ({ page, browser }) => {
@@ -168,7 +197,9 @@ test('TC3: optovik hisobi katalogdagi optovikka ochiladi va optovik kabinetiga k
   await admin.context().close();
 
   await passwordSignIn(page, WHOLESALER_PHONE, temporary);
-  // Optovik birinchi kirishda komissiya shartnomasini imzolaydi (mavjud sahifa), keyin kabinetda yangi parol.
+  // Birinchi kirish: avval yangi parol (shartnoma sahifasi ham yopiq), keyin komissiya shartnomasi (mavjud sahifa).
+  await expect(page.getByRole('heading', { level: 1, name: 'Shartnoma imzolandi' })).toHaveCount(0);
+  await changeTemporaryPassword(page, temporary);
   await expect(page).toHaveURL(/\/wholesaler\/contract$/);
   // Qadamlar: birinchisi «Kirish · parol bilan» (SMS kod emas).
   await expect(page.getByText('parol bilan', { exact: true })).toBeVisible();
@@ -180,16 +211,14 @@ test('TC3: optovik hisobi katalogdagi optovikka ochiladi va optovik kabinetiga k
   await expect(page.getByRole('heading', { level: 1, name: 'Shartnoma imzolandi' })).toBeVisible();
   await page.getByRole('button', { name: 'Kabinetga o‘tish' }).click();
   await expect(page).toHaveURL(/\/wholesaler$/);
-  const change = page.getByTestId('change-password');
-  await expect(change).toBeVisible();
-  await change.getByLabel('Yangi parol', { exact: true }).fill(NEW_PASSWORD);
-  await change.getByLabel('Yangi parolni takrorlang').fill(NEW_PASSWORD);
-  await change.getByRole('button', { name: 'Parolni saqlash' }).click();
-  await expect(page).toHaveURL(/\/login$/);
-  await passwordSignIn(page, WHOLESALER_PHONE, NEW_PASSWORD);
-  await expect(page).toHaveURL(/\/wholesaler$/);
-  await expect(mainNav(page).getByRole('link', { name: 'Postavkalar' })).toBeVisible();
   await expect(page.getByTestId('change-password')).toHaveCount(0);
+  expect(owner?.mustChangePassword).toBe(false);
+  const other = await newBrowser(browser);
+  await passwordSignIn(other, WHOLESALER_PHONE, NEW_PASSWORD);
+  await expect(other).toHaveURL(/\/wholesaler$/);
+  await expect(mainNav(other).getByRole('link', { name: 'Postavkalar' })).toBeVisible();
+  await expect(other.getByTestId('change-password')).toHaveCount(0);
+  await other.context().close();
 });
 
 test('TC4: SMS o‘chiq rejimda SMS kod shakli va ro‘yxat havolasi ko‘rinmaydi; ro‘yxat sahifalari yopiq', async ({ page }) => {
@@ -216,7 +245,7 @@ test('TC4: SMS o‘chiq rejimda SMS kod shakli va ro‘yxat havolasi ko‘rinmay
 });
 
 test('SMS yoqiq (sukut) — SMS kod shakli va ro‘yxat havolalari joyida; paneldan sotuvchi ochilmaydi', async ({ page }) => {
-  db.loginOptions.smsLogin = true;
+  db.loginMethods.smsLogin = true;
   await page.goto('/login');
   await expect(page.getByRole('button', { name: 'Kod olish' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Ro‘yxatdan o‘tish' })).toBeVisible();
@@ -235,11 +264,11 @@ test('SMS yoqiq (sukut) — SMS kod shakli va ro‘yxat havolalari joyida; panel
 });
 
 test('SMS shaklida server «SMS o‘chiq» dedi — parol shakliga o‘tadi, raqam saqlanadi', async ({ page }) => {
-  db.loginOptions.smsLogin = true;
+  db.loginMethods.smsLogin = true;
   await page.goto('/login');
   await expect(page.getByRole('button', { name: 'Kod olish' })).toBeVisible();
   // Sozlama sahifa ochilgandan keyin o'chdi.
-  db.loginOptions.smsLogin = false;
+  db.loginMethods.smsLogin = false;
   await page.getByLabel('Telefon raqami').fill('901234567');
   await page.getByRole('button', { name: 'Kod olish' }).click();
   await expect(page.getByText('SMS kod bilan kirish o‘chirilgan')).toBeVisible();
@@ -259,21 +288,11 @@ test('admin sotuvchi va optovik rolini ko‘rmaydi (faqat superadmin)', async ({
   await expect(page.getByRole('link', { name: 'Sotuvchi hisobini ochish' })).toHaveCount(0);
 });
 
-test('server sotuvchi rolini bilmasa (bugungi backend, 400) — «Hisob ochilmadi», parol yo‘q', async ({ page }) => {
-  // Bugungi real backend (BE-140 gacha): `POST /admin/team` rolni tanimaydi — 400.
+test('server hisob ochishni bilmasa (BE-140 gacha, `POST /admin/users` 404) — «Hisob ochilmadi», parol yo‘q', async ({ page }) => {
   await staffSignIn(page, SUPERADMIN);
-  await page.route('**/api/v1/admin/team', (route) => route.fulfill({
-    status: 400,
-    json: {
-      statusCode: 400, errorCode: 'VALIDATION_ERROR', requestId: 'e2e-0001',
-      message: ['property firstName should not exist', 'property lastName should not exist', 'role must be one of the following values: OPERATOR_LEAD, SUPERVISOR, WAREHOUSE, FINANCE, ADMIN, SUPERADMIN'],
-      details: [
-        { field: 'firstName', error: 'property firstName should not exist' },
-        { field: 'lastName', error: 'property lastName should not exist' },
-        { field: 'role', error: 'role must be one of the following values: OPERATOR_LEAD, SUPERVISOR, WAREHOUSE, FINANCE, ADMIN, SUPERADMIN' },
-      ],
-    },
-  }));
+  await page.route('**/api/v1/admin/users', (route) => (route.request().method() === 'POST'
+    ? route.fulfill({ status: 404, json: { statusCode: 404, errorCode: 'NOT_FOUND', requestId: 'e2e-0001', message: 'Cannot POST /api/v1/admin/users' } })
+    : route.fallback()));
   await page.goto('/admin/users/new?role=AFFILIATE');
   const form = page.getByTestId('staff-new');
   await form.getByLabel('Ism').fill('Dilshod');
@@ -283,4 +302,16 @@ test('server sotuvchi rolini bilmasa (bugungi backend, 400) — «Hisob ochilmad
   await expect(form.getByTestId('account-unsupported')).toContainText('Server sotuvchi va optovik hisobini paneldan ochishni hali qo‘llamaydi.');
   await expect(page.getByTestId('staff-temp-password')).toHaveCount(0);
   expect(findMockUser(SELLER_PHONE)).toBeNull();
+});
+
+test('band raqam (409 PHONE_ALREADY_REGISTERED) — telefon maydonida izoh, parol yo‘q', async ({ page }) => {
+  await staffSignIn(page, SUPERADMIN);
+  await page.goto('/admin/users/new?role=AFFILIATE');
+  const form = page.getByTestId('staff-new');
+  await form.getByLabel('Ism').fill('Ali');
+  await form.getByLabel('Familiya').fill('Valiyev');
+  await form.getByLabel('Telefon raqami').fill('900000001');
+  await form.getByRole('button', { name: 'Hisobni ochish' }).click();
+  await expect(form.getByText('Bu raqam bilan hisob bor. Parol kerak bo‘lsa — foydalanuvchi kartasida «Parolni tiklash».')).toBeVisible();
+  await expect(page.getByTestId('staff-temp-password')).toHaveCount(0);
 });

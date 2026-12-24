@@ -7,7 +7,7 @@ import { useUserHistoryQuery } from '../../../features/staff/api/staffQueries';
 import { displayName, lastLoginText } from '../../../features/staff/lib/staffFormat';
 import { MENU_PLAN, type MenuStage } from '../../../features/staff/model/menuPlan';
 import { grantOf, hasOwnVariant, rolePermissions } from '../../../features/staff/model/permissions';
-import { useSmsLogin } from '../../../features/auth/api/loginOptions';
+import { useSmsLogin } from '../../../features/auth/api/loginMethods';
 import { LOGIN_LABEL_KEYS, loginKindOf, roleInfo } from '../../../features/staff/model/roleCatalog';
 import { AccountStatusBadge, Avatar } from '../../../features/staff/ui/StaffBadges';
 import { useTranslation } from '../../../shared/i18n/useTranslation';

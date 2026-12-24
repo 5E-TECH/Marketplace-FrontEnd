@@ -1,144 +1,120 @@
-# FE-107: sotuvchi va optovik hisobini admin ochadi, kirish — telefon va parol (SMS kod o‘chiq) — API taklifi
+# FE-107: sotuvchi va optovik hisobini admin ochadi, kirish — telefon va parol (SMS kod o‘chiq)
 
-**Holat:** backend kartasi **BE-140** (Backend ro‘yxati, muddat 2026-12-26) hali qilinmagan — backend dev 22a9115 da
-`SMS_LOGIN` sozlamasi, `GET /auth/login-options`, `POST /admin/team` da sotuvchi va optovik roli yo‘q; branch va PR ham
-yo‘q. Frontend shu hujjat bo‘yicha qurildi (mock — `src/mocks/handlers/{auth,sellerAuth,staff,wholesalers}.ts`), real
-server bermagan joyda sahifa yiqilmaydi (§7).
+**Holat (2026-12-24):** backend **BE-140** dev ga qo‘shildi (efe8142, hujjat — backend `docs/BE-140-PAROL-BILAN-KIRISH.md`).
+Frontend shu API ga moslandi: kontrakt `contract/openapi.json` efe8142 dan, mock (`src/mocks/handlers/{auth,sellerAuth,
+staff,wholesalers,wholesalerProfile}.ts`, `src/mocks/passwordLogin.ts`) backend bilan bir xil yo‘l, shakl, status va
+xato kodlari. `contract/pending-endpoints.json` da FE-107 qatori qolmadi. Taklif bo‘lib qolganlari — §7.
 
 Ega qarori (MVP, 2026-12-23): hamma login va parol bilan kiradi, hisobni admin ochadi; SMS provayder ulanmaguncha
-`SMS_LOGIN` o‘chiq (`mvp-plan/tasks_dev.py`: «MVP settings `SMS_LOGIN` o‘chiq»).
+`SMS_LOGIN=off`.
 
-## 0. Bugun real backendda (dev 22a9115, lokal tekshiruv 2026-12-23)
+## 1. Rejim — `SMS_LOGIN` va `GET /api/v1/auth/login-methods`
 
-| So‘rov | Javob |
-|---|---|
-| `POST /admin/team {role: 'AFFILIATE'}` | 400 `VALIDATION_ERROR` — «role must be one of the following values: OPERATOR_LEAD, SUPERVISOR, WAREHOUSE, FINANCE, ADMIN, SUPERADMIN» |
-| `POST /admin/team {…, wholesalerId}` | 400 — «property wholesalerId should not exist» |
-| `GET /auth/login-options` | 404 «Cannot GET /api/v1/auth/login-options» |
-| `POST /admin/team` (xodim) → `PATCH /admin/users/:id/role {role: 'AFFILIATE'}` | 201 + `temporaryPassword` → 200 (rolni istalganiga o‘zgartirsa bo‘ladi) |
-| `POST /auth/login` shu telefon va vaqtinchalik parol | 201 `accessToken` — **parol bilan kirish rolga bog‘liq emas**, sotuvchi ham kiradi |
-| `GET /affiliate/profile` (yangi sotuvchi) | `pendingAgreements: [affiliate-offer 1.0, personal-data-consent 1.0]` — oferta oynasi birinchi kirishda chiqadi |
-| `POST /admin/wholesalers/:id/owner {phone, name}` (shu telefon, rol WHOLESALER) | 201 — mavjud WHOLESALER foydalanuvchisi kabinet egasi bo‘ladi |
-| `POST /admin/users/:id/password/reset` (sotuvchi) | 409 «Sotuvchi va optovik SMS kod bilan kiradi — parol tiklanmaydi» |
-| `POST /auth/otp/send {purpose: 'LOGIN'}` | 200 — SMS yo‘li ochiq |
-| `/auth/me` | `mustChangePassword` maydoni yo‘q |
+- Backend env `SMS_LOGIN=on|off|true|false` (sukut — yoqiq), faqat identity-service o‘qiydi.
+- `GET /auth/login-methods` — ochiq yo‘l (`@Public`), javob `{ data: { smsLogin: boolean } }`.
+- Frontend (`features/auth/api/loginMethods.ts`): kirish va ro‘yxat sahifalari, «Sessiya tugadi» oynasi va admin
+  «Foydalanuvchilar» shu javobga qaraydi, kesh 5 daqiqa. Javob kelmasa (404, tarmoq) — build bayrog‘i `VITE_SMS_LOGIN`
+  (bo‘sh — yoqiq, `false` — o‘chiq); dev va e2e da `localStorage['elchi.dev.smsLogin']`. Ochiq sahifa rejim o‘zgarganini
+  `SMS_LOGIN_DISABLED` / `SMS_LOGIN_ENABLED` javobidan ham biladi (keshdagi qiymat yangilanadi).
 
-Ya’ni ikki bosqichli aylanma yo‘l (xodim ochish → rolni almashtirish → optovikka egasini bog‘lash) bugun ishlaydi, lekin
-u panelda emas va audit yozuvi «xodim qo‘shildi» bo‘lib qoladi. Kartadagi oqim uchun quyidagilar kerak.
+## 2. `POST /api/v1/admin/users` — sotuvchi yoki optovik hisobini ochish
 
-## 1. `GET /api/v1/auth/login-options` — kirish sozlamalari (yangi, ochiq yo‘l)
+Faqat **SUPERADMIN**, faqat SMS o‘chiq rejimda. Tana `OpenUserAccountDto`:
 
 ```jsonc
-// 200, @Public, token kerak emas
-{ "smsLogin": false }
+{ "role": "AFFILIATE", "phone": "+998901234567", "name": "Dilshod Rahimov" }          // ism 1–100
+{ "role": "WHOLESALER", "phone": "+998901234568", "name": "Gulnora Rahimova", "wholesalerId": "8" }
 ```
 
-- `smsLogin` — BE-140 `SMS_LOGIN` sozlamasi (sukut `true`). `false` — sotuvchi va optovik `POST /auth/login` bilan
-  kiradi, SMS kod va SMS ro‘yxat yo‘llari yopiq (§4).
-- Frontend: kirish sahifasi, ro‘yxat sahifalari, «Sessiya tugadi» oynasi va admin «Foydalanuvchilar» shu javobga
-  qaraydi. Javob kelmasa (404, tarmoq) — build bayrog‘i `VITE_SMS_LOGIN` (bo‘sh — yoqiq, `false` — o‘chiq).
-- Kesh: frontend 5 daqiqa saqlaydi; sozlama o‘zgarsa ochiq sahifa §4 dagi `SMS_LOGIN_DISABLED` javobidan ham biladi.
-
-`contract/pending-endpoints.json` da shu qator bor; backend qo‘shgach o‘chiriladi.
-
-## 2. `POST /api/v1/admin/team` — sotuvchi va optovik roli (kengaytma, faqat maydonlar)
-
-Faqat **SUPERADMIN**. Tana (`CreateAdminTeamMemberDto` ga qo‘shimcha):
+Javob 201 (`OpenUserAccountResultDto`, konvertda):
 
 ```jsonc
-{
-  "name": "Dilshod Rahimov",            // 1–255
-  "phone": "+998901234567",             // /^\+998\d{9}$/
-  "role": "AFFILIATE",                  // TEAM_ROLES + AFFILIATE | WHOLESALER
-  "password": "…",                      // ixtiyoriy, 8–128; bo‘lmasa server yaratadi
-  "wholesalerId": "8"                   // faqat WHOLESALER da va majburiy: katalogdagi optovik (catalog.shop)
-}
+{ "id": "57", "role": "WHOLESALER", "name": "Gulnora Rahimova", "phone": "+998901234568", "createdAt": "…",
+  "temporaryPassword": "q3V…", "mustChangePassword": true,
+  "wholesaler": { "id": "8", "name": "Namuna Farm MChJ", "status": "ACTIVE" } }   // sotuvchida null
 ```
-
-Javob — hozirgi qisqa ko‘rinish + vaqtinchalik parol (faqat shu javobda, SMS yuborilmaydi):
-
-```jsonc
-// 201
-{ "id": "57", "name": "Dilshod Rahimov", "phone": "+998901234567", "email": null, "role": "WHOLESALER",
-  "isActive": true, "isBlocked": false, "createdAt": "…", "updatedAt": "…",
-  "temporaryPassword": "q3V…", "wholesalerId": "8" }
-```
-
-Qoidalar va xatolar (frontend mock aynan shunday):
 
 | Holat | Javob |
 |---|---|
 | SUPERADMIN emas | 403 `FORBIDDEN` |
-| `role: WHOLESALER`, `wholesalerId` yo‘q | 400 `VALIDATION_ERROR`, `details: [{field: 'wholesalerId', …}]` |
-| `wholesalerId` AFFILIATE da yoki boshqa ortiqcha maydon | 400 «property X should not exist» (`forbidNonWhitelisted`) |
-| Optovik topilmadi yoki `REJECTED` | 404 `NOT_FOUND` «Optovik topilmadi» |
-| Optovikning kabinet egasi bor | 409 `CONFLICT` «Optovikning kabinet egasi allaqachon bor» |
-| Telefon band | 409 `CONFLICT` «Bu telefon allaqachon ro‘yxatdan o‘tgan» (taklif fe-15 §4: `existingUser {id, name}`) |
-| `SMS_LOGIN` yoqiq | 409 `CONFLICT` «SMS kod bilan kirish yoqiq — sotuvchi va optovik o‘zi ro‘yxatdan o‘tadi» |
+| DTO xato (rol, telefon, ism, optovikda `wholesalerId` yo‘q) | 400 `VALIDATION_ERROR`, `details[field]` |
+| Sotuvchida `wholesalerId` | 400 `details[wholesalerId]` «wholesalerId faqat optovik hisobi uchun» |
+| Optovik topilmadi | 404 «Optovik topilmadi» |
+| Optovikning kabinet egasi bor | 409 `CONFLICT` «Optovikning kabinet egasi allaqachon bor — parolni uning kartasidan tiklang» |
+| SMS kod yoqiq | 409 `SMS_LOGIN_ENABLED` «Sotuvchi va optovik SMS kod bilan kiradi — parol ishlatilmaydi» |
+| Raqam O‘zbekiston mobil operatoriniki emas | 400 `PHONE_OPERATOR_INVALID`, `details[phone]` |
+| Sotuvchi ofertasi yoki rozilik e’lon qilinmagan | 409 `OFFER_NOT_ACCEPTED` «… hali e’lon qilinmagan — avval e’lon qiling» |
+| Raqam band | 409 `PHONE_ALREADY_REGISTERED` («Bu raqam allaqachon ro‘yxatdan o‘tgan» / «Bu raqamga hisob allaqachon ochilgan — parolni foydalanuvchi kartasidan tiklang» / «Bu raqam boshqa foydalanuvchiga tegishli») |
 
-- Optovik: foydalanuvchi yaratiladi va `catalog.shop.owner_user_id` bog‘lanadi — `POST /admin/wholesalers/:id/owner`
-  bilan bir xil yozuv (bitta tranzaksiya yoki saga; yarmi qolmasin).
-- Audit: `admin.team.create` (`after` da `role`, optovikda `wholesalerId`) va optovikda `wholesaler.owner.link`.
-- Sotuvchi va optovik hisobida `mustChangePassword = true` (§3).
+- Audit: `user.account.open` (`meta: {role, phoneLast4, wholesalerId?}`), optovikda oldin `wholesaler.owner.link`.
+- Frontend: «Foydalanuvchilar» → «Yangi hisob» (superadmin, SMS o‘chiq) — «Sotuvchi», «Optovik» rol kartalari, optovikka
+  katalogdan tanlov (kabinet egasi borlari yopiq). Parol oynada bir marta ko‘rsatiladi (nusxalash tugmasi bilan), React
+  Query mutatsiya keshida (`gcTime: 0` + `reset()`), `localStorage`/`sessionStorage` va konsolda yo‘q. Xatolar: band raqam
+  — telefon maydonida «Bu raqam bilan hisob bor… «Parolni tiklash»», operator — «raqam noto‘g‘ri», optovik 404/409 —
+  ro‘yxat yangilanadi va maydonda izoh, `SMS_LOGIN_ENABLED` — rejim keshi yangilanadi (rollar yashirinadi),
+  `OFFER_NOT_ACCEPTED` — «avval «Ofertalar va shartnomalar» bo‘limida e’lon qiling». ADMIN bu rollarni ko‘rmaydi.
+- `POST /admin/team` sotuvchi va optovik rolini olmaydi (400) — frontend u yerga yubormaydi.
+- BE-140 gacha bo‘lgan server (`POST /admin/users` yo‘q, 404 «Cannot POST …») — «Hisob ochilmadi — server … hali
+  qo‘llamaydi. Hech narsa saqlanmadi».
 
-Frontend: «Foydalanuvchilar» → «Yangi hisob» (superadmin, SMS o‘chiq) — rol kartalarida «Sotuvchi», «Optovik»,
-optovikka katalogdan tanlov (kabinet egasi borlari yopiq). Parol oynada bir marta ko‘rsatiladi, nusxalash tugmasi bilan;
-React Query mutatsiya keshida (`gcTime: 0` + `reset()`), `localStorage`/`sessionStorage` da va konsolda yo‘q, oyna
-yopilgach yo‘qoladi. Admin (ADMIN) bu rollarni ko‘rmaydi.
+## 3. Birinchi kirish — `mustChangePassword` va hisob qadamlari (gateway `CurrentRoleGuard`)
 
-## 3. `/auth/me` — `mustChangePassword` (taklif, maydon)
+- `POST /auth/login` (xom javob, konvertsiz) `{accessToken, mustChangePassword?: true}`; `/auth/me` (`CurrentUserDto`)
+  va `AdminUserDto` da `mustChangePassword: boolean` — faqat SMS o‘chiq rejimda `true` bo‘ladi.
+- Vaqtinchalik parol almashtirilmaguncha hamma yopiq yo‘l 403 `PASSWORD_CHANGE_REQUIRED` «Avval vaqtinchalik parolni
+  almashtiring»; ochiq — `GET /auth/me`, `POST /auth/password/change`, `POST /auth/logout` va `@Public` yo‘llar.
+- Keyin sotuvchi (SMS o‘chiq rejimda yoki admin ochgan hisob) ofertani hech qabul qilmagan bo‘lsa — 403
+  `OFFER_NOT_ACCEPTED` «Avval sotuvchi ofertasi va rozilikni qabul qiling»; ochiq — yuqoridagilar va `GET
+  /affiliate/profile`, `POST /affiliate/agreements`. Tartib: avval parol, keyin oferta.
+- Frontend: `ProtectedRoute` `mustChangePassword` da kabinet o‘rniga yopilmaydigan «Yangi parol o‘rnating» oynasini
+  ko‘rsatadi (optovikda shartnoma sahifasidan ham oldin). Sotuvchida keyin oferta oynasi — birinchi qabulda «Keyinroq»
+  yo‘q, «Chiqish» bor; oxirgi hujjat qabul qilingach so‘rovlar qayta yuklanadi.
 
-```jsonc
-{ "id": "57", "role": "AFFILIATE", …, "mustChangePassword": true }
-```
+## 4. `POST /api/v1/auth/password/change` — o‘z parolini almashtirish (AFFILIATE, WHOLESALER)
 
-- `true` — hisob vaqtinchalik parol bilan ochilgan (yoki admin parolni tiklagan) va egasi hali o‘z parolini qo‘ymagan.
-- `PATCH /auth/profile {password}` muvaffaqiyatli bo‘lsa `false` (hozirgidek `authVersion + 1`, hamma sessiya yopiladi).
-- Frontend: kabinet ustida yopilmaydigan «Yangi parol o‘rnating» oynasi (8–128 belgi, takror); sotuvchida oferta
-  oynasidan keyin. Saqlangach «Parol yangilandi, qayta tizimga kiring» bilan kirish sahifasiga. Maydon kelmasa — qadam
-  o‘tkazib yuboriladi (bugungi holat).
-- Ixtiyoriy (server tomoni): `mustChangePassword` da `PATCH /auth/profile` dan boshqa yozuv so‘rovlarini 403
-  `PASSWORD_CHANGE_REQUIRED` bilan to‘xtatish — frontend oynasi baribir yopilmaydi.
+Tana `ChangePasswordDto` `{currentPassword: 1–255, newPassword: 8–72 (≤72 bayt UTF-8)}`. Javob 200 xom `{accessToken}` +
+yangi sessiya cookie: boshqa sessiyalar yopiladi, shu qurilma davom etadi. Audit `user.password.change`.
 
-## 4. SMS yo‘llari yopiq — `SMS_LOGIN_DISABLED` (taklif, xato kodi)
-
-`SMS_LOGIN = false` bo‘lsa:
-
-| Yo‘l | Javob |
+| Holat | Javob |
 |---|---|
-| `POST /auth/otp/send` (`LOGIN`, `REGISTER`) | 403 `SMS_LOGIN_DISABLED` «SMS kod bilan kirish o‘chirilgan — telefon va parol bilan kiring» |
-| `POST /auth/otp/verify` | 403 `SMS_LOGIN_DISABLED` |
-| `POST /auth/register/affiliate`, `POST /auth/register/wholesaler`, `POST /auth/register/operator` | 403 `SMS_LOGIN_DISABLED` |
+| Hozirgi parol noto‘g‘ri | 400 `details[currentPassword]` «Hozirgi parol noto‘g‘ri» |
+| Yangi parol hozirgisi bilan bir xil | 400 `details[newPassword]` «Yangi parol hozirgisidan boshqa bo‘lsin» |
+| 10 ta xato | 429 `RATE_LIMITED`, `retryAfterSeconds` + `Retry-After` (15 daqiqa) |
+| SMS kod yoqiq | 409 `SMS_LOGIN_ENABLED` |
+| Parol yoki holat shu orada o‘zgardi | 409 `CONFLICT` «… qayta kiring» |
 
-Frontend: SMS shaklida shu kod kelsa sahifa darhol parol shakliga o‘tadi (raqam saqlanadi, «SMS kod bilan kirish
-o‘chirilgan» bloki); xato matni `apiError.code.SMS_LOGIN_DISABLED` (uz/ru/en). Ro‘yxat sahifalari (`/register`,
-`/register/wholesaler`, `/register/operator`) kirmagan foydalanuvchiga «Ro‘yxatdan o‘tish yopiq» va kirish sahifasiga yo‘l
-ko‘rsatadi.
+Frontend oynasi: «Vaqtinchalik parol», «Yangi parol» (8 belgidan, ≤72 bayt, vaqtinchalikdan boshqa), «Takrorlang»;
+server maydon xatolari shu maydonlarga yoziladi; saqlangach «Parol saqlandi», sessiya davom etadi (yangi token).
+`PATCH /auth/profile {password}` sotuvchi va optovikka SMS o‘chiq rejimda 400 `details[password]` — frontend u yerga
+yubormaydi.
 
-## 5. Parol tiklash — sotuvchi va optovik (SMS o‘chiq rejimda)
+## 5. Kirish urinishlari va SMS yo‘llari
 
-`POST /admin/users/:id/password/reset` bugun sotuvchi va optovikka 409 qaytaradi. `SMS_LOGIN = false` bo‘lsa ruxsat
-berilsin (BE-140 kartasidagidek): vaqtinchalik parol javobda bir marta, eski sessiyalar yopiladi, `mustChangePassword =
-true`. `SMS_LOGIN = true` da hozirgi 409 qoladi. Frontend karta tugmasi bor (FE-15) — bu kartada o‘zgarmadi.
+- SMS o‘chiq: raqam bo‘yicha 10 ta xato parol → 15 daqiqa 429 `RATE_LIMITED` (xodim to‘g‘ri parol bilan blokda ham
+  kiradi). Kirish sahifasi 429 ni mavjud ogohlantirish bloki bilan ko‘rsatadi.
+- SMS yoqiq: SMS o‘chiq davrida berilgan parol bilan sotuvchi/optovik kira olmaydi (401).
+- SMS o‘chiq rejimda 409 `SMS_LOGIN_DISABLED`: `POST /auth/otp/send`, `/auth/otp/verify`, `/auth/register/affiliate`,
+  `/auth/register/wholesaler` («SMS kod vaqtincha o‘chiq — telefon va parol bilan kiring. Hisob va parolni administrator
+  beradi»), parolni tiklash («… parolni administrator tiklaydi»), optovik bank hisobi va kirish raqamini almashtirish
+  (o‘z matnlari). Frontend: SMS shaklida shu kod kelsa darhol parol shakliga o‘tadi (raqam saqlanadi); ro‘yxat sahifalari
+  «Ro‘yxatdan o‘tish yopiq»; xato matni `apiError.code.SMS_LOGIN_DISABLED` (uz/ru/en).
 
-## 6. `SMS_LOGIN = true` (sukut) — hozirgi xatti-harakat
+## 6. Parol tiklash — `POST /admin/users/:id/password/reset`
 
-- Sotuvchi va optovik o‘zi ro‘yxatdan o‘tadi va SMS kod bilan kiradi; `POST /admin/team` da bu rollar 409 (§2).
-- BE-140 TC4: sotuvchi parol bilan kira olmasin — bugun `POST /auth/login` rolga qaramaydi; backend qo‘shsa frontend
-  o‘zgarmaydi (SMS yoqiq rejimda sotuvchi parol shaklini ko‘rmaydi).
+Sotuvchi va optovik: SMS yoqiq — 409 `CONFLICT` «Sotuvchi va optovik SMS kod bilan kiradi — parol tiklanmaydi»; SMS
+o‘chiq — vaqtinchalik parol javobda, `mustChangePassword = true`, urinishlar bloki olinadi. Hali ochilmagan hisobga
+(kabinetga kirilmagan) birinchi parol — faqat superadmin, aks holda 403 «Bu hisob hali ochilmagan…». Frontend karta
+tugmasi (FE-15) o‘zgarmadi.
 
-## 7. Server hali bermasa (frontend)
+## 7. Hali taklif (backendda yo‘q)
 
-| Yo‘q narsa | Ekran |
+| Narsa | Frontend |
 |---|---|
-| `GET /auth/login-options` (404) | build bayrog‘i `VITE_SMS_LOGIN`; dev va e2e da `localStorage['elchi.dev.smsLogin']` — `on` yoki `off` |
-| `POST /admin/team` sotuvchi/optovik (400 `role` / `wholesalerId`) | «Hisob ochilmadi — server sotuvchi va optovik hisobini paneldan ochishni hali qo‘llamaydi. Hech narsa saqlanmadi» |
-| `mustChangePassword` | yangi parol oynasi chiqmaydi |
-| `SMS_LOGIN_DISABLED` | SMS shakli o‘z xatosini ko‘rsatadi (rejim build bayrog‘idan) |
+| Band raqamda kimniki (`existingUser {id, name}`, taklif fe-15 §4) | `POST /admin/users` bermaydi — umumiy «Bu raqam bilan hisob bor…» matni |
+| `POST /auth/register/operator` (YaTT operator, FE-57, M3) | backendda yo‘l yo‘q; SMS o‘chiq rejimda frontend sahifani yopadi |
 
-## 8. Ochiq savollar
+## 8. Ochiq savollar (ega)
 
-1. YaTT operator (FE-57) SMS kod bilan kiradi — `SMS_LOGIN = false` da ular qanday kiradi? (M3 — MVP da yo‘q; hozir
-   frontend ro‘yxat sahifasini yopadi, kirish shakli sotuvchi bilan bir xil — telefon va parol.)
-2. Hisob ochilganda sotuvchiga SMS yoki boshqa kanal bilan xabar ketadimi? (SMS o‘chiq — hozir parolni admin o‘zi beradi.)
-3. `mustChangePassword` xodimlarga ham (`POST /admin/team`, parol tiklash) qo‘llansinmi? Frontend har rol uchun tayyor.
+1. YaTT operator (FE-57) SMS kod bilan kiradi — SMS o‘chiq rejimda ular qanday kiradi? (M3 — MVP da yo‘q.)
+2. Hisob ochilganda sotuvchiga xabar boradimi? (SMS o‘chiq — hozir parolni admin o‘zi beradi.)
+3. `mustChangePassword` xodimlarga ham qo‘llansinmi? BE-140 da faqat sotuvchi va optovik; frontend oynasi har rolga tayyor.

@@ -13,7 +13,7 @@ import { formatUzPhone, normalizeUzPhone } from '../../../../shared/lib/phone';
 import { PasswordInput } from '../../../../shared/ui/PasswordInput/PasswordInput';
 import { SheetModal } from '../../../../shared/ui/SheetModal/SheetModal';
 import { authenticate } from '../../api/authApi';
-import { useSmsLogin } from '../../api/loginOptions';
+import { useSmsLogin } from '../../api/loginMethods';
 import { lockAccountOf, readAccountLock } from '../../lib/accountLock';
 import { ROLE_LABEL_KEYS } from '../../lib/roleLabels';
 import { TwoFactorRequiredError } from '../../lib/twoFactorRequiredError';

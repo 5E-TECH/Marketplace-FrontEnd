@@ -297,7 +297,8 @@ export const wholesalerHandlers = [
     // BE-30 `ensureWholesalerUser`: shu raqamga WHOLESALER foydalanuvchisi (SMS kod bilan kiradi); raqam boshqa rolniki — 409.
     const existing = findMockUser(text(body.phone));
     if (existing && existing.role !== 'WHOLESALER') return fail(409, 'PHONE_ALREADY_REGISTERED', 'Bu raqam boshqa foydalanuvchiga tegishli');
-    const owner = existing ?? registerMockAffiliate(text(body.phone), 'WHOLESALER', text(body.name));
+    // Yangi foydalanuvchi raqami SMS bilan tasdiqlanmagan (BE-140: «ochilmagan hisob»).
+    const owner = existing ?? Object.assign(registerMockAffiliate(text(body.phone), 'WHOLESALER', text(body.name)), { phoneUnverified: true });
     item.ownerUserId = owner.id;
     item.cabinet = { phone: text(body.phone), invitedAt: new Date().toISOString(), openedAt: null, lastActiveAt: null };
     log(item, user.name, 'wholesaler.owner.link', { phone: text(body.phone) });
@@ -420,10 +421,9 @@ export const wholesalerHandlers = [
   }),
 ];
 
-/** Mahsulot qo'shish (BE-07 `createForShop`): shartnomasiz optovikka — 409. */
 /**
- * Superadmin ochgan optovik hisobi (FE-107 taklifi §2): katalogdagi optovikka kabinet egasi bo'lib bog'lanadi —
- * `POST /admin/wholesalers/:id/owner` bilan bir xil yozuv va audit. Topilmadi yoki egasi bor — sabab.
+ * Superadmin ochgan optovik hisobi (BE-140 `POST /admin/users`, `linkWholesalerOwner`): katalogdagi optovikka kabinet
+ * egasi bo'lib bog'lanadi — `POST /admin/wholesalers/:id/owner` bilan bir xil yozuv va audit. Topilmadi yoki egasi bor.
  */
 export function mockWholesalerOwnerSlot(id: unknown): 'NOT_FOUND' | 'TAKEN' | null {
   const item = find(id);
@@ -439,6 +439,7 @@ export function linkMockWholesalerOwner(id: string, owner: { id: string; phone: 
   log(item, actorName, 'wholesaler.owner.link', { phone: owner.phone });
 }
 
+/** Mahsulot qo'shish (BE-07 `createForShop`): shartnomasiz optovikka — 409. */
 export function mockWholesalerHasContract(id: string): boolean {
   const item = find(id);
   return Boolean(item && hasContract(item));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readSmsLoginOverride } from '../../../shared/config/features';
-import { parseLoginOptions, resolveSmsLogin } from './smsLogin';
+import { parseLoginMethods, resolveSmsLogin } from './smsLogin';
 
 describe('FE-107: SMS kod bilan kirish rejimi', () => {
   it('dev almashtirgichi faqat `on`/`off` ni taniydi', () => {
@@ -12,12 +12,12 @@ describe('FE-107: SMS kod bilan kirish rejimi', () => {
   });
 
   it('server javobi faqat boolean `smsLogin` bo‘lsa olinadi', () => {
-    expect(parseLoginOptions({ smsLogin: false })).toEqual({ smsLogin: false });
-    expect(parseLoginOptions({ smsLogin: true, extra: 1 })).toEqual({ smsLogin: true });
-    expect(parseLoginOptions({ smsLogin: 'false' })).toBeNull();
-    expect(parseLoginOptions({})).toBeNull();
-    expect(parseLoginOptions(null)).toBeNull();
-    expect(parseLoginOptions('off')).toBeNull();
+    expect(parseLoginMethods({ smsLogin: false })).toEqual({ smsLogin: false });
+    expect(parseLoginMethods({ smsLogin: true, extra: 1 })).toEqual({ smsLogin: true });
+    expect(parseLoginMethods({ smsLogin: 'false' })).toBeNull();
+    expect(parseLoginMethods({})).toBeNull();
+    expect(parseLoginMethods(null)).toBeNull();
+    expect(parseLoginMethods('off')).toBeNull();
   });
 
   it('tartib: dev almashtirgichi → server → build bayrog‘i', () => {

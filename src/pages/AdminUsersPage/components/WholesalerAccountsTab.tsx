@@ -1,7 +1,7 @@
 import { ChevronRight, ExternalLink, Info } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useSmsLogin } from '../../../features/auth/api/loginOptions';
+import { useSmsLogin } from '../../../features/auth/api/loginMethods';
 import { lastLoginText } from '../../../features/staff/lib/staffFormat';
 import { useWholesalersQuery } from '../../../features/wholesalers/api/wholesalersQueries';
 import type { Wholesaler } from '../../../features/wholesalers/model/wholesalerTypes';

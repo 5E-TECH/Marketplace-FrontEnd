@@ -7,6 +7,7 @@ import { recordMockRegistration } from './sellerProfile';
 import { saveSelfWholesaler, validateRequisites } from './wholesalerCabinet';
 import { currentLegalRow, mockNowOf } from '../legalStore';
 import { db } from '../db';
+import { smsClosed } from '../passwordLogin';
 import { isRemoteRequest, remoteDenied, remoteGated } from '../remoteWork';
 
 /**
@@ -54,12 +55,6 @@ const retryAfter = (state: OtpState) => Math.max(1, Math.ceil((state.blockedUnti
 
 const blockedResponse = (state: OtpState) =>
   fail(423, 'OTP_BLOCKED', 'Kod 3 marta noto‘g‘ri kiritildi', { 'Retry-After': String(retryAfter(state)) }, { retryAfterSeconds: retryAfter(state) });
-
-/**
- * SMS kod bilan kirish o'chiq (FE-107 taklifi §4, BE-140 `SMS_LOGIN`): SMS kod va SMS ro'yxat yo'llari yopiq — 403
- * `SMS_LOGIN_DISABLED`; sotuvchi va optovik hisobini superadmin ochadi, kirish — `POST /auth/login`.
- */
-const smsClosed = () => (db.loginOptions.smsLogin ? null : fail(403, 'SMS_LOGIN_DISABLED', 'SMS kod bilan kirish o‘chirilgan — telefon va parol bilan kiring'));
 
 export const sellerAuthHandlers = [
   http.post(`${API}/auth/otp/send`, async ({ request }) => {

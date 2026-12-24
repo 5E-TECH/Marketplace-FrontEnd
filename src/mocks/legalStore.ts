@@ -215,6 +215,16 @@ export function mockPendingOf(account: Pick<MockAccount, 'id' | 'role'>, at = Da
   });
 }
 
+/**
+ * BE-140 `pendingAccountGate` (oferta qismi): e'lon qilingan oferta yoki rozilik turini sotuvchi hech qabul qilmagan —
+ * kabinet yopiq (403 `OFFER_NOT_ACCEPTED`). Bir marta qabul qilgan sotuvchini yangi versiya to'xtatmaydi (banner).
+ */
+export function mockOfferNeverAccepted(account: Pick<MockAccount, 'id' | 'role'>, at = Date.now()): boolean {
+  if (account.role !== 'AFFILIATE') return false;
+  ensureMockAcceptances(account);
+  return SELLER_TYPES.some((type) => Boolean(currentLegalRow(type, at)?.sections.length) && !legalState.acceptances.some((row) => row.userId === account.id && row.type === type));
+}
+
 /** Jurnal uchun: hamma sotuvchi hisoblari (o'chirilmagan) — qabul qatorlari bilan. */
 export function mockSellerAccounts(): MockAccount[] {
   const sellers = allMockAccounts().filter((account) => account.role === 'AFFILIATE' && !account.isDeleted);

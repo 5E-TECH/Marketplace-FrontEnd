@@ -4,6 +4,7 @@ import type { components } from '../../generated/api-types';
 import { mockBankChangeView, type MockInboundWholesaler } from '../fixtures/inbound';
 import { findMockUser, moveMockAccountPhone } from '../fixtures/users';
 import { MOCK_PROFILE_CODE, nextProfileId, PROFILE_CODE_TTL_MS, profileStore, type MockCodeChallenge, type MockRequisitesChange } from '../fixtures/wholesalerProfile';
+import { smsClosed } from '../passwordLogin';
 import { API, fail, ok } from '../utils';
 import { guard } from './wholesalerCabinet';
 
@@ -89,6 +90,9 @@ export const wholesalerProfileHandlers: HttpHandler[] = [
     const document = ownDocument(wholesaler, body.documentId);
     if (!document) return invalid('documentId', 'Bank xati topilmadi — qayta yuklang');
     if (wholesaler.bankChangeRequest) return fail(409, 'CHANGE_REQUEST_PENDING', 'Oldingi bank so‘rovi hali tekshiruvda');
+    // BE-140: SMS kod o'chiq — kod kutilmaydi, bank hisobini admin optovik kartasida o'zgartiradi.
+    const smsOff = smsClosed('SMS kod vaqtincha o‘chiq — bank hisobini administrator o‘zgartiradi, unga murojaat qiling');
+    if (smsOff) return smsOff;
     // Kod kutayotgan eski so'rov (va uning kodi) almashtiriladi — «Qayta yuborish» shu yo'lni qayta chaqiradi.
     for (const [id, item] of profileStore.challenges) if (item.kind === 'bank' && item.wholesalerId === wholesaler.id) profileStore.challenges.delete(id);
     const challenge: MockCodeChallenge = {
@@ -144,6 +148,9 @@ export const wholesalerProfileHandlers: HttpHandler[] = [
   http.post(`${API}/wholesaler/profile/phone-change`, async ({ request, cookies }) => {
     const { denied, user, wholesaler } = guard(request, cookies);
     if (denied) return denied;
+    // BE-140: SMS kod o'chiq — kirish raqami almashtirilmaydi (admin yo'li ham yo'q).
+    const smsOff = smsClosed('SMS kod vaqtincha o‘chiq — kirish raqami hozircha almashtirilmaydi, administratorga murojaat qiling');
+    if (smsOff) return smsOff;
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     const phone = text(body.phone);
     if (!/^\+998\d{9}$/.test(phone)) return invalid('phone', 'Raqam +998 va 9 raqam bo‘lishi kerak');

@@ -1,15 +1,18 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { App } from 'antd';
 import { CircleX, TriangleAlert, UserPlus, X } from 'lucide-react';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useSmsLogin } from '../../../features/auth/api/loginOptions';
+import { markSmsLogin, useSmsLogin } from '../../../features/auth/api/loginMethods';
 import type { UserRole } from '../../../features/auth/model/authTypes';
-import { existingUserOf } from '../../../features/staff/api/staffApi';
+import { existingUserOf, isAccountRouteMissing } from '../../../features/staff/api/staffApi';
 import { useCreateStaffMutation, useTeamsQuery } from '../../../features/staff/api/staffQueries';
 import { ROLE_CHOICES } from '../../../features/staff/model/roleCatalog';
 import { userCode } from '../../../features/staff/model/staffRules';
 import { isSellerAccountRole, type AccountRole, type CreateStaffResult } from '../../../features/staff/model/staffTypes';
 import { RoleOptions } from '../../../features/staff/ui/RoleOptions';
+import { wholesalerKeys } from '../../../features/wholesalers/api/wholesalersQueries';
+import { errorCodeOf } from '../../../features/wholesalerCabinet/lib/httpStatus';
 import { getApiErrorFields, getApiErrorMessage, getApiErrorStatus } from '../../../shared/api/apiError';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { shortPersonName } from '../../../shared/lib/personName';
@@ -26,12 +29,6 @@ type Field = 'firstName' | 'lastName' | 'phone' | 'wholesaler';
 /** FE-107: superadmin SMS kod bilan kirish o'chiq rejimda sotuvchi va optovik hisobini ham ochadi. */
 const ACCOUNT_CHOICES: readonly AccountRole[] = [...ROLE_CHOICES, 'AFFILIATE', 'WHOLESALER'];
 
-/**
- * Backend rolni yoki optovik maydonini tanimadi (400, BE-140 hali yo'q) — hisob ochilmagan, oyna buni aytadi.
- */
-function sellerRolesUnsupported(error: unknown): boolean {
-  return getApiErrorStatus(error) === 400 && getApiErrorFields(error).some((field) => field === 'role' || field === 'wholesalerId');
-}
 
 interface NewStaffPanelProps {
   viewerRole: UserRole;
@@ -54,9 +51,10 @@ export function NewStaffPanel({ viewerRole, variant, onClose, onCreated }: NewSt
   const { notification } = App.useApp();
   const phoneLayout = useMediaQuery('(max-width: 767.98px)');
   const create = useCreateStaffMutation();
+  const queryClient = useQueryClient();
   const smsLogin = useSmsLogin();
   const [params] = useSearchParams();
-  // Sotuvchi va optovik hisobi — faqat superadmin va faqat SMS o'chiq rejimda (taklif fe-107 §2).
+  // Sotuvchi va optovik hisobi — faqat superadmin va faqat SMS o'chiq rejimda (BE-140 `POST /admin/users`).
   const accountRoles = viewerRole === 'SUPERADMIN' && !smsLogin;
   const preset = params.get('role');
   const [firstName, setFirstName] = useState('');
@@ -72,6 +70,8 @@ export function NewStaffPanel({ viewerRole, variant, onClose, onCreated }: NewSt
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [taken, setTaken] = useState<{ phone: string; text: string } | null>(null);
   const [unsupported, setUnsupported] = useState(false);
+  // Tanlangan optovik serverda topilmadi (404) — shu tanlov ostida.
+  const [missingWholesaler, setMissingWholesaler] = useState<string | null>(null);
   const teams = useTeamsQuery(role === 'OPERATOR_LEAD');
   const teamId = teamChoice ?? teams.data?.[0]?.id ?? '';
   const formId = useId();
@@ -80,7 +80,7 @@ export function NewStaffPanel({ viewerRole, variant, onClose, onCreated }: NewSt
     firstName: firstName.trim() ? undefined : t('staff.form.firstNameRequired'),
     lastName: lastName.trim() ? undefined : t('staff.form.lastNameRequired'),
     phone: !phone ? t(seller ? 'pwl.form.phoneRequired' : 'staff.form.phoneRequired') : !isUzMobileNumber(phone) ? t('staff.form.phoneInvalid') : taken?.phone === phone ? taken.text : undefined,
-    wholesaler: role === 'WHOLESALER' && !wholesalerId ? t('pwl.form.wholesalerRequired') : undefined,
+    wholesaler: role !== 'WHOLESALER' ? undefined : !wholesalerId ? t('pwl.form.wholesalerRequired') : missingWholesaler === wholesalerId ? t('pwl.form.wholesalerMissing') : undefined,
   };
   const shown = (field: Field) => (touched[field] ? errors[field] : undefined);
 
@@ -105,18 +105,55 @@ export function NewStaffPanel({ viewerRole, variant, onClose, onCreated }: NewSt
         onCreated(result);
       },
       onError: (error) => {
-        if (seller && sellerRolesUnsupported(error)) {
-          setUnsupported(true);
-          return;
-        }
+        if (seller && accountError(error)) return;
         const owner = existingUserOf(error);
         if (owner) {
           setTaken({ phone, text: t('staff.form.phoneTaken', { name: shortPersonName(owner.name), code: userCode(owner.id) }) });
           return;
         }
-        notification.error({ title: t(seller ? 'pwl.form.failed' : 'staff.form.failed'), description: getApiErrorMessage(error), placement: phoneLayout ? 'top' : 'bottomRight' });
+        failed(error);
       },
     });
+  };
+
+  const failed = (error: unknown, description = getApiErrorMessage(error)) =>
+    notification.error({ title: t(seller ? 'pwl.form.failed' : 'staff.form.failed'), description, placement: phoneLayout ? 'top' : 'bottomRight' });
+
+  /**
+   * BE-140 `POST /admin/users` xatolari: yo'l yo'q (BE-140 gacha) — izoh; raqam band yoki noto'g'ri — telefon ostida;
+   * optovik topilmadi — tanlov ostida, egasi bor (409) — ro'yxat yangilanadi; SMS yoqiq — oyna xodim rollariga qaytadi;
+   * oferta e'lon qilinmagan — sabab. Qolganlari — umumiy xabar (`false`).
+   */
+  const accountError = (error: unknown): boolean => {
+    if (isAccountRouteMissing(error)) {
+      setUnsupported(true);
+      return true;
+    }
+    const code = errorCodeOf(error);
+    const status = getApiErrorStatus(error);
+    if (code === 'PHONE_ALREADY_REGISTERED') {
+      setTaken({ phone, text: t('pwl.form.phoneTaken') });
+      return true;
+    }
+    if (status === 400 && getApiErrorFields(error).includes('phone')) {
+      setTaken({ phone, text: t('staff.form.phoneInvalid') });
+      return true;
+    }
+    if (role === 'WHOLESALER' && (status === 404 || code === 'CONFLICT')) void queryClient.invalidateQueries({ queryKey: wholesalerKeys.list });
+    if (role === 'WHOLESALER' && status === 404) {
+      setMissingWholesaler(wholesalerId);
+      return true;
+    }
+    if (code === 'SMS_LOGIN_ENABLED') {
+      markSmsLogin(queryClient, true);
+      failed(error);
+      return true;
+    }
+    if (code === 'OFFER_NOT_ACCEPTED') {
+      failed(error, t('pwl.form.offerMissing'));
+      return true;
+    }
+    return false;
   };
 
   const field = (name: Field, label: string, control: (props: { id: string; invalid: boolean; describedBy?: string }) => ReactNode) => {

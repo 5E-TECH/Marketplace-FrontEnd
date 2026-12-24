@@ -61,8 +61,8 @@ export interface AuthUser {
    */
   operatorKind?: 'STAFF' | 'INDEPENDENT';
   /**
-   * Taklif (fe-107 §3): hisobni superadmin vaqtinchalik parol bilan ochdi — birinchi kirishda parolni almashtirish
-   * so'raladi. Backend maydonni bermasa — yo'q, qadam o'tkazib yuboriladi.
+   * BE-140 (`CurrentUserDto.mustChangePassword`): hisobni superadmin vaqtinchalik parol bilan ochgan yoki parolni tiklagan
+   * — almashtirilmaguncha server boshqa yo'llarni 403 `PASSWORD_CHANGE_REQUIRED` bilan yopadi. Faqat `true` saqlanadi.
    */
   mustChangePassword?: true;
 }

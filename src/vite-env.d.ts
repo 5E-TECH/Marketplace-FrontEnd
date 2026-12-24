@@ -9,7 +9,7 @@ interface ImportMetaEnv {
   readonly VITE_SUPERVISOR_WORKSPACE?: string;
   /**
    * `false` — SMS kod bilan kirish o'chiq (FE-107, MVP): sotuvchi va optovik telefon va parol bilan kiradi, ro'yxat
-   * yopiq. Bo'sh — yoqiq. Server `GET /auth/login-options` bersa — server javobi ustun.
+   * yopiq. Bo'sh — yoqiq. Server `GET /auth/login-methods` (BE-140) javobi ustun.
    */
   readonly VITE_SMS_LOGIN?: string;
 }

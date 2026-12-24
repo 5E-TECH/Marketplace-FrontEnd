@@ -3,7 +3,7 @@ import { App, Form } from 'antd';
 import axios from 'axios';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { markSmsLoginDisabled, useSmsLogin } from '../../features/auth/api/loginOptions';
+import { markSmsLogin, useSmsLogin } from '../../features/auth/api/loginMethods';
 import { useLoginMutation } from '../../features/auth/api/useLoginMutation';
 import { lockAccountOf, readAccountLock, type AccountLock } from '../../features/auth/lib/accountLock';
 import type { TwoFactorChallenge } from '../../features/auth/model/authTypes';
@@ -141,7 +141,7 @@ export default function LoginPage() {
   const onSmsDisabled = (phone: string) => {
     setSmsClosedPhone(phone);
     setNotice({ tone: 'warning', title: t('pwl.smsOffTitle'), text: t('pwl.smsOffText') });
-    markSmsLoginDisabled(queryClient);
+    markSmsLogin(queryClient, false);
   };
   const passwordPhone = smsClosedPhone ?? (initialPhone ? getUzLocalPhone(initialPhone) : undefined);
 

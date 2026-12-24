@@ -3,7 +3,9 @@ import { db } from '../db';
 import type { MockAuditEntry } from '../fixtures/staff';
 import { freshTwoFactorAccount } from '../fixtures/twoFactor';
 import { allMockAccounts, createMockSellerAccount, createMockStaff, digitsOf, findMockUser, findMockUserById, isIndependentMockOperator, revokeMockSessions, type MockAccount } from '../fixtures/users';
-import { markMockUnsignedAccount } from '../legalStore';
+import { currentLegalRow, markMockUnsignedAccount } from '../legalStore';
+import { clearMockPasswordAttempts, passwordChangeRequired, SMS_LOGIN_ROLES, smsLoginOn, smsOpen } from '../passwordLogin';
+import { isUzMobileNumber } from '../../shared/lib/phone';
 import { linkMockWholesalerOwner, mockWholesalerOwnerSlot } from './wholesalers';
 import { MOCK_OPERATORS } from '../orderStore';
 import { deleteMockOperatorPhone, mockOperatorPhone, setMockOperatorPhone } from '../telephony';
@@ -83,6 +85,8 @@ export function view(account: MockAccount) {
     id: account.id, role: account.role, name: account.name, firstName: staff?.firstName ?? first, lastName: staff?.lastName ?? rest.join(' '),
     phone: account.phone, email: null, avatarUrl: null, isActive: account.isActive, isBlocked: account.isBlocked, isDeleted: account.isDeleted,
     authVersion: account.authVersion, totpEnabledAt: tfa?.enabledAt ?? null, createdAt, updatedAt: createdAt, language: account.language,
+    // BE-140: vaqtinchalik parol hali almashtirilmagan (faqat SMS o'chiq rejimda true).
+    mustChangePassword: passwordChangeRequired(account),
     ...(staff ? {
       lastLoginAt: staff.lastLoginAt, createdBy: staff.createdBy, passwordSetAt: staff.passwordSetAt, temporaryPassword: staff.temporaryPassword,
       block: staff.block, twoFactorReset: tfa && !tfa.enabledAt ? tfa.reset : null, team: teamView(staff.teamId),
@@ -121,31 +125,57 @@ export const bumpAuth = (account: MockAccount) => { account.authVersion += 1; };
 
 
 /**
- * Taklif (fe-107 §2, BE-140): SMS kod bilan kirish o'chiq — superadmin sotuvchi va optovik hisobini ham ochadi. Optovik
- * katalogdagi optovikka (`wholesalerId`) kabinet egasi bo'lib bog'lanadi. Vaqtinchalik parol faqat shu javobda; SMS
- * yuborilmaydi. Birinchi kirishda oferta va parolni almashtirish so'raladi.
+ * BE-140 `POST /admin/users` (faqat SUPERADMIN, SMS kod o'chiq rejimda): sotuvchi yoki optovik hisobi. Optovik katalogdagi
+ * egasi yo'q optovikka (`wholesalerId`) kabinet egasi bo'lib bog'lanadi (`wholesaler.owner.link`). Vaqtinchalik parol
+ * faqat shu javobda, SMS yuborilmaydi; birinchi kirishda parolni almashtirish, sotuvchida keyin oferta. Tartib backenddagidek:
+ * DTO (400) → optovik (404, egasi bor — 409) → SMS rejimi (409 `SMS_LOGIN_ENABLED`) → raqam operatori (400
+ * `PHONE_OPERATOR_INVALID`) → oferta e'lon qilinganmi (409 `OFFER_NOT_ACCEPTED`, sotuvchi) → raqam band (409
+ * `PHONE_ALREADY_REGISTERED`).
  */
-function createSellerAccount(actor: MockAccount, body: Record<string, unknown>, name: string) {
-  if (actor.role !== 'SUPERADMIN') return fail(403, 'FORBIDDEN', 'Sotuvchi va optovik hisobini faqat superadmin ochadi');
-  const wholesaler = body.role === 'WHOLESALER';
-  const problems = extraFields(Object.keys(body), ['name', 'firstName', 'lastName', 'phone', 'role', 'password', ...(wholesaler ? ['wholesalerId'] : [])]);
-  if (wholesaler && (typeof body.wholesalerId !== 'string' || !body.wholesalerId)) problems.push({ field: 'wholesalerId', error: 'wholesalerId must be a string' });
-  if (problems.length) return rejected(problems);
-  if (db.loginOptions.smsLogin) return fail(409, 'CONFLICT', 'SMS kod bilan kirish yoqiq — sotuvchi va optovik o‘zi ro‘yxatdan o‘tadi');
-  const phone = String(body.phone);
-  const existing = findMockUser(phone);
-  if (existing) return fail(409, 'CONFLICT', 'Bu telefon allaqachon ro‘yxatdan o‘tgan', undefined, { existingUser: { id: existing.id, name: existing.name } });
-  if (wholesaler) {
-    const slot = mockWholesalerOwnerSlot(body.wholesalerId);
+async function openSellerAccount(request: Request, cookies: Record<string, string>) {
+  const { actor, denied } = guard(request, cookies, ['SUPERADMIN']);
+  if (denied) return denied;
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const problems = extraFields(Object.keys(body), ['role', 'phone', 'name', 'wholesalerId']);
+  const role = body.role === 'AFFILIATE' || body.role === 'WHOLESALER' ? body.role : null;
+  if (!role) problems.push({ field: 'role', error: 'role AFFILIATE yoki WHOLESALER bo‘lsin' });
+  const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+  if (!PHONE.test(phone)) problems.push({ field: 'phone', error: 'Telefon +998XXXXXXXXX formatida bo‘lishi kerak' });
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  if (!name || name.length > 100) problems.push({ field: 'name', error: name ? 'name must be shorter than or equal to 100 characters' : 'name must be longer than or equal to 1 characters' });
+  const wholesalerId = typeof body.wholesalerId === 'string' || typeof body.wholesalerId === 'number' ? String(body.wholesalerId) : '';
+  if ((role === 'WHOLESALER' || body.wholesalerId !== undefined) && !/^[1-9]\d{0,18}$/.test(wholesalerId)) problems.push({ field: 'wholesalerId', error: 'wholesalerId musbat butun son (ID) bo‘lishi kerak' });
+  if (problems.length || !role) return rejected(problems);
+  if (role === 'AFFILIATE' && body.wholesalerId !== undefined) return invalid('wholesalerId', 'wholesalerId faqat optovik hisobi uchun');
+  if (role === 'WHOLESALER') {
+    const slot = mockWholesalerOwnerSlot(wholesalerId);
     if (slot === 'NOT_FOUND') return fail(404, 'NOT_FOUND', 'Optovik topilmadi');
-    if (slot === 'TAKEN') return fail(409, 'CONFLICT', 'Optovikning kabinet egasi allaqachon bor');
+    if (slot === 'TAKEN') return fail(409, 'CONFLICT', 'Optovikning kabinet egasi allaqachon bor — parolni uning kartasidan tiklang');
+  }
+  const closed = smsOpen();
+  if (closed) return closed;
+  if (!isUzMobileNumber(phone.slice(4))) return fail(400, 'PHONE_OPERATOR_INVALID', 'Bu raqam O‘zbekiston mobil operatoriga tegishli emas', undefined, { details: [{ field: 'phone', error: 'Bu raqam O‘zbekiston mobil operatoriga tegishli emas' }] });
+  if (role === 'AFFILIATE' && !(['affiliate-offer', 'personal-data-consent'] as const).every((type) => currentLegalRow(type)?.sections.length)) {
+    return fail(409, 'OFFER_NOT_ACCEPTED', 'Sotuvchi ofertasi yoki rozilik matni hali e’lon qilinmagan — avval e’lon qiling');
+  }
+  const existing = findMockUser(phone);
+  if (existing) {
+    return fail(409, 'PHONE_ALREADY_REGISTERED', existing.accountOpenedAt ? 'Bu raqamga hisob allaqachon ochilgan — parolni foydalanuvchi kartasidan tiklang' : role === 'WHOLESALER' && existing.role !== 'WHOLESALER' ? 'Bu raqam boshqa foydalanuvchiga tegishli' : 'Bu raqam allaqachon ro‘yxatdan o‘tgan');
   }
   const temporaryPassword = randomPassword();
-  const account = createMockSellerAccount({ phone, role: wholesaler ? 'WHOLESALER' : 'AFFILIATE', name, password: temporaryPassword });
+  const account = createMockSellerAccount({ phone, role, name, password: temporaryPassword });
   markMockUnsignedAccount(account.id);
-  if (wholesaler) linkMockWholesalerOwner(String(body.wholesalerId), account, actor.name);
-  audit(actor, 'admin.team.create', account, { before: null, after: { id: account.id, name: account.name, phone: account.phone, role: account.role }, ...(wholesaler ? { wholesalerId: body.wholesalerId } : {}) });
-  return ok({ ...shortView(account), temporaryPassword, smsSent: false, ...(wholesaler ? { wholesalerId: body.wholesalerId } : {}) }, 201);
+  if (role === 'WHOLESALER') {
+    linkMockWholesalerOwner(wholesalerId, account, actor.name);
+    audit(actor, 'wholesaler.owner.link', account, { ownerUserId: account.id });
+  }
+  audit(actor, 'user.account.open', account, { role, phoneLast4: phone.slice(-4), ...(role === 'WHOLESALER' ? { wholesalerId } : {}) });
+  const wholesaler = role === 'WHOLESALER' ? db.inbound.wholesalers.find((item) => item.id === wholesalerId) : undefined;
+  return ok({
+    id: account.id, role, name: account.name, phone: account.phone, createdAt: account.accountOpenedAt ?? new Date().toISOString(),
+    temporaryPassword, mustChangePassword: true,
+    wholesaler: wholesaler ? { id: wholesaler.id, name: wholesaler.name, status: wholesaler.status } : null,
+  }, 201);
 }
 
 /** Operator jonli holati (queue-summary bilan bir xil); ro'yxatda yo'q — oflayn. */
@@ -316,6 +346,8 @@ export const staffHandlers = [
   // Backend: faqat SUPERADMIN; `{name, phone, role, password?}` → 201 + `temporaryPassword` (SMS yo'q).
   // Taklif: ADMIN ham (superadmin rolidan boshqa), `firstName`/`lastName`, operatorga `teamId`, SMS yuboriladi (`smsSent`),
   // band raqamda — kimniki (`existingUser`).
+  http.post(`${API}/admin/users`, ({ request, cookies }) => openSellerAccount(request, cookies)),
+
   http.post(`${API}/admin/team`, async ({ request, cookies }) => {
     const { actor, denied } = guard(request, cookies);
     if (denied) return denied;
@@ -325,7 +357,6 @@ export const staffHandlers = [
     const name = typeof body.name === 'string' ? body.name.trim() : '';
     if (!name || name.length > 255) return invalid('name', 'name 1–255 belgi bo‘lishi kerak');
     if (typeof body.phone !== 'string' || !PHONE.test(body.phone)) return invalid('phone', 'phone +998XXXXXXXXX formatida bo\'lishi kerak');
-    if (body.role === 'AFFILIATE' || body.role === 'WHOLESALER') return createSellerAccount(actor, body, name);
     if (typeof body.role !== 'string' || !STAFF_ROLES.includes(body.role)) return invalid('role', 'Jamoa roli OPERATOR_LEAD, SUPERVISOR, WAREHOUSE, FINANCE, ADMIN, SUPERADMIN dan biri bo‘lishi kerak');
     if (body.role === 'SUPERADMIN' && actor.role !== 'SUPERADMIN') return fail(403, 'FORBIDDEN', 'Superadmin rolini faqat superadmin beradi');
     const teamId = body.role === 'OPERATOR_LEAD' && typeof body.teamId === 'string' ? body.teamId : null;
@@ -448,12 +479,23 @@ export const staffHandlers = [
     if (PRIVILEGED.includes(target.role) && actor.role !== 'SUPERADMIN') return fail(403, 'FORBIDDEN', 'Bu xodim parolini faqat superadmin tiklaydi');
     const body = (await request.json().catch(() => ({}))) as { delivery?: unknown };
     if (body.delivery !== 'SMS' && body.delivery !== 'SHOW') return invalid('delivery', 'delivery SMS yoki SHOW bo‘lishi kerak');
+    // BE-140: sotuvchi va optovik — faqat SMS o'chiq rejimda (birinchi kirishda almashtiradi); hali ochilmagan hisobga
+    // birinchi parol (hisob ochish) — faqat superadmin.
+    const smsRole = SMS_LOGIN_ROLES.includes(target.role);
+    if (smsRole && smsLoginOn()) return fail(409, 'CONFLICT', 'Sotuvchi va optovik SMS kod bilan kiradi — parol tiklanmaydi');
+    const opening = smsRole && !target.accountOpenedAt && target.phoneUnverified === true;
+    if (opening && actor.role !== 'SUPERADMIN') return fail(403, 'FORBIDDEN', 'Bu hisob hali ochilmagan — birinchi parolni faqat superadmin beradi');
     const now = new Date().toISOString();
     if (target.staff) target.staff.temporaryPassword = { issuedAt: now, smsSentAt: body.delivery === 'SMS' ? now : null };
+    const temporaryPassword = randomPassword();
+    if (smsRole) {
+      Object.assign(target, { password: temporaryPassword, mustChangePassword: true, ...(opening ? { accountOpenedAt: now } : {}) });
+      clearMockPasswordAttempts(target.phone);
+    }
     bumpAuth(target);
     revokeMockSessions(target);
-    audit(actor, 'user.password.reset', target, { delivery: body.delivery });
-    return ok({ temporaryPassword: body.delivery === 'SHOW' ? randomPassword() : null, smsSent: body.delivery === 'SMS' });
+    audit(actor, 'user.password.reset', target, { delivery: body.delivery, ...(opening ? { opened: true } : {}) });
+    return ok({ temporaryPassword: body.delivery === 'SHOW' || smsRole ? temporaryPassword : null, smsSent: body.delivery === 'SMS' && !smsRole });
   }),
 
   // Taklif: hali kirmagan xodimga vaqtinchalik parol SMS ini qayta yuborish.
