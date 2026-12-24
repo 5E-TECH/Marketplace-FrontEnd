@@ -14,7 +14,7 @@ import { allMockAccounts, digitsOf, findMockUser, findMockUserById, MOCK_WRONG_P
 import { bindMockDevice, deviceSessionEnded } from '../deviceBinding';
 import {
   clearMockPasswordAttempts, gateAllows, gateDenied, mockAccountGate, passwordAttemptsBlocked, passwordChangeRequired, passwordClosed,
-  reserveMockPasswordAttempt, SMS_LOGIN_ROLES, smsLoginOn, smsOpen,
+  reserveMockPasswordAttempt, signsInBySms, smsLoginOn, smsOpen,
 } from '../passwordLogin';
 import { isRemoteRequest, mockRemoteAllowed, remoteDenied, remoteGated } from '../remoteWork';
 import { verifyTotp } from '../totp';
@@ -242,7 +242,7 @@ export const authHandlers = [
     if (path === '/auth/logout' || (path !== '/auth/password/change' && !remoteCheckedPath(request))) return undefined;
     const account = currentMockUser(request, cookies);
     if (!account) return undefined;
-    if (smsLoginOn() && SMS_LOGIN_ROLES.includes(account.role) && account.mustChangePassword) return fail(401, 'UNAUTHENTICATED', 'Sessiya bekor qilingan');
+    if (smsLoginOn() && signsInBySms(account) && account.mustChangePassword) return fail(401, 'UNAUTHENTICATED', 'Sessiya bekor qilingan');
     const gate = mockAccountGate(account);
     return gate && !gateAllows(request.method, path, gate) ? gateDenied(gate) : undefined;
   }),
@@ -255,12 +255,12 @@ export const authHandlers = [
     const wait = !smsLoginOn() && phone ? reserveMockPasswordAttempt(phone, 'LOGIN') : 0;
     const wrongPassword = typeof body.password !== 'string' || !body.password || body.password === MOCK_WRONG_PASSWORD || (user?.password !== undefined && body.password !== user.password) || (user ? passwordClosed(user) : false);
     const matches = Boolean(user && !user.isDeleted && !wrongPassword);
-    if (wait && !(matches && user && !SMS_LOGIN_ROLES.includes(user.role))) return passwordAttemptsBlocked(wait);
+    if (wait && !(matches && user && !signsInBySms(user))) return passwordAttemptsBlocked(wait);
     if (!user || user.isDeleted || wrongPassword) {
       if (user) recordMockLogin(user, request, 'WRONG_PASSWORD', 'PASSWORD');
       return fail(401, 'UNAUTHENTICATED', 'Telefon yoki parol xato');
     }
-    if (!smsLoginOn()) clearMockPasswordAttempts(phone, ['LOGIN']);
+    if (!smsLoginOn()) clearMockPasswordAttempts([phone], ['LOGIN']);
     // Backend: parol to'g'ri bo'lgach — bloklangan hisob kirmaydi. Taklif (fe-15 §14–15): nofaol ham; `errorCode` va tafsilot.
     const locked = accountLockResponse(user);
     if (locked) {
@@ -277,13 +277,14 @@ export const authHandlers = [
     return ok({ accessToken: mockTokenFor(user), ...(passwordChangeRequired(user) ? { mustChangePassword: true } : {}) }, 200, { 'Set-Cookie': sessionCookie(user) });
   }),
 
-  // BE-140: sotuvchi va optovik parolini almashtiradi (SMS o'chiq rejimda; vaqtinchalik parolni — majburiy). Hozirgi parol
-  // noto'g'ri — 400 `details[currentPassword]` (401 emas), ketma-ket 10 xato — 429. Boshqa sessiyalar yopiladi, shu
-  // qurilmaga yangi token va cookie — javob `POST /auth/login` dagi kabi qobiqsiz.
+  // BE-140 (backend #238): har kim o'z parolini hozirgi parol bilan almashtiradi — xodim ikkala rejimda; sotuvchi, optovik va
+  // YaTT operator faqat SMS o'chiq rejimda (yoqiq — 409 `SMS_LOGIN_ENABLED`). Hozirgi parol noto'g'ri — 400
+  // `details[currentPassword]` (401 emas), foydalanuvchi bo'yicha ketma-ket 10 xato — 429. Boshqa sessiyalar yopiladi, shu
+  // qurilmaga yangi token va cookie — javob `POST /auth/login` dagi kabi qobiqsiz. 2FA siz ochilgan sessiyadagi 401
+  // («2FA kerak — qayta kiring») mockda yo'q: mock sessiyasi 2FA belgisini saqlamaydi (refresh dagi kabi).
   http.post(`${API}/auth/password/change`, async ({ request, cookies }) => {
     const user = currentMockUser(request, cookies);
     if (!user) return fail(401, 'UNAUTHENTICATED', 'Token bekor qilingan, qayta tizimga kiring');
-    if (!SMS_LOGIN_ROLES.includes(user.role)) return fail(403, 'FORBIDDEN', 'Bu amal uchun ruxsat yetarli emas');
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     const errors: Array<[string, string]> = Object.keys(body)
       .filter((key) => key !== 'currentPassword' && key !== 'newPassword')
@@ -294,14 +295,14 @@ export const authHandlers = [
     if (next.length < 8) errors.push(['newPassword', 'Yangi parol kamida 8 belgi bo‘lsin']);
     else if (next.length > 72) errors.push(['newPassword', 'Yangi parol 72 belgidan oshmasin']);
     if (errors.length) return validationFailed(errors);
-    const closed = smsOpen();
+    const closed = signsInBySms(user) ? smsOpen() : null;
     if (closed) return closed;
     if (new TextEncoder().encode(next).length > 72) return validationFailed([['newPassword', 'Yangi parol kamida 8 belgi, 72 baytdan oshmasin']]);
-    const wait = reserveMockPasswordAttempt(user.phone, 'CHANGE');
+    const wait = reserveMockPasswordAttempt(user.id, 'CHANGE');
     if (wait) return passwordAttemptsBlocked(wait);
     const currentOk = user.password !== undefined ? current === user.password : current !== MOCK_WRONG_PASSWORD;
     if (!currentOk) return validationFailed([['currentPassword', 'Hozirgi parol noto‘g‘ri']]);
-    clearMockPasswordAttempts(user.phone, ['CHANGE']);
+    clearMockPasswordAttempts([user.id], ['CHANGE']);
     if (next === current) return validationFailed([['newPassword', 'Yangi parol hozirgisidan boshqa bo‘lsin']]);
     const temporary = user.mustChangePassword === true;
     Object.assign(user, { password: next, mustChangePassword: false });
@@ -379,8 +380,11 @@ export const authHandlers = [
     return ok(currentUserView(user));
   }),
 
-  // Backend `PATCH /auth/profile` (`UpdateProfileDto` + `forbidNonWhitelisted`): ism, telefon, avatar, parol va (BE-90)
-  // til — `uz` | `ru`. Optovik telefonni bu yerda almashtira olmaydi (403). Javob — `CurrentUserDto`.
+  // Backend `PATCH /auth/profile` (`UpdateProfileDto` + `forbidNonWhitelisted`): ism, telefon, avatar va (BE-90) til — `uz` |
+  // `ru`. Optovik telefonni bu yerda almashtira olmaydi (403). Parol (backend #238) — hech bir rolga, hech bir rejimda:
+  // `password` yuborilsa 400 `details[password]` va so'rovdagi boshqa maydonlar ham saqlanmaydi (bo'sh qiymat e'tiborsiz);
+  // parol faqat `POST /auth/password/change` bilan. Sotuvchi va YaTT operator hozirgisidan boshqa `phone` yuborsa — SMS
+  // o'chiq rejimda 409 `SMS_LOGIN_DISABLED`, yoqiq rejimda 403. Javob — `CurrentUserDto`.
   http.patch(`${API}/auth/profile`, async ({ request, cookies }) => {
     const user = currentMockUser(request, cookies);
     if (!user) return fail(401, 'UNAUTHENTICATED', 'Token bekor qilingan, qayta tizimga kiring');
@@ -391,15 +395,21 @@ export const authHandlers = [
     if (body.language !== undefined && body.language !== 'uz' && body.language !== 'ru') errors.push(['language', 'language must be one of the following values: uz, ru']);
     if (body.name !== undefined && (typeof body.name !== 'string' || body.name.length < 1 || body.name.length > 255)) errors.push(['name', 'name must be longer than or equal to 1 characters']);
     if (body.phone !== undefined && (typeof body.phone !== 'string' || !/^\+998\d{9}$/.test(body.phone))) errors.push(['phone', 'Telefon raqami +998XXXXXXXXX formatida bo‘lishi kerak']);
+    // DTO `@Transform`: bo'sh (yoki faqat bo'shliq) parol — yuborilmagan hisoblanadi.
     const password = typeof body.password === 'string' && body.password.trim() ? body.password : undefined;
     if (password !== undefined && password.length < 4) errors.push(['password', 'password must be longer than or equal to 4 characters']);
     if (errors.length) {
       return fail(400, 'VALIDATION_ERROR', errors[0][1], undefined, { message: errors.map(([, message]) => message), details: errors.map(([field, error]) => ({ field, error })) });
     }
-    if (user.role === 'WHOLESALER' && body.phone !== undefined) return fail(403, 'FORBIDDEN', 'Kirish raqami faqat SMS kod bilan almashtiriladi');
-    // BE-140: SMS o'chiq rejimda sotuvchi va optovik parolni faqat hozirgisi bilan almashtiradi (`POST /auth/password/change`).
-    if (password && !smsLoginOn() && SMS_LOGIN_ROLES.includes(user.role)) return validationFailed([['password', 'Parol hozirgi parol bilan almashtiriladi: POST /auth/password/change']]);
+    if (user.role === 'WHOLESALER' && body.phone !== undefined) return fail(403, 'FORBIDDEN', 'Kirish raqami profil sahifasida SMS kod bilan almashtiriladi');
+    if (password) return validationFailed([['password', 'Parol hozirgi parol bilan almashtiriladi: POST /auth/password/change']]);
     if (typeof body.phone === 'string' && body.phone !== user.phone) {
+      // Sotuvchi va YaTT operator shu raqamga kelgan SMS kod bilan kiradi — tasdiqsiz almashtirish yopiq.
+      if (signsInBySms(user)) {
+        return smsLoginOn()
+          ? fail(403, 'FORBIDDEN', 'Kirish raqami hozircha almashtirilmaydi — administratorga murojaat qiling')
+          : fail(409, 'SMS_LOGIN_DISABLED', 'SMS kod vaqtincha o‘chiq — kirish raqami hozircha almashtirilmaydi, administratorga murojaat qiling');
+      }
       const taken = findMockUser(body.phone);
       if (taken && taken.id !== user.id) return fail(409, 'CONFLICT', "Bu telefon raqam allaqachon ro'yxatdan o'tgan");
       // Mock sessiyasi telefon raqamiga bog'langan: raqam almashgach qayta kirish kerak (backendda sessiya qoladi).
@@ -407,14 +417,6 @@ export const authHandlers = [
     }
     if (typeof body.name === 'string') user.name = body.name.trim();
     if (body.language === 'uz' || body.language === 'ru') user.language = body.language;
-    // Yangi parol: token versiyasi oshadi va hamma sessiya yopiladi.
-    if (password) {
-      user.authVersion += 1;
-      user.sessionEpoch += 1;
-      // BE-140: egasi o'zi tanladi — vaqtinchalik ham, SMS o'chiq paytdagi ham emas.
-      delete user.password;
-      user.mustChangePassword = false;
-    }
     return ok(currentUserView(user));
   }),
 

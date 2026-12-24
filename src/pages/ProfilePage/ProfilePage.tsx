@@ -1,22 +1,21 @@
-import { Camera, LockKeyhole, Mail, Pencil, Phone, UserRound } from 'lucide-react';
+import { Camera, KeyRound, Mail, Pencil, Phone, UserRound } from 'lucide-react';
 import { App, Avatar, Button, Form, Typography } from 'antd';
 import { lazy, useRef, useState, type KeyboardEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
-import { useAppDispatch, useAppSelector } from '../../app/store/hooks';
-import { loggedOut, selectAuthUser } from '../../features/auth/model/authSlice';
+import { useAppSelector } from '../../app/store/hooks';
+import { selectAuthUser } from '../../features/auth/model/authSlice';
 import { USER_LANGUAGES, type AuthUser, type UpdateAuthProfilePayload, type UserLanguage } from '../../features/auth/model/authTypes';
 import { ROLE_LABEL_KEYS } from '../../features/auth/lib/roleLabels';
 import { translate, useTranslation } from '../../shared/i18n/useTranslation';
 import { useUpdateAuthProfileMutation } from '../../features/auth/api/useUpdateAuthProfileMutation';
+import { useSmsLogin } from '../../features/auth/api/loginMethods';
 import { getApiFieldErrors } from '../../features/auth/lib/getAuthErrorMessage';
+import { isLoginPhoneLocked, ownPasswordChangeOpen, signsInBySms } from '../../features/auth/lib/ownPassword';
+import { ChangePasswordDialog } from '../../features/auth/ui/ChangePasswordDialog/ChangePasswordDialog';
 import { getApiErrorMessage } from '../../shared/api/apiError';
-import { authStorage } from '../../features/auth/lib/authStorage';
 import { PageHeader } from '../../shared/ui/PageHeader/PageHeader';
 import { FormModal } from '../../shared/ui/FormModal/FormModal';
 import { ContentState } from '../../shared/ui/ContentState/ContentState';
 import { TextControl } from '../../shared/ui/FormControls/FormControls';
-import { PasswordInput } from '../../shared/ui/PasswordInput/PasswordInput';
 import { formatUzPhone } from '../../shared/lib/phone';
 import styles from './ProfilePage.module.css';
 import { Badge } from '../../shared/ui/Badge/Badge';
@@ -24,16 +23,16 @@ import { StatusBadge } from '../../shared/ui/StatusBadge/StatusBadge';
 import { useChangeLanguage } from '../../features/preferences/model/useChangeLanguage';
 import { LANGUAGE_OPTIONS } from '../../shared/ui/LanguageSwitcher/languageOptions';
 
+/**
+ * Tahrir oynasi: ism va telefon. Parol bu yerda yo'q (backend #238): `PATCH /auth/profile {password}` hamma rolga 400 —
+ * parol «Kirish va xavfsizlik» → «Parolni almashtirish» oynasida, hozirgi parol bilan (`POST /auth/password/change`).
+ */
 interface ProfileFormValues {
   name: string;
   phone: string;
-  password?: string;
-  confirmPassword?: string;
 }
 
-const EDITABLE_FIELDS = new Set<keyof ProfileFormValues>([
-  'name', 'phone', 'password', 'confirmPassword',
-]);
+const EDITABLE_FIELDS = new Set<keyof ProfileFormValues>(['name', 'phone']);
 
 const SellerProfilePage = lazy(() => import('../SellerProfilePage/SellerProfilePage'));
 
@@ -46,11 +45,10 @@ export default function ProfilePage() {
 function StaffProfilePage() {
   const { message } = App.useApp();
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const dispatch = useAppDispatch();
-  const queryClient = useQueryClient();
   const user = useAppSelector(selectAuthUser);
+  const smsLogin = useSmsLogin();
   const [open, setOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const [form] = Form.useForm<ProfileFormValues>();
   const updateMutation = useUpdateAuthProfileMutation();
 
@@ -59,12 +57,15 @@ function StaffProfilePage() {
   }
 
   const roleLabel = Object.hasOwn(ROLE_LABEL_KEYS, user.role) ? t(ROLE_LABEL_KEYS[user.role]) : t('staff.status.unknownRole');
+  // Kirish raqami: SMS kod bilan kiradiganlar (optovik, YaTT operator) uni bu yerda almashtira olmaydi — backend 403 yoki
+  // 409 `SMS_LOGIN_DISABLED` (#237). Xodim — avvalgidek.
+  const phoneLocked = signsInBySms(user);
+  // «Parolni almashtirish»: xodim — doim; optovik va YaTT operator — faqat SMS kod o'chiq rejimda.
+  const passwordAllowed = ownPasswordChangeOpen(user, smsLogin);
 
   const initialValues: ProfileFormValues = {
     name: user.name,
     phone: user.phone,
-    password: '',
-    confirmPassword: '',
   };
 
   const buildPayload = (values: ProfileFormValues): UpdateAuthProfilePayload => {
@@ -72,17 +73,8 @@ function StaffProfilePage() {
     const name = values.name.trim();
     const phone = values.phone.replace(/\s/g, '');
     if (name !== user.name) payload.name = name;
-    if (phone !== user.phone) payload.phone = phone;
-    if (values.password?.trim()) payload.password = values.password;
+    if (!phoneLocked && phone !== user.phone) payload.phone = phone;
     return payload;
-  };
-
-  const endSessionAfterPasswordChange = () => {
-    form.setFieldsValue({ password: '', confirmPassword: '' });
-    authStorage.setNotice(t('prf.passwordChanged'));
-    queryClient.clear();
-    dispatch(loggedOut({ manual: true }));
-    void navigate('/login', { replace: true });
   };
 
   const save = async (values: ProfileFormValues) => {
@@ -94,14 +86,14 @@ function StaffProfilePage() {
     }
     try {
       await updateMutation.mutateAsync(payload);
-      form.setFieldsValue({ password: '', confirmPassword: '' });
-      if (payload.password) {
-        endSessionAfterPasswordChange();
-        return;
-      }
       setOpen(false);
       void message.success(t('prf.saved'));
     } catch (error) {
+      // Server raqamni almashtirmadi (SMS bilan kiradigan hisob) — telefon maydonida tushunarli matn.
+      if (payload.phone && isLoginPhoneLocked(error)) {
+        form.setFields([{ name: 'phone', errors: [t('pwl.pc.phoneLocked')] }]);
+        return;
+      }
       const fieldErrors = getApiFieldErrors(error).filter(({ name }) => EDITABLE_FIELDS.has(name as keyof ProfileFormValues));
       if (fieldErrors.length) {
         form.setFields(fieldErrors.map(({ name, errors }) => ({ name: [name as keyof ProfileFormValues], errors })));
@@ -137,23 +129,41 @@ function StaffProfilePage() {
           <div><dt><Camera /> {t('prf.avatar')}</dt><dd>{user.avatarUrl ? t('prf.avatarSet') : t('prf.avatarNone')}</dd></div>
         </dl>
       </section>
+      {passwordAllowed ? <SecuritySection onChangePassword={() => setPasswordOpen(true)} /> : null}
       <LanguageSection user={user} />
       <FormModal<ProfileFormValues> open={open} title={t('prf.editTitle')} form={form} initialValues={initialValues} submitText={t('prf.save')} loading={updateMutation.isPending} onCancel={() => setOpen(false)} onSubmit={save}>
         <Form.Item label={t('prf.name')} name="name" rules={[{ required: true, whitespace: true, message: t('prf.nameRequired') }, { min: 1 }, { max: 255, message: t('prf.nameMax') }]}>
           <TextControl autoComplete="name" maxLength={255} />
         </Form.Item>
-        <Form.Item label={t('prf.phone')} name="phone" rules={[{ required: true, message: t('prf.phoneRequired') }, { pattern: /^\+998\d{9}$/, message: t('prf.phoneFormat') }]}>
-          <TextControl autoComplete="tel" placeholder="+998901234567" />
-        </Form.Item>
-        <div className={styles.passwordHeading}><LockKeyhole /><div><strong>{t('prf.newPassword')}</strong><span>{t('prf.newPasswordHint')}</span></div></div>
-        <Form.Item label={t('prf.newPassword')} name="password" dependencies={['confirmPassword']} rules={[{ min: 4, message: t('prf.passwordMin') }]}>
-          <PasswordInput autoComplete="new-password" />
-        </Form.Item>
-        <Form.Item label={t('prf.confirmPassword')} name="confirmPassword" dependencies={['password']} rules={[({ getFieldValue }) => ({ validator: (_, value: string | undefined) => { const password = getFieldValue('password') as string | undefined; if (!password && !value) return Promise.resolve(); return value === password ? Promise.resolve() : Promise.reject(new Error(t('prf.passwordMismatch'))); } })]}>
-          <PasswordInput autoComplete="new-password" />
+        <Form.Item label={t('prf.phone')} name="phone" extra={phoneLocked ? t('pwl.pc.phoneLocked') : undefined} rules={phoneLocked ? [] : [{ required: true, message: t('prf.phoneRequired') }, { pattern: /^\+998\d{9}$/, message: t('prf.phoneFormat') }]}>
+          <TextControl autoComplete="tel" placeholder="+998901234567" disabled={phoneLocked} />
         </Form.Item>
       </FormModal>
+      {passwordOpen ? <ChangePasswordDialog onClose={() => setPasswordOpen(false)} /> : null}
     </div>
+  );
+}
+
+/**
+ * «Kirish va xavfsizlik» (umumiy-profil): «Parol» qatori va «Parolni almashtirish» — hozirgi parol bilan (backend #238).
+ * Til kartasi uslubida; qator — dizayndagi 168 px yorliq, qiymat va izoh, o'ngda tugma.
+ */
+function SecuritySection({ onChangePassword }: { onChangePassword: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <section className={styles.securityCard} aria-labelledby="profile-security-title" data-testid="profile-security">
+      <h2 id="profile-security-title">{t('pwl.pc.section')}</h2>
+      <dl className={styles.securityRow}>
+        <dt>{t('pwl.pc.row')}</dt>
+        <dd>
+          <span className={styles.securityValue}>
+            <strong aria-hidden>••••••••</strong>
+            <span>{t('pwl.pc.rowHint')}</span>
+          </span>
+          <Button icon={<KeyRound />} onClick={onChangePassword}>{t('pwl.pc.action')}</Button>
+        </dd>
+      </dl>
+    </section>
   );
 }
 

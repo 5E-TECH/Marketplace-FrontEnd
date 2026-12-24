@@ -164,6 +164,7 @@ async function openSellerAccount(request: Request, cookies: Record<string, strin
   }
   const temporaryPassword = randomPassword();
   const account = createMockSellerAccount({ phone, role, name, password: temporaryPassword });
+  clearMockPasswordAttempts([account.phone, account.id]);
   markMockUnsignedAccount(account.id);
   if (role === 'WHOLESALER') {
     linkMockWholesalerOwner(wholesalerId, account, actor.name);
@@ -488,10 +489,9 @@ export const staffHandlers = [
     const now = new Date().toISOString();
     if (target.staff) target.staff.temporaryPassword = { issuedAt: now, smsSentAt: body.delivery === 'SMS' ? now : null };
     const temporaryPassword = randomPassword();
-    if (smsRole) {
-      Object.assign(target, { password: temporaryPassword, mustChangePassword: true, ...(opening ? { accountOpenedAt: now } : {}) });
-      clearMockPasswordAttempts(target.phone);
-    }
+    if (smsRole) Object.assign(target, { password: temporaryPassword, mustChangePassword: true, ...(opening ? { accountOpenedAt: now } : {}) });
+    // Backend (#238): noto'g'ri parollar bloki har rolda olinadi — kirish (raqam) va parolni almashtirish (ID) hisobi.
+    clearMockPasswordAttempts([target.phone, target.id]);
     bumpAuth(target);
     revokeMockSessions(target);
     audit(actor, 'user.password.reset', target, { delivery: body.delivery, ...(opening ? { opened: true } : {}) });
