@@ -1,7 +1,8 @@
 import { ArrowRight, Calendar, CalendarClock, Check, CircleX, Clock, GitMerge, PhoneOff, TriangleAlert } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 import { clock, dayLabel, rejectLabel, statusLabel } from '../../features/operator/lib/leadFormat';
-import { CALLBACK_GRACE_MINUTES, clampToCallWindow, duplicateCandidate, REMINDER_MINUTES, tashkentMoment, tashkentParts } from '../../features/operator/lib/leadRules';
+import { CALLBACK_GRACE_MINUTES, clampToCallWindow, REMINDER_MINUTES, tashkentMoment, tashkentParts } from '../../features/operator/lib/leadRules';
+import { duplicateTargets, opensAfterDuplicate, type DuplicateTarget } from '../../features/operator/lib/linkedLeads';
 import { useNow } from '../../shared/lib/useNow';
 import type { LeadCard, LeadRejectReason, LeadResultInput } from '../../features/operator/model/operatorTypes';
 import { DialogCancel, DialogHint, DialogPrimary, Dialog } from '../../shared/ui/Dialog/Dialog';
@@ -42,10 +43,12 @@ interface ResultDialogProps {
   error: string | null;
   onSubmit: (input: LeadResultInput) => void;
   onClose: () => void;
+  /** FE-108: «Takror» — oldindan tanlangan asosiy lid (kartadagi «Mijoz shuni tanladi»); bo'lmasa — birinchi nomzod. */
+  duplicateTarget?: string | null;
 }
 
 /** Natija oynalari (operator-natija 1): har natija o'z oynasida saqlanadi. */
-export function ResultDialog({ card, choice, saving, error, onSubmit, onClose }: ResultDialogProps) {
+export function ResultDialog({ card, choice, saving, error, onSubmit, onClose, duplicateTarget = null }: ResultDialogProps) {
   const { t } = useTranslation();
   if (!choice) return null;
   const meta = META[choice];
@@ -61,12 +64,12 @@ export function ResultDialog({ card, choice, saving, error, onSubmit, onClose }:
       onClose={onClose}
       testId="result-dialog"
     >
-      <DialogBody key={choice} card={card} choice={choice} saving={saving} error={error} onSubmit={onSubmit} onClose={onClose} />
+      <DialogBody key={`${choice}:${duplicateTarget ?? ''}`} card={card} choice={choice} saving={saving} error={error} onSubmit={onSubmit} onClose={onClose} duplicateTarget={duplicateTarget} />
     </Dialog>
   );
 }
 
-function DialogBody({ card, choice, saving, error, onSubmit, onClose }: ResultDialogProps & { choice: DialogChoice }) {
+function DialogBody({ card, choice, saving, error, onSubmit, onClose, duplicateTarget }: ResultDialogProps & { choice: DialogChoice }) {
   const { t } = useTranslation();
   const now = useNow();
   const [dateChoice, setDateChoice] = useState<DateChoice | null>(null);
@@ -75,6 +78,9 @@ function DialogBody({ card, choice, saving, error, onSubmit, onClose }: ResultDi
   const [touched, setTouched] = useState(false);
   const [reason, setReason] = useState<LeadRejectReason | null>(null);
   const [comment, setComment] = useState('');
+  // FE-108 (BE-141 taklifi): «Takror» nomzodlari — bog'langan arizalar (mijoz tanlagani), keyin shu mahsulotdagi avvalgi lid.
+  const targets = choice === 'DUPLICATE' ? duplicateTargets(card) : [];
+  const [targetId, setTargetId] = useState<string | null>(() => targets.find((item) => item.id === duplicateTarget)?.id ?? targets[0]?.id ?? null);
 
   const meta = META[choice];
   const today = tashkentParts(now).date;
@@ -85,7 +91,7 @@ function DialogBody({ card, choice, saving, error, onSubmit, onClose }: ResultDi
   const shifted = scheduled !== null && moment !== null && scheduled !== moment;
   const past = scheduled !== null && scheduled <= now;
   const trimmed = comment.trim();
-  const candidate = choice === 'DUPLICATE' ? duplicateCandidate(card) : null;
+  const candidate = targets.find((item) => item.id === targetId) ?? null;
   const scheduling = choice === 'CALL_LATER' || choice === 'THINKING';
 
   let invalidHint: TranslationKey | null = null;
@@ -248,20 +254,45 @@ function DialogBody({ card, choice, saving, error, onSubmit, onClose }: ResultDi
         candidate ? (
           <>
             <div>
-              <div className={styles.labelRow}><span className={styles.label}>{t('opw.duplicateOf')}</span><span>{t('opw.duplicateRule')}</span></div>
-              <div className={styles.candidate} data-testid="duplicate-candidate">
-                <Check size={18} aria-hidden />
-                <div>
-                  <strong>{t('opw.duplicateLead', { id: leadNumber(candidate.id), date: dayLabel(candidate.createdAt) })}</strong>
-                  <span>{candidate.productName}</span>
-                </div>
-                <StatusBadge family="lead" code={candidate.status} titlePrefix={t('opw.statusTitle')} />
+              <div className={styles.labelRow}>
+                <span className={styles.label} id="duplicate-target">{t('opw.duplicateOf')}</span>
+                <span>{t(candidate.linked ? 'obl.ruleLinked' : 'opw.duplicateRule')}</span>
               </div>
+              {targets.length > 1 ? (
+                // Bir nechta nomzod (bog'langan ariza va avvalgi lid) — operator mijoz tanlaganini belgilaydi.
+                <div className={styles.candidates} role="radiogroup" aria-labelledby="duplicate-target">
+                  {targets.map((target) => (
+                    <button
+                      key={target.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={target.id === candidate.id}
+                      className={styles.candidate}
+                      data-testid="duplicate-candidate"
+                      onClick={() => setTargetId(target.id)}
+                    >
+                      {target.id === candidate.id ? <Check size={18} aria-hidden /> : <span className={styles.candidateMark} aria-hidden />}
+                      <TargetText target={target} />
+                      <StatusBadge family="lead" code={target.status} titlePrefix={t('opw.statusTitle')} />
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className={styles.candidate} data-testid="duplicate-candidate">
+                  <Check size={18} aria-hidden />
+                  <TargetText target={candidate} />
+                  <StatusBadge family="lead" code={candidate.status} titlePrefix={t('opw.statusTitle')} />
+                </div>
+              )}
             </div>
             <div className={styles.summary}>
               <p>{t('opw.invalidAfter')}</p>
               <p className={styles.summaryBig}>{leadNumber(card.id)} → {leadNumber(candidate.id)}</p>
-              <p className={styles.summaryText}>{t('opw.duplicateNote')}</p>
+              <p className={styles.summaryText}>
+                {!candidate.linked
+                  ? t('opw.duplicateNote')
+                  : t(opensAfterDuplicate(card, candidate.id) ? 'obl.linkedNote' : 'obl.linkedNoteDone', { from: leadNumber(card.id), to: leadNumber(candidate.id) })}
+              </p>
             </div>
           </>
         ) : (
@@ -305,6 +336,20 @@ function DialogBody({ card, choice, saving, error, onSubmit, onClose }: ResultDi
           {error ? t('opw.retry') : t(meta.save)}
         </DialogPrimary>
       </div>
+    </div>
+  );
+}
+
+/** «Takror» nomzodi matni: bog'langan ariza — «L-1302 · Sahifa p3v9tx · ariza 14:34», avvalgi lid — «L-1203 · ariza 12.01.2027». */
+function TargetText({ target }: { target: DuplicateTarget }) {
+  const { t } = useTranslation();
+  const now = useNow();
+  const page = target.streamCode ? t('obl.page', { code: target.streamCode }) : t('obl.pageNone');
+  const time = dayLabel(target.createdAt) === dayLabel(now) ? clock(target.createdAt) : `${dayLabel(target.createdAt)}, ${clock(target.createdAt)}`;
+  return (
+    <div>
+      <strong>{target.linked ? t('obl.targetLinked', { id: leadNumber(target.id), page, time }) : t('opw.duplicateLead', { id: leadNumber(target.id), date: dayLabel(target.createdAt) })}</strong>
+      <span>{target.productName}</span>
     </div>
   );
 }

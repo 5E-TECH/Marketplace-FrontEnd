@@ -246,13 +246,13 @@ test('javobsiz qo‘ng‘iroq: operator «Band» ni tanlaydi, keyingi urinish ja
   await expect(page.getByText('L-1138 · Nargiza → «Aloqa bo‘lmadi».', { exact: false })).toBeVisible();
 });
 
-test('dublikat: avvalgi lid topilsa bog‘lanadi; topilmasa saqlash yopiq', async ({ page }) => {
+test('takror (dublikat): avvalgi lid topilsa bog‘lanadi; topilmasa saqlash yopiq', async ({ page }) => {
   await signInOperator(page);
   await goOnline(page);
   await takeNext(page, 'Sarvar');
   await page.keyboard.press('Alt+7');
   await expect(dialog(page)).toContainText('Shu mahsulot bo‘yicha avvalgi lid yo‘q');
-  await expect(dialog(page).getByRole('button', { name: /Dublikat deb bog‘lash/ })).toBeDisabled();
+  await expect(dialog(page).getByRole('button', { name: /Takror deb yopish/ })).toBeDisabled();
   await page.keyboard.press('Escape');
   await closeAsInvalid(page);
   await takeNext(page, 'Nargiza');
@@ -263,7 +263,7 @@ test('dublikat: avvalgi lid topilsa bog‘lanadi; topilmasa saqlash yopiq', asyn
   await page.keyboard.press('Alt+7');
   await expect(dialog(page).getByTestId('duplicate-candidate')).toContainText('L-1203');
   await expect(dialog(page)).toContainText('L-1287 → L-1203');
-  await dialog(page).getByRole('button', { name: /Dublikat deb bog‘lash/ }).click();
+  await dialog(page).getByRole('button', { name: /Takror deb yopish/ }).click();
   await expect(page.getByText('L-1287 · Shahnoza → «Dublikat».')).toBeVisible();
 });
 
