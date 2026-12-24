@@ -342,9 +342,12 @@ type _SelfEmployedDetail = Check<ExpectNoDrift<SelfEmployedDetail, Schemas['Self
 type _LeadItem = Check<ExpectNoDrift<LeadItem, Schemas['LeadCardItemDto'], 'weightGrams' | 'available'>>;
 // prettier-ignore
 type _LeadUpsellOffer = Check<ExpectNoDrift<LeadUpsellOffer, Schemas['LeadUpsellOfferDto'], 'category'>>;
-// FE-106 taklifi (docs/api-taklif/fe-106-operator-toliq-raqam.md, BE-139): kartada to'liq raqam, holatda telefoniyasiz rejim.
+// FE-106: kartadagi to'liq raqam (`phone`) — BE-139 da bor; holatdagi telefoniyasiz rejim belgisi — taklif
+// (docs/api-taklif/fe-106-operator-toliq-raqam.md §1).
 // prettier-ignore
-type _LeadCard = Check<ExpectNoDrift<LeadCard, Schemas['LeadCardDto'], 'phone' | 'streamCode' | 'linkedLeads'>>;
+type _LeadCard = Check<ExpectNoDrift<LeadCard, Schemas['LeadCardDto'], 'streamCode' | 'linkedLeads'>>;
+// prettier-ignore
+type _LeadCardPhone = Check<ExpectAssignable<Schemas['LeadCardDto']['phone'], LeadCard['phone']>>;
 // FE-108 taklifi (docs/api-taklif/fe-108-boglangan-ariza-takror.md, BE-141): natija javobida «Takror» bilan yopilganlar.
 // prettier-ignore
 type _LeadResultAccepted = Check<ExpectNoDrift<LeadResultAccepted, Schemas['LeadResultAcceptedDto'], 'stockAvailable' | 'closedAsDuplicate'>>;
@@ -1088,6 +1091,7 @@ export type ContractGuarded = [
   _LeadItem,
   _LeadUpsellOffer,
   _LeadCard,
+  _LeadCardPhone,
   _LeadResultAccepted,
   _LeadPrevious,
   _OperatorState,

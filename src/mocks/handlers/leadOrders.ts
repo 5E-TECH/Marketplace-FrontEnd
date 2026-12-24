@@ -11,7 +11,7 @@ import { samplePdf } from '../samplePdf';
 import { API, fail, ok, seeded } from '../utils';
 import { currentMockUser } from './auth';
 import { mockBlacklistRejections } from './moderationLists';
-import { mockLeadHolder, mockOfferOf, mockOperatorLeads, mockOperatorState, mockOwnedByMe, mockQueueOperator, mockStreamOf, releaseMockStock, updateMockOperatorLead } from './operator';
+import { mockLeadHolder, mockLeadPhone, mockOfferOf, mockOperatorLeads, mockOperatorState, mockOwnedByMe, mockQueueOperator, mockRevealPhone, mockStreamOf, releaseMockStock, updateMockOperatorLead } from './operator';
 
 /**
  * FE-26: admin va nazoratchi — lidlar, buyurtmalar, bekor qilish (BE-13/BE-18/BE-35/BE-42) + taklif maydonlari.
@@ -197,10 +197,22 @@ const SORTS: Record<string, (a: AdminLeadListItem, b: AdminLeadListItem) => numb
 /** Mock: lidning to'liq raqami (admin kartasi va telefon bo'yicha qidiruv uchun). */
 const mockFullPhone = (id: string) => receivedPhones.get(id) ?? `+998 90 ${id.slice(2, 5)} ${id.slice(-2)} ${seeded(id, 10, 99)}`;
 
-/** Nazoratchi yozuvlari (FE-11): lid kartasiga shu lid qo'ng'iroqlari (`attempts[].call`) qo'shiladi. */
-export const mockAdminLeadCard = (id: string, admin: boolean) => leadCard(id, admin);
+/**
+ * Mock: lid bazasidagi raqam (E.164, backend `lead.phone_e164`) — server ichki ishlari uchun (masalan shikoyatdagi
+ * niqob). Javobga to'liq raqam faqat `mockRevealPhone` orqali chiqadi (BE-139); bu funksiya audit yozmaydi.
+ */
+export function mockLeadStoredPhone(id: string): string {
+  const operatorLead = mockOperatorLeads().find((item) => item.id === id);
+  return operatorLead ? mockLeadPhone(operatorLead) : `+${mockFullPhone(id).replace(/\D/g, '')}`;
+}
 
-function leadCard(id: string, admin: boolean): AdminLeadCard | null {
+/** Nazoratchi yozuvlari (FE-11): lid kartasiga shu lid qo'ng'iroqlari (`attempts[].call`) qo'shiladi. */
+export const mockAdminLeadCard = (id: string, viewer: LeadViewer | null = null) => leadCard(id, viewer);
+
+/** Kartani so'ragan xodim — BE-139 to'liq raqami shu bo'yicha (`mockRevealPhone`). */
+type LeadViewer = { id: string; name: string; role: string };
+
+function leadCard(id: string, viewer: LeadViewer | null = null): AdminLeadCard | null {
   const operatorLead = mockOperatorLeads().find((item) => item.id === id);
   const row = allLeads().find((item) => item.id === id);
   if (!row) return null;
@@ -211,7 +223,7 @@ function leadCard(id: string, admin: boolean): AdminLeadCard | null {
   const extra = EXTRA.find((item) => item.id === id);
   const place = extra ? districtOf(extra.district) : null;
   const base: LeadCard = operatorLead ?? {
-    id, status: row.status, source: row.source, customerName: row.customerName, phoneMasked: row.phoneMasked,
+    id, status: row.status, source: row.source, customerName: row.customerName, phoneMasked: row.phoneMasked, phone: null,
     product: { id: row.productId ?? '501', name: row.productName, salePrice: row.salePrice ?? 262_000 }, quantity: 1,
     address: order ? { regionSoato: order.regionSoato, regionName: districtOf(order.districtSoato).regionName, districtSoato: order.districtSoato, districtName: districtOf(order.districtSoato).districtName, addressLine: order.addressLine, whereDeliver: order.whereDeliver, confirmedAt: order.confirmedBy.at, editedByOperator: Boolean(order.original) }
       : place && extra ? { regionSoato: place.regionSoato, regionName: place.regionName, districtSoato: extra.district, districtName: place.districtName, addressLine: extra.street, whereDeliver: 'CENTER', confirmedAt: null, editedByOperator: false } : null,
@@ -230,7 +242,9 @@ function leadCard(id: string, admin: boolean): AdminLeadCard | null {
     confirmMode: 'CALL',
     createdAt: row.createdAt,
   };
-  const phone = mockFullPhone(id);
+  // BE-139: `GET /admin/leads/{id}` da ham — telefoniyasiz rejimda, bron davomida nazoratchiga (o'z yoki jamoasi
+  // operatorining broni), har berilish auditda; admin va superadmin — null.
+  const phone = mockRevealPhone({ id, status: row.status, bookedUntil: base.bookedUntil }, mockLeadStoredPhone(id), viewer);
   const history = base.history;
   const bookedAt = [...history].reverse().find((entry) => entry.toStatus === 'BOOKED')?.at ?? null;
   const closing = !['NEW', 'BOOKED', 'CALLBACK', 'CONFIRMED'].includes(row.status) ? [...history].reverse().find((entry) => entry.toStatus === row.status) : null;
@@ -239,7 +253,7 @@ function leadCard(id: string, admin: boolean): AdminLeadCard | null {
   return {
     ...base,
     status: row.status,
-    phone: admin ? phone : null,
+    phone,
     operator: row.operatorName ? { id: row.operatorId ?? 'U-0003', name: row.operatorName, state: 'ONLINE', since: ago(80), inCall: Boolean(callStartedAt), callStartedAt } : null,
     queuePosition: row.queuePosition ?? null,
     closesAt: new Date(Date.parse(row.createdAt) + 3 * 24 * 60 * MINUTE).toISOString(),
@@ -424,7 +438,7 @@ export const leadOrdersHandlers = [
   http.get(`${API}/admin/leads/:id`, ({ request, cookies, params }) => {
     const { denied, user } = guard(request, cookies, STAFF);
     if (denied) return denied;
-    const card = leadCard(String(params.id), ADMIN.includes(user.role));
+    const card = leadCard(String(params.id), user);
     return card ? ok(card) : fail(404, 'NOT_FOUND', 'Lid topilmadi');
   }),
 

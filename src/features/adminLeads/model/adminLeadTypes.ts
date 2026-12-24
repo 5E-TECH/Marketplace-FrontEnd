@@ -101,8 +101,6 @@ export interface AdminLeadAttempt {
 
 /** Admin lid kartasi = operator kartasi (`LeadCardDto`) + taklif bloklari. */
 export type AdminLeadCard = LeadCard & {
-  /** To'liq raqam — faqat admin (25-qaror); nazoratchiga — null. */
-  phone?: string | null;
   /** Lid kimda: holat (since — «Onlayn · 13:15 dan»), suhbatdami (`callStartedAt` — «suhbat 01:12»). */
   operator?: { id: string; name: string; state: 'ONLINE' | 'BREAK' | 'OFFLINE'; since: string | null; inCall: boolean; callStartedAt?: string | null } | null;
   queuePosition?: number | null;
