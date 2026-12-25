@@ -63,6 +63,7 @@ export function useAccountName() {
         return t('fac.owner.AFFILIATE', { id: ref.ownerId });
       }
       if (ref.type === 'WHOLESALER' && ref.ownerId) return t('fac.owner.WHOLESALER', { id: ref.ownerId });
+      if (ref.type === 'OPERATOR' && ref.ownerId) return t('fac.owner.OPERATOR', { id: ref.ownerId });
       return t(`fac.type.${ref.type}`);
     },
     [t, directory],

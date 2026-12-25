@@ -4,7 +4,7 @@
  */
 export interface LegalDocument {
   /** `wholesaler-contract` — optovik komissiya shartnomasi (FE-23); `effectiveAt` null — kuchga kirmagan. */
-  type: 'affiliate-offer' | 'personal-data-consent' | 'wholesaler-contract';
+  type: 'affiliate-offer' | 'personal-data-consent' | 'wholesaler-contract' | 'operator-offer';
   version: string;
   effectiveAt: string | null;
   /** «Asosiy shartlar»: atama va izoh («Haq» — «faqat mijoz to‘lagan buyurtma uchun…»). */

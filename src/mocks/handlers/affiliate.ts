@@ -62,7 +62,7 @@ function splitByWeights(row: Schemas['AffiliateStatsRowDto'], weights: readonly 
 }
 
 function totals(rows: Schemas['AffiliateStatsRowDto'][]): Schemas['AffiliateStatsRowDto'] {
-  const sum = (field: Exclude<keyof Schemas['AffiliateStatsRowDto'], 'key'>) => rows.reduce((total, row) => total + row[field], 0);
+  const sum = (field: Exclude<keyof Schemas['AffiliateStatsRowDto'], 'key'>) => rows.reduce((total, row) => total + (row[field] ?? 0), 0);
   return {
     key: 'TOTAL',
     clicks: sum('clicks'), leads: sum('leads'), validLeads: sum('validLeads'), confirmed: sum('confirmed'),
@@ -110,7 +110,7 @@ type MockLeadRow = Schemas['AffiliateLeadRowDto'] & {
 const DTO_KEYS = ['id', 'createdAt', 'streamCode', 'sub1', 'sub2', 'sub3', 'sub4', 'sub5', 'phoneLast4', 'status', 'orderStatus', 'commission', 'commissionState'] as const;
 /** Backend javobidagi qator — faqat `AffiliateLeadRowDto` maydonlari (ism, manzil, to'liq raqam, variant yo'q). */
 const toDto = (row: MockLeadRow): Schemas['AffiliateLeadRowDto'] =>
-  Object.fromEntries(DTO_KEYS.map((key) => [key, row[key]])) as Schemas['AffiliateLeadRowDto'];
+  Object.fromEntries(DTO_KEYS.map((key) => [key, row[key]])) as unknown as Schemas['AffiliateLeadRowDto'];
 
 /** `mockSellerLeads` cookie: vergul bilan `review` (tekshiruvdagi arizalar), `taklif` (taklif maydonlari va tafsilot). */
 const leadMockFlags = (cookies: Record<string, string>) => new Set((cookies.mockSellerLeads ?? '').split(',').map((flag) => flag.trim()).filter(Boolean));
