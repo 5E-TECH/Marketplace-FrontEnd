@@ -215,9 +215,16 @@ function withdrawalView(item: MockWithdrawal): Withdrawal {
   const status = selfEmployedOf(item.affiliateId);
   return {
     id: item.id,
+    // BE-81 (backend 0d2c3b2): mockdagi so'rovlar — sotuvchiniki (1 %); operator maydonlari sotuvchida null.
+    ownerType: 'AFFILIATE',
     affiliateId: item.affiliateId,
     amount: item.amount,
     taxAmount: tax,
+    taxPercent: 1,
+    payeeName: null,
+    payeeTin: null,
+    requestedBy: null,
+    comment: null,
     netAmount: item.amount - tax,
     status: item.status,
     requiredApprovals: requiredOf(item),

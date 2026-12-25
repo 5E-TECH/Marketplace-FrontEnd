@@ -32,7 +32,8 @@ const NOW = Date.parse('2027-01-14T09:37:00Z');
 const HOUR = 3_600_000;
 
 const item = (patch: Partial<Withdrawal> = {}): Withdrawal => ({
-  id: '1', affiliateId: 'U-0101', amount: 1_000_000, taxAmount: 10_000, netAmount: 990_000, status: 'REQUESTED',
+  id: '1', ownerType: 'AFFILIATE', affiliateId: 'U-0101', amount: 1_000_000, taxAmount: 10_000, taxPercent: 1, netAmount: 990_000, status: 'REQUESTED',
+  payeeName: null, payeeTin: null, requestedBy: null, comment: null,
   requiredApprovals: 1, approvals: [], rejectReason: null, createdAt: '2027-01-14T05:00:00Z', paidAt: null, paidBy: null,
   payoutMode: null, cardMask: null, payoutSentAt: null, failReason: null, failedAt: null, autoPayout: false, payoutConflict: null,
   rejectedAt: null, rejectedBy: null,

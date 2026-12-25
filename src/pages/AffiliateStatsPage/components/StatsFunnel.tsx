@@ -8,7 +8,7 @@ import { formatMoney } from '../../../shared/ui/MoneyText/formatMoney';
 import { signedMoney } from '../../../features/affiliate/lib/statsPeriod';
 import styles from '../AffiliateStatsPage.module.css';
 
-const KPIS: { field: keyof Omit<AffiliateStatsRow, 'key' | 'incomeHold' | 'incomeAvailable'>; label: TranslationKey; hint: TranslationKey }[] = [
+const KPIS: { field: keyof Omit<AffiliateStatsRow, 'key' | 'incomeHold' | 'incomeAvailable' | 'repeatLeads'>; label: TranslationKey; hint: TranslationKey }[] = [
   { field: 'clicks', label: 'statsCsv.clicks', hint: 'sellerStats.kpi.clicksHint' },
   { field: 'leads', label: 'statsCsv.leads', hint: 'sellerStats.kpi.leadsHint' },
   { field: 'validLeads', label: 'statsCsv.valid', hint: 'sellerStats.kpi.validHint' },

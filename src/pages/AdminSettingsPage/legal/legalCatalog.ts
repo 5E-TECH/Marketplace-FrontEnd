@@ -35,6 +35,8 @@ export const DOC_DESC: Record<LegalType, TranslationKey> = {
   'affiliate-offer': 'lgd.desc.affiliate-offer',
   'personal-data-consent': 'lgd.desc.personal-data-consent',
   'wholesaler-contract': 'lgd.desc.wholesaler-contract',
+  // BE-80: YaTT operator ofertasi — backend turi; «Hujjatlar» ro'yxatiga hali kiritilmagan (dizaynda yo'q).
+  'operator-offer': 'lgd.desc.operator-offer',
 };
 
 /** Optovik shartnomasi — qabul o'rniga imzo, «sotuvchi» o'rniga «optovik». */

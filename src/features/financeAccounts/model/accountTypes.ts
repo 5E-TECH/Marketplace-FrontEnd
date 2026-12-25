@@ -8,11 +8,14 @@ import type { RemittanceDay } from '../../financeReconciliation/model/reconcilia
  * tekshiradi). Pul izi va eksportlar backendda hali yo'q — taklif (docs/api-taklif/fe-42-moliya-hisoblar.md).
  */
 
-/** Hisob turi (`FinanceAccountType`, backend tartibi). `COD_CLEARING` — mijoz puli kliringi, texnik hisob. */
-export type AccountType = 'PLATFORM_SERVICE' | 'CALL_CENTER' | 'WHOLESALER' | 'AFFILIATE' | 'ELCHI' | 'TAX' | 'COD_CLEARING';
-export const ACCOUNT_TYPES: readonly AccountType[] = ['PLATFORM_SERVICE', 'CALL_CENTER', 'WHOLESALER', 'AFFILIATE', 'ELCHI', 'TAX', 'COD_CLEARING'];
-/** Egasi bor turlar: hisob ega bo'yicha (yo'lda ega ID si), qolganlari — bitta tizim hisobi (yo'lda «-»). */
-export const OWNER_TYPES: readonly AccountType[] = ['WHOLESALER', 'AFFILIATE'];
+/**
+ * Hisob turi (`FinanceAccountType`, backend tartibi). `COD_CLEARING` — mijoz puli kliringi, texnik hisob. `OPERATOR` —
+ * mustaqil operator haqi (BE-81, backend 0d2c3b2).
+ */
+export type AccountType = 'PLATFORM_SERVICE' | 'CALL_CENTER' | 'WHOLESALER' | 'AFFILIATE' | 'OPERATOR' | 'ELCHI' | 'TAX' | 'COD_CLEARING';
+export const ACCOUNT_TYPES: readonly AccountType[] = ['PLATFORM_SERVICE', 'CALL_CENTER', 'WHOLESALER', 'AFFILIATE', 'OPERATOR', 'ELCHI', 'TAX', 'COD_CLEARING'];
+/** Egasi bor turlar (backend `FINANCE_OWNER_ACCOUNT_TYPES`): hisob ega bo'yicha (yo'lda ega ID si), qolganlari — bitta tizim hisobi (yo'lda «-»). */
+export const OWNER_TYPES: readonly AccountType[] = ['WHOLESALER', 'AFFILIATE', 'OPERATOR'];
 
 /** Yozuv holati (`ledger_entry.state`): HOLD → AVAILABLE; qaytarishda asl yozuv va ko'zgusi REVERSED. */
 export type EntryState = 'HOLD' | 'AVAILABLE' | 'REVERSED';
@@ -26,7 +29,7 @@ export type EntryView = EntryState;
  */
 export type JournalKind =
   | 'ORDER_DELIVERED' | 'ORDER_REFUSED' | 'ORDER_REVERSAL' | 'ELCHI_SETTLEMENT' | 'WITHDRAWAL_PAID' | 'WHOLESALER_PAID' | 'STORAGE_FEE'
-  | 'EARLY_PAYMENT';
+  | 'EARLY_PAYMENT' | 'OPERATOR_FEE';
 
 /**
  * Yozuv asosi (`ledger_entry.line_kind`, split.ts; `DELIVERY_ROUNDING` — BE-54 yaxlitlash qoldig'i; `STORAGE_FEE` — BE-118;
@@ -35,7 +38,7 @@ export type JournalKind =
 export type LineKind =
   | 'WHOLESALER_BASE' | 'AFFILIATE_FEE' | 'AFFILIATE_MARKUP' | 'CALL_CENTER_FEE' | 'PLATFORM_SERVICE' | 'PLATFORM_MARKUP'
   | 'HIDDEN_DELIVERY' | 'REFUSAL_FEE' | 'COD_RECEIVABLE' | 'ELCHI_KEPT' | 'DELIVERY_ROUNDING' | 'WITHDRAWAL' | 'WITHDRAWAL_TAX'
-  | 'WITHDRAWAL_NET' | 'WHOLESALER_PAYOUT' | 'STORAGE_FEE' | 'EARLY_PAYMENT' | 'EARLY_PAYMENT_FEE';
+  | 'WITHDRAWAL_NET' | 'WHOLESALER_PAYOUT' | 'STORAGE_FEE' | 'EARLY_PAYMENT' | 'EARLY_PAYMENT_FEE' | 'OPERATOR_FEE';
 
 /** `FinanceAccountTypeTotalDto` — bitta tur bo'yicha jami (kesh). */
 export interface AccountTypeTotal {

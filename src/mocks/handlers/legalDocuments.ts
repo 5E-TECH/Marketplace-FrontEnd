@@ -29,8 +29,8 @@ import { currentMockUser } from './auth';
  * `mockLegalApi=real` cookie — hozirgi backend: taklif endpointlari 404 «Cannot GET», `fromVersion` yozilmaydi.
  */
 const TYPES: readonly MockLegalType[] = ['affiliate-offer', 'personal-data-consent', 'wholesaler-contract'];
-const FILE: Record<MockLegalType, string> = { 'affiliate-offer': 'sotuvchi-ofertasi', 'personal-data-consent': 'rozilik', 'wholesaler-contract': 'komissiya-shartnomasi' };
-const TITLE: Record<MockLegalType, string> = { 'affiliate-offer': 'Sotuvchi ofertasi', 'personal-data-consent': 'Shaxsiy malumotlarga rozilik', 'wholesaler-contract': 'Komissiya shartnomasi (optovik)' };
+const FILE: Record<MockLegalType, string> = { 'affiliate-offer': 'sotuvchi-ofertasi', 'personal-data-consent': 'rozilik', 'wholesaler-contract': 'komissiya-shartnomasi', 'operator-offer': 'operator-ofertasi' };
+const TITLE: Record<MockLegalType, string> = { 'affiliate-offer': 'Sotuvchi ofertasi', 'personal-data-consent': 'Shaxsiy malumotlarga rozilik', 'wholesaler-contract': 'Komissiya shartnomasi (optovik)', 'operator-offer': 'Operator ofertasi (YaTT)' };
 
 type Cookies = Record<string, string>;
 const realApi = (cookies: Cookies) => cookies.mockLegalApi === 'real';
