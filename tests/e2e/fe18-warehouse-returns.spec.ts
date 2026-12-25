@@ -114,24 +114,90 @@ test('TC3: kun oxirida saralanmaganlar — qizil ogohlantirish, ro‘yxat boshid
   await expect(page.getByRole('tab', { name: /Saralanmagan/ })).toHaveAttribute('aria-selected', 'true');
 });
 
-test('qabul rejimi: «Elchi’dan qabul» → L-1081 skan → yakunlash; ro‘yxatda yo‘q kod — qabul qilinmaydi', async ({ page }) => {
+test('qabul rejimi: kuryer hujjatida 2 → L-1081 skan → «Yetishmaydi», kuryer izohi majburiy; ro‘yxatda yo‘q kod — qabul qilinmaydi', async ({ page }) => {
   await openReturns(page);
   await page.getByTestId('receipt-start').click();
+  const start = page.getByTestId('receipt-start-dialog');
+  await start.getByTestId('receipt-start-count').fill('2000');
+  await expect(start).toContainText('1 dan 1000 gacha butun son kiriting');
+  await expect(start.getByRole('button', { name: 'Qabulni boshlash' })).toBeDisabled();
+  await start.getByTestId('receipt-start-count').fill('2');
+  await start.getByTestId('receipt-start-list').fill('ER-2210');
+  const [create] = await Promise.all([
+    page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/warehouse/return-receipts')),
+    start.getByRole('button', { name: 'Qabulni boshlash' }).click(),
+  ]);
+  expect(create.postDataJSON()).toEqual({ elchiListNo: 'ER-2210', expectedCount: 2 });
   const receiving = page.getByTestId('returns-receiving');
   await expect(receiving).toContainText('Elchi’dan qabul · QQ-0020');
+  await expect(receiving).toContainText('ER-2210');
+  await expect(receiving.getByRole('button', { name: 'Bekor qilish' })).toBeVisible();
   await scan(page, 'QR9999');
   await expect(page.getByTestId('returns-notice')).toContainText('QR9999 Elchi ro‘yxatida yo‘q — qabul qilinmadi');
+  // Dizayn: ro'yxatda yo'q posilka — shu ogohlantirishdan adminga xabar.
+  const [alert] = await Promise.all([
+    page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/warehouse/returns/alerts')),
+    page.getByTestId('returns-notice').getByRole('button', { name: 'Adminga xabar berish' }).click(),
+  ]);
+  expect(alert.postDataJSON()).toEqual({ code: 'QR9999' });
+  await expect(toast(page)).toContainText('Adminga xabar yuborildi');
   await scan(page, 'QR1081');
   await expect(page.getByTestId('returns-notice')).toContainText('L-1081 qabul qilindi');
+  await expect(page.getByTestId('receipt-scanned')).toHaveText('1');
+  await expect(receiving).toContainText('1 ta kutilmoqda');
+  // Backend: qabul qilingan posilkasi bor akt bekor qilinmaydi — tugma yo'q.
+  await expect(receiving.getByRole('button', { name: 'Bekor qilish' })).toHaveCount(0);
   await scan(page, 'QR1081');
   await expect(page.getByTestId('returns-notice')).toContainText('L-1081 allaqachon skanerlangan');
   await page.getByTestId('receipt-finish').click();
   const finish = page.getByTestId('receipt-finish-dialog');
+  await expect(finish).toContainText('Kuryer ro‘yxatidagi 2 tadan 1 tasi kelmadi');
   await finish.getByText('Kuryer bilan sanadik — akt imzolanadi').click();
-  await finish.getByRole('button', { name: /yakunlash/i }).click();
+  const submit = finish.getByRole('button', { name: /Yetishmaydi deb yakunlash/ });
+  await expect(submit).toBeDisabled();
+  await finish.getByLabel('Kuryer izohi').fill('Bitta posilka Elchi omborida qoldi');
+  const [done] = await Promise.all([
+    page.waitForRequest((r) => r.method() === 'POST' && /\/warehouse\/return-receipts\/QQ-0020\/finish$/.test(r.url())),
+    submit.click(),
+  ]);
+  expect(done.postDataJSON()).toEqual({ note: 'Bitta posilka Elchi omborida qoldi' });
   await expect(receiving).toHaveCount(0);
-  await expect(page.getByTestId('returns-receipts')).toContainText('QQ-0020');
+  await expect(page.getByTestId('receipt-print')).toBeVisible();
+  await page.keyboard.press('Escape');
+  const visits = page.getByTestId('returns-receipts');
+  await expect(visits).toContainText('QQ-0020 · kuryer keldi');
+  await expect(visits).toContainText('Elchi ro‘yxatida 2 · qabul qilindi 1 · 1 ta kelmadi');
+  await expect(visits).toContainText('QQ-0020: kuryer ro‘yxatidagi 1 ta posilka kelmadi');
+  await expect(visits).toContainText('Kuryer izohi: Bitta posilka Elchi omborida qoldi');
   await expect(page.getByTestId('returns-row').filter({ hasText: 'L-1081' })).toContainText('Saralanmagan');
+});
+
+test('qabul rejimi: kuryer hujjatisiz (bo‘sh oyna) → skanerlanganlar bilan to‘liq yakunlanadi; skansiz akt bekor qilinadi', async ({ page }) => {
+  await openReturns(page);
+  await page.getByTestId('receipt-start').click();
+  const [create] = await Promise.all([
+    page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/warehouse/return-receipts')),
+    page.getByTestId('receipt-start-dialog').getByRole('button', { name: 'Qabulni boshlash' }).click(),
+  ]);
+  expect(create.postDataJSON()).toEqual({});
+  const receiving = page.getByTestId('returns-receiving');
+  await expect(receiving).toContainText('son kiritilmagan');
+  // Skansiz akt — bekor qilinadi, «Elchi’dan qabul» yana chiqadi.
+  await receiving.getByRole('button', { name: 'Bekor qilish' }).click();
+  await expect(receiving).toHaveCount(0);
+  await page.getByTestId('receipt-start').click();
+  await page.getByTestId('receipt-start-dialog').getByRole('button', { name: 'Qabulni boshlash' }).click();
+  await expect(receiving).toContainText('Elchi’dan qabul · QQ-0021');
+  await scan(page, 'QR1081');
+  await expect(page.getByTestId('receipt-scanned')).toHaveText('1');
+  await page.getByTestId('receipt-finish').click();
+  const finish = page.getByTestId('receipt-finish-dialog');
+  await expect(finish).toContainText('QQ-0021 · to‘liq: 1 / 1');
+  await finish.getByText('Kuryer bilan sanadik — akt imzolanadi').click();
+  await finish.getByRole('button', { name: /Yakunlash va chop etish/ }).click();
+  await expect(receiving).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('returns-receipts')).toContainText('QQ-0021 · kuryer keldi');
 });
 
 test('noma’lum kod: «qaytganlar ro‘yxatida yo‘q» — adminga xabar; taklif endpointlari 404 bo‘lsa ham sahifa ishlaydi', async ({ page }) => {

@@ -4,11 +4,7 @@ import { fetchFile, type FetchedFile } from '../../../shared/api/download';
 import { httpClient } from '../../../shared/api/httpClient';
 import { REQUEST_TIMEOUT } from '../../../shared/api/requestOptions';
 import { asRecord, readItems, readNumber, readText, type UnknownRecord } from '../../../shared/api/responseFields';
-import type {
-  DefectAct, GradedReturn, GradeInput, HandoverInput, HandoverState, ReceiptLine, ReceiptScan, ReceiptScanResult, ReceiptsDay, ReceiptStatus,
-  ReturnInspection, ReturnLine, ReturnParcel, ReturnReason, ReturnReceipt, WholesalerAct, WholesalerActStatus, WholesalerBoard, WholesalerLine, WholesalerLineSource,
-  WholesalerSignedScan,
-} from '../model/returnTypes';
+import type { DefectAct, GradedReturn, GradeInput, HandoverInput, HandoverState, ReceiptLine, ReceiptScan, ReceiptScanResult, ReceiptsDay, ReceiptStatus, ReturnInspection, ReturnLine, ReturnParcel, ReturnReason, ReturnReceipt, StartReceiptInput, WholesalerAct, WholesalerActStatus, WholesalerBoard, WholesalerLine, WholesalerLineSource, WholesalerSignedScan } from '../model/returnTypes';
 
 /**
  * Qaytganlarni saralash (FE-18). Real BE-17: `GET /warehouse/returns`, `POST /warehouse/returns/{orderId}/grade`,
@@ -219,6 +215,7 @@ export function parseReceipt(value: unknown): ReturnReceipt {
     arrivedAt,
     finishedAt: date(record, 'finishedAt'),
     elchiListNo: text(record, 'elchiListNo'),
+    expectedCount: typeof record.expectedCount === 'number' ? record.expectedCount : null,
     courierNote: text(record, 'courierNote'),
     lines: (readItems(record, 'lines') ?? []).map(readReceiptLine),
   };
@@ -235,9 +232,11 @@ export function getReceipts(day: string, signal?: AbortSignal): Promise<Receipts
   });
 }
 
-/** Taklif: kuryer keldi — yangi qabul akti (Elchi qaytarish ro'yxati bilan). */
-export async function startReceipt(): Promise<ReturnReceipt> {
-  const { data } = await httpClient.post<unknown>('/warehouse/return-receipts', {}, { timeout: REQUEST_TIMEOUT.action });
+/** Kuryer keldi — yangi qabul akti; kuryer hujjatidagi ro'yxat raqami va posilkalar soni ixtiyoriy (BE-25 FE-18). */
+export async function startReceipt(input: StartReceiptInput = {}): Promise<ReturnReceipt> {
+  const listNo = input.elchiListNo?.trim();
+  const body = { ...(listNo ? { elchiListNo: listNo } : {}), ...(input.expectedCount ? { expectedCount: input.expectedCount } : {}) };
+  const { data } = await httpClient.post<unknown>('/warehouse/return-receipts', body, { timeout: REQUEST_TIMEOUT.action });
   return parseReceipt(data);
 }
 

@@ -3,7 +3,7 @@ import { CircleCheck, CircleDot, CircleX, Download, FileCheck, Hourglass, Triang
 import { useId, useState } from 'react';
 import { useCancelReceiptMutation, useFinishReceiptMutation } from '../../../features/returns/api/returnsQueries';
 import { receiptCounts, receiptsSummary } from '../../../features/returns/lib/returnRules';
-import type { ReceiptsDay, ReturnReceipt } from '../../../features/returns/model/returnTypes';
+import type { ReceiptsDay, ReturnReceipt, StartReceiptInput } from '../../../features/returns/model/returnTypes';
 import { getApiErrorMessage } from '../../../shared/api/apiError';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { leadNumber } from '../../../shared/lib/leadNumber';
@@ -39,13 +39,14 @@ export function ReceiptsCard({ day, onPrint }: { day: ReceiptsDay; onPrint: (rec
             {visits.map((receipt) => {
               const counts = receiptCounts(receipt);
               const missing = receipt.lines.filter((line) => !line.scannedAt).map((line) => leadNumber(line.orderId));
+              const missingText = missing.length ? t('rtn.visits.missing', { ids: missing.join(', ') }) : counts.missing > 0 ? t('rtn.visits.missingCount', { count: counts.missing }) : null;
               return (
                 <li key={receipt.id}>
                   <span className={styles.visitMain}>
                     <span className={shared.iconCircle}><Truck aria-hidden /></span>
                     <span className={shared.stack}>
                       <span>{t('rtn.visits.visit', { id: receipt.id, time: clock(receipt.arrivedAt) })}</span>
-                      <span>{[t('rtn.visits.counts', { expected: counts.expected, scanned: counts.scanned }), missing.length ? t('rtn.visits.missing', { ids: missing.join(', ') }) : null].filter(Boolean).join(' · ')}</span>
+                      <span>{[t('rtn.visits.counts', { expected: counts.expected, scanned: counts.scanned }), missingText].filter(Boolean).join(' · ')}</span>
                     </span>
                   </span>
                   <span className={styles.visitEnd}>
@@ -61,8 +62,8 @@ export function ReceiptsCard({ day, onPrint }: { day: ReceiptsDay; onPrint: (rec
             <div><span><i />{t('rtn.visits.accepted')}</span><strong>{summary.scanned}</strong><span>{t('rtn.visits.scanned')}</span></div>
             <div>
               <span><i data-kind="missing" />{t('rtn.visits.missingLabel')}</span>
-              <strong data-tone={summary.missing.length ? 'danger' : undefined}>{summary.missing.length}</strong>
-              <span>{summary.missing.length ? summary.missing.map((line) => `${leadNumber(line.orderId)} · ${line.receiptId}`).join(', ') : '—'}</span>
+              <strong data-tone={summary.missingCount ? 'danger' : undefined}>{summary.missingCount}</strong>
+              <span>{summary.missing.length ? summary.missing.map((line) => `${leadNumber(line.orderId)} · ${line.receiptId}`).join(', ') : summary.missingCount ? visits.filter((item) => receiptCounts(item).missing > 0).map((item) => item.id).join(', ') : '—'}</span>
             </div>
           </div>
           {summary.missing.map((line) => {
@@ -73,6 +74,12 @@ export function ReceiptsCard({ day, onPrint }: { day: ReceiptsDay; onPrint: (rec
               </NoticeBox>
             );
           })}
+          {/* Backend kelmaganlarni raqam bilan bermaydi (faqat kuryer hujjatidagi son) — har akt uchun bitta ogohlantirish. */}
+          {visits.filter((item) => receiptCounts(item).missing > 0 && !item.lines.some((line) => !line.scannedAt)).map((item) => (
+            <NoticeBox key={`${item.id}-count`} tone="warning" icon={<TriangleAlert aria-hidden />} title={t('rtn.visits.missingCountTitle', { id: item.id, count: receiptCounts(item).missing })} role="note">
+              {item.courierNote ? t('rtn.visits.missingCountNote', { note: item.courierNote }) : t('rtn.visits.missingCountText')}
+            </NoticeBox>
+          ))}
         </>
       ) : (
         <div className={styles.emptyBlock}>
@@ -102,7 +109,8 @@ export function ReceivingCard({ receipt, onPrint }: { receipt: ReturnReceipt; on
       <FileCheck aria-hidden />{t('rtn.recv.finish')}
     </button>
   );
-  const cancelButton = <button type="button" className={shared.secondary} onClick={onCancel} disabled={cancel.isPending}>{t('rtn.dlg.cancel')}</button>;
+  // Backend: faqat skansiz akt bekor qilinadi (qabul qilingan posilka qaydi o'chmaydi) — skan bo'lsa tugma yo'q.
+  const cancelButton = counts.scanned ? null : <button type="button" className={shared.secondary} onClick={onCancel} disabled={cancel.isPending}>{t('rtn.dlg.cancel')}</button>;
 
   return (
     <section className={shared.card} aria-labelledby="returns-receiving" data-testid="returns-receiving">
@@ -116,7 +124,7 @@ export function ReceivingCard({ receipt, onPrint }: { receipt: ReturnReceipt; on
       <div className={styles.summary}>
         <div><span>{t('rtn.visits.expected')}</span><strong>{counts.expected}</strong><span>{t('rtn.recv.courierDoc')}</span></div>
         <div><span><i />{t('rtn.recv.scanned')}</span><strong data-testid="receipt-scanned">{counts.scanned}</strong><span>{t('rtn.recv.parcels')}</span></div>
-        <div><span><i data-kind="left" />{t('rtn.recv.left')}</span><strong>{counts.missing}</strong><span>{left.map((line) => leadNumber(line.orderId)).join(', ') || '—'}</span></div>
+        <div><span><i data-kind="left" />{t('rtn.recv.left')}</span><strong>{counts.missing}</strong><span>{left.map((line) => leadNumber(line.orderId)).join(', ') || (receipt.expectedCount ? t('rtn.recv.leftCount', { count: counts.missing }) : t('rtn.recv.noExpected'))}</span></div>
       </div>
       <div className={styles.bar} role="img" aria-label={t('rtn.recv.barAria', { expected: counts.expected, scanned: counts.scanned })}>
         {counts.scanned ? <span data-kind="scanned" style={{ flex: `${counts.scanned} 1 0px` }} /> : null}
@@ -155,6 +163,8 @@ function FinishReceiptDialog({ receipt, onClose, onDone }: { receipt: ReturnRece
   const short = counts.missing > 0;
   const missing = receipt.lines.filter((line) => !line.scannedAt);
   const accepted = receipt.lines.filter((line) => line.scannedAt).map((line) => leadNumber(line.orderId));
+  // Backend: kuryer ro'yxatidagidan kam bo'lsa kuryer izohi majburiy (3 belgidan).
+  const noteMissing = short && note.trim().length < 3;
 
   const submit = () => {
     finish.mutateAsync({ id: receipt.id, note: note.trim() || undefined })
@@ -179,7 +189,7 @@ function FinishReceiptDialog({ receipt, onClose, onDone }: { receipt: ReturnRece
       footer={(
         <>
           <DialogCancel onClick={onClose} disabled={finish.isPending}>{t(short ? 'rtn.recv.recount' : 'rtn.dlg.back')}</DialogCancel>
-          <DialogPrimary onClick={submit} disabled={!agreed} saving={finish.isPending} savingLabel={t('rtn.save.saving')} shortcut={false} icon={<FileCheck aria-hidden />}>
+          <DialogPrimary onClick={submit} disabled={!agreed || noteMissing} saving={finish.isPending} savingLabel={t('rtn.save.saving')} shortcut={false} icon={<FileCheck aria-hidden />}>
             {t(short ? 'rtn.recv.finishShort' : 'rtn.recv.finishFull')}
           </DialogPrimary>
         </>
@@ -194,11 +204,15 @@ function FinishReceiptDialog({ receipt, onClose, onDone }: { receipt: ReturnRece
         </div>
         {short ? (
           <>
-            {missing.map((line) => (
+            {missing.length ? missing.map((line) => (
               <NoticeBox key={line.orderId} tone="danger" icon={<TriangleAlert aria-hidden />} title={t('rtn.recv.missingTitle', { id: leadNumber(line.orderId), product: line.productName })} role="note">
                 {t('rtn.recv.missingText')}
               </NoticeBox>
-            ))}
+            )) : (
+              <NoticeBox tone="danger" icon={<TriangleAlert aria-hidden />} title={t('rtn.recv.missingCountTitle', { count: counts.missing, expected: counts.expected })} role="note">
+                {t('rtn.recv.missingText')}
+              </NoticeBox>
+            )}
             <div>
               <div className={styles.noteHead}><label htmlFor={noteId}>{t('rtn.recv.courierNote')}</label><span>{t('rtn.recv.courierNoteHint')}</span></div>
               <textarea id={noteId} className={styles.textarea} value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} />
@@ -217,6 +231,70 @@ function FinishReceiptDialog({ receipt, onClose, onDone }: { receipt: ReturnRece
           <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
           <span>{t('rtn.recv.agree')}<span>{t(short ? 'rtn.recv.agreeShort' : 'rtn.recv.agreeHint')}</span></span>
         </label>
+      </div>
+    </Dialog>
+  );
+}
+
+/**
+ * «Elchi’dan qabul»ni boshlash: kuryer hujjatidagi ro'yxat raqami va posilkalar soni (ikkalasi ixtiyoriy, backend
+ * `CreateReturnReceiptDto`). Son berilsa — yakunlashda kam kelgani «Yetishmaydi» bo'ladi va kuryer izohi so'raladi.
+ * Taxtada bu oyna chizilmagan (ro'yxat manbai — EQ-06) — E uslubidagi oyna [taklif].
+ */
+export function StartReceiptDialog({ saving, onClose, onStart }: { saving: boolean; onClose: () => void; onStart: (input: StartReceiptInput) => void }) {
+  const { t } = useTranslation();
+  const listId = useId();
+  const countId = useId();
+  const [listNo, setListNo] = useState('');
+  const [count, setCount] = useState('');
+  const value = count.trim() ? Number(count) : null;
+  const invalid = value !== null && (!Number.isInteger(value) || value < 1 || value > 1000);
+  const submit = () => {
+    if (invalid || saving) return;
+    onStart({ elchiListNo: listNo.trim() || undefined, expectedCount: value ?? undefined });
+  };
+
+  return (
+    <Dialog
+      open
+      title={t('rtn.start.title')}
+      description={t('rtn.start.sub')}
+      icon={<Truck />}
+      tone="action"
+      width={480}
+      locked={saving}
+      onClose={onClose}
+      testId="receipt-start-dialog"
+      footer={(
+        <>
+          <DialogCancel onClick={onClose} disabled={saving}>{t('rtn.dlg.back')}</DialogCancel>
+          <DialogPrimary onClick={submit} disabled={invalid} saving={saving} savingLabel={t('rtn.save.saving')} shortcut={false} icon={<Truck aria-hidden />}>
+            {t('rtn.start.submit')}
+          </DialogPrimary>
+        </>
+      )}
+    >
+      <div className={styles.dlgBody}>
+        <div>
+          <div className={styles.noteHead}><label htmlFor={countId}>{t('rtn.start.count')}</label><span>{t('rtn.start.optional')}</span></div>
+          <input
+            id={countId}
+            className={styles.input}
+            inputMode="numeric"
+            value={count}
+            maxLength={4}
+            aria-invalid={invalid || undefined}
+            aria-describedby={`${countId}-hint`}
+            onChange={(event) => setCount(event.target.value.replace(/\D/g, ''))}
+            onKeyDown={(event) => { if (event.key === 'Enter') submit(); }}
+            data-testid="receipt-start-count"
+          />
+          <p id={`${countId}-hint`} className={styles.hint} data-tone={invalid ? 'danger' : undefined}>{t(invalid ? 'rtn.start.countInvalid' : 'rtn.start.countHint')}</p>
+        </div>
+        <div>
+          <div className={styles.noteHead}><label htmlFor={listId}>{t('rtn.start.listNo')}</label><span>{t('rtn.start.optional')}</span></div>
+          <input id={listId} className={styles.input} value={listNo} maxLength={60} onChange={(event) => setListNo(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') submit(); }} data-testid="receipt-start-list" />
+        </div>
       </div>
     </Dialog>
   );

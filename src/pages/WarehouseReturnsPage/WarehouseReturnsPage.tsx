@@ -9,7 +9,7 @@ import {
   useScanReceiptMutation, useStartReceiptMutation, useUploadDefectPhotosMutation,
 } from '../../features/returns/api/returnsQueries';
 import { buildRows, gradedFrom, gradeItems, matchReturnScan, type ReturnGrade } from '../../features/returns/lib/returnRules';
-import type { GradedReturn, ReturnParcel, ReturnReceipt } from '../../features/returns/model/returnTypes';
+import type { GradedReturn, ReturnParcel, ReturnReceipt, StartReceiptInput } from '../../features/returns/model/returnTypes';
 import { ScanField } from '../../features/warehouse/ui/ScanField';
 import { getApiErrorMessage } from '../../shared/api/apiError';
 import { useTranslation } from '../../shared/i18n/useTranslation';
@@ -25,7 +25,7 @@ import { PrintDialog } from '../../shared/ui/PrintDialog/PrintDialog';
 import shared from '../WarehousePickingPage/WarehousePickingPage.module.css';
 import { DefectActsCard, type ActRow } from './components/DefectActsCard';
 import { ActCreatedDialog, ConfirmDefectDialog, PhotoDialog } from './components/GradeDialogs';
-import { ReceiptsCard, ReceivingCard } from './components/ReceiptsCard';
+import { ReceiptsCard, ReceivingCard, StartReceiptDialog } from './components/ReceiptsCard';
 import { ReturnsList } from './components/ReturnsList';
 import { ScanNotice, type Notice } from './components/ScanNotice';
 import { SortCard } from './components/SortCard';
@@ -64,6 +64,7 @@ export default function WarehouseReturnsPage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [created, setCreated] = useState<{ row: GradedReturn; parcel: ReturnParcel; note: string; photos: number } | null>(null);
   const [print, setPrint] = useState<PrintTarget | null>(null);
+  const [starting, setStarting] = useState(false);
 
   const current = opened ? parcels.find((item) => item.orderId === opened.orderId) ?? null : null;
   const draft = (current && drafts[current.orderId]) || EMPTY;
@@ -125,9 +126,11 @@ export default function WarehouseReturnsPage() {
       .catch((error: unknown) => toast('error', t('rtn.notice.reportError'), getApiErrorMessage(error)));
   };
 
-  const onStartReceipt = () => {
-    startReceipt.mutateAsync()
-      .then((receipt) => { setOpened(null); setNotice(null); toast('success', t('rtn.recv.started', { id: receipt.id }), t('rtn.recv.startedText')); })
+  // «Elchi’dan qabul» — avval kuryer hujjati (ro'yxat raqami va soni, ixtiyoriy), keyin akt ochiladi.
+  const onStartReceipt = () => setStarting(true);
+  const startWith = (input: StartReceiptInput) => {
+    startReceipt.mutateAsync(input)
+      .then((receipt) => { setStarting(false); setOpened(null); setNotice(null); toast('success', t('rtn.recv.started', { id: receipt.id }), t('rtn.recv.startedText')); })
       .catch((error: unknown) => toast('error', t('rtn.recv.startError'), getApiErrorMessage(error)));
   };
 
@@ -270,6 +273,7 @@ export default function WarehouseReturnsPage() {
           onConfirm={() => finishGrade(current, 'DEFECTIVE', draft.note, draft.photos)}
         />
       ) : null}
+      {starting ? <StartReceiptDialog saving={startReceipt.isPending} onClose={() => setStarting(false)} onStart={startWith} /> : null}
       {created ? <ActCreatedDialog row={created.row} parcel={created.parcel} note={created.note} photoCount={created.photos} onLater={() => closeCreated(false)} onPrint={() => closeCreated(true)} /> : null}
       {print?.kind === 'defect' ? (
         <PrintDialog

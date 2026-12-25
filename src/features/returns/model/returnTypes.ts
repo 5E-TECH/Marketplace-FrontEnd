@@ -113,8 +113,18 @@ export interface ReturnReceipt {
   arrivedAt: string;
   finishedAt: string | null;
   elchiListNo: string | null;
+  /** Kuryer hujjatidagi posilkalar soni (qabul boshida kiritiladi); berilmasa — skanerlanganlar bilan yakunlanadi (DONE). */
+  expectedCount: number | null;
   courierNote: string | null;
+  /** Backend (BE-25 FE-18): faqat skanerlangan posilkalar; eski taklif mockida kutilganlar ham (`scannedAt: null`). */
   lines: ReceiptLine[];
+}
+
+/** `POST /warehouse/return-receipts` tanasi — ikkalasi ixtiyoriy (`CreateReturnReceiptDto`). */
+export interface StartReceiptInput {
+  elchiListNo?: string;
+  /** 1…1000 */
+  expectedCount?: number;
 }
 
 export interface ReceiptsDay {

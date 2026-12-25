@@ -158,10 +158,14 @@ export function matchReturnScan(raw: string, parcels: readonly ReturnParcel[], g
   return { kind: 'UNKNOWN', code: raw };
 }
 
-/** Qabul akti hisobi: Elchi ro'yxatida, skanerlangan, yetishmaydi. */
-export function receiptCounts(receipt: Pick<ReturnReceipt, 'lines'>) {
+/**
+ * Qabul akti hisobi: kuryer ro'yxatida, skanerlangan, yetishmaydi. Backend qatorlari — faqat skanerlanganlar, kutilgan son
+ * `expectedCount` da (berilmasa — skanerlanganlar soni, akt to'liq); ko'p skanerlansa ham yetishmaydi manfiy bo'lmaydi.
+ */
+export function receiptCounts(receipt: Pick<ReturnReceipt, 'lines' | 'expectedCount'>) {
   const scanned = receipt.lines.filter((line) => line.scannedAt).length;
-  return { expected: receipt.lines.length, scanned, missing: receipt.lines.length - scanned };
+  const expected = Math.max(receipt.expectedCount ?? 0, receipt.lines.length);
+  return { expected, scanned, missing: expected - scanned };
 }
 
 export function receiptsSummary(receipts: readonly ReturnReceipt[]) {
@@ -170,6 +174,9 @@ export function receiptsSummary(receipts: readonly ReturnReceipt[]) {
     const counts = receiptCounts(item);
     return { expected: sum.expected + counts.expected, scanned: sum.scanned + counts.scanned };
   }, { expected: 0, scanned: 0 });
-  const missing = visits.filter((item) => item.status !== 'OPEN').flatMap((item) => item.lines.filter((line) => !line.scannedAt).map((line) => ({ ...line, receiptId: item.id })));
-  return { visits: visits.length, ...totals, missing };
+  const finished = visits.filter((item) => item.status !== 'OPEN');
+  // Nomi ma'lum kelmaganlar (qatorda `scannedAt: null`) va jami yetishmaydi (`expectedCount` bo'yicha, raqamsiz ham).
+  const missing = finished.flatMap((item) => item.lines.filter((line) => !line.scannedAt).map((line) => ({ ...line, receiptId: item.id })));
+  const missingCount = finished.reduce((sum, item) => sum + receiptCounts(item).missing, 0);
+  return { visits: visits.length, ...totals, missing, missingCount };
 }

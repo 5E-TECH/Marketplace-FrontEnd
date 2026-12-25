@@ -53,8 +53,9 @@ const LOTS: Record<string, { lot: string; note: string }> = {
 interface Arrival { arrivedAt: string; receiptId: string | null; scannedBy: string }
 interface Graded { sellable: number; defective: number; cell: string | null; defectAct: string | null; inspectedBy: string; inspectedByName: string; inspectedAt: string; comment: string | null; items: Array<{ variantId: string; sellable: number; defective: number }> }
 interface DefectAct { number: string; orderId: string; productId: string; productName: string; quantity: number; createdAt: string; note: string | null; wholesalerActId: string | null; handoverState: 'AWAITING_SIGNATURE' | 'HANDED' | 'NEXT' }
-interface ReceiptLine { orderId: string; scannedAt: string | null }
-interface Receipt { id: string; status: 'OPEN' | 'DONE' | 'SHORT' | 'CANCELLED'; arrivedAt: string; finishedAt: string | null; courierNote: string | null; lines: ReceiptLine[] }
+/** BE-25 FE-18 (backend 0d2c3b2): akt qatori — faqat qabul qilingan (skanerlangan) posilka; kutilgan son — `expectedCount`. */
+interface ReceiptLine { orderId: string; scannedAt: string }
+interface Receipt { id: string; status: 'OPEN' | 'DONE' | 'SHORT' | 'CANCELLED'; arrivedAt: string; finishedAt: string | null; elchiListNo: string | null; expectedCount: number | null; courierNote: string | null; lines: ReceiptLine[] }
 /** BE-57 qatori (+ ichki `productId` — qoldiqni topish uchun, javobga chiqmaydi). */
 interface WholesalerLine {
   id: string; productId: string; source: 'INBOUND' | 'RETURN' | 'LOT_RETURN'; productName: string; sku: string; barcode: string; lot: string | null;
@@ -118,8 +119,8 @@ function createState(): ReturnsState {
     ]),
     acts: [ba41, ba42],
     receipts: [
-      { id: 'QQ-0018', status: 'SHORT', arrivedAt: qq18, finishedAt: todayAgo(270, 2), courierNote: null, lines: [{ orderId: '1031', scannedAt: qq18 }, { orderId: '1047', scannedAt: todayAgo(271, 1) }, { orderId: '1029', scannedAt: todayAgo(270, 2) }, { orderId: '1081', scannedAt: null }] },
-      { id: 'QQ-0019', status: 'DONE', arrivedAt: qq19, finishedAt: todayAgo(15, 13), courierNote: null, lines: [{ orderId: '1044', scannedAt: qq19 }, { orderId: '1036', scannedAt: todayAgo(16, 11) }, { orderId: '1056', scannedAt: todayAgo(16, 12) }] },
+      { id: 'QQ-0018', status: 'SHORT', arrivedAt: qq18, finishedAt: todayAgo(270, 2), elchiListNo: 'ER-2207', expectedCount: 4, courierNote: 'Bitta posilka Elchi omborida qoldi — keyingi tashrifda', lines: [{ orderId: '1031', scannedAt: qq18 }, { orderId: '1047', scannedAt: todayAgo(271, 1) }, { orderId: '1029', scannedAt: todayAgo(270, 2) }] },
+      { id: 'QQ-0019', status: 'DONE', arrivedAt: qq19, finishedAt: todayAgo(15, 13), elchiListNo: null, expectedCount: 3, courierNote: null, lines: [{ orderId: '1044', scannedAt: qq19 }, { orderId: '1036', scannedAt: todayAgo(16, 11) }, { orderId: '1056', scannedAt: todayAgo(16, 12) }] },
     ],
     wholesalerActs: [{
       seq: 1, wholesalerId: '7', wholesalerName: 'Namuna Savdo MChJ', status: 'AWAITING_SIGNATURE', createdAt: todayAgo(7, 14), createdBy: 'Otabek N.', createdById: '5',
@@ -176,12 +177,17 @@ function inspectionView(orderId: string, row: Graded) {
   return { orderId, parcelId: null, items: row.items, comment: row.comment, inspectedBy: row.inspectedBy, inspectedAt: row.inspectedAt, defectAct: row.defectAct, inspectedByName: row.inspectedByName };
 }
 
+/** `ReturnReceiptDto` (backend): qatorlar — qabul qilinganlar, kim skanerlagani bilan. */
 function receiptView(receipt: Receipt) {
   return {
-    id: receipt.id, status: receipt.status, arrivedAt: receipt.arrivedAt, finishedAt: receipt.finishedAt, elchiListNo: null, courierNote: receipt.courierNote,
+    id: receipt.id, status: receipt.status, arrivedAt: receipt.arrivedAt, finishedAt: receipt.finishedAt, elchiListNo: receipt.elchiListNo,
+    expectedCount: receipt.expectedCount, courierNote: receipt.courierNote, createdBy: null,
     lines: receipt.lines.map((line) => {
       const order = orderOf(line.orderId);
-      return { orderId: line.orderId, productName: order?.product.name ?? '', barcode: order ? skuOf(order.product.id)?.barcode ?? null : null, scannedAt: line.scannedAt };
+      return {
+        orderId: line.orderId, productName: order?.product.name ?? '', barcode: order ? skuOf(order.product.id)?.barcode ?? null : null,
+        shipmentId: null, qrCodeToken: `QR${line.orderId}`, scannedAt: line.scannedAt, scannedBy: returns().arrivals.get(line.orderId)?.scannedBy ?? null,
+      };
     }),
   };
 }
@@ -388,17 +394,26 @@ export const returnsHandlers = [
     const { denied } = guard(request, cookies);
     if (denied) return denied;
     const day = new URL(request.url).searchParams.get('date') ?? tashkentDate();
-    const items = returns().receipts.filter((item) => item.status !== 'CANCELLED' && tashkentDate(new Date(item.arrivedAt)) === day).map(receiptView);
+    // Backend: shu kuni (Toshkent) ochilganlar va oldingi kunlardan ochiq qolganlari, yangisi tepada.
+    const items = returns().receipts.filter((item) => tashkentDate(new Date(item.arrivedAt)) === day || (item.status === 'OPEN' && tashkentDate(new Date(item.arrivedAt)) < day))
+      .sort((a, b) => Date.parse(b.arrivedAt) - Date.parse(a.arrivedAt)).map(receiptView);
     return ok({ items, atCourier: notArrived().length });
   }),
 
-  http.post(`${API}/warehouse/return-receipts`, ({ request, cookies }) => {
+  /** `CreateReturnReceiptDto`: `{ elchiListNo?, expectedCount? (1…1000) }` — akt bo'sh ochiladi. */
+  http.post(`${API}/warehouse/return-receipts`, async ({ request, cookies }) => {
     const { denied } = guard(request, cookies, GRADERS);
     if (denied) return denied;
-    if (returns().receipts.some((item) => item.status === 'OPEN')) return fail(409, 'CONFLICT', 'Ochiq qabul bor — avval uni yakunlang');
-    const lines = notArrived().map((order) => ({ orderId: digits(order.leadId), scannedAt: null }));
-    if (!lines.length) return fail(409, 'CONFLICT', 'Elchi qaytarish ro‘yxatida posilka yo‘q');
-    const receipt: Receipt = { id: nextNumber('QQ', returns().receipts.map((item) => item.id), 0), status: 'OPEN', arrivedAt: new Date().toISOString(), finishedAt: null, courierNote: null, lines };
+    const body = (await request.json().catch(() => ({}))) as { elchiListNo?: unknown; expectedCount?: unknown };
+    const expected = body.expectedCount;
+    if (expected !== undefined && expected !== null && (typeof expected !== 'number' || !Number.isSafeInteger(expected) || expected < 1 || expected > 1000)) {
+      return fail(400, 'VALIDATION_ERROR', 'Kutilgan son 1…1000 bo‘lishi kerak', undefined, { details: [{ field: 'expectedCount', error: '1…1000' }] });
+    }
+    const listNo = typeof body.elchiListNo === 'string' ? body.elchiListNo.trim().slice(0, 60) || null : null;
+    const receipt: Receipt = {
+      id: nextNumber('QQ', returns().receipts.map((item) => item.id), 0), status: 'OPEN', arrivedAt: new Date().toISOString(), finishedAt: null,
+      elchiListNo: listNo, expectedCount: typeof expected === 'number' ? expected : null, courierNote: null, lines: [],
+    };
     returns().receipts.push(receipt);
     return ok(receiptView(receipt), 201);
   }),
@@ -408,15 +423,16 @@ export const returnsHandlers = [
     if (denied) return denied;
     const receipt = returns().receipts.find((item) => item.id === params.id);
     if (!receipt) return fail(404, 'NOT_FOUND', 'Qabul akti topilmadi');
-    if (receipt.status !== 'OPEN') return fail(409, 'CONFLICT', 'Qabul yakunlangan');
+    if (receipt.status !== 'OPEN') return fail(409, 'INVALID_STATE', 'Akt ochiq emas');
     const body = (await request.json().catch(() => ({}))) as { code?: string };
     const order = orderByCode(body.code ?? '');
     const id = order ? digits(order.leadId) : null;
-    const line = id ? receipt.lines.find((item) => item.orderId === id) : undefined;
-    if (!line || !id) return ok({ result: 'NOT_LISTED', orderId: id, receipt: receiptView(receipt) });
-    if (line.scannedAt) return ok({ result: 'DUPLICATE', orderId: id, receipt: receiptView(receipt) });
-    line.scannedAt = new Date().toISOString();
-    returns().arrivals.set(id, { arrivedAt: line.scannedAt, receiptId: receipt.id, scannedBy: shortName(user.name) });
+    // Backend: shu yoki boshqa aktda qabul qilingan — DUPLICATE; qaytish yo'lida emas yoki topilmadi — NOT_LISTED.
+    if (id && returns().arrivals.has(id)) return ok({ result: 'DUPLICATE', orderId: id, receipt: receiptView(receipt) });
+    if (!id || !notArrived().some((item) => digits(item.leadId) === id)) return ok({ result: 'NOT_LISTED', orderId: id, receipt: receiptView(receipt) });
+    const scannedAt = new Date().toISOString();
+    receipt.lines.push({ orderId: id, scannedAt });
+    returns().arrivals.set(id, { arrivedAt: scannedAt, receiptId: receipt.id, scannedBy: shortName(user.name) });
     return ok({ result: 'ACCEPTED', orderId: id, receipt: receiptView(receipt) });
   }),
 
@@ -425,13 +441,18 @@ export const returnsHandlers = [
     if (denied) return denied;
     const receipt = returns().receipts.find((item) => item.id === params.id);
     if (!receipt) return fail(404, 'NOT_FOUND', 'Qabul akti topilmadi');
-    if (receipt.status !== 'OPEN') return ok(receiptView(receipt));
-    if (!receipt.lines.some((line) => line.scannedAt)) return fail(409, 'CONFLICT', 'Birorta posilka skanerlanmagan — qabulni bekor qiling');
+    if (receipt.status === 'DONE' || receipt.status === 'SHORT') return ok(receiptView(receipt));
+    if (receipt.status !== 'OPEN') return fail(409, 'INVALID_STATE', 'Akt ochiq emas');
+    if (!receipt.lines.length) return fail(409, 'INVALID_STATE', 'Birorta posilka qabul qilinmagan — aktni bekor qiling');
     const body = (await request.json().catch(() => ({}))) as { note?: string };
-    receipt.status = receipt.lines.every((line) => line.scannedAt) ? 'DONE' : 'SHORT';
+    const note = body.note?.trim() || null;
+    const short = receipt.expectedCount !== null && receipt.lines.length < receipt.expectedCount;
+    if (short && (!note || note.length < 3)) {
+      return fail(400, 'VALIDATION_ERROR', `Kuryer ro‘yxatida ${receipt.expectedCount} ta, qabul qilindi ${receipt.lines.length} ta — kuryer izohini yozing`, undefined, { details: [{ field: 'note', error: 'Yetishmaganda izoh majburiy' }] });
+    }
+    receipt.status = short ? 'SHORT' : 'DONE';
     receipt.finishedAt = new Date().toISOString();
-    receipt.courierNote = body.note?.trim() || null;
-    // Kelmagan posilkalar keyingi tashrif ro'yxatiga o'tadi.
+    receipt.courierNote = note?.slice(0, 1000) ?? null;
     return ok(receiptView(receipt));
   }),
 
@@ -440,12 +461,12 @@ export const returnsHandlers = [
     if (denied) return denied;
     const receipt = returns().receipts.find((item) => item.id === params.id);
     if (!receipt) return fail(404, 'NOT_FOUND', 'Qabul akti topilmadi');
-    if (receipt.status !== 'OPEN') return fail(409, 'CONFLICT', 'Qabul yakunlangan');
-    receipt.lines.forEach((line) => {
-      if (line.scannedAt && !returns().graded.has(line.orderId)) returns().arrivals.delete(line.orderId);
-    });
+    // Backend: faqat skansiz ochiq akt bekor qilinadi (qabul qilingan posilka qaydi o'chmaydi); takror — o'sha akt.
+    if (receipt.status === 'CANCELLED') return ok(receiptView(receipt));
+    if (receipt.status !== 'OPEN') return fail(409, 'INVALID_STATE', 'Akt ochiq emas');
+    if (receipt.lines.length) return fail(409, 'INVALID_STATE', 'Aktda qabul qilingan posilka bor — yakunlang');
     receipt.status = 'CANCELLED';
-    return ok(null);
+    return ok(receiptView(receipt));
   }),
 
   http.get(`${API}/warehouse/return-receipts/:id/pdf`, ({ request, cookies, params }) => {
@@ -453,8 +474,8 @@ export const returnsHandlers = [
     if (denied) return denied;
     const receipt = returns().receipts.find((item) => item.id === params.id);
     if (!receipt) return fail(404, 'NOT_FOUND', 'Qabul akti topilmadi');
-    const scanned = receipt.lines.filter((line) => line.scannedAt);
-    return pdf(`qabul-akti-${receipt.id}.pdf`, [`Qaytgan posilkalarni qabul qilish akti ${receipt.id}`, `Elchi royxatida ${receipt.lines.length} · qabul qilindi ${scanned.length}`, ...receipt.lines.map((line) => `L-${line.orderId} · ${line.scannedAt ? 'qabul qilindi' : 'kelmadi'}`)]);
+    const expected = receipt.expectedCount ?? receipt.lines.length;
+    return pdf(`qaytgan-qabul-akti_${receipt.id}.pdf`, [`Qaytgan posilkalarni qabul qilish akti ${receipt.id}`, `Kuryer royxatida ${expected} · qabul qilindi ${receipt.lines.length}`, ...receipt.lines.map((line) => `L-${line.orderId} · qabul qilindi`), ...(receipt.courierNote ? [`Kuryer izohi: ${receipt.courierNote}`] : [])]);
   }),
 
   /**
