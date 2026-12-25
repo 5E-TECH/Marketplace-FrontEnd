@@ -1,14 +1,18 @@
 import { http } from 'msw';
+import { shortPersonName } from '../../shared/lib/personName';
 import { db } from '../db';
+import { findMockUserById } from '../fixtures/users';
 import { API, fail, ok } from '../utils';
 import { currentMockUser } from './auth';
 
 /**
- * FE-45 — backend BE-64 (b0e9ab7) bilan bir xil: `/admin/moderation/banned`, `/admin/moderation/checklist`,
- * `GET /affiliate/ad-rules`, `GET /admin/fraud/blacklist`, `POST /admin/fraud/blacklist/{leadId}/release` va ularning auditi
- * (`GET /admin/audit?entityType=BannedItem|ModerationCheckItem`, `?action=lead.blacklist.release`). Xabarlar, kodlar va
- * DTO — backenddagidek (`moderation-rules.dto.ts`, `moderation-rules.service.ts`, `lead-blacklist.dto.ts`,
- * `blacklist.service.ts`): ortiqcha maydon 400, bo'sh maydon 400, takror 409, tizim bandi 409.
+ * FE-45 — backend dev 0d2c3b2 bilan bir xil: BE-25 `/admin/moderation/banned-goods`, `/admin/moderation/ad-rules`
+ * (`admin-moderation-lists.controller.ts`, BE-64 jadvallari ustida), BE-64 `GET /affiliate/ad-rules`,
+ * `GET /admin/fraud/blacklist`, `POST /admin/fraud/blacklist/{leadId}/release` va ularning auditi
+ * (`GET /admin/audit?entityType=ModerationList|BannedItem|ModerationCheckItem`, `?action=lead.blacklist.release`).
+ * Xabarlar, kodlar va DTO — backenddagidek (`moderation-lists.dto.ts`, `moderation-rules.service.ts`,
+ * `lead-blacklist.dto.ts`, `blacklist.service.ts`): ortiqcha maydon 400, bo'sh maydon yoki sababsiz 400, toifa 404,
+ * takror 409, tizim qoidasi 409. Eski BE-64 yo'llari (`banned`, `checklist`) frontendda ishlatilmaydi — mocki yo'q.
  */
 
 const ADMIN = ['ADMIN', 'SUPERADMIN'];
@@ -58,14 +62,19 @@ async function jsonBody(request: Request): Promise<Record<string, unknown>> {
 
 // ── Do'kon ──
 
+type Place = 'PRODUCT' | 'CREATIVE' | 'LANDING';
+const PLACES: readonly Place[] = ['PRODUCT', 'CREATIVE', 'LANDING'];
+
+/** `catalog.banned_item`: `reason` — nega taqiqlangan (javobda yo'q, sotuvchi qoidalarida va `banned` belgisida). */
 interface MockBanned {
-  id: string; name: string; reason: string; sourceDocument: string; categoryId: string | null;
-  isDeleted: boolean; deletedAt: string | null; createdAt: string; updatedAt: string;
+  id: string; name: string; reason: string; sourceDocument: string; scope: string | null; categoryId: string | null;
+  createdBy: string | null; isDeleted: boolean; deletedAt: string | null; createdAt: string; updatedAt: string;
 }
 
+/** `catalog.moderation_check_item`. */
 interface MockCheck {
   id: string; code: 'NOT_MEDICINE' | null; title: string; description: string | null; scope: 'ALL' | 'BAD'; sortOrder: number;
-  isDeleted: boolean; createdAt: string; updatedAt: string;
+  places: Place[]; createdBy: string | null; isDeleted: boolean; createdAt: string; updatedAt: string;
 }
 
 /** Rad etilgan asosiy lid (qora ro'yxat hisobi: raqamning rad etishlari ≥ 2). */
@@ -83,16 +92,17 @@ const NODIRA = { id: 'U-0007', name: 'Nodira Karimova' };
 function seed(now = Date.now()) {
   const at = (days: number, minutes = 0) => new Date(now - days * DAY - minutes * 60_000).toISOString();
   const banned: MockBanned[] = [
-    { id: '1', name: 'Qurol va o‘q-dorilar', reason: 'Sovuq qurol, pnevmatika va o‘q-dorilar faqat litsenziya bilan sotiladi', sourceDocument: 'Yurist xulosasi, 14.11.2026', categoryId: null, isDeleted: false, deletedAt: null, createdAt: at(20, 4), updatedAt: at(20, 4) },
-    { id: '2', name: 'Retsept bo‘yicha beriladigan dori vositalari', reason: 'Antibiotik, gormonal va kuchli ta’sir qiluvchi dorilar faqat dorixonada', sourceDocument: 'Yurist xulosasi, 14.11.2026', categoryId: null, isDeleted: false, deletedAt: null, createdAt: at(20, 6), updatedAt: at(20, 6) },
-    { id: '3', name: 'Tamaki va elektron sigaretlar', reason: 'Sigaret, qizdiriladigan tamaki, vape va suyuqliklari reklamasi taqiqlangan', sourceDocument: 'Reklama to‘g‘risidagi qonun, 18-modda', categoryId: null, isDeleted: false, deletedAt: null, createdAt: at(20, 8), updatedAt: at(20, 8) },
+    // BE-64 yo'lidan qo'shilgan yozuv: «Nimalar kiradi» ustuni hali yo'q edi (`scope` — null).
+    { id: '1', name: 'Qurol va o‘q-dorilar', reason: 'Sovuq qurol, pnevmatika va o‘q-dorilar faqat litsenziya bilan sotiladi', sourceDocument: 'Yurist xulosasi, 14.11.2026', scope: null, categoryId: null, createdBy: NODIRA.id, isDeleted: false, deletedAt: null, createdAt: at(20, 8), updatedAt: at(20, 8) },
+    { id: '2', name: 'Retsept bo‘yicha beriladigan dori vositalari', reason: 'Antibiotik, gormonal va kuchli ta’sir qiluvchi dorilar faqat dorixonada', sourceDocument: 'Yurist xulosasi, 14.11.2026', scope: 'Antibiotik, gormonal va kuchli ta’sir qiluvchi dorilar', categoryId: null, createdBy: NODIRA.id, isDeleted: false, deletedAt: null, createdAt: at(20, 6), updatedAt: at(20, 6) },
+    { id: '3', name: 'Tamaki va elektron sigaretlar', reason: 'Sigaret, qizdiriladigan tamaki, vape va suyuqliklari reklamasi taqiqlangan', sourceDocument: 'Reklama to‘g‘risidagi qonun, 18-modda', scope: 'Sigaret, qizdiriladigan tamaki, vape va suyuqliklari', categoryId: null, createdBy: NODIRA.id, isDeleted: false, deletedAt: null, createdAt: at(20, 4), updatedAt: at(20, 4) },
   ];
   // Migratsiyadagi tizim bandi (NOT_MEDICINE) va admin kiritgan reklama talablari.
   const checks: MockCheck[] = [
-    { id: '1', code: 'NOT_MEDICINE', title: '«Dori vositasi emas» yozuvi bor', description: 'BAD mahsulot sahifasi va reklamasida «Dori vositasi emas» yozuvi bo‘lishi shart', scope: 'BAD', sortOrder: 0, isDeleted: false, createdAt: at(30), updatedAt: at(30) },
-    { id: '2', code: null, title: 'Kasallikni davolash va’dasi yo‘q', description: 'Reklamada va sahifada davolash va’dasi taqiqlangan.', scope: 'ALL', sortOrder: 1, isDeleted: false, createdAt: at(20, 2), updatedAt: at(20, 2) },
-    { id: '3', code: null, title: 'Mijoz sharhlari ishlatilmagan', description: 'Reklamada mijoz sharhlaridan foydalanish taqiqlangan.', scope: 'ALL', sortOrder: 2, isDeleted: false, createdAt: at(20, 1), updatedAt: at(20, 1) },
-    { id: '4', code: null, title: 'Soxta chegirma yo‘q', description: 'Ustidan chizilgan eski narx, o‘ylab topilgan chegirma, «faqat bugun» taymeri yo‘q.', scope: 'ALL', sortOrder: 3, isDeleted: false, createdAt: at(20), updatedAt: at(20) },
+    { id: '1', code: 'NOT_MEDICINE', title: '«Dori vositasi emas» yozuvi bor', description: 'BAD mahsulot sahifasi va reklamasida «Dori vositasi emas» yozuvi bo‘lishi shart', scope: 'BAD', sortOrder: 0, places: ['PRODUCT'], createdBy: null, isDeleted: false, createdAt: at(30), updatedAt: at(30) },
+    { id: '2', code: null, title: 'Kasallikni davolash va’dasi yo‘q', description: 'Reklamada va sahifada davolash va’dasi taqiqlangan.', scope: 'ALL', sortOrder: 1, places: ['PRODUCT', 'CREATIVE', 'LANDING'], createdBy: NODIRA.id, isDeleted: false, createdAt: at(20, 2), updatedAt: at(20, 2) },
+    { id: '3', code: null, title: 'Mijoz sharhlari ishlatilmagan', description: 'Reklamada mijoz sharhlaridan foydalanish taqiqlangan.', scope: 'ALL', sortOrder: 2, places: ['PRODUCT', 'CREATIVE', 'LANDING'], createdBy: NODIRA.id, isDeleted: false, createdAt: at(20, 1), updatedAt: at(20, 1) },
+    { id: '4', code: null, title: 'Soxta chegirma yo‘q', description: 'Ustidan chizilgan eski narx, o‘ylab topilgan chegirma, «faqat bugun» taymeri yo‘q.', scope: 'ALL', sortOrder: 3, places: ['PRODUCT', 'CREATIVE', 'LANDING'], createdBy: NODIRA.id, isDeleted: false, createdAt: at(20), updatedAt: at(20) },
   ];
   const rejections: MockRejection[] = [
     { leadId: '947', phone: '+998901234567', customerName: 'Gulchehra', rejectedAt: at(5, 40) },
@@ -107,8 +117,10 @@ function seed(now = Date.now()) {
   const releases: MockRelease[] = [
     { id: '1', phone: '+998977771234', leadId: '1020', leadIds: ['1010', '1020'], rejections: 2, reason: 'Mijoz qo‘ng‘iroq qildi: oldingi rad etishlar xato kiritilgan', actorId: NODIRA.id, createdAt: at(30) },
   ];
+  // Tarix: BE-64 yo'llari yozgan (`BannedItem`, `ModerationCheckItem`) va BE-25 yo'llari yozgan (`ModerationList`) yozuvlar.
   const audit: MockAudit[] = [
-    ...banned.map((item, index): MockAudit => ({ id: `ml-${index + 1}`, createdAt: item.createdAt, actorId: NODIRA.id, actorName: NODIRA.name, action: 'moderation.banned.create', entityType: 'BannedItem', entityId: item.id, meta: { name: item.name, reason: item.reason, sourceDocument: item.sourceDocument, categoryId: item.categoryId, ip: null } })),
+    { id: 'ml-1', createdAt: banned[0].createdAt, actorId: NODIRA.id, actorName: NODIRA.name, action: 'moderation.banned.create', entityType: 'BannedItem', entityId: '1', meta: { name: banned[0].name, reason: banned[0].reason, sourceDocument: banned[0].sourceDocument, categoryId: null, ip: null } },
+    ...banned.slice(1).map((item, index): MockAudit => ({ id: `ml-${index + 2}`, createdAt: item.createdAt, actorId: NODIRA.id, actorName: NODIRA.name, action: 'moderation.banned.create', entityType: 'ModerationList', entityId: item.id, meta: { name: item.name, categoryId: item.categoryId, reason: item.reason, ip: null } })),
     ...checks.filter((item) => !item.code).map((item, index): MockAudit => ({ id: `mc-${index + 1}`, createdAt: item.createdAt, actorId: NODIRA.id, actorName: NODIRA.name, action: 'moderation.checklist.create', entityType: 'ModerationCheckItem', entityId: item.id, meta: { title: item.title, scope: item.scope, ip: null } })),
     { id: 'bl-1', createdAt: releases[0].createdAt, actorId: NODIRA.id, actorName: NODIRA.name, action: 'lead.blacklist.release', entityType: 'Lead', entityId: '1020', meta: { phone: '****1234', rejections: 2, releasedLeadIds: ['1010', '1020'], reason: releases[0].reason, releaseId: '1', ip: null } },
   ];
@@ -117,7 +129,7 @@ function seed(now = Date.now()) {
 
 let store = seed();
 
-/** e2e: eski backend — BE-64 yo'llari yo'q (404 «Cannot GET …»). */
+/** e2e: eski backend — yo'llar yo'q (404 «Cannot GET …»): `banned` — banned-goods, `checklist` — ad-rules (admin va sotuvchi). */
 export const mockListsMissing = { banned: false, checklist: false, blacklist: false };
 
 /** Testlar uchun: boshlang'ich namuna (404 belgilari ham tiklanadi). */
@@ -136,9 +148,23 @@ function writeAudit(entityType: string, entityId: string, action: string, actor:
 }
 
 const categoryName = (id: string | null) => (id ? db.categories.find((item) => item.id === id)?.name ?? null : null);
-const bannedDto = (item: MockBanned) => ({ ...item, categoryName: categoryName(item.categoryId) });
-/** Javobda `isDeleted` yo'q (backend `ModerationCheckItemDto`): `undefined` JSON da tushib qoladi. */
-const checkDto = (item: MockCheck) => ({ ...item, isDeleted: undefined });
+/** Gateway `UserNamesClient` + `shortPersonName`: «Nodira K.»; topilmasa — null. */
+const authorName = (id: string | null) => {
+  const name = id ? findMockUserById(id)?.name : undefined;
+  return name ? shortPersonName(name) : null;
+};
+/** `BannedGoodsDto`: `basis` ↔ `sourceDocument`; yozuv sababi (`reason`) javobda yo'q. */
+const bannedDto = (item: MockBanned) => ({
+  id: item.id, name: item.name, scope: item.scope, basis: item.sourceDocument, categoryId: item.categoryId,
+  categoryName: categoryName(item.categoryId), createdAt: item.createdAt, createdBy: item.createdBy,
+  createdByName: authorName(item.createdBy), updatedAt: item.updatedAt,
+});
+/** `AdRuleDto`: `badOnly` ↔ `scope: BAD`, `position` ↔ `sortOrder`. */
+const ruleDto = (item: MockCheck) => ({
+  id: item.id, code: item.code, title: item.title, description: item.description, places: item.places,
+  badOnly: item.scope === 'BAD', position: item.sortOrder, createdAt: item.createdAt,
+  createdByName: authorName(item.createdBy), updatedAt: item.updatedAt,
+});
 const str = (value: unknown) => (typeof value === 'string' ? value : '');
 const maskPhone = (phone: string) => `****${phone.slice(-4)}`;
 const activeChecks = () => store.checks.filter((item) => !item.isDeleted).sort((a, b) => a.sortOrder - b.sortOrder || Number(a.id) - Number(b.id));
@@ -193,7 +219,8 @@ export function mockApproveBodyError(body: Record<string, unknown>): Response | 
 
 /**
  * Tasdiqdagi tekshiruv ro'yxati (`ModerationRulesService.assertChecklist`): noma'lum yoki o'chirilgan band — 400;
- * `ALL` bandlar va BAD mahsulotda (o'z belgisi yoki toifasi) `BAD` bandlar majburiy. Boshqa tekshiruvlardan keyin.
+ * `places` da `PRODUCT` bor bandlardan `ALL` lari va BAD mahsulotda (o'z belgisi yoki toifasi) `BAD` lari majburiy
+ * (BE-25: kreativ va landing qoidalari mahsulot tasdig'ida talab qilinmaydi). Boshqa tekshiruvlardan keyin.
  */
 export function mockChecklistError(product: { isBad?: boolean | null; categoryId: string | null }, checklist: readonly string[]): Response | null {
   const checked = new Set(checklist.map(String));
@@ -202,7 +229,7 @@ export function mockChecklistError(product: { isBad?: boolean | null; categoryId
   const unknown = [...checked].filter((id) => !known.has(id));
   if (unknown.length) return businessError('Tekshiruv bandi topilmadi yoki o‘chirilgan — ro‘yxatni yangilang', unknown.map((id) => ({ field: 'checklist', error: `Band ${id} topilmadi` })));
   const isBad = Boolean(product.isBad) || categoryIsBad(product.categoryId);
-  const missing = active.filter((item) => (item.scope === 'ALL' || (isBad && item.scope === 'BAD')) && !checked.has(item.id));
+  const missing = active.filter((item) => item.places.includes('PRODUCT') && (item.scope === 'ALL' || (isBad && item.scope === 'BAD')) && !checked.has(item.id));
   if (!missing.length) return null;
   const message = missing.some((item) => item.code === 'NOT_MEDICINE')
     ? 'BAD mahsulotda «Dori vositasi emas» bandi majburiy — tekshiruv ro‘yxati to‘liq emas'
@@ -245,32 +272,52 @@ export function rejectMockLead({ leadId, phone, customerName }: { leadId: string
   store.rejections.push({ leadId, phone, customerName, rejectedAt: new Date().toISOString() });
 }
 
-const BANNED_FIELDS = ['name', 'reason', 'sourceDocument', 'categoryId'] as const;
-const CHECK_FIELDS = ['title', 'description', 'scope', 'sortOrder'] as const;
+const BANNED_FIELDS = ['reason', 'name', 'scope', 'basis', 'categoryId'] as const;
+const RULE_FIELDS = ['reason', 'title', 'description', 'places', 'badOnly'] as const;
 
+/** `ModerationChangeReasonDto`: har o'zgarishda sabab (1–500), audit `meta.reason`. */
+const reasonErrors = (body: Record<string, unknown>) => textErrors('reason', body.reason, 'reason sabab majburiy', 500);
+
+/** Ixtiyoriy matn (`@Transform(toTextOrNull) @ValidateIf(!== null) @IsString() @MaxLength(max)`); bo'sh — null. */
+function optionalTextErrors(field: string, value: unknown, max: number): Array<[string, string]> {
+  if (value === undefined || value === null) return [];
+  const tooLong: [string, string] = [field, `${field} must be shorter than or equal to ${max} characters`];
+  if (typeof value !== 'string') return [tooLong, [field, `${field} must be a string`]];
+  return value.trim().length > max ? [tooLong] : [];
+}
+const optionalText = (value: unknown) => (typeof value === 'string' ? value.trim() || null : null);
+
+/** `CreateBannedGoodsDto` / `UpdateBannedGoodsDto` (`partial` — tahrir: maydonlar ixtiyoriy, `reason` majburiy). */
 function bannedErrors(body: Record<string, unknown>, partial: boolean): Array<[string, string]> {
   const errors = extra(Object.keys(body), BANNED_FIELDS);
-  if (!partial || body.name !== undefined) errors.push(...textErrors('name', body.name, 'name nomi majburiy', 255));
-  if (!partial || body.reason !== undefined) errors.push(...textErrors('reason', body.reason, 'reason sabab majburiy', 1000));
-  if (!partial || body.sourceDocument !== undefined) errors.push(...textErrors('sourceDocument', body.sourceDocument, 'sourceDocument manba hujjati majburiy', 500));
+  errors.push(...reasonErrors(body));
+  if (!partial || body.name !== undefined) errors.push(...textErrors('name', body.name, partial ? 'name bo‘sh bo‘lmasin' : 'name nomi majburiy', 200));
+  errors.push(...optionalTextErrors('scope', body.scope, 500));
+  if (!partial || body.basis !== undefined) errors.push(...textErrors('basis', body.basis, partial ? 'basis bo‘sh bo‘lmasin' : 'basis asos majburiy', 300));
   if (body.categoryId !== undefined && body.categoryId !== null && (typeof body.categoryId !== 'string' || !BIGINT_ID.test(body.categoryId))) errors.push(['categoryId', 'categoryId musbat son bo‘lishi kerak']);
   return errors;
 }
 
-function checkErrors(body: Record<string, unknown>, partial: boolean): Array<[string, string]> {
-  const errors = extra(Object.keys(body), CHECK_FIELDS);
-  if (!partial || body.title !== undefined) errors.push(...textErrors('title', body.title, 'title band matni majburiy', 255));
-  if (body.description !== undefined && body.description !== null) {
-    if (typeof body.description !== 'string') errors.push(['description', 'description must be shorter than or equal to 2000 characters'], ['description', 'description must be a string']);
-    else if (body.description.trim().length > 2000) errors.push(['description', 'description must be shorter than or equal to 2000 characters']);
-  }
-  if ((!partial || body.scope !== undefined) && body.scope !== 'ALL' && body.scope !== 'BAD') errors.push(['scope', 'scope must be one of the following values: ALL, BAD']);
-  if (body.sortOrder !== undefined) {
-    const n = Number(body.sortOrder);
-    if (n > 1000) errors.push(['sortOrder', 'sortOrder must not be greater than 1000']);
-    if (n < 0) errors.push(['sortOrder', 'sortOrder must not be less than 0']);
-    if (!Number.isInteger(n)) errors.push(['sortOrder', 'sortOrder must be an integer number']);
-  }
+/** `places`: `@IsArray @ArrayMinSize(1) @ArrayMaxSize(3) @ArrayUnique @IsEnum(each)`. */
+function placesErrors(value: unknown): Array<[string, string]> {
+  const errors: Array<[string, string]> = [];
+  const list = Array.isArray(value) ? value : [];
+  if (!Array.isArray(value) || list.some((place) => !PLACES.includes(place as Place))) errors.push(['places', 'each value in places must be one of the following values: PRODUCT, CREATIVE, LANDING']);
+  if (!Array.isArray(value) || new Set(list).size !== list.length) errors.push(['places', 'All places\'s elements must be unique']);
+  if (!Array.isArray(value) || list.length > 3) errors.push(['places', 'places must contain no more than 3 elements']);
+  if (!Array.isArray(value) || !list.length) errors.push(['places', 'places kamida bitta joy']);
+  if (!Array.isArray(value)) errors.push(['places', 'places must be an array']);
+  return errors;
+}
+
+/** `CreateAdRuleDto` / `UpdateAdRuleDto`. */
+function ruleErrors(body: Record<string, unknown>, partial: boolean): Array<[string, string]> {
+  const errors = extra(Object.keys(body), RULE_FIELDS);
+  errors.push(...reasonErrors(body));
+  if (!partial || body.title !== undefined) errors.push(...textErrors('title', body.title, partial ? 'title bo‘sh bo‘lmasin' : 'title majburiy', 200));
+  errors.push(...optionalTextErrors('description', body.description, 500));
+  if (!partial || body.places !== undefined) errors.push(...placesErrors(body.places));
+  if (body.badOnly !== undefined && typeof body.badOnly !== 'boolean') errors.push(['badOnly', 'badOnly must be a boolean value']);
   return errors;
 }
 
@@ -284,25 +331,25 @@ function bannedConflict(name: string, categoryId: string | null, id?: string): R
 }
 
 const categoryMissing = (categoryId: string | null) => categoryId !== null && !db.categories.some((item) => item.id === categoryId);
-const categoryNotFound = () => businessError('Toifa topilmadi', [{ field: 'categoryId', error: 'Toifa topilmadi' }]);
+/** BE-25: BE-64 ning 400 «Toifa topilmadi» si — 404 (FE-45 shartnomasi). */
+const categoryNotFound = () => fail(404, 'NOT_FOUND', 'Toifa topilmadi');
+const bannedNotFound = () => fail(404, 'NOT_FOUND', 'Taqiqlangan ro‘yxat yozuvi topilmadi');
+const ruleNotFound = () => fail(404, 'NOT_FOUND', 'Tekshiruv bandi topilmadi');
+
+/** Gateway `nextPosition`: yangi qoida ro'yxat oxiriga (≤ 1000). */
+const nextPosition = () => Math.min(1000, Math.max(-1, ...activeChecks().map((item) => item.sortOrder)) + 1);
 
 export const moderationListHandlers = [
-  // ── Taqiqlangan tovarlar ──
-  http.get(`${API}/admin/moderation/banned`, ({ request, cookies }) => {
+  // ── Taqiqlangan tovarlar (BE-25) ──
+  http.get(`${API}/admin/moderation/banned-goods`, ({ request, cookies }) => {
     const { denied } = guard(request, cookies);
     if (denied) return denied;
-    if (mockListsMissing.banned) return fail(404, 'NOT_FOUND', 'Cannot GET /api/v1/admin/moderation/banned');
-    const url = new URL(request.url);
-    const unknown = extra(url.searchParams.keys(), ['includeDeleted']);
-    if (unknown.length) return rejected(unknown);
-    const flag = url.searchParams.get('includeDeleted');
-    if (flag !== null && flag !== 'true' && flag !== 'false') return rejected([['includeDeleted', 'includeDeleted must be a boolean value']]);
-    const rows = store.banned.filter((item) => flag === 'true' || !item.isDeleted)
-      .sort((a, b) => Number(a.isDeleted) - Number(b.isDeleted) || a.name.localeCompare(b.name) || Number(a.id) - Number(b.id));
+    if (mockListsMissing.banned) return fail(404, 'NOT_FOUND', 'Cannot GET /api/v1/admin/moderation/banned-goods');
+    const rows = store.banned.filter((item) => !item.isDeleted).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || Number(a.id) - Number(b.id));
     return ok({ items: rows.map(bannedDto) });
   }),
 
-  http.post(`${API}/admin/moderation/banned`, async ({ request, cookies }) => {
+  http.post(`${API}/admin/moderation/banned-goods`, async ({ request, cookies }) => {
     const { denied, user } = guard(request, cookies);
     if (denied || !user) return denied;
     const body = await jsonBody(request);
@@ -312,17 +359,19 @@ export const moderationListHandlers = [
     if (categoryMissing(categoryId)) return categoryNotFound();
     const now = new Date().toISOString();
     const item: MockBanned = {
-      id: nextId(), name: plain(str(body.name)), reason: plain(str(body.reason)), sourceDocument: plain(str(body.sourceDocument)), categoryId,
-      isDeleted: false, deletedAt: null, createdAt: now, updatedAt: now,
+      id: nextId(), name: plain(str(body.name)), reason: plain(str(body.reason)), sourceDocument: plain(str(body.basis)), scope: optionalText(body.scope),
+      categoryId, createdBy: user.id, isDeleted: false, deletedAt: null, createdAt: now, updatedAt: now,
     };
     const conflict = bannedConflict(item.name, item.categoryId);
     if (conflict) return conflict;
     store.banned.push(item);
-    writeAudit('BannedItem', item.id, 'moderation.banned.create', user, { name: item.name, reason: item.reason, sourceDocument: item.sourceDocument, categoryId: item.categoryId });
-    return ok(bannedDto(item), 201);
+    const view = bannedDto(item);
+    writeAudit('ModerationList', item.id, 'moderation.banned.create', user, { name: item.name, categoryId: item.categoryId, reason: item.reason, after: view });
+    return ok(view, 201);
   }),
 
-  http.patch(`${API}/admin/moderation/banned/:id`, async ({ request, cookies, params }) => {
+  // `reason` — faqat auditga: yozuvning «nega taqiqlangan» sababi o'zgarmaydi.
+  http.patch(`${API}/admin/moderation/banned-goods/:id`, async ({ request, cookies, params }) => {
     const { denied, user } = guard(request, cookies);
     if (denied || !user) return denied;
     const id = String(params.id);
@@ -331,12 +380,13 @@ export const moderationListHandlers = [
     const errors = bannedErrors(body, true);
     if (errors.length) return rejected(errors);
     const item = store.banned.find((entry) => entry.id === id);
-    if (!item) return fail(404, 'NOT_FOUND', 'Taqiqlangan ro‘yxat yozuvi topilmadi');
+    if (!item) return bannedNotFound();
     if (item.isDeleted) return fail(409, 'CONFLICT', 'O‘chirilgan yozuvni tahrirlab bo‘lmaydi');
+    const before = bannedDto(item);
     const next = { ...item };
     if (body.name !== undefined) next.name = plain(str(body.name));
-    if (body.reason !== undefined) next.reason = plain(str(body.reason));
-    if (body.sourceDocument !== undefined) next.sourceDocument = plain(str(body.sourceDocument));
+    if (body.basis !== undefined) next.sourceDocument = plain(str(body.basis));
+    if (body.scope !== undefined) next.scope = optionalText(body.scope);
     if (body.categoryId !== undefined) {
       next.categoryId = (body.categoryId as string | null) ?? null;
       if (categoryMissing(next.categoryId)) return categoryNotFound();
@@ -344,84 +394,97 @@ export const moderationListHandlers = [
     const conflict = bannedConflict(next.name, next.categoryId, item.id);
     if (conflict) return conflict;
     Object.assign(item, next, { updatedAt: new Date().toISOString() });
-    writeAudit('BannedItem', item.id, 'moderation.banned.update', user, { name: item.name, changes: body });
-    return ok(bannedDto(item));
+    const view = bannedDto(item);
+    writeAudit('ModerationList', item.id, 'moderation.banned.update', user, { name: item.name, categoryId: item.categoryId, reason: plain(str(body.reason)), before, after: view });
+    return ok(view);
   }),
 
-  // Backend tana o'qimaydi (`@Body` yo'q): sabab yuborilsa ham e'tiborsiz.
-  http.delete(`${API}/admin/moderation/banned/:id`, ({ request, cookies, params }) => {
+  http.delete(`${API}/admin/moderation/banned-goods/:id`, async ({ request, cookies, params }) => {
     const { denied, user } = guard(request, cookies);
     if (denied || !user) return denied;
     const id = String(params.id);
     if (!BIGINT_ID.test(id)) return idError();
+    const body = await jsonBody(request);
+    const errors = [...extra(Object.keys(body), ['reason']), ...reasonErrors(body)];
+    if (errors.length) return rejected(errors);
     const item = store.banned.find((entry) => entry.id === id);
-    if (!item) return fail(404, 'NOT_FOUND', 'Taqiqlangan ro‘yxat yozuvi topilmadi');
+    if (!item) return bannedNotFound();
     if (item.isDeleted) return fail(409, 'CONFLICT', 'Yozuv allaqachon o‘chirilgan');
     const now = new Date().toISOString();
     Object.assign(item, { isDeleted: true, deletedAt: now, updatedAt: now });
-    writeAudit('BannedItem', item.id, 'moderation.banned.delete', user, { name: item.name, categoryId: item.categoryId });
-    return ok(bannedDto(item));
+    writeAudit('ModerationList', item.id, 'moderation.banned.delete', user, { name: item.name, categoryId: item.categoryId, reason: plain(str(body.reason)) });
+    return ok({ deleted: true });
   }),
 
-  // ── Tekshiruv bandlari («Reklama qoidalari») ──
-  http.get(`${API}/admin/moderation/checklist`, ({ request, cookies }) => {
+  // ── Reklama qoidalari (BE-25; mahsulot tasdig'idagi tekshiruv bandlari ham shular) ──
+  http.get(`${API}/admin/moderation/ad-rules`, ({ request, cookies }) => {
     const { denied } = guard(request, cookies);
     if (denied) return denied;
-    if (mockListsMissing.checklist) return fail(404, 'NOT_FOUND', 'Cannot GET /api/v1/admin/moderation/checklist');
-    return ok({ items: activeChecks().map(checkDto) });
+    if (mockListsMissing.checklist) return fail(404, 'NOT_FOUND', 'Cannot GET /api/v1/admin/moderation/ad-rules');
+    return ok({ items: activeChecks().map(ruleDto) });
   }),
 
-  http.post(`${API}/admin/moderation/checklist`, async ({ request, cookies }) => {
+  http.post(`${API}/admin/moderation/ad-rules`, async ({ request, cookies }) => {
     const { denied, user } = guard(request, cookies);
     if (denied || !user) return denied;
     const body = await jsonBody(request);
-    const errors = checkErrors(body, false);
+    const errors = ruleErrors(body, false);
     if (errors.length) return rejected(errors);
     const now = new Date().toISOString();
-    const description = typeof body.description === 'string' ? body.description.trim() || null : null;
     const item: MockCheck = {
-      id: nextId(), code: null, title: plain(str(body.title)), description, scope: body.scope as MockCheck['scope'],
-      sortOrder: body.sortOrder === undefined ? 0 : Number(body.sortOrder), isDeleted: false, createdAt: now, updatedAt: now,
+      id: nextId(), code: null, title: plain(str(body.title)), description: optionalText(body.description), scope: body.badOnly ? 'BAD' : 'ALL',
+      sortOrder: nextPosition(), places: [...new Set(body.places as Place[])], createdBy: user.id, isDeleted: false, createdAt: now, updatedAt: now,
     };
     store.checks.push(item);
-    writeAudit('ModerationCheckItem', item.id, 'moderation.checklist.create', user, { title: item.title, scope: item.scope });
-    return ok(checkDto(item), 201);
+    const view = ruleDto(item);
+    writeAudit('ModerationList', item.id, 'moderation.adRule.create', user, { title: item.title, reason: plain(str(body.reason)), after: view });
+    return ok(view, 201);
   }),
 
-  http.patch(`${API}/admin/moderation/checklist/:id`, async ({ request, cookies, params }) => {
+  http.patch(`${API}/admin/moderation/ad-rules/:id`, async ({ request, cookies, params }) => {
     const { denied, user } = guard(request, cookies);
     if (denied || !user) return denied;
     const id = String(params.id);
     if (!BIGINT_ID.test(id)) return idError();
     const body = await jsonBody(request);
-    const errors = checkErrors(body, true);
+    const errors = ruleErrors(body, true);
     if (errors.length) return rejected(errors);
     const item = store.checks.find((entry) => entry.id === id);
-    if (!item) return fail(404, 'NOT_FOUND', 'Tekshiruv bandi topilmadi');
+    if (!item) return ruleNotFound();
     if (item.isDeleted) return fail(409, 'CONFLICT', 'O‘chirilgan bandni tahrirlab bo‘lmaydi');
-    if (body.scope !== undefined && item.code && body.scope !== item.scope) return fail(409, 'CONFLICT', 'Tizim bandining doirasini o‘zgartirib bo‘lmaydi');
-    if (body.scope !== undefined) item.scope = body.scope as MockCheck['scope'];
-    if (body.title !== undefined) item.title = plain(str(body.title));
-    if (body.description !== undefined) item.description = typeof body.description === 'string' ? body.description.trim() || null : null;
-    if (body.sortOrder !== undefined) item.sortOrder = Number(body.sortOrder);
-    item.updatedAt = new Date().toISOString();
-    writeAudit('ModerationCheckItem', item.id, 'moderation.checklist.update', user, { title: item.title, changes: body });
-    return ok(checkDto(item));
+    const scope = body.badOnly === undefined ? item.scope : body.badOnly ? 'BAD' : 'ALL';
+    if (item.code && scope !== item.scope) return fail(409, 'CONFLICT', 'Tizim bandining doirasini o‘zgartirib bo‘lmaydi');
+    const places = body.places === undefined ? item.places : [...new Set(body.places as Place[])];
+    if (item.code && !places.includes('PRODUCT')) return fail(409, 'CONFLICT', 'Tizim bandi mahsulot tasdig‘ida majburiy — PRODUCT ni olib tashlab bo‘lmaydi');
+    const before = ruleDto(item);
+    Object.assign(item, {
+      scope,
+      places,
+      ...(body.title !== undefined ? { title: plain(str(body.title)) } : {}),
+      ...(body.description !== undefined ? { description: optionalText(body.description) } : {}),
+      updatedAt: new Date().toISOString(),
+    });
+    const view = ruleDto(item);
+    writeAudit('ModerationList', item.id, 'moderation.adRule.update', user, { title: item.title, reason: plain(str(body.reason)), before, after: view });
+    return ok(view);
   }),
 
-  http.delete(`${API}/admin/moderation/checklist/:id`, ({ request, cookies, params }) => {
+  http.delete(`${API}/admin/moderation/ad-rules/:id`, async ({ request, cookies, params }) => {
     const { denied, user } = guard(request, cookies);
     if (denied || !user) return denied;
     const id = String(params.id);
     if (!BIGINT_ID.test(id)) return idError();
+    const body = await jsonBody(request);
+    const errors = [...extra(Object.keys(body), ['reason']), ...reasonErrors(body)];
+    if (errors.length) return rejected(errors);
     const item = store.checks.find((entry) => entry.id === id);
-    if (!item) return fail(404, 'NOT_FOUND', 'Tekshiruv bandi topilmadi');
+    if (!item) return ruleNotFound();
     if (item.code) return fail(409, 'CONFLICT', 'Tizim bandini o‘chirib bo‘lmaydi (BAD mahsulotda majburiy)');
     if (item.isDeleted) return fail(409, 'CONFLICT', 'Band allaqachon o‘chirilgan');
     item.isDeleted = true;
     item.updatedAt = new Date().toISOString();
-    writeAudit('ModerationCheckItem', item.id, 'moderation.checklist.delete', user, { title: item.title });
-    return ok(checkDto(item));
+    writeAudit('ModerationList', item.id, 'moderation.adRule.delete', user, { title: item.title, reason: plain(str(body.reason)) });
+    return ok({ deleted: true });
   }),
 
   // ── Sotuvchi: reklama qoidalari (faqat o'qish) ──
@@ -499,7 +562,7 @@ export const moderationListHandlers = [
     const url = new URL(request.url);
     const entityType = url.searchParams.get('entityType');
     const action = url.searchParams.get('action');
-    const ours = entityType === 'BannedItem' || entityType === 'ModerationCheckItem' || (!entityType && action === 'lead.blacklist.release');
+    const ours = entityType === 'ModerationList' || entityType === 'BannedItem' || entityType === 'ModerationCheckItem' || (!entityType && action === 'lead.blacklist.release');
     if (!ours) return undefined;
     const { denied } = guard(request, cookies);
     if (denied) return denied;

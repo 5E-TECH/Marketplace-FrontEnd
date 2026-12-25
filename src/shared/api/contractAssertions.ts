@@ -142,6 +142,8 @@ import type {
   CheckCreateBody,
   CheckItem,
   CheckUpdateBody,
+  ListDeleteBody,
+  ListDeleted,
   SellerAdRules,
 } from '../../features/moderationRules/model/moderationRulesTypes';
 import type { ProductBannedMark } from '../../features/moderationRules/lib/moderationRules';
@@ -669,24 +671,32 @@ type _FraudSettingBodies = Check<ExpectAssignable<[FraudSettingUpdate['comment']
 type _FraudSettingKeys = Check<ExpectAssignable<[Schemas['FraudSettingStateDto']['key'], Schemas['FraudSettingStateDto']['group'], Schemas['FraudSettingStateDto']['unit']], [FraudSettingKey, FraudSettingState['group'], FraudSettingState['unit']]>>;
 
 /**
- * FE-45 (BE-64): taqiqlangan ro'yxat, tekshiruv bandlari, sotuvchi qoidalari, tasdiq tanasi va qora ro'yxat — javob va
- * so'rov tanalari backend DTO laridan oshmasin (`forbidNonWhitelisted`). `BlacklistQuery` — sxemada query yozilmagan,
- * controller `BlacklistQueryDto` (`page`, `limit`, `phone`) — shu yerda qo'lda.
+ * FE-45 (BE-25 `banned-goods`, `ad-rules`; BE-64 sotuvchi qoidalari, tasdiq tanasi va qora ro'yxat) — javob va so'rov
+ * tanalari backend DTO laridan oshmasin (`forbidNonWhitelisted`), tanalar DTO ga sig'sin (majburiy `reason` bilan).
+ * `BlacklistQuery` — sxemada query yozilmagan, controller `BlacklistQueryDto` (`page`, `limit`, `phone`) — shu yerda qo'lda.
  */
 // prettier-ignore
-type _BannedItem = Check<ExpectNoDrift<BannedItem, Schemas['BannedItemDto']>>;
+type _BannedItem = Check<ExpectNoDrift<BannedItem, Schemas['BannedGoodsDto']>>;
 // prettier-ignore
-type _BannedCreate = Check<ExpectNoDrift<BannedCreateBody, Schemas['CreateBannedItemDto']>>;
+type _BannedCreate = Check<ExpectNoDrift<BannedCreateBody, Schemas['CreateBannedGoodsDto']>>;
 // prettier-ignore
-type _BannedUpdate = Check<ExpectNoDrift<BannedUpdateBody, Schemas['UpdateBannedItemDto']>>;
+type _BannedUpdate = Check<ExpectNoDrift<BannedUpdateBody, Schemas['UpdateBannedGoodsDto']>>;
 // prettier-ignore
-type _CheckItem = Check<ExpectNoDrift<CheckItem, Schemas['ModerationCheckItemDto']>>;
+type _BannedBodies = Check<ExpectAssignable<[BannedCreateBody, BannedUpdateBody], [Schemas['CreateBannedGoodsDto'], Schemas['UpdateBannedGoodsDto']]>>;
 // prettier-ignore
-type _CheckCreate = Check<ExpectNoDrift<CheckCreateBody, Schemas['CreateModerationCheckItemDto']>>;
+type _CheckItem = Check<ExpectNoDrift<CheckItem, Schemas['AdRuleDto']>>;
 // prettier-ignore
-type _CheckUpdate = Check<ExpectNoDrift<CheckUpdateBody, Schemas['UpdateModerationCheckItemDto']>>;
+type _CheckCreate = Check<ExpectNoDrift<CheckCreateBody, Schemas['CreateAdRuleDto']>>;
 // prettier-ignore
-type _CheckScope = Check<ExpectAssignable<Schemas['ModerationCheckItemDto']['scope'], CheckItem['scope']>>;
+type _CheckUpdate = Check<ExpectNoDrift<CheckUpdateBody, Schemas['UpdateAdRuleDto']>>;
+// prettier-ignore
+type _CheckBodies = Check<ExpectAssignable<[CheckCreateBody, CheckUpdateBody], [Schemas['CreateAdRuleDto'], Schemas['UpdateAdRuleDto']]>>;
+// prettier-ignore
+type _CheckValues = Check<ExpectAssignable<[Schemas['AdRuleDto']['places'], Schemas['AdRuleDto']['code']], [CheckItem['places'], CheckItem['code']]>>;
+// prettier-ignore
+type _ListDelete = Check<ExpectNoDrift<ListDeleteBody, Schemas['ModerationChangeReasonDto']>>;
+// prettier-ignore
+type _ListDeleted = Check<ExpectNoDrift<ListDeleted, Schemas['ModerationListDeletedDto']>>;
 // prettier-ignore
 type _SellerAdRules = Check<ExpectNoDrift<SellerAdRules, Schemas['AdRulesDto']>>;
 // prettier-ignore
@@ -1251,10 +1261,14 @@ export type ContractGuarded = [
   _BannedItem,
   _BannedCreate,
   _BannedUpdate,
+  _BannedBodies,
   _CheckItem,
   _CheckCreate,
   _CheckUpdate,
-  _CheckScope,
+  _CheckBodies,
+  _CheckValues,
+  _ListDelete,
+  _ListDeleted,
   _SellerAdRules,
   _SellerAdRulesBanned,
   _SellerAdRulesCheck,

@@ -2,7 +2,7 @@ import { CircleX, ListChecks, Pencil, ShieldPlus, Trash2 } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import type { CategoryOption } from '../../../features/moderationRules/api/useModerationLists';
 import { bannedDraftValid, checkDraftValid } from '../../../features/moderationRules/lib/moderationRules';
-import { LIST_LIMITS, type BannedDraft, type CheckDraft } from '../../../features/moderationRules/model/moderationRulesTypes';
+import { LIST_LIMITS, RULE_PLACES, type BannedDraft, type CheckDraft } from '../../../features/moderationRules/model/moderationRulesTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { CheckBox } from '../../../shared/ui/CheckBox/CheckBox';
 import { Dialog, DialogCancel, DialogPrimary } from '../../../shared/ui/Dialog/Dialog';
@@ -36,7 +36,10 @@ export function Field({ label, optional, required, hint, children }: FieldProps)
   );
 }
 
-/** Sabab (majburiy): qo'shishda — nega taqiqlangan (backend `reason`, auditga yoziladi; kriteriy 2, TC6). */
+/**
+ * Sabab (majburiy, backend `reason`; kriteriy 2, TC6): qo'shishda — nega taqiqlangan (yozuvga va auditga), tahrirda —
+ * «O‘zgartirish sababi», o'chirishda — nega o'chirilyapti (ikkalasi faqat auditga).
+ */
 export function ReasonField({ value, onChange, label, placeholder, hint, max = LIST_LIMITS.reason, autoFocus }: { value: string; onChange: (value: string) => void; label: string; placeholder: string; hint?: string; max?: number; autoFocus?: boolean }) {
   return (
     <Field label={label} required hint={hint}>
@@ -49,13 +52,7 @@ export function ReasonField({ value, onChange, label, placeholder, hint, max = L
 
 const indent = (depth: number) => ' '.repeat(depth);
 
-/** «Qayerda tekshiriladi» — taxtadagi uch joy; server bandi hozir faqat «Mahsulot» da. */
-const PLACE_ORDER = ['PRODUCT', 'CREATIVE', 'LANDING'] as const;
-
-/**
- * Taqiq bandi maydonlari: tovar turi, toifa, qamrov, asos (dialog va qator ichidagi tahrir uchun). «Qamrov va misollar»
- * taxtada bor, server uni saqlamaydi — maydon o'chiq va izoh bilan (taklif).
- */
+/** Taqiq bandi maydonlari: tovar turi, toifa, qamrov va misollar (`scope`), asos (dialog va qator ichidagi tahrir uchun). */
 export function BannedFields({ draft, onChange, categories, layout }: { draft: BannedDraft; onChange: (draft: BannedDraft) => void; categories: readonly CategoryOption[]; layout: 'dialog' | 'inline' }) {
   const { t } = useTranslation();
   const set = (patch: Partial<BannedDraft>) => onChange({ ...draft, ...patch });
@@ -66,7 +63,7 @@ export function BannedFields({ draft, onChange, categories, layout }: { draft: B
   );
   const basis = (
     <Field label={t('bn.form.basis')}>
-      {(id) => <input id={id} className={styles.input} value={draft.sourceDocument} maxLength={LIST_LIMITS.sourceDocument} placeholder={t('bn.form.basisPlaceholder')} aria-required onChange={(event) => set({ sourceDocument: event.target.value })} />}
+      {(id) => <input id={id} className={styles.input} value={draft.basis} maxLength={LIST_LIMITS.basis} placeholder={t('bn.form.basisPlaceholder')} aria-required onChange={(event) => set({ basis: event.target.value })} />}
     </Field>
   );
   const category = (
@@ -80,8 +77,8 @@ export function BannedFields({ draft, onChange, categories, layout }: { draft: B
     </Field>
   );
   const scope = (
-    <Field label={t('bn.form.scope')} optional={layout === 'dialog'} hint={t('bn.form.scopeNote')}>
-      {(id) => <textarea id={id} className={styles.textarea} value={draft.examples} maxLength={LIST_LIMITS.examples} placeholder={t('bn.form.scopePlaceholder')} disabled onChange={(event) => set({ examples: event.target.value })} />}
+    <Field label={t('bn.form.scope')} optional={layout === 'dialog'}>
+      {(id) => <textarea id={id} className={styles.textarea} value={draft.scope} maxLength={LIST_LIMITS.scope} placeholder={t('bn.form.scopePlaceholder')} onChange={(event) => set({ scope: event.target.value })} />}
     </Field>
   );
   if (layout === 'inline') {
@@ -133,7 +130,13 @@ export function BannedDialog({ mode, initial, changed, categories, saving, error
     >
       <div className={styles.dialogBody}>
         <BannedFields draft={draft} onChange={setDraft} categories={categories} layout="dialog" />
-        <ReasonField value={draft.reason} onChange={(reason) => setDraft({ ...draft, reason })} label={t('bn.form.reason')} placeholder={t('bn.form.reasonAdd')} hint={t('bn.form.reasonHint')} />
+        <ReasonField
+          value={draft.reason}
+          onChange={(reason) => setDraft({ ...draft, reason })}
+          label={mode === 'add' ? t('bn.form.reason') : t('bn.form.changeReason')}
+          placeholder={mode === 'add' ? t('bn.form.reasonAdd') : t('bn.form.reasonEdit')}
+          hint={mode === 'add' ? t('bn.form.reasonHint') : t('bn.form.changeReasonHint')}
+        />
         <p className={styles.note}>{t('bn.add.note')}</p>
         <FormError text={error} />
       </div>
@@ -144,7 +147,7 @@ export function BannedDialog({ mode, initial, changed, categories, saving, error
 interface CheckDialogProps {
   mode: 'add' | 'edit';
   initial: CheckDraft;
-  /** Tizim bandi: doirasi o'zgarmaydi (backend 409). */
+  /** Tizim qoidasi: `badOnly` o'zgarmaydi, «Mahsulot» olinmaydi (backend 409). */
   system?: boolean;
   changed?: (draft: CheckDraft) => boolean;
   saving: boolean;
@@ -154,8 +157,8 @@ interface CheckDialogProps {
 }
 
 /**
- * «Qoida qo‘shish» / tahrir: qoida, izoh, qayerda tekshiriladi, faqat BAD. Server bandi faqat mahsulot moderatsiyasida
- * tekshiriladi — «Qayerda» o'chiq va izoh bilan; tekshiruv bandi uchun sabab maydoni serverda yo'q (taklif).
+ * «Qoida qo‘shish» / tahrir: qoida, izoh, qayerda tekshiriladi (`places`, kamida bittasi), faqat BAD va sabab (majburiy,
+ * auditga). Mahsulot tasdig'ida «Mahsulot» belgilangan qoidalar majburiy.
  */
 export function CheckDialog({ mode, initial, system = false, changed, saving, error, onSubmit, onClose }: CheckDialogProps) {
   const { t } = useTranslation();
@@ -187,34 +190,42 @@ export function CheckDialog({ mode, initial, system = false, changed, saving, er
         <Field label={t('bn.rule.description')} optional>
           {(id) => <textarea id={id} className={styles.textarea} value={draft.description} maxLength={LIST_LIMITS.description} placeholder={t('bn.rule.descriptionPlaceholder')} onChange={(event) => setDraft({ ...draft, description: event.target.value })} />}
         </Field>
-        <fieldset className={styles.fieldset} disabled>
+        <fieldset className={styles.fieldset}>
           <legend>{t('bn.rule.where')}</legend>
           <div className={styles.places}>
-            {PLACE_ORDER.map((place) => (
+            {RULE_PLACES.map((place) => (
               <label key={place} className={styles.check}>
-                <CheckBox checked={place === 'PRODUCT'} disabled readOnly />
+                <CheckBox
+                  checked={draft.places.includes(place)}
+                  disabled={system && place === 'PRODUCT'}
+                  onChange={(event) => setDraft({ ...draft, places: event.target.checked ? [...draft.places, place] : draft.places.filter((item) => item !== place) })}
+                />
                 {t(`bn.place.${place}`)}
               </label>
             ))}
           </div>
-          <p className={styles.hint}>{t('bn.rule.placesNote')}</p>
+          <p className={styles.hint}>{draft.places.length ? t('bn.rule.placesNote') : t('bn.rule.placesRequired')}</p>
         </fieldset>
         <label className={styles.check}>
-          <CheckBox checked={draft.scope === 'BAD'} disabled={system} onChange={(event) => setDraft({ ...draft, scope: event.target.checked ? 'BAD' : 'ALL' })} />
+          <CheckBox checked={draft.badOnly} disabled={system} onChange={(event) => setDraft({ ...draft, badOnly: event.target.checked })} />
           {t('bn.rule.badOnly')}
         </label>
         {system ? <p className={styles.hint}>{t('bn.rule.systemHint')}</p> : null}
+        <ReasonField
+          value={draft.reason}
+          onChange={(reason) => setDraft({ ...draft, reason })}
+          label={mode === 'add' ? t('bn.form.reason') : t('bn.form.changeReason')}
+          placeholder={mode === 'add' ? t('bn.form.reasonAdd') : t('bn.form.reasonEdit')}
+          hint={t('bn.rule.reasonHint')}
+        />
         <FormError text={error} />
       </div>
     </Dialog>
   );
 }
 
-/**
- * «Bandni o‘chirasizmi?» (holatlar 3.2): sabab majburiy, qizil tugma. Server o'chirishda sabab qabul qilmaydi
- * (`DELETE` tanasiz) — sabab yuborilmaydi, oynada buni aytadi (taklif).
- */
-export function DeleteDialog({ title, name, note, saving, error, onConfirm, onClose, testId }: { title: string; name: string; note: string; saving: boolean; error: string | null; onConfirm: () => void; onClose: () => void; testId: string }) {
+/** «Bandni o‘chirasizmi?» (holatlar 3.2): sabab majburiy (`DELETE` tanasida `{ reason }`, auditga), qizil tugma. */
+export function DeleteDialog({ title, name, note, saving, error, onConfirm, onClose, testId }: { title: string; name: string; note: string; saving: boolean; error: string | null; onConfirm: (reason: string) => void; onClose: () => void; testId: string }) {
   const { t } = useTranslation();
   const [reason, setReason] = useState('');
   return (
@@ -231,12 +242,12 @@ export function DeleteDialog({ title, name, note, saving, error, onConfirm, onCl
       footer={(
         <>
           <DialogCancel onClick={onClose} disabled={saving}>{t('bn.cancel')}</DialogCancel>
-          <DialogPrimary onClick={onConfirm} disabled={!reason.trim()} saving={saving} savingLabel={t('bn.deleting')} danger shortcut={false}>{t('bn.delete')}</DialogPrimary>
+          <DialogPrimary onClick={() => onConfirm(reason.trim())} disabled={!reason.trim()} saving={saving} savingLabel={t('bn.deleting')} danger shortcut={false}>{t('bn.delete')}</DialogPrimary>
         </>
       )}
     >
       <div className={styles.dialogBody}>
-        <ReasonField value={reason} onChange={setReason} label={t('bn.form.reason')} placeholder={t('bn.form.reasonDelete')} hint={t('bn.delete.reasonNote')} max={LIST_LIMITS.deleteReason} autoFocus />
+        <ReasonField value={reason} onChange={setReason} label={t('bn.form.reason')} placeholder={t('bn.form.reasonDelete')} autoFocus />
         <p className={styles.note}>{note}</p>
         <FormError text={error} />
       </div>

@@ -30,8 +30,9 @@ export function useCategoryTree() {
 const EMPTY: readonly CheckItem[] = [];
 
 /**
- * Moderatsiyadagi «Tekshiruv» uchun server bandlari (`GET /admin/moderation/checklist`). `ready: false` — yuklanmoqda,
- * xato yoki eski backend: tasdiqlash yopiq (backend `checklist` ID larisiz tasdiqlamaydi).
+ * Moderatsiyadagi «Tekshiruv» uchun server qoidalari (`GET /admin/moderation/ad-rules` — tasdiqdagi `checklist` ID lari
+ * shu qoidalarniki). `ready: false` — yuklanmoqda, xato yoki eski backend: tasdiqlash yopiq (backend `checklist` siz
+ * tasdiqlamaydi).
  */
 export function useModerationChecks(): { checks: readonly CheckItem[]; ready: boolean; loading: boolean; failed: boolean; retrying: boolean; retry: () => void } {
   const query = useCheckItemsQuery();
