@@ -58,6 +58,9 @@ export function ScanNotice({ notice, onReport, reporting }: { notice: Notice; on
     case 'duplicate':
       return box('neutral', t('rtn.recv.duplicateTitle', { id: leadNumber(notice.orderId ?? notice.code) }), t('rtn.recv.duplicateText'));
     default:
-      return box('warning', t('rtn.recv.notListedTitle', { code: notice.orderId ? leadNumber(notice.orderId) : notice.code }), t('rtn.recv.notListedText'));
+      // Dizayn (holatlar 2): ro'yxatda yo'q posilka — chetga qo'yiladi va shu yerdan adminga xabar beriladi.
+      return box('warning', t('rtn.recv.notListedTitle', { code: notice.orderId ? leadNumber(notice.orderId) : notice.code }), t('rtn.recv.notListedText'), (
+        <button type="button" className={shared.secondary} onClick={() => onReport(notice.code)} disabled={reporting}><Send aria-hidden />{t('rtn.notice.report')}</button>
+      ));
   }
 }

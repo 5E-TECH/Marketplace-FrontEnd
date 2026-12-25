@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GradedReturn, ReturnInspection, ReturnParcel } from '../model/returnTypes';
 import { actTotals, handoverTotals, lineProgress, matchHandoverScan, scansPayload } from './handoverRules';
-import { buildRows, deadlineOf, endOfTashkentDay, gradedFrom, gradeItems, isOverdue, matchReturnScan, receiptsSummary, tabCounts } from './returnRules';
+import { buildRows, deadlineOf, endOfTashkentDay, gradedFrom, gradeItems, isOverdue, matchReturnScan, receiptCounts, receiptsSummary, tabCounts } from './returnRules';
 
 const parcel = (orderId: string, arrivedAt: string | null, extra: Partial<ReturnParcel> = {}): ReturnParcel => ({
   orderId, status: 'RETURNING', parcelId: null, shipmentId: `ELC${orderId}`, trackingUrl: null, updatedAt: arrivedAt ?? '2026-12-10T08:00:00.000Z',
@@ -78,11 +78,23 @@ describe('qaytganlar: skan', () => {
 
   it('qabul aktlari: bekor qilingani hisobga kirmaydi, yetishmagan posilka — akt bilan', () => {
     const summary = receiptsSummary([
-      { id: 'QQ-0018', status: 'SHORT', arrivedAt: '2026-12-10T06:05:00Z', finishedAt: null, elchiListNo: null, courierNote: null, lines: [{ orderId: '1031', productName: '', barcode: null, scannedAt: '2026-12-10T06:05:00Z' }, { orderId: '1081', productName: '', barcode: null, scannedAt: null }] },
-      { id: 'QQ-0020', status: 'CANCELLED', arrivedAt: '2026-12-10T09:00:00Z', finishedAt: null, elchiListNo: null, courierNote: null, lines: [{ orderId: '1099', productName: '', barcode: null, scannedAt: null }] },
+      { id: 'QQ-0018', status: 'SHORT', arrivedAt: '2026-12-10T06:05:00Z', finishedAt: null, elchiListNo: null, expectedCount: null, courierNote: null, lines: [{ orderId: '1031', productName: '', barcode: null, scannedAt: '2026-12-10T06:05:00Z' }, { orderId: '1081', productName: '', barcode: null, scannedAt: null }] },
+      { id: 'QQ-0020', status: 'CANCELLED', arrivedAt: '2026-12-10T09:00:00Z', finishedAt: null, elchiListNo: null, expectedCount: null, courierNote: null, lines: [{ orderId: '1099', productName: '', barcode: null, scannedAt: null }] },
     ]);
-    expect(summary).toMatchObject({ visits: 1, expected: 2, scanned: 1 });
+    expect(summary).toMatchObject({ visits: 1, expected: 2, scanned: 1, missingCount: 1 });
     expect(summary.missing).toEqual([expect.objectContaining({ orderId: '1081', receiptId: 'QQ-0018' })]);
+  });
+
+  it('qabul aktlari (backend): qatorlar faqat skanerlangan, kutilgan son `expectedCount` da — yetishmaydi raqamsiz', () => {
+    const line = (orderId: string) => ({ orderId, productName: '', barcode: null, scannedAt: '2026-12-10T06:05:00Z' });
+    const short = { id: 'QQ-0021', status: 'SHORT' as const, arrivedAt: '2026-12-10T06:05:00Z', finishedAt: null, elchiListNo: 'ER-1', expectedCount: 4, courierNote: 'bitta qoldi', lines: [line('1'), line('2'), line('3')] };
+    const full = { ...short, id: 'QQ-0022', status: 'DONE' as const, expectedCount: null, lines: [line('4')] };
+    const over = { ...short, id: 'QQ-0023', status: 'DONE' as const, expectedCount: 1, lines: [line('5'), line('6')] };
+    expect(receiptCounts(short)).toEqual({ expected: 4, scanned: 3, missing: 1 });
+    expect(receiptCounts(full)).toEqual({ expected: 1, scanned: 1, missing: 0 });
+    expect(receiptCounts(over)).toEqual({ expected: 2, scanned: 2, missing: 0 });
+    const summary = receiptsSummary([short, full, over]);
+    expect(summary).toMatchObject({ visits: 3, expected: 7, scanned: 6, missingCount: 1, missing: [] });
   });
 });
 

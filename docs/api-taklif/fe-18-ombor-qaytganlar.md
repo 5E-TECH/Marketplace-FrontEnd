@@ -65,6 +65,13 @@ HANDED | NEXT }] }` — optovikka hali topshirilmagan aktlar bloki. 404 — blok
 
 ## 4. Taklif — Elchi kuryeridan qabul (hujjat-qaytgan-qabul)
 
+> **Backendda bor (dev 0d2c3b2, `docs/BE-25-FE18-QAYTGANLAR.md`).** Taklifdan farqi: Elchi ro‘yxati avtomatik kelmaydi
+> (EQ-06) — akt bo‘sh ochiladi, `POST` tanasida kuryer hujjatidan `{ elchiListNo?, expectedCount? (1…1000) }`; `lines` —
+> faqat qabul qilingan (skanerlangan) posilkalar; `expectedCount` dan kam qabul qilinsa — `SHORT`, kuryer izohi majburiy
+> (400 `details[note]`); skansiz akt yakunlanmaydi (409), skanli akt bekor qilinmaydi (409). Frontend: «Elchi’dan qabul»
+> oynasi (ikkala maydon ixtiyoriy, E uslubida — taxtada chizilmagan), hisob `expectedCount` bo‘yicha, kelmaganlar raqamsiz
+> son bilan; mock shu qoidalarda.
+
 Hozir backend posilka omborga qachon kelganini bilmaydi: «Qaytmoqda» = Elchi’da ham, omborda ham. Taklif — qabul akti:
 
 - `GET /warehouse/return-receipts?date=` → `{ items: ReturnReceipt[], atCourier }` (`atCourier` — hali Elchi’da).
