@@ -8,19 +8,19 @@ import {
   useCreateCheckMutation,
   useDeleteBannedMutation,
   useDeleteCheckMutation,
-  useListAuditQuery,
   useUpdateBannedMutation,
   useUpdateCheckMutation,
 } from '../../features/moderationRules/api/moderationRulesQueries';
 import { useCategoryTree } from '../../features/moderationRules/api/useModerationLists';
 import {
-  bannedAuthors,
   bannedChanges,
   bannedCreateBody,
   bannedDraftOf,
+  bannedUpdateBody,
   checkChanges,
   checkCreateBody,
   checkDraftOf,
+  checkUpdateBody,
   emptyBannedDraft,
   emptyCheckDraft,
   isSystemCheck,
@@ -46,9 +46,10 @@ type DialogState =
   | { kind: 'sheet'; title: string; edit: () => void; remove: (() => void) | null };
 
 /**
- * «Taqiqlangan tovarlar va reklama qoidalari» (FE-45, admin-taqiqlangan №145): yurist ro'yxati (`/admin/moderation/banned`
- * — qo'shish, tahrir, yumshoq o'chirish), shart bilan sotiladigan tovarlar (tizim qoidasi), reklama qoidalari — moderatsiya
- * tekshiruv bandlari (`/admin/moderation/checklist`) va audit. Eski backendda yo'l yo'q (404) — «server hali bermaydi».
+ * «Taqiqlangan tovarlar va reklama qoidalari» (FE-45, admin-taqiqlangan №145): yurist ro'yxati
+ * (`/admin/moderation/banned-goods` — qo'shish, tahrir, yumshoq o'chirish), shart bilan sotiladigan tovarlar (tizim
+ * qoidasi), reklama qoidalari (`/admin/moderation/ad-rules` — «Mahsulot» dagilari moderatsiya tekshiruv bandlari) va audit.
+ * Har o'zgarish sabab bilan (BE-25 `reason`). Eski backendda yo'l yo'q (404) — «server hali bermaydi».
  */
 export default function AdminBannedPage() {
   const { t } = useTranslation();
@@ -57,7 +58,6 @@ export default function AdminBannedPage() {
   const placement = phone ? 'top' as const : 'bottomRight' as const;
   const banned = useBannedItemsQuery();
   const rules = useCheckItemsQuery();
-  const audit = useListAuditQuery('lists');
   const { options: categories } = useCategoryTree();
   const createBanned = useCreateBannedMutation();
   const updateBanned = useUpdateBannedMutation();
@@ -74,9 +74,8 @@ export default function AdminBannedPage() {
 
   const bannedItems = useMemo(() => banned.data?.items ?? [], [banned.data]);
   const ruleItems = useMemo(() => rules.data?.items ?? [], [rules.data]);
-  const authors = useMemo(() => bannedAuthors(audit.data ?? []), [audit.data]);
   const bannedRows = useMemo(() => bannedItems.map((item, index) => ({ item, number: index + 1 }))
-    .filter(({ item }) => matchesSearch(search, item.name, item.reason, item.sourceDocument, item.categoryName)), [bannedItems, search]);
+    .filter(({ item }) => matchesSearch(search, item.name, item.scope, item.basis, item.categoryName)), [bannedItems, search]);
   const ruleRows = useMemo(() => ruleItems.map((item, index) => ({ item, number: index + 1 }))
     .filter(({ item }) => matchesSearch(search, item.title, item.description)), [ruleItems, search]);
 
@@ -92,7 +91,7 @@ export default function AdminBannedPage() {
 
   const submitBanned = (draft: BannedDraft, item?: BannedItem) => {
     if (item) {
-      updateBanned.mutate({ id: item.id, body: bannedChanges(item, draft) }, { onSuccess: (saved) => { close(); toast(t('bn.toast.updated'), saved.name); }, onError: fail });
+      updateBanned.mutate({ id: item.id, body: bannedUpdateBody(item, draft) }, { onSuccess: (saved) => { close(); toast(t('bn.toast.updated'), saved.name); }, onError: fail });
       return;
     }
     createBanned.mutate(bannedCreateBody(draft), { onSuccess: (saved) => { close(); toast(t('bn.toast.created'), t('bn.toast.createdText', { name: saved.name })); }, onError: fail });
@@ -100,23 +99,23 @@ export default function AdminBannedPage() {
   const saveInline = () => {
     if (!inline) return;
     setInlineError(null);
-    updateBanned.mutate({ id: inline.item.id, body: bannedChanges(inline.item, inline.draft) }, {
+    updateBanned.mutate({ id: inline.item.id, body: bannedUpdateBody(inline.item, inline.draft) }, {
       onSuccess: (saved) => { setInline(null); toast(t('bn.toast.updated'), saved.name); },
       onError: (err) => setInlineError(saveErrorText(err, t)),
     });
   };
-  const removeBanned = (item: BannedItem) => deleteBanned.mutate(item.id, {
+  const removeBanned = (item: BannedItem, reason: string) => deleteBanned.mutate({ id: item.id, reason }, {
     onSuccess: () => { close(); toast(t('bn.toast.deleted'), item.name); },
     onError: fail,
   });
   const submitRule = (draft: CheckDraft, rule?: CheckItem) => {
     if (rule) {
-      updateRule.mutate({ id: rule.id, body: checkChanges(rule, draft) }, { onSuccess: (saved) => { close(); toast(t('bn.toast.ruleUpdated'), saved.title); }, onError: fail });
+      updateRule.mutate({ id: rule.id, body: checkUpdateBody(rule, draft) }, { onSuccess: (saved) => { close(); toast(t('bn.toast.ruleUpdated'), saved.title); }, onError: fail });
       return;
     }
     createRule.mutate(checkCreateBody(draft), { onSuccess: (saved) => { close(); toast(t('bn.toast.ruleCreated'), saved.title); }, onError: fail });
   };
-  const removeRule = (rule: CheckItem) => deleteRule.mutate(rule.id, {
+  const removeRule = (rule: CheckItem, reason: string) => deleteRule.mutate({ id: rule.id, reason }, {
     onSuccess: () => { close(); toast(t('bn.toast.ruleDeleted'), rule.title); },
     onError: fail,
   });
@@ -173,7 +172,6 @@ export default function AdminBannedPage() {
         total={bannedItems.length}
         phone={phone}
         categories={categories}
-        authors={authors}
         edit={inline ? {
           id: inline.item.id,
           draft: inline.draft,
@@ -210,7 +208,7 @@ export default function AdminBannedPage() {
         <BannedDialog mode="edit" initial={bannedDraftOf(dialog.item)} changed={(draft) => Object.keys(bannedChanges(dialog.item, draft)).length > 0} categories={categories} saving={updateBanned.isPending} error={error} onSubmit={(draft) => submitBanned(draft, dialog.item)} onClose={close} />
       ) : null}
       {dialog?.kind === 'bannedDelete' ? (
-        <DeleteDialog title={t('bn.delete.title')} name={dialog.item.name} note={t('bn.delete.note')} saving={deleteBanned.isPending} error={error} onConfirm={() => removeBanned(dialog.item)} onClose={close} testId="banned-delete-dialog" />
+        <DeleteDialog title={t('bn.delete.title')} name={dialog.item.name} note={t('bn.delete.note')} saving={deleteBanned.isPending} error={error} onConfirm={(reason) => removeBanned(dialog.item, reason)} onClose={close} testId="banned-delete-dialog" />
       ) : null}
       {dialog?.kind === 'ruleAdd' ? (
         <CheckDialog mode="add" initial={emptyCheckDraft()} saving={createRule.isPending} error={error} onSubmit={(draft) => submitRule(draft)} onClose={close} />
@@ -219,7 +217,7 @@ export default function AdminBannedPage() {
         <CheckDialog mode="edit" initial={checkDraftOf(dialog.rule)} system={isSystemCheck(dialog.rule)} changed={(draft) => Object.keys(checkChanges(dialog.rule, draft)).length > 0} saving={updateRule.isPending} error={error} onSubmit={(draft) => submitRule(draft, dialog.rule)} onClose={close} />
       ) : null}
       {dialog?.kind === 'ruleDelete' ? (
-        <DeleteDialog title={t('bn.rule.deleteTitle')} name={dialog.rule.title} note={t('bn.rule.deleteNote')} saving={deleteRule.isPending} error={error} onConfirm={() => removeRule(dialog.rule)} onClose={close} testId="rule-delete-dialog" />
+        <DeleteDialog title={t('bn.rule.deleteTitle')} name={dialog.rule.title} note={t('bn.rule.deleteNote')} saving={deleteRule.isPending} error={error} onConfirm={(reason) => removeRule(dialog.rule, reason)} onClose={close} testId="rule-delete-dialog" />
       ) : null}
       {dialog?.kind === 'sheet' ? <ItemSheet title={dialog.title} onEdit={dialog.edit} onDelete={dialog.remove} onClose={close} /> : null}
     </div>

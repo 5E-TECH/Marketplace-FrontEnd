@@ -1,81 +1,114 @@
 /**
- * «Taqiqlangan tovarlar va reklama qoidalari» (FE-45, admin-taqiqlangan №145) — backend BE-64 shakllari
- * (`libs/common/src/dto/moderation-rules.dto.ts`): `/admin/moderation/banned`, `/admin/moderation/checklist`,
- * sotuvchi uchun `GET /affiliate/ad-rules`. Eski backendda yo'l yo'q (404 «Cannot GET») — sahifa «server hali bermaydi».
+ * «Taqiqlangan tovarlar va reklama qoidalari» (FE-45, admin-taqiqlangan №145) — backend BE-25 shakllari
+ * (`libs/common/src/dto/moderation-lists.dto.ts`): `/admin/moderation/banned-goods`, `/admin/moderation/ad-rules`
+ * (BE-64 jadvallari frontend nomlari bilan, har o'zgarish sabab bilan), sotuvchi uchun `GET /affiliate/ad-rules`.
+ * Eski backendda yo'l yo'q (404 «Cannot GET») — sahifa «server hali bermaydi».
  */
 
-/** Tekshiruv bandi doirasi: `ALL` — har mahsulot tasdig'ida, `BAD` — faqat BAD mahsulotda (o'z belgisi yoki toifasi). */
+/** Sotuvchi qoidalaridagi band doirasi (`AdRuleCheckDto.scope`): `ALL` — har mahsulotda, `BAD` — faqat BAD mahsulotda. */
 export const CHECK_SCOPES = ['ALL', 'BAD'] as const;
 export type CheckScope = (typeof CHECK_SCOPES)[number];
 
-/** Tizim bandi kodi (o'chirilmaydi, doirasi o'zgarmaydi). */
+/** Tizim qoidasi kodi (o'chirilmaydi, `badOnly` o'zgarmaydi, `places` da `PRODUCT` qoladi). */
 export type CheckCode = 'NOT_MEDICINE';
 
-/** Taqiqlangan tovar turi (`BannedItemDto`). */
+/** «Qayerda tekshiriladi»: mahsulot tasdig'i, kreativ, sotuvchi sahifasi (taxtadagi tartibda). */
+export const RULE_PLACES = ['PRODUCT', 'CREATIVE', 'LANDING'] as const;
+export type RulePlace = (typeof RULE_PLACES)[number];
+
+/** Taqiqlangan tovar turi (`BannedGoodsDto`). Yozuvning «nega taqiqlangan» sababi javobda yo'q (auditda va sotuvchi qoidalarida). */
 export interface BannedItem {
   id: string;
   /** «Tovar turi». */
   name: string;
-  /** Nega taqiqlangan (qo'shishdagi «Sabab»; auditga ham yoziladi). */
-  reason: string;
-  /** «Asos» — manba hujjati (yurist xulosasi, qonun moddasi). */
-  sourceDocument: string;
+  /** «Qamrov va misollar» («Nimalar kiradi»). */
+  scope: string | null;
+  /** «Asos» — yurist xulosasi, qonun moddasi. */
+  basis: string;
   /** Shu toifa va ichki toifalaridagi mahsulot moderatsiyada `banned` belgisi bilan chiqadi (TC4). */
   categoryId: string | null;
   categoryName: string | null;
-  isDeleted: boolean;
-  deletedAt: string | null;
   createdAt: string;
-  updatedAt: string;
+  /** «Qo‘shgan»: admin ID si va qisqa ismi («Nodira K.»); eski yozuvda — `null`. */
+  createdBy: string | null;
+  createdByName: string | null;
+  updatedAt: string | null;
 }
 
-/** Tekshiruv bandi — «Reklama qoidalari» (`ModerationCheckItemDto`): mahsulot tasdig'ida belgilanadi. */
+/** Reklama qoidasi (`AdRuleDto`): mahsulot tasdig'idagi «Tekshiruv» bandi ham shu (ID lar bir xil). */
 export interface CheckItem {
   id: string;
   code: CheckCode | null;
   title: string;
   description: string | null;
-  scope: CheckScope;
-  sortOrder: number;
+  places: RulePlace[];
+  /** Faqat BAD mahsulotda (o'z belgisi yoki toifasi). */
+  badOnly: boolean;
+  /** Tartib (kichigi oldin). */
+  position: number;
   createdAt: string;
-  updatedAt: string;
+  createdByName: string | null;
+  updatedAt: string | null;
 }
 
-/** Qo'shish va tahrir oynasi. `examples` («Qamrov va misollar») — taxtada bor, backend saqlamaydi (yuborilmaydi). */
+/**
+ * Qo'shish va tahrir oynasi. `reason`: qo'shishda — nega taqiqlangan (yozuvga va auditga), tahrirda — «O‘zgartirish
+ * sababi» (faqat auditga, yozuv sababi o'zgarmaydi).
+ */
 export interface BannedDraft {
   name: string;
-  examples: string;
-  sourceDocument: string;
+  scope: string;
+  basis: string;
   categoryId: string;
   reason: string;
 }
 
+/** Qoida oynasi; `reason` — qo'shish yoki o'zgartirish sababi (auditga). */
 export interface CheckDraft {
   title: string;
   description: string;
-  scope: CheckScope;
+  places: RulePlace[];
+  badOnly: boolean;
+  reason: string;
 }
 
-/** `POST /admin/moderation/banned` tanasi (`CreateBannedItemDto`). */
+/** `POST /admin/moderation/banned-goods` tanasi (`CreateBannedGoodsDto`). */
 export interface BannedCreateBody {
   name: string;
-  reason: string;
-  sourceDocument: string;
+  scope?: string | null;
+  basis: string;
   categoryId?: string | null;
+  reason: string;
 }
 
-/** `PATCH /admin/moderation/banned/{id}` — faqat o'zgargan maydonlar (`UpdateBannedItemDto`). */
-export type BannedUpdateBody = Partial<BannedCreateBody>;
+/** O'zgargan maydonlar (`PATCH` qisman) — sababsiz. */
+export type BannedChanges = Partial<Omit<BannedCreateBody, 'reason'>>;
 
-/** `POST /admin/moderation/checklist` tanasi (`CreateModerationCheckItemDto`). */
+/** `PATCH /admin/moderation/banned-goods/{id}` — o'zgargan maydonlar va sabab (`UpdateBannedGoodsDto`). */
+export type BannedUpdateBody = BannedChanges & { reason: string };
+
+/** `POST /admin/moderation/ad-rules` tanasi (`CreateAdRuleDto`). */
 export interface CheckCreateBody {
   title: string;
   description?: string | null;
-  scope: CheckScope;
-  sortOrder?: number;
+  places: RulePlace[];
+  badOnly?: boolean;
+  reason: string;
 }
 
-export type CheckUpdateBody = Partial<CheckCreateBody>;
+export type CheckChanges = Partial<Omit<CheckCreateBody, 'reason'>>;
+
+/** `PATCH /admin/moderation/ad-rules/{id}` (`UpdateAdRuleDto`). */
+export type CheckUpdateBody = CheckChanges & { reason: string };
+
+/** `DELETE …/banned-goods/{id}` va `…/ad-rules/{id}` tanasi (`ModerationChangeReasonDto`); javob `{ deleted: true }`. */
+export interface ListDeleteBody {
+  reason: string;
+}
+
+export interface ListDeleted {
+  deleted: boolean;
+}
 
 /** Ro'yxat javobi. `available: false` — backendda yo'l yo'q (eski backend): ro'yxat o'zgartirilmaydi, ekranda izoh. */
 export interface ListResult<T> {
@@ -102,10 +135,11 @@ export interface ListAuditEntry {
 }
 
 /**
- * Audit manbalari: taqiqlar va tekshiruv bandlari — `entityType` bo'yicha (`BannedItem`, `ModerationCheckItem`), qora
- * ro'yxat — `action=lead.blacklist.release` (`entityType` — `Lead`, boshqa lid amallari bilan aralashmasin).
+ * Audit manbalari: taqiqlar va qoidalar — `entityType` bo'yicha (BE-25 `ModerationList`; oldingi BE-64 yozuvlari
+ * `BannedItem`, `ModerationCheckItem`), qora ro'yxat — `action=lead.blacklist.release` (`entityType` — `Lead`, boshqa lid
+ * amallari bilan aralashmasin).
  */
 export type ListAuditSource = 'lists' | 'blacklist';
 
-/** Matn chegaralari — backend DTO dagidek (`@MaxLength`). */
-export const LIST_LIMITS = { name: 255, reason: 1000, sourceDocument: 500, title: 255, description: 2000, examples: 500, deleteReason: 500 } as const;
+/** Matn chegaralari — backend DTO dagidek (`@MaxLength`, `moderation-lists.dto.ts`). */
+export const LIST_LIMITS = { name: 200, scope: 500, basis: 300, reason: 500, title: 200, description: 500 } as const;

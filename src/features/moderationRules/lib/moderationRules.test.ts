@@ -4,16 +4,19 @@ import {
   approvedChecklist,
   auditChange,
   auditReason,
-  bannedAuthors,
   bannedChanges,
   bannedCreateBody,
   bannedDraftOf,
   bannedDraftValid,
+  bannedUpdateBody,
   checkChanges,
   checkCreateBody,
   checkDraftOf,
+  checkDraftValid,
   checklistProgress,
+  checkUpdateBody,
   emptyBannedDraft,
+  emptyCheckDraft,
   extraSellerChecks,
   listStamp,
   moderationChecklist,
@@ -23,22 +26,22 @@ import {
 const t = (key: string, params?: Record<string, string | number>) => (params ? `${key}|${Object.values(params).join(',')}` : key);
 
 const banned = (patch: Partial<BannedItem>): BannedItem => ({
-  id: '1', name: 'Tamaki', reason: 'Reklamasi taqiqlangan', sourceDocument: 'Qonun', categoryId: null, categoryName: null,
-  isDeleted: false, deletedAt: null, createdAt: '2026-12-01T04:00:00Z', updatedAt: '2026-12-01T04:00:00Z',
+  id: '1', name: 'Tamaki', scope: 'Sigaret, vape', basis: 'Qonun', categoryId: null, categoryName: null,
+  createdAt: '2026-12-01T04:00:00Z', createdBy: '7', createdByName: 'Nodira K.', updatedAt: '2026-12-01T04:00:00Z',
   ...patch,
 });
 
 const check = (patch: Partial<CheckItem>): CheckItem => ({
-  id: '2', code: null, title: 'Davolash va’dasi yo‘q', description: 'Reklamada va sahifada', scope: 'ALL', sortOrder: 1,
-  createdAt: '2026-12-01T04:00:00Z', updatedAt: '2026-12-01T04:00:00Z',
+  id: '2', code: null, title: 'Davolash va’dasi yo‘q', description: 'Reklamada va sahifada', places: ['PRODUCT', 'CREATIVE', 'LANDING'],
+  badOnly: false, position: 1, createdAt: '2026-12-01T04:00:00Z', createdByName: 'Nodira K.', updatedAt: '2026-12-01T04:00:00Z',
   ...patch,
 });
 
-const SYSTEM = check({ id: '1', code: 'NOT_MEDICINE', title: '«Dori vositasi emas» yozuvi bor', scope: 'BAD', sortOrder: 0 });
-const CHECKS = [check({ id: '3', title: 'Sharhlar yo‘q', sortOrder: 2 }), SYSTEM, check({})];
+const SYSTEM = check({ id: '1', code: 'NOT_MEDICINE', title: '«Dori vositasi emas» yozuvi bor', places: ['PRODUCT'], badOnly: true, position: 0 });
+const CHECKS = [check({ id: '3', title: 'Sharhlar yo‘q', position: 2 }), SYSTEM, check({})];
 
 describe('moderatsiya «Tekshiruv» bandlari (server ro‘yxati)', () => {
-  it('tartib: taqiq → ALL bandlar (sortOrder) → sertifikat → BAD bandlar → muddat', () => {
+  it('tartib: taqiq → umumiy qoidalar (position) → sertifikat → faqat BAD → muddat', () => {
     const items = moderationChecklist({ isBad: true, expiryTracked: true }, CHECKS, t);
     expect(items.map((item) => item.key)).toEqual(['banned', 'check-2', 'check-3', 'certificate', 'check-1', 'expiry']);
     expect(items.filter((item) => item.serverId).map((item) => item.serverId)).toEqual(['2', '3', '1']);
@@ -68,6 +71,12 @@ describe('moderatsiya «Tekshiruv» bandlari (server ro‘yxati)', () => {
     expect(checklistProgress(items, all)).toMatchObject({ blocked: true, complete: false });
   });
 
+  it('faqat «Mahsulot» da tekshiriladigan qoidalar (BE-25 `places`) — kreativ va landing qoidalari tushmaydi', () => {
+    const items = moderationChecklist({ isBad: false }, [...CHECKS, check({ id: '9', title: 'Kreativda «oldin/keyin» yo‘q', places: ['CREATIVE', 'LANDING'] })], t);
+    expect(items.map((item) => item.key)).not.toContain('check-9');
+    expect(approvedChecklist(items, Object.fromEntries(items.map((item) => [item.key, true])))).toEqual(['2', '3']);
+  });
+
   it('server ro‘yxati bo‘sh — faqat sahifa bandlari, tanada bo‘sh massiv', () => {
     const items = moderationChecklist({}, [], t);
     expect(items.map((item) => item.key)).toEqual(['banned', 'certificate', 'expiry']);
@@ -76,46 +85,65 @@ describe('moderatsiya «Tekshiruv» bandlari (server ro‘yxati)', () => {
 });
 
 describe('forma: sababsiz saqlab bo‘lmaydi (TC6)', () => {
-  it('nom, asos va sabab majburiy; bo‘shliqlar hisobga olinmaydi; chegaralar backenddagidek', () => {
-    const draft = { ...emptyBannedDraft(), name: 'Tamaki', sourceDocument: 'Qonun' };
+  it('nom, asos va sabab majburiy; bo‘shliqlar hisobga olinmaydi; chegaralar backenddagidek (BE-25)', () => {
+    const draft = { ...emptyBannedDraft(), name: 'Tamaki', basis: 'Qonun' };
     expect(bannedDraftValid(draft)).toBe(false);
     expect(bannedDraftValid({ ...draft, reason: '   ' })).toBe(false);
     expect(bannedDraftValid({ ...draft, reason: 'Reklamasi taqiqlangan' })).toBe(true);
-    expect(bannedDraftValid({ ...draft, reason: 'x'.repeat(1001) })).toBe(false);
-    expect(bannedDraftValid({ ...draft, reason: 'x', sourceDocument: 'x'.repeat(501) })).toBe(false);
+    expect(bannedDraftValid({ ...draft, reason: 'x'.repeat(501) })).toBe(false);
+    expect(bannedDraftValid({ ...draft, reason: 'x', basis: 'x'.repeat(301) })).toBe(false);
+    expect(bannedDraftValid({ ...draft, reason: 'x', scope: 'x'.repeat(501) })).toBe(false);
+    expect(bannedDraftValid({ ...draft, reason: 'x', name: 'x'.repeat(201) })).toBe(false);
   });
 
-  it('qo‘shish tanasi: «Qamrov va misollar» yuborilmaydi, toifa tanlanmasa — yo‘q', () => {
-    const body = bannedCreateBody({ name: ' Tamaki ', examples: 'vape', sourceDocument: 'Qonun', categoryId: '', reason: ' Taqiq ' });
-    expect(body).toEqual({ name: 'Tamaki', reason: 'Taqiq', sourceDocument: 'Qonun' });
-    expect(bannedCreateBody({ ...emptyBannedDraft(), name: 'A', sourceDocument: 'B', reason: 'C', categoryId: '14' })).toHaveProperty('categoryId', '14');
+  it('qo‘shish tanasi: «Qamrov va misollar» (`scope`) va toifa bo‘sh bo‘lsa — yo‘q', () => {
+    const body = bannedCreateBody({ name: ' Tamaki ', scope: ' vape ', basis: 'Qonun', categoryId: '', reason: ' Taqiq ' });
+    expect(body).toEqual({ name: 'Tamaki', scope: 'vape', basis: 'Qonun', reason: 'Taqiq' });
+    expect(bannedCreateBody({ ...emptyBannedDraft(), name: 'A', basis: 'B', reason: 'C', categoryId: '14' })).toEqual({ name: 'A', basis: 'B', categoryId: '14', reason: 'C' });
   });
 
-  it('tahrir: faqat o‘zgargan maydonlar; toifani olib tashlash — null', () => {
+  it('tahrir: faqat o‘zgargan maydonlar + «O‘zgartirish sababi»; toifa yoki qamrovni olib tashlash — null', () => {
     const item = banned({ categoryId: '14' });
+    expect(bannedDraftOf(item).reason).toBe('');
     expect(bannedChanges(item, bannedDraftOf(item))).toEqual({});
-    expect(bannedChanges(item, { ...bannedDraftOf(item), categoryId: '' })).toEqual({ categoryId: null });
-    expect(bannedChanges(item, { ...bannedDraftOf(item), reason: 'Yangi sabab' })).toEqual({ reason: 'Yangi sabab' });
+    expect(bannedChanges(item, { ...bannedDraftOf(item), categoryId: '', scope: ' ' })).toEqual({ categoryId: null, scope: null });
+    // Sabab o'zgarish emas — faqat auditga.
+    expect(bannedChanges(item, { ...bannedDraftOf(item), reason: 'Yurist xulosasi' })).toEqual({});
+    expect(bannedUpdateBody(item, { ...bannedDraftOf(item), basis: 'Yangi asos', reason: ' Yurist xulosasi ' })).toEqual({ basis: 'Yangi asos', reason: 'Yurist xulosasi' });
   });
 
-  it('tekshiruv bandi: tizim bandida doira yuborilmaydi; bo‘sh izoh — null', () => {
-    expect(checkCreateBody({ title: ' A ', description: '  ', scope: 'BAD' })).toEqual({ title: 'A', scope: 'BAD' });
-    expect(checkChanges(SYSTEM, { ...checkDraftOf(SYSTEM), scope: 'ALL' })).toEqual({});
-    expect(checkChanges(check({}), { ...checkDraftOf(check({})), scope: 'BAD', description: '' })).toEqual({ scope: 'BAD', description: null });
+  it('qoida: joylar tartibda, kamida bittasi; sabab majburiy; bo‘sh izoh — yo‘q', () => {
+    expect(emptyCheckDraft()).toMatchObject({ places: ['PRODUCT'], badOnly: false });
+    const draft = { ...emptyCheckDraft(), title: ' A ', description: '  ', places: ['LANDING', 'PRODUCT'] as CheckItem['places'], badOnly: true };
+    expect(checkDraftValid(draft)).toBe(false);
+    expect(checkDraftValid({ ...draft, reason: 'EQ-10' })).toBe(true);
+    expect(checkDraftValid({ ...draft, reason: 'EQ-10', places: [] })).toBe(false);
+    expect(checkCreateBody({ ...draft, reason: ' EQ-10 ' })).toEqual({ title: 'A', places: ['PRODUCT', 'LANDING'], badOnly: true, reason: 'EQ-10' });
+  });
+
+  it('qoida tahriri: tizim qoidasida `badOnly` yuborilmaydi; joylar o‘zgarsa — tartibda; bo‘sh izoh — null', () => {
+    expect(checkChanges(SYSTEM, { ...checkDraftOf(SYSTEM), badOnly: false })).toEqual({});
+    expect(checkChanges(SYSTEM, { ...checkDraftOf(SYSTEM), places: ['CREATIVE', 'PRODUCT'] })).toEqual({ places: ['PRODUCT', 'CREATIVE'] });
+    const plain = check({});
+    expect(checkChanges(plain, { ...checkDraftOf(plain), places: ['LANDING', 'CREATIVE', 'PRODUCT'] })).toEqual({});
+    expect(checkChanges(plain, { ...checkDraftOf(plain), badOnly: true, description: '' })).toEqual({ badOnly: true, description: null });
+    expect(checkUpdateBody(plain, { ...checkDraftOf(plain), title: 'B', reason: 'Yurist' })).toEqual({ title: 'B', reason: 'Yurist' });
   });
 });
 
 describe('audit qatori (kriteriy 2, kriteriy 3)', () => {
   const entry = (patch: Partial<ListAuditEntry>): ListAuditEntry => ({ id: '1', at: '2026-12-19T04:12:00Z', actorName: 'Nodira Karimova', action: 'moderation.banned.create', entityType: 'BannedItem', entityId: '5', meta: {}, ...patch });
 
-  it('amal tarjimasi va nom; noma’lum amal — o‘zicha', () => {
+  it('amal tarjimasi va nom (BE-25 `ModerationList` va eski BE-64 yozuvlari); noma’lum amal — o‘zicha', () => {
     expect(auditChange(entry({ meta: { name: 'Tamaki', reason: 'Qonun' } }), t)).toBe('bn.audit.bannedCreate|Tamaki');
     expect(auditChange(entry({ action: 'moderation.checklist.delete', meta: { title: 'Sharhlar' } }), t)).toBe('bn.audit.ruleDelete|Sharhlar');
+    expect(auditChange(entry({ action: 'moderation.adRule.update', entityType: 'ModerationList', meta: { title: 'Sharhlar', reason: 'Yurist' } }), t)).toBe('bn.audit.ruleUpdate|Sharhlar');
     expect(auditChange(entry({ action: 'x.y', meta: { name: 'A' } }), t)).toBe('x.y: A');
   });
 
-  it('sabab: qo‘shishda `reason`, tahrirda o‘zgargan `changes.reason`, o‘chirishda yo‘q', () => {
+  it('sabab: BE-25 da har amalda `reason`; eski tahrirda `changes.reason`, eski o‘chirishda yo‘q', () => {
     expect(auditReason(entry({ meta: { reason: 'Qonun' } }))).toBe('Qonun');
+    expect(auditReason(entry({ action: 'moderation.banned.delete', entityType: 'ModerationList', meta: { name: 'A', reason: 'Ro‘yxatdan chiqdi' } }))).toBe('Ro‘yxatdan chiqdi');
     expect(auditReason(entry({ action: 'moderation.banned.update', meta: { name: 'A', changes: { reason: 'Yangi' } } }))).toBe('Yangi');
     expect(auditReason(entry({ action: 'moderation.banned.delete', meta: { name: 'A' } }))).toBe('—');
   });
@@ -123,11 +151,6 @@ describe('audit qatori (kriteriy 2, kriteriy 3)', () => {
   it('qora ro‘yxatdan chiqarish — niqoblangan telefon (server `meta.phone`)', () => {
     const text = auditChange(entry({ action: 'lead.blacklist.release', entityType: 'Lead', meta: { phone: '****0123', reason: 'Xato' } }), t);
     expect(text).toBe('bn.audit.blacklistRelease|****0123');
-  });
-
-  it('«Qo‘shgan»: yozuv id → qo‘shgan admin (faqat `create` yozuvi)', () => {
-    const authors = bannedAuthors([entry({}), entry({ id: '2', action: 'moderation.banned.update', actorName: 'Boshqa' })]);
-    expect([...authors]).toEqual([['5', 'Nodira Karimova']]);
   });
 
   it('vaqt Toshkent bo‘yicha', () => {

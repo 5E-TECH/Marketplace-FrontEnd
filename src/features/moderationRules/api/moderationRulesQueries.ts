@@ -23,10 +23,10 @@ export const moderationRulesKeys = {
 
 /** Taqiqlangan tovarlar ro'yxati (faol yozuvlar). */
 export function useBannedItemsQuery() {
-  return useQuery({ queryKey: moderationRulesKeys.banned, queryFn: ({ signal }) => getBannedItems({}, signal), staleTime: 60_000, retry: 1 });
+  return useQuery({ queryKey: moderationRulesKeys.banned, queryFn: ({ signal }) => getBannedItems(signal), staleTime: 60_000, retry: 1 });
 }
 
-/** Tekshiruv bandlari — «Reklama qoidalari» va moderatsiyadagi «Tekshiruv» bir xil keshdan. */
+/** Reklama qoidalari (`/admin/moderation/ad-rules`) — sahifadagi ro'yxat va moderatsiyadagi «Tekshiruv» bir xil keshdan. */
 export function useCheckItemsQuery() {
   return useQuery({ queryKey: moderationRulesKeys.checklist, queryFn: ({ signal }) => getCheckItems(signal), staleTime: 60_000, retry: 1 });
 }
