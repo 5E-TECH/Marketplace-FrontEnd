@@ -1,7 +1,7 @@
 import { CircleX, ListChecks, Pencil, ShieldPlus, Trash2 } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import type { CategoryOption } from '../../../features/moderationRules/api/useModerationLists';
-import { bannedDraftValid, checkDraftValid } from '../../../features/moderationRules/lib/moderationRules';
+import { bannedDraftValid, checkDraftValid, tooLong } from '../../../features/moderationRules/lib/moderationRules';
 import { LIST_LIMITS, RULE_PLACES, type BannedDraft, type CheckDraft } from '../../../features/moderationRules/model/moderationRulesTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { CheckBox } from '../../../shared/ui/CheckBox/CheckBox';
@@ -17,11 +17,13 @@ interface FieldProps {
   optional?: boolean;
   required?: boolean;
   hint?: string;
+  /** Maydon ostidagi qizil izoh (masalan, matn chegaradan uzun) — saqlash tugmasi nega yopiqligini ko'rsatadi. */
+  error?: string | null;
   children: (id: string) => ReactNode;
 }
 
 /** Yorliq («ixtiyoriy» yoki «(majburiy)» bilan), maydon va izoh. */
-export function Field({ label, optional, required, hint, children }: FieldProps) {
+export function Field({ label, optional, required, hint, error, children }: FieldProps) {
   const { t } = useTranslation();
   const id = useId();
   return (
@@ -31,6 +33,7 @@ export function Field({ label, optional, required, hint, children }: FieldProps)
         {optional ? <span className={styles.optional}>{t('bn.form.optional')}</span> : null}
       </div>
       {children(id)}
+      {error ? <p className={styles.fieldError} role="alert">{error}</p> : null}
       {hint ? <p className={styles.hint}>{hint}</p> : null}
     </div>
   );
@@ -52,17 +55,21 @@ export function ReasonField({ value, onChange, label, placeholder, hint, max = L
 
 const indent = (depth: number) => ' '.repeat(depth);
 
-/** Taqiq bandi maydonlari: tovar turi, toifa, qamrov va misollar (`scope`), asos (dialog va qator ichidagi tahrir uchun). */
-export function BannedFields({ draft, onChange, categories, layout }: { draft: BannedDraft; onChange: (draft: BannedDraft) => void; categories: readonly CategoryOption[]; layout: 'dialog' | 'inline' }) {
+/**
+ * Taqiq bandi maydonlari: tovar turi, toifa, qamrov va misollar (`scope`), asos (dialog va qator ichidagi tahrir uchun).
+ * `original` — tahrirda yozuvning hozirgi qiymatlari: o'zgarmagan uzun maydonga izoh chiqmaydi (`tooLong`).
+ */
+export function BannedFields({ draft, original, onChange, categories, layout }: { draft: BannedDraft; original?: BannedDraft; onChange: (draft: BannedDraft) => void; categories: readonly CategoryOption[]; layout: 'dialog' | 'inline' }) {
   const { t } = useTranslation();
   const set = (patch: Partial<BannedDraft>) => onChange({ ...draft, ...patch });
+  const long = (value: string, max: number, before?: string) => (tooLong(value, max, before) ? t('bn.form.tooLong', { max }) : null);
   const name = (
-    <Field label={t('bn.form.name')}>
+    <Field label={t('bn.form.name')} error={long(draft.name, LIST_LIMITS.name, original?.name)}>
       {(id) => <input id={id} className={styles.input} value={draft.name} maxLength={LIST_LIMITS.name} placeholder={t('bn.form.namePlaceholder')} aria-required autoFocus={layout === 'dialog'} onChange={(event) => set({ name: event.target.value })} />}
     </Field>
   );
   const basis = (
-    <Field label={t('bn.form.basis')}>
+    <Field label={t('bn.form.basis')} error={long(draft.basis, LIST_LIMITS.basis, original?.basis)}>
       {(id) => <input id={id} className={styles.input} value={draft.basis} maxLength={LIST_LIMITS.basis} placeholder={t('bn.form.basisPlaceholder')} aria-required onChange={(event) => set({ basis: event.target.value })} />}
     </Field>
   );
@@ -77,7 +84,7 @@ export function BannedFields({ draft, onChange, categories, layout }: { draft: B
     </Field>
   );
   const scope = (
-    <Field label={t('bn.form.scope')} optional={layout === 'dialog'}>
+    <Field label={t('bn.form.scope')} optional={layout === 'dialog'} error={long(draft.scope, LIST_LIMITS.scope, original?.scope)}>
       {(id) => <textarea id={id} className={styles.textarea} value={draft.scope} maxLength={LIST_LIMITS.scope} placeholder={t('bn.form.scopePlaceholder')} onChange={(event) => set({ scope: event.target.value })} />}
     </Field>
   );
@@ -108,7 +115,8 @@ interface BannedDialogProps {
 export function BannedDialog({ mode, initial, changed, categories, saving, error, onSubmit, onClose }: BannedDialogProps) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(initial);
-  const valid = bannedDraftValid(draft) && (!changed || changed(draft));
+  const original = mode === 'edit' ? initial : undefined;
+  const valid = bannedDraftValid(draft, original) && (!changed || changed(draft));
   return (
     <Dialog
       open
@@ -129,7 +137,7 @@ export function BannedDialog({ mode, initial, changed, categories, saving, error
       )}
     >
       <div className={styles.dialogBody}>
-        <BannedFields draft={draft} onChange={setDraft} categories={categories} layout="dialog" />
+        <BannedFields draft={draft} original={original} onChange={setDraft} categories={categories} layout="dialog" />
         <ReasonField
           value={draft.reason}
           onChange={(reason) => setDraft({ ...draft, reason })}
@@ -163,7 +171,8 @@ interface CheckDialogProps {
 export function CheckDialog({ mode, initial, system = false, changed, saving, error, onSubmit, onClose }: CheckDialogProps) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(initial);
-  const valid = checkDraftValid(draft) && (!changed || changed(draft));
+  const original = mode === 'edit' ? initial : undefined;
+  const valid = checkDraftValid(draft, original) && (!changed || changed(draft));
   return (
     <Dialog
       open
@@ -184,10 +193,10 @@ export function CheckDialog({ mode, initial, system = false, changed, saving, er
       )}
     >
       <div className={styles.dialogBody}>
-        <Field label={t('bn.rule.title')}>
+        <Field label={t('bn.rule.title')} error={tooLong(draft.title, LIST_LIMITS.title, original?.title) ? t('bn.form.tooLong', { max: LIST_LIMITS.title }) : null}>
           {(id) => <input id={id} className={styles.input} value={draft.title} maxLength={LIST_LIMITS.title} placeholder={t('bn.rule.titlePlaceholder')} aria-required autoFocus onChange={(event) => setDraft({ ...draft, title: event.target.value })} />}
         </Field>
-        <Field label={t('bn.rule.description')} optional>
+        <Field label={t('bn.rule.description')} optional error={tooLong(draft.description, LIST_LIMITS.description, original?.description) ? t('bn.form.tooLong', { max: LIST_LIMITS.description }) : null}>
           {(id) => <textarea id={id} className={styles.textarea} value={draft.description} maxLength={LIST_LIMITS.description} placeholder={t('bn.rule.descriptionPlaceholder')} onChange={(event) => setDraft({ ...draft, description: event.target.value })} />}
         </Field>
         <fieldset className={styles.fieldset}>

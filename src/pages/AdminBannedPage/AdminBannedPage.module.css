@@ -172,6 +172,7 @@
 .input::placeholder, .textarea::placeholder { color: var(--color-text-faint); }
 .input:focus, .select:focus, .textarea:focus { outline: 0; border-color: var(--color-action); box-shadow: 0 0 0 3px var(--color-focus-ring); }
 .hint { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 17px; }
+.fieldError { margin: 0; color: var(--color-danger); font-size: 12px; line-height: 17px; font-weight: 600; }
 .dialogBody { display: flex; flex-direction: column; gap: 14px; }
 .note { margin: 0; color: var(--color-text-secondary); font-size: 12px; line-height: 18px; }
 .formError { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--color-danger-soft); color: var(--color-danger); font-size: 13px; line-height: 18px; font-weight: 600; }

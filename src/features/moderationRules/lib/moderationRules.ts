@@ -111,11 +111,18 @@ export const approvedChecklist = (items: readonly ChecklistItem[], checks: Reado
 
 const fits = (value: string, max: number) => value.trim().length <= max;
 
+/**
+ * Maydon chegaradan uzunmi. Tahrirda (`before` — yozuvning hozirgi qiymati) o'zgarmagan maydon tekshirilmaydi: `PATCH`
+ * faqat o'zgarganini yuboradi, eski BE-64 yo'li esa uzunroq matnni qabul qilgan (nom 255, asos 500, tavsif 2000) —
+ * shunday yozuvning boshqa maydonini tahrirlash to'silmasin.
+ */
+export const tooLong = (value: string, max: number, before?: string): boolean => !fits(value, max) && value.trim() !== before?.trim();
+
 /** TC6: sababsiz (yoki nomsiz, asossiz) saqlab bo'lmaydi — backend `@IsNotEmpty` va `@MaxLength` dagidek. */
-export function bannedDraftValid(draft: BannedDraft): boolean {
+export function bannedDraftValid(draft: BannedDraft, original?: BannedDraft): boolean {
   return Boolean(draft.name.trim() && draft.basis.trim() && draft.reason.trim())
-    && fits(draft.name, LIST_LIMITS.name) && fits(draft.basis, LIST_LIMITS.basis)
-    && fits(draft.scope, LIST_LIMITS.scope) && fits(draft.reason, LIST_LIMITS.reason);
+    && !tooLong(draft.name, LIST_LIMITS.name, original?.name) && !tooLong(draft.basis, LIST_LIMITS.basis, original?.basis)
+    && !tooLong(draft.scope, LIST_LIMITS.scope, original?.scope) && fits(draft.reason, LIST_LIMITS.reason);
 }
 
 /** Qo'shish: «Qamrov va misollar» va toifa — bo'sh bo'lsa yuborilmaydi; `reason` — nega taqiqlangan. */
@@ -143,9 +150,10 @@ export function bannedChanges(item: BannedItem, draft: BannedDraft): BannedChang
 /** `PATCH` tanasi: o'zgargan maydonlar va «O‘zgartirish sababi» (faqat auditga — yozuvning taqiq sababi o'zgarmaydi). */
 export const bannedUpdateBody = (item: BannedItem, draft: BannedDraft): BannedUpdateBody => ({ ...bannedChanges(item, draft), reason: draft.reason.trim() });
 
-export function checkDraftValid(draft: CheckDraft): boolean {
+export function checkDraftValid(draft: CheckDraft, original?: CheckDraft): boolean {
   return Boolean(draft.title.trim() && draft.reason.trim()) && draft.places.length > 0
-    && fits(draft.title, LIST_LIMITS.title) && fits(draft.description, LIST_LIMITS.description) && fits(draft.reason, LIST_LIMITS.reason);
+    && !tooLong(draft.title, LIST_LIMITS.title, original?.title) && !tooLong(draft.description, LIST_LIMITS.description, original?.description)
+    && fits(draft.reason, LIST_LIMITS.reason);
 }
 
 /** Joylar taxtadagi tartibda (Mahsulot → Kreativ → Landing), takrorsiz. */
