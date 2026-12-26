@@ -1,5 +1,5 @@
 import { App, Button } from 'antd';
-import { Info, RefreshCw, Truck } from 'lucide-react';
+import { Info, RefreshCw, TriangleAlert, Truck } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useAppSelector } from '../../app/store/hooks';
 import { selectAuthUser } from '../../features/auth/model/authSlice';
@@ -27,7 +27,7 @@ import { DefectActsCard, type ActRow } from './components/DefectActsCard';
 import { ActCreatedDialog, ConfirmDefectDialog, PhotoDialog } from './components/GradeDialogs';
 import { ReceiptsCard, ReceivingCard, StartReceiptDialog } from './components/ReceiptsCard';
 import { ReturnsList } from './components/ReturnsList';
-import { ScanNotice, type Notice } from './components/ScanNotice';
+import { NoticeBox, ScanNotice, type Notice } from './components/ScanNotice';
 import { SortCard } from './components/SortCard';
 import styles from './WarehouseReturnsPage.module.css';
 
@@ -65,6 +65,8 @@ export default function WarehouseReturnsPage() {
   const [created, setCreated] = useState<{ row: GradedReturn; parcel: ReturnParcel; note: string; photos: number } | null>(null);
   const [print, setPrint] = useState<PrintTarget | null>(null);
   const [starting, setStarting] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [activeId, setActiveId] = useState<string | null>(null);
 
   const current = opened ? parcels.find((item) => item.orderId === opened.orderId) ?? null : null;
   const draft = (current && drafts[current.orderId]) || EMPTY;
@@ -83,7 +85,12 @@ export default function WarehouseReturnsPage() {
   const report = useReportParcelMutation();
 
   const receipts = receiptsQuery.data ?? null;
-  const openReceipt = receipts?.items.find((item) => item.status === 'OPEN') ?? null;
+  // Backend (BE-25) bir vaqtda bir nechta ochiq aktga ruxsat beradi (masalan, ikki qurilma). Ishlanayotgan akt barqaror:
+  // shu qurilmada ochilgan yoki skanerlangani (`activeId`), bo'lmasa eng eskisi (ro'yxat yangisi tepada) — yangilanishda
+  // boshqa aktga sakramaydi. Qolgan ochiq aktlar ogohlantirishda ko'rinadi va bittasiga o'tish mumkin.
+  const openReceipts = receipts?.items.filter((item) => item.status === 'OPEN') ?? [];
+  const openReceipt = openReceipts.find((item) => item.id === activeId) ?? openReceipts[openReceipts.length - 1] ?? null;
+  const otherOpen = openReceipt ? openReceipts.filter((item) => item.id !== openReceipt.id) : [];
   const rows = useMemo(() => buildRows(parcels, graded, now), [parcels, graded, now]);
   const acts = useMemo<ActRow[] | null>(() => {
     if (actsQuery.data) return actsQuery.data.map((act) => ({ number: act.number, orderId: act.orderId, productName: act.productName, quantity: act.quantity, createdAt: act.createdAt, wholesalerActId: act.wholesalerActId, state: act.handoverState }));
@@ -105,6 +112,7 @@ export default function WarehouseReturnsPage() {
 
   const onScan = (code: string) => {
     if (openReceipt) {
+      setActiveId(openReceipt.id);
       scanReceipt.mutateAsync({ id: openReceipt.id, code })
         .then((result) => {
           const line = result.receipt.lines.find((item) => item.orderId === result.orderId);
@@ -126,12 +134,28 @@ export default function WarehouseReturnsPage() {
       .catch((error: unknown) => toast('error', t('rtn.notice.reportError'), getApiErrorMessage(error)));
   };
 
-  // «Elchi’dan qabul» — avval kuryer hujjati (ro'yxat raqami va soni, ixtiyoriy), keyin akt ochiladi.
+  // «Elchi’dan qabul» — avval kuryer hujjati (ro'yxat raqami va soni, ixtiyoriy), keyin akt ochiladi. Oyna ochiq turganda
+  // boshqa qurilma akt ochgan bo'lishi mumkin — yaratishdan oldin ro'yxat yangilanadi va ochiq akt bo'lsa, shunga o'tiladi.
   const onStartReceipt = () => setStarting(true);
   const startWith = (input: StartReceiptInput) => {
-    startReceipt.mutateAsync(input)
-      .then((receipt) => { setStarting(false); setOpened(null); setNotice(null); toast('success', t('rtn.recv.started', { id: receipt.id }), t('rtn.recv.startedText')); })
-      .catch((error: unknown) => toast('error', t('rtn.recv.startError'), getApiErrorMessage(error)));
+    setChecking(true);
+    void receiptsQuery.refetch()
+      .then(({ data }) => {
+        const existing = data?.items.filter((item) => item.status === 'OPEN').at(-1);
+        if (existing) {
+          setActiveId(existing.id);
+          setStarting(false); setOpened(null); setNotice(null);
+          toast('warning', t('rtn.recv.alreadyOpen', { id: existing.id }), t('rtn.recv.alreadyOpenText'));
+          return;
+        }
+        return startReceipt.mutateAsync(input).then((receipt) => {
+          setActiveId(receipt.id);
+          setStarting(false); setOpened(null); setNotice(null);
+          toast('success', t('rtn.recv.started', { id: receipt.id }), t('rtn.recv.startedText'));
+        });
+      })
+      .catch((error: unknown) => toast('error', t('rtn.recv.startError'), getApiErrorMessage(error)))
+      .finally(() => setChecking(false));
   };
 
   const finishGrade = (parcel: ReturnParcel, value: ReturnGrade, note: string, files: File[]) => {
@@ -219,6 +243,19 @@ export default function WarehouseReturnsPage() {
         </div>
       </div>
 
+      {otherOpen.length ? (
+        <NoticeBox
+          tone="warning"
+          icon={<TriangleAlert aria-hidden />}
+          title={t('rtn.recv.otherOpen', { ids: otherOpen.map((item) => item.id).join(', ') })}
+          action={otherOpen.map((item) => (
+            <button key={item.id} type="button" className={shared.secondary} onClick={() => { setActiveId(item.id); setNotice(null); }}>{t('rtn.recv.switchTo', { id: item.id })}</button>
+          ))}
+          testId="receipt-other-open"
+        >
+          {t('rtn.recv.otherOpenText')}
+        </NoticeBox>
+      ) : null}
       {openReceipt ? <ReceivingCard receipt={openReceipt} onPrint={(receipt) => setPrint({ kind: 'receipt', receipt })} /> : null}
 
       {current && !openReceipt ? (
@@ -273,7 +310,7 @@ export default function WarehouseReturnsPage() {
           onConfirm={() => finishGrade(current, 'DEFECTIVE', draft.note, draft.photos)}
         />
       ) : null}
-      {starting ? <StartReceiptDialog saving={startReceipt.isPending} onClose={() => setStarting(false)} onStart={startWith} /> : null}
+      {starting ? <StartReceiptDialog saving={startReceipt.isPending || checking} onClose={() => setStarting(false)} onStart={startWith} /> : null}
       {created ? <ActCreatedDialog row={created.row} parcel={created.parcel} note={created.note} photoCount={created.photos} onLater={() => closeCreated(false)} onPrint={() => closeCreated(true)} /> : null}
       {print?.kind === 'defect' ? (
         <PrintDialog

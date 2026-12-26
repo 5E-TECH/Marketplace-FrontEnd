@@ -85,6 +85,16 @@ Hozir backend posilka omborga qachon kelganini bilmaydi: «Qaytmoqda» = Elchi�
 
 404 — «Elchi’dan qabul» tugmasi va tashriflar bloki yashiriladi, hamma «Qaytmoqda» posilka saralanadi.
 
+### 4.2. Bir vaqtda bitta ochiq akt (taklif, 2026-12-26)
+
+Backend (0d2c3b2, `return-receipt.service.ts` `create`) ochiq akt bor-yo‘qligini tekshirmaydi — ikki qurilma bir vaqtda
+akt ochsa, posilkalar ikki aktga bo‘linadi va kuryer ikki chala akt imzolaydi. Taklif: `OPEN` akt bo‘lsa `POST
+/warehouse/return-receipts` → 409 `{ code: 'RECEIPT_OPEN', details: [{ id }] }` (yoki o‘sha aktni qaytarish).
+
+Frontend hozir (backendsiz): yaratishdan oldin ro‘yxatni yangilaydi — ochiq akt bo‘lsa yangisini ochmaydi, shunga o‘tadi
+(«QQ-… allaqachon ochiq»). Baribir ikkita ochiq akt bo‘lsa — ishlanayotgani barqaror (shu qurilmada ochilgan/skanerlangan,
+bo‘lmasa eng eskisi), qolganlari ogohlantirishda «QQ-… ga o‘tish» tugmasi bilan.
+
 ### 4.3. Ro‘yxatda yo‘q posilka — `POST /warehouse/returns/alerts { code }`
 
 Omborchi posilkani chetga qo‘yadi va «Adminga xabar berish» bosadi — admin bildirishnomasi. 404 — tugma xato toast beradi.
