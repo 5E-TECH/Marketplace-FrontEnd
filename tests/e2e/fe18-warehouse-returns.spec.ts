@@ -200,6 +200,41 @@ test('qabul rejimi: kuryer hujjatisiz (bo‘sh oyna) → skanerlanganlar bilan t
   await expect(page.getByTestId('returns-receipts')).toContainText('QQ-0021 · kuryer keldi');
 });
 
+/** Ikkinchi qurilma: shu sessiya tokeni bilan akt ochadi (backend bir nechta ochiq aktga ruxsat beradi). */
+const openOnOtherDevice = (page: Page) => page.evaluate(async () => {
+  const token = sessionStorage.getItem('elchi_access_token') ?? '';
+  const response = await fetch('/api/v1/warehouse/return-receipts', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: '{}' });
+  return ((await response.json()) as { data: { id: string } }).data.id;
+});
+
+test('ikki qurilma: oyna ochiq turganda boshqa qurilma akt ochsa — yangisi yaratilmaydi; ikki ochiq akt — ogohlantirish, akt sakramaydi', async ({ page }) => {
+  await openReturns(page);
+  await page.getByTestId('receipt-start').click();
+  const dialog = page.getByTestId('receipt-start-dialog');
+  await expect(dialog).toBeVisible();
+  expect(await openOnOtherDevice(page)).toBe('QQ-0020');
+  let created = 0;
+  page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/warehouse/return-receipts')) created += 1; });
+  await dialog.getByRole('button', { name: 'Qabulni boshlash' }).click();
+  await expect(toast(page)).toContainText('QQ-0020 allaqachon ochiq');
+  const receiving = page.getByTestId('returns-receiving');
+  await expect(receiving).toContainText('Elchi’dan qabul · QQ-0020');
+  expect(created).toBe(0);
+
+  // Shu qurilma QQ-0020 ga skanerlaydi; keyin boshqa qurilma yana akt ochadi — yangilanishda QQ-0020 qoladi.
+  await scan(page, 'QR1081');
+  await expect(page.getByTestId('receipt-scanned')).toHaveText('1');
+  expect(await openOnOtherDevice(page)).toBe('QQ-0021');
+  await page.getByRole('button', { name: 'Yangilash' }).click();
+  const other = page.getByTestId('receipt-other-open');
+  await expect(other).toContainText('Yana ochiq qabul akti bor: QQ-0021');
+  await expect(receiving).toContainText('Elchi’dan qabul · QQ-0020');
+  // Bittasiga o'tish — qo'lda.
+  await other.getByRole('button', { name: 'QQ-0021 ga o‘tish' }).click();
+  await expect(receiving).toContainText('Elchi’dan qabul · QQ-0021');
+  await expect(page.getByTestId('receipt-other-open')).toContainText('QQ-0020');
+});
+
 test('noma’lum kod: «qaytganlar ro‘yxatida yo‘q» — adminga xabar; taklif endpointlari 404 bo‘lsa ham sahifa ishlaydi', async ({ page }) => {
   await page.route('**/api/v1/warehouse/returns/graded**', (route) => route.fulfill({ status: 404, json: { message: 'Not Found' } }));
   await page.route('**/api/v1/warehouse/return-receipts**', (route) => route.fulfill({ status: 404, json: { message: 'Not Found' } }));
