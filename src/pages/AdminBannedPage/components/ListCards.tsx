@@ -1,7 +1,7 @@
 import { CloudOff, Ellipsis, Lock, Pencil, Plus, RefreshCw, Search, ShieldBan, Trash2, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { CategoryOption } from '../../../features/moderationRules/api/useModerationLists';
-import { bannedChanges, bannedDraftValid, isSystemCheck, listStamp, orderedPlaces } from '../../../features/moderationRules/lib/moderationRules';
+import { bannedChanges, bannedDraftOf, bannedDraftValid, isSystemCheck, listStamp, orderedPlaces } from '../../../features/moderationRules/lib/moderationRules';
 import type { BannedDraft, BannedItem, CheckItem } from '../../../features/moderationRules/model/moderationRulesTypes';
 import { useTranslation } from '../../../shared/i18n/useTranslation';
 import { shortPersonName } from '../../../shared/lib/personName';
@@ -102,14 +102,15 @@ interface BannedCardProps {
 /** Inline tahrir qatori (holatlar 2.1): band shu joyda ochiladi, «O‘zgartirish sababi» majburiy; faqat o'zgargan maydonlar yuboriladi. */
 function EditRow({ number, item, edit, categories }: { number: number; item: BannedItem; edit: InlineEdit; categories: readonly CategoryOption[] }) {
   const { t } = useTranslation();
-  const valid = bannedDraftValid(edit.draft) && Object.keys(bannedChanges(item, edit.draft)).length > 0;
+  const original = bannedDraftOf(item);
+  const valid = bannedDraftValid(edit.draft, original) && Object.keys(bannedChanges(item, edit.draft)).length > 0;
   return (
     <tr className={styles.editRow} data-testid="banned-edit-row">
       <td className={styles.num}>{number}</td>
       <td colSpan={4}>
         <div className={styles.editForm}>
           <p className={styles.editHead}><Pencil aria-hidden />{t('bn.edit.inline')}</p>
-          <BannedFields draft={edit.draft} onChange={edit.onChange} categories={categories} layout="inline" />
+          <BannedFields draft={edit.draft} original={original} onChange={edit.onChange} categories={categories} layout="inline" />
           <ReasonField value={edit.draft.reason} onChange={(reason) => edit.onChange({ ...edit.draft, reason })} label={t('bn.form.changeReason')} placeholder={t('bn.form.reasonEdit')} hint={t('bn.form.changeReasonHint')} />
           <FormError text={edit.error} />
           <div className={styles.editButtons}>

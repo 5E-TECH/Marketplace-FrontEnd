@@ -129,6 +129,28 @@ describe('forma: sababsiz saqlab bo‘lmaydi (TC6)', () => {
     expect(checkChanges(plain, { ...checkDraftOf(plain), badOnly: true, description: '' })).toEqual({ badOnly: true, description: null });
     expect(checkUpdateBody(plain, { ...checkDraftOf(plain), title: 'B', reason: 'Yurist' })).toEqual({ title: 'B', reason: 'Yurist' });
   });
+
+  it('eski BE-64 yozuvi (chegaradan uzun): o‘zgarmagan maydon tahrirni to‘smaydi, o‘zgartirilgani — chegarada', () => {
+    // BE-64 nom 255, asos 500, tavsif 2000 belgigacha qabul qilgan; BE-25 PATCH faqat yuborilgan maydonni tekshiradi.
+    const item = banned({ name: 'n'.repeat(250), basis: 'b'.repeat(450) });
+    const original = bannedDraftOf(item);
+    const onlyCategory = { ...original, categoryId: '14', reason: 'Toifa aniqlandi' };
+    expect(bannedDraftValid(onlyCategory)).toBe(false);
+    expect(bannedDraftValid(onlyCategory, original)).toBe(true);
+    expect(bannedUpdateBody(item, onlyCategory)).toEqual({ categoryId: '14', reason: 'Toifa aniqlandi' });
+    // Uzun maydonni o'zgartirsa — yangi qiymat chegaraga sig'ishi shart.
+    expect(bannedDraftValid({ ...onlyCategory, basis: 'b'.repeat(449) }, original)).toBe(false);
+    expect(bannedDraftValid({ ...onlyCategory, basis: 'Qonun' }, original)).toBe(true);
+    // Qo'shishda (original yo'q) chegara har doim.
+    expect(bannedDraftValid({ ...onlyCategory, basis: 'Qonun' })).toBe(false);
+
+    const rule = check({ description: 'd'.repeat(1500) });
+    const ruleOriginal = checkDraftOf(rule);
+    const onlyPlaces = { ...ruleOriginal, places: ['PRODUCT'] as CheckItem['places'], reason: 'Faqat mahsulotda' };
+    expect(checkDraftValid(onlyPlaces)).toBe(false);
+    expect(checkDraftValid(onlyPlaces, ruleOriginal)).toBe(true);
+    expect(checkDraftValid({ ...onlyPlaces, description: 'd'.repeat(1499) }, ruleOriginal)).toBe(false);
+  });
 });
 
 describe('audit qatori (kriteriy 2, kriteriy 3)', () => {
